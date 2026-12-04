@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Document ID | PEEP-DCP-001 |
-| Revision | 0.1 |
-| Status | **FOR OWNER DECISION.** Every recommendation below is PROPOSED until the owner records a decision in `tasks/CL-03-06/DECISIONS.md` |
+| Revision | 0.2 (answers Codex review r1: CX-CL-03-06-D-001, D-002) |
+| Status | **OWNER DECIDED 2026-12-05:** all recommendations approved **except GC-07** (stays PROPOSED). The record is `tasks/CL-03-06/DECISIONS.md`; §10 summarises it. The recommendation texts below are kept as they were put to the owner |
 | Task | CL-03 (OD-01 reframing), CL-04 part 1 (disagreement-register dispositions and errata), CL-05 (document precedence), CL-06 (gate decision pack) |
 | Branch | `task/CL-03-06` |
 | Date | 2026-12-05 |
@@ -50,7 +50,7 @@ Where AIB Rev 1.1 and Rev 3.x differ, no rule says which one governs.
 |---|---|---|---|---|---|
 | GA-01 | Entity registry (OD-14) | (a) `(id, kind)` FK; (b) triple FK `(id, kind, design_revision_id)`; (c) polymorphic references | **(b), with `tenant_id`** on `platform.entity` (Part V.3 rule 5) | CP §5; S1 §6.2; DR-010, DR-039 | OD-14 |
 | GA-02 | Mutability classes and triggers | (a) CONTENT/RECORD with TR-1…TR-5; (b) soft-lock flags | **(a), plus TR-6** (tenant consistency, Part V.3) | S1 §6.3; DR-011 | S1 C-04/C-05 |
-| GA-03 | Row-level security | (a) per-module roles plus tenant policy; (b) application checks only | **(a)**: `ENABLE` and `FORCE ROW LEVEL SECURITY` on `platform.entity`; tenant policy everywhere (executed in CL-02 evidence) | S1 §6.3; Part V.3 | — |
+| GA-03 | Row-level security | (a) per-module roles plus tenant policy; (b) application checks only | **(a)**: `ENABLE` and `FORCE ROW LEVEL SECURITY` on `platform.entity` and on every tenant-owned table, with the tenant policy `tenant_id = NULLIF(current_setting('peep.tenant_id', true), '')::uuid`. **Evidence:** `tasks/CL-03-06/evidence/entity_rls_check.sql` executes this policy, TR-6 and the triple FK on a representative subset (11 tests passed, PostgreSQL 16.15). The earlier CL-01-02 check covered ENABLE-only RLS on `ws.project` and `kb.package_version`; it did not test FORCE or `platform.entity` | S1 §6.3; Part V.3 | — |
 | GA-04 | Revision copy algorithm | (a) S1 §6.3 five-step copy; (b) copy-on-read | **(a)** | S1 §6.3 | — |
 | GA-05 | Lifecycle (OD-03) | (a) DRAFT → IN_REVIEW → FROZEN, plus REJECTED, freeze classes WORKING/RELEASE, release records separate; (b) one combined state | **(a)** | CP §3; S1 §4.9; DR-017 | OD-03 |
 | GA-06 | D-1: evaluator availability in S1 (S1 Q-01) | (A) evaluator v0 (applicability subset) in S1; (B) move instantiation to S2; (C) a second, temporary evaluator | **(A)**. v0 sits behind interface I-6, so the engine chosen later (§6) replaces its internals without changing callers. (C) violates the single-evaluator rule | S1 §9.2; DR-018 | D-02 |
@@ -106,7 +106,7 @@ Where AIB Rev 1.1 and Rev 3.x differ, no rule says which one governs.
 
 ## 6. Gate GD — OD-01 reframed (CL-03; register D-12, D-10)
 
-**Correction.** Rev 3.0 framed OD-01 as "neutral JSON AST vs Python subset vs SQL", and titled DR-016 "Neutral JSON AST constraint language". The Closure Pack framed it differently: a custom PEEP DSL (option A) against a constrained existing engine such as CEL (option B), with the neutral JSON AST as the authoring form in either case. Both reviewers found that Rev 3.0 conflated authoring form with engine. **Accepted.** OD-01 is split into three decisions:
+**Correction.** Rev 3.0 framed OD-01 as "neutral JSON AST vs Python subset vs SQL", and titled DR-016 "Neutral JSON AST constraint language". The Closure Pack framed it differently: a custom PEEP DSL (option A) against a constrained existing engine such as CEL (option B), with the neutral JSON AST as the authoring form in either case. Both reviewers found that Rev 3.0 conflated authoring form with engine. **This pack proposes** splitting OD-01 into three decisions (the owner approved OD-01a and OD-01c on 2026-12-05; OD-01b stays open until gate GD):
 
 | ID | Decision | Options | Recommendation | Gate |
 |---|---|---|---|---|
@@ -161,3 +161,18 @@ Any of these replies works:
 - Item-by-item changes ("GA-08: use .NET instead").
 
 The author transcribes the reply into `tasks/CL-03-06/DECISIONS.md`. Approved items become **APPROVED** in `register_data.py` and in the ADR files, with date and channel. S1 implementation (task CL-11) starts after GA and GB are approved; GC must close before S1 can exit.
+
+## 10. Owner decision record (2026-12-05)
+
+| Item | Decision | Status now |
+|---|---|---|
+| §2 / GA-07 precedence | Approved (option C) | DR-045 APPROVED |
+| GA-01 … GA-06, GA-08, GA-09 | Approved as recommended | DR-010, DR-011, DR-017, DR-018, DR-030, DR-031, DR-002 APPROVED; OD-14, OD-03 APPROVED |
+| GB-01 … GB-04 | Approved as recommended | OD-02, OD-04 APPROVED; GB-01 performance check still to run in S1 week 1 |
+| GC-01 … GC-06, GC-08, GC-09 | Approved as recommended | DR-019 APPROVED; OI-031…OI-034 CLOSED |
+| **GC-07** `dcl.2w` oracle | **Not approved** | PROPOSED. S1 Q-10 stays open (gate GC); the WP4A owner must supply or confirm the structure before S1 exit |
+| OD-01a, OD-01c | Approved | DR-046 APPROVED; DR-016 APPROVED (interchange form only) |
+| OD-01b engine | Not decided by design | Open, gate GD |
+| §7 dispositions | Approved as proposed | Items marked "Closed" in §7 are closed; the others keep the state shown |
+
+Channel: owner message in the Claude session, 2026-12-05 02:51 IST, "approve all except GC-07".
