@@ -58,6 +58,8 @@ RECON = [
 ("RC-053","v2.3","§13.14 OD13-02","Tenant model","Single organisation vs multi-tenant SaaS (open)","SUPERSEDED","replaced","Decided by owner direction OD-B","DR-039 option 3"),
 ("RC-054","v2.3","§12.3, §13.3, §13.16","tenant_id in contract envelope and project table; tenant scope proof","tenant_id on envelope and project","ACCEPTED","refined","Extended to every table with RLS","Part V V.3; N.5/N.9 envelopes gain tenant_id; tests T-TEN-01…10"),
 ("RC-055","Rev 3.0","Q.7 ES-1; S.4 MM-06.05","Section citation for three-valued logic","Cites D.6","REJECTED","deferred","D.6 is numerical solvers; K3 is D.5 (constraint evaluation D.7). Found while preparing packet CL-01-02 rev 0.2","Erratum logged for task CL-04; not corrected in Rev 3.0 text by this task"),
+("RC-056","Rev 3.0","T.1 DR-016; T.2 OD-01","OD-01 framing","AST vs Python subset vs SQL","REJECTED","refined","CP frames OD-01 as custom DSL vs constrained engine (CEL), JSON AST in both; Rev 3.0 conflated form and engine (register D-12)","Split into OD-01a/b/c (DCP-001 §6, DR-046 PROPOSED)"),
+("RC-057","Rev 3.0","T.3 OI-031…OI-034","Gate of S1 Q-05…Q-08","GB","REJECTED","refined","S1 Rev 0.2 §9.1 assigns Q-05…Q-08 to GC","Register corrected to GC (task CL-03-06)"),
 ]
 
 # ---------------- ADR register ----------------
@@ -78,7 +80,7 @@ ADR = [
 ("DR-013","K3 + error logic","TRUE/FALSE/UNKNOWN plus ERROR channel","Boolean with defaults","PROPOSED","WP5 owner","AIB §12","GC"),
 ("DR-014","Solver groups","Tarjan SCC; fixed point with relaxation, Broyden fallback; per-context status","Global Newton; manual iteration","PROPOSED","WP5 owner","Part D","S3 entry"),
 ("DR-015","Fidelity levels L0–L6","Every method and result carries fidelity","None","PROPOSED","WP5 owner","Part D","S2 entry"),
-("DR-016","Neutral JSON AST constraint language","One evaluator (OD-01)","Python expressions; SQL; WP4A syntax","PROPOSED","WP5 owner","CP §2.6","GA"),
+("DR-016","Neutral JSON AST as interchange form (engine open; see DR-046, RC-056)","One evaluator (OD-01)","Python expressions; SQL; WP4A syntax","PROPOSED","WP5 owner","CP §2.6","GA"),
 ("DR-017","Lifecycle mapping","DRAFT/IN_REVIEW/FROZEN/REJECTED + release records (OD-03)","Single combined state","PROPOSED","WP2 owner","CP §3","GA"),
 ("DR-018","Evaluator v0 in S1","WP5 delivers applicability subset in S1 (D-1 option A)","Second evaluator; move instantiation to S2","PROPOSED","Architecture owner","S1 §9.2","GA"),
 ("DR-019","Net identity after binding","Inter-stage net at lowest common ancestor; aliases for pre-binding paths","Keep stage-local names","PROPOSED","WP4A owner","AIB §8.5/§17.2; S1 Q-06","GB"),
@@ -107,6 +109,8 @@ ADR = [
 ("DR-042","Storage and secret adapters","ObjectStore port: filesystem adapter locally, S3-compatible in cloud, shared contract tests; secrets via DPAPI/Docker secrets locally, secret manager in cloud","MinIO locally; one adapter","PROPOSED","Platform architect","Part V.5","S1"),
 ("DR-043","Local-to-cloud migration archive","peep-export/0.1 with hashes, preserved IDs and freeze signatures, identity map, sealed audit segment","Database-native dump only","PROPOSED","Platform architect","Part V.8","Before first cloud step"),
 ("DR-044","Data residency","No residency requirement now; data location is per-deployment and per-tenant configuration (platform.tenant.data_location)","India-only; per-tenant region from start","ACCEPTED (OD-RES-1 option 1, 2026-12-05)","Owner","Part V.9","Revisit at first cloud deployment or first external customer"),
+("DR-045","Document precedence","Layered: owner-approved decisions > Rev 3.x incl. delta Parts > S1 Rev 0.2 (S1/S2 execution detail) > CP > AIB Rev 1.1 > WP4A > Independent Review > v2.3 (historical); conflicts recorded, never silently resolved","Rev 3.x supersedes all; AIB governs","PROPOSED","Owner","DCP-001 §2","GA"),
+("DR-046","OD-01 split: interchange form vs runtime engine","OD-01a neutral JSON AST as stored form (approve now); OD-01b engine (custom vs CEL) decided after OD-01c comparison; evaluator v0 behind I-6 meanwhile","Single combined decision (Rev 3.0 framing)","PROPOSED","Architecture owner (WP5 delivers)","DCP-001 §6","GA (OD-01a, OD-01c); GD (OD-01b)"),
 ]
 
 # ---------------- Open decisions and issues ----------------
@@ -161,10 +165,10 @@ OPEN = [
 ("OI-013","Target markets and standards","—","—","—","Compliance authority","—","G-REQ","OPEN"),
 ("OI-014","Parallel operation / redundancy","—","—","—","Product owner","—","G-ARCH","OPEN"),
 ("OI-015","Communications and HMI, EPO","—","—","—","Product owner","—","G-ARCH","OPEN"),
-("OI-031","Root ports on `sys` (S1 Q-05)","—","—","—","WP4A owner","—","GB","OPEN"),
-("OI-032","Owning object of GATE ports (S1 Q-07)","—","—","—","WP4A owner","—","GB","OPEN"),
-("OI-033","Net identity after binding (DR-019)","—","—","—","WP4A owner","—","GB","OPEN"),
-("OI-034","Thermal terminals on clamp/switch (S1 Q-08)","—","—","—","WP4A owner","—","GB","OPEN"),
+("OI-031","Root ports on `sys` (S1 Q-05)","—","—","—","WP4A owner","—","GC","OPEN"),
+("OI-032","Owning object of GATE ports (S1 Q-07)","—","—","—","WP4A owner","—","GC","OPEN"),
+("OI-033","Net identity after binding (DR-019)","—","—","—","WP4A owner","—","GC","OPEN"),
+("OI-034","Thermal terminals on clamp/switch (S1 Q-08)","—","—","—","WP4A owner","—","GC","OPEN"),
 ("OI-041","Organisational role mapping for gates","—","—","—","Product owner","—","S2 entry","OPEN"),
 ("OI-050","MinIO AGPL licence review","—","—","—","Legal","—","S5","OPEN"),
 ("OI-060","20-field specs for non-critical micro-modules","—","—","—","Module owners","—","Each phase entry (EC-1)","OPEN"),
