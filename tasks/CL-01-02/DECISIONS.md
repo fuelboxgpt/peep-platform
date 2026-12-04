@@ -35,4 +35,11 @@ Recommendation: **option 1** (PROPOSED). Local single-user use (the first deploy
 
 ## After review
 
-(Filled from the result report.)
+| ID | Decision | Recommendation | Owner decision | Date | Channel / notes |
+|---|---|---|---|---|---|
+| PROC-2 | Accept the out-of-scope dev dependency `jsonschema>=4.20` in `pyproject.toml` (CX-CL0102-D-005) | Accept | **Accepted** | 2026-12-05 | Claude chat ("accept"); transcribed by Claude |
+| PKT-2 | Acknowledge packet rev 0.4 amendment (FX-B3 × CTX-4 C2 T → F; outcome unchanged) | Acknowledge | **Acknowledged** | 2026-12-05 | Claude chat ("acknowledge"); transcribed by Claude |
+| DOC-1 | Store generated DOCX/PDF masters in the repository | A (per release) / B (per round) | **Neither**: not stored in Git; owner keeps them locally and/or in the claude.ai project | 2026-12-05 | Claude chat ("none"); transcribed by Claude |
+| OD-LIB-1…4, OD-TEN-1…4 | Listed in `RESULT_r1.md` | — | Not yet decided; not merge-blocking | — | Open |
+
+With PROC-2 and PKT-2 recorded, no merge-blocking owner decision remains open for CL-01/CL-02. Merging is the owner's action.
