@@ -1,4 +1,4 @@
--- Executable check for DCP-001 GA-01/GA-02/GA-03 on platform.entity (answers CX-CL-03-06-D-001).
+-- Executable check for DCP-001 GA-01/GA-02/GA-03 on platform.entity (answers CX-CL-03-06-D-001, D-003).
 -- Representative subset of the PROPOSED DDL (Part V.3 rule 5, S1 §6.2), not the full schema.
 -- Run as a superuser against a fresh, empty database (roles are cluster-wide, so drop them first):
 --   dropdb --if-exists peep_entity_check; psql -c 'DROP ROLE IF EXISTS peep_ent_app' -c 'DROP ROLE IF EXISTS peep_ent_owner'
@@ -29,7 +29,8 @@ CREATE TABLE platform.entity (
   kind text NOT NULL,
   design_revision_id uuid NOT NULL,
   PRIMARY KEY (id, design_revision_id),
-  UNIQUE (id, kind, design_revision_id),             -- target of the triple FK (DR-010)
+  UNIQUE (id, kind, design_revision_id),             -- triple key (DR-010)
+  UNIQUE (tenant_id, id, kind, design_revision_id),  -- tenant-scoped target of typed references (V.3 rule 4)
   FOREIGN KEY (tenant_id, design_revision_id)
       REFERENCES platform.design_revision(tenant_id, design_revision_id));
 
@@ -55,15 +56,15 @@ CREATE POLICY tenant_isolation ON platform.entity
   USING (tenant_id = NULLIF(current_setting('peep.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('peep.tenant_id', true), '')::uuid);
 
--- A typed reference from a domain table (triple FK, DR-010).
+-- A typed reference from a domain table: triple FK plus tenant_id (DR-010 + Part V.3 rule 4; CX-CL-03-06-D-003).
 CREATE TABLE ws.design_object (
   tenant_id uuid NOT NULL,
   id uuid NOT NULL,
   kind text NOT NULL CHECK (kind = 'OBJECT'),
   design_revision_id uuid NOT NULL,
   PRIMARY KEY (id, design_revision_id),
-  FOREIGN KEY (id, kind, design_revision_id)
-      REFERENCES platform.entity(id, kind, design_revision_id));
+  FOREIGN KEY (tenant_id, id, kind, design_revision_id)
+      REFERENCES platform.entity(tenant_id, id, kind, design_revision_id));
 
 GRANT SELECT, INSERT, UPDATE ON platform.entity, platform.design_revision, ws.design_object TO peep_ent_app;
 
@@ -118,5 +119,15 @@ INSERT INTO ws.design_object VALUES ('00000000-0000-0000-0000-000000000001','a00
 
 \echo '== E-10 app, typed reference to the same id in another revision. EXPECT ERROR: foreign key'
 INSERT INTO ws.design_object VALUES ('00000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000001','OBJECT','10000000-0000-0000-0000-000000000002');
+
+\echo '== E-11 app, tenant T1, T1-tagged reference to the valid T2 entity triple. EXPECT ERROR: foreign key'
+INSERT INTO ws.design_object VALUES ('00000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000002','OBJECT','10000000-0000-0000-0000-000000000002');
+
+\echo '== E-12 control: same reference with the tenant-less triple FK. EXPECT INSERT 0 1 (shows the gap D-003 found)'
+RESET ROLE;
+CREATE TABLE ws.design_object_triple_only (LIKE ws.design_object);
+ALTER TABLE ws.design_object_triple_only ADD FOREIGN KEY (id, kind, design_revision_id)
+    REFERENCES platform.entity(id, kind, design_revision_id);
+INSERT INTO ws.design_object_triple_only VALUES ('00000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-000000000002','OBJECT','10000000-0000-0000-0000-000000000002');
 
 RESET ROLE;
