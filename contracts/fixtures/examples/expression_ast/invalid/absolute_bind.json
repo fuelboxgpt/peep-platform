@@ -1,0 +1,4 @@
+{
+  "param": "x.y",
+  "bind": "sys/inverter[1]"
+}

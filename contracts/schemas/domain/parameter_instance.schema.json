@@ -1,0 +1,395 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/parameter_instance.schema.json",
+  "title": "Parameter instance (S1 §6.4, DRAFT 0.1.0)",
+  "description": "Port/DTO form of wp3.parameter_instance. Identity (design_revision, bindable, definition_version, context) per Rev 1.1 ID-5. Context is required: DESIGN_WIDE is an explicit context row (GB-03, APPROVED). The S1 §6.4 single-row CHECKs are repeated here; rules needing other tables (SPECIFIED source, unit dimension, duplicate quantity) stay with WP3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bindable",
+    "definition_version_id",
+    "context",
+    "behaviour",
+    "configurability",
+    "lock_stage",
+    "epistemic_status",
+    "provenance",
+    "value_form"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "bindable": {
+      "$ref": "../common/ids.schema.json#/$defs/bindable_ref"
+    },
+    "definition_version_id": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "context": {
+      "$ref": "../common/ids.schema.json#/$defs/context_ref"
+    },
+    "behaviour": {
+      "enum": [
+        "INPUT",
+        "DERIVED",
+        "DESIGN_VARIABLE",
+        "CONSTRAINT",
+        "MEASURED"
+      ]
+    },
+    "configurability": {
+      "enum": [
+        "FIXED",
+        "SELECTABLE",
+        "ENTERED",
+        "NOT_SETTABLE"
+      ]
+    },
+    "fixed_level": {
+      "enum": [
+        "PLATFORM",
+        "FAMILY",
+        "TOPOLOGY"
+      ]
+    },
+    "lock_stage": {
+      "enum": [
+        "NONE",
+        "PRODUCT_CONFIGURATION",
+        "REQUIREMENTS_BASELINE",
+        "ARCHITECTURE_SELECTION",
+        "DESIGN_FREEZE"
+      ]
+    },
+    "epistemic_status": {
+      "enum": [
+        "UNKNOWN",
+        "ASSUMED",
+        "SPECIFIED",
+        "CALCULATED",
+        "SIMULATED",
+        "MEASURED",
+        "VERIFIED"
+      ]
+    },
+    "provenance": {
+      "type": "string",
+      "minLength": 1,
+      "examples": [
+        "USER_ENTRY",
+        "ADOPTED_PROPOSAL",
+        "DERIVATION_RUN"
+      ]
+    },
+    "source_ref": {
+      "type": "string"
+    },
+    "value_form": {
+      "enum": [
+        "SCALAR",
+        "INTERVAL",
+        "BOOLEAN",
+        "ENUM",
+        "STRUCTURED",
+        "ARTIFACT"
+      ],
+      "description": "Enum values NEW (S1 leaves value_form free text; RESULT N-07)"
+    },
+    "num": {
+      "type": "number"
+    },
+    "lo": {
+      "type": "number"
+    },
+    "hi": {
+      "type": "number"
+    },
+    "bool_val": {
+      "type": "boolean"
+    },
+    "enum_val": {
+      "type": "string"
+    },
+    "structured": {
+      "type": "object"
+    },
+    "artifact_ref": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "unit": {
+      "type": "string"
+    },
+    "missing_data_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "override_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "derivation_run_id": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "adopted_from": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "adopting_actor_id": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "configurability": {
+            "const": "FIXED"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "fixed_level"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "fixed_level"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "epistemic_status": {
+            "const": "UNKNOWN"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "missing_data_reason"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "num"
+              ]
+            },
+            {
+              "required": [
+                "lo"
+              ]
+            },
+            {
+              "required": [
+                "hi"
+              ]
+            },
+            {
+              "required": [
+                "bool_val"
+              ]
+            },
+            {
+              "required": [
+                "enum_val"
+              ]
+            },
+            {
+              "required": [
+                "structured"
+              ]
+            },
+            {
+              "required": [
+                "artifact_ref"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "behaviour": {
+            "enum": [
+              "DERIVED",
+              "MEASURED"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "configurability": {
+            "const": "NOT_SETTABLE"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "behaviour": {
+            "const": "DERIVED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "epistemic_status": {
+            "enum": [
+              "UNKNOWN",
+              "CALCULATED",
+              "SIMULATED",
+              "VERIFIED",
+              "ASSUMED"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "behaviour",
+          "epistemic_status"
+        ],
+        "properties": {
+          "behaviour": {
+            "const": "DERIVED"
+          },
+          "epistemic_status": {
+            "not": {
+              "const": "UNKNOWN"
+            }
+          }
+        }
+      },
+      "then": {
+        "anyOf": [
+          {
+            "required": [
+              "derivation_run_id"
+            ]
+          },
+          {
+            "required": [
+              "override_reason"
+            ],
+            "properties": {
+              "epistemic_status": {
+                "const": "ASSUMED"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "provenance": {
+            "const": "ADOPTED_PROPOSAL"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "adopted_from",
+          "adopting_actor_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "SCALAR"
+          }
+        },
+        "not": {
+          "properties": {
+            "epistemic_status": {
+              "const": "UNKNOWN"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "num"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "INTERVAL"
+          }
+        },
+        "not": {
+          "properties": {
+            "epistemic_status": {
+              "const": "UNKNOWN"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "lo",
+          "hi"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "BOOLEAN"
+          }
+        },
+        "not": {
+          "properties": {
+            "epistemic_status": {
+              "const": "UNKNOWN"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "bool_val"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "ENUM"
+          }
+        },
+        "not": {
+          "properties": {
+            "epistemic_status": {
+              "const": "UNKNOWN"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "enum_val"
+        ]
+      }
+    }
+  ]
+}

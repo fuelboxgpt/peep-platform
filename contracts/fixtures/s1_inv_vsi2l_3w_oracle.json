@@ -1,0 +1,162 @@
+{
+  "fixture": "Structure oracle for sys/inverter[1] from inv.vsi2l/3w under configuration F-S1, before system-level binding",
+  "label": "SRC S1 Rev 0.2 §4.3 (from WP4A §8.1–8.4, AT-01). GATE ports owned by the stage (GC-04, APPROVED); TH_CASE declared NOT_CONNECTED, no thermal ports in S1 (GC-05, APPROVED).",
+  "configuration": {
+    "PHASE": [
+      "A",
+      "B",
+      "C"
+    ],
+    "reverse_path_impl": "CO_PACKED_DIODE",
+    "C_dec": 0,
+    "CS": 0,
+    "VS_DC": 0
+  },
+  "stage_path": "sys/inverter[1]",
+  "counts": {
+    "design_objects": 10,
+    "virtual_terminals": 56,
+    "power_nets": 5,
+    "gate_nets": 12,
+    "net_memberships": 50,
+    "terminals_in_no_net": 6,
+    "ports": 8
+  },
+  "breakdown": {
+    "design_objects": {
+      "stage": 1,
+      "legs": 3,
+      "switch_positions": 6
+    },
+    "virtual_terminals": {
+      "on_positions": 30,
+      "leg_boundary": 21,
+      "stage_boundary": 5
+    },
+    "power_net_members": {
+      "#P": 7,
+      "#N": 7,
+      "#MID[A]": 4,
+      "#MID[B]": 4,
+      "#MID[C]": 4
+    },
+    "gate_nets": {
+      "per_phase": [
+        "#G_HI[p]",
+        "#GR_HI[p]",
+        "#G_LO[p]",
+        "#GR_LO[p]"
+      ],
+      "members_each": 2
+    },
+    "terminals_in_no_net": "TH_CASE of each of the 6 positions (declared NOT_CONNECTED, GC-05)"
+  },
+  "ports": [
+    {
+      "name": "DC_IN",
+      "port_type": "DC_BUS_2W",
+      "members": [
+        "P",
+        "N"
+      ]
+    },
+    {
+      "name": "AC_OUT",
+      "port_type": "AC_3PH_3W",
+      "members": [
+        "AC[A]",
+        "AC[B]",
+        "AC[C]"
+      ]
+    },
+    {
+      "name": "GATE_HI[A]",
+      "port_type": "GATE_DRIVE",
+      "members": [
+        "CTRL",
+        "CTRL_REF"
+      ],
+      "owner": "stage"
+    },
+    {
+      "name": "GATE_LO[A]",
+      "port_type": "GATE_DRIVE",
+      "members": [
+        "CTRL",
+        "CTRL_REF"
+      ],
+      "owner": "stage"
+    },
+    {
+      "name": "GATE_HI[B]",
+      "port_type": "GATE_DRIVE",
+      "members": [
+        "CTRL",
+        "CTRL_REF"
+      ],
+      "owner": "stage"
+    },
+    {
+      "name": "GATE_LO[B]",
+      "port_type": "GATE_DRIVE",
+      "members": [
+        "CTRL",
+        "CTRL_REF"
+      ],
+      "owner": "stage"
+    },
+    {
+      "name": "GATE_HI[C]",
+      "port_type": "GATE_DRIVE",
+      "members": [
+        "CTRL",
+        "CTRL_REF"
+      ],
+      "owner": "stage"
+    },
+    {
+      "name": "GATE_LO[C]",
+      "port_type": "GATE_DRIVE",
+      "members": [
+        "CTRL",
+        "CTRL_REF"
+      ],
+      "owner": "stage"
+    }
+  ],
+  "port_type_note": "GATE_DRIVE type name is NEW (S1 §4.3 names the members only; RESULT N-10)",
+  "switching_states": [
+    {
+      "state": "P",
+      "class": "VALID"
+    },
+    {
+      "state": "N",
+      "class": "VALID"
+    },
+    {
+      "state": "Z",
+      "class": "TRANSITIONAL"
+    },
+    {
+      "state": "SHOOT_THROUGH",
+      "class": "PROHIBITED",
+      "hazard": "SHOOT_THROUGH"
+    }
+  ],
+  "variant_F_S1_D": {
+    "adds_design_objects": 6,
+    "adds_nets": 0,
+    "adds_memberships": 12,
+    "power_net_members": {
+      "#P": 10,
+      "#N": 10,
+      "#MID[A]": 6,
+      "#MID[B]": 6,
+      "#MID[C]": 6
+    }
+  },
+  "variant_F_S1_U": {
+    "expected_finding": "STRUCTURE_UNDETERMINED"
+  }
+}

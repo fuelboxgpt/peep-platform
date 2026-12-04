@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/events/envelope.schema.json",
+  "title": "Domain event envelope (N.5, DRAFT 0.1.0)",
+  "description": "Written to the transactional outbox in the same transaction as the change; delivered at least once, ordered per aggregate only; consumers deduplicate on (consumer, event_id). Payload schemas are per event type and version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "aggregate_kind",
+    "aggregate_id",
+    "occurred_at",
+    "correlation_id",
+    "causation_id",
+    "actor",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "event_type": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Za-z]+$"
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "aggregate_kind": {
+      "enum": [
+        "DESIGN_REVISION",
+        "PACKAGE_VERSION",
+        "JOB"
+      ]
+    },
+    "aggregate_id": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "causation_id": {
+      "oneOf": [
+        {
+          "$ref": "../common/ids.schema.json#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actor": {
+      "$ref": "../common/ids.schema.json#/$defs/actor"
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "revision": "11111111-1111-4111-8111-111111111111",
+  "stage_path": "sys/inverter[1]",
+  "topology_revision": "inv.vsi2l/3w@1.0.0",
+  "structure_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "instantiated_structure_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "counts": {
+    "design_objects": 10,
+    "virtual_terminals": 56,
+    "power_nets": 5,
+    "gate_nets": 12,
+    "net_memberships": 50,
+    "terminals_in_no_net": 6,
+    "ports": 8
+  },
+  "ports": [
+    {
+      "path": "sys/inverter[1]:DC_IN",
+      "port_type": "DC_BUS_2W",
+      "members": [
+        "sys/inverter[1].P",
+        "sys/inverter[1].N"
+      ]
+    }
+  ],
+  "findings": []
+}

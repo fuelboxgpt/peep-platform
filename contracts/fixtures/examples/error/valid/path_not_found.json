@@ -1,0 +1,5 @@
+{
+  "code": "PATH_NOT_FOUND",
+  "message": "no element",
+  "element_path": "sys/inverter[2]"
+}

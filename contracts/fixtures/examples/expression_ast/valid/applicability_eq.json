@@ -1,0 +1,12 @@
+{
+  "op": "eq",
+  "args": [
+    {
+      "param": "reverse_path_impl",
+      "bind": "self"
+    },
+    {
+      "enum": "CO_PACKED_DIODE"
+    }
+  ]
+}

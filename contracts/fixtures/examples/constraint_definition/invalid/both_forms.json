@@ -1,0 +1,68 @@
+{
+  "key": "TC-03",
+  "version": "0.1.0",
+  "kind": "PARAMETRIC",
+  "scope_kind": "OBJECT",
+  "scope_selector": {
+    "call": "objects",
+    "args": [],
+    "filter": {
+      "role": "CONTROLLED_SWITCH",
+      "within": "stage"
+    }
+  },
+  "lhs": {
+    "op": "mul",
+    "args": [
+      {
+        "param": "pos.switch.v_block_rated",
+        "bind": "self"
+      },
+      {
+        "param": "derating.k_v",
+        "bind": "stage"
+      }
+    ]
+  },
+  "comparator": "GE",
+  "rhs": {
+    "op": "add",
+    "args": [
+      {
+        "call": "max_over",
+        "args": [
+          {
+            "lambda": {
+              "var": "ctx",
+              "body": {
+                "param": "port.dc_bus.v_dc_hi",
+                "bind": "stage:DC_IN"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "param": "pos.switch.v_overshoot",
+        "bind": "self"
+      }
+    ]
+  },
+  "units": "V",
+  "context_mode": "WORST_CASE_OVER_ENVELOPE",
+  "severity": "HARD",
+  "margin_definition": {
+    "form": "ABSOLUTE",
+    "safe_sign": "POSITIVE"
+  },
+  "justification": {
+    "text": "2L blocking voltage (Rev 3.0 F.8 TC-03; WP4A §11.4)",
+    "sources": [
+      "WP4A §11.4"
+    ]
+  },
+  "source_kind": "TOPOLOGY",
+  "predicate": {
+    "bool": true
+  }
+}

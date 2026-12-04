@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/stage_instance.schema.json",
+  "title": "Stage instance summary returned by I-8 instantiate (DRAFT 0.1.0)",
+  "description": "S1 §7.2 instantiate → StageInstance. Counts let tests compare against the structure oracle (S1 §4.3). Field set NEW (RESULT N-09).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "stage_path",
+    "topology_revision",
+    "structure_hash",
+    "instantiated_structure_hash",
+    "counts",
+    "ports",
+    "findings"
+  ],
+  "properties": {
+    "revision": {
+      "$ref": "../common/ids.schema.json#/$defs/uuid"
+    },
+    "stage_path": {
+      "$ref": "../common/path.schema.json"
+    },
+    "topology_revision": {
+      "$ref": "../common/ids.schema.json#/$defs/topology_revision_ref"
+    },
+    "structure_hash": {
+      "$ref": "../common/ids.schema.json#/$defs/sha256"
+    },
+    "instantiated_structure_hash": {
+      "$ref": "../common/ids.schema.json#/$defs/sha256"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "design_objects",
+        "virtual_terminals",
+        "power_nets",
+        "gate_nets",
+        "net_memberships",
+        "terminals_in_no_net",
+        "ports"
+      ],
+      "properties": {
+        "design_objects": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "virtual_terminals": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "power_nets": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gate_nets": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "net_memberships": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "terminals_in_no_net": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ports": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "port_type",
+          "members"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "../common/path.schema.json"
+          },
+          "port_type": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "../common/path.schema.json"
+            }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "severity"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "ERROR",
+              "WARNING",
+              "INFO"
+            ]
+          },
+          "element_path": {
+            "$ref": "../common/path.schema.json"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

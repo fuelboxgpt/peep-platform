@@ -1,0 +1,18 @@
+{
+  "op": "not",
+  "args": [
+    {
+      "op": "and",
+      "args": [
+        {
+          "param": "state.s_hi",
+          "bind": "self"
+        },
+        {
+          "param": "state.s_lo",
+          "bind": "self"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+"""MOD-06 evaluator port (I-6). Protocol only (CL-07).
+
+The interchange form is the neutral JSON AST (OD-01a, APPROVED;
+``contracts/schemas/domain/expression_ast.schema.json``). The engine behind this port is
+open until gate GD (OD-01b). Evaluator v0 implements it directly in S1 (GA-06).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Protocol
+
+
+class Truth(str, Enum):
+    T = "T"
+    F = "F"
+    U = "U"
+    E = "E"
+
+
+@dataclass(frozen=True)
+class TypedAst:
+    ast: dict[str, Any]
+    result_type: str           # BOOL | QUANTITY | NUMBER | ENUM | INTERVAL
+    dimension: str | None
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    truth: Truth | None        # for boolean expressions
+    value: Any | None          # for value expressions, with unit
+    error_code: str | None     # error channel; set when truth is E
+    trace: tuple[str, ...]     # explanation trace (CP §2.6 G7)
+
+
+class Evaluator(Protocol):
+    def typecheck(self, ast: dict[str, Any], signature: Mapping[str, str]) -> TypedAst:
+        """Errors: EXPR_TYPE_ERROR, EXPR_DIMENSION_ERROR, EXPR_UNKNOWN_FUNCTION"""
+        ...
+
+    def evaluate(self, ast: TypedAst, bindings: Mapping[str, Any], context_key: str) -> Evaluation:
+        """Deterministic and sandboxed; K3 + ERROR semantics (S1 §4.8).
+
+        Errors: EXPR_RESOURCE_LIMIT
+        """
+        ...

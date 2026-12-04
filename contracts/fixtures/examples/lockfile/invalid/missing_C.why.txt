@@ -1,0 +1,1 @@
+Section C must be present (empty is valid, GC-01)

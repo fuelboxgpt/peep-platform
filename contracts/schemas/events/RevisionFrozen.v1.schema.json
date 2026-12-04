@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/events/RevisionFrozen.v1.schema.json",
+  "title": "EV-RevisionFrozen.v1 (N.5, DRAFT 0.1.0)",
+  "description": "Producer MOD-14 (WP2). Payload: revision, freeze class, content hash, lockfile hash (N.5).",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "properties": {
+        "event_type": {
+          "const": "RevisionFrozen"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "aggregate_kind": {
+          "const": "DESIGN_REVISION"
+        },
+        "payload": {
+          "required": [
+            "revision",
+            "freeze_class",
+            "content_hash",
+            "lockfile_hash"
+          ],
+          "properties": {
+            "revision": {
+              "$ref": "../common/ids.schema.json#/$defs/uuid"
+            },
+            "freeze_class": {
+              "enum": [
+                "WORKING",
+                "RELEASE"
+              ]
+            },
+            "content_hash": {
+              "$ref": "../common/ids.schema.json#/$defs/sha256"
+            },
+            "lockfile_hash": {
+              "$ref": "../common/ids.schema.json#/$defs/sha256"
+            }
+          },
+          "type": "object",
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

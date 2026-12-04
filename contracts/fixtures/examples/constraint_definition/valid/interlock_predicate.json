@@ -1,0 +1,37 @@
+{
+  "key": "cell.halfbridge.interlock",
+  "version": "0.1.0",
+  "kind": "STRUCTURAL",
+  "scope_kind": "OBJECT",
+  "scope_selector": {
+    "call": "objects",
+    "args": [],
+    "filter": {
+      "type": "cell.halfbridge"
+    }
+  },
+  "predicate": {
+    "op": "not",
+    "args": [
+      {
+        "op": "and",
+        "args": [
+          {
+            "param": "state.s_hi",
+            "bind": "self"
+          },
+          {
+            "param": "state.s_lo",
+            "bind": "self"
+          }
+        ]
+      }
+    ]
+  },
+  "context_mode": "DESIGN_ONLY",
+  "severity": "HARD",
+  "justification": {
+    "text": "NOT (S_hi AND S_lo) (WP4A §12.2)"
+  },
+  "source_kind": "TOPOLOGY"
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/common/path.schema.json",
+  "title": "Canonical element path (AIB Rev 1.1 §5.3)",
+  "description": "Generated from src/peep/shared/paths.py PATH_PATTERN; a test keeps them equal. Sigils: / object, : port, . terminal, # net.",
+  "type": "string",
+  "maxLength": 1024,
+  "pattern": "^sys(?:/[A-Za-z][A-Za-z0-9_]{0,63}(?:\\[(?:[A-Za-z0-9_-]+|\"(?:\\\\[\"\\\\/\\[\\],:.#]|[^\"\\\\])*\")(?:,(?:[A-Za-z0-9_-]+|\"(?:\\\\[\"\\\\/\\[\\],:.#]|[^\"\\\\])*\"))*\\])?)*(?:[:.#][A-Za-z][A-Za-z0-9_]{0,63}(?:\\[(?:[A-Za-z0-9_-]+|\"(?:\\\\[\"\\\\/\\[\\],:.#]|[^\"\\\\])*\")(?:,(?:[A-Za-z0-9_-]+|\"(?:\\\\[\"\\\\/\\[\\],:.#]|[^\"\\\\])*\"))*\\])?)?$",
+  "examples": [
+    "sys/inverter[1]/leg[A]/S_hi",
+    "sys/inverter[1]:DC_IN",
+    "sys/inverter[1]/leg[A]/S_hi.CTRL_REF",
+    "sys/inverter[1]#MID[A]",
+    "sys#DC1_P"
+  ]
+}

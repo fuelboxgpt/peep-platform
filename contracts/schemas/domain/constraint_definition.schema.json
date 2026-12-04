@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/constraint_definition.schema.json",
+  "title": "Constraint definition (WP4A §11.1, DRAFT 0.1.0)",
+  "description": "Fields from WP4A §11.1. lhs/rhs/applicability are neutral AST nodes (OD-01a). A boolean-only constraint (STRUCTURAL kind, interlocks) uses 'predicate' instead of lhs/comparator/rhs (NEW, RESULT N-06).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "key",
+    "version",
+    "kind",
+    "scope_kind",
+    "scope_selector",
+    "context_mode",
+    "severity",
+    "justification",
+    "source_kind"
+  ],
+  "properties": {
+    "key": {
+      "type": "string",
+      "pattern": "^TC-[0-9]{2}$|^[a-z][a-z0-9_.]*$"
+    },
+    "version": {
+      "$ref": "../common/ids.schema.json#/$defs/semver"
+    },
+    "kind": {
+      "enum": [
+        "STRUCTURAL",
+        "PARAMETRIC"
+      ]
+    },
+    "scope_kind": {
+      "enum": [
+        "TOPOLOGY",
+        "STAGE",
+        "OBJECT",
+        "PORT",
+        "PORT_BINDING",
+        "NET",
+        "CONTEXT"
+      ]
+    },
+    "scope_selector": {
+      "$ref": "expression_ast.schema.json#/$defs/call"
+    },
+    "lhs": {
+      "$ref": "expression_ast.schema.json"
+    },
+    "comparator": {
+      "enum": [
+        "LE",
+        "GE",
+        "EQ",
+        "IN",
+        "SUBSET_OF",
+        "EXISTS",
+        "COUNT_EQ",
+        "METHOD"
+      ]
+    },
+    "rhs": {
+      "$ref": "expression_ast.schema.json"
+    },
+    "predicate": {
+      "$ref": "expression_ast.schema.json"
+    },
+    "units": {
+      "type": "string",
+      "description": "Declared dimension of both sides, checked at publication (EXPR_DIMENSION_ERROR)"
+    },
+    "context_mode": {
+      "enum": [
+        "EACH_CONTEXT",
+        "WORST_CASE_OVER_ENVELOPE",
+        "NAMED_CONTEXTS",
+        "DESIGN_ONLY"
+      ]
+    },
+    "applicability": {
+      "$ref": "expression_ast.schema.json"
+    },
+    "on_unknown": {
+      "enum": [
+        "BLOCK",
+        "ACTIVATE"
+      ],
+      "default": "BLOCK",
+      "description": "WP4A §11.5; ACTIVATE evaluates on UNKNOWN applicability (TC-10)"
+    },
+    "severity": {
+      "enum": [
+        "HARD",
+        "SOFT",
+        "PREFERENCE"
+      ]
+    },
+    "margin_definition": {
+      "type": "object",
+      "required": [
+        "form",
+        "safe_sign"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "form": {
+          "enum": [
+            "ABSOLUTE",
+            "RELATIVE_TO_LIMIT"
+          ]
+        },
+        "safe_sign": {
+          "enum": [
+            "POSITIVE",
+            "NEGATIVE"
+          ]
+        }
+      }
+    },
+    "justification": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "source_kind": {
+      "enum": [
+        "TOPOLOGY",
+        "RULE_PACKAGE",
+        "METHOD",
+        "REQUIREMENT",
+        "COMPONENT_COMPATIBILITY"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "predicate"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "lhs"
+            ]
+          },
+          {
+            "required": [
+              "rhs"
+            ]
+          },
+          {
+            "required": [
+              "comparator"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "required": [
+        "lhs",
+        "comparator",
+        "rhs",
+        "units",
+        "margin_definition"
+      ],
+      "not": {
+        "required": [
+          "predicate"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "op": "subset_of",
+  "args": [
+    {
+      "interval": {
+        "lo": {
+          "param": "port.dc_bus.v_dc_min",
+          "bind": "self:DC_IN"
+        },
+        "hi": {
+          "param": "port.dc_bus.v_dc_max",
+          "bind": "self:DC_IN"
+        }
+      }
+    },
+    {
+      "interval": {
+        "lo": {
+          "qty": {
+            "value": 0.6,
+            "unit": "kV"
+          }
+        },
+        "hi": {
+          "qty": {
+            "value": 800,
+            "unit": "V"
+          }
+        }
+      }
+    }
+  ]
+}

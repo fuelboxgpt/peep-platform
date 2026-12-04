@@ -1,0 +1,1 @@
+At most one port/terminal/net reference
