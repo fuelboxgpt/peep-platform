@@ -1,0 +1,28 @@
+flowchart TB
+  subgraph APP["Application roles (one per module, least privilege)"]
+    R2["peep_wp2"]
+    R3["peep_wp3"]
+    R4["peep_wp4a"]
+    R5["peep_wp5"]
+    RX["peep_bom · peep_sch · peep_fw · peep_pcb · peep_vv"]
+    RAI["peep_ai (proposals only)"]
+  end
+  subgraph PG["PostgreSQL ≥ 15"]
+    PL["platform: entity_kind · entity · audit_event · outbox · inbox"]
+    S2["wp2: design_revision · lockfile_* · package_version · freeze_evaluation · release_record · artifact · evidence · job"]
+    S3["wp3: parameter_definition_version · parameter_instance · operating_context · envelope · proposal"]
+    S4["wp4a: object_type · slot_def · terminal_def · port_* · net_* · design_object · switching_state_def"]
+    S5["wp5: method_version · method_resolution · constraint_* · calculation_run · solver_group_result"]
+    SX["bom · sch · fw · pcb · vv · comp schemas"]
+  end
+  OBJ[("Object store<br/>datasheets, curves (Parquet), waveforms (HDF5),<br/>native EDA/FW/sim files, reports (PDF/A)")]
+  R2 --> S2
+  R3 --> S3
+  R4 --> S4
+  R5 --> S5
+  RX --> SX
+  RAI -. "INSERT proposal tables only" .-> S3
+  S2 & S3 & S4 & S5 & SX --> PL
+  S2 -- "sha256 + URI" --> OBJ
+  PG --> BK["WAL archiving + base backups<br/>(PITR), restore drills"]
+  OBJ --> VER["Object versioning + retention lock"]

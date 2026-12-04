@@ -1,0 +1,14 @@
+Method,Subject,Model form,Key assumptions,Current validation evidence,Status,Next validation
+G-01,Three-phase current,Closed form,Exact algebra,Analytical identity,VERIFIED (code),—
+G-02,Six-pulse rectifier average/overlap,Closed form,"Ideal diodes, constant Id",Literature formula; simulation planned,VERIFIED (code),Simulation correlation S8
+G-03,DC-link capacitor RMS (Kolar),Closed form + numeric oracle,"SPWM, balanced, ripple-free DC",Numeric oracle agreement < 1 %,VERIFIED (code),Measurement S8
+G-04,DC-link minimum,Closed form,Linear modulation; excludes filter drop (AS-12),Analytical,VERIFIED (code),—
+G-05,Battery energy and CP discharge,ECM,FIXTURE OCV curve,Code tests only,VERIFIED (code),Chemistry data OI-008
+G-06,Boost CCM,Closed form,Ideal CCM,Analytical,VERIFIED (code),Simulation S8
+G-07,Semiconductor losses,Waveform + closed form,Linear Esw scaling; Vce0+rI,Waveform vs closed form < 0.5 %,VERIFIED (code),Calibration data OD-13
+G-08,Electrothermal SG,Fixed point,Steady-state average; symmetric legs,Convergence and negative tests,VERIFIED (code),Thermal measurement S8
+G-09/G-10,Inductor and core loss,Area product + iGSE,FIXTURE cores; triangular ripple,iGSE = Steinmetz for sine < 1 %,VERIFIED (code),Core data + measurement
+G-11,LC filter,Closed form,Lossless LC,Analytical,VERIFIED (code),Simulation S8
+G-12,Chain efficiency,Product,Independent stages,Analytical,VERIFIED (code),Measurement
+G-14,Control delay,1.5 Ts,Single-update sampling,Analytical,VERIFIED (code),HIL S7
+G-15,i²t coordination,Ratio check,Adiabatic,Analytical,VERIFIED (code),Fuse data

@@ -1,0 +1,26 @@
+ID,Subject,Options,Trade-offs,Recommendation,Owner,Evidence needed,Closure gate,Status
+OD-01,Constraint expression language,(a) neutral JSON AST; (b) Python subset; (c) SQL,"(a) safe, portable, more tooling; (b) expressive, unsafe","(a), CP §2.6",WP5 owner,Spike corpus TC-01…12,GA,PROPOSED
+OD-02,Unit and quantity library,(a) Pint at boundary; (b) own library; (c) unyt,"(a) mature, slower; (b) control, effort",(a) with SI floats in kernels,WP3 owner,Spike: performance + dimension coverage,GB,TBD
+OD-03,Lifecycle enum confirmation,CP §3 mapping,—,Adopt CP mapping,WP2 owner,Review,GA,PROPOSED
+OD-04,Value-level revision_state,(a) none (revision-level only); (b) per-value states,(b) duplicates revision lifecycle,(a),WP3 owner,S1 tests,GB,TBD
+OD-05,Legacy WP3 key mapping,CP §4 register,—,Adopt CP register,WP3 owner,Migration test,GB,PROPOSED
+OD-06,Runtime pins (lockfile E),(a) container digest; (b) package list,(a) exact; (b) readable,(a) + package list,WP2 owner,Replay test across upgrade,S5,TBD
+OD-07,Project-local topology variants,(a) forbid; (b) allow as project-scoped packages,(b) flexibility vs governance,(b) with publication pipeline,WP4A owner,Use cases,S4,TBD
+OD-08,Parallel devices,(a) multiplicity on assignment; (b) explicit objects,(a) compact; (b) per-device asymmetry,(a) with optional expansion,WP4A owner,Current-sharing method need,S3,TBD
+OD-09,Multi-winding magnetics,(a) winding sub-objects; (b) port groups,—,(a),WP4A owner,Transformer use case,S4,TBD
+OD-10,Commutation loops,(a) derived from cells; (b) declared,—,(b) declared in template,WP4A owner,Layout constraint use,S8,TBD
+OD-11,Reference product identity,UPS vs inverter-charger,Standards and topology,Decide with OI-001,Product owner,Product requirements,G-REQ,TBD
+OD-12,First user and workflow,PE designer vs system architect,—,"PE designer, WF-05/06",Product owner,User interviews,S2 entry,TBD
+OD-13,Calibration product,A product with measured losses/Tj,Data access,Identify one,Product owner,Measured data set,S3 entry,TBD
+OD-14,Entity registry,CP §5 + triple FK,—,Adopt DR-010,WP2 owner,S1 tests,GA,PROPOSED
+D-1,Evaluator availability in S1 (S1 Rev 0.2 §9.2),(A) evaluator v0 in S1; (B) move instantiation; (C) second evaluator,(C) violates AP-08,(A) = DR-018,Architecture owner,Evaluator v0 scope,GA,PROPOSED
+D-2,Lockfile section C in S1 (S1 Rev 0.2 §9.3),(a) empty section satisfies the policy; (b) defer section C,—,"(a), as in S1 Rev 0.2",WP2 + WP5 owners,S1 freeze test,GA,TBD
+OD-001,REV: reference product requirements (with OD-002),Requirements workshop,—,Close through OI-001…OI-015,Product owner,Signed requirement baseline,G-REQ,OPEN (REV)
+OD-002,REV: reference product requirements (with OD-001),Requirements workshop,—,Close through OI-001…OI-015,Product owner,Signed requirement baseline,G-REQ,OPEN (REV)
+OD-006,REV: licence verification per tool,Per-tool licence audit,—,Runtime outcome (NFR-011) plus audit,MOD-16 owner,Licence inventory,S6 entry,OPEN (REV)
+OD-008,REV: AI data boundary for customer RFQs and designs,Self-hosted model vs contracted provider,Capability vs confidentiality,No customer data to external providers without retention/training terms (AI-7),Architecture owner + legal,Contract terms,Before any AI use (S9),OPEN (REV)
+OD-009,REV: MCU/DSP family selection,Per S7 allocation study,—,Decide from CSP results on ≥ 2 families,Firmware lead,Allocation + timing budget results,S7,OPEN (REV)
+OD13-03,Identity provider,Organisation IdP vs Keycloak,—,Organisation IdP,Security owner,IT policy,S1,TBD
+OD-R-1,Hosting,On-prem K8s / cloud K8s / VM compose,Ops cost vs control,VM compose for MVP,Platform architect,IT constraints,S5,TBD
+OD-SIM-1,First automated simulation adapter,PLECS / LTspice / manual only,Licence availability,Decide by licence audit,MOD-12 owner,Licence inventory,S8 entry,TBD
+OD-AI-1,AI evaluation thresholds,Per use case,—,Set before enablement,MOD-17 owner,Labelled sets,S9,TBD

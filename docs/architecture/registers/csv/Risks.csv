@@ -1,0 +1,13 @@
+ID,Risk,Likelihood,Impact,Mitigation,Owner
+RK-01,Effort exceeds plan (REV: 15–20 person-years),High,High,Vertical slices; exit gates; scope cuts at S5,Programme manager
+RK-02,Over-generalised meta-model slows delivery,Medium,High,2L walking skeleton first; NPC only in S4,Architecture owner
+RK-03,Decision owners unavailable; OD/D items slip,High,High,GA gate with dated owners; default recommendations recorded,Architecture owner
+RK-04,No calibration data → models unvalidated,Medium,High,OD-13 early; label fidelity; restrict claims,Product owner
+RK-05,Registry triggers cost write performance,Medium,Medium,Benchmark B-01 in S1; bulk paths,Platform architect
+RK-06,Engineers bypass PEEP (spreadsheets),High,High,CSV/Excel round-trip; fast impact preview; usable UI,Product owner
+RK-07,Manufacturer data licensing restricts curve storage,Medium,Medium,Store references + engineer-digitised curves with provenance,Component engineering
+RK-08,EDA format changes break adapters,Medium,Medium,Adapter version ranges; contract tests on sample projects,MOD-09 owner
+RK-09,MCU catalogue effort and errata modelling,Medium,Medium,Two families first; errata as constraints,Firmware lead
+RK-10,AI proposals trusted without review,Medium,High,Proposal-only identity; UNGROUNDED flags; evaluation gates,Architecture owner
+RK-11,Tool licences unavailable for automation,High,Medium,Manual import path first-class,MOD-12 owner
+RK-12,Silent model misuse outside validity,Medium,High,Validity ranges; OUT_OF_MODEL_RANGE; fidelity shown,WP5 owner

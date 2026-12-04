@@ -1,0 +1,19 @@
+# Local development services (Part R.1). The application service is added in S1.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: peep
+      POSTGRES_USER: peep
+      POSTGRES_PASSWORD: peep-dev-only
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  objectstore:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: peep
+      MINIO_ROOT_PASSWORD: peep-dev-only
+    ports: ["9000:9000", "9001:9001"]
+volumes:
+  pgdata:

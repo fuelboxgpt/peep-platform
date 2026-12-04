@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph S1["1 · Admission and planning"]
+    direction TB
+    A;B;X1;C;D;E;X2;F
+  end
+  subgraph S2["2 · Execution"]
+    direction TB
+    G;H;I;J;K;L;M;N
+  end
+  subgraph S3["3 · Assessment and persistence"]
+    direction TB
+    O;P;Q;R
+  end
+  A["Receive analysis request<br/>(revision, outputs, envelope, fidelity, idempotency key)"] --> B{"Authorised and<br/>revision readable?"}
+  B -- no --> X1["Reject FORBIDDEN / REVISION_CONFLICT"]
+  B -- yes --> C["Load immutable snapshot + lockfile;<br/>verify hashes"]
+  C --> D["Plan: bind methods (lockfile C),<br/>evaluate applicability (K3 logic)"]
+  D --> E{"Unresolved binding or<br/>UNKNOWN applicability?"}
+  E -- yes --> X2["METHOD_BINDING_UNRESOLVED /<br/>STRUCTURE_UNDETERMINED → INCOMPLETE"]
+  E -- no --> F["Build instance graph; Tarjan SCC;<br/>reject unmarked cycles (DEPENDENCY_CYCLE)"]
+  F --> G["Generate contexts from envelope<br/>(corners, sweeps, named points)"]
+  G --> H["Validate inputs: units (OD-02),<br/>ranges, UNKNOWN propagation"]
+  H --> I["Execute DAG nodes in topological order,<br/>vectorised over contexts"]
+  I --> J{"Node is solver group?"}
+  J -- yes --> K["Iterate: fixed point with relaxation;<br/>fallback Broyden; per-context residual"]
+  K --> L{"Converged at context?"}
+  L -- no --> M["Mark context SOLVER_NOT_CONVERGED<br/>(dependent results ERROR)"]
+  L -- yes --> N["Accept values"]
+  J -- no --> N
+  M --> O
+  N --> O["Validity-domain check<br/>(OUT_OF_MODEL_RANGE flags)"]
+  O --> P["Evaluate constraints per context<br/>PASS / FAIL / UNKNOWN / ERROR / N_A"]
+  P --> Q["Persist run: manifest, outputs (Parquet),<br/>residuals, hashes, warnings"]
+  Q --> R["Write DERIVED values (I-4);<br/>assessment + basis; outbox events"]

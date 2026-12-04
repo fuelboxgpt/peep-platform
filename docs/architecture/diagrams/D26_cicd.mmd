@@ -1,0 +1,15 @@
+flowchart TB
+  DEV["Developer / engineer<br/>branch + MR"] --> CI1["CI: lint · types · contract lint<br/>(OpenAPI, JSON Schema)"]
+  CI1 --> CI2["Unit + property tests<br/>golden vectors (worksheets)"]
+  CI2 --> CI3["DB migrations: clean + upgrade<br/>constraint & RLS tests"]
+  CI3 --> CI4["Integration: API ↔ DB ↔ outbox ↔ worker<br/>fault injection"]
+  CI4 --> CI5["Security: SAST, secret scan,<br/>dependency/licence scan, SBOM"]
+  CI5 --> CI6["Build container images<br/>(reproducible, digest-pinned)"]
+  CI6 --> REG[("Image registry<br/>signed (cosign)")]
+  REG --> STG["Staging deploy<br/>(Compose / on-prem host)"]
+  STG --> E2E["E2E vertical-slice suite<br/>+ restore drill"]
+  E2E --> GATE{"Release gate<br/>(human approval)"}
+  GATE --> PROD["Production deploy<br/>(blue/green, DB migrate forward-only)"]
+  subgraph PFW["Product firmware pipeline (separate trust zone)"]
+    F1["Source tag"] --> F2["Hermetic toolchain container<br/>(compiler@version)"] --> F3["Static analysis · unit · SIL"] --> F4["Unsigned image + manifest"] --> F5["Signing service (HSM)<br/>approved release only"]
+  end

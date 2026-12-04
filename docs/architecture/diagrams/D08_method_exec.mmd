@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph KB["Knowledge (pinned via lockfile C)"]
+    MP["Method package<br/>contract · impl hash · vectors"]
+  end
+  REQ["Analysis request<br/>(outputs, envelope, fidelity)"] --> PL
+  subgraph CE["MOD-06 Calculation Engine"]
+    PL["Planner<br/>bind methods to design objects<br/>resolve applicability (3-valued)"]
+    IG["Instance graph<br/>(derived, hashed, cached)"]
+    SCC["Tarjan SCC → solver groups"]
+    EX["Executor<br/>topological order,<br/>vectorised over contexts"]
+    SG["Solver group runner<br/>fixed point / Broyden / Newton"]
+    CV["Constraint evaluator<br/>(single evaluator library)"]
+    PL --> IG --> SCC --> EX
+    EX <--> SG
+    EX --> CV
+  end
+  MP --> PL
+  DM[("Design model snapshot<br/>(immutable, hashed)")] --> PL
+  EX -->|"DERIVED values<br/>(I-4)"| DM
+  CV --> RES[("Run record: manifest,<br/>per-context status, residuals,<br/>outputs (Parquet), hashes")]
+  SG --> RES
+  RES --> EVD["Evidence / assessment"]

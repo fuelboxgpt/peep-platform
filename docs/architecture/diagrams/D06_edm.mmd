@@ -1,0 +1,86 @@
+classDiagram
+  direction LR
+  class ProductVariant {
+    VAR-id
+    configuration hash
+  }
+  class DesignRevision {
+    DREV-id
+    state
+    freeze_class
+    lockfile_hash
+    content_hash
+  }
+  class Lockfile {
+    A packages
+    B topologies
+    C methods
+    D components
+    E runtime
+  }
+  class DesignObject {
+    canonical path sys/inverter[1]/leg[A]/S_hi
+  }
+  class PortInstance {
+    path sys/inverter[1]:DC_IN
+  }
+  class NetInstance {
+    path sys/inverter[1]#MID[A]
+  }
+  class ParameterInstance {
+    [bindable, definition@ver, context]
+    value
+    5 attributes
+  }
+  class OperatingContext {
+    kind
+    variables
+  }
+  class OperatingEnvelope {
+    ranges
+    generators
+    named points
+  }
+  class Requirement {
+    REQ-id
+    statement
+    source span
+  }
+  class RequirementAllocation {
+    DIRECT|DERIVED|VERIFICATION
+  }
+  class ConstraintInstance {
+    definition@ver
+    scope
+  }
+  class ConstraintResult {
+    PASS|FAIL|UNKNOWN|ERROR|NOT_APPLICABLE
+    margin
+  }
+  class ComponentAssignment {
+    role
+    component revision
+    pin map
+  }
+  class DesignDecision {
+    candidates
+    criteria
+    rationale
+    approval
+  }
+  ProductVariant "1" --> "many" DesignRevision
+  DesignRevision "1" --> "1" Lockfile
+  DesignRevision "1" *-- "many" DesignObject
+  DesignObject "1" *-- "many" PortInstance
+  DesignRevision "1" *-- "many" NetInstance
+  DesignRevision "1" *-- "many" OperatingContext
+  OperatingEnvelope "1" --> "many" OperatingContext : generates
+  ParameterInstance --> DesignObject : bindable
+  ParameterInstance --> PortInstance : bindable
+  ParameterInstance --> NetInstance : bindable
+  ParameterInstance --> OperatingContext
+  Requirement "1" --> "many" RequirementAllocation
+  RequirementAllocation --> ConstraintInstance
+  ConstraintInstance "1" --> "many" ConstraintResult : per context
+  ComponentAssignment --> DesignObject
+  DesignDecision --> ConstraintResult : evidence

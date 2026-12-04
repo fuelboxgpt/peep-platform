@@ -1,0 +1,24 @@
+digraph G {
+  graph [rankdir=TB, fontname="Arial", fontsize=12, nodesep=0.25, ranksep=0.45, label="2L VSI stage sys/inverter[1] (inv.vsi2l/3w) — flattened power nets; gate nets omitted (12)", labelloc=t];
+  node [fontname="Arial", fontsize=11];
+  edge [fontname="Arial", fontsize=9, arrowhead=none];
+  P [shape=box, style="rounded,filled", fillcolor="#ffe3e3", label="#P  (DC_RAIL_POS)\n7 members"];
+  N [shape=box, style="rounded,filled", fillcolor="#e3ecff", label="#N  (DC_RAIL_NEG)\n7 members"];
+  DCIN [shape=cds, style=filled, fillcolor="#eeeeee", label="port :DC_IN\nDC_BUS_2W (P,N)"];
+  ACOUT [shape=cds, style=filled, fillcolor="#eeeeee", label="port :AC_OUT\nAC_3PH_3W (AC[A..C])"];
+  DCIN -> P; DCIN -> N;
+  subgraph cluster_A { label="leg[A]  cell.halfbridge"; style=rounded; color="#888888";
+    SAH [shape=box, label="S_hi  pos.switch\nHV LV CTRL CTRL_REF TH_CASE"];
+    SAL [shape=box, label="S_lo  pos.switch\nHV LV CTRL CTRL_REF TH_CASE"];
+    MA [shape=ellipse, style=filled, fillcolor="#fff6cc", label="#MID[A]\n4 members"]; }
+  subgraph cluster_B { label="leg[B]"; style=rounded; color="#888888";
+    SBH [shape=box, label="S_hi"]; SBL [shape=box, label="S_lo"];
+    MB [shape=ellipse, style=filled, fillcolor="#fff6cc", label="#MID[B]\n4"]; }
+  subgraph cluster_C { label="leg[C]"; style=rounded; color="#888888";
+    SCH [shape=box, label="S_hi"]; SCL [shape=box, label="S_lo"];
+    MC [shape=ellipse, style=filled, fillcolor="#fff6cc", label="#MID[C]\n4"]; }
+  P -> SAH [label="HV"]; SAH -> MA [label="LV"]; MA -> SAL [label="HV"]; SAL -> N [label="LV"];
+  P -> SBH; SBH -> MB; MB -> SBL; SBL -> N;
+  P -> SCH; SCH -> MC; MC -> SCL; SCL -> N;
+  MA -> ACOUT [label="AC[A]"]; MB -> ACOUT [label="AC[B]"]; MC -> ACOUT [label="AC[C]"];
+}

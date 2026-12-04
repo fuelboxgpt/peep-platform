@@ -1,0 +1,26 @@
+flowchart LR
+  subgraph PEEP["PEEP canonical electrical design model (MOD-09)"]
+    direction TB
+    ED["ElectricalDesign revision"] --> SH["Sheet / HierBlock<br/>(hier. interfaces = sheet ports)"]
+    SH --> SI["SymbolInstance<br/>refdes, component revision"]
+    SI --> PI["PinInstance<br/>electrical type, pin number"]
+    PI --> SN["SchNet<br/>name, net class, power domain"]
+    SN -. "realises" .-> NI["Topology NetInstance<br/>(power nets from MOD-05)"]
+    SI -. "refdes in" .-> BL["BOM line (MOD-08)"]
+    SN --> RC["Net class / rules<br/>(creepage inputs, current, impedance)"]
+    ISO["Isolation boundary<br/>/ power domain"] --> SN
+  end
+  subgraph ADP["EDA adapter (MOD-16)"]
+    MAP["Mapping table<br/>PEEP id ⇄ EDA uuid/refdes/net"]
+    LOSS["Capability manifest<br/>supported fields · lossy fields"]
+  end
+  subgraph EDA["Native EDA project (authoritative for editing)"]
+    KI["KiCad .kicad_sch / .kicad_pcb<br/>kicad-cli ERC/DRC/netlist/BOM"]
+    AL["Altium project<br/>(governed export script)"]
+  end
+  ED -->|"export / generate<br/>(scaffold only)"| MAP
+  MAP --> KI
+  MAP --> AL
+  KI -->|"import: netlist, BOM, ERC JSON"| MAP
+  AL -->|"manual export package"| MAP
+  MAP -->|"diff + conflict report<br/>(LOSSY_MAPPING warnings)"| ED

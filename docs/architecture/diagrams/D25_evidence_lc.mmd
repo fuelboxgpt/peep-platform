@@ -1,0 +1,14 @@
+stateDiagram-v2
+  [*] --> PLANNED : verification case linked to requirement
+  PLANNED --> READY : readiness gate passed (config, bench, calibration, safety)
+  PLANNED --> BLOCKED : prerequisite missing
+  BLOCKED --> READY : gap closed
+  READY --> EXECUTED : run (calc · sim · build · HIL · lab · manual import)
+  EXECUTED --> EVALUATED : acceptance rule applied (pre-approved criteria)
+  EVALUATED --> REVIEW_REQUIRED
+  REVIEW_REQUIRED --> ACCEPTED : reviewer approves (evidence PASS/FAIL recorded)
+  REVIEW_REQUIRED --> REJECTED_EVIDENCE : invalid setup / insufficient
+  ACCEPTED --> STALE : upstream input, model, config or criteria superseded
+  STALE --> READY : re-run planned
+  ACCEPTED --> CITED_IN_RELEASE : release record references evidence
+  CITED_IN_RELEASE --> [*]

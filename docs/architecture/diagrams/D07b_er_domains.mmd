@@ -1,0 +1,26 @@
+erDiagram
+  REQUIREMENT ||--o{ REQUIREMENT_ALLOCATION : allocates
+  REQUIREMENT_ALLOCATION }o--|| CONSTRAINT_INSTANCE : "compiles to"
+  CONSTRAINT_INSTANCE ||--o{ CONSTRAINT_RESULT : "per context"
+  CALCULATION_RUN ||--o{ CONSTRAINT_RESULT : produces
+  CALCULATION_RUN ||--o{ RUN_OUTPUT : produces
+  COMPONENT ||--o{ COMPONENT_REVISION : versions
+  COMPONENT_REVISION ||--o{ SPEC_FACT : states
+  COMPONENT_REVISION ||--o{ CURVE_ARTIFACT : characterises
+  COMPONENT_ASSIGNMENT }o--|| COMPONENT_REVISION : uses
+  COMPONENT_ASSIGNMENT }o--|| DESIGN_OBJECT : "fills role of"
+  BOM_REVISION ||--o{ BOM_LINE : lists
+  BOM_LINE }o--|| COMPONENT_REVISION : "part"
+  BOM_LINE ||--o{ REFDES : designators
+  SCHEMATIC_REVISION ||--o{ SYMBOL_INSTANCE : places
+  SYMBOL_INSTANCE ||--o{ PIN_INSTANCE : has
+  PIN_INSTANCE }o--o| SCH_NET : "connected to"
+  SYMBOL_INSTANCE }o--|| BOM_LINE : "refdes in"
+  SCH_NET }o--o| NET_INSTANCE : "realises"
+  MCU_ALLOCATION ||--o{ PIN_ALLOCATION : assigns
+  PIN_ALLOCATION }o--|| PIN_INSTANCE : "MCU pin"
+  FIRMWARE_INTERFACE }o--|| PIN_ALLOCATION : "uses resource"
+  BUILD_RUN ||--o{ FIRMWARE_ARTIFACT : emits
+  TEST_EXECUTION ||--o{ TEST_RESULT : yields
+  TEST_RESULT ||--o{ EVIDENCE : "recorded in"
+  EVIDENCE }o--o{ REQUIREMENT : verifies

@@ -1,0 +1,25 @@
+flowchart LR
+  subgraph REQ["Resource demands (from design)"]
+    R1["6 × complementary PWM<br/>dead-time, centre-aligned,<br/>sync to ADC trigger"]
+    R2["ADC: I_a, I_b, I_c, V_dc,<br/>V_ab, V_bc (simultaneous pairs)"]
+    R3["Fast trip input<br/>(desat / OCP comparator → PWM break)"]
+    R4["CAN-FD (BMS), Ethernet (service)"]
+    R5["Encoder? (N/A) · GPIO contactor drive<br/>· watchdog · NVM"]
+  end
+  subgraph CAP["MCU capability model (device@silicon rev)"]
+    C1["Advanced timer TIMx<br/>(3 complementary pairs, break input)"]
+    C2["ADC1/ADC2 dual mode,<br/>injected trigger from TIMx TRGO"]
+    C3["Comparators COMPx → break"]
+    C4["FDCAN1, ETH MAC"]
+    C5["GPIO bank pins + pin-mux table"]
+  end
+  subgraph SOL["Allocation solver"]
+    S1["Constraint solve:<br/>pin-mux uniqueness · same-timer sync ·<br/>ADC pairing · DMA channel conflicts ·<br/>clock tree feasibility"]
+  end
+  R1 & R2 & R3 & R4 & R5 --> S1
+  C1 & C2 & C3 & C4 & C5 --> S1
+  S1 --> OUT1["PinAllocation rows<br/>(MCU pin ↔ schematic pin/net)"]
+  S1 --> OUT2["PeripheralAllocation<br/>(TIM1 CH1..3/CH1N..3N, ADC1 IN3 …)"]
+  S1 --> OUT3["Conflicts → RESOURCE_CONFLICT<br/>with minimal unsatisfiable set"]
+  OUT1 --> SCHL["Schematic MCU symbol pins"]
+  OUT2 --> FWC["Firmware BSP config<br/>(generated header, reviewed)"]

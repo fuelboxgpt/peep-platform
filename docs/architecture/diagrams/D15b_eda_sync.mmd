@@ -1,0 +1,24 @@
+sequenceDiagram
+  autonumber
+  actor EE as Electrical engineer
+  participant SCH as MOD-09 Electrical design
+  participant IG as MOD-16 Gateway
+  participant AG as Agent (kicad-cli)
+  participant EV as MOD-14 Evidence
+  EE->>SCH: import(ED revision, KiCad project artefact)
+  SCH->>IG: job kicad.export_netlist + kicad.export_bom + kicad.run_erc
+  IG->>AG: signed job (project hash)
+  AG-->>IG: netlist.xml, bom.csv, erc.json (+ tool version)
+  IG->>EV: store artefacts (sha256)
+  IG-->>SCH: manifest
+  SCH->>SCH: parse to canonical candidate model (sandboxed parser)
+  SCH->>SCH: 3-way diff (base = last synced snapshot, ours = PEEP model, theirs = EDA)
+  SCH->>SCH: classify changes: EDA-owned (placement, graphics) / PEEP-owned (component identity, net class) / shared
+  alt no conflicts
+    SCH-->>EE: preview: +2 symbols, 1 net renamed, LOSSY: 3 fields
+    EE->>SCH: accept
+    SCH->>SCH: apply in DRAFT, new sync snapshot, ERC results ingested
+  else conflicts
+    SCH-->>EE: conflict report (field, ours, theirs, base) — no auto-resolution
+  end
+  SCH->>EV: outbox ElectricalDesignSynchronised.v1

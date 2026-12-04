@@ -1,0 +1,32 @@
+classDiagram
+  direction TB
+  class TopologyDefinition { key inv.vsi2l; function DC_AC }
+  class TopologyVariant { variant_key 3w|4w }
+  class TopologyRevision { semver; state; change_class; structure_hash; content_hash }
+  class ObjectType { key; LEAF|COMPOSITE; is_switching_cell }
+  class SlotDef { slot_name; child_type; min..max; index_domain; applicability AST }
+  class TerminalDef { name; nature POWER|SIGNAL|THERMAL; domain; direction; required; boundary }
+  class PortDef { name; port_type; member terminals }
+  class PortType { key DC_BUS_2W; conforms_to }
+  class NetDef { name_pattern MID[p]; domain; expected_potential }
+  class NetDefMember { slot + index expr + terminal }
+  class SwitchingStateDef { state_key; gate_vector; class; hazard; conduction paths }
+  class TransitionDef { from; to; gate-event sequence }
+  class ConstraintDefinition { AST; severity }
+  class MethodBinding { analysis_key; candidates; mode }
+  TopologyDefinition "1" *-- "many" TopologyVariant
+  TopologyVariant "1" *-- "many" TopologyRevision
+  TopologyRevision --> ObjectType : root
+  ObjectType "1" *-- "many" SlotDef
+  SlotDef --> ObjectType : child
+  ObjectType "1" *-- "many" TerminalDef
+  ObjectType "1" *-- "many" PortDef
+  PortDef --> PortType
+  PortDef --> TerminalDef : members
+  ObjectType "1" *-- "many" NetDef
+  NetDef "1" *-- "many" NetDefMember
+  NetDefMember --> TerminalDef
+  ObjectType "1" *-- "many" SwitchingStateDef
+  ObjectType "1" *-- "many" TransitionDef
+  TopologyRevision "1" *-- "many" ConstraintDefinition
+  TopologyRevision "1" *-- "many" MethodBinding

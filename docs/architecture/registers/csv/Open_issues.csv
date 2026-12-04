@@ -1,0 +1,24 @@
+ID,Subject,Owner,Closure gate,Status
+OI-061,"REV decision items OD-003, OD-004, OD-005, OD-007, OD-010 not individually re-verified against the Review text in this revision",Architecture owner,GA,OPEN
+OI-001,Product identity (UPS vs inverter-charger),Product owner,G-REQ,OPEN
+OI-002,Output kVA and PF envelope,Product owner,G-REQ,OPEN
+OI-003,Neutral / four-wire output,Product owner,G-ARCH,OPEN
+OI-004,Unbalanced and non-linear load capability,Product owner,G-ARCH,OPEN
+OI-005,Short-circuit current and duration,Product owner,G-DES,OPEN
+OI-006,Overload profile,Product owner,G-DES,OPEN
+OI-007,"Input tolerance, PF/THD, charger power",Product owner,G-ARCH,OPEN
+OI-008,Battery chemistry and voltage window,Battery/system authority,G-ARCH,OPEN
+OI-009,Backup-time definition,Product owner,G-REQ,OPEN
+OI-010,Earthing and isolation,Product owner,G-ARCH,OPEN
+OI-011,"Ambient, altitude, cooling, IP",Product owner,G-DES,OPEN
+OI-012,Design life and retention period,Product owner / quality,G-REQ,OPEN
+OI-013,Target markets and standards,Compliance authority,G-REQ,OPEN
+OI-014,Parallel operation / redundancy,Product owner,G-ARCH,OPEN
+OI-015,"Communications and HMI, EPO",Product owner,G-ARCH,OPEN
+OI-031,Root ports on `sys` (S1 Q-05),WP4A owner,GB,OPEN
+OI-032,Owning object of GATE ports (S1 Q-07),WP4A owner,GB,OPEN
+OI-033,Net identity after binding (DR-019),WP4A owner,GB,OPEN
+OI-034,Thermal terminals on clamp/switch (S1 Q-08),WP4A owner,GB,OPEN
+OI-041,Organisational role mapping for gates,Product owner,S2 entry,OPEN
+OI-050,MinIO AGPL licence review,Legal,S5,OPEN
+OI-060,20-field specs for non-critical micro-modules,Module owners,Each phase entry (EC-1),OPEN

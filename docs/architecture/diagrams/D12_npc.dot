@@ -1,0 +1,21 @@
+digraph G {
+  graph [rankdir=TB, fontname="Arial", fontsize=12, nodesep=0.35, ranksep=0.35, label="3L NPC (diode-clamped) leg[p] of sys/inverter[1] (inv.npc3l/diode_clamped) — legs B, C identical", labelloc=t];
+  node [fontname="Arial", fontsize=11];
+  edge [fontname="Arial", fontsize=9, arrowhead=none];
+  P [shape=box, style="rounded,filled", fillcolor="#ffe3e3", label="#P (3 legs: 4 + stage members)"];
+  X1 [shape=ellipse, style=filled, fillcolor="#f0e0ff", label="#X1[p]  3 members"];
+  MID [shape=ellipse, style=filled, fillcolor="#fff6cc", label="#MID[p]  SWITCHING_NODE"];
+  X2 [shape=ellipse, style=filled, fillcolor="#f0e0ff", label="#X2[p]  3 members"];
+  N [shape=box, style="rounded,filled", fillcolor="#e3ecff", label="#N"];
+  NP [shape=box, style="rounded,filled", fillcolor="#e6ffe6", label="#NP  DC_MIDPOINT\n10 members"];
+  S1 [shape=box, label="S1 outer upper\npos.switch (gate ref X1)"];
+  S2 [shape=box, label="S2 inner upper\npos.switch (gate ref MID)"];
+  S3 [shape=box, label="S3 inner lower\npos.switch (gate ref X2)"];
+  S4 [shape=box, label="S4 outer lower\npos.switch (gate ref N)"];
+  D1 [shape=box, style=dashed, label="Dc1 pos.clamp\ncathode X1, anode NP"];
+  D2 [shape=box, style=dashed, label="Dc2 pos.clamp\ncathode NP, anode X2"];
+  P -> S1 [label="HV"]; S1 -> X1 [label="LV"]; X1 -> S2 [label="HV"]; S2 -> MID [label="LV"];
+  MID -> S3 [label="HV"]; S3 -> X2 [label="LV"]; X2 -> S4 [label="HV"]; S4 -> N [label="LV"];
+  X1 -> D1 [label="K"]; D1 -> NP [label="A"]; NP -> D2 [label="K"]; D2 -> X2 [label="A"];
+  {rank=same; X1; D1;} {rank=same; X2; D2;} {rank=same; MID; NP;}
+}

@@ -1,0 +1,21 @@
+Architecture requirement,Subject,Parts,Modules,Interfaces,Tests,Gate
+FR-REQ-001..003,"Requirement ingestion, maintenance, allocation","A.4, O.3",MOD-03,I-11,T-REQ (S2 P-16…P-19),G-REQ
+PR-03 / FR design model,Object-bound parameters and contexts,E,MOD-05 PC,"I-3, I-4",S1 P-06…P-12,GB
+Topology modelling,"Meta-model, 2L, NPC",F,"MOD-05 DS, MOD-04","I-2, I-5, I-8",S1 P-13…P-15; F.11/F.12 counts,GB/S4
+Method execution,"Method packages, planning, solver groups","D, G","MOD-06, MOD-04","I-6, I-9, I-12",Worksheets 36/36; TV-G*,S2/S3
+Component intelligence,"Selection, curves, pin maps",H,MOD-07,"I-10, I-13",T-CMP,S3
+BOM first-class,"Kinds, effectivity, alternates, diff",H,MOD-08,I-14,T-BOM-01…10,G-BOM
+Schematic first-class,"Canonical model, 3-way sync, checks",I,MOD-09,"I-15, I-20",T-SCH-01…12,G-SCH
+Firmware first-class,"MCU allocation, HAL, timing, builds",J,MOD-10,I-16,T-FW-01…14,G-FWA/G-FWR
+PCB constraints,Inputs not values; mfg package,K,MOD-11,I-17,T-PCB-01…08,G-PCB
+Simulation & V&V,"Templates, correlation, readiness, evidence",L,"MOD-12, MOD-13","I-18, I-19","T-SIM, T-VV",G-VER
+Traceability & impact,"Staleness, impact report, XG gates",P,"MOD-06, MOD-14",I-12,P.6 worksheets; XG-1…6,G-CCB
+NFR-001 Reproducibility,Replay identical hashes,"D, M, R","MOD-06, MOD-14","I-9, I-12",Replay tests (S2),XS2
+NFR-002 Integrity,Triple FK,M,MOD-14,—,"S1 N-13, N-16",GB
+NFR-003 Auditability,Audit + outbox in one transaction,"M, N","MOD-01, MOD-15",I-21,Transaction tests,GB
+NFR-004/005 Performance,"p95, impact preview",R.5,all,—,B-01…B-05,S5
+"NFR-006/007 Availability, recovery","SLA, RPO/RTO",R.6,platform,—,Restore drill,S5
+NFR-008 Security,"OIDC, RBAC, signed jobs",Q,"MOD-01, MOD-16",I-20,Security tests,S5
+NFR-010 Extensibility,Knowledge-only extension,"D, F",MOD-04,I-1,S4 exit demo,S4
+NFR-011 Licence compliance,No circumvention,"N.9, R.2",MOD-16,I-20,Adapter tests,S6
+AI governance,Proposal-only,Q.8,MOD-17,I-22,AI evaluation harness,S9

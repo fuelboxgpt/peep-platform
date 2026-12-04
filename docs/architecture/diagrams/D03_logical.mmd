@@ -1,0 +1,43 @@
+flowchart TB
+  subgraph L5["L5 Experience & governance"]
+    UI["MOD-18 Web UI / BFF"]
+    WF["MOD-15 Workflow, Jobs<br/>& Notifications"]
+    AI["MOD-17 AI Assistance<br/>(proposals only)"]
+  end
+  subgraph L4["L4 Engineering domains (product development)"]
+    BOM["MOD-08 BOM<br/>Engineering"]
+    SCH["MOD-09 Electrical Design<br/>& Schematic"]
+    FW["MOD-10 MCU/DSP &<br/>Firmware"]
+    PCB["MOD-11 PCB &<br/>Manufacturing"]
+    SIM["MOD-12 Simulation<br/>Integration"]
+    VV["MOD-13 Verification<br/>& Test"]
+  end
+  subgraph L3["L3 Engineering core"]
+    CE["MOD-06 Calculation Engine<br/>planner · executor · solver groups<br/>evaluator · constraints · impact"]
+    CI["MOD-07 Component<br/>Intelligence"]
+  end
+  subgraph L2["L2 Design model"]
+    RQ["MOD-03 Requirements<br/>& Allocation"]
+    DM["MOD-05 Design Model<br/>DS structure (WP4A) · PC parameters<br/>& contexts (WP3)"]
+  end
+  subgraph L1["L1 Knowledge"]
+    KB["MOD-04 Knowledge Base<br/>packages · object types · parameter defs<br/>methods · topologies · rules · templates"]
+  end
+  subgraph L0["L0 Platform foundation"]
+    ID["MOD-01 Identity,<br/>Access & Audit"]
+    WS["MOD-02 Workspace,<br/>Product & Variant"]
+    EV["MOD-14 Evidence, Revision<br/>& Release (registry, lockfile)"]
+    IG["MOD-16 Integration Gateway<br/>agents & adapters"]
+  end
+  UI --> WF & L4 & L3 & L2
+  AI -->|"same command API,<br/>restricted identity"| L4 & L2
+  WF --> L4 & L3
+  L4 --> CE & CI & DM
+  SIM & FW & PCB & SCH --> IG
+  CE --> DM & KB
+  CI --> KB
+  RQ --> DM
+  DM --> KB
+  L2 & L3 & L4 --> EV
+  KB --> EV
+  EV --> ID

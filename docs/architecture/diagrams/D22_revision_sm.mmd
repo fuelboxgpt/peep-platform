@@ -1,0 +1,19 @@
+stateDiagram-v2
+  [*] --> DRAFT : create_draft(parent?)
+  DRAFT --> IN_REVIEW : submit
+  IN_REVIEW --> DRAFT : return_to_draft(comments)
+  IN_REVIEW --> REJECTED : reject (terminal)
+  IN_REVIEW --> FROZEN : request_freeze(class) [P1..P5 | P1..P9 met]
+  FROZEN --> SUPERSEDED : successor frozen & designated
+  REJECTED --> [*]
+  SUPERSEDED --> [*]
+  state FROZEN {
+    [*] --> NoRelease
+    NoRelease --> Released : release_record RELEASED (scope)
+    Released --> Withdrawn : release_record WITHDRAWN
+    Withdrawn --> Released : re-release (OPEN Q-20)
+  }
+  note right of FROZEN
+    Content immutable. RECORD kinds (runs, results,
+    evidence, assessments, release records) append-only.
+  end note

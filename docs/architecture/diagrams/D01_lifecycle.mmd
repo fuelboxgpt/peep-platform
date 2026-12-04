@@ -1,0 +1,28 @@
+flowchart TB
+  subgraph DEF["Definition"]
+    direction LR
+    A1["PRD / RFQ intake"] --> A2["Requirements analysis<br/>& product definition"] --> A3["Functional<br/>decomposition"]
+  end
+  subgraph ARC["Architecture"]
+    direction LR
+    B1["System architecture<br/>& operating modes"] --> B2["Power-stage topology<br/>selection"] --> B3["Engineering methods<br/>& calculations"]
+  end
+  subgraph DET["Detailed design"]
+    direction LR
+    C1["Component selection<br/>& validation"] --> C2["Structured BOM"] --> C3["Electrical design<br/>& schematic"] --> C4["MCU/DSP selection<br/>& resource allocation"] --> C5["Firmware architecture<br/>& development"]
+  end
+  subgraph VER["Verification"]
+    direction LR
+    D1["Simulation &<br/>design verification"] --> D2["PCB design &<br/>integration"] --> D3["HW / FW testing"] --> D4["System validation"]
+  end
+  subgraph REL["Release & operation"]
+    direction LR
+    E1["Configuration, revision<br/>& release"] --> E2["Field feedback &<br/>engineering change"]
+  end
+  A3 --> B1
+  B3 --> C1
+  C5 --> D1
+  D4 --> E1
+  E2 -. "change request<br/>(impact analysis)" .-> A2
+  D3 -. "defect → change" .-> C1
+  B3 -. "iterate" .-> B2

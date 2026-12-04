@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+worksheets/results.md
+worksheets/results.json
+worksheets/change_impact.json
+docs/architecture/build/*.docx
+docs/architecture/build/*.pdf
+docs/architecture/build/thumbs/

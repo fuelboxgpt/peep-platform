@@ -1,0 +1,29 @@
+flowchart LR
+  FSW["sys/inverter[1]<br/>inv.vsi2l.stage.f_sw<br/>(DESIGN_VARIABLE)"]
+  VDC["sys/inverter[1]:DC_IN<br/>port.dc_bus.v_dc"]
+  MOD["modulation (SELECTABLE)"]
+  WF["wave.2l_carrier_based<br/>device current waveforms"]
+  PSW["loss.switching_generic<br/>P_sw per position"]
+  PC["loss.conduction_generic<br/>P_cond per position"]
+  subgraph SG1["Solver group SG-ET (per position, per context)"]
+    TJ["thermal.foster_network<br/>T_j"]
+    PL["P_loss(T_j)"]
+    TJ <--> PL
+  end
+  RIP["ripple.dc_current_2l<br/>I_cap,rms"]
+  FIL["filter.lc_standalone<br/>ripple / THD"]
+  CTL["control timing<br/>T_s, delay, phase lag"]
+  TC03["TC-03 blocking voltage"]
+  TJC["T_j limit (rules.derating)"]
+  ESR["DC-link cap life / ESR loss"]
+  FWB["firmware build config<br/>PWM period register"]
+  FSW --> PSW & FIL & CTL & FWB
+  VDC --> WF & PSW & TC03
+  MOD -. "APPLICABILITY" .-> WF
+  WF --> PC & PSW & RIP
+  PC --> PL
+  PSW --> PL
+  TJ --> TJC
+  RIP --> ESR
+  classDef changed fill:#ffd9a8,stroke:#c66
+  class FSW changed

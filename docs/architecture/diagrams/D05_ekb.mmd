@@ -1,0 +1,34 @@
+classDiagram
+  direction LR
+  class KnowledgePackage {
+    package_id : text  (e.g. topo.inverters)
+    semver
+    content_hash
+    package_type
+    state : DRAFT|PUBLISHED|DEPRECATED|RETIRED
+  }
+  class QuantityKind { key; SI dimension vector; canonical_unit }
+  class ObjectType { key (pos.switch, cell.halfbridge); kind LEAF|COMPOSITE }
+  class ParameterDefinition { key = bindable_type.name; quantity_identity; value_form; behaviour default }
+  class MethodPackage { method_key@semver; contract; implementation hash; validity domain; fidelity }
+  class TopologyRevision { key/variant@semver; structure_hash }
+  class ConstraintDefinition { AST; severity HARD|SOFT|PREFERENCE; applicability }
+  class RulePackage { derating / design rules; source edition }
+  class SimulationTemplate { tool; version range; probe map; reproducibility class }
+  class ComponentRevision { mfr:MPN#spec_rev; spec facts; curves }
+  class StandardClauseRef { standard; edition; clause; jurisdiction }
+  KnowledgePackage "1" *-- "many" ObjectType
+  KnowledgePackage "1" *-- "many" ParameterDefinition
+  KnowledgePackage "1" *-- "many" MethodPackage
+  KnowledgePackage "1" *-- "many" TopologyRevision
+  KnowledgePackage "1" *-- "many" ConstraintDefinition
+  KnowledgePackage "1" *-- "many" RulePackage
+  KnowledgePackage "1" *-- "many" SimulationTemplate
+  ParameterDefinition --> QuantityKind
+  ParameterDefinition --> ObjectType : bindable_type
+  TopologyRevision --> ObjectType : root + slots
+  MethodPackage --> ParameterDefinition : typed I/O
+  MethodPackage --> ObjectType : applies_to
+  ConstraintDefinition --> ParameterDefinition : operands
+  RulePackage --> StandardClauseRef : source
+  ComponentRevision --> ParameterDefinition : spec facts

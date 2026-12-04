@@ -1,0 +1,23 @@
+sequenceDiagram
+  autonumber
+  actor Eng as Engineer
+  participant CP as MOD-07 Components
+  participant DM as MOD-05 Design model
+  participant CE as MOD-06 Calc engine
+  participant BOM as MOD-08 BOM
+  participant SCH as MOD-09 Schematic
+  participant FW as MOD-10 Firmware
+  participant VV as MOD-13 Verification
+  participant EV as MOD-14 Revision/Evidence
+  Eng->>DM: change assignment leg[*]/S_* → new component revision (DRAFT rev)
+  DM->>EV: outbox ComponentAssignmentChanged.v1
+  EV->>CE: compute impact (trace graph + re-derived instance graph)
+  CE-->>EV: stale: loss, SG-ET, TC-03, Tj limit, gate-drive checks
+  EV->>BOM: BOM lines of affected roles → CHANGE_PENDING
+  EV->>SCH: symbol/pin map differences (pin count, pin names)
+  EV->>FW: gate-driver timing (t_dead min), desat threshold params
+  EV->>VV: tests linked to affected requirements → TEST_REVIEW
+  EV-->>Eng: Impact report (paths, causes, required actions, approvers)
+  Eng->>CE: re-evaluate stale (vectorised over envelope)
+  CE-->>Eng: new results, 2 constraints changed state
+  Eng->>DM: decision record (accept / revert) with run IDs

@@ -1,0 +1,19 @@
+Module,Name,Layer,Owner,Data owned (schemas/tables)
+MOD-01,"Identity, Access & Audit",L0,Platform architect,"platform (user, grants, audit_event)"
+MOD-02,"Workspace, Product & Variant",L1,WP2,ws
+MOD-03,Requirements & Allocation,L2,Requirements lead,req
+MOD-04,Knowledge Base,L1,WP2 (registry) + content owners,"wp2.package_*, content tables per type"
+MOD-05,"Design Model (DS = WP4A, PC = WP3)",L2,WP4A / WP3,"wp4a instance tables, wp3"
+MOD-06,Analysis & Constraints,L3,WP5,wp5
+MOD-07,Component Intelligence,L2,Component engineering,comp
+MOD-08,BOM Engineering,L3,Component/manufacturing engineering,bom
+MOD-09,Electrical Design (Schematic),L3,Hardware engineering tools,sch
+MOD-10,MCU/DSP & Firmware,L3,Firmware lead,fw
+MOD-11,PCB Constraints & Manufacturing,L3,Hardware engineering tools,pcb
+MOD-12,Simulation Integration,L3,Simulation lead,sim
+MOD-13,Verification & Test,L4,Test manager,vv
+MOD-14,"Revision, Evidence & Release",L1,WP2,"wp2 (revision, lockfile, artifact, evidence, release, trace_link), chg"
+MOD-15,"Workflow, Jobs & Notifications",L0,Platform architect,"wp2.job, wp2.approval_record, platform.outbox_event/inbox"
+MOD-16,"Integration Gateway, Agents & Adapters",L4,Platform architect,integ
+MOD-17,AI Assistance,L5,Architecture owner,ai
+MOD-18,Web UI / BFF,L5,Frontend lead,none (reads via APIs)

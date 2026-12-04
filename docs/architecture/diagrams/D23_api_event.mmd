@@ -1,0 +1,21 @@
+sequenceDiagram
+  autonumber
+  participant C as Client (UI / script)
+  participant API as REST API /api/v1
+  participant M as Domain module (tx)
+  participant DB as PostgreSQL
+  participant OB as Outbox relay
+  participant W as Worker / consumer
+  C->>API: PUT /designs/{rev}/parameters/{path} (If-Match: 12, Idempotency-Key)
+  API->>API: authN (OIDC), authZ (project scope), schema validate
+  API->>M: set_parameter(cmd)
+  M->>DB: BEGIN, check idempotency_key, update, audit_event, outbox_event, COMMIT
+  M-->>API: 200 {revision 13, invalidation_preview_ref}
+  API-->>C: 200 + ETag 13
+  loop poll / LISTEN
+    OB->>DB: SELECT … FROM outbox WHERE published_at IS NULL FOR UPDATE SKIP LOCKED
+    OB->>W: deliver ParameterValuesChanged.v1 (at-least-once)
+    W->>DB: inbox dedupe (consumer, event_id) ON CONFLICT DO NOTHING
+    W->>DB: mark dependents stale, enqueue jobs
+    OB->>DB: published_at = now()
+  end

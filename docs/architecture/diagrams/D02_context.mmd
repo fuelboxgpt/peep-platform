@@ -1,0 +1,32 @@
+flowchart TB
+  subgraph users["People"]
+    U1["Product owner /<br/>customer engineer"]
+    U2["Power-electronics<br/>engineer"]
+    U3["Hardware / layout<br/>engineer"]
+    U4["Firmware engineer"]
+    U5["Test & lab engineer"]
+    U6["Quality / release<br/>authority"]
+  end
+  P(["PEEP<br/>Power Electronics Engineering Platform<br/>system of record for engineering intent,<br/>knowledge, decisions, revisions and evidence"])
+  subgraph tools["Specialist tools (authoritative for their own execution)"]
+    T1["Simulators<br/>PLECS · PSIM · LTspice · Simulink"]
+    T2["EDA<br/>KiCad · Altium"]
+    T3["Firmware toolchains<br/>GCC/vendor · CMake · analyzers"]
+    T4["HIL rigs &<br/>lab instruments"]
+    T5["FEA<br/>FEMM · Ansys"]
+  end
+  subgraph ext["External systems"]
+    X1["Component data &<br/>distributor APIs"]
+    X2["PLM / ALM / ERP"]
+    X3["Source control<br/>(Git)"]
+    X4["Identity provider<br/>(OIDC)"]
+    X5["Signing service / HSM"]
+  end
+  users -- "browser (HTTPS)" --> P
+  P -- "jobs via local/remote agents" --> tools
+  tools -- "native artefacts, results" --> P
+  P <-- "REST / file exchange" --> X2
+  X1 -- "snapshots (licence-bound)" --> P
+  P <-- "commits, tags" --> X3
+  X4 -- "tokens" --> P
+  P -- "signing requests" --> X5

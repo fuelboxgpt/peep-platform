@@ -1,0 +1,24 @@
+digraph M {
+  graph [rankdir=BT, fontname="Arial", fontsize=12, nodesep=0.3, ranksep=0.55, label="Module dependency graph — arrows point from dependent module to the module it uses (no cycles; enforced by import-linter)", labelloc=t];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=10, fillcolor="#f4f4f4"];
+  edge [color="#555555", arrowsize=0.7];
+  subgraph cluster0 { label="L0 Foundation"; style=dashed; M01 [label="MOD-01 Identity,\nAccess & Audit"]; M02 [label="MOD-02 Workspace,\nProduct & Variant"]; M14 [label="MOD-14 Evidence,\nRevision & Release"]; M16 [label="MOD-16 Integration\nGateway & Agents"]; }
+  subgraph cluster1 { label="L1 Knowledge"; style=dashed; M04 [label="MOD-04 Knowledge\nBase", fillcolor="#e8f0ff"]; }
+  subgraph cluster2 { label="L2 Design model"; style=dashed; M03 [label="MOD-03 Requirements\n& Allocation"]; M05 [label="MOD-05 Design Model\n(DS + PC)", fillcolor="#e8f0ff"]; }
+  subgraph cluster3 { label="L3 Engineering core"; style=dashed; M06 [label="MOD-06 Calculation\nEngine", fillcolor="#ffe8d6"]; M07 [label="MOD-07 Component\nIntelligence", fillcolor="#ffe8d6"]; }
+  subgraph cluster4 { label="L4 Product-development domains"; style=dashed; M08 [label="MOD-08 BOM", fillcolor="#e6f7e6"]; M09 [label="MOD-09 Schematic", fillcolor="#e6f7e6"]; M10 [label="MOD-10 MCU/DSP\n& Firmware", fillcolor="#e6f7e6"]; M11 [label="MOD-11 PCB &\nManufacturing"]; M12 [label="MOD-12 Simulation"]; M13 [label="MOD-13 Verification\n& Test"]; }
+  subgraph cluster5 { label="L5 Experience & governance"; style=dashed; M15 [label="MOD-15 Workflow,\nJobs & Notifications"]; M17 [label="MOD-17 AI\nAssistance"]; M18 [label="MOD-18 Web UI / BFF"]; }
+  M02 -> M01; M14 -> M01; M16 -> M01; M16 -> M14;
+  M04 -> M14; M04 -> M01;
+  M03 -> M02; M03 -> M14; M05 -> M04; M05 -> M02; M05 -> M14; M03 -> M05;
+  M06 -> M05; M06 -> M04; M06 -> M14; M07 -> M04; M07 -> M14;
+  M08 -> M07; M08 -> M05; M08 -> M14;
+  M09 -> M05; M09 -> M07; M09 -> M08; M09 -> M16;
+  M10 -> M05; M10 -> M07; M10 -> M09; M10 -> M16;
+  M11 -> M09; M11 -> M08; M11 -> M16;
+  M12 -> M05; M12 -> M04; M12 -> M16; M12 -> M06;
+  M13 -> M03; M13 -> M14; M13 -> M16; M13 -> M06;
+  M15 -> M14; M15 -> M06; M15 -> M12; M15 -> M13; M15 -> M10;
+  M17 -> M03; M17 -> M05; M17 -> M07;
+  M18 -> M15; M18 -> M03; M18 -> M05; M18 -> M06;
+}

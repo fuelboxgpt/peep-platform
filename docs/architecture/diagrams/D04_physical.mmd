@@ -1,0 +1,33 @@
+flowchart LR
+  subgraph HOST["Central environment (on-premises or private cloud)"]
+    direction TB
+    RP["Reverse proxy / TLS<br/>(HTTPS 443)"] --> APP["peep-app container<br/>modular monolith: API + domain modules"]
+    APP --> PG[("PostgreSQL ≥15<br/>schemas: platform, wp2..wp5,<br/>bom, sch, fw, pcb, vv")]
+    APP --> OBJ[("S3-compatible object store<br/>versioned, SSE")]
+    W1["peep-worker: calc<br/>(NumPy/SciPy, sandbox)"] --> PG
+    W2["peep-worker: ingest<br/>(datasheets, artefacts, parsers)"] --> PG
+    W1 --> OBJ
+    W2 --> OBJ
+    GW["Agent gateway<br/>(mTLS, signed jobs)"] --> PG
+    OBS["Logs · metrics · traces<br/>(OpenTelemetry)"]
+    KMS["Secrets manager / KMS"]
+  end
+  subgraph WS["Engineering workstation network"]
+    LA["PEEP local agent<br/>(signed, sandboxed adapters)"]
+    LT["Licensed tools<br/>PLECS · Altium · IDEs"]
+    LA --- LT
+  end
+  subgraph LAB["Isolated lab network"]
+    LBA["Lab agent<br/>(read & sequencing only)"]
+    INS["Instruments · HIL rig<br/>· DUT (own safety PLC)"]
+    LBA --- INS
+  end
+  subgraph CI["Build zone"]
+    RA["Remote build/sim agents<br/>(ephemeral containers)"]
+    SIGN["Signing service + HSM<br/>(no network from CI)"]
+  end
+  BR["Engineer browser"] -->|HTTPS| RP
+  LA -->|"outbound mTLS 443"| GW
+  LBA -->|"outbound mTLS 443"| GW
+  RA -->|"outbound mTLS 443"| GW
+  RA -.->|"signing request (approved release only)"| SIGN

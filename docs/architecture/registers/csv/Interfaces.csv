@@ -1,0 +1,23 @@
+ID,Provider,Consumer,Scope,Specified in,First phase
+I-1,WP2 (MOD-14/04),all,"Lifecycle, lockfile, packages",AIB §16,S1
+I-2,WP4A (MOD-05 DS),WP3 (MOD-05 PC),"Bindables, paths",AIB §16,S1
+I-3,WP3,WP5,"Parameter snapshot, contexts",AIB §16,S1
+I-4,WP5,WP3,"Derived values, proposals",AIB §16,S2
+I-5,WP4A,WP5,"Structure queries, constraint definitions",AIB §16,S2
+I-6,WP5 (MM-06.05),all,typecheck/evaluate,AIB §16,S1 (v0)/S2
+I-7,WP3 ↔ WP2,—,"Parameter package publication, lockfile A",AIB §16,S1
+I-8,WP4A ↔ WP2,—,"Topology publication, instantiate, bind, lockfile B",AIB §16,S1
+I-9,WP5 ↔ WP2,—,"Runs, lockfile C, evidence",AIB §16,S2
+I-10,MOD-07,"WP2, WP5","Component pins, curves",AIB §16,S3
+I-11,MOD-03,MOD-06,"Requirements, allocations",N.4,S2
+I-12,MOD-06,all,"Analysis, impact, replay",N.4,S2/S3
+I-13,MOD-07,MOD-08/09/10/06,"Selection, pin maps, footprints",N.4,S3
+I-14,MOD-08,MOD-09/11/14,BOM generate/validate/diff,"H, N.4",S6
+I-15,MOD-09,MOD-08/10/11,"Schematic sync, checks, cross-probe","I, N.4",S6
+I-16,MOD-10,MOD-09/13,"Allocation, BSP, builds, release","J, N.4",S7
+I-17,MOD-11,MOD-14,"PCB constraints, reports, mfg package","K, N.4",S8
+I-18,MOD-12,MOD-06/13,"Simulation, manual import, correlation","L, N.4",S8
+I-19,MOD-13,MOD-14,"Readiness, execution, evidence","L, N.4",S8
+I-20,MOD-16,MOD-09…13,"Adapters, jobs, manual packages",N.9,S6
+I-21,MOD-15,all,"Jobs, approvals, notifications",N.4,S1
+I-22,MOD-17,MOD-03/05/07,Proposals only,Q.8,S9

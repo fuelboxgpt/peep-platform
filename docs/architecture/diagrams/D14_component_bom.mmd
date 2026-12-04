@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph S1["1 · Requirement derivation"]
+    direction TB
+    T;R;S;Q
+  end
+  subgraph S2["2 · Screening and evaluation"]
+    direction TB
+    C;H;HF;E;K
+  end
+  subgraph S3["3 · Decision and BOM"]
+    direction TB
+    P;D;A;B;BV;BR
+  end
+  T["Topology instance<br/>component roles (CONTROLLED_SWITCH,<br/>DC_CAPACITOR, FILTER_INDUCTOR …)"] --> S["Stress envelope per role<br/>(V, I_rms, I_pk, T, dv/dt) from methods"]
+  R["Derating rules<br/>(rules.derating@ver)"] --> Q
+  S --> Q["Requirement vector per role<br/>= stress × derating + margins"]
+  C[("Component library<br/>component_revision, spec facts, curves<br/>status APPROVED_FOR_DESIGN")] --> H
+  Q --> H["Hard screen<br/>voltage class, current, package,<br/>isolation, temp grade, lifecycle"]
+  H -- fail --> HF["Rejected candidates<br/>+ violated constraint IDs"]
+  H -- pass --> E["Per-candidate evaluation<br/>loss + electrothermal SG over envelope"]
+  E --> K{"All HARD constraints PASS<br/>in all required contexts?"}
+  K -- no/unknown --> HF
+  K -- yes --> P["Rank / Pareto<br/>loss, cost snapshot, availability,<br/>Tj margin, footprint"]
+  P --> D["Design decision record<br/>(engineer approval)"]
+  D --> A["Component assignment<br/>(role → component revision, pin map)"]
+  A --> B["BOM line generation<br/>(quantity rules, refdes groups,<br/>variant effectivity)"]
+  B --> BV["BOM validation: schematic ⇄ BOM,<br/>alternates, lifecycle, sourcing snapshot"]
+  BV --> BR["BOM revision → review → RELEASED<br/>(with design revision freeze)"]

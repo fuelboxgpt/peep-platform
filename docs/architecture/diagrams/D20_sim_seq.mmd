@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  actor Eng as Engineer
+  participant API as PEEP API
+  participant SIM as MOD-12 Simulation
+  participant JOB as MOD-15 Jobs
+  participant GW as Agent gateway
+  participant AG as Local agent
+  participant T as PLECS (licensed)
+  participant EV as MOD-14 Evidence
+  Eng->>API: POST /v1/simulation-runs (template@ver, scenario, revision, Idempotency-Key)
+  API->>SIM: validate template version range, probe map, bindings
+  SIM->>SIM: resolve parameters (I-3 snapshot hash)
+  SIM->>JOB: enqueue job (outbox SimulationRequested.v1)
+  API-->>Eng: 202 {run_id, status QUEUED}
+  JOB->>GW: lease job to capable agent
+  GW->>AG: signed job + input package (hashes)
+  AG->>AG: verify signature, scope, expiry
+  AG->>T: open model, set parameters (JSON-RPC)
+  alt licence available
+    T-->>AG: run, waveforms, scalar probes
+    AG->>EV: upload artefacts (sha256)
+    AG-->>GW: completed manifest
+  else licence unavailable at runtime
+    AG-->>GW: BLOCKED_TOOL_UNAVAILABLE
+  end
+  GW->>SIM: result manifest
+  SIM->>SIM: normalise via probe map → (object, definition, context) quantities
+  SIM->>SIM: checks: completion, energy balance, expected signals
+  SIM->>EV: evidence (fidelity L5, SIMULATED, REVIEW_REQUIRED)
+  SIM-->>Eng: SimulationCompleted.v1 (notification)

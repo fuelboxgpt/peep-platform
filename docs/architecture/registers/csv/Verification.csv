@@ -1,0 +1,13 @@
+Level,What,Tooling,Applies to,When
+Unit,"Pure domain functions, kernels",pytest + hypothesis,Every MM,CI stage 2
+Golden vector,Method outputs vs independent oracle,worksheets / package test suites,MOD-06 packages,CI stage 5; package publication
+Property,"Invariance (units, ordering, permutation), monotonicity",hypothesis,"Evaluator, planner, G-01",CI stage 6
+Negative,Error codes for invalid input,pytest,All commands,CI stage 2
+Contract,"OpenAPI, event schema compatibility",schemathesis / schema diff,"REST, events",CI stage 3
+Migration,"Forward-only, expand–contract, triggers",Alembic + pytest,DB,CI stage 4
+Integration,Module-to-module through ports,pytest + PostgreSQL container,I-1…I-22,CI
+Adapter,Round-trip with real tool versions,agent test rigs,MOD-16 adapters,test environment
+End-to-end,Workflows WF-01…15,Playwright + API scripts,"UI, APIs",staging
+Performance,B-01…B-05,k6 / custom,NFR-004/005,S5
+Security,"AuthZ matrix, upload fuzzing, dependency scan",custom + scanners,Q,"CI stage 7, periodic"
+Model validation,Correlation with measurement/simulation,MOD-12/13,Model validation matrix,"S3, S8"
