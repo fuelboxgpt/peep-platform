@@ -1,6 +1,6 @@
 ID,Title,Decision,Alternatives,Status,Owner,Source,Closure gate
 DR-001,Status vocabulary and source hierarchy,"This master approves nothing; statuses APPROVED/PROPOSED/ACCEPTED/REJECTED/SUPERSEDED/TBD/CONFLICT; conflicts recorded, not silently resolved",—,PROPOSED,Architecture owner,Assignment,GA
-DR-002,18-module decomposition,MOD-01…MOD-18 in layers L0–L5; micro-modules inside modules,8 modules (REV); 48 deployable modules (v2.3),PROPOSED,Architecture owner,REV §13.5; v2.3 §12.4,GA
+DR-002,18-module decomposition,MOD-01…MOD-18 in layers L0–L5; micro-modules inside modules,8 modules (REV); 48 deployable modules (v2.3),"APPROVED (owner, 2026-12-05, DCP-001)",Architecture owner,REV §13.5; v2.3 §12.4,GA
 DR-003,Object-bound parameters,"Key (revision, bindable, definition@version, context)",Global keys (v2.3),PROPOSED,WP3 owner,AIB §8; REV §6,GB
 DR-004,Operating contexts as key component,Per-context values and results; envelopes with generators,Scalar design point,PROPOSED,WP3 owner,AIB §9,GB
 DR-005,EKB / EDM separation,Knowledge packages vs design instances,Single mixed model,PROPOSED,Architecture owner,v2.3 §5; AIB §4,GA
@@ -8,16 +8,16 @@ DR-006,Relational EKB,EKG realised in PostgreSQL tables; no graph DB,Neo4j,PROPO
 DR-007,Method/Model Package,"Knowledge unit = method package with manifest, kernel, validity, tests",Scalar formula registry,PROPOSED,WP5 owner,REV §7,GA
 DR-008,Revision models A and B,Snapshot design revisions; versioned knowledge packages,Event sourcing; per-row versioning,PROPOSED,WP2 owner,AIB §7,GA
 DR-009,Lockfile sections A–E,"Packages, topologies, method resolutions, components, runtime",Implicit latest,PROPOSED,WP2 owner,AIB §7; OD-06,"GA (A–D), S5 (E)"
-DR-010,Entity registry with triple FK,"(id, kind, design_revision_id) FK on all typed references","(id, kind) only; polymorphic refs",PROPOSED,WP2 owner,CP §5; S1 §6,GA
-DR-011,Mutability classes,CONTENT immutable after DRAFT; RECORD append-only,Soft-lock flags,PROPOSED,WP2 owner,S1 §6.3,GA
+DR-010,Entity registry with triple FK,"(id, kind, design_revision_id) FK on all typed references","(id, kind) only; polymorphic refs","APPROVED (owner, 2026-12-05, DCP-001)",WP2 owner,CP §5; S1 §6,GA
+DR-011,Mutability classes,CONTENT immutable after DRAFT; RECORD append-only,Soft-lock flags,"APPROVED (owner, 2026-12-05, DCP-001)",WP2 owner,S1 §6.3,GA
 DR-012,Variant defaults by base-revision copy,Variant defaults realised by copying the base revision,Inheritance chain at read time,PROPOSED,WP3 owner,E.11,GB
 DR-013,K3 + error logic,TRUE/FALSE/UNKNOWN plus ERROR channel,Boolean with defaults,PROPOSED,WP5 owner,AIB §12,GC
 DR-014,Solver groups,"Tarjan SCC; fixed point with relaxation, Broyden fallback; per-context status",Global Newton; manual iteration,PROPOSED,WP5 owner,Part D,S3 entry
 DR-015,Fidelity levels L0–L6,Every method and result carries fidelity,None,PROPOSED,WP5 owner,Part D,S2 entry
-DR-016,Neutral JSON AST constraint language,One evaluator (OD-01),Python expressions; SQL; WP4A syntax,PROPOSED,WP5 owner,CP §2.6,GA
-DR-017,Lifecycle mapping,DRAFT/IN_REVIEW/FROZEN/REJECTED + release records (OD-03),Single combined state,PROPOSED,WP2 owner,CP §3,GA
-DR-018,Evaluator v0 in S1,WP5 delivers applicability subset in S1 (D-1 option A),Second evaluator; move instantiation to S2,PROPOSED,Architecture owner,S1 §9.2,GA
-DR-019,Net identity after binding,Inter-stage net at lowest common ancestor; aliases for pre-binding paths,Keep stage-local names,PROPOSED,WP4A owner,AIB §8.5/§17.2; S1 Q-06,GB
+DR-016,"Neutral JSON AST as interchange form (engine open; see DR-046, RC-056)",One evaluator (OD-01),Python expressions; SQL; WP4A syntax,"APPROVED (owner, 2026-12-05, DCP-001)",WP5 owner,CP §2.6,GA
+DR-017,Lifecycle mapping,DRAFT/IN_REVIEW/FROZEN/REJECTED + release records (OD-03),Single combined state,"APPROVED (owner, 2026-12-05, DCP-001)",WP2 owner,CP §3,GA
+DR-018,Evaluator v0 in S1,WP5 delivers applicability subset in S1 (D-1 option A),Second evaluator; move instantiation to S2,"APPROVED (owner, 2026-12-05, DCP-001)",Architecture owner,S1 §9.2,GA
+DR-019,Net identity after binding,Inter-stage net at lowest common ancestor; aliases for pre-binding paths,Keep stage-local names,"APPROVED (owner, 2026-12-05, DCP-001)",WP4A owner,AIB §8.5/§17.2; S1 Q-06,GB
 DR-020,Hash scopes,"Structure, content, lockfile, plan hashes with defined scopes",Single revision hash,PROPOSED,WP2 owner,S1 §4.6,GB
 DR-021,Schematic/PCB scaffolds only,Generated artefacts are scaffolds until reviewed,Full generation,PROPOSED,Architecture owner,REV §13.4; v2.3 §15.6,S6 entry
 DR-022,Schematic field ownership split,PEEP owns identity/net semantics; EDA owns geometry,EDA master; PEEP master,PROPOSED,MOD-09 owner,Part I,S6 entry
@@ -28,8 +28,8 @@ DR-026,MCU allocation as CSP,Backtracking + forward checking + MUS,Manual pin ta
 DR-027,Firmware signing outside PEEP,Signing request to organisational HSM,Keys in PEEP,PROPOSED,Security owner,Q.6,S7 entry
 DR-028,Creepage/clearance as inputs,Computed per standard edition from declared inputs,Fixed tables,PROPOSED,MOD-11 owner,Part K,S8 entry
 DR-029,Outbox/inbox at-least-once,Transactional outbox; idempotent consumers,Broker-first; 2PC,PROPOSED,Platform architect,N.5,GA
-DR-030,Python/FastAPI modular monolith,One app process + separate workers,Microservices; JVM; .NET,PROPOSED,Platform architect,R.1–R.2,GA
-DR-031,PostgreSQL single relational store,PostgreSQL ≥ 15 + S3 object store,SQL Server; multi-store,PROPOSED,Platform architect,v2.3 ADR-002,GA
+DR-030,Python/FastAPI modular monolith,One app process + separate workers,Microservices; JVM; .NET,"APPROVED (owner, 2026-12-05, DCP-001)",Platform architect,R.1–R.2,GA
+DR-031,PostgreSQL single relational store,PostgreSQL ≥ 15 + S3 object store,SQL Server; multi-store,"APPROVED (owner, 2026-12-05, DCP-001)",Platform architect,v2.3 ADR-002,GA
 DR-032,AI proposal-only,Restricted identity creates proposals only,AI with write access,PROPOSED,Architecture owner,REV §11,S9 entry
 DR-033,Staleness by input fingerprints,"Fingerprint comparison, not timestamps or flags",Mutable stale flags,PROPOSED,WP5 owner,P.2,S3 entry
 DR-034,Engineering reuse library architecture,"Block = composition of existing knowledge packages + manifest; block versions are MOD-04 packages of kind BLOCK; new module MOD-19 owns evaluation, recommendation, maturity, scopes, discovery; manifest schema DRAFT",Parallel block registry; defer library,"PROPOSED (direction ACCEPTED, OD-A, 2026-12-05)",Architecture owner,OWN §5; Part U,S0 contract; S2–S3 prototype
@@ -43,3 +43,5 @@ DR-041,Local single-user identity mode,LOCAL_SINGLE_USER and OIDC adapters behin
 DR-042,Storage and secret adapters,"ObjectStore port: filesystem adapter locally, S3-compatible in cloud, shared contract tests; secrets via DPAPI/Docker secrets locally, secret manager in cloud",MinIO locally; one adapter,PROPOSED,Platform architect,Part V.5,S1
 DR-043,Local-to-cloud migration archive,"peep-export/0.1 with hashes, preserved IDs and freeze signatures, identity map, sealed audit segment",Database-native dump only,PROPOSED,Platform architect,Part V.8,Before first cloud step
 DR-044,Data residency,No residency requirement now; data location is per-deployment and per-tenant configuration (platform.tenant.data_location),India-only; per-tenant region from start,"ACCEPTED (OD-RES-1 option 1, 2026-12-05)",Owner,Part V.9,Revisit at first cloud deployment or first external customer
+DR-045,Document precedence,"Layered: owner-approved decisions > Rev 3.x incl. delta Parts > S1 Rev 0.2 (S1/S2 execution detail) > CP > AIB Rev 1.1 > WP4A > Independent Review > v2.3 (historical); conflicts recorded, never silently resolved",Rev 3.x supersedes all; AIB governs,"APPROVED (owner, 2026-12-05, DCP-001)",Owner,DCP-001 §2,GA
+DR-046,OD-01 split: interchange form vs runtime engine,OD-01a neutral JSON AST as stored form (approve now); OD-01b engine (custom vs CEL) decided after OD-01c comparison; evaluator v0 behind I-6 meanwhile,Single combined decision (Rev 3.0 framing),"APPROVED (owner, 2026-12-05, DCP-001)",Architecture owner (WP5 delivers),DCP-001 §6,"GA (OD-01a, OD-01c); GD (OD-01b)"

@@ -102,9 +102,10 @@ CREATE TABLE ws.project (
   FOREIGN KEY (tenant_id, organisation_id) REFERENCES platform.organisation(tenant_id, organisation_id)
 );
 ALTER TABLE ws.project ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ws.project FORCE ROW LEVEL SECURITY;   -- DCP-001 GA-03: RLS also binds the table owner
 CREATE POLICY tenant_isolation ON ws.project
-  USING (tenant_id = current_setting('peep.tenant_id', true)::uuid)
-  WITH CHECK (tenant_id = current_setting('peep.tenant_id', true)::uuid);
+  USING (tenant_id = NULLIF(current_setting('peep.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('peep.tenant_id', true), '')::uuid);
 
 -- knowledge table with the SYSTEM exception (rule 2)
 CREATE TABLE wp2.package_version_scope_sketch (

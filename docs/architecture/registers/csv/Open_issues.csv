@@ -15,10 +15,10 @@ OI-012,Design life and retention period,Product owner / quality,G-REQ,OPEN
 OI-013,Target markets and standards,Compliance authority,G-REQ,OPEN
 OI-014,Parallel operation / redundancy,Product owner,G-ARCH,OPEN
 OI-015,"Communications and HMI, EPO",Product owner,G-ARCH,OPEN
-OI-031,Root ports on `sys` (S1 Q-05),WP4A owner,GB,OPEN
-OI-032,Owning object of GATE ports (S1 Q-07),WP4A owner,GB,OPEN
-OI-033,Net identity after binding (DR-019),WP4A owner,GB,OPEN
-OI-034,Thermal terminals on clamp/switch (S1 Q-08),WP4A owner,GB,OPEN
+OI-031,Root ports on `sys` (S1 Q-05),WP4A owner,GC,"CLOSED by GC-02 (owner, 2026-12-05, DCP-001)"
+OI-032,Owning object of GATE ports (S1 Q-07),WP4A owner,GC,"CLOSED by GC-04 (owner, 2026-12-05, DCP-001)"
+OI-033,Net identity after binding (DR-019),WP4A owner,GC,"CLOSED by GC-03 (owner, 2026-12-05, DCP-001)"
+OI-034,Thermal terminals on clamp/switch (S1 Q-08),WP4A owner,GC,"CLOSED by GC-05 (owner, 2026-12-05, DCP-001)"
 OI-041,Organisational role mapping for gates,Product owner,S2 entry,OPEN
 OI-050,MinIO AGPL licence review,Legal,S5,OPEN
 OI-060,20-field specs for non-critical micro-modules,Module owners,Each phase entry (EC-1),OPEN
