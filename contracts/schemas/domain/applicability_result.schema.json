@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/schemas/domain/applicability_result/0.1.0-draft",
+  "title": "PEEP block applicability result (DRAFT 0.1.0)",
+  "description": "DRAFT, PROPOSED (Rev 3.1 Part U.5). One result per (block, target context). Criteria C1-C9 use K3 (Rev 3.0 D.5).",
+  "type": "object",
+  "required": ["block_id", "block_version", "context_id", "criteria", "evaluator_version"],
+  "properties": {
+    "block_id": {"type": "string"},
+    "block_version": {"type": "string"},
+    "context_id": {"type": "string"},
+    "evaluator_version": {"type": "string"},
+    "criteria": {
+      "type": "object",
+      "required": ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^C[1-9]$": {
+          "type": "object", "required": ["result", "reason"],
+          "properties": {
+            "result": {"enum": ["TRUE", "FALSE", "UNKNOWN", "ERROR"]},
+            "reason": {"type": "string"},
+            "failed_quantities": {"type": "array", "items": {"type": "string"}},
+            "values": {"type": "object"},
+            "evidence_ref": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}

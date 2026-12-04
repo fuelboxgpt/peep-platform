@@ -4,7 +4,7 @@
 |---|---|
 | Task IDs | CL-01 Intelligent engineering reuse library; CL-02 Tenancy model and Windows-local-first deployment path |
 | Packet revision | 0.3 |
-| Packet status | **PROPOSED** (rev 0.3 answers reviews `REVIEW_PACKET_codex_r1.md` and `_r2.md`; awaiting owner approval) |
+| Packet status | **AUTHORING AUTHORISED** by the owner on 2026-12-05 (rev 0.3; deliverables remain PROPOSED) |
 | Author | Claude |
 | Reviewer | ChatGPT / Codex |
 | Owner | Parvez |
@@ -193,8 +193,8 @@ All values below are FIXTURE (illustrative, not manufacturer data). Block envelo
 | OD-C | Library scopes | Personal and organisation now; public designed, not built | Owner accepted recommendation, 2026-12-05 (chat) |
 | OD-E | Windows-local deployment | Containerised stack on a Windows container runtime, prototyped before commitment; feasibility unverified | Owner accepted recommendation, 2026-12-05 (chat) |
 | PROC-1 / OD-EWO-LITE-01 | Bounded GitHub handoff trial for CL-01/CL-02 only (wording proposed by Codex, `DECISIONS.md`) | Yes | Owner accepted recommendation, 2026-12-05 (chat) |
-| OD-RES-1 | Data residency (new, from CX-CL0102-P-006) | Option 1 (see `DECISIONS.md`) | **Open: owner to decide** |
-| PKT-1 | Approve packet rev 0.3 | Approve | **Open: owner to decide** |
+| OD-RES-1 | Data residency (new, from CX-CL0102-P-006) | Option 1 (see `DECISIONS.md`) | Owner chose option 1, 2026-12-05 (chat) |
+| PKT-1 | Approve packet rev 0.3 | Approve | Owner authorised authoring, 2026-12-05 (chat); review deferred to end of task |
 
 ## 7. Constraints
 
