@@ -17,3 +17,4 @@ MOD-15,"Workflow, Jobs & Notifications",L0,Platform architect,"wp2.job, wp2.appr
 MOD-16,"Integration Gateway, Agents & Adapters",L4,Platform architect,integ
 MOD-17,AI Assistance,L5,Architecture owner,ai
 MOD-18,Web UI / BFF,L5,Frontend lead,none (reads via APIs)
+MOD-19,Engineering Reuse Library,L3,Library owner (OD-LIB-3),"lib (block, block_version, block_maturity, maturity_transition, applicability_result, reuse_recommendation, adoption)"

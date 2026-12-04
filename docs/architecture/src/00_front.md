@@ -29,6 +29,7 @@ lang: en-GB
 | CP | 29-Nov-2026 | Architecture Decision Closure Pack for OD-01, OD-03, OD-05, OD-14 (PROPOSED) |
 | S1 0.2 | 29-Nov-2026 | S1 Implementation Readiness and Execution Specification Rev 0.2 (PROPOSED) |
 | **3.0** | **29-Nov-2026** | **This document. Reconstructs the architecture from all six sources; adds the Method/Model Package framework, full engineering-method specifications, first-class BOM, schematic, MCU/DSP and firmware domains, physical database design, contracts, workflows, cross-domain change impact, roadmap and governance registers. Retains every valid prior decision with traceability (Appendix A).** |
+| 3.1-delta (draft) | 05-Dec-2026 | Task CL-01-02, branch `task/CL-01-02`. Adds Part U (intelligent engineering reuse library, MOD-19, DR-034…DR-038) and Part V (tenancy, identity, Windows-local-to-cloud deployment, DR-039…DR-044), with draft domain schemas and an executable applicability example. Owner directions OD-A, OD-B, OD-C, OD-E and OD-RES-1 ACCEPTED on 2026-12-05; all detailed design PROPOSED. Rev 3.0 Parts A–T are not rewritten; their required changes are listed in V.12 and the task records |
 
 ## Approval record {.unnumbered}
 
@@ -47,7 +48,7 @@ lang: en-GB
 
 # How to read this document {.unnumbered}
 
-**Structure.** Parts A–T follow the order requested in the reconstruction assignment. Part A defines the product and the platform. Parts B–D explain the conceptual model and system architecture. Parts E–L specify the engineering domains in detail: parameters, topology, methods, components and BOM, schematic, firmware, PCB and simulation. Parts M–O give the data, contract and workflow layers. Parts P–T cover traceability, security, operations, the roadmap and governance. The appendices hold the source reconciliation register, the engineering worksheet results, the glossary and the source index.
+**Structure.** Parts A–T follow the order requested in the reconstruction assignment. Parts U and V are Rev 3.1 delta Parts (reuse library; tenancy and deployment), added by task CL-01-02 without rewriting A–T. Part A defines the product and the platform. Parts B–D explain the conceptual model and system architecture. Parts E–L specify the engineering domains in detail: parameters, topology, methods, components and BOM, schematic, firmware, PCB and simulation. Parts M–O give the data, contract and workflow layers. Parts P–T cover traceability, security, operations, the roadmap and governance. The appendices hold the source reconciliation register, the engineering worksheet results, the glossary and the source index.
 
 **Statement labels.** Every normative statement carries, explicitly or by section heading, one of these labels. They follow the source-reconciliation vocabulary required by the assignment.
 

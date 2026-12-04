@@ -1,0 +1,14 @@
+stateDiagram-v2
+  state "any state" as ANY
+  [*] --> EXPERIMENTAL : publish (valid manifest)
+  EXPERIMENTAL --> PROJECT_VERIFIED : tests pass, used in a design (block owner)
+  PROJECT_VERIFIED --> INDEPENDENTLY_REVIEWED : human review, reviewer is not the author
+  INDEPENDENTLY_REVIEWED --> ORGANISATION_APPROVED : correlation or validation evidence, gate G-LIB
+  ORGANISATION_APPROVED --> PUBLISHED : public release review (public scope, not built)
+  ANY --> DEPRECATED : superseded or obsolete
+  ANY --> REVOKED : defect, invalid evidence, licence or security finding
+  note right of EXPERIMENTAL
+    AI identity never requests or approves a promotion.
+    The approver is never the author.
+    Status never comes from popularity or AI confidence.
+  end note

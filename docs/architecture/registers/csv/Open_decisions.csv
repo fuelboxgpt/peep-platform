@@ -20,6 +20,14 @@ OD-002,REV: reference product requirements (with OD-001),Requirements workshop,�
 OD-006,REV: licence verification per tool,Per-tool licence audit,—,Runtime outcome (NFR-011) plus audit,MOD-16 owner,Licence inventory,S6 entry,OPEN (REV)
 OD-008,REV: AI data boundary for customer RFQs and designs,Self-hosted model vs contracted provider,Capability vs confidentiality,No customer data to external providers without retention/training terms (AI-7),Architecture owner + legal,Contract terms,Before any AI use (S9),OPEN (REV)
 OD-009,REV: MCU/DSP family selection,Per S7 allocation study,—,Decide from CSP results on ≥ 2 families,Firmware lead,Allocation + timing budget results,S7,OPEN (REV)
+OD-LIB-1,Function and port-type vocabulary governance,(a) controlled vocabulary package in MOD-04; (b) free text with synonyms,C1/C2 need exact keys vs flexibility,(a),Library owner,Vocabulary draft from Parts F and U,S2 entry,OPEN
+OD-LIB-2,Minimum block maturity per freeze class,"(a) DESIGN ≥ PROJECT_VERIFIED, PROTOTYPE ≥ INDEPENDENTLY_REVIEWED, PRODUCTION ≥ ORGANISATION_APPROVED; (b) advisory only",Safety vs speed,"(a), enforced by freeze policy",Owner,—,S5 entry,OPEN
+OD-LIB-3,"Roles for block owner, independent reviewer, organisation approver",Map to A.3 roles; new roles,—,Map to A.3; name a library owner,Owner,Role list,S5 entry,OPEN
+OD-LIB-4,Public library operation,Hosted curator; federated signed-archive exchange; none,Reach vs governance cost,Defer until after first organisation use,Owner,Usage evidence,S9,OPEN
+OD-TEN-1,Container runtime on the owner's PC,Docker Desktop (licence check); Podman Desktop; Rancher Desktop,Licence terms vs familiarity,Decide after PT-01…09; prefer Podman Desktop if Docker Desktop terms do not fit,Owner,PT-01…09 results; licence terms,S0,OPEN
+OD-TEN-2,Local UI authentication,Windows user binding only; plus passkey; plus password,Convenience vs protection,Windows binding + optional passkey,Security owner,—,S1,OPEN
+OD-TEN-3,Export archive format,peep-export/0.1; database-native dump,Portability and verification vs effort,peep-export/0.1,Platform architect,Round-trip test T-TEN-05,Before first cloud step,OPEN
+OD-TEN-4,Self-approval in single-user mode,SELF_APPROVED rule (V.4); no self-approval,Usability alone vs gate integrity,V.4 rule,Owner,—,S1,OPEN
 OD13-03,Identity provider,Organisation IdP vs Keycloak,—,Organisation IdP,Security owner,IT policy,S1,TBD
 OD-R-1,Hosting,On-prem K8s / cloud K8s / VM compose,Ops cost vs control,VM compose for MVP,Platform architect,IT constraints,S5,TBD
 OD-SIM-1,First automated simulation adapter,PLECS / LTspice / manual only,Licence availability,Decide by licence audit,MOD-12 owner,Licence inventory,S8 entry,TBD

@@ -39,6 +39,17 @@ All registers in this part are generated from one data file (`registers/register
 | DR-031 | PostgreSQL single relational store | PostgreSQL ≥ 15 + S3 object store | SQL Server; multi-store | PROPOSED | Platform architect | v2.3 ADR-002 | GA |
 | DR-032 | AI proposal-only | Restricted identity creates proposals only | AI with write access | PROPOSED | Architecture owner | REV §11 | S9 entry |
 | DR-033 | Staleness by input fingerprints | Fingerprint comparison, not timestamps or flags | Mutable stale flags | PROPOSED | WP5 owner | P.2 | S3 entry |
+| DR-034 | Engineering reuse library architecture | Block = composition of existing knowledge packages + manifest; block versions are MOD-04 packages of kind BLOCK; new module MOD-19 owns evaluation, recommendation, maturity, scopes, discovery; manifest schema DRAFT | Parallel block registry; defer library | PROPOSED (direction ACCEPTED, OD-A, 2026-12-05) | Architecture owner | OWN §5; Part U | S0 contract; S2–S3 prototype |
+| DR-035 | Applicability criteria C1–C9 in K3 | Nine criteria evaluated for every candidate and context; no defaults; NO_REQUIREMENT / TARGET_UNSPECIFIED / BLOCK_UNSPECIFIED; derived quantities from MOD-06 methods; single evaluator | Similarity search; LLM judgement; boolean checks | PROPOSED | WP5 owner + library owner | Part U.5 | S2 entry |
+| DR-036 | Reuse recommendation rules 1–7 | REUSE / ADAPT / COMPOSE / CREATE with RESOLVED/UNRESOLVED status; adaptation points; ranking never by popularity or AI confidence | Score-based ranking only | PROPOSED | Library owner | Part U.6 | S2 entry |
+| DR-037 | Block maturity ladder | EXPERIMENTAL → PROJECT_VERIFIED → INDEPENDENTLY_REVIEWED → ORGANISATION_APPROVED → PUBLISHED, plus DEPRECATED/REVOKED; evidence and human approver ≠ author per transition; AI never promotes | Free-form labels; popularity-based trust | PROPOSED | Library owner | OWN §5.2; Part U.7 | S5 entry |
+| DR-038 | Library scopes | PERSONAL and ORGANISATION built now; PUBLIC designed, not built | Public from start; personal only | ACCEPTED (OD-C, 2026-12-05); details PROPOSED | Owner | Part U.8 | — |
+| DR-039 | Tenancy model | Single tenant now with tenant_id on every table, tenant-led unique keys, RLS, TR-6; SYSTEM-scope packages | One organisation per deployment; multi-tenant from day one | ACCEPTED (OD-B option 3, 2026-12-05); DDL PROPOSED | Owner / platform architect | Part V.2–V.3 | S1 schema |
+| DR-040 | Windows-local-first deployment | Containerised stack on a Windows container runtime (WSL2), identical images and schema to cloud; fallback native install | Native Windows install; cloud-only | ACCEPTED as direction (OD-E, 2026-12-05); unverified until PT-01…09 | Owner / platform architect | Part V.6 | S0 prototype |
+| DR-041 | Local single-user identity mode | LOCAL_SINGLE_USER and OIDC adapters behind one authorisation engine; SELF_APPROVED records never satisfy independent-review gates | Separate local authorisation; no local auth | PROPOSED | Security owner | Part V.4 | S1 |
+| DR-042 | Storage and secret adapters | ObjectStore port: filesystem adapter locally, S3-compatible in cloud, shared contract tests; secrets via DPAPI/Docker secrets locally, secret manager in cloud | MinIO locally; one adapter | PROPOSED | Platform architect | Part V.5 | S1 |
+| DR-043 | Local-to-cloud migration archive | peep-export/0.1 with hashes, preserved IDs and freeze signatures, identity map, sealed audit segment | Database-native dump only | PROPOSED | Platform architect | Part V.8 | Before first cloud step |
+| DR-044 | Data residency | No residency requirement now; data location is per-deployment and per-tenant configuration (platform.tenant.data_location) | India-only; per-tenant region from start | ACCEPTED (OD-RES-1 option 1, 2026-12-05) | Owner | Part V.9 | Revisit at first cloud deployment or first external customer |
 
 Every ADR has a full record in the repository (`docs/adr/DR-nnn.md`) with context, decision, consequences and the evidence behind it. This table is the index. ADR numbers not listed above are not allocated.
 
@@ -69,6 +80,14 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | OD-006 | REV: licence verification per tool | Per-tool licence audit | — | Runtime outcome (NFR-011) plus audit | MOD-16 owner | Licence inventory | S6 entry | OPEN (REV) |
 | OD-008 | REV: AI data boundary for customer RFQs and designs | Self-hosted model vs contracted provider | Capability vs confidentiality | No customer data to external providers without retention/training terms (AI-7) | Architecture owner + legal | Contract terms | Before any AI use (S9) | OPEN (REV) |
 | OD-009 | REV: MCU/DSP family selection | Per S7 allocation study | — | Decide from CSP results on ≥ 2 families | Firmware lead | Allocation + timing budget results | S7 | OPEN (REV) |
+| OD-LIB-1 | Function and port-type vocabulary governance | (a) controlled vocabulary package in MOD-04; (b) free text with synonyms | C1/C2 need exact keys vs flexibility | (a) | Library owner | Vocabulary draft from Parts F and U | S2 entry | OPEN |
+| OD-LIB-2 | Minimum block maturity per freeze class | (a) DESIGN ≥ PROJECT_VERIFIED, PROTOTYPE ≥ INDEPENDENTLY_REVIEWED, PRODUCTION ≥ ORGANISATION_APPROVED; (b) advisory only | Safety vs speed | (a), enforced by freeze policy | Owner | — | S5 entry | OPEN |
+| OD-LIB-3 | Roles for block owner, independent reviewer, organisation approver | Map to A.3 roles; new roles | — | Map to A.3; name a library owner | Owner | Role list | S5 entry | OPEN |
+| OD-LIB-4 | Public library operation | Hosted curator; federated signed-archive exchange; none | Reach vs governance cost | Defer until after first organisation use | Owner | Usage evidence | S9 | OPEN |
+| OD-TEN-1 | Container runtime on the owner's PC | Docker Desktop (licence check); Podman Desktop; Rancher Desktop | Licence terms vs familiarity | Decide after PT-01…09; prefer Podman Desktop if Docker Desktop terms do not fit | Owner | PT-01…09 results; licence terms | S0 | OPEN |
+| OD-TEN-2 | Local UI authentication | Windows user binding only; plus passkey; plus password | Convenience vs protection | Windows binding + optional passkey | Security owner | — | S1 | OPEN |
+| OD-TEN-3 | Export archive format | peep-export/0.1; database-native dump | Portability and verification vs effort | peep-export/0.1 | Platform architect | Round-trip test T-TEN-05 | Before first cloud step | OPEN |
+| OD-TEN-4 | Self-approval in single-user mode | SELF_APPROVED rule (V.4); no self-approval | Usability alone vs gate integrity | V.4 rule | Owner | — | S1 | OPEN |
 | OD13-03 | Identity provider | Organisation IdP vs Keycloak | — | Organisation IdP | Security owner | IT policy | S1 | TBD |
 | OD-R-1 | Hosting | On-prem K8s / cloud K8s / VM compose | Ops cost vs control | VM compose for MVP | Platform architect | IT constraints | S5 | TBD |
 | OD-SIM-1 | First automated simulation adapter | PLECS / LTspice / manual only | Licence availability | Decide by licence audit | MOD-12 owner | Licence inventory | S8 entry | TBD |
@@ -118,6 +137,8 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | AS-10 | Organisation provides OIDC IdP and HSM signing service | Q | IT/security | OD13-03 |
 | AS-11 | Averaged loss model valid for steady-state sizing; dynamic thermal ripple needs Foster model | G-07/08 | WP5 owner | Model validation matrix |
 | AS-12 | G-04 Vdc_min excludes filter drop; TC-05 needs explicit headroom | G-04, TC-05 | WP5 owner | P.6.6 |
+| AS-13 | Block examples (FX-B1…B3, CTX-1…7) use FIXTURE envelope limits defined in task packet CL-01-02 | Part U.14; tests | Author | Real block data |
+| AS-14 | Owner's PC supports WSL2/virtualisation and has resources for the compose stack | Part V.6 | Owner | PT-01…09 |
 
 ## T.5 Risk register
 
@@ -135,6 +156,11 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | RK-10 | AI proposals trusted without review | Medium | High | Proposal-only identity; UNGROUNDED flags; evaluation gates | Architecture owner |
 | RK-11 | Tool licences unavailable for automation | High | Medium | Manual import path first-class | MOD-12 owner |
 | RK-12 | Silent model misuse outside validity | Medium | High | Validity ranges; OUT_OF_MODEL_RANGE; fidelity shown | WP5 owner |
+| RK-13 | Applicability results trusted beyond their evidence (false confidence in REUSE) | Medium | High | K3 with UNRESOLVED status; maturity per transition; evidence links; no LLM certification | Library owner |
+| RK-14 | Function / port vocabulary drift breaks C1/C2 matching | Medium | Medium | Controlled vocabulary package (OD-LIB-1) | Library owner |
+| RK-15 | Container runtime on Windows unreliable (WSL2 resources, sleep, file performance) | Medium | Medium | Prototype PT-01…09; native-install fallback with same code | Platform architect |
+| RK-16 | Malicious or tampered imported block (method code) | Low | High | Signed archives; sandbox; human code review before imported method code runs; imports start EXPERIMENTAL | Security owner |
+| RK-17 | Single user cannot satisfy separation of duties; gates silently weakened | High | Medium | SELF_APPROVED never satisfies independent-review gates; waiting state visible (OD-TEN-4) | Owner |
 
 ## T.6 Requirement traceability (architecture level)
 
@@ -162,6 +188,8 @@ The product RTM is a runtime view (P.7). The matrix below traces this document's
 | NFR-010 Extensibility | Knowledge-only extension | D, F | MOD-04 | I-1 | S4 exit demo | S4 |
 | NFR-011 Licence compliance | No circumvention | N.9, R.2 | MOD-16 | I-20 | Adapter tests | S6 |
 | AI governance | Proposal-only | Q.8 | MOD-17 | I-22 | AI evaluation harness | S9 |
+| OWN §5 reuse library | Applicability, recommendation, maturity, scopes | U | MOD-19, MOD-04, MOD-06 | I-23, I-24, I-25 | tests/golden/test_reuse_applicability.py (every matrix cell) | G-LIB |
+| OWN §2.1–2.3 deployment and tenancy | Tenant keys, RLS, local identity, Windows-local deployment, migration | V | MOD-01, MOD-14, all modules | N.5/N.9 envelopes | T-TEN-01…06, T-ADP-01, PT-01…09 | S0/S1 |
 
 ## T.7 Verification matrix
 
@@ -226,6 +254,9 @@ The product RTM is a runtime view (P.7). The matrix below traces this document's
 | I-20 | MOD-16 | MOD-09…13 | Adapters, jobs, manual packages | N.9 | S6 |
 | I-21 | MOD-15 | all | Jobs, approvals, notifications | N.4 | S1 |
 | I-22 | MOD-17 | MOD-03/05/07 | Proposals only | Q.8 | S9 |
+| I-23 | MOD-19 | MOD-05/06/18, MOD-17 (read) | Discover, evaluate, recommend, override | Part U.10 | S2 |
+| I-24 | MOD-19 ↔ MOD-04/14/15 | — | Publish block, promote, deprecate, revoke, adopt, derive | Part U.10 | S2 |
+| I-25 | MOD-19 | MOD-16 | Block import validation and export | Part U.10, U.13 | S5 |
 
 ## T.10 Module ownership register
 
@@ -257,6 +288,7 @@ Each entity, lifecycle, revision, evidence record, execution and contract has ex
 | MOD-16 | Integration Gateway, Agents & Adapters | L4 | Platform architect | integ |
 | MOD-17 | AI Assistance | L5 | Architecture owner | ai |
 | MOD-18 | Web UI / BFF | L5 | Frontend lead | none (reads via APIs) |
+| MOD-19 | Engineering Reuse Library | L3 | Library owner (OD-LIB-3) | lib (block, block_version, block_maturity, maturity_transition, applicability_result, reuse_recommendation, adoption) |
 
 ## T.11 Quality-gate self-review
 

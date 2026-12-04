@@ -11,3 +11,8 @@ RK-09,MCU catalogue effort and errata modelling,Medium,Medium,Two families first
 RK-10,AI proposals trusted without review,Medium,High,Proposal-only identity; UNGROUNDED flags; evaluation gates,Architecture owner
 RK-11,Tool licences unavailable for automation,High,Medium,Manual import path first-class,MOD-12 owner
 RK-12,Silent model misuse outside validity,Medium,High,Validity ranges; OUT_OF_MODEL_RANGE; fidelity shown,WP5 owner
+RK-13,Applicability results trusted beyond their evidence (false confidence in REUSE),Medium,High,K3 with UNRESOLVED status; maturity per transition; evidence links; no LLM certification,Library owner
+RK-14,Function / port vocabulary drift breaks C1/C2 matching,Medium,Medium,Controlled vocabulary package (OD-LIB-1),Library owner
+RK-15,"Container runtime on Windows unreliable (WSL2 resources, sleep, file performance)",Medium,Medium,Prototype PT-01…09; native-install fallback with same code,Platform architect
+RK-16,Malicious or tampered imported block (method code),Low,High,Signed archives; sandbox; human code review before imported method code runs; imports start EXPERIMENTAL,Security owner
+RK-17,Single user cannot satisfy separation of duties; gates silently weakened,High,Medium,SELF_APPROVED never satisfies independent-review gates; waiting state visible (OD-TEN-4),Owner
