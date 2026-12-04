@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task IDs | CL-01 Intelligent engineering reuse library; CL-02 Tenancy model and Windows-local-first deployment path |
-| Packet revision | 0.3 |
+| Packet revision | 0.4 (review-driven amendment of rev 0.3) |
 | Packet status | **AUTHORING AUTHORISED** by the owner on 2026-12-05 (rev 0.3; deliverables remain PROPOSED) |
 | Author | Claude |
 | Reviewer | ChatGPT / Codex |
@@ -130,7 +130,7 @@ All values below are FIXTURE (illustrative, not manufacturer data). Block envelo
 | FX-B1 × CTX-2 (150 kW) | T | T | F: 219.66 A > 160 A; Tj 182.15 °C > 150 °C | T | T | T: peak 310.6 A ≤ 400 A; Tj 182.15 °C within 25–200 °C | T `NO_REQUIREMENT` | T | T | ADAPT (both C3 failures are covered by declared adaptation points: parallel count, device substitution, heatsink R_ha); re-verification G-07, G-08 | RESOLVED |
 | FX-B1 × CTX-3 (T_amb missing) | T | T | U: current T (146.44 A), Tj U (needs T_amb) → K3 AND = U, `TARGET_UNSPECIFIED` | U: T_amb `TARGET_UNSPECIFIED`; other values T | T | U: T_amb range not checkable, `TARGET_UNSPECIFIED` | T `NO_REQUIREMENT` | T | T | REUSE | UNRESOLVED (unknowns C3, C4, C6 listed) |
 | FX-B1 × CTX-4 | F | F: no isolated DC ports | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | T | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | T | CREATE | RESOLVED |
-| FX-B3 × CTX-4 | F: unidirectional, target bidirectional | T: isolated DC ports | U `BLOCK_UNSPECIFIED` | U `BLOCK_UNSPECIFIED` | T | U `BLOCK_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | T | CREATE | RESOLVED |
+| FX-B3 × CTX-4 | F: unidirectional, target bidirectional | F `DIRECTION_INCOMPATIBLE`: input-only and output-only ports cannot meet bidirectional port requirements (amended in rev 0.4, CX-CL0102-D-002) | U `BLOCK_UNSPECIFIED` | U `BLOCK_UNSPECIFIED` | T | U `BLOCK_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | T | CREATE | RESOLVED |
 | FX-B1 × CTX-5a (V_dc 800.0 V) | T | T | T: 146.44 A; Tj 123.41 °C ≤ 150 °C | T: 800.0 V ≤ 800 V (inclusive) | T | T | T `NO_REQUIREMENT` | T | T | REUSE | RESOLVED |
 | FX-B1 × CTX-5b (V_dc 800.1 V) | T | T | T: 146.44 A; Tj 123.42 °C ≤ 150 °C | F: 800.1 V > 800 V | T | T | T `NO_REQUIREMENT` | T | T | CREATE (V_dc is not a declared adaptation point) | RESOLVED |
 | FX-B2 × CTX-6 (DC link within the composition) | T | T: DC_OUT ↔ DC_IN compatible | T: I_cap,rms 82.75 A ≤ 90 A; C 3.0 mF ≥ 2.857 mF (G-03) | T: 750 V ≤ 900 V; 40 °C ≤ 40 °C | T | T | T `NO_REQUIREMENT` | T | T | — | — |
@@ -213,3 +213,4 @@ Authoring: 2 sessions. Review: 1–2 rounds.
 | 0.1 | 2026-12-04 | Initial packet by Claude |
 | 0.2 | 2026-12-05 | Answers Codex packet review r1 (P-001…P-007): review contract aligned with EWO §8.3; exact inputs including D.5, fixtures, contracts status, full v2.3 path, Codex F-01; FIXTURE cases with expected results; scope extended to generated outputs and evidence with build commands and check definitions; data-residency decision OD-RES-1; C-AC-05 bounded; owner decisions of 2026-12-05 recorded |
 | 0.3 | 2026-12-05 | Answers Codex packet review r2 (P-004 STILL_OPEN): complete expected-results matrix for criteria C1–C9 in every case with reason codes and numeric values computed from the FIXTURE data; explicit non-applicability and missing-data rule; recommendation rules 1–7 including the UNRESOLVED rule; FX-B2 maturity set to PROJECT_VERIFIED and FX-B3 defined as unidirectional; FIXTURE method-validity ranges; U-AC-08 requires every matrix cell to be asserted |
+| 0.4 | 2026-12-05 | Review-driven amendments from deliverable review r1, recorded in `RESPONSE_r1.md`: C2 now checks direction, units and polarity, so the FX-B3 × CTX-4 C2 cell changes from T to F (outcome unchanged: CREATE); CTX-6 composition is evaluated only after the single candidates fail, from a declared recipe, and checks the stage hold-up requirement; every criterion carries an evidence reference. Owner authorisation of rev 0.3 is unchanged; the owner is informed of these amendments in the round-2 result report |

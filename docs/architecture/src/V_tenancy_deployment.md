@@ -9,12 +9,16 @@
 3. then a commercial-grade product.
 
 Multi-user and multi-project support are mandatory directions, even if the first implementation is single-user (OWN §2.2). Rev 3.0 had no tenancy model and no Windows path:
+
 - lineage gap G-C2 (CRITICAL) and verification V-04;
 - lineage gap G-M3 (MAJOR), verification V-08 and finding X-02.
 
 v2.3 had tenancy items that Rev 3.0 dropped: OD-003, OD13-02 and `tenant_id` (v2.3 §12.3, §12.22, §13.3, §13.14, §13.16). This Part restores them as a designed model.
 
+**Executed so far.** T-TEN-01, 01b, 03, 04, 04b, 04c and 07…10 were executed against PostgreSQL 16 on a representative DDL subset (`tasks/CL-01-02/evidence/tenancy_ddl_check.sql`, output alongside): all behaved as expected. This verifies the key and policy rules, not a full schema.
+
 **Status.** These owner decisions were accepted on 2026-12-05:
+
 - **OD-B:** single tenant now, with tenant-ready keys and row-level security;
 - **OD-E:** containerised stack on a Windows container runtime, prototyped before commitment;
 - **OD-RES-1:** no data-residency requirement now; data location configurable.
@@ -48,25 +52,26 @@ The detailed design in this Part is **PROPOSED**. Nothing here has been tested o
 
 **Keys and references.**
 
-1. **Every table carries `tenant_id uuid NOT NULL`.** This applies to domain, record and audit tables. The key is denormalised on purpose, so that every row-level security policy is one simple predicate and every index can lead with it.
-2. **Unique keys lead with `tenant_id`.** For example `UNIQUE (tenant_id, project_code)` and `UNIQUE (tenant_id, scope, scope_owner_id, block_key)`.
-3. **The entity registry joins the tenant without breaking the triple FK.** `platform.entity` gains `tenant_id`. The existing typed reference (id, kind, design_revision_id) is kept. A design revision belongs to exactly one tenant, so a reference that stays inside its revision cannot cross tenants. A trigger (TR-6, new) rejects any row whose `tenant_id` differs from its design revision's tenant.
-4. **Global knowledge.** Knowledge packages may be platform-provided: `tenant_id` is NULL and the scope is SYSTEM, for example the base unit catalogue. They can be read by every tenant and written only by the platform release process. Tenant packages carry their tenant.
-5. **No cross-tenant foreign keys,** except references to SYSTEM-scope packages.
+1. **Tenant-owned tables carry `tenant_id uuid NOT NULL`.** This applies to every domain, record and audit table. The key is denormalised on purpose, so that every row-level security policy is one simple predicate and every index can lead with it.
+2. **One exception: platform-provided knowledge.** Knowledge-package tables have a `scope` column. A SYSTEM-scope row (for example the base unit catalogue) has `tenant_id` NULL; a TENANT-scope row has its tenant. A check constraint enforces `(scope = 'SYSTEM') = (tenant_id IS NULL)`. The policy on these tables lets every tenant **read** its own rows and SYSTEM rows, but **write** only its own rows. SYSTEM rows are written only by the platform release process, as a role outside the application. No other table may have a NULL `tenant_id`.
+3. **Every tenant-owned table has a tenant-scoped key** `UNIQUE (tenant_id, <id>)`. Business keys lead with `tenant_id`, for example `UNIQUE (tenant_id, project_code)` and `UNIQUE (tenant_id, scope, scope_owner_id, block_key)`.
+4. **Every foreign key between tenant-owned tables is composite and includes `tenant_id`.** Example: `membership (tenant_id, organisation_id)` references `organisation (tenant_id, organisation_id)`. This makes a cross-tenant reference impossible at the database level, independently of the application and of row-level security. It answers review finding CX-CL0102-D-001: a membership of tenant A can no longer point to an organisation of tenant B.
+5. **The entity registry joins the tenant without breaking the triple FK.** `platform.entity` gains `tenant_id`. The existing typed reference (id, kind, design_revision_id) is kept, and the design revision's own key becomes `(tenant_id, design_revision_id)`. A reference that stays inside its revision therefore cannot cross tenants. A trigger (TR-6, new) rejects any row whose `tenant_id` differs from its design revision's tenant, as a second line of defence.
+6. **References to SYSTEM-scope packages** are the only foreign keys allowed to point at a row with a NULL tenant. They use the package's single-column key, and the referencing row keeps its own tenant.
 
-**DDL sketch (PROPOSED).**
+**DDL sketch (PROPOSED).** The rules above were executed against PostgreSQL 16 with a representative subset of this DDL: `tasks/CL-01-02/evidence/tenancy_ddl_check.sql`, with its output in `tenancy_ddl_check_output.md`.
 
 ```sql
 CREATE TABLE platform.tenant (
   tenant_id     uuid PRIMARY KEY,
   name          text NOT NULL,
-  data_location text NOT NULL DEFAULT 'UNSPECIFIED',  -- V.9; e.g. 'LOCAL', 'cloud:<provider>:<region>'
-  created_at    timestamptz NOT NULL DEFAULT now()
+  data_location text NOT NULL DEFAULT 'UNSPECIFIED'   -- V.9; e.g. 'LOCAL', 'cloud:<provider>:<region>'
 );
 CREATE TABLE platform.organisation (
   tenant_id       uuid NOT NULL REFERENCES platform.tenant(tenant_id),
   organisation_id uuid PRIMARY KEY,
   name            text NOT NULL,
+  UNIQUE (tenant_id, organisation_id),                -- tenant-scoped key (rule 3)
   UNIQUE (tenant_id, name)
 );
 CREATE TABLE platform.user_account (
@@ -77,29 +82,48 @@ CREATE TABLE platform.user_account (
   UNIQUE (oidc_issuer, oidc_subject)
 );
 CREATE TABLE platform.membership (
-  tenant_id uuid NOT NULL REFERENCES platform.tenant(tenant_id),
-  user_id   uuid NOT NULL REFERENCES platform.user_account(user_id),
-  organisation_id uuid REFERENCES platform.organisation(organisation_id),
-  roles     text[] NOT NULL,
-  PRIMARY KEY (tenant_id, user_id)
+  tenant_id       uuid NOT NULL REFERENCES platform.tenant(tenant_id),
+  user_id         uuid NOT NULL REFERENCES platform.user_account(user_id),
+  organisation_id uuid,
+  roles           text[] NOT NULL,
+  PRIMARY KEY (tenant_id, user_id),
+  FOREIGN KEY (tenant_id, organisation_id)            -- composite (rule 4)
+      REFERENCES platform.organisation(tenant_id, organisation_id)
 );
 
--- every domain table, e.g.
-ALTER TABLE ws.project ADD COLUMN tenant_id uuid NOT NULL REFERENCES platform.tenant(tenant_id);
-ALTER TABLE ws.project ADD CONSTRAINT project_code_uq UNIQUE (tenant_id, project_code);
-
--- row-level security, one predicate everywhere
+-- tenant-owned domain table, e.g.
+CREATE TABLE ws.project (
+  tenant_id       uuid NOT NULL REFERENCES platform.tenant(tenant_id),
+  project_id      uuid PRIMARY KEY,
+  organisation_id uuid NOT NULL,
+  project_code    text NOT NULL,
+  UNIQUE (tenant_id, project_id),
+  UNIQUE (tenant_id, project_code),
+  FOREIGN KEY (tenant_id, organisation_id) REFERENCES platform.organisation(tenant_id, organisation_id)
+);
 ALTER TABLE ws.project ENABLE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON ws.project
-  USING (tenant_id = current_setting('peep.tenant_id')::uuid)
-  WITH CHECK (tenant_id = current_setting('peep.tenant_id')::uuid);
+  USING (tenant_id = current_setting('peep.tenant_id', true)::uuid)
+  WITH CHECK (tenant_id = current_setting('peep.tenant_id', true)::uuid);
+
+-- knowledge table with the SYSTEM exception (rule 2)
+CREATE TABLE wp2.package_version_scope_sketch (
+  package_version_id uuid PRIMARY KEY,
+  scope     text NOT NULL CHECK (scope IN ('SYSTEM','TENANT')),
+  tenant_id uuid REFERENCES platform.tenant(tenant_id),
+  CHECK ((scope = 'SYSTEM') = (tenant_id IS NULL))
+);
+-- policies: SELECT USING (tenant_id IS NULL OR tenant_id = current tenant);
+--           INSERT/UPDATE WITH CHECK (tenant_id = current tenant)
 ```
 
 **How the tenant is set.**
+
 - The application sets `peep.tenant_id` per transaction (`SET LOCAL`) from the authenticated session. It never takes the tenant from request input.
 - Module roles (M.4) keep their existing grants. The tenant policy is additional, and both must allow access.
 - Workers receive the tenant in the signed job envelope (N.9) and set it in the same way.
-- A test suite runs every repository query with two tenants and asserts that no row leaks across (V.10, T-TEN-01…06).
+- A test suite runs every repository query with two tenants and asserts that no row leaks across (V.10, T-TEN-01…10).
+- If `peep.tenant_id` is not set, the policies compare against NULL: every query on a tenant-owned table returns no rows and every write is rejected (fails closed).
 
 **Migration from the Rev 3.0 DDL.** This is an expand–contract migration (M.9):
 
@@ -131,6 +155,7 @@ S1 has not been implemented, so the S1 schema simply starts with `tenant_id`.
 This rule is open decision OD-TEN-4.
 
 **Local-to-cloud identity remapping.**
+
 - On migration (V.8), each local user is mapped to an OIDC identity in the target tenant through `platform.identity_map` (local_user_id → issuer, subject), confirmed by the owner.
 - Records keep their original actor ID. The map makes them resolvable.
 - Audit entries are never rewritten.
@@ -164,6 +189,7 @@ This rule is open decision OD-TEN-4.
 | Fit to OWN §2.1 | Good: local first, no throwaway design | Partial: risks becoming the "throwaway desktop-only design" OWN §2.1 warns against | Skips step 1 |
 
 **Decision (ACCEPTED as direction, OD-E): option 1.**
+
 - It is recorded as DR-040 and **remains unverified until the prototype test plan below passes on the owner's PC**.
 - If the prototype fails on a criterion that cannot be fixed, the fallback is option 2 with the same application code and adapters. Only the packaging differs.
 
@@ -212,6 +238,7 @@ The same images run on a container platform with managed PostgreSQL and S3-compa
 | `audit/` | The local audit chain as a sealed segment, with its head hash |
 
 **Import procedure.**
+
 1. Quarantine and validate (Q.5).
 2. Check that the schema level is compatible; migrate forward if needed.
 3. Map the source tenant to the target tenant (`tenant_id` rewritten on every row in one transaction).
@@ -223,6 +250,7 @@ The same images run on a container platform with managed PostgreSQL and S3-compa
 **Preserved:** content hashes, freeze and release records, lockfiles, evidence links, the trace graph and the audit history (as a sealed, verifiable segment).
 
 **Not migrated:**
+
 - secrets and the local private signing key (the cloud tenant gets a new key, and old signatures stay verifiable through the exported public key);
 - agent registrations;
 - in-flight jobs (they are completed or cancelled before export);
@@ -245,10 +273,14 @@ Decision OD-RES-1, option 1, was ACCEPTED on 2026-12-05 and is recorded as DR-04
 |---|---|
 | T-TEN-01 | Every repository query run as tenant A returns no tenant-B rows (two-tenant fixture) |
 | T-TEN-02 | An insert with a mismatching `tenant_id` against its design revision is rejected (TR-6) |
-| T-TEN-03 | `peep.tenant_id` unset → every query on a tenant table fails closed |
-| T-TEN-04 | SYSTEM-scope packages are readable by every tenant and writable by none |
+| T-TEN-03 | `peep.tenant_id` unset → every query on a tenant table returns no rows and writes are rejected (fails closed) |
+| T-TEN-04 | SYSTEM-scope packages are readable by every tenant and writable by none (no update, no insert) |
 | T-TEN-05 | Export → import into a fresh tenant: all hashes and freeze signatures verify; identity map applied |
 | T-TEN-06 | SELF_APPROVED approvals do not satisfy independent-review gates |
+| T-TEN-07 | A membership whose organisation belongs to another tenant is rejected (composite FK) |
+| T-TEN-08 | A SYSTEM row with a tenant, or a TENANT row without one, is rejected (check constraint) |
+| T-TEN-09 | A library block version referencing another tenant's block is rejected (composite FK) |
+| T-TEN-10 | A project referencing another tenant's organisation is rejected (composite FK) |
 | T-ADP-01 | Object-store contract tests pass for both the filesystem and the S3 adapters |
 
 ## V.11 Traceability (V-AC-08)
@@ -261,7 +293,7 @@ Decision OD-RES-1, option 1, was ACCEPTED on 2026-12-05 and is recorded as DR-04
 | v2.3 §12.22 OD-003 | Single organisation vs multi-tenant, deployment, data residency | Restored as DR-039 (tenancy), DR-040 (deployment) and DR-044 (residency) |
 | v2.3 §13.14 OD13-02 | Tenant model: single organisation vs multi-tenant SaaS | Restored: DR-039 option 3 |
 | v2.3 §12.3, §13.3 `tenant_id` | Tenant in contract envelope and project table | Restored and extended: `tenant_id` on every table (V.3) and in the job and event envelopes (N.5, N.9 gain `tenant_id`) |
-| v2.3 §13.16 | Tenant scope as remaining proof | T-TEN-01…06 |
+| v2.3 §13.16 | Tenant scope as remaining proof | T-TEN-01…10 (subset executed, V.1) |
 | Lineage G-C2, V-04 | No tenancy model in Rev 3.0 | Closed by this Part (PROPOSED design; direction ACCEPTED) |
 | Lineage G-M3, V-08, X-02 | No Windows-local-first path | Closed by V.6 and V.8, subject to prototype PT-01…09 |
 

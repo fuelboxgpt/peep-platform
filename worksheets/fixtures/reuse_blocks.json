@@ -1,9 +1,33 @@
 {
-  "fixture_notice": "All values are FIXTURE (illustrative). Device and thermal data reuse Rev 3.0 worksheet fixtures (run_worksheets.py G-07/G-08, change_impact.py). Block envelope limits are FIXTURE values defined in task packet CL-01-02 §5.1. Not manufacturer data. Standards lists are FIXTURE simplifications (real product: OI-013).",
+  "fixture_notice": "All values are FIXTURE (illustrative). Device and thermal data reuse Rev 3.0 worksheet fixtures (run_worksheets.py G-07/G-08, change_impact.py). Block envelope limits are FIXTURE values defined in task packet CL-01-02 \u00a75.1. Not manufacturer data. Standards lists are FIXTURE simplifications (real product: OI-013).",
   "component_fixtures": {
-    "IGBT-A-FIXTURE": {"v0_25": 0.80, "r_25": 0.0022, "tc_v0": -0.001, "tc_r": 0.004, "e_sw_ref": 0.060, "i_ref": 300, "v_ref": 600, "tc_esw": 0.003},
-    "DIODE-A-FIXTURE": {"v0_25": 0.90, "r_25": 0.0016, "tc_v0": -0.0015, "tc_r": 0.003, "e_sw_ref": 0.018, "i_ref": 300, "v_ref": 600, "tc_esw": 0.004},
-    "THERMAL-PATH-A-FIXTURE": {"r_jc_t": 0.09, "r_jc_d": 0.15, "r_ch": 0.03, "r_ha": 0.015, "n_positions_on_sink": 6}
+    "IGBT-A-FIXTURE": {
+      "v0_25": 0.8,
+      "r_25": 0.0022,
+      "tc_v0": -0.001,
+      "tc_r": 0.004,
+      "e_sw_ref": 0.06,
+      "i_ref": 300,
+      "v_ref": 600,
+      "tc_esw": 0.003
+    },
+    "DIODE-A-FIXTURE": {
+      "v0_25": 0.9,
+      "r_25": 0.0016,
+      "tc_v0": -0.0015,
+      "tc_r": 0.003,
+      "e_sw_ref": 0.018,
+      "i_ref": 300,
+      "v_ref": 600,
+      "tc_esw": 0.004
+    },
+    "THERMAL-PATH-A-FIXTURE": {
+      "r_jc_t": 0.09,
+      "r_jc_d": 0.15,
+      "r_ch": 0.03,
+      "r_ha": 0.015,
+      "n_positions_on_sink": 6
+    }
   },
   "blocks": [
     {
@@ -12,47 +36,187 @@
       "name": "2L VSI phase-leg power stage",
       "category": "POWER_STAGE",
       "fixture": true,
-      "function": {"provides": ["PHASE_LEG_2L"], "description": "One half-bridge phase leg of a two-level voltage-source inverter"},
-      "interfaces": [
-        {"port": "DC_IN", "port_type": "DC_BUS_2W", "direction": "BIDIRECTIONAL"},
-        {"port": "AC_OUT", "port_type": "AC_PHASE", "direction": "BIDIRECTIONAL"}
-      ],
-      "content": {"packages": [
-        {"kind": "TOPOLOGY", "ref": "inv.vsi2l#leg", "version": "1.0.0"},
-        {"kind": "METHOD", "ref": "G-07", "version": "1.0.0"},
-        {"kind": "METHOD", "ref": "G-08", "version": "1.0.0"},
-        {"kind": "COMPONENT", "ref": "IGBT-A-FIXTURE", "version": "1.0.0"},
-        {"kind": "COMPONENT", "ref": "DIODE-A-FIXTURE", "version": "1.0.0"},
-        {"kind": "PARAMETER", "ref": "THERMAL-PATH-A-FIXTURE", "version": "1.0.0"}
-      ]},
-      "envelope": {
-        "V_dc_V": {"max": 800.0},
-        "f_sw_Hz": {"min": 8000.0, "max": 20000.0},
-        "T_amb_C": {"max": 40.0}
+      "function": {
+        "provides": [
+          "PHASE_LEG_2L"
+        ],
+        "description": "One half-bridge phase leg of a two-level voltage-source inverter"
       },
-      "ratings": {"I_rms_A": {"max": 160.0}, "Tj_C": {"max": 150.0}},
-      "thermal_model": {"switch": "IGBT-A-FIXTURE", "diode": "DIODE-A-FIXTURE", "path": "THERMAL-PATH-A-FIXTURE"},
+      "interfaces": [
+        {
+          "port": "DC_IN",
+          "port_type": "DC_BUS_2W",
+          "direction": "BIDIRECTIONAL",
+          "polarity": "P_N",
+          "units": {
+            "voltage": "V",
+            "current": "A"
+          }
+        },
+        {
+          "port": "AC_OUT",
+          "port_type": "AC_PHASE",
+          "direction": "BIDIRECTIONAL",
+          "units": {
+            "voltage": "V",
+            "current": "A"
+          }
+        }
+      ],
+      "content": {
+        "packages": [
+          {
+            "kind": "TOPOLOGY",
+            "ref": "inv.vsi2l#leg",
+            "version": "1.0.0"
+          },
+          {
+            "kind": "METHOD",
+            "ref": "G-07",
+            "version": "1.0.0"
+          },
+          {
+            "kind": "METHOD",
+            "ref": "G-08",
+            "version": "1.0.0"
+          },
+          {
+            "kind": "COMPONENT",
+            "ref": "IGBT-A-FIXTURE",
+            "version": "1.0.0"
+          },
+          {
+            "kind": "COMPONENT",
+            "ref": "DIODE-A-FIXTURE",
+            "version": "1.0.0"
+          },
+          {
+            "kind": "PARAMETER",
+            "ref": "THERMAL-PATH-A-FIXTURE",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "envelope": {
+        "V_dc_V": {
+          "max": 800.0
+        },
+        "f_sw_Hz": {
+          "min": 8000.0,
+          "max": 20000.0
+        },
+        "T_amb_C": {
+          "max": 40.0
+        }
+      },
+      "ratings": {
+        "I_rms_A": {
+          "max": 160.0
+        },
+        "Tj_C": {
+          "max": 150.0
+        }
+      },
+      "thermal_model": {
+        "switch": "IGBT-A-FIXTURE",
+        "diode": "DIODE-A-FIXTURE",
+        "path": "THERMAL-PATH-A-FIXTURE"
+      },
       "adaptation_points": [
-        {"quantity": "I_rms_A", "means": "PARALLEL_DEVICE_COUNT"},
-        {"quantity": "I_rms_A", "means": "DEVICE_SUBSTITUTION_SAME_PACKAGE"},
-        {"quantity": "Tj_C", "means": "HEATSINK_R_HA"},
-        {"quantity": "Tj_C", "means": "DEVICE_SUBSTITUTION_SAME_PACKAGE"}
+        {
+          "quantity": "I_rms_A",
+          "means": "PARALLEL_DEVICE_COUNT"
+        },
+        {
+          "quantity": "I_rms_A",
+          "means": "DEVICE_SUBSTITUTION_SAME_PACKAGE"
+        },
+        {
+          "quantity": "Tj_C",
+          "means": "HEATSINK_R_HA"
+        },
+        {
+          "quantity": "Tj_C",
+          "means": "DEVICE_SUBSTITUTION_SAME_PACKAGE"
+        }
       ],
       "dependencies": [
-        {"package": "G-07", "version": "1.0.0"},
-        {"package": "G-08", "version": "1.0.0"}
+        {
+          "package": "G-07",
+          "version": "1.0.0"
+        },
+        {
+          "package": "G-08",
+          "version": "1.0.0"
+        }
       ],
       "methods": [
-        {"id": "G-07", "validity": {"V_dc_V": {"min": 300.0, "max": 900.0}, "I_pk_A": {"max": 400.0}, "f_sw_Hz": {"min": 2000.0, "max": 30000.0}, "Tj_C": {"min": 25.0, "max": 200.0}}},
-        {"id": "G-08", "validity": {"T_amb_C": {"min": -20.0, "max": 50.0}, "Tj_C": {"min": 25.0, "max": 200.0}}}
+        {
+          "id": "G-07",
+          "validity": {
+            "V_dc_V": {
+              "min": 300.0,
+              "max": 900.0
+            },
+            "I_pk_A": {
+              "max": 400.0
+            },
+            "f_sw_Hz": {
+              "min": 2000.0,
+              "max": 30000.0
+            },
+            "Tj_C": {
+              "min": 25.0,
+              "max": 200.0
+            }
+          }
+        },
+        {
+          "id": "G-08",
+          "validity": {
+            "T_amb_C": {
+              "min": -20.0,
+              "max": 50.0
+            },
+            "Tj_C": {
+              "min": 25.0,
+              "max": 200.0
+            }
+          }
+        }
       ],
-      "standards": {"evidence": []},
-      "verification": {"plan": "Golden vectors TV-G07, TV-G08 (Rev 3.0 Appendix B)", "evidence": ["worksheets/run_worksheets.py"], "physical_validation": "NONE"},
+      "standards": {
+        "evidence": []
+      },
+      "verification": {
+        "plan": "Golden vectors TV-G07, TV-G08 (Rev 3.0 Appendix B)",
+        "evidence": [
+          "worksheets/run_worksheets.py"
+        ],
+        "physical_validation": "NONE"
+      },
       "maturity": "PROJECT_VERIFIED",
-      "provenance": {"owner": "fixture", "created_by": "HUMAN", "origin": "Rev 3.0 worksheet fixtures"},
-      "licence": {"id": "PROPRIETARY-INTERNAL", "reuse_scopes": ["PERSONAL", "ORGANISATION"]},
-      "known_issues": ["Averaged loss model; dynamic thermal ripple not covered (AS-11)"],
-      "history": [{"version": "1.0.0", "change": "Initial fixture"}]
+      "provenance": {
+        "owner": "fixture",
+        "created_by": "HUMAN",
+        "origin": "Rev 3.0 worksheet fixtures"
+      },
+      "licence": {
+        "id": "PROPRIETARY-INTERNAL",
+        "reuse_scopes": [
+          "PERSONAL",
+          "ORGANISATION"
+        ]
+      },
+      "known_issues": [
+        "Averaged loss model; dynamic thermal ripple not covered (AS-11)"
+      ],
+      "history": [
+        {
+          "version": "1.0.0",
+          "change": "Initial fixture"
+        }
+      ]
     },
     {
       "block_id": "FX-B2",
@@ -60,26 +224,110 @@
       "name": "DC-link capacitor bank",
       "category": "PASSIVE_NETWORK",
       "fixture": true,
-      "function": {"provides": ["DC_LINK_2W"], "description": "Two-wire DC-link film capacitor bank"},
+      "function": {
+        "provides": [
+          "DC_LINK_2W"
+        ],
+        "description": "Two-wire DC-link film capacitor bank"
+      },
       "interfaces": [
-        {"port": "DC_OUT", "port_type": "DC_BUS_2W", "direction": "BIDIRECTIONAL"}
+        {
+          "port": "DC_OUT",
+          "port_type": "DC_BUS_2W",
+          "direction": "BIDIRECTIONAL",
+          "polarity": "P_N",
+          "units": {
+            "voltage": "V",
+            "current": "A"
+          }
+        }
       ],
-      "content": {"packages": [
-        {"kind": "TOPOLOGY", "ref": "dcl.2w", "version": "1.0.0"},
-        {"kind": "METHOD", "ref": "G-03", "version": "1.0.0"}
-      ]},
-      "envelope": {"V_dc_V": {"max": 900.0}, "T_amb_C": {"max": 40.0}},
-      "ratings": {"I_cap_rms_A": {"max": 90.0}, "C_F": {"value": 0.003}},
-      "adaptation_points": [{"quantity": "I_cap_rms_A", "means": "PARALLEL_COUNT"}, {"quantity": "C_F", "means": "PARALLEL_COUNT"}],
-      "dependencies": [{"package": "G-03", "version": "1.0.0"}],
-      "methods": [{"id": "G-03", "validity": {"V_dc_V": {"max": 1000.0}}}],
-      "standards": {"evidence": []},
-      "verification": {"plan": "Golden vectors TV-G03 (Rev 3.0 Appendix B)", "evidence": ["worksheets/run_worksheets.py"], "physical_validation": "NONE"},
+      "content": {
+        "packages": [
+          {
+            "kind": "TOPOLOGY",
+            "ref": "dcl.2w",
+            "version": "1.0.0"
+          },
+          {
+            "kind": "METHOD",
+            "ref": "G-03",
+            "version": "1.0.0"
+          }
+        ]
+      },
+      "envelope": {
+        "V_dc_V": {
+          "max": 900.0
+        },
+        "T_amb_C": {
+          "max": 40.0
+        }
+      },
+      "ratings": {
+        "I_cap_rms_A": {
+          "max": 90.0
+        },
+        "C_F": {
+          "value": 0.003
+        }
+      },
+      "adaptation_points": [
+        {
+          "quantity": "I_cap_rms_A",
+          "means": "PARALLEL_COUNT"
+        },
+        {
+          "quantity": "C_F",
+          "means": "PARALLEL_COUNT"
+        }
+      ],
+      "dependencies": [
+        {
+          "package": "G-03",
+          "version": "1.0.0"
+        }
+      ],
+      "methods": [
+        {
+          "id": "G-03",
+          "validity": {
+            "V_dc_V": {
+              "max": 1000.0
+            }
+          }
+        }
+      ],
+      "standards": {
+        "evidence": []
+      },
+      "verification": {
+        "plan": "Golden vectors TV-G03 (Rev 3.0 Appendix B)",
+        "evidence": [
+          "worksheets/run_worksheets.py"
+        ],
+        "physical_validation": "NONE"
+      },
       "maturity": "PROJECT_VERIFIED",
-      "provenance": {"owner": "fixture", "created_by": "HUMAN", "origin": "Rev 3.0 worksheet fixtures"},
-      "licence": {"id": "PROPRIETARY-INTERNAL", "reuse_scopes": ["PERSONAL", "ORGANISATION"]},
+      "provenance": {
+        "owner": "fixture",
+        "created_by": "HUMAN",
+        "origin": "Rev 3.0 worksheet fixtures"
+      },
+      "licence": {
+        "id": "PROPRIETARY-INTERNAL",
+        "reuse_scopes": [
+          "PERSONAL",
+          "ORGANISATION"
+        ]
+      },
       "known_issues": [],
-      "history": [{"version": "1.0.0", "change": "Initial fixture"}]
+      "history": [
+        {
+          "version": "1.0.0",
+          "change": "Initial fixture"
+        }
+      ]
     },
     {
       "block_id": "FX-B3",
@@ -87,48 +335,234 @@
       "name": "Isolated unidirectional DC-DC stage (placeholder)",
       "category": "POWER_STAGE",
       "fixture": true,
-      "function": {"provides": ["DCDC_ISOLATED_UNIDIR"], "description": "Placeholder block with no declared envelope"},
+      "function": {
+        "provides": [
+          "DCDC_ISOLATED_UNIDIR"
+        ],
+        "description": "Placeholder block with no declared envelope"
+      },
       "interfaces": [
-        {"port": "DC_ISO_IN", "port_type": "DC_ISOLATED", "direction": "INPUT"},
-        {"port": "DC_ISO_OUT", "port_type": "DC_ISOLATED", "direction": "OUTPUT"}
+        {
+          "port": "DC_ISO_IN",
+          "port_type": "DC_ISOLATED",
+          "direction": "INPUT",
+          "polarity": "P_N",
+          "units": {
+            "voltage": "V",
+            "current": "A"
+          }
+        },
+        {
+          "port": "DC_ISO_OUT",
+          "port_type": "DC_ISOLATED",
+          "direction": "OUTPUT",
+          "polarity": "P_N",
+          "units": {
+            "voltage": "V",
+            "current": "A"
+          }
+        }
       ],
-      "content": {"packages": []},
+      "content": {
+        "packages": []
+      },
       "adaptation_points": [],
       "dependencies": [],
       "methods": [],
-      "standards": {"evidence": []},
-      "verification": {"plan": "None", "evidence": [], "physical_validation": "NONE"},
+      "standards": {
+        "evidence": []
+      },
+      "verification": {
+        "plan": "None",
+        "evidence": [],
+        "physical_validation": "NONE"
+      },
       "maturity": "EXPERIMENTAL",
-      "provenance": {"owner": "fixture", "created_by": "HUMAN", "origin": "Task packet CL-01-02 §5.1"},
-      "licence": {"id": "PROPRIETARY-INTERNAL", "reuse_scopes": ["PERSONAL", "ORGANISATION"]},
-      "known_issues": ["Placeholder"],
-      "history": [{"version": "0.1.0", "change": "Initial fixture"}]
+      "provenance": {
+        "owner": "fixture",
+        "created_by": "HUMAN",
+        "origin": "Task packet CL-01-02 \u00a75.1"
+      },
+      "licence": {
+        "id": "PROPRIETARY-INTERNAL",
+        "reuse_scopes": [
+          "PERSONAL",
+          "ORGANISATION"
+        ]
+      },
+      "known_issues": [
+        "Placeholder"
+      ],
+      "history": [
+        {
+          "version": "0.1.0",
+          "change": "Initial fixture"
+        }
+      ]
     }
   ],
   "invalid_blocks": [
-    {"block_id": "FX-BX", "version": "1.0.0", "name": "Manifest with required fields missing", "fixture": true}
+    {
+      "block_id": "FX-BX",
+      "version": "1.0.0",
+      "name": "Manifest with required fields missing",
+      "fixture": true
+    }
   ],
   "contexts": {
-    "CTX-1": {"function_required": "PHASE_LEG_2L", "required_ports": ["DC_BUS_2W", "AC_PHASE"],
-              "operating": {"P_W": 100000, "V_LL_V": 415, "PF": 0.95, "V_dc_V": 750, "f_sw_Hz": 16000, "T_amb_C": 40},
-              "standards_required": [], "maturity_required": "PROJECT_VERIFIED", "scope": "ORGANISATION",
-              "lockfile": ["G-03@1.0.0", "G-07@1.0.0", "G-08@1.0.0"]},
-    "CTX-2": {"base": "CTX-1", "operating_override": {"P_W": 150000}},
-    "CTX-3": {"base": "CTX-1", "operating_remove": ["T_amb_C"], "missing_reason": "Ambient temperature not specified (FIXTURE stand-in for OI-011)"},
-    "CTX-4": {"function_required": "DCDC_ISOLATED_BIDIR", "required_ports": ["DC_ISOLATED", "DC_ISOLATED"],
-              "scope": "ORGANISATION", "lockfile": ["G-03@1.0.0", "G-07@1.0.0", "G-08@1.0.0"]},
-    "CTX-5a": {"base": "CTX-1", "operating_override": {"V_dc_V": 800.0}},
-    "CTX-5b": {"base": "CTX-1", "operating_override": {"V_dc_V": 800.1}},
-    "CTX-6": {"function_required": "INVERTER_STAGE_3PH_2L", "base": "CTX-1",
-              "composition": [
-                {"role": "leg", "count": 3, "function": "PHASE_LEG_2L", "context": "CTX-1"},
-                {"role": "dc_link", "count": 1, "function": "DC_LINK_2W", "context": "CTX-6-DCL"}
-              ],
-              "internal_bindings": [["leg.DC_IN", "dc_link.DC_OUT"]]},
-    "CTX-6-DCL": {"function_required": "DC_LINK_2W", "required_ports": ["DC_BUS_2W"],
-                  "operating": {"P_W": 100000, "V_LL_V": 415, "PF": 0.95, "V_dc_V": 750, "T_amb_C": 40,
-                                "t_hold_s": 0.002, "V_dc_min_V": 650},
-                  "standards_required": [], "maturity_required": "PROJECT_VERIFIED", "scope": "ORGANISATION",
-                  "lockfile": ["G-03@1.0.0", "G-07@1.0.0", "G-08@1.0.0"]}
+    "CTX-1": {
+      "function_required": "PHASE_LEG_2L",
+      "required_ports": [
+        {
+          "port_type": "DC_BUS_2W",
+          "direction": "INPUT",
+          "polarity": "P_N",
+          "units": {
+            "voltage": "V"
+          }
+        },
+        {
+          "port_type": "AC_PHASE",
+          "direction": "OUTPUT",
+          "units": {
+            "voltage": "V",
+            "current": "A"
+          }
+        }
+      ],
+      "operating": {
+        "P_W": 100000,
+        "V_LL_V": 415,
+        "PF": 0.95,
+        "V_dc_V": 750,
+        "f_sw_Hz": 16000,
+        "T_amb_C": 40
+      },
+      "standards_required": [],
+      "maturity_required": "PROJECT_VERIFIED",
+      "scope": "ORGANISATION",
+      "lockfile": [
+        "G-03@1.0.0",
+        "G-07@1.0.0",
+        "G-08@1.0.0"
+      ]
+    },
+    "CTX-2": {
+      "base": "CTX-1",
+      "operating_override": {
+        "P_W": 150000
+      }
+    },
+    "CTX-3": {
+      "base": "CTX-1",
+      "operating_remove": [
+        "T_amb_C"
+      ],
+      "missing_reason": "Ambient temperature not specified (FIXTURE stand-in for OI-011)"
+    },
+    "CTX-4": {
+      "function_required": "DCDC_ISOLATED_BIDIR",
+      "required_ports": [
+        {
+          "port_type": "DC_ISOLATED",
+          "direction": "BIDIRECTIONAL",
+          "units": {
+            "voltage": "V"
+          }
+        },
+        {
+          "port_type": "DC_ISOLATED",
+          "direction": "BIDIRECTIONAL",
+          "units": {
+            "voltage": "V"
+          }
+        }
+      ],
+      "scope": "ORGANISATION",
+      "lockfile": [
+        "G-03@1.0.0",
+        "G-07@1.0.0",
+        "G-08@1.0.0"
+      ]
+    },
+    "CTX-5a": {
+      "base": "CTX-1",
+      "operating_override": {
+        "V_dc_V": 800.0
+      }
+    },
+    "CTX-5b": {
+      "base": "CTX-1",
+      "operating_override": {
+        "V_dc_V": 800.1
+      }
+    },
+    "CTX-6": {
+      "base": "CTX-1",
+      "function_required": "INVERTER_STAGE_3PH_2L",
+      "operating_override": {
+        "t_hold_s": 0.002,
+        "V_dc_min_V": 650
+      },
+      "stage_requirements": [
+        "hold_up_capacitance"
+      ]
+    },
+    "CTX-6-DCL": {
+      "function_required": "DC_LINK_2W",
+      "required_ports": [
+        {
+          "port_type": "DC_BUS_2W",
+          "direction": "BIDIRECTIONAL",
+          "polarity": "P_N",
+          "units": {
+            "voltage": "V"
+          }
+        }
+      ],
+      "operating": {
+        "P_W": 100000,
+        "V_LL_V": 415,
+        "PF": 0.95,
+        "V_dc_V": 750,
+        "T_amb_C": 40,
+        "t_hold_s": 0.002,
+        "V_dc_min_V": 650
+      },
+      "standards_required": [],
+      "maturity_required": "PROJECT_VERIFIED",
+      "scope": "ORGANISATION",
+      "lockfile": [
+        "G-03@1.0.0",
+        "G-07@1.0.0",
+        "G-08@1.0.0"
+      ]
+    }
+  },
+  "composition_recipes": {
+    "RCP-INV2L-3PH": {
+      "provides": "INVERTER_STAGE_3PH_2L",
+      "source": "topology template inv.vsi2l (Rev 3.0 F.11): three legs on a two-wire DC link",
+      "slots": [
+        {
+          "role": "leg",
+          "count": 3,
+          "function": "PHASE_LEG_2L",
+          "context": "CTX-1"
+        },
+        {
+          "role": "dc_link",
+          "count": 1,
+          "function": "DC_LINK_2W",
+          "context": "CTX-6-DCL"
+        }
+      ],
+      "bindings": [
+        {
+          "from": "leg[*].DC_IN",
+          "to": "dc_link[1].DC_OUT"
+        }
+      ]
+    }
   }
 }

@@ -2,119 +2,438 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/schemas/domain/block_manifest/0.1.0-draft",
   "title": "PEEP engineering block manifest (DRAFT 0.1.0)",
-  "description": "DRAFT, PROPOSED (Rev 3.1 Part U, DR-034). Not frozen: PEEP-REQ-OWNER-001 §5.1 requires prototyping before the schema is fixed. A block is a composition of existing knowledge packages plus this manifest.",
+  "description": "DRAFT, PROPOSED (Rev 3.1 Part U, DR-034). Not frozen: PEEP-REQ-OWNER-001 \u00a75.1 requires prototyping before the schema is fixed. A block is a composition of existing knowledge packages plus this manifest.",
   "type": "object",
-  "required": ["block_id", "version", "name", "category", "function", "interfaces", "content", "adaptation_points",
-               "dependencies", "methods", "standards", "verification", "maturity", "provenance", "licence",
-               "known_issues", "history"],
+  "required": [
+    "block_id",
+    "version",
+    "name",
+    "category",
+    "function",
+    "interfaces",
+    "content",
+    "adaptation_points",
+    "dependencies",
+    "methods",
+    "standards",
+    "verification",
+    "maturity",
+    "provenance",
+    "licence",
+    "known_issues",
+    "history"
+  ],
   "properties": {
-    "block_id": {"type": "string", "minLength": 1, "description": "Stable unique identifier within its library scope"},
-    "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$", "description": "Semantic version"},
-    "name": {"type": "string", "minLength": 1},
-    "category": {"type": "string", "enum": ["POWER_STAGE", "PASSIVE_NETWORK", "MAGNETIC", "CONTROL", "FIRMWARE", "SENSING",
-                                             "PROTECTION", "AUXILIARY_SUPPLY", "THERMAL", "MECHANICAL", "TEST_SETUP",
-                                             "CALCULATION", "WORKFLOW_STAGE", "OTHER"]},
-    "fixture": {"type": "boolean", "description": "True for illustrative test data"},
+    "block_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable unique identifier within its library scope"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?$",
+      "description": "Semantic version"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "POWER_STAGE",
+        "PASSIVE_NETWORK",
+        "MAGNETIC",
+        "CONTROL",
+        "FIRMWARE",
+        "SENSING",
+        "PROTECTION",
+        "AUXILIARY_SUPPLY",
+        "THERMAL",
+        "MECHANICAL",
+        "TEST_SETUP",
+        "CALCULATION",
+        "WORKFLOW_STAGE",
+        "OTHER"
+      ]
+    },
+    "fixture": {
+      "type": "boolean",
+      "description": "True for illustrative test data"
+    },
     "function": {
-      "type": "object", "required": ["provides"],
+      "type": "object",
+      "required": [
+        "provides"
+      ],
       "properties": {
-        "provides": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "Function vocabulary keys"},
-        "description": {"type": "string"},
-        "assumptions": {"type": "array", "items": {"type": "string"}},
-        "exclusions": {"type": "array", "items": {"type": "string"}}
+        "provides": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "Function vocabulary keys"
+        },
+        "description": {
+          "type": "string"
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclusions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "interfaces": {
       "type": "array",
       "items": {
-        "type": "object", "required": ["port", "port_type", "direction"],
+        "type": "object",
+        "required": [
+          "port",
+          "port_type",
+          "direction"
+        ],
         "properties": {
-          "port": {"type": "string"},
-          "port_type": {"type": "string", "description": "Port-type key from the topology vocabulary (Rev 3.0 Part F)"},
-          "direction": {"enum": ["INPUT", "OUTPUT", "BIDIRECTIONAL"]},
-          "terminals": {"type": "array", "items": {"type": "string"}},
-          "units": {"type": "object", "additionalProperties": {"type": "string"}}
+          "port": {
+            "type": "string"
+          },
+          "port_type": {
+            "type": "string",
+            "description": "Port-type key from the topology vocabulary (Rev 3.0 Part F)"
+          },
+          "direction": {
+            "enum": [
+              "INPUT",
+              "OUTPUT",
+              "BIDIRECTIONAL"
+            ]
+          },
+          "terminals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "units": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "polarity": {
+            "type": "string",
+            "description": "Polarity or phase convention key, e.g. P_N for a two-wire DC bus"
+          }
         }
       }
     },
     "content": {
-      "type": "object", "required": ["packages"],
+      "type": "object",
+      "required": [
+        "packages"
+      ],
       "properties": {
         "packages": {
           "type": "array",
           "items": {
-            "type": "object", "required": ["kind", "ref", "version"],
+            "type": "object",
+            "required": [
+              "kind",
+              "ref",
+              "version"
+            ],
             "properties": {
-              "kind": {"enum": ["TOPOLOGY", "METHOD", "PARAMETER", "COMPONENT", "SIMULATION_TEMPLATE", "FIRMWARE_MODULE",
-                                 "HAL_PROFILE", "TEST_PROCEDURE", "SCHEMATIC_SCAFFOLD", "DOCUMENT", "BLOCK"]},
-              "ref": {"type": "string"},
-              "version": {"type": "string"},
-              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              "kind": {
+                "enum": [
+                  "TOPOLOGY",
+                  "METHOD",
+                  "PARAMETER",
+                  "COMPONENT",
+                  "SIMULATION_TEMPLATE",
+                  "FIRMWARE_MODULE",
+                  "HAL_PROFILE",
+                  "TEST_PROCEDURE",
+                  "SCHEMATIC_SCAFFOLD",
+                  "DOCUMENT",
+                  "BLOCK"
+                ]
+              },
+              "ref": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
             }
           }
         }
       }
     },
-    "envelope": {"$ref": "#/$defs/limits", "description": "Declared operating envelope; limits inclusive unless 'exclusive' is true"},
-    "ratings": {"$ref": "#/$defs/limits"},
-    "thermal_model": {"type": "object"},
+    "envelope": {
+      "$ref": "#/$defs/limits",
+      "description": "Declared operating envelope; limits inclusive unless 'exclusive' is true"
+    },
+    "ratings": {
+      "$ref": "#/$defs/limits"
+    },
+    "thermal_model": {
+      "type": "object"
+    },
     "adaptation_points": {
       "type": "array",
-      "items": {"type": "object", "required": ["quantity", "means"],
-                "properties": {"quantity": {"type": "string"}, "means": {"type": "string"},
-                               "reverification": {"type": "array", "items": {"type": "string"}}}}
+      "items": {
+        "type": "object",
+        "required": [
+          "quantity",
+          "means"
+        ],
+        "properties": {
+          "quantity": {
+            "type": "string"
+          },
+          "means": {
+            "type": "string"
+          },
+          "reverification": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
     },
     "dependencies": {
       "type": "array",
-      "items": {"type": "object", "required": ["package", "version"],
-                "properties": {"package": {"type": "string"}, "version": {"type": "string"}}}
+      "items": {
+        "type": "object",
+        "required": [
+          "package",
+          "version"
+        ],
+        "properties": {
+          "package": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      }
     },
     "methods": {
       "type": "array",
-      "items": {"type": "object", "required": ["id"],
-                "properties": {"id": {"type": "string"}, "validity": {"$ref": "#/$defs/limits"}}}
-    },
-    "standards": {
-      "type": "object", "required": ["evidence"],
-      "properties": {"evidence": {"type": "array", "items": {
-        "type": "object", "required": ["standard", "status"],
-        "properties": {"standard": {"type": "string"}, "edition": {"type": "string"},
-                       "status": {"enum": ["NOT_ASSESSED", "SELF_ASSESSED", "REVIEWED", "CERTIFIED_BY_THIRD_PARTY"]},
-                       "evidence_ref": {"type": "string"}}}}}
-    },
-    "verification": {
-      "type": "object", "required": ["plan", "evidence", "physical_validation"],
-      "properties": {
-        "plan": {"type": "string"},
-        "evidence": {"type": "array", "items": {"type": "string"}},
-        "physical_validation": {"enum": ["NONE", "PARTIAL", "COMPLETE"]}
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "validity": {
+            "$ref": "#/$defs/limits"
+          }
+        }
       }
     },
-    "maturity": {"enum": ["EXPERIMENTAL", "PROJECT_VERIFIED", "INDEPENDENTLY_REVIEWED", "ORGANISATION_APPROVED", "PUBLISHED"]},
+    "standards": {
+      "type": "object",
+      "required": [
+        "evidence"
+      ],
+      "properties": {
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "standard",
+              "status"
+            ],
+            "properties": {
+              "standard": {
+                "type": "string"
+              },
+              "edition": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "NOT_ASSESSED",
+                  "SELF_ASSESSED",
+                  "REVIEWED",
+                  "CERTIFIED_BY_THIRD_PARTY"
+                ]
+              },
+              "evidence_ref": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": [
+        "plan",
+        "evidence",
+        "physical_validation"
+      ],
+      "properties": {
+        "plan": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "physical_validation": {
+          "enum": [
+            "NONE",
+            "PARTIAL",
+            "COMPLETE"
+          ]
+        }
+      }
+    },
+    "maturity": {
+      "enum": [
+        "EXPERIMENTAL",
+        "PROJECT_VERIFIED",
+        "INDEPENDENTLY_REVIEWED",
+        "ORGANISATION_APPROVED",
+        "PUBLISHED"
+      ]
+    },
     "provenance": {
-      "type": "object", "required": ["owner", "created_by", "origin"],
-      "properties": {"owner": {"type": "string"}, "created_by": {"enum": ["HUMAN", "AI_PROPOSED", "IMPORTED"]},
-                     "origin": {"type": "string"}, "derived_from": {"type": "string"}}
+      "type": "object",
+      "required": [
+        "owner",
+        "created_by",
+        "origin"
+      ],
+      "properties": {
+        "owner": {
+          "type": "string"
+        },
+        "created_by": {
+          "enum": [
+            "HUMAN",
+            "AI_PROPOSED",
+            "IMPORTED"
+          ]
+        },
+        "origin": {
+          "type": "string"
+        },
+        "derived_from": {
+          "type": "string"
+        }
+      }
     },
     "licence": {
-      "type": "object", "required": ["id", "reuse_scopes"],
-      "properties": {"id": {"type": "string"}, "ip_owner": {"type": "string"},
-                     "reuse_scopes": {"type": "array", "minItems": 1, "items": {"enum": ["PERSONAL", "ORGANISATION", "PUBLIC"]}},
-                     "attribution": {"type": "string"}}
+      "type": "object",
+      "required": [
+        "id",
+        "reuse_scopes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ip_owner": {
+          "type": "string"
+        },
+        "reuse_scopes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "PERSONAL",
+              "ORGANISATION",
+              "PUBLIC"
+            ]
+          }
+        },
+        "attribution": {
+          "type": "string"
+        }
+      }
     },
-    "known_issues": {"type": "array", "items": {"type": "string"}},
-    "history": {"type": "array", "items": {"type": "object", "required": ["version", "change"],
-                "properties": {"version": {"type": "string"}, "change": {"type": "string"}, "date": {"type": "string"}}}},
-    "review_history": {"type": "array", "items": {"type": "object"}},
-    "package_format": {"type": "string", "description": "Export format identifier, e.g. peep-block-archive/0.1"}
+    "known_issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "version",
+          "change"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "change": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "review_history": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "package_format": {
+      "type": "string",
+      "description": "Export format identifier, e.g. peep-block-archive/0.1"
+    }
   },
   "$defs": {
     "limits": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
-        "properties": {"min": {"type": "number"}, "max": {"type": "number"}, "value": {"type": "number"},
-                       "exclusive": {"type": "boolean"}},
+        "properties": {
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "value": {
+            "type": "number"
+          },
+          "exclusive": {
+            "type": "boolean"
+          }
+        },
         "minProperties": 1
       }
     }

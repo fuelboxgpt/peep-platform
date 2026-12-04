@@ -1,0 +1,27 @@
+# Author response — CL-01/CL-02 deliverable review round 1
+
+| Field | Value |
+|---|---|
+| Responds to | `REVIEW_codex_r1.md` (commit `cd17193`, outcome REWORK_REQUIRED, 5 MAJOR) |
+| Author | Claude |
+| Result of this round | `RESULT_r2.md` |
+
+| Finding | Severity | Response | Justification | Action |
+|---|---|---|---|---|
+| CX-CL0102-D-001 | MAJOR | ACCEPTED | Correct on both points. V.3 said "every table" has a non-null `tenant_id` and then allowed NULL for SYSTEM packages. `membership` had independent FKs to tenant and organisation, so a cross-tenant pairing was possible. | V.3 rewritten as six rules: tenant-owned tables NOT NULL; one SYSTEM exception enforced by `CHECK ((scope='SYSTEM') = (tenant_id IS NULL))` with read-own-or-system / write-own policies; tenant-scoped keys `UNIQUE (tenant_id, id)` everywhere; **every FK between tenant-owned tables composite with `tenant_id`**; design-revision key `(tenant_id, design_revision_id)` plus TR-6; SYSTEM references the only NULL-tenant targets. DDL updated (membership, project, SYSTEM sketch); U.9 `lib` tables use composite FKs. New tests T-TEN-07…10. **Executed** against PostgreSQL 16 (`evidence/tenancy_ddl_check.sql`, output in `tenancy_ddl_check_output.md`): cross-tenant membership, project and block-version inserts rejected; SYSTEM/TENANT check enforced; tenant sees own + SYSTEM packages, cannot update or insert SYSTEM rows; unset tenant returns no rows; cross-tenant insert rejected by RLS. |
+| CX-CL0102-D-002 | MAJOR | ACCEPTED | C2 compared port-type strings only. | `c2_interfaces` now matches each required port to a distinct block port and checks type, direction (INPUT accepts INPUT/BIDIRECTIONAL, OUTPUT accepts OUTPUT/BIDIRECTIONAL, BIDIRECTIONAL accepts only BIDIRECTIONAL), units per stated dimension and polarity; unstated block data → UNKNOWN `BLOCK_UNSPECIFIED`. Fixture ports and target requirements now carry direction, units and polarity; the manifest schema gains `polarity`. Negative tests: wrong type, polarity, units, unstated unit, output-only port for an input requirement, missing polarity. **Matrix amendment:** FX-B3 × CTX-4 C2 changes from T to F `DIRECTION_INCOMPATIBLE` (an input-only and an output-only port cannot meet bidirectional requirements); the outcome stays CREATE. Packet rev 0.4 records this. Part U.5 C2 rule rewritten. |
+| CX-CL0102-D-003 | MAJOR | ACCEPTED | Composition C1 was TRUE for any non-empty target function; counts were not validated. | Compositions now come from declared recipes (fixture `composition_recipes`, source: topology template `inv.vsi2l`). Composition C1 = recipe function equals target function. Validation raises `COMPOSITION_INVALID` for non-positive or non-integer counts, missing role candidates, bindings naming unknown roles or ports, or exceeding slot counts; instance count is checked; each member instance is evaluated (`leg[1..3]`, `dc_link[1]`); bindings checked with the C2 rules; stage-level requirement (hold-up capacitance 2.857 mF from G-03) must be met by the whole composition, so a recipe missing its DC-link role fails C3 `REQUIREMENT_NOT_COVERED`. Composition is tried only after every single candidate fails to give REUSE/ADAPT (rule 3 "only"). Negative tests for wrong function, count 0, count of wrong type, missing role, wrong slot function, unknown port, unknown role, binding beyond count, incompatible binding polarity. Part U.6 rule 3 and a recipe paragraph rewritten. |
+| CX-CL0102-D-004 | MAJOR | ACCEPTED | Criterion results had no evidence reference although U-AC-03 requires one. | Every criterion result now carries a mandatory `evidence_ref` (schemes `manifest:`, `context:` with `:absent` suffix for missing data, `lockfile:`, `calc:<methods>:<input fingerprint>`, `recipe:`); the schema makes it required with a pattern. C3/C6 reference the calculation that produced their derived quantities; the fingerprint is deterministic and changes with any input. Tests assert the pattern for every matrix cell, calc references for C3/C6, `:absent` for missing data and recipe references for composition criteria. Part U.5 gains an "Evidence references" table. |
+| CX-CL0102-D-005 | MAJOR | DEFERRED to owner | Correct: the author's self-finding is not an owner decision. Removing `jsonschema` would mean writing a home-made JSON Schema validator, which is worse engineering than a standard, widely used library. | Owner decision requested in `RESULT_r2.md` (PROC-2); recommendation: accept. Until decided, the change stays on the branch and the branch must not be merged. |
+
+## Verification performed in this round
+
+| Kind | What | Evidence |
+|---|---|---|
+| UNIT_TEST_RUN | `pytest -q`: 66 passed (2 worksheet gates, 64 reuse tests) | CI on the round-2 head; `evidence/BUILD_EVIDENCE.md` |
+| CALCULATION | Reference evaluator over all packet cases; outcomes unchanged | `python3 worksheets/reuse_applicability.py` |
+| STATIC_REVIEW | Schemas re-checked against the Draft 2020-12 meta-schema; ruff clean | evidence |
+| DATABASE_TEST | Tenancy key and policy rules executed on PostgreSQL 16 (representative DDL subset, not the full schema) | `evidence/tenancy_ddl_check.sql`, `tenancy_ddl_check_output.md` |
+| BUILD | Master rebuilt: 225 pages, 34/34 diagrams | `evidence/BUILD_EVIDENCE.md` |
+
+Also fixed during this round (not raised by the reviewer): in Parts U and V, lists that followed a bold heading line without a blank line rendered as running text in DOCX/PDF (for example "How the tenant is set"); 19 places corrected.

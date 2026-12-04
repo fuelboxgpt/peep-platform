@@ -5,16 +5,19 @@
 **Purpose.** This Part architects the intelligent, evidence-aware engineering reuse library that the owner requires as "a core PEEP product requirement, not a future convenience feature" (OWN §5). Engineers publish, discover, review, version and reuse engineering blocks across projects. For a target need, PEEP evaluates whether a candidate block is **applicable**, using structured data, engineering rules and calculations, not text similarity. It then recommends one of four outcomes: reuse, adapt, compose or create (OWN §5).
 
 **Status.**
+
 - The owner accepted the direction on 2026-12-05: architect the library now (OD-A), and start with personal and organisation scopes, with the public scope designed but not built (OD-C).
 - Everything else in this Part is **PROPOSED**.
 - The block manifest schema is a **DRAFT**. The owner requirement says not to freeze it before it has been prototyped (OWN §5.1).
 
 **What this Part closes or dispositions:**
+
 - disagreement item D-22;
 - lineage gap G-C1 and agreed finding AG-05;
 - the Codex lineage finding F-01 (CRITICAL) and F-02 (library scopes and trust).
 
 **Sources:**
+
 - OWN §4.2, §4.3, §5, §5.1–5.3 and §6 (PEEP-REQ-OWNER-001 Rev 0.1);
 - lineage comparison Rev 0.1, §10 OD-A and OD-C;
 - task packet CL-01-02 rev 0.3.
@@ -108,7 +111,7 @@ The manifest is JSON validated against `contracts/schemas/domain/block_manifest.
 | ID | Criterion | Rule | Reason codes |
 |---|---|---|---|
 | C1 | Function | Target function ∈ `function.provides` (or provided by the composition) | OK, FUNCTION_NOT_PROVIDED |
-| C2 | Interfaces / terminals | Each required port type exists with compatible direction and units; internal bindings of a composition join equal port types | OK, PORT_MISSING, PORT_INCOMPATIBLE |
+| C2 | Interfaces / terminals | Each required port is matched to a distinct block port with the same port type; direction compatible (a required INPUT accepts INPUT or BIDIRECTIONAL, OUTPUT accepts OUTPUT or BIDIRECTIONAL, BIDIRECTIONAL accepts only BIDIRECTIONAL); every unit the target states equal to the block's unit for that dimension; polarity equal when the target states it. A dimension the target states but the block does not is UNKNOWN (`BLOCK_UNSPECIFIED`). Internal bindings of a composition are checked the same way | OK, PORT_MISSING, DIRECTION_INCOMPATIBLE, UNITS_INCOMPATIBLE, POLARITY_INCOMPATIBLE, PORT_INCOMPATIBLE, BLOCK_UNSPECIFIED |
 | C3 | Ratings, including thermal | Target-side derived quantities (current, junction temperature, capacitor ripple current, required capacitance …) within block ratings; K3 AND over all rated quantities | OK, EXCEEDS_RATING |
 | C4 | Operating envelope | Every target operating-point value inside the declared envelope; limits inclusive unless declared exclusive | OK, OUTSIDE_ENVELOPE |
 | C5 | Dependencies | Every dependency resolvable in the target lockfile | OK, DEPENDENCY_UNRESOLVED |
@@ -118,10 +121,23 @@ The manifest is JSON validated against `contracts/schemas/domain/block_manifest.
 | C9 | Licence / permissions | Licence permits reuse in the target scope | OK, LICENCE_NOT_PERMITTED |
 
 **Missing data and non-applicability (no defaults).**
+
 - If the target explicitly declares no requirement (for example an empty set of required standards), the result is TRUE with `NO_REQUIREMENT`.
 - If the target is silent, the result is UNKNOWN with `TARGET_UNSPECIFIED`.
 - If the block lacks the data, the result is UNKNOWN with `BLOCK_UNSPECIFIED`. The block side is checked first.
 - All nine criteria are evaluated in every case, so the record shows every gap and not only the first failure.
+
+**Evidence references (mandatory).** Every criterion result carries an `evidence_ref` naming the record it rests on (schema `applicability_result.schema.json`, field required):
+
+| Scheme | Meaning | Used by |
+|---|---|---|
+| `manifest:<block>@<version>#<field>` | A declared block property | C1, C2, C7, C8 (production: the current `lib.block_maturity` row), C9 |
+| `context:<context>#<field>` | A target-context value; suffix `:absent` records that it was missing | C7 `NO_REQUIREMENT`, every `TARGET_UNSPECIFIED` |
+| `lockfile:<context>` | The target lockfile | C5 |
+| `calc:<methods>:<input fingerprint>` | The calculation that produced the derived quantities. In production this is the `wp5.calculation_run` id; the reference evaluator uses the methods plus a SHA-256 fingerprint of every input, so a changed input gives a new reference | C3 and C6 when a derived quantity was used |
+| `recipe:<recipe>` | The composition recipe | Composition-level criteria |
+
+A result without an evidence reference is invalid. This answers review finding CX-CL0102-D-004.
 
 **Derived quantities come from methods, never from the language model.** C3 and C6 need engineering quantities on the target side, such as line current (G-01), junction temperature from the electrothermal solver group (G-07/G-08) or DC-link ripple and hold-up (G-03). MM-19.02 obtains them by requesting an analysis from MOD-06 (I-12) with the block's pinned methods, components and parameters, run against the target context. The run is a normal calculation run (RECORD), so the applicability result references its evidence. If an input is missing, the quantity is absent and the criterion is UNKNOWN. If the solver does not converge, the criterion is UNKNOWN with the solver status attached; it is never silently treated as a pass.
 
@@ -139,15 +155,18 @@ The manifest is JSON validated against `contracts/schemas/domain/block_manifest.
 |---|---|---|
 | 1 | Manifest fails schema validation | Error `MANIFEST_INVALID`; nothing evaluated |
 | 2 | C1 or C2 FALSE for every candidate and every candidate composition | CREATE |
-| 3 | Target satisfied only by several compatible blocks whose member and composition criteria are all TRUE or UNKNOWN | COMPOSE |
+| 3 | No single candidate gives REUSE or ADAPT, and a composition recipe whose declared function equals the target function validates: every slot count is a positive integer, every role has a candidate, the instance count equals the recipe, every binding names existing roles, slots and ports and is compatible (C2 rules), every member instance and every composition-level criterion is TRUE or UNKNOWN, and stage-level requirements that only the whole composition can meet (e.g. DC-link hold-up capacitance) are met | COMPOSE |
 | 4 | All FALSE results are on rated or envelope quantities (C3, C4) that are covered by declared adaptation points | ADAPT (lists mismatches and methods to re-run) |
 | 5 | Any FALSE not covered by an adaptation point | CREATE |
 | 6 | All TRUE | REUSE |
 | 7 | Any UNKNOWN that could change a REUSE, ADAPT or COMPOSE outcome | Status UNRESOLVED; never auto-accepted |
 
+**Composition recipes.** A composition is defined by a recipe, not invented by the evaluator. A recipe declares the function it provides, its slots (role, count, function, member context) and its bindings. Recipes come from topology templates (for example `inv.vsi2l`: three legs on a two-wire DC link, Part F) or from published composite blocks. An invalid recipe gives `COMPOSITION_INVALID` with the reason, and is recorded in the recommendation's `composition_attempts`. This answers review finding CX-CL0102-D-003.
+
 The order of preference among candidates is REUSE, then ADAPT, then COMPOSE, then CREATE. Ties are broken by maturity, then by the smallest normalised margin violation, then by the amount of evidence. **Never by popularity or AI confidence** (OWN §5.2).
 
 **Recommendation record** (`contracts/schemas/domain/reuse_recommendation.schema.json`):
+
 - outcome, status and rule;
 - the selected blocks;
 - all candidate applicability results;
@@ -175,6 +194,7 @@ The owner's labels (OWN §5.2) become a PROPOSED state machine. Maturity belongs
 | any → REVOKED | Defect, invalidated evidence, licence problem or security finding | Block owner or organisation approver; triggers U.12 ST-10 |
 
 **Invariants.**
+
 - An AI identity can neither request nor approve a promotion (Q.8 AI-1/AI-2).
 - The approver is never the author of the same block version.
 - Maturity is never derived from use counts, ratings or model confidence.
@@ -190,10 +210,12 @@ The owner's labels (OWN §5.2) become a PROPOSED state machine. Maturity belongs
 | PUBLIC | Any PEEP tenant | Organisation approvers, via public-release review | Public-library curator | **Designed, not built** (OD-C); needs a separate decision (OD-LIB-4) |
 
 **Moving between scopes.**
+
 - PERSONAL → ORGANISATION is a re-publication that keeps provenance (`derived_from`). It starts at the maturity the evidence supports, never higher than the source.
 - ORGANISATION → PUBLIC strips project data, as Rev 3.0 M.12 already requires for promoted knowledge.
 
 **Governance controls:**
+
 - **Ownership.** Every block has an owner (user or organisation role). Ownership transfer is recorded.
 - **Versioning and pinning.** Block versions are packages: immutable, change-classed (D.9), and pinned by design revisions in lockfile section A (kind `BLOCK`) together with their members' pins (sections B–D). A design never floats to a newer block version without an impact report (D.9 auto-adoption rules).
 - **Licence and IP.** `licence.reuse_scopes` must include the target scope (C9). An imported block without a declared licence is rejected. Vendor datasheet content stays under Rev 3.0 H.3 rules: references and engineer-digitised data with provenance, not redistributed PDFs.
@@ -206,25 +228,28 @@ Schema `lib`, owned by MOD-19. Every table carries `tenant_id` (Part V).
 
 ```sql
 CREATE TABLE lib.block (
-  tenant_id      uuid NOT NULL,
+  tenant_id      uuid NOT NULL REFERENCES platform.tenant(tenant_id),
   block_id       uuid PRIMARY KEY,
   block_key      text NOT NULL,                 -- human key, e.g. 'pwr.leg.2l.igbt-a'
   scope          text NOT NULL CHECK (scope IN ('PERSONAL','ORGANISATION','PUBLIC')),
   scope_owner_id uuid NOT NULL,                 -- user id (PERSONAL) or organisation id
   owner_role     text NOT NULL,
   created_at     timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (tenant_id, block_id),                 -- tenant-scoped key (Part V.3 rule 3)
   UNIQUE (tenant_id, scope, scope_owner_id, block_key)
 );
 
 CREATE TABLE lib.block_version (                -- 1:1 with a wp2.package_version of kind BLOCK
   tenant_id          uuid NOT NULL,
   block_version_id   uuid PRIMARY KEY,
-  block_id           uuid NOT NULL REFERENCES lib.block(block_id),
+  block_id           uuid NOT NULL,
   package_version_id uuid NOT NULL UNIQUE,      -- FK to wp2.package_version (content, hash, signature)
   semver             text NOT NULL,
   manifest_sha256    char(64) NOT NULL,
   created_by_kind    text NOT NULL CHECK (created_by_kind IN ('HUMAN','AI_PROPOSED','IMPORTED')),
-  UNIQUE (block_id, semver)
+  UNIQUE (tenant_id, block_version_id),
+  UNIQUE (block_id, semver),
+  FOREIGN KEY (tenant_id, block_id) REFERENCES lib.block(tenant_id, block_id)   -- composite (V.3 rule 4)
 );
 
 CREATE TABLE lib.block_maturity (               -- current state; changed only via lib.maturity_transition
@@ -285,6 +310,8 @@ CREATE TABLE lib.adoption (                     -- block version instantiated in
 );
 ```
 
+All other `lib` tables reference `lib.block_version` through the composite key `(tenant_id, block_version_id)` in the same way; the single-column references in the sketch above are shorthand for that rule. The composite-FK rule was executed against PostgreSQL 16 for `lib.block_version` (test T-TEN-09, `tasks/CL-01-02/evidence/tenancy_ddl_check.sql`). Block versions in the PUBLIC scope, when built, follow the SYSTEM pattern of Part V.3 rule 2.
+
 `lib.block_maturity` is the only mutable table. It is written only in the same transaction as a `lib.maturity_transition` row (trigger-enforced, like TR-1…TR-5). JSONB use follows M.7: the criteria and the record are validated documents, and the queryable columns are extracted.
 
 ## U.10 Interfaces and events
@@ -334,6 +361,7 @@ These rules extend P.2:
 ## U.13 Security of shared blocks
 
 **Threats** (extending Q.1):
+
 - a malicious or tampered block, for example method code in an imported package;
 - licence or IP violations;
 - confidential data leaking through a published block;
@@ -341,6 +369,7 @@ These rules extend P.2:
 - prompt injection through block documentation read by the AI assistant.
 
 **Controls:**
+
 - Export archives (`peep-block-archive/0.1`, PROPOSED) contain the manifest, member packages and evidence references, plus SHA-256 for every file and a signature by the exporting tenant's key (Q.6).
 - Import goes through the Q.5 pipeline: quarantine, type check, malware scan, size limits, sandboxed parsing, then schema, signature, licence and dependency validation.
 - Imported method code never runs before a human code review; until then the block is evaluated only with methods already published in the target tenant.
@@ -359,9 +388,10 @@ Summary of results (all FIXTURE data; code-verified only, no model or physical v
 | Leg block FX-B1 in the 100 kW reference context | 146.44 A ≤ 160 A; Tj 118.28 °C ≤ 150 °C | REUSE, resolved |
 | FX-B1 at 150 kW | 219.66 A > 160 A; Tj 182.15 °C > 150 °C; both at declared adaptation points | ADAPT: re-run G-07, G-08 |
 | FX-B1, ambient not given | Tj cannot be computed (no default); C3, C4, C6 UNKNOWN | REUSE, **unresolved** |
-| Isolated bidirectional DC-DC need | FX-B1 and FX-B3 fail on function | CREATE |
+| Isolated bidirectional DC-DC need | FX-B1 and FX-B3 fail on function; FX-B3's input-only and output-only ports also fail the bidirectional port requirement | CREATE |
 | FX-B1 at V_dc = 800.0 V / 800.1 V | Inclusive limit: Tj 123.41 °C, TRUE / 800.1 V > 800 V, FALSE and not adaptable | REUSE / CREATE |
-| Three-phase stage = 3 × FX-B1 + DC link FX-B2 | Capacitor ripple 82.75 A ≤ 90 A; 3.0 mF ≥ 2.857 mF hold-up; DC_IN ↔ DC_OUT compatible | COMPOSE |
+| Three-phase stage = 3 × FX-B1 + DC link FX-B2 (recipe RCP-INV2L-3PH) | Each single block fails the stage function first; capacitor ripple 82.75 A ≤ 90 A; stage hold-up 3.0 mF ≥ 2.857 mF; DC_IN ↔ DC_OUT type, polarity and units compatible | COMPOSE |
+| Invalid recipes (count 0, missing role, unknown port or role, binding beyond slot count, wrong function, incompatible binding) | Recipe rejected or composition criterion FALSE | not COMPOSE |
 | Manifest with required fields missing | Rejected by schema | error `MANIFEST_INVALID` |
 
 ## U.15 Traceability to the owner requirements (U-AC-09)
@@ -390,11 +420,13 @@ Summary of results (all FIXTURE data; code-verified only, no model or physical v
 | OD-LIB-4 | Public library operation | Hosted curator service; federated exchange of signed archives; not at all | Defer until after first organisation use; keep the archive format |
 
 **Deferred, with reason:**
+
 - Ranking by cost and supply risk: needs component sourcing data (MOD-07 later phases).
 - Similarity search as a discovery aid: allowed only as a prefilter, never as an applicability criterion.
 - The lineage items C-09 (product-family default tier) and C-06 (BOM phasing) affect reuse but are outside this task. They are listed for the decision-closure pack (CL-06).
 
 **Roadmap placement** (OD-A, accepted):
+
 - block contract (manifest schema, criteria, rules) in S0;
 - prototype on topology and method blocks in S2–S3, after the evaluator and the G-07/G-08 packages exist;
 - organisation-scope governance with S5;

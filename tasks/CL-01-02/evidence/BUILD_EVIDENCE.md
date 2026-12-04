@@ -37,3 +37,15 @@
 - No model validation, simulation or physical validation.
 - No test on the owner's Windows PC (Part V PT-01…09 are planned, not run).
 - DOCX opened with python-docx and LibreOffice only, not with Microsoft Word.
+
+
+## Round 2 (after deliverable review r1)
+
+| Check | Result |
+|---|---|
+| Tests | `pytest -q`: **66 passed** (2 worksheet gates + 64 reuse-applicability tests, including negative C2, composition and evidence-reference tests) |
+| Lint | `ruff check src tests worksheets/reuse_applicability.py`: all checks passed |
+| Schemas | Three domain schemas re-validated against the Draft 2020-12 meta-schema; `evidence_ref` now required |
+| Tenancy rules on a real database | `psql -X -f tasks/CL-01-02/evidence/tenancy_ddl_check.sql` on PostgreSQL 16.15: every expected outcome observed (output: `tenancy_ddl_check_output.md`). Representative subset of the PROPOSED DDL only |
+| Master build | `bash docs/architecture/build/build.sh`: **225 pages**; TOC Part U p. 188, Part V p. 205; 34 diagram references = 34 images in DOCX; D30 p. 192, D31 p. 196, D32 p. 208; only low-text page p. 187 (same T.12 table tail as round 1, not a diagram page); 0 unresolved references |
+| Pages inspected | p. 204 (end of Part U), pp. 205–206 (V.3 rules and DDL) rendered and checked; list rendering defect found and fixed before this build |

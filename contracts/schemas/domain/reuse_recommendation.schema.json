@@ -4,25 +4,141 @@
   "title": "PEEP reuse recommendation record (DRAFT 0.1.0)",
   "description": "DRAFT, PROPOSED (Rev 3.1 Part U.6). A recommendation is advice to an engineer, never an approval.",
   "type": "object",
-  "required": ["context_id", "outcome", "status", "rule", "candidates", "unknown_checks", "failed_checks",
-               "reverification_required", "alternatives_considered", "assumptions", "human_override"],
+  "required": [
+    "context_id",
+    "outcome",
+    "status",
+    "rule",
+    "candidates",
+    "unknown_checks",
+    "failed_checks",
+    "reverification_required",
+    "alternatives_considered",
+    "assumptions",
+    "human_override"
+  ],
   "properties": {
-    "context_id": {"type": "string"},
-    "outcome": {"enum": ["REUSE", "ADAPT", "COMPOSE", "CREATE"]},
-    "status": {"enum": ["RESOLVED", "UNRESOLVED"]},
-    "rule": {"type": "integer", "minimum": 2, "maximum": 7},
-    "selected": {"type": ["array", "null"], "items": {"type": "string"}},
-    "candidates": {"type": "array", "items": {"type": "object"}},
-    "unknown_checks": {"type": "array", "items": {"type": "string"}},
-    "failed_checks": {"type": "array", "items": {"type": "string"}},
-    "mismatches": {"type": "array", "items": {"type": "string"}},
-    "reverification_required": {"type": "array", "items": {"type": "string"}},
-    "alternatives_considered": {"type": "array", "items": {"type": "string"}},
-    "assumptions": {"type": "array", "items": {"type": "string"}},
+    "context_id": {
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "REUSE",
+        "ADAPT",
+        "COMPOSE",
+        "CREATE"
+      ]
+    },
+    "status": {
+      "enum": [
+        "RESOLVED",
+        "UNRESOLVED"
+      ]
+    },
+    "rule": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 7
+    },
+    "selected": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "unknown_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mismatches": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reverification_required": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "alternatives_considered": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "human_override": {
-      "type": ["object", "null"],
-      "properties": {"by": {"type": "string"}, "decision": {"type": "string"}, "reason": {"type": "string"}, "at": {"type": "string"}},
-      "required": ["by", "decision", "reason", "at"]
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "decision",
+        "reason",
+        "at"
+      ]
+    },
+    "composition_attempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "recipe"
+        ],
+        "properties": {
+          "recipe": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "criteria": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "composition_criteria": {
+      "type": "object"
     }
   }
 }

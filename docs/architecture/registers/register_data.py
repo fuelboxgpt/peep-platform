@@ -56,7 +56,7 @@ RECON = [
 ("RC-051","Lineage comparison Rev 0.1","G-M3, V-08, X-02","No Windows-local-first deployment path","Rev 3.0 R.1 offered on-prem K8s, cloud K8s or VM compose only","ACCEPTED","refined","OWN §2.1 local Windows PC first","Part V V.5–V.8; DR-040 (direction ACCEPTED OD-E, unverified until PT-01…09)"),
 ("RC-052","v2.3","§12.22 OD-003","Platform tenancy, deployment, data residency","Open decision in v2.3","SUPERSEDED","refined","Split into three decisions","DR-039 tenancy, DR-040 deployment, DR-044 residency (option 1 ACCEPTED, OD-RES-1)"),
 ("RC-053","v2.3","§13.14 OD13-02","Tenant model","Single organisation vs multi-tenant SaaS (open)","SUPERSEDED","replaced","Decided by owner direction OD-B","DR-039 option 3"),
-("RC-054","v2.3","§12.3, §13.3, §13.16","tenant_id in contract envelope and project table; tenant scope proof","tenant_id on envelope and project","ACCEPTED","refined","Extended to every table with RLS","Part V V.3; N.5/N.9 envelopes gain tenant_id; tests T-TEN-01…06"),
+("RC-054","v2.3","§12.3, §13.3, §13.16","tenant_id in contract envelope and project table; tenant scope proof","tenant_id on envelope and project","ACCEPTED","refined","Extended to every table with RLS","Part V V.3; N.5/N.9 envelopes gain tenant_id; tests T-TEN-01…10"),
 ("RC-055","Rev 3.0","Q.7 ES-1; S.4 MM-06.05","Section citation for three-valued logic","Cites D.6","REJECTED","deferred","D.6 is numerical solvers; K3 is D.5 (constraint evaluation D.7). Found while preparing packet CL-01-02 rev 0.2","Erratum logged for task CL-04; not corrected in Rev 3.0 text by this task"),
 ]
 
@@ -280,7 +280,7 @@ RTM = [
 ("NFR-011 Licence compliance","No circumvention","N.9, R.2","MOD-16","I-20","Adapter tests","S6"),
 ("AI governance","Proposal-only","Q.8","MOD-17","I-22","AI evaluation harness","S9"),
 ("OWN §5 reuse library","Applicability, recommendation, maturity, scopes","U","MOD-19, MOD-04, MOD-06","I-23, I-24, I-25","tests/golden/test_reuse_applicability.py (every matrix cell)","G-LIB"),
-("OWN §2.1–2.3 deployment and tenancy","Tenant keys, RLS, local identity, Windows-local deployment, migration","V","MOD-01, MOD-14, all modules","N.5/N.9 envelopes","T-TEN-01…06, T-ADP-01, PT-01…09","S0/S1"),
+("OWN §2.1–2.3 deployment and tenancy","Tenant keys, RLS, local identity, Windows-local deployment, migration","V","MOD-01, MOD-14, all modules","N.5/N.9 envelopes","T-TEN-01…10, T-ADP-01, PT-01…09","S0/S1"),
 ]
 
 VERIF = [

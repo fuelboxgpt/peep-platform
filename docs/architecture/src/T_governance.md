@@ -189,7 +189,7 @@ The product RTM is a runtime view (P.7). The matrix below traces this document's
 | NFR-011 Licence compliance | No circumvention | N.9, R.2 | MOD-16 | I-20 | Adapter tests | S6 |
 | AI governance | Proposal-only | Q.8 | MOD-17 | I-22 | AI evaluation harness | S9 |
 | OWN §5 reuse library | Applicability, recommendation, maturity, scopes | U | MOD-19, MOD-04, MOD-06 | I-23, I-24, I-25 | tests/golden/test_reuse_applicability.py (every matrix cell) | G-LIB |
-| OWN §2.1–2.3 deployment and tenancy | Tenant keys, RLS, local identity, Windows-local deployment, migration | V | MOD-01, MOD-14, all modules | N.5/N.9 envelopes | T-TEN-01…06, T-ADP-01, PT-01…09 | S0/S1 |
+| OWN §2.1–2.3 deployment and tenancy | Tenant keys, RLS, local identity, Windows-local deployment, migration | V | MOD-01, MOD-14, all modules | N.5/N.9 envelopes | T-TEN-01…10, T-ADP-01, PT-01…09 | S0/S1 |
 
 ## T.7 Verification matrix
 
