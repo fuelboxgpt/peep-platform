@@ -148,6 +148,7 @@ def test_every_port_operation_takes_call_context_and_declares_timeout(path):
         doc = ast.get_docstring(fn) or ""
         assert re.search(r"Timeout: \d+ s", doc), f"{cls}.{fn.name}: no Timeout"
         assert "DEADLINE_EXCEEDED" in doc, f"{cls}.{fn.name}: deadline error not declared"
+        assert "OPERATION_CANCELLED" in doc, f"{cls}.{fn.name}: cancellation error not declared (CX-CL-07-D-005)"
 
 
 def test_result_status_codes_are_not_raised_by_ports():

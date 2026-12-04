@@ -67,19 +67,19 @@ class RevisionService(Protocol):
 
     def submit(self, ctx: CallContext, revision: DesignRevisionId) -> RevisionState:
         """DRAFT → IN_REVIEW. Timeout: 10 s.
-        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED
+        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def return_to_draft(self, ctx: CallContext, revision: DesignRevisionId, comments: str) -> RevisionState:
         """IN_REVIEW → DRAFT. Timeout: 10 s.
-        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED
+        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def reject(self, ctx: CallContext, revision: DesignRevisionId, reason: str) -> RevisionState:
         """IN_REVIEW → REJECTED (terminal). Timeout: 10 s.
-        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED
+        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
@@ -95,7 +95,7 @@ class RevisionService(Protocol):
 
     def get_lockfile(self, ctx: CallContext, revision: DesignRevisionId) -> dict[str, Any]:
         """Lockfile as ``contracts/schemas/domain/lockfile.schema.json``. Timeout: 5 s.
-        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED
+        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
@@ -109,6 +109,6 @@ class RevisionService(Protocol):
 
     def record_milestone(self, ctx: CallContext, revision: DesignRevisionId, lock_stage: str) -> None:
         """S2. Timeout: 10 s.
-        Errors: LOCK_STAGE_PASSED, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED
+        Errors: LOCK_STAGE_PASSED, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...

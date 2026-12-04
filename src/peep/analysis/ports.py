@@ -40,7 +40,7 @@ class Evaluation:
 class Evaluator(Protocol):
     def typecheck(self, ctx: CallContext, ast: dict[str, Any], signature: Mapping[str, str]) -> TypedAst:
         """Timeout: 1 s.
-        Errors: EXPR_TYPE_ERROR, EXPR_DIMENSION_ERROR, EXPR_UNKNOWN_FUNCTION, DEADLINE_EXCEEDED
+        Errors: EXPR_TYPE_ERROR, EXPR_DIMENSION_ERROR, EXPR_UNKNOWN_FUNCTION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 

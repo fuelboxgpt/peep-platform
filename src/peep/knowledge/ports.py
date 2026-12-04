@@ -44,6 +44,6 @@ class PackageRegistry(Protocol):
 
     def resolve_package(self, ctx: CallContext, package_id: str, version: str) -> PublishedPackage:
         """Timeout: 5 s.
-        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED
+        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...

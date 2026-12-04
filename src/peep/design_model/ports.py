@@ -92,7 +92,7 @@ class StructureService(Protocol):
     def declare_not_connected(self, ctx: CallContext, revision: DesignRevisionId, terminal_path: str,
                               reason: str) -> EntityRef:
         """Timeout: 10 s.
-        Errors: TERMINAL_NOT_FOUND, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED
+        Errors: TERMINAL_NOT_FOUND, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
@@ -103,7 +103,7 @@ class PathResolver(Protocol):
     def list_bindables(self, ctx: CallContext, revision: DesignRevisionId,
                        kind: str | None = None) -> Sequence[BindableRef]:
         """Timeout: 10 s.
-        Errors: BINDABLE_TYPE_MISMATCH, DEADLINE_EXCEEDED
+        Errors: BINDABLE_TYPE_MISMATCH, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
@@ -111,13 +111,13 @@ class PathResolver(Protocol):
         """Return the bindable, or the canonical terminal path (terminals are virtual).
 
         Timeout: 5 s.
-        Errors: PATH_NOT_FOUND, PATH_SYNTAX, BINDABLE_TYPE_MISMATCH, DEADLINE_EXCEEDED
+        Errors: PATH_NOT_FOUND, PATH_SYNTAX, BINDABLE_TYPE_MISMATCH, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def electrical_location(self, ctx: CallContext, bindable: BindableRef) -> Sequence[EntityRef]:
         """Nets at the bindable's location. Timeout: 5 s.
-        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED
+        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
@@ -158,14 +158,14 @@ class ParameterService(Protocol):
         Timeout: 10 s.
         Errors: UNIT_DIMENSION_MISMATCH, CONFIGURABILITY_VIOLATION, STATUS_NOT_PERMITTED,
         DUPLICATE_QUANTITY_BINDING, BINDABLE_TYPE_MISMATCH, LOCK_STAGE_PASSED, LEGACY_KEY_NOT_IDENTITY,
-        REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED
+        REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def create_context(self, ctx: CallContext, revision: DesignRevisionId, context_type: str, key: str,
                        variables: dict[str, Any]) -> ContextRef:
         """Timeout: 10 s.
-        Errors: CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED
+        Errors: CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
@@ -179,12 +179,12 @@ class ParameterService(Protocol):
     def propose(self, ctx: CallContext, revision: DesignRevisionId, target: BindableRef, definition_version: str,
                 value: ParameterValue, rationale: str, citations: Sequence[str]) -> EntityRef:
         """AI actors allowed (proposal records only). Timeout: 10 s.
-        Errors: STATUS_NOT_PERMITTED, DEADLINE_EXCEEDED
+        Errors: STATUS_NOT_PERMITTED, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def adopt(self, ctx: CallContext, proposal: EntityRef, epistemic_status: str) -> EntityRef:
         """Human actor only. Timeout: 10 s.
-        Errors: STATUS_NOT_PERMITTED, DEADLINE_EXCEEDED
+        Errors: STATUS_NOT_PERMITTED, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
