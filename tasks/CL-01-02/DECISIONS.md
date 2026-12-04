@@ -12,7 +12,7 @@ Only the owner edits the decision and date columns. The author may transcribe a 
 | OD-E | Windows-local deployment | Containerised stack on a Windows container runtime, prototyped before commitment; feasibility unverified | Accepted recommendation | 2026-12-05 | as above |
 | PROC-1 | Bounded GitHub handoff trial (OD-EWO-LITE-01, text below) | Yes | Accepted recommendation | 2026-12-05 | as above |
 | OD-RES-1 | Data residency | Option 1 | | | Open |
-| PKT-1 | Approve task packet rev 0.2 | Approve | | | Open |
+| PKT-1 | Approve task packet rev 0.3 | Approve | | | Open |
 
 ## OD-EWO-LITE-01 (wording proposed by Codex, 2026-12-05)
 

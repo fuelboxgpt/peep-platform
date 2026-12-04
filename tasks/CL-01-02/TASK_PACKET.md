@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Task IDs | CL-01 Intelligent engineering reuse library; CL-02 Tenancy model and Windows-local-first deployment path |
-| Packet revision | 0.2 |
-| Packet status | **PROPOSED** (rev 0.2 answers review `REVIEW_PACKET_codex_r1.md`; awaiting owner approval) |
+| Packet revision | 0.3 |
+| Packet status | **PROPOSED** (rev 0.3 answers reviews `REVIEW_PACKET_codex_r1.md` and `_r2.md`; awaiting owner approval) |
 | Author | Claude |
 | Reviewer | ChatGPT / Codex |
 | Owner | Parvez |
@@ -89,8 +89,8 @@ All values below are FIXTURE (illustrative, not manufacturer data). Block envelo
 | ID | Block | Content (packages) | Declared envelope (inclusive limits) | Adaptation points declared | Maturity |
 |---|---|---|---|---|---|
 | FX-B1 | 2L VSI phase-leg power stage | topology `inv.vsi2l` leg; methods G-07, G-08; component FIXTURE IGBT-A + diode (IN-08); thermal path IN-08 | V_dc ≤ 800 V; I_rms ≤ 160 A per phase; f_sw 8–20 kHz; T_amb ≤ 40 °C; Tj ≤ 150 °C (FIXTURE limit) | device substitution (same package); parallel device count; heatsink R_ha | PROJECT_VERIFIED (code-verified only; no physical validation) |
-| FX-B2 | DC-link capacitor bank | topology `dcl.2w`; methods G-03; component FIXTURE film bank | V_dc ≤ 900 V; I_cap,rms ≤ 90 A; C = 3.0 mF; T_amb ≤ 40 °C | parallel count | EXPERIMENTAL |
-| FX-B3 | Isolated DC-DC stage (placeholder) | function `DCDC_ISOLATED` | — | — | EXPERIMENTAL |
+| FX-B2 | DC-link capacitor bank | topology `dcl.2w`; methods G-03; component FIXTURE film bank | V_dc ≤ 900 V; I_cap,rms ≤ 90 A; C = 3.0 mF; T_amb ≤ 40 °C | parallel count | PROJECT_VERIFIED (code-verified only) |
+| FX-B3 | Isolated unidirectional DC-DC stage (placeholder) | function `DCDC_ISOLATED_UNIDIR`; isolated DC ports; no envelope declared | — | — | EXPERIMENTAL |
 
 **Target contexts:**
 
@@ -104,20 +104,48 @@ All values below are FIXTURE (illustrative, not manufacturer data). Block envelo
 | CTX-6 | Composition target | full 3-phase 2L inverter stage at CTX-1 values (3 legs + DC link) |
 | CTX-7 | Invalid input | a block manifest with a required field missing |
 
-**Expected results (the tests assert these):**
+**Criteria evaluated for every case** (each returns TRUE, FALSE or UNKNOWN with a reason code and an evidence reference; Rev 3.0 D.5):
 
-| Case | Expected per-criterion result | Expected recommendation |
+| ID | Criterion | Evaluation rule (FIXTURE example) |
 |---|---|---|
-| FX-B1 × CTX-1 | function TRUE; interfaces TRUE; ratings TRUE (146.44 A ≤ 160 A); envelope TRUE; method validity TRUE; Tj TRUE (118.28 °C ≤ 150 °C, from G-08); evidence maturity sufficient for a design proposal TRUE; licence TRUE | **REUSE** |
-| FX-B1 × CTX-2 | ratings FALSE (219.66 A > 160 A); all failures at declared adaptation points | **ADAPT**, with required re-verification G-07, G-08 and the changed items listed |
-| FX-B1 × CTX-3 | envelope (T_amb) UNKNOWN; Tj UNKNOWN; other criteria TRUE | **REUSE**, recommendation status UNRESOLVED (not acceptable until the unknowns are resolved); unknowns listed; nothing defaulted |
-| FX-B1 / FX-B3 × CTX-4 | function FALSE for FX-B1; FX-B3 function FALSE (unidirectional placeholder) | **CREATE**, with reasons |
-| FX-B1 × CTX-5a | envelope TRUE (inclusive limit) | **REUSE** |
-| FX-B1 × CTX-5b | envelope FALSE (V_dc above limit; not an adaptation point) | **CREATE** (or ADAPT only if a declared adaptation covers V_dc, which FX-B1 does not) |
-| {3 × FX-B1, FX-B2} × CTX-6 | each leg as CTX-1; FX-B2: I_cap,rms 82.75 A ≤ 90 A TRUE, C 3.0 mF ≥ 2.857 mF TRUE (G-03 hold-up result); interface DC_OUT ↔ DC_IN compatible TRUE | **COMPOSE** |
-| CTX-7 | schema validation fails before evaluation | **error** `MANIFEST_INVALID`, not UNKNOWN |
+| C1 | Function | Target function is provided by the block (or by the composition) |
+| C2 | Interfaces / terminals | Required ports exist with compatible port types, units and polarity |
+| C3 | Ratings, including thermal | Target current ≤ block current limit; G-08 junction temperature ≤ block Tj limit; combined with K3 AND |
+| C4 | Operating envelope | Every target operating-point value lies inside the block's declared envelope (limits inclusive) |
+| C5 | Dependencies | Every package the block depends on is resolvable in the target lockfile |
+| C6 | Method validity | Target **inputs** lie inside the validity ranges of the block's methods. FIXTURE ranges: G-07/G-08 V_dc 300–900 V, peak current ≤ 400 A, f_sw 2–30 kHz, T_amb −20…50 °C, Tj 25–200 °C; G-03 V_dc ≤ 1000 V |
+| C7 | Standards | Block evidence covers every standard the target requires |
+| C8 | Evidence maturity | Block maturity ≥ the maturity the target requires. FIXTURE target requirement: PROJECT_VERIFIED for a design proposal |
+| C9 | Licence / permissions | Block licence permits reuse in the target scope |
 
-Recommendation rules to be specified in Part U and implemented in the example: any function or interface FALSE → CREATE; failures only at declared adaptation points → ADAPT; target satisfied only by several compatible blocks → COMPOSE; all TRUE → REUSE; any UNKNOWN → recommendation status UNRESOLVED (outcome kept, never auto-accepted).
+**Non-applicability and missing-data rule.** If the target explicitly declares that it has no requirement for a criterion (for example an explicitly empty set of required standards), the result is TRUE with reason `NO_REQUIREMENT`. If the target is silent (the value is absent), the result is UNKNOWN with reason `TARGET_UNSPECIFIED`. If the block lacks the data, the result is UNKNOWN with reason `BLOCK_UNSPECIFIED`. Nothing is defaulted. All nine criteria are evaluated in every case, even after a FALSE.
+
+**FIXTURE context details used below:** CTX-1, 2, 3, 5a, 5b and 6 declare an explicitly empty required-standards set (a FIXTURE simplification: the real reference product's standards are open item OI-013), a required maturity of PROJECT_VERIFIED, organisation scope, and a lockfile in which G-03, G-07 and G-08 resolve. CTX-4 declares only function `DCDC_ISOLATED_BIDIR`, isolated DC ports and organisation scope. FX-B2's maturity is PROJECT_VERIFIED (code-verified only).
+
+**Expected results (the tests assert every cell).** T = TRUE, F = FALSE, U = UNKNOWN. Numbers come from `worksheets/peep_methods.py` with the IN-08 FIXTURE data (G-01 current; G-08 electrothermal solve at f_sw 16 kHz, T_amb 40 °C).
+
+| Case | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | C9 | Outcome | Status |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| FX-B1 × CTX-1 | T | T | T: 146.44 A ≤ 160 A; Tj 118.28 °C ≤ 150 °C | T: 750 V ≤ 800 V; 16 kHz in 8–20 kHz; 40 °C ≤ 40 °C | T | T: peak 207.1 A ≤ 400 A | T `NO_REQUIREMENT` | T: PROJECT_VERIFIED ≥ PROJECT_VERIFIED | T | REUSE | RESOLVED |
+| FX-B1 × CTX-2 (150 kW) | T | T | F: 219.66 A > 160 A; Tj 182.15 °C > 150 °C | T | T | T: peak 310.6 A ≤ 400 A; Tj 182.15 °C within 25–200 °C | T `NO_REQUIREMENT` | T | T | ADAPT (both C3 failures are covered by declared adaptation points: parallel count, device substitution, heatsink R_ha); re-verification G-07, G-08 | RESOLVED |
+| FX-B1 × CTX-3 (T_amb missing) | T | T | U: current T (146.44 A), Tj U (needs T_amb) → K3 AND = U, `TARGET_UNSPECIFIED` | U: T_amb `TARGET_UNSPECIFIED`; other values T | T | U: T_amb range not checkable, `TARGET_UNSPECIFIED` | T `NO_REQUIREMENT` | T | T | REUSE | UNRESOLVED (unknowns C3, C4, C6 listed) |
+| FX-B1 × CTX-4 | F | F: no isolated DC ports | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | T | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | T | CREATE | RESOLVED |
+| FX-B3 × CTX-4 | F: unidirectional, target bidirectional | T: isolated DC ports | U `BLOCK_UNSPECIFIED` | U `BLOCK_UNSPECIFIED` | T | U `BLOCK_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | U `TARGET_UNSPECIFIED` | T | CREATE | RESOLVED |
+| FX-B1 × CTX-5a (V_dc 800.0 V) | T | T | T: 146.44 A; Tj 123.41 °C ≤ 150 °C | T: 800.0 V ≤ 800 V (inclusive) | T | T | T `NO_REQUIREMENT` | T | T | REUSE | RESOLVED |
+| FX-B1 × CTX-5b (V_dc 800.1 V) | T | T | T: 146.44 A; Tj 123.42 °C ≤ 150 °C | F: 800.1 V > 800 V | T | T | T `NO_REQUIREMENT` | T | T | CREATE (V_dc is not a declared adaptation point) | RESOLVED |
+| FX-B2 × CTX-6 (DC link within the composition) | T | T: DC_OUT ↔ DC_IN compatible | T: I_cap,rms 82.75 A ≤ 90 A; C 3.0 mF ≥ 2.857 mF (G-03) | T: 750 V ≤ 900 V; 40 °C ≤ 40 °C | T | T | T `NO_REQUIREMENT` | T | T | — | — |
+| 3 × FX-B1 × CTX-6 (each leg) | T | T | as FX-B1 × CTX-1 | as FX-B1 × CTX-1 | T | T | T `NO_REQUIREMENT` | T | T | — | — |
+| {3 × FX-B1, FX-B2} × CTX-6 | T (composition provides `INVERTER_3PH_2L` stage) | T (all internal and external port bindings compatible) | T (every member T) | T | T | T | T `NO_REQUIREMENT` | T | T | COMPOSE | RESOLVED |
+| CTX-7 (invalid manifest) | not evaluated | | | | | | | | | error `MANIFEST_INVALID` | — |
+
+**Recommendation rules** (specified in Part U, implemented in the example, asserted by the tests):
+1. Manifest fails schema validation → error `MANIFEST_INVALID`; no criterion is evaluated.
+2. C1 or C2 FALSE for every candidate and for every candidate composition → CREATE.
+3. Target satisfied only by several compatible blocks whose combined criteria are all TRUE or UNKNOWN → COMPOSE.
+4. All FALSE results are on quantities covered by declared adaptation points → ADAPT, listing the methods to re-run.
+5. Any FALSE not covered by an adaptation point → CREATE.
+6. All TRUE → REUSE.
+7. Status is UNRESOLVED when any UNKNOWN criterion could change the outcome (an outcome of REUSE, ADAPT or COMPOSE with any UNKNOWN); otherwise RESOLVED. UNRESOLVED outcomes are never auto-accepted.
 
 ### 5.2 CL-01 Reuse library (Part U)
 
@@ -130,7 +158,7 @@ Recommendation rules to be specified in Part U and implemented in the example: a
 | U-AC-05 | **Maturity ladder.** The IN-01 §5.2 labels as a PROPOSED state machine with states, transitions, required evidence and authorised approver per transition; AI output never self-promotes; status never inferred from popularity or AI confidence. |
 | U-AC-06 | **Scopes and governance.** Personal / organisation / public scopes mapped to the Part V tenancy model; access control; ownership; versioning and pinning via the lockfile; change impact when a block is revised; licence/IP; secure import/export (signature, hash, sandboxed validation, threat model for third-party packages); audit. Public scope designed, not built (OD-C). All PROPOSED. |
 | U-AC-07 | **Architecture integration.** Module placement and ownership; logical data model and DDL sketch; interfaces (I-23 …) and events; workflows (publish, discover, evaluate, adopt, adapt, compose, promote, deprecate); effect on Part P staleness. Each item traced to the Rev 3.0 section it extends. |
-| U-AC-08 | **Executable example.** `worksheets/reuse_applicability.py` evaluates every case in §5.1. `tests/golden/test_reuse_applicability.py` asserts every expected per-criterion result and recommendation, plus: TRUE, FALSE and UNKNOWN each occur; the inclusive boundary (CTX-5a/5b); the invalid manifest (CTX-7). `pytest -q` passes in CI. |
+| U-AC-08 | **Executable example.** `worksheets/reuse_applicability.py` evaluates every case in §5.1. `tests/golden/test_reuse_applicability.py` asserts **every cell** of the §5.1 expected-results matrix (result value and reason code for C1–C9, numeric values to ±0.01, outcome and status) and each recommendation rule 1–7 at least once, including the inclusive boundary (CTX-5a/5b) and the invalid manifest (CTX-7). `pytest -q` passes in CI. |
 | U-AC-09 | **Traceability.** Every clause of IN-01 §4.2, §4.3, §5, §5.1–5.3 and §6 is traced to a Part U section or marked deferred with a reason. |
 
 ### 5.3 CL-02 Tenancy and deployment (Part V)
@@ -166,7 +194,7 @@ Recommendation rules to be specified in Part U and implemented in the example: a
 | OD-E | Windows-local deployment | Containerised stack on a Windows container runtime, prototyped before commitment; feasibility unverified | Owner accepted recommendation, 2026-12-05 (chat) |
 | PROC-1 / OD-EWO-LITE-01 | Bounded GitHub handoff trial for CL-01/CL-02 only (wording proposed by Codex, `DECISIONS.md`) | Yes | Owner accepted recommendation, 2026-12-05 (chat) |
 | OD-RES-1 | Data residency (new, from CX-CL0102-P-006) | Option 1 (see `DECISIONS.md`) | **Open: owner to decide** |
-| PKT-1 | Approve packet rev 0.2 | Approve | **Open: owner to decide** |
+| PKT-1 | Approve packet rev 0.3 | Approve | **Open: owner to decide** |
 
 ## 7. Constraints
 
@@ -184,3 +212,4 @@ Authoring: 2 sessions. Review: 1–2 rounds.
 |---|---|---|
 | 0.1 | 2026-12-04 | Initial packet by Claude |
 | 0.2 | 2026-12-05 | Answers Codex packet review r1 (P-001…P-007): review contract aligned with EWO §8.3; exact inputs including D.5, fixtures, contracts status, full v2.3 path, Codex F-01; FIXTURE cases with expected results; scope extended to generated outputs and evidence with build commands and check definitions; data-residency decision OD-RES-1; C-AC-05 bounded; owner decisions of 2026-12-05 recorded |
+| 0.3 | 2026-12-05 | Answers Codex packet review r2 (P-004 STILL_OPEN): complete expected-results matrix for criteria C1–C9 in every case with reason codes and numeric values computed from the FIXTURE data; explicit non-applicability and missing-data rule; recommendation rules 1–7 including the UNRESOLVED rule; FX-B2 maturity set to PROJECT_VERIFIED and FX-B3 defined as unidirectional; FIXTURE method-validity ranges; U-AC-08 requires every matrix cell to be asserted |
