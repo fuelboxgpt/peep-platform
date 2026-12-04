@@ -1,16 +1,22 @@
 """MOD-05 design model ports: structure (WP4A, I-2/I-5/I-8) and parameters (WP3).
 
 Protocols only (CL-07). Paths follow ``peep.shared.paths``; typed refs follow
-``peep.shared.ids``. One call is one transaction; nothing is written on error (S1 §7.1).
+``peep.shared.ids``. Every operation takes a ``CallContext`` (``peep.shared.context``) and
+documents its default ``Timeout:``.
+
+Transaction rule (S1 §7.1): one call is one transaction, and a call that raises writes
+nothing. ``instantiate`` with an undetermined structure does not raise: it returns
+``outcome=UNDETERMINED`` and persists only the finding (CX-CL-07-D-004, RESULT N-13).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import Enum
 from typing import Any, Protocol
 
-from peep.shared.actors import Actor
+from peep.shared.context import CallContext
 from peep.shared.ids import BindableRef, ContextRef, DesignRevisionId, EntityRef, TopologyRevisionRef
 
 
@@ -22,6 +28,11 @@ class Finding:
     message: str = ""
 
 
+class InstantiationOutcome(str, Enum):
+    INSTANTIATED = "INSTANTIATED"
+    UNDETERMINED = "UNDETERMINED"
+
+
 @dataclass(frozen=True)
 class StageInstance:
     """As ``contracts/schemas/domain/stage_instance.schema.json``."""
@@ -29,8 +40,9 @@ class StageInstance:
     revision: DesignRevisionId
     stage_path: str
     topology_revision: TopologyRevisionRef
+    outcome: InstantiationOutcome
     structure_hash: str
-    instantiated_structure_hash: str
+    instantiated_structure_hash: str | None   # None when UNDETERMINED
     counts: dict[str, int]
     findings: tuple[Finding, ...]
 
@@ -44,48 +56,69 @@ class ValidationReport:
 class StructureService(Protocol):
     """I-8 (WP4A ↔ WP2)."""
 
-    def instantiate(self, revision: DesignRevisionId, stage_slot_path: str, topology: TopologyRevisionRef,
-                    configuration: dict[str, Any], actor: Actor, idempotency_key: str) -> StageInstance:
+    def instantiate(self, ctx: CallContext, revision: DesignRevisionId, stage_slot_path: str,
+                    topology: TopologyRevisionRef, configuration: dict[str, Any],
+                    idempotency_key: str) -> StageInstance:
         """Create objects, ports, nets, memberships, registry rows and the lockfile B pin.
 
-        Errors: REVISION_FROZEN, REVISION_NOT_EDITABLE, STRUCTURE_UNDETERMINED, IDX_UNRESOLVED,
-        PATH_SYNTAX, IDEMPOTENCY_KEY_REUSED
+        Outcome INSTANTIATED: all of these rows are written, plus any CV findings.
+        Outcome UNDETERMINED (a configuration value an applicability rule or index domain
+        needs is missing, S1 §4.2): no structural, registry or lockfile rows are written;
+        one STRUCTURE_UNDETERMINED finding per undetermined element is persisted and
+        returned, and the counts are zero. A later instantiate with complete configuration
+        replaces those findings. Never guesses a value (WP4A §16.5).
+
+        Timeout: 60 s.
+        Errors: REVISION_FROZEN, REVISION_NOT_EDITABLE, IDX_UNRESOLVED, PATH_SYNTAX,
+        IDEMPOTENCY_KEY_REUSED, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
-    def bind_ports(self, revision: DesignRevisionId, a: EntityRef, b: EntityRef, actor: Actor) -> EntityRef:
+    def bind_ports(self, ctx: CallContext, revision: DesignRevisionId, a: EntityRef, b: EntityRef) -> EntityRef:
         """Bind two ports; union-find net unification (DR-019); CV-07.
 
-        Errors: PORT_TYPE_INCOMPATIBLE, BINDING_EXISTS, REVISION_NOT_EDITABLE, DUPLICATE_QUANTITY_BINDING
+        Timeout: 30 s.
+        Errors: PORT_TYPE_INCOMPATIBLE, BINDING_EXISTS, REVISION_NOT_EDITABLE, DUPLICATE_QUANTITY_BINDING,
+        DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
-    def validate_structure(self, revision: DesignRevisionId) -> ValidationReport:
-        """CV-01…CV-12; findings are data. Errors: PATH_NOT_FOUND"""
+    def validate_structure(self, ctx: CallContext, revision: DesignRevisionId) -> ValidationReport:
+        """CV-01…CV-12; findings are data. Timeout: 60 s.
+        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...
 
-    def declare_not_connected(self, revision: DesignRevisionId, terminal_path: str, reason: str,
-                              actor: Actor) -> EntityRef:
-        """Errors: TERMINAL_NOT_FOUND, REVISION_NOT_EDITABLE"""
+    def declare_not_connected(self, ctx: CallContext, revision: DesignRevisionId, terminal_path: str,
+                              reason: str) -> EntityRef:
+        """Timeout: 10 s.
+        Errors: TERMINAL_NOT_FOUND, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED
+        """
         ...
 
 
 class PathResolver(Protocol):
-    """I-2 (WP4A → WP3)."""
+    """I-2 (WP4A → WP3). Read only."""
 
-    def list_bindables(self, revision: DesignRevisionId, kind: str | None = None) -> Sequence[BindableRef]:
-        """Errors: BINDABLE_TYPE_MISMATCH"""
-        ...
-
-    def resolve_path(self, revision: DesignRevisionId, path: str) -> BindableRef | str:
-        """Return the bindable, or the canonical terminal path (terminals are virtual).
-
-        Errors: PATH_NOT_FOUND, PATH_SYNTAX, BINDABLE_TYPE_MISMATCH
+    def list_bindables(self, ctx: CallContext, revision: DesignRevisionId,
+                       kind: str | None = None) -> Sequence[BindableRef]:
+        """Timeout: 10 s.
+        Errors: BINDABLE_TYPE_MISMATCH, DEADLINE_EXCEEDED
         """
         ...
 
-    def electrical_location(self, bindable: BindableRef) -> Sequence[EntityRef]:
-        """Nets at the bindable's location. Errors: PATH_NOT_FOUND"""
+    def resolve_path(self, ctx: CallContext, revision: DesignRevisionId, path: str) -> BindableRef | str:
+        """Return the bindable, or the canonical terminal path (terminals are virtual).
+
+        Timeout: 5 s.
+        Errors: PATH_NOT_FOUND, PATH_SYNTAX, BINDABLE_TYPE_MISMATCH, DEADLINE_EXCEEDED
+        """
+        ...
+
+    def electrical_location(self, ctx: CallContext, bindable: BindableRef) -> Sequence[EntityRef]:
+        """Nets at the bindable's location. Timeout: 5 s.
+        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED
+        """
         ...
 
 
@@ -117,32 +150,41 @@ class ParameterAttributes:
 class ParameterService(Protocol):
     """WP3 (S1 §7.2)."""
 
-    def set_parameter(self, revision: DesignRevisionId, bindable: BindableRef, definition_version: str,
-                      context: ContextRef, attributes: ParameterAttributes, value: ParameterValue | None,
-                      actor: Actor) -> EntityRef:
+    def set_parameter(self, ctx: CallContext, revision: DesignRevisionId, bindable: BindableRef,
+                      definition_version: str, context: ContextRef, attributes: ParameterAttributes,
+                      value: ParameterValue | None) -> EntityRef:
         """Upsert one instance keyed (revision, bindable, definition version, context).
 
+        Timeout: 10 s.
         Errors: UNIT_DIMENSION_MISMATCH, CONFIGURABILITY_VIOLATION, STATUS_NOT_PERMITTED,
         DUPLICATE_QUANTITY_BINDING, BINDABLE_TYPE_MISMATCH, LOCK_STAGE_PASSED, LEGACY_KEY_NOT_IDENTITY,
-        REVISION_NOT_EDITABLE
+        REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED
         """
         ...
 
-    def create_context(self, revision: DesignRevisionId, context_type: str, key: str,
-                       variables: dict[str, Any], actor: Actor) -> ContextRef:
-        """Errors: CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE"""
+    def create_context(self, ctx: CallContext, revision: DesignRevisionId, context_type: str, key: str,
+                       variables: dict[str, Any]) -> ContextRef:
+        """Timeout: 10 s.
+        Errors: CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED
+        """
         ...
 
-    def create_envelope(self, revision: DesignRevisionId, key: str, variables: dict[str, Any],
-                        named_points: dict[str, dict[str, Any]], actor: Actor) -> Sequence[ContextRef]:
-        """Errors: CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE"""
+    def create_envelope(self, ctx: CallContext, revision: DesignRevisionId, key: str, variables: dict[str, Any],
+                        named_points: dict[str, dict[str, Any]]) -> Sequence[ContextRef]:
+        """Timeout: 30 s.
+        Errors: CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...
 
-    def propose(self, revision: DesignRevisionId, target: BindableRef, definition_version: str,
-                value: ParameterValue, rationale: str, citations: Sequence[str], actor: Actor) -> EntityRef:
-        """AI actors allowed (proposal records only). Errors: STATUS_NOT_PERMITTED"""
+    def propose(self, ctx: CallContext, revision: DesignRevisionId, target: BindableRef, definition_version: str,
+                value: ParameterValue, rationale: str, citations: Sequence[str]) -> EntityRef:
+        """AI actors allowed (proposal records only). Timeout: 10 s.
+        Errors: STATUS_NOT_PERMITTED, DEADLINE_EXCEEDED
+        """
         ...
 
-    def adopt(self, proposal: EntityRef, epistemic_status: str, actor: Actor) -> EntityRef:
-        """Human actor only. Errors: STATUS_NOT_PERMITTED"""
+    def adopt(self, ctx: CallContext, proposal: EntityRef, epistemic_status: str) -> EntityRef:
+        """Human actor only. Timeout: 10 s.
+        Errors: STATUS_NOT_PERMITTED, DEADLINE_EXCEEDED
+        """
         ...

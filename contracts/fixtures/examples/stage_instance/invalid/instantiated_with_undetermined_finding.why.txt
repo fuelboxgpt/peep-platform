@@ -1,0 +1,1 @@
+An INSTANTIATED result cannot carry a STRUCTURE_UNDETERMINED finding

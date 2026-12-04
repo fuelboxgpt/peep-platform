@@ -1,0 +1,26 @@
+{
+  "revision": "11111111-1111-4111-8111-111111111111",
+  "stage_path": "sys/inverter[1]",
+  "topology_revision": "inv.vsi2l/3w@1.0.0",
+  "outcome": "UNDETERMINED",
+  "structure_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "instantiated_structure_hash": null,
+  "counts": {
+    "design_objects": 0,
+    "virtual_terminals": 0,
+    "power_nets": 0,
+    "gate_nets": 0,
+    "net_memberships": 0,
+    "terminals_in_no_net": 0,
+    "ports": 0
+  },
+  "ports": [],
+  "findings": [
+    {
+      "code": "STRUCTURE_UNDETERMINED",
+      "severity": "ERROR",
+      "element_path": "sys/inverter[1]/leg[A]",
+      "message": "reverse_path_impl not configured"
+    }
+  ]
+}

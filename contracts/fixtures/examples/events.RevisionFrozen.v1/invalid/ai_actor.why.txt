@@ -1,0 +1,1 @@
+AI identities never author domain events (N.3, N.5; CX-CL-07-D-003)

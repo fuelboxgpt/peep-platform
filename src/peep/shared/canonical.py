@@ -2,13 +2,18 @@
 
 S1 §4.6 requires "canonical JSON (UTF-8, sorted keys, no insignificant whitespace,
 normalised numbers)" but does not define the number normalisation. NEW, PROPOSED
-(RESULT CL-07 N-02): numbers follow RFC 8785 (JCS) / ECMAScript serialisation:
+(RESULT CL-07 N-02): numbers follow RFC 8785 (JCS), which uses the ECMAScript
+Number-to-String algorithm (ECMA-262 Number::toString, radix 10):
 
-* integers are written without a fraction or exponent;
-* a float with an integral value below 1e21 is written as an integer (``1.0`` -> ``1``);
-* other floats use the shortest round-trip form, with the exponent written ``e-7`` / ``e21``
-  (no ``+`` sign, no leading zeros);
-* ``-0.0`` is written ``0``; NaN and infinities are rejected.
+* the shortest digit string that round-trips the IEEE-754 double;
+* plain notation for decimal exponents -6 < n <= 21, otherwise exponent notation with an
+  explicit sign (``1e+21``, ``1e-7``);
+* ``-0`` is written ``0``; NaN and infinities are rejected.
+
+Number domain (I-JSON, RFC 7493): Python integers must lie within +/-(2**53 - 1), the range in
+which every implementation represents them exactly; larger integers are rejected. Floats may
+take any finite double value. Cross-language vectors generated with Node.js are in
+``contracts/fixtures/jcs_number_vectors.json``.
 
 Keys are sorted by Unicode code point. JCS sorts by UTF-16 code units, which differs only
 for characters above U+FFFF; such keys are rejected so that the two orders never disagree.
@@ -19,10 +24,8 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import re
+from decimal import Decimal
 from typing import Any
-
-_EXP = re.compile(r"e([+-])0*(\d+)$")
 
 
 class CanonicalJsonError(ValueError):
@@ -30,14 +33,31 @@ class CanonicalJsonError(ValueError):
 
 
 def _number(x: float) -> str:
+    """ECMA-262 Number::toString(x) for a finite double (the RFC 8785 number rule)."""
     if math.isnan(x) or math.isinf(x):
         raise CanonicalJsonError("NaN and infinity are not allowed in canonical JSON")
     if x == 0:
         return "0"
-    if x.is_integer() and abs(x) < 1e21:
-        return str(int(x))
-    text = repr(x)
-    return _EXP.sub(lambda m: "e" + ("-" if m.group(1) == "-" else "") + m.group(2), text)
+    sign = "-" if x < 0 else ""
+    # repr() gives the shortest round-trip digits (same digit choice as ECMAScript)
+    tup = Decimal(repr(abs(x))).normalize().as_tuple()
+    digits = "".join(map(str, tup.digits))
+    k = len(digits)
+    n = k + int(tup.exponent)              # value = 0.digits * 10**n
+    if k <= n <= 21:
+        body = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        body = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        body = "0." + "0" * (-n) + digits
+    else:
+        e = n - 1
+        exp = "e" + ("+" if e >= 0 else "-") + str(abs(e))
+        body = (digits if k == 1 else digits[0] + "." + digits[1:]) + exp
+    return sign + body
+
+
+MAX_SAFE_INTEGER = 2**53 - 1
 
 
 def _encode(value: Any) -> str:
@@ -48,6 +68,8 @@ def _encode(value: Any) -> str:
     if value is False:
         return "false"
     if isinstance(value, int):
+        if abs(value) > MAX_SAFE_INTEGER:
+            raise CanonicalJsonError(f"integer {value} outside the I-JSON range +/-(2**53 - 1)")
         return str(value)
     if isinstance(value, float):
         return _number(value)

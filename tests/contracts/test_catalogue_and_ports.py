@@ -29,8 +29,15 @@ def test_catalogue_entries_are_complete_and_unique():
     for c in CATALOGUE["codes"]:
         assert re.fullmatch(r"[A-Z][A-Z0-9_]*", c["code"])
         assert c["retryable"] in CATALOGUE["retryable_values"]
-        assert c["http_status"] is None or 400 <= c["http_status"] < 600
+        assert c["severity"] in CATALOGUE["severity_values"]
+        assert c["surface"] in CATALOGUE["surface_values"]
         assert c["http_mapping"] in ("SRC", "NEW") and c["source"]
+        assert c["user_message"].strip()
+        # N.7: a request error has an HTTP status; other surfaces have none (CX-CL-07-D-002)
+        if c["surface"] == "REQUEST":
+            assert isinstance(c["http_status"], int) and 400 <= c["http_status"] < 600, c["code"]
+        else:
+            assert c["http_status"] is None, c["code"]
 
 
 def _port_error_codes(path: Path) -> set[str]:
@@ -120,3 +127,56 @@ def test_oracle_counts_are_internally_consistent(registry):
     assert sum(d["power_net_members"].values()) - power == d["adds_memberships"] == 12
     counts_schema = {"$ref": "https://peep.local/contracts/schemas/domain/stage_instance.schema.json#/properties/counts"}
     Draft202012Validator(counts_schema, registry=registry).validate(c)
+
+
+def _protocol_methods(path):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for cls in [n for n in tree.body if isinstance(n, ast.ClassDef)]:
+        if any(isinstance(b, ast.Name) and b.id == "Protocol" for b in cls.bases):
+            for fn in [n for n in cls.body if isinstance(n, ast.FunctionDef)]:
+                yield cls.name, fn
+
+
+@pytest.mark.parametrize("path", PORT_FILES, ids=lambda p: p.parent.name)
+def test_every_port_operation_takes_call_context_and_declares_timeout(path):
+    """N.4: timeout, cancellation and correlation/causation/actor on every port (CX-CL-07-D-005)."""
+    for cls, fn in _protocol_methods(path):
+        args = fn.args.args
+        assert len(args) >= 2 and args[1].arg == "ctx", f"{cls}.{fn.name}: first parameter must be ctx"
+        assert ast.unparse(args[1].annotation) == "CallContext", f"{cls}.{fn.name}"
+        assert not any(a.arg == "actor" for a in args), f"{cls}.{fn.name}: actor travels in ctx"
+        doc = ast.get_docstring(fn) or ""
+        assert re.search(r"Timeout: \d+ s", doc), f"{cls}.{fn.name}: no Timeout"
+        assert "DEADLINE_EXCEEDED" in doc, f"{cls}.{fn.name}: deadline error not declared"
+
+
+def test_result_status_codes_are_not_raised_by_ports():
+    """RESULT_STATUS / FINDING codes travel in results, never as raised port errors (D-002, D-004)."""
+    not_raised = {c for c, e in CODES.items() if e["surface"] in ("RESULT_STATUS", "FINDING", "JOB_STATUS")}
+    for path in PORT_FILES:
+        assert not (_port_error_codes(path) & not_raised), path
+
+
+def test_call_context_deadline_cancellation_and_causation():
+    import time
+
+    from peep.shared.actors import Actor, ActorKind
+    from peep.shared.context import CallContext
+    from peep.shared.errors import PortError
+
+    ctx = CallContext(Actor(uuid.uuid4(), ActorKind.USER))
+    ctx.check("op")                                     # no deadline, not cancelled
+    child = ctx.child(causation_id=uuid.uuid4())
+    assert child.correlation_id == ctx.correlation_id and child.causation_id is not None
+    assert child.cancel is ctx.cancel                   # one token for the whole call tree
+    late = ctx.with_budget(-1.0)
+    with pytest.raises(PortError) as exc:
+        late.check("op")
+    assert exc.value.code == "DEADLINE_EXCEEDED"
+    assert ctx.with_budget(5).with_budget(100).deadline <= time.monotonic() + 5   # caller deadline wins
+    ctx.cancel.cancel()
+    with pytest.raises(PortError) as exc:
+        child.check("op")
+    assert exc.value.code == "OPERATION_CANCELLED"
+    for code in ("DEADLINE_EXCEEDED", "OPERATION_CANCELLED"):
+        assert code in CODES
