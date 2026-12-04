@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph H["Data hierarchy (every table carries tenant_id; RLS)"]
+    direction TB
+    TN["Tenant<br/>isolation boundary,<br/>data_location"] --> OR["Organisation"]
+    TN --> MB["Membership<br/>user + roles"]
+    OR --> PJ["Project"]
+    PJ --> PR["Product, variant"]
+    PR --> DR["Design revision"]
+    TN --> LB["Library scopes<br/>PERSONAL, ORGANISATION"]
+  end
+  subgraph L["Step 1: owner's Windows PC (LOCAL_SINGLE_USER)"]
+    direction TB
+    RT["Container runtime (WSL2)"] --> APP1["app + worker-calc"]
+    APP1 --> DB1["PostgreSQL volume"]
+    APP1 --> FS1["Filesystem object store"]
+  end
+  subgraph C["Step 2-3: cloud (OIDC, multi-user)"]
+    direction TB
+    APP2["same images"] --> DB2["PostgreSQL"]
+    APP2 --> S3["S3-compatible store"]
+  end
+  L -- "peep-export/0.1<br/>hashes and signatures kept,<br/>identity map" --> C

@@ -1,0 +1,18 @@
+flowchart TB
+  T["Target context<br/>function, ports, envelope,<br/>standards, maturity, scope"] --> P["Discovery prefilter (SQL)<br/>function, port types,<br/>scope, licence"]
+  P --> V{"Manifest valid?"}
+  V -- "no" --> E["Error MANIFEST_INVALID<br/>(rule 1)"]
+  V -- "yes" --> D["Derived quantities via MOD-06<br/>G-01 current, G-07/G-08 Tj,<br/>G-03 ripple and hold-up"]
+  D --> K["Criteria C1-C9 in K3<br/>TRUE / FALSE / UNKNOWN<br/>with reason and evidence"]
+  K --> R{"Recommendation rules"}
+  R -- "all TRUE" --> RU["REUSE (rule 6)"]
+  R -- "FALSE only at<br/>adaptation points" --> AD["ADAPT (rule 4)<br/>re-run listed methods"]
+  R -- "several compatible<br/>blocks needed" --> CO["COMPOSE (rule 3)"]
+  R -- "function or interface FALSE,<br/>or uncovered FALSE" --> CR["CREATE (rules 2, 5)"]
+  RU --> S{"Any UNKNOWN that<br/>could change it?"}
+  AD --> S
+  CO --> S
+  S -- "yes" --> UN["UNRESOLVED<br/>never auto-accepted (rule 7)"]
+  S -- "no" --> RE["RESOLVED"]
+  UN --> H["Engineer decides:<br/>adopt, override with reason,<br/>or supply missing data"]
+  RE --> H

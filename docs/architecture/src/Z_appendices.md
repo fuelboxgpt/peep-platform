@@ -72,3 +72,6 @@ The sources are in `diagrams/`: Mermaid `.mmd`, Graphviz `.dot`, and matplotlib 
 | D27 | Module dependency graph | C | `D27_modules.dot` |
 | D28 | Switching-cycle-averaged device currents of the upper position (worked example of `wave.2l_carrier_based`) | G | `D28_device_currents.py (plots.py)` |
 | D29 | Convergence trace of SG-ET (FIXTURE data) | D | `D29_electrothermal.py (plots.py)` |
+| D30 | Reuse evaluation flow: prefilter, C1–C9 in K3, recommendation rules | U | `D30_reuse_flow.mmd` |
+| D31 | Block maturity state machine (PROPOSED) | U | `D31_maturity.mmd` |
+| D32 | Tenancy hierarchy and Windows-local-to-cloud deployment path | V | `D32_tenancy_deploy.mmd` |

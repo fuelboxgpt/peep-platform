@@ -21,3 +21,6 @@ I-19,MOD-13,MOD-14,"Readiness, execution, evidence","L, N.4",S8
 I-20,MOD-16,MOD-09…13,"Adapters, jobs, manual packages",N.9,S6
 I-21,MOD-15,all,"Jobs, approvals, notifications",N.4,S1
 I-22,MOD-17,MOD-03/05/07,Proposals only,Q.8,S9
+I-23,MOD-19,"MOD-05/06/18, MOD-17 (read)","Discover, evaluate, recommend, override",Part U.10,S2
+I-24,MOD-19 ↔ MOD-04/14/15,—,"Publish block, promote, deprecate, revoke, adopt, derive",Part U.10,S2
+I-25,MOD-19,MOD-16,Block import validation and export,"Part U.10, U.13",S5

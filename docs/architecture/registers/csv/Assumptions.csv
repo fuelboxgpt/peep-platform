@@ -11,3 +11,5 @@ AS-09,KiCad available to the pilot team,S6,HW lead,Tool audit
 AS-10,Organisation provides OIDC IdP and HSM signing service,Q,IT/security,OD13-03
 AS-11,Averaged loss model valid for steady-state sizing; dynamic thermal ripple needs Foster model,G-07/08,WP5 owner,Model validation matrix
 AS-12,G-04 Vdc_min excludes filter drop; TC-05 needs explicit headroom,"G-04, TC-05",WP5 owner,P.6.6
+AS-13,"Block examples (FX-B1…B3, CTX-1…7) use FIXTURE envelope limits defined in task packet CL-01-02",Part U.14; tests,Author,Real block data
+AS-14,Owner's PC supports WSL2/virtualisation and has resources for the compose stack,Part V.6,Owner,PT-01…09
