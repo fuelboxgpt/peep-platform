@@ -9,18 +9,35 @@
 DO $$
 DECLARE r text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['peep_owner','peep_wp2','peep_wp3','peep_wp4a','peep_wp5','peep_ws',
-                           'peep_identity','peep_ai','peep_release','peep_app'] LOOP
+  FOREACH r IN ARRAY ARRAY['peep_owner','peep_wp2','peep_wp3','peep_wp4a','peep_wp5','peep_wp6','peep_wp10',
+                           'peep_ws','peep_identity','peep_ai','peep_release','peep_app'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('CREATE ROLE %I NOLOGIN', r);
     END IF;
   END LOOP;
+  -- integrity role: owns the integrity trigger functions and reads across tenants (PR-CL-11a-006)
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'peep_integrity') THEN
+    CREATE ROLE peep_integrity NOLOGIN BYPASSRLS;
+  END IF;
 END $$;
--- The application connects as peep_app (LOGIN is set by deployment) and switches to a module role
--- per call (SET LOCAL ROLE), so current_user identifies the writing module (R-08). peep_app itself
--- has no table privileges.
-GRANT peep_wp2, peep_wp3, peep_wp4a, peep_wp5, peep_ws, peep_identity, peep_ai TO peep_app;
+-- Roles that already exist in the cluster must not carry privileges that weaken RLS (PR-CL-11a-019).
+DO $$
+DECLARE bad text;
+BEGIN
+  SELECT string_agg(rolname, ', ') INTO bad FROM pg_roles
+   WHERE rolname LIKE 'peep\_%' AND (rolsuper OR rolcreaterole OR rolcreatedb
+         OR (rolbypassrls AND rolname <> 'peep_integrity') OR (rolname = 'peep_integrity' AND rolcanlogin));
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'MIGRATION_ROLE_UNSAFE: roles % have SUPERUSER, CREATEROLE, CREATEDB, BYPASSRLS or LOGIN where not allowed', bad;
+  END IF;
+END $$;
+-- The application connects as peep_app (LOGIN is set by deployment) and must switch to a module role per call
+-- (SET LOCAL ROLE). INHERIT FALSE: peep_app holds none of the module roles' privileges itself, so skipping SET ROLE
+-- gives no access (R-08, PR-CL-11a-001). Re-granting updates the option of an existing membership.
+GRANT peep_wp2, peep_wp3, peep_wp4a, peep_wp5, peep_wp6, peep_wp10, peep_ws, peep_identity, peep_ai TO peep_app
+  WITH INHERIT FALSE, SET TRUE;
 DO $$ BEGIN EXECUTE format('GRANT CREATE ON DATABASE %I TO peep_owner', current_database()); END $$;
+GRANT peep_integrity TO peep_owner WITH INHERIT FALSE, SET TRUE;   -- lets the owner assign function ownership
 
 SET ROLE peep_owner;
 
@@ -128,6 +145,7 @@ CREATE TABLE wp2.package_version (
 CREATE TABLE wp2.package_dependency (
   package_version_id          uuid NOT NULL REFERENCES wp2.package_version(id),
   resolved_package_version_id uuid NOT NULL REFERENCES wp2.package_version(id),
+  tenant_id                   uuid REFERENCES platform.tenant(tenant_id),   -- the depender's tenant (NULL = SYSTEM)
   PRIMARY KEY (package_version_id, resolved_package_version_id),
   CHECK (package_version_id <> resolved_package_version_id)
 );
@@ -249,7 +267,8 @@ INSERT INTO platform.entity_kind VALUES
 
 -- ======================================================================= audit, outbox, inbox (M.4)
 CREATE TABLE platform.audit_event (
-  id             bigserial PRIMARY KEY,
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,   -- callers cannot choose ids (PR-CL-11a-005)
+  chain_seq      bigint NOT NULL,                                   -- position in the tenant's chain, set by the trigger
   tenant_id      uuid NOT NULL REFERENCES platform.tenant(tenant_id),
   occurred_at    timestamptz NOT NULL DEFAULT now(),
   actor_id       uuid NOT NULL,
@@ -262,7 +281,16 @@ CREATE TABLE platform.audit_event (
   correlation_id uuid NOT NULL,
   prev_hash      char(64),
   row_hash       char(64) NOT NULL,
-  UNIQUE (tenant_id, id)                                        -- R-02
+  UNIQUE (tenant_id, id),                                       -- R-02
+  UNIQUE (tenant_id, chain_seq)
+);
+
+-- Per-tenant chain head. Its row lock serialises audit writers of one tenant in every isolation level; under
+-- REPEATABLE READ or SERIALIZABLE a concurrent writer gets a serialization failure instead of forking (PR-CL-11a-004).
+CREATE TABLE platform.audit_chain_head (
+  tenant_id uuid PRIMARY KEY REFERENCES platform.tenant(tenant_id),
+  last_seq  bigint NOT NULL,
+  last_hash char(64) NOT NULL
 );
 
 CREATE TABLE platform.outbox_event (
@@ -304,10 +332,35 @@ BEGIN
   RETURN NEW;
 END $$;
 
+-- ======================================================================= knowledge references (V.3 rules 4 and 6)
+-- A single-column FK to wp2.package_version is allowed only to a SYSTEM package or a package of the row's own
+-- tenant; RI checks ignore RLS, so this trigger enforces it (PR-CL-11a-002, -003). TG_ARGV lists the columns to check.
+CREATE FUNCTION platform.tr_knowledge_ref() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+DECLARE col text; ref uuid; ref_tenant uuid; ref_found boolean;
+BEGIN
+  FOREACH col IN ARRAY TG_ARGV LOOP
+    EXECUTE format('SELECT ($1).%I', col) INTO ref USING NEW;
+    SELECT true, tenant_id INTO ref_found, ref_tenant FROM wp2.package_version WHERE id = ref;
+    IF ref_found AND ref_tenant IS NOT NULL AND ref_tenant IS DISTINCT FROM NEW.tenant_id THEN
+      PERFORM platform.raise_code('TENANT_MISMATCH', format('%s.%s references a package of another tenant', TG_TABLE_NAME, col));
+    END IF;
+  END LOOP;
+  RETURN NEW;
+END $$;
+
+-- package_dependency: the row's tenant is the depender's tenant
+CREATE FUNCTION wp2.tr_dependency_tenant() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+BEGIN
+  SELECT tenant_id INTO NEW.tenant_id FROM wp2.package_version WHERE id = NEW.package_version_id;
+  RETURN NEW;
+END $$;
+
 -- ======================================================================= TR-3 mutability matrix (S1 §6.3)
 -- TG_ARGV[0] = 'CONTENT' | 'RECORD' for registry-less tables; on platform.entity the row's own
--- mutability_class is used. SECURITY DEFINER so FOR SHARE (needs UPDATE privilege) works for every
--- module role; FORCE RLS still applies to the owner, so the tenant policy still holds.
+-- mutability_class is used. SECURITY DEFINER, owned by peep_integrity (BYPASSRLS): the state lookup does not
+-- depend on the session tenant, and FOR SHARE (needs UPDATE privilege) works for every module role.
 CREATE FUNCTION platform.tr3_mutability() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
 DECLARE
@@ -322,16 +375,17 @@ BEGIN
   IF TG_OP = 'UPDATE' AND NEW.design_revision_id IS DISTINCT FROM OLD.design_revision_id THEN
     PERFORM platform.raise_code('REVISION_NOT_EDITABLE', 'rows cannot move between revisions');
   END IF;
+  IF cls = 'RECORD' AND TG_OP <> 'INSERT' THEN                  -- before the revision lookup (PR-CL-11a-018)
+    PERFORM platform.raise_code('RECORD_IMMUTABLE', format('%s rows are records (%s)', TG_TABLE_NAME, TG_OP));
+  END IF;
   IF rev IS NULL THEN RETURN r; END IF;                         -- not revision-scoped
   SELECT state INTO st FROM wp2.design_revision WHERE id = rev FOR SHARE;
   IF st IS NULL THEN
-    PERFORM platform.raise_code('REVISION_NOT_FOUND', format('design revision %s not visible', rev));
+    PERFORM platform.raise_code('REVISION_NOT_FOUND', format('design revision %s does not exist', rev));
   END IF;
 
   IF cls = 'RECORD' THEN
-    IF TG_OP <> 'INSERT' THEN
-      PERFORM platform.raise_code('RECORD_IMMUTABLE', format('%s rows are records (%s)', TG_TABLE_NAME, TG_OP));
-    ELSIF st = 'REJECTED' THEN
+    IF st = 'REJECTED' THEN
       PERFORM platform.raise_code('REVISION_NOT_EDITABLE', 'revision is REJECTED');
     END IF;
     RETURN r;
@@ -352,6 +406,7 @@ CREATE FUNCTION platform.tr1_subtype_exists() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform AS $$
 DECLARE tbl regclass; found_it boolean;
 BEGIN
+  -- owned by peep_integrity (BYPASSRLS): the check sees the row whatever tenant the session has at commit
   IF NOT EXISTS (SELECT 1 FROM platform.entity WHERE id = NEW.id) THEN RETURN NULL; END IF;  -- deleted since
   SELECT subtype_table INTO tbl FROM platform.entity_kind WHERE kind = NEW.kind;
   EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s WHERE id = $1)', tbl) INTO found_it USING NEW.id;
@@ -375,7 +430,7 @@ END $$;
 
 -- ======================================================================= TR-4 lifecycle (S1 §6.3, DR-017)
 CREATE FUNCTION wp2.tr4_lifecycle() RETURNS trigger
-  LANGUAGE plpgsql SET search_path = pg_catalog, wp2, platform AS $$
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, wp2, platform AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.state <> 'DRAFT' THEN
@@ -400,8 +455,16 @@ BEGIN
        (OLD.state = 'FROZEN'    AND NEW.state = 'SUPERSEDED')) THEN
     PERFORM platform.raise_code('ILLEGAL_TRANSITION', format('%s → %s', OLD.state, NEW.state));
   END IF;
-  IF NEW.state = OLD.state AND OLD.state IN ('FROZEN','SUPERSEDED','REJECTED') AND NEW IS DISTINCT FROM OLD THEN
+  IF NEW.state = OLD.state AND OLD.state IN ('FROZEN','SUPERSEDED') AND NEW IS DISTINCT FROM OLD THEN
     PERFORM platform.raise_code('REVISION_FROZEN', format('revision in state %s cannot change', OLD.state));
+  END IF;
+  IF NEW.state = OLD.state AND OLD.state = 'REJECTED' AND NEW IS DISTINCT FROM OLD THEN
+    PERFORM platform.raise_code('REVISION_NOT_EDITABLE', 'a REJECTED revision cannot change');
+  END IF;
+  -- The stored lockfile header is authoritative; the hash written at freeze must equal it (PR-CL-11a-016, N-23).
+  IF NEW.state = 'FROZEN' AND OLD.state = 'IN_REVIEW' AND NEW.lockfile_hash IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM wp2.lockfile l WHERE l.design_revision_id = NEW.id AND l.lockfile_hash = NEW.lockfile_hash) THEN
+    PERFORM platform.raise_code('FREEZE_POLICY_UNMET', 'P1: lockfile header missing or its hash differs from lockfile_hash');
   END IF;
   RETURN NEW;
 END $$;
@@ -415,43 +478,67 @@ BEGIN
 END $$;
 
 -- ======================================================================= audit append-only and hash chain (R-18)
+-- Unambiguous hash input: a JSON array of the fields (PR-CL-11a-011). Timestamp in UTC with microseconds.
 CREATE FUNCTION platform.audit_row_hash(e platform.audit_event) RETURNS char(64)
-  LANGUAGE sql IMMUTABLE AS $$
-  SELECT encode(sha256(convert_to(concat_ws('|', coalesce(e.prev_hash, ''), e.tenant_id::text,
-           to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), e.actor_id::text, e.actor_kind,
-           e.action, e.object_kind, e.object_id::text, coalesce(e.before_hash, ''), coalesce(e.after_hash, ''),
-           e.correlation_id::text), 'UTF8')), 'hex')::char(64) $$;
+  LANGUAGE sql STABLE SET search_path = pg_catalog, platform AS $$
+  SELECT encode(sha256(convert_to(jsonb_build_array(
+           e.chain_seq, e.prev_hash, e.tenant_id,
+           to_char(e.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+           e.actor_id, e.actor_kind, e.action, e.object_kind, e.object_id,
+           e.before_hash, e.after_hash, e.correlation_id)::text, 'UTF8')), 'hex')::char(64) $$;
 
 CREATE FUNCTION platform.tr_audit_chain() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform AS $$
+DECLARE h platform.audit_chain_head;
 BEGIN
-  PERFORM pg_advisory_xact_lock(hashtext('peep.audit:' || NEW.tenant_id::text));
-  SELECT row_hash INTO NEW.prev_hash FROM platform.audit_event
-   WHERE tenant_id = NEW.tenant_id ORDER BY id DESC LIMIT 1;
-  NEW.row_hash := platform.audit_row_hash(NEW);
+  NEW.occurred_at := clock_timestamp();                          -- writers cannot backdate events
+  INSERT INTO platform.audit_chain_head (tenant_id, last_seq, last_hash)
+    VALUES (NEW.tenant_id, 0, repeat('0', 64)) ON CONFLICT (tenant_id) DO NOTHING;
+  SELECT * INTO h FROM platform.audit_chain_head WHERE tenant_id = NEW.tenant_id FOR UPDATE;
+  NEW.chain_seq := h.last_seq + 1;
+  NEW.prev_hash := CASE WHEN h.last_seq = 0 THEN NULL ELSE h.last_hash END;
+  NEW.row_hash  := platform.audit_row_hash(NEW);
+  UPDATE platform.audit_chain_head SET last_seq = NEW.chain_seq, last_hash = NEW.row_hash
+   WHERE tenant_id = NEW.tenant_id;
   RETURN NEW;
 END $$;
 
 CREATE FUNCTION platform.tr_audit_append_only() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, platform AS $$
 BEGIN
-  PERFORM platform.raise_code('RECORD_IMMUTABLE', 'audit events are append-only');
+  PERFORM platform.raise_code('RECORD_IMMUTABLE', format('%s rows are append-only', TG_TABLE_NAME));
   RETURN NULL;
 END $$;
 
--- Returns the id of the first event whose chain does not verify, or NULL when the chain is intact.
-CREATE FUNCTION platform.verify_audit_chain(p_tenant uuid) RETURNS bigint
+-- Verifies the session tenant's chain. Refuses any other tenant, so "nothing visible" is never read as intact
+-- (PR-CL-11a-012). Also checks the head matches the last row.
+CREATE FUNCTION platform.verify_audit_chain(p_tenant uuid)
+  RETURNS TABLE (verified_rows bigint, first_broken_seq bigint)
   LANGUAGE plpgsql STABLE SET search_path = pg_catalog, platform AS $$
-DECLARE e platform.audit_event; prev char(64) := NULL;
+DECLARE e platform.audit_event; prev char(64) := NULL; n bigint := 0; head_seq bigint; head_hash char(64);
 BEGIN
-  FOR e IN SELECT * FROM platform.audit_event WHERE tenant_id = p_tenant ORDER BY id LOOP
-    IF e.prev_hash IS DISTINCT FROM prev OR e.row_hash IS DISTINCT FROM platform.audit_row_hash(e) THEN
-      RETURN e.id;
+  IF p_tenant IS NULL OR p_tenant IS DISTINCT FROM platform.current_tenant() THEN
+    PERFORM platform.raise_code('FORBIDDEN', 'verify_audit_chain verifies the session tenant only');
+  END IF;
+  FOR e IN SELECT * FROM platform.audit_event WHERE tenant_id = p_tenant ORDER BY chain_seq LOOP
+    n := n + 1;
+    IF e.chain_seq <> n OR e.prev_hash IS DISTINCT FROM prev OR e.row_hash IS DISTINCT FROM platform.audit_row_hash(e) THEN
+      verified_rows := n - 1; first_broken_seq := e.chain_seq; RETURN NEXT; RETURN;
     END IF;
     prev := e.row_hash;
   END LOOP;
-  RETURN NULL;
+  SELECT last_seq, last_hash INTO head_seq, head_hash FROM platform.verify_audit_head(p_tenant);
+  IF n > 0 AND (head_seq IS DISTINCT FROM n OR head_hash IS DISTINCT FROM prev) THEN
+    verified_rows := n; first_broken_seq := n + 1; RETURN NEXT; RETURN;   -- rows deleted from the end
+  END IF;
+  verified_rows := n; first_broken_seq := NULL; RETURN NEXT;
 END $$;
+
+-- Read-only view of the head for the verifier (the head table itself is not granted to module roles).
+CREATE FUNCTION platform.verify_audit_head(p_tenant uuid) RETURNS TABLE (last_seq bigint, last_hash char(64))
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, platform AS $$
+  SELECT h.last_seq, h.last_hash FROM platform.audit_chain_head h
+   WHERE h.tenant_id = p_tenant AND p_tenant = platform.current_tenant() $$;
 
 -- ======================================================================= trigger attachments
 -- PostgreSQL fires BEFORE row triggers in name order: tr06_tenant (TR-6) runs before tr3_mutability (TR-3),
@@ -489,6 +576,21 @@ CREATE TRIGGER tr_immutable BEFORE UPDATE OR DELETE ON wp2.package_version
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_package_immutable();
 CREATE TRIGGER tr_immutable BEFORE UPDATE OR DELETE ON wp2.package_dependency
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_package_immutable();
+CREATE TRIGGER tr05_dependency_tenant BEFORE INSERT ON wp2.package_dependency
+  FOR EACH ROW EXECUTE FUNCTION wp2.tr_dependency_tenant();
+CREATE TRIGGER tr07_knowledge_ref BEFORE INSERT ON wp2.package_dependency
+  FOR EACH ROW EXECUTE FUNCTION platform.tr_knowledge_ref('resolved_package_version_id');
+CREATE TRIGGER tr07_knowledge_ref BEFORE INSERT OR UPDATE ON wp2.lockfile_package_pin
+  FOR EACH ROW EXECUTE FUNCTION platform.tr_knowledge_ref('package_version_id');
+-- statement-level TRUNCATE guards: row triggers do not fire on TRUNCATE (PR-CL-11a-017)
+CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp2.package_version
+  FOR EACH STATEMENT EXECUTE FUNCTION wp2.tr_package_immutable();
+CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp2.package_dependency
+  FOR EACH STATEMENT EXECUTE FUNCTION wp2.tr_package_immutable();
+CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp2.freeze_evaluation
+  FOR EACH STATEMENT EXECUTE FUNCTION platform.tr_audit_append_only();
+CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp2.freeze_check
+  FOR EACH STATEMENT EXECUTE FUNCTION platform.tr_audit_append_only();
 
 CREATE TRIGGER tr_chain BEFORE INSERT ON platform.audit_event
   FOR EACH ROW EXECUTE FUNCTION platform.tr_audit_chain();
@@ -503,7 +605,8 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['platform.organisation','platform.membership','ws.project','ws.product',
       'ws.product_variant','wp2.design_revision','platform.entity','wp2.lockfile','wp2.lockfile_package_pin',
-      'wp2.freeze_evaluation','wp2.freeze_check','platform.audit_event','platform.outbox_event'] LOOP
+      'wp2.freeze_evaluation','wp2.freeze_check','platform.audit_event','platform.outbox_event',
+      'platform.audit_chain_head'] LOOP
     EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY tenant_isolation ON %s USING (tenant_id = platform.current_tenant()) '
@@ -520,23 +623,29 @@ ALTER TABLE wp2.package_version ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wp2.package_version FORCE ROW LEVEL SECURITY;
 CREATE POLICY pkg_read ON wp2.package_version FOR SELECT
   USING (tenant_id IS NULL OR tenant_id = platform.current_tenant());
-CREATE POLICY pkg_write_tenant ON wp2.package_version FOR INSERT
+CREATE POLICY pkg_write_tenant ON wp2.package_version FOR INSERT TO peep_wp2          -- PR-CL-11a-009
   WITH CHECK (scope = 'TENANT' AND tenant_id = platform.current_tenant());
 CREATE POLICY pkg_write_system ON wp2.package_version FOR INSERT TO peep_release
   WITH CHECK (scope = 'SYSTEM' AND tenant_id IS NULL);
 ALTER TABLE wp2.package_dependency ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wp2.package_dependency FORCE ROW LEVEL SECURITY;
-CREATE POLICY dep_visible ON wp2.package_dependency
-  USING (EXISTS (SELECT 1 FROM wp2.package_version p WHERE p.id = package_version_id))
-  WITH CHECK (EXISTS (SELECT 1 FROM wp2.package_version p WHERE p.id = package_version_id));
+CREATE POLICY dep_read ON wp2.package_dependency FOR SELECT
+  USING (tenant_id IS NULL OR tenant_id = platform.current_tenant());
+-- the depender must be the writer's own package: a tenant's TENANT package, or a SYSTEM package for the release role
+CREATE POLICY dep_write_tenant ON wp2.package_dependency FOR INSERT TO peep_wp2           -- PR-CL-11a-002
+  WITH CHECK (tenant_id IS NOT NULL AND tenant_id = platform.current_tenant());
+CREATE POLICY dep_write_system ON wp2.package_dependency FOR INSERT TO peep_release
+  WITH CHECK (tenant_id IS NULL);
 
 -- registry writes only by the owning module role (S1 §6.3), in addition to the tenant policy.
--- Invoker function: current_user is the module role the application switched to (R-08).
+-- Invoker function: current_user is the module role the application switched to (R-08). 'USAGE' respects
+-- INHERIT FALSE, so peep_app without SET ROLE has no kind (PR-CL-11a-001).
 CREATE FUNCTION platform.may_write_kind(p_kind text) RETURNS boolean
   LANGUAGE sql STABLE SET search_path = pg_catalog, platform AS $$
   SELECT EXISTS (SELECT 1 FROM platform.entity_kind k
                   WHERE k.kind = p_kind
-                    AND pg_has_role(current_user, 'peep_' || lower(k.owner_wp), 'MEMBER')) $$;
+                    AND EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname = 'peep_' || lower(k.owner_wp))
+                    AND pg_has_role(current_user, 'peep_' || lower(k.owner_wp), 'USAGE')) $$;
 CREATE POLICY owner_module_insert ON platform.entity AS RESTRICTIVE FOR INSERT
   WITH CHECK (platform.may_write_kind(kind));
 CREATE POLICY owner_module_update ON platform.entity AS RESTRICTIVE FOR UPDATE
@@ -568,8 +677,29 @@ GRANT SELECT ON wp2.design_revision, wp2.package_version, wp2.package_dependency
 GRANT SELECT, INSERT ON wp2.package_version, wp2.package_dependency TO peep_release;
 -- audit and outbox: every writing module appends
 GRANT SELECT, INSERT ON platform.audit_event, platform.outbox_event TO peep_wp2, peep_wp3, peep_wp4a, peep_wp5, peep_ws, peep_identity;
-GRANT USAGE ON SEQUENCE platform.audit_event_id_seq TO peep_wp2, peep_wp3, peep_wp4a, peep_wp5, peep_ws, peep_identity;
+-- identity column: no sequence grant needed and none given (callers cannot set ids)
 -- AI identities read only (N-01; proposals arrive with WP3 in CL-11c)
 GRANT SELECT ON wp2.design_revision, wp2.package_version, platform.entity TO peep_ai;
+
+-- integrity functions run as peep_integrity (BYPASSRLS, NOLOGIN, minimal grants) — PR-CL-11a-006
+GRANT USAGE ON SCHEMA platform, wp2 TO peep_integrity;
+GRANT SELECT ON platform.entity, platform.entity_kind, wp2.package_version, wp2.lockfile TO peep_integrity;
+GRANT SELECT, UPDATE (state) ON wp2.design_revision TO peep_integrity;   -- UPDATE only so FOR SHARE is allowed
+GRANT SELECT, INSERT, UPDATE ON platform.audit_chain_head TO peep_integrity;
+GRANT SELECT ON platform.audit_event TO peep_integrity;
+GRANT EXECUTE ON FUNCTION platform.raise_code(text, text), platform.audit_row_hash(platform.audit_event),
+  platform.current_tenant() TO peep_integrity;
+GRANT CREATE ON SCHEMA platform, wp2 TO peep_integrity;          -- needed only to take ownership; revoked below
+ALTER FUNCTION platform.tr1_subtype_exists() OWNER TO peep_integrity;
+ALTER FUNCTION platform.tr3_mutability() OWNER TO peep_integrity;
+ALTER FUNCTION platform.tr6_tenant_consistency() OWNER TO peep_integrity;
+ALTER FUNCTION platform.tr_knowledge_ref() OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr_dependency_tenant() OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr4_lifecycle() OWNER TO peep_integrity;
+ALTER FUNCTION platform.tr_audit_chain() OWNER TO peep_integrity;
+ALTER FUNCTION platform.verify_audit_head(uuid) OWNER TO peep_integrity;
+REVOKE CREATE ON SCHEMA platform, wp2 FROM peep_integrity;
+-- subtype tables of future kinds must GRANT SELECT to peep_integrity (TR-1 reads them); done per migration
+GRANT SELECT ON wp2.freeze_evaluation TO peep_integrity;
 
 RESET ROLE;

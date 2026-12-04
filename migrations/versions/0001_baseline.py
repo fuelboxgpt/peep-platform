@@ -18,7 +18,11 @@ SQL = Path(__file__).resolve().parents[1] / "sql" / "0001_platform_ws_wp2_baseli
 
 
 def upgrade() -> None:
-    op.execute(SQL.read_text(encoding="utf-8"))
+    # Executed on the raw psycopg cursor with no parameters, inside Alembic's transaction: neither ':name'
+    # (SQLAlchemy text) nor '%' (driver placeholders) in the SQL file is interpreted (PR-CL-11a-020).
+    # psycopg runs a parameterless multi-statement string in one call.
+    with op.get_bind().connection.dbapi_connection.cursor() as cur:
+        cur.execute(SQL.read_text(encoding="utf-8"))
 
 
 def downgrade() -> None:

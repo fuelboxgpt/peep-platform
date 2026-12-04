@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Outcome claimed | Migration 0001 and the database tests are complete; ready for pre-review (step 6a) |
+| Outcome claimed | Migration 0001 and the database tests are complete; ready for pre-review (step 6a). *Superseded by RESULT_r2: the pre-review found that R-03, R-05, R-08, R-09, R-16 and R-18 did not fully hold.* |
 | Tests (local, PostgreSQL 16.15) | `pytest -q`: 305 passed (236 existing plus 69 database). Run both over a Unix socket and over TCP with a password, as CI connects. Without `PEEP_TEST_DSN` the 69 database tests skip locally; CI sets `PEEP_REQUIRE_DB=1`, so they cannot skip there |
 | Lint | `ruff check src tests migrations`: clean |
 

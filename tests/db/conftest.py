@@ -9,7 +9,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from peep.db.session import unit_of_work
+from peep.db.session import RELEASE_ROLE, release_unit_of_work, unit_of_work
 
 ROOT = Path(__file__).resolve().parents[2]
 DSN = os.environ.get("PEEP_TEST_DSN")
@@ -73,7 +73,8 @@ def conn(database):
 def sql(conn):
     """sql(role, tenant, statement, params) in its own committed transaction; returns fetched rows."""
     def run(role, tenant, statement, params=None, fetch=False):
-        with unit_of_work(conn, role, tenant) as c:
+        ctx = release_unit_of_work(conn) if role == RELEASE_ROLE else unit_of_work(conn, role, tenant)
+        with ctx as c:
             cur = c.execute(statement, params or ())
             return cur.fetchall() if fetch else None
     return run
@@ -116,7 +117,15 @@ class World:
         self.sql("peep_wp2", self.t[label]["tenant"],
                  f"UPDATE wp2.design_revision SET {', '.join(sets)} WHERE id = %s", (state, *extra.values(), rev))
 
+    def write_lockfile(self, label, rev, lockfile_hash="a" * 64):
+        """Lockfile header, written while the revision is DRAFT (CONTENT); required before a freeze (N-23)."""
+        t = self.t[label]
+        self.sql("peep_wp2", t["tenant"],
+                 "INSERT INTO wp2.lockfile (tenant_id, design_revision_id, generator_version, lockfile_hash) "
+                 "VALUES (%s,%s,'test',%s)", (t["tenant"], rev, lockfile_hash))
+
     def freeze(self, label, rev):
+        self.write_lockfile(label, rev)
         self.move(label, rev, "IN_REVIEW")
         self.move(label, rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z",
                   lockfile_hash="a" * 64, content_hash="b" * 64)

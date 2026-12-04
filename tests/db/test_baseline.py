@@ -108,7 +108,8 @@ def test_r03_cross_tenant_reference_rejected(sql, world):
 
 def test_r03_all_fks_between_tenant_owned_tables_include_tenant(conn):
     tenant_owned = {"organisation", "membership", "project", "product", "product_variant", "design_revision",
-                    "entity", "lockfile", "lockfile_package_pin", "freeze_evaluation", "freeze_check"}
+                    "entity", "lockfile", "lockfile_package_pin", "freeze_evaluation", "freeze_check",
+                    "audit_event", "outbox_event", "audit_chain_head"}
     with conn.cursor() as cur:
         cur.execute("""SELECT c.conname, cl.relname, rf.relname,
                               (SELECT array_agg(a.attname) FROM pg_attribute a
@@ -120,6 +121,10 @@ def test_r03_all_fks_between_tenant_owned_tables_include_tenant(conn):
         for name, src, dst, cols in cur.fetchall():
             if src in tenant_owned and dst in tenant_owned:
                 assert "tenant_id" in cols, f"{src}.{name} → {dst} lacks tenant_id"
+            if dst == "package_version":                        # V.3 rule 6: knowledge refs need the tenant check
+                cur2 = conn.execute("SELECT count(*) FROM pg_trigger WHERE tgrelid = %s::regclass AND tgname IN "
+                                    "('tr07_knowledge_ref','tr05_dependency_tenant')", (f"wp2.{src}",))
+                assert cur2.fetchone()[0] >= 1, f"{src}.{name} → package_version has no tenant check"
 
 
 # ------------------------------------------------------------------ R-04 registry key, TR-6
@@ -130,7 +135,7 @@ def test_r04_tr6_rejects_tenant_different_from_revision(conn, world):
     with pytest.raises(PortError) as exc, unit_of_work(conn, "peep_wp2", t1["tenant"]) as c:
         c.execute("INSERT INTO wp2.lockfile_package_pin VALUES (%s,%s,%s,%s)",
                   (t1["tenant"], t2["rev"], uuid.uuid4(), H))
-    assert exc.value.code in ("TENANT_MISMATCH", "REVISION_NOT_FOUND")
+    assert_code(exc, "TENANT_MISMATCH")
 
 
 def test_r04_tr6_function_detects_mismatch_directly(conn, database, world):
@@ -282,7 +287,8 @@ def content_kind(database):
                 CREATE POLICY t ON test_kinds.thing USING (tenant_id = platform.current_tenant())
                   WITH CHECK (tenant_id = platform.current_tenant());
               END IF; END $$""")
-        su.execute("GRANT USAGE ON SCHEMA test_kinds TO peep_wp2")
+        su.execute("GRANT USAGE ON SCHEMA test_kinds TO peep_wp2, peep_integrity")
+        su.execute("GRANT SELECT ON test_kinds.thing TO peep_integrity")      # TR-1 reads subtype tables
         su.execute("GRANT SELECT, INSERT, DELETE ON test_kinds.thing TO peep_wp2")
         su.execute("RESET ROLE")
         su.execute("INSERT INTO platform.entity_kind VALUES ('TEST_THING','WP2',true,'CONTENT','test_kinds.thing') "
@@ -315,11 +321,9 @@ def test_r10_tr2_registry_row_cannot_survive_a_foreign_module_delete(conn, datab
     with psycopg.connect(database, autocommit=True) as su:
         su.execute("GRANT USAGE ON SCHEMA test_kinds TO peep_wp3")
         su.execute("GRANT SELECT, DELETE ON test_kinds.thing TO peep_wp3")
-    with pytest.raises((PortError, psycopg.errors.InsufficientPrivilege)) as exc, \
-            unit_of_work(conn, "peep_wp3", t["tenant"]) as c:
+    with pytest.raises(PortError) as exc, unit_of_work(conn, "peep_wp3", t["tenant"]) as c:
         c.execute("DELETE FROM test_kinds.thing WHERE id=%s", (tid,))
-    if isinstance(exc.value, PortError):
-        assert_code(exc, "ENTITY_ORPHAN")
+    assert_code(exc, "ENTITY_ORPHAN")
 
 
 # ------------------------------------------------------------------ R-11 TR-3 matrix
@@ -357,6 +361,8 @@ def revision_in(world, label, state):
 def _drive_to(world, label, rev, state):
     path = {"DRAFT": [], "IN_REVIEW": ["IN_REVIEW"], "REJECTED": ["IN_REVIEW", "REJECTED"],
             "FROZEN": ["IN_REVIEW", "FROZEN"], "SUPERSEDED": ["IN_REVIEW", "FROZEN", "SUPERSEDED"]}[state]
+    if "FROZEN" in path:
+        world.write_lockfile(label, rev)
     for s in path:
         if s == "FROZEN":
             world.move(label, rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z",
@@ -419,7 +425,7 @@ def test_r12_illegal_transitions_rejected(world, src, dst):
     rev = revision_in(world, label, src)
     with pytest.raises(PortError) as exc:
         world.move(label, rev, dst)
-    assert exc.value.code in ("ILLEGAL_TRANSITION", "REVISION_FROZEN")
+    assert_code(exc, "ILLEGAL_TRANSITION")
 
 
 def test_r12_freeze_fields_are_write_once(world):
@@ -460,6 +466,7 @@ def test_r12_full_legal_path(world):
 @pytest.mark.parametrize("extra", [{"freeze_class": None}, {"lockfile_hash": None}, {"frozen_at": None}])
 def test_r13_frozen_requires_all_freeze_fields(world, extra):
     rev = world.t["T1"]["rev"]
+    world.write_lockfile("T1", rev)
     world.move("T1", rev, "IN_REVIEW")
     fields = {"freeze_class": "WORKING", "frozen_at": "2026-12-05T00:00:00Z", "lockfile_hash": "a" * 64,
               "content_hash": "b" * 64}
@@ -483,8 +490,9 @@ def test_r13_draft_cannot_carry_freeze_class(world):
 
 # ------------------------------------------------------------------ R-14 one draft per variant
 def test_r14_second_draft_for_variant_rejected(world):
-    with pytest.raises(psycopg.errors.UniqueViolation):
+    with pytest.raises(PortError) as exc:
         world.new_revision("T1")
+    assert_code(exc, "REVISION_CONFLICT")                       # S1 T1-01 code (PR-CL-11a-021)
 
 
 # ------------------------------------------------------------------ R-15 package immutability
@@ -492,10 +500,8 @@ def test_r15_published_package_cannot_change(sql, world):
     pid = publish(sql, world, "T1", version="3.0.0")
     for stmt in ("UPDATE wp2.package_version SET content='{\"x\":1}' WHERE id=%s",
                  "DELETE FROM wp2.package_version WHERE id=%s"):
-        with pytest.raises((PortError, psycopg.errors.InsufficientPrivilege)) as exc:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):   # layer 1: no privilege; layer 2 in the next test
             sql("peep_wp2", world.t["T1"]["tenant"], stmt, (pid,))
-        if isinstance(exc.value, PortError):
-            assert_code(exc, "PACKAGE_IMMUTABLE")
 
 
 def test_r15_immutability_holds_even_for_the_owner(database, world, sql):
@@ -506,8 +512,9 @@ def test_r15_immutability_holds_even_for_the_owner(database, world, sql):
 
 def test_r15_duplicate_version_rejected(sql, world):
     publish(sql, world, "T1", version="4.0.0")
-    with pytest.raises(psycopg.errors.UniqueViolation):
+    with pytest.raises(PortError) as exc:
         publish(sql, world, "T1", version="4.0.0")
+    assert_code(exc, "PACKAGE_IMMUTABLE")
 
 
 # ------------------------------------------------------------------ R-16 lockfile A pins
@@ -539,7 +546,7 @@ def _audit(sql, world, label, action="SUBMIT"):
     t = world.t[label]
     sql("peep_wp2", t["tenant"],
         "INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
-        "correlation_id, row_hash) VALUES (%s,%s,'USER',%s,'DESIGN_REVISION',%s,%s,'')",
+        "correlation_id, chain_seq, row_hash) VALUES (%s,%s,'USER',%s,'DESIGN_REVISION',%s,%s,0,'')",
         (t["tenant"], world.user, action, t["rev"], uuid.uuid4()))
 
 
@@ -548,16 +555,15 @@ def test_r18_audit_chain_links_and_verifies(sql, world, database):
         _audit(sql, world, "T1", a)
     _audit(sql, world, "T2")
     t1 = world.t["T1"]["tenant"]
-    rows = sql("peep_wp2", t1, "SELECT prev_hash, row_hash FROM platform.audit_event ORDER BY id", fetch=True)
+    rows = sql("peep_wp2", t1, "SELECT prev_hash, row_hash FROM platform.audit_event ORDER BY chain_seq", fetch=True)
     assert rows[0][0] is None and all(rows[i][0] == rows[i - 1][1] for i in range(1, len(rows)))
-    assert sql("peep_wp2", t1, "SELECT platform.verify_audit_chain(%s)", (t1,), fetch=True) == [(None,)]
+    assert sql("peep_wp2", t1, "SELECT * FROM platform.verify_audit_chain(%s)", (t1,), fetch=True) == [(3, None)]
     # tamper as superuser with triggers disabled, then verification finds the break
     with psycopg.connect(database, autocommit=True) as su:
         su.execute("ALTER TABLE platform.audit_event DISABLE TRIGGER tr_append_only")
-        su.execute("UPDATE platform.audit_event SET action='FORGED' WHERE id = (SELECT min(id) FROM platform.audit_event "
-                   "WHERE tenant_id=%s)", (t1,))
+        su.execute("UPDATE platform.audit_event SET action='FORGED' WHERE tenant_id=%s AND chain_seq = 1", (t1,))
         su.execute("ALTER TABLE platform.audit_event ENABLE TRIGGER tr_append_only")
-    assert sql("peep_wp2", t1, "SELECT platform.verify_audit_chain(%s)", (t1,), fetch=True)[0][0] is not None
+    assert sql("peep_wp2", t1, "SELECT * FROM platform.verify_audit_chain(%s)", (t1,), fetch=True) == [(0, 1)]
 
 
 def test_r18_audit_is_append_only_even_for_owner(sql, world, database):
@@ -582,7 +588,7 @@ AI_WRITES = [
      "content, content_hash, published_by) VALUES (gen_random_uuid(),'TENANT','{t}','x.y','1.0.0','RULE','MINOR','{{}}',"
      "repeat('a',64), gen_random_uuid())"),
     ("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, correlation_id, "
-     "row_hash) VALUES ('{t}', gen_random_uuid(), 'AI', 'X', 'X', gen_random_uuid(), gen_random_uuid(), '')"),
+     "chain_seq, row_hash) VALUES ('{t}', gen_random_uuid(), 'AI', 'X', 'X', gen_random_uuid(), gen_random_uuid(), 0, '')"),
 ]
 
 

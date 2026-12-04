@@ -1,7 +1,7 @@
 """Tenant- and role-scoped transactions on PostgreSQL (psycopg 3).
 
-Every unit of work runs in one transaction that first sets the module role and the tenant
-with transaction scope (``SET LOCAL``), so neither leaks to the next use of a pooled
+Every unit of work runs in one top-level transaction that first sets the module role and the
+tenant with transaction scope (``SET LOCAL``), so neither leaks to the next use of a pooled
 connection (Part V.3 "How the tenant is set"; S1 §7.2 module write boundaries).
 """
 
@@ -13,22 +13,37 @@ from contextlib import contextmanager
 from uuid import UUID
 
 import psycopg
+from psycopg.pq import TransactionStatus
 
 from peep.shared.errors import PortError
 
-MODULE_ROLES = frozenset({"peep_wp2", "peep_wp3", "peep_wp4a", "peep_wp5", "peep_ws", "peep_identity", "peep_ai",
-                          "peep_release"})
+#: Roles the application login role (peep_app) may switch to. The release role is not one of
+#: them: SYSTEM packages are written by the release process with its own login (V.3 rule 2).
+MODULE_ROLES = frozenset({"peep_wp2", "peep_wp3", "peep_wp4a", "peep_wp5", "peep_wp6", "peep_wp10", "peep_ws",
+                          "peep_identity", "peep_ai"})
+RELEASE_ROLE = "peep_release"
 _CODE = re.compile(r"^([A-Z][A-Z0-9_]+): (.*)$", re.DOTALL)
+
+#: Constraint name → stable error code for database-native violations (PR-CL-11a-021).
+CONSTRAINT_CODES = {
+    "ux_one_draft_per_variant": "REVISION_CONFLICT",
+    "package_version_tenant_id_package_id_version_key": "PACKAGE_IMMUTABLE",
+}
 
 
 @contextmanager
-def unit_of_work(conn: psycopg.Connection, role: str, tenant_id: UUID | None) -> Iterator[psycopg.Connection]:
+def unit_of_work(conn: psycopg.Connection, role: str, tenant_id: UUID | None,
+                 *, _allowed: frozenset[str] = MODULE_ROLES) -> Iterator[psycopg.Connection]:
     """Open a transaction as ``role`` for ``tenant_id``; commit on success, roll back on error.
 
-    Trigger errors (SQLSTATE P0001, message ``CODE: text``) are re-raised as ``PortError``.
+    The connection must be idle: nested use would become a savepoint, and SET LOCAL would then
+    outlive the block (PR-CL-11a-007). Trigger errors (SQLSTATE P0001, ``CODE: text``) and
+    mapped constraint violations are re-raised as ``PortError``.
     """
-    if role not in MODULE_ROLES:
+    if role not in _allowed:
         raise ValueError(f"unknown module role {role!r}")
+    if conn.info.transaction_status != TransactionStatus.IDLE:
+        raise RuntimeError("unit_of_work needs an idle connection (no open transaction)")
     try:
         with conn.transaction():
             conn.execute(f'SET LOCAL ROLE "{role}"')
@@ -36,6 +51,18 @@ def unit_of_work(conn: psycopg.Connection, role: str, tenant_id: UUID | None) ->
             yield conn
     except psycopg.errors.RaiseException as exc:
         raise to_port_error(exc) from exc
+    except psycopg.errors.IntegrityError as exc:
+        name = exc.diag.constraint_name
+        if name in CONSTRAINT_CODES:
+            raise PortError(CONSTRAINT_CODES[name], exc.diag.message_primary or str(exc)) from exc
+        raise
+
+
+@contextmanager
+def release_unit_of_work(conn: psycopg.Connection) -> Iterator[psycopg.Connection]:
+    """Unit of work for the release process (SYSTEM packages), on its own login connection."""
+    with unit_of_work(conn, RELEASE_ROLE, None, _allowed=frozenset({RELEASE_ROLE})) as c:
+        yield c
 
 
 def to_port_error(exc: psycopg.Error) -> PortError:
