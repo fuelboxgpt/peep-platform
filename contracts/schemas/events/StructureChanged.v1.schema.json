@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/events/StructureChanged.v1.schema.json",
+  "title": "EV-StructureChanged.v1 (N.5, DRAFT 0.1.0)",
+  "description": "Producer MOD-05 DS (WP4A). Payload: revision, added/removed paths (N.5).",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "properties": {
+        "event_type": {
+          "const": "StructureChanged"
+        },
+        "schema_version": {
+          "const": 1
+        },
+        "aggregate_kind": {
+          "const": "DESIGN_REVISION"
+        },
+        "payload": {
+          "required": [
+            "revision",
+            "added",
+            "removed"
+          ],
+          "properties": {
+            "revision": {
+              "$ref": "../common/ids.schema.json#/$defs/uuid"
+            },
+            "added": {
+              "type": "array",
+              "items": {
+                "$ref": "../common/path.schema.json"
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "$ref": "../common/path.schema.json"
+              }
+            }
+          },
+          "type": "object",
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

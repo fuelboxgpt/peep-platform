@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/common/error.schema.json",
+  "title": "Port error object (S1 §7.1)",
+  "description": "{code, message, element_path?, details}. Codes come from contracts/errors/error_codes.json. The REST layer maps this to RFC 9457 Problem Details (N.2).",
+  "type": "object",
+  "required": [
+    "code",
+    "message"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "message": {
+      "type": "string"
+    },
+    "element_path": {
+      "$ref": "path.schema.json"
+    },
+    "details": {
+      "type": "object"
+    },
+    "correlation_id": {
+      "$ref": "ids.schema.json#/$defs/uuid"
+    }
+  }
+}

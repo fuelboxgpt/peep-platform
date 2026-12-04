@@ -1,0 +1,42 @@
+{
+  "call": "forall",
+  "args": [
+    {
+      "call": "objects",
+      "args": [],
+      "filter": {
+        "role": "PHASE_LEG",
+        "within": "stage"
+      }
+    },
+    {
+      "lambda": {
+        "var": "leg",
+        "body": {
+          "op": "eq",
+          "args": [
+            {
+              "call": "count",
+              "args": [
+                {
+                  "call": "children",
+                  "args": [
+                    {
+                      "var": "leg"
+                    }
+                  ],
+                  "filter": {
+                    "role": "CONTROLLED_SWITCH"
+                  }
+                }
+              ]
+            },
+            {
+              "num": 2
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "fixture": "K3 truth table with ERROR absorption",
+  "label": "SRC (S1 Rev 0.2 §4.8; Rev 3.0 D.5). E rows follow 'E absorbs' (any E operand gives E).",
+  "values": {
+    "T": "TRUE",
+    "F": "FALSE",
+    "U": "UNKNOWN",
+    "E": "ERROR"
+  },
+  "not": {
+    "T": "F",
+    "F": "T",
+    "U": "U",
+    "E": "E"
+  },
+  "binary": [
+    {
+      "a": "T",
+      "b": "T",
+      "and": "T",
+      "or": "T",
+      "implies": "T"
+    },
+    {
+      "a": "T",
+      "b": "F",
+      "and": "F",
+      "or": "T",
+      "implies": "F"
+    },
+    {
+      "a": "T",
+      "b": "U",
+      "and": "U",
+      "or": "T",
+      "implies": "U"
+    },
+    {
+      "a": "T",
+      "b": "E",
+      "and": "E",
+      "or": "E",
+      "implies": "E"
+    },
+    {
+      "a": "F",
+      "b": "T",
+      "and": "F",
+      "or": "T",
+      "implies": "T"
+    },
+    {
+      "a": "F",
+      "b": "F",
+      "and": "F",
+      "or": "F",
+      "implies": "T"
+    },
+    {
+      "a": "F",
+      "b": "U",
+      "and": "F",
+      "or": "U",
+      "implies": "T"
+    },
+    {
+      "a": "F",
+      "b": "E",
+      "and": "E",
+      "or": "E",
+      "implies": "E"
+    },
+    {
+      "a": "U",
+      "b": "T",
+      "and": "U",
+      "or": "T",
+      "implies": "T"
+    },
+    {
+      "a": "U",
+      "b": "F",
+      "and": "F",
+      "or": "U",
+      "implies": "U"
+    },
+    {
+      "a": "U",
+      "b": "U",
+      "and": "U",
+      "or": "U",
+      "implies": "U"
+    },
+    {
+      "a": "U",
+      "b": "E",
+      "and": "E",
+      "or": "E",
+      "implies": "E"
+    },
+    {
+      "a": "E",
+      "b": "T",
+      "and": "E",
+      "or": "E",
+      "implies": "E"
+    },
+    {
+      "a": "E",
+      "b": "F",
+      "and": "E",
+      "or": "E",
+      "implies": "E"
+    },
+    {
+      "a": "E",
+      "b": "U",
+      "and": "E",
+      "or": "E",
+      "implies": "E"
+    },
+    {
+      "a": "E",
+      "b": "E",
+      "and": "E",
+      "or": "E",
+      "implies": "E"
+    }
+  ],
+  "quantifiers": {
+    "forall_empty_known": "T",
+    "exists_empty_known": "F",
+    "membership_undetermined": "U",
+    "count_over_undefined_role": "E"
+  },
+  "result_mapping": {
+    "applicability_F": "NOT_APPLICABLE",
+    "applicability_U_on_unknown_BLOCK": "UNKNOWN",
+    "applicability_U_on_unknown_ACTIVATE": "EVALUATE",
+    "expression_T": "PASS",
+    "expression_F": "FAIL",
+    "expression_U": "UNKNOWN",
+    "expression_E": "ERROR",
+    "margin_zero": "PASS"
+  }
+}

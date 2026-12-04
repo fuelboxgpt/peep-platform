@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/common/quantity.schema.json",
+  "title": "Quantity {value, unit} (N.2)",
+  "description": "Unit strings are parsed by the unit library at the boundary (GB-01, Pint); the schema checks shape only. Dimension checks are UNIT_DIMENSION_MISMATCH at the service.",
+  "type": "object",
+  "required": [
+    "value",
+    "unit"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "value": {
+      "type": "number"
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    }
+  }
+}

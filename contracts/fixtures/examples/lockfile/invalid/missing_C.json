@@ -1,0 +1,36 @@
+{
+  "header": {
+    "lockfile_schema": "peep-lockfile/0.1",
+    "design_revision_id": "11111111-1111-4111-8111-111111111111",
+    "generated_at": "2026-12-05T00:00:00Z",
+    "generator_version": "0.0.1",
+    "lockfile_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "A": [
+    {
+      "package_id": "topo.inverters",
+      "version": "1.0.0",
+      "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "package_type": "TOPOLOGY",
+      "depends_on": [
+        {
+          "package_id": "topo.cells",
+          "semver": "1.0.0"
+        }
+      ]
+    }
+  ],
+  "B": [
+    {
+      "stage_path": "sys/inverter[1]",
+      "topology_package": {
+        "package_id": "topo.inverters",
+        "semver": "1.0.0"
+      },
+      "topology_revision": "inv.vsi2l/3w@1.0.0",
+      "structure_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "instantiated_structure_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "D": []
+}

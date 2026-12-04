@@ -1,0 +1,1 @@
+A bare UUID is not a typed reference (S1 §7.1)

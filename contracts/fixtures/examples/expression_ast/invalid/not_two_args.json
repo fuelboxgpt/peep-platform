@@ -1,0 +1,11 @@
+{
+  "op": "not",
+  "args": [
+    {
+      "bool": true
+    },
+    {
+      "bool": false
+    }
+  ]
+}

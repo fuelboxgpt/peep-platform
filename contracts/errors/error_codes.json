@@ -1,0 +1,454 @@
+{
+  "catalogue_version": "0.1.0-draft",
+  "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04).",
+  "retryable_values": {
+    "no": "never retried",
+    "yes": "retry with backoff (N.6)",
+    "after_reload": "retry only after reloading the resource",
+    "policy": "per job retry policy (N.6)"
+  },
+  "http_status_null": "The condition is a run or job status, not a request error",
+  "codes": [
+    {
+      "code": "ADAPTER_CAPABILITY_MISSING",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Operation unsupported by adapter",
+      "owner": "MOD-16",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "APPLICABILITY_UNKNOWN",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Applicability evaluated UNKNOWN; execution blocked",
+      "owner": "WP5",
+      "source": "Rev 3.0 D.5",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "APPROVAL_POLICY_VIOLATION",
+      "http_status": 403,
+      "retryable": "no",
+      "meaning": "Authority or separation of duties",
+      "owner": "MOD-15",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "ARTIFACT_HASH_MISMATCH",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Quarantine and security alert",
+      "owner": "WP2",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "BINDABLE_TYPE_MISMATCH",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Element kind not allowed for the definition",
+      "owner": "WP3",
+      "source": "S1 \u00a77.2 I-2, WP3",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "BINDING_EXISTS",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Port already bound",
+      "owner": "WP4A",
+      "source": "S1 \u00a77.2 I-8",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "BLOCKED_TOOL_UNAVAILABLE",
+      "http_status": null,
+      "retryable": "policy",
+      "meaning": "Job status: tool or licence unavailable",
+      "owner": "MOD-15",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "CHANGE_CLASS_UNDERDECLARED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Structural diff exceeds the declared change class",
+      "owner": "WP4A",
+      "source": "S1 \u00a77.2 I-8",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "CONFIGURABILITY_VIOLATION",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Write not allowed by configurability",
+      "owner": "WP3",
+      "source": "S1 \u00a77.2 WP3",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "CONTEXT_UNDEFINED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Context not defined in the revision",
+      "owner": "WP3",
+      "source": "S1 \u00a77.2 I-3",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "CONTEXT_VARIABLE_NOT_OPERATING",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Context variable is not an operating variable (N-12)",
+      "owner": "WP3",
+      "source": "S1 \u00a77.2 WP3",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "COPY_VERIFICATION_FAILED",
+      "http_status": 500,
+      "retryable": "no",
+      "meaning": "Revision copy did not reproduce paths and hashes",
+      "owner": "WP2",
+      "source": "S1 \u00a77.2 I-1",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "DEPENDENCY_CYCLE",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Unmarked cycle",
+      "owner": "WP5",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "DUPLICATE_QUANTITY_BINDING",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Same quantity at an overlapping location",
+      "owner": "WP3",
+      "source": "Rev 3.0 N.7; S1 \u00a74.5",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "EXPR_DIMENSION_ERROR",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Expression dimension error at type-check",
+      "owner": "WP5",
+      "source": "S1 \u00a77.2 I-6; CP \u00a72.9 OD01-N1",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "EXPR_RESOURCE_LIMIT",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Evaluation exceeded CPU or memory limit; result ERROR",
+      "owner": "WP5",
+      "source": "S1 \u00a74.8; CP \u00a72.9 OD01-N3",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "EXPR_TYPE_ERROR",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Expression type error at type-check",
+      "owner": "WP5",
+      "source": "S1 \u00a77.2 I-6",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "EXPR_UNKNOWN_FUNCTION",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Function outside the fixed list",
+      "owner": "WP5",
+      "source": "S1 \u00a77.2 I-6; CP \u00a72.9 OD01-N2",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "FORBIDDEN",
+      "http_status": 403,
+      "retryable": "no",
+      "meaning": "Authorisation",
+      "owner": "all",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "FREEZE_POLICY_UNMET",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Lists failed freeze preconditions",
+      "owner": "WP2",
+      "source": "Rev 3.0 N.7; S1 \u00a77.2",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "IDEMPOTENCY_KEY_REUSED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Same idempotency key, different body",
+      "owner": "all",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "IDX_UNRESOLVED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Index domain cannot be resolved from configuration",
+      "owner": "WP4A",
+      "source": "S1 \u00a77.2 I-8",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "ILLEGAL_TRANSITION",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "State machine forbids the transition (TR-4)",
+      "owner": "WP2",
+      "source": "Rev 3.0 N.7; S1 \u00a77.2",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "INTERNAL_ERROR",
+      "http_status": 500,
+      "retryable": "yes",
+      "meaning": "Transient internal error; never exposes stack traces",
+      "owner": "all",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "LEGACY_KEY_NOT_IDENTITY",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "A legacy key was used as parameter identity",
+      "owner": "WP3",
+      "source": "S1 \u00a77.2 WP3",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "LOCKFILE_INTEGRITY_FAILURE",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Recomputed lockfile or package hash differs",
+      "owner": "WP2",
+      "source": "S1 \u00a77.2 I-1, I-9",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "LOCK_STAGE_PASSED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Value locked at an earlier lock stage; change request needed",
+      "owner": "WP2",
+      "source": "S1 \u00a77.2",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "METHOD_BINDING_UNRESOLVED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Engineer selection needed",
+      "owner": "WP5",
+      "source": "Rev 3.0 N.7; S1 \u00a77.2 I-9",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "MODEL_NOT_APPLICABLE",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Applicability F or validity violated",
+      "owner": "WP5",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "PACKAGE_IMMUTABLE",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Package version already published",
+      "owner": "WP2",
+      "source": "S1 \u00a77.2 I-1, I-7",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "PACKAGE_SCHEMA_INVALID",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Package fails owner-module schema validation",
+      "owner": "WP2",
+      "source": "S1 \u00a77.2 I-1",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "PARAM_RANGE_VIOLATION",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Outside declared validity",
+      "owner": "WP3",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "PARAM_UNKNOWN_REQUIRED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Required input UNKNOWN",
+      "owner": "WP3",
+      "source": "Rev 3.0 N.7; S1 \u00a77.2 I-3",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "PATH_NOT_FOUND",
+      "http_status": 404,
+      "retryable": "no",
+      "meaning": "Path does not resolve in the revision",
+      "owner": "WP4A",
+      "source": "S1 \u00a77.2 I-2",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "PATH_SYNTAX",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Path does not parse (AIB \u00a75.3)",
+      "owner": "WP4A",
+      "source": "S1 \u00a77.2 I-2",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "PORT_TYPE_INCOMPATIBLE",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Port types not compatible (CV-07)",
+      "owner": "WP4A",
+      "source": "S1 \u00a74.4 (NEW name)",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "REQ_SCHEMA_INVALID",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Payload fails schema",
+      "owner": "all",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "REVISION_CONFLICT",
+      "http_status": 409,
+      "retryable": "after_reload",
+      "meaning": "Stale token, or another DRAFT exists for the variant",
+      "owner": "WP2",
+      "source": "Rev 3.0 N.7; S1 \u00a77.2 I-1",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "REVISION_FROZEN",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Lifecycle forbids write (frozen)",
+      "owner": "WP2",
+      "source": "Rev 3.0 N.7; S1 \u00a77.2",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "REVISION_NOT_EDITABLE",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Lifecycle forbids write (not DRAFT)",
+      "owner": "WP2",
+      "source": "Rev 3.0 N.7; S1 \u00a77.2",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "RUN_IMMUTABLE",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Run records cannot be changed",
+      "owner": "WP5",
+      "source": "S1 \u00a77.2 I-9",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "SELECTOR_INVALID",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Legacy register selector fails the path parser",
+      "owner": "WP3",
+      "source": "S1 \u00a76.6",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "SOLVER_NOT_CONVERGED",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Per-context run status, not a request error",
+      "owner": "WP5",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "STATUS_NOT_PERMITTED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Epistemic status or actor not permitted (incl. AI writes, N-01)",
+      "owner": "WP3",
+      "source": "S1 \u00a77.2 WP3",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "STRUCTURE_HASH_MISMATCH",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Recomputed structure hash differs; revision quarantined for replay",
+      "owner": "WP2",
+      "source": "S1 \u00a77.2 I-1",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "STRUCTURE_UNDETERMINED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Configuration leaves structure undetermined; persisted as a finding",
+      "owner": "WP4A",
+      "source": "S1 \u00a74.2, \u00a77.2",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "TERMINAL_NOT_FOUND",
+      "http_status": 404,
+      "retryable": "no",
+      "meaning": "Terminal does not exist",
+      "owner": "WP4A",
+      "source": "S1 \u00a77.2 I-8",
+      "http_mapping": "NEW"
+    },
+    {
+      "code": "TEST_READINESS_BLOCKED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Readiness gate not met",
+      "owner": "MOD-13",
+      "source": "Rev 3.0 N.7",
+      "http_mapping": "SRC"
+    },
+    {
+      "code": "UNIT_DIMENSION_MISMATCH",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Incompatible unit dimension; never auto-cast",
+      "owner": "WP3",
+      "source": "Rev 3.0 N.7; WP12 \u00a712.11",
+      "http_mapping": "SRC"
+    }
+  ]
+}

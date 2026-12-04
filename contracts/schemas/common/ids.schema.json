@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/common/ids.schema.json",
+  "title": "PEEP typed identifiers (DRAFT 0.1.0)",
+  "description": "S1 Rev 0.2 §6.2, §7.1. Tenant is not part of a reference; it comes from the session (Part V.3, RC-059).",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "entity_kind": {
+      "enum": [
+        "DESIGN_OBJECT",
+        "PORT_INSTANCE",
+        "PORT_BINDING",
+        "NET_INSTANCE",
+        "TERMINAL_NC_DECLARATION",
+        "OPERATING_CONTEXT",
+        "PARAMETER_INSTANCE",
+        "CONSTRAINT_INSTANCE",
+        "METHOD_RESOLUTION",
+        "REQUIREMENT_ALLOCATION",
+        "REQUIREMENT_REVISION",
+        "PARAMETER_PROPOSAL",
+        "CONSTRAINT_RESULT",
+        "CALCULATION_RUN",
+        "EVIDENCE_REFERENCE",
+        "FREEZE_EVALUATION",
+        "ASSESSMENT_RECORD"
+      ],
+      "description": "S1 §6.2 kinds for S1/S2"
+    },
+    "bindable_kind": {
+      "enum": [
+        "DESIGN_OBJECT",
+        "PORT_INSTANCE",
+        "NET_INSTANCE"
+      ]
+    },
+    "entity_ref": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "$ref": "#/$defs/entity_kind"
+        },
+        "revision": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "bindable_ref": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/entity_ref"
+        },
+        {
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/bindable_kind"
+            }
+          }
+        }
+      ]
+    },
+    "context_ref": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/entity_ref"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "OPERATING_CONTEXT"
+            }
+          }
+        }
+      ]
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+    },
+    "package_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_*]+)*$",
+      "examples": [
+        "params.core",
+        "topo.inverters",
+        "vocab.units"
+      ]
+    },
+    "package_version_ref": {
+      "type": "object",
+      "required": [
+        "package_id",
+        "semver"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "package_id": {
+          "$ref": "#/$defs/package_id"
+        },
+        "semver": {
+          "$ref": "#/$defs/semver"
+        }
+      }
+    },
+    "topology_revision_ref": {
+      "type": "string",
+      "pattern": "^([a-z][a-z0-9_.]*)/([a-z0-9_]+)@((0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*))$",
+      "examples": [
+        "inv.vsi2l/3w@1.0.0"
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "actor": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "enum": [
+            "USER",
+            "SERVICE",
+            "AI"
+          ]
+        }
+      },
+      "description": "N.5 actor; AI is NEW (N-01 forbids AI writes to parameter_instance, so the kind must be visible)"
+    }
+  }
+}

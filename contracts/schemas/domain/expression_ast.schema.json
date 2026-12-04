@@ -1,0 +1,345 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/expression_ast.schema.json",
+  "title": "Neutral expression AST (OD-01a, DRAFT 0.1.0)",
+  "description": "Interchange form for constraints, applicability predicates, interlocks and derivations. OD-01a (neutral JSON AST) APPROVED 2026-12-05 (DR-046); the engine is open (OD-01b). Function list fixed by CP §2.6; a function outside it is EXPR_UNKNOWN_FUNCTION (CP OD01-N2). Node shapes are NEW (RESULT N-05) and follow the Rev 3.0 D.3.1 example {\"op\":\"eq\",\"args\":[{\"param\":…,\"bind\":\"self\"},{\"enum\":…}]}. The schema checks shape; type and dimension checks are the evaluator's typecheck (I-6).",
+  "$ref": "#/$defs/node",
+  "$defs": {
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/bool"
+        },
+        {
+          "$ref": "#/$defs/num"
+        },
+        {
+          "$ref": "#/$defs/qty"
+        },
+        {
+          "$ref": "#/$defs/enum"
+        },
+        {
+          "$ref": "#/$defs/interval"
+        },
+        {
+          "$ref": "#/$defs/param"
+        },
+        {
+          "$ref": "#/$defs/var"
+        },
+        {
+          "$ref": "#/$defs/op"
+        },
+        {
+          "$ref": "#/$defs/call"
+        },
+        {
+          "$ref": "#/$defs/lambda"
+        }
+      ]
+    },
+    "bool": {
+      "type": "object",
+      "required": [
+        "bool"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "bool": {
+          "type": "boolean"
+        }
+      }
+    },
+    "num": {
+      "type": "object",
+      "required": [
+        "num"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "num": {
+          "type": "number"
+        }
+      },
+      "description": "Dimensionless number"
+    },
+    "qty": {
+      "type": "object",
+      "required": [
+        "qty"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "qty": {
+          "$ref": "../common/quantity.schema.json"
+        }
+      }
+    },
+    "enum": {
+      "type": "object",
+      "required": [
+        "enum"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "enum": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$"
+        }
+      }
+    },
+    "interval": {
+      "type": "object",
+      "required": [
+        "interval"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "interval": {
+          "type": "object",
+          "required": [
+            "lo",
+            "hi"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "lo": {
+              "$ref": "#/$defs/node"
+            },
+            "hi": {
+              "$ref": "#/$defs/node"
+            }
+          }
+        }
+      },
+      "description": "Unknown endpoint gives U; lo > hi gives E (S1 §4.8)"
+    },
+    "param": {
+      "type": "object",
+      "required": [
+        "param",
+        "bind"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "param": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "description": "Parameter definition key"
+        },
+        "bind": {
+          "description": "Relative path from the constraint scope (WP4A §11.1: self.v_block_rated, stage.port(DC_IN).v_dc) or a quantifier variable",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(self|stage|parent)((/[A-Za-z][A-Za-z0-9_]{0,63}(\\[[A-Za-z0-9_,-]+\\])?)*)([:#.][A-Za-z][A-Za-z0-9_]{0,63}(\\[[A-Za-z0-9_,-]+\\])?)?$"
+            },
+            {
+              "$ref": "#/$defs/var"
+            }
+          ]
+        },
+        "ctx": {
+          "enum": [
+            "CURRENT",
+            "DESIGN_WIDE"
+          ],
+          "description": "NEW: default CURRENT (the context being evaluated)"
+        }
+      }
+    },
+    "var": {
+      "type": "object",
+      "required": [
+        "var"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "var": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      }
+    },
+    "op": {
+      "type": "object",
+      "required": [
+        "op",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "enum": [
+            "and",
+            "or",
+            "not",
+            "implies",
+            "eq",
+            "ne",
+            "lt",
+            "le",
+            "gt",
+            "ge",
+            "add",
+            "sub",
+            "mul",
+            "div",
+            "neg",
+            "in",
+            "subset_of"
+          ]
+        },
+        "args": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "not",
+                  "neg"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "implies",
+                  "eq",
+                  "ne",
+                  "lt",
+                  "le",
+                  "gt",
+                  "ge",
+                  "sub",
+                  "div",
+                  "in",
+                  "subset_of"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "and",
+                  "or",
+                  "add",
+                  "mul"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "args": {
+                "minItems": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "call": {
+      "type": "object",
+      "required": [
+        "call",
+        "args"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "enum": [
+            "objects",
+            "children",
+            "port",
+            "net",
+            "count",
+            "exists",
+            "forall",
+            "implies",
+            "min_over",
+            "max_over",
+            "abs",
+            "min",
+            "max",
+            "k_mod",
+            "assigned_type",
+            "path_crosses_barrier"
+          ]
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "filter": {
+          "type": "object",
+          "description": "Selector arguments for objects/children/port/net, e.g. {\"role\":\"CONTROLLED_SWITCH\",\"within\":\"stage\"}",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "lambda": {
+      "type": "object",
+      "required": [
+        "lambda"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lambda": {
+          "type": "object",
+          "required": [
+            "var",
+            "body"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "var": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "body": {
+              "$ref": "#/$defs/node"
+            }
+          }
+        }
+      },
+      "description": "Body of forall/exists/min_over/max_over/count"
+    }
+  }
+}

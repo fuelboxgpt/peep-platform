@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/lockfile.schema.json",
+  "title": "Design-revision lockfile (S1 §4.6, DRAFT 0.1.0)",
+  "description": "Header and sections A–E. lockfile_hash = SHA-256 of canonical JSON (src/peep/shared/canonical.py). Section C holds exactly the method bindings the analysis plan requires; empty is valid when the plan is empty (GC-01, APPROVED). D empty without assignments; E absent until OD-06.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "properties": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lockfile_schema",
+        "design_revision_id",
+        "generated_at",
+        "generator_version",
+        "lockfile_hash"
+      ],
+      "properties": {
+        "lockfile_schema": {
+          "const": "peep-lockfile/0.1"
+        },
+        "design_revision_id": {
+          "$ref": "../common/ids.schema.json#/$defs/uuid"
+        },
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "generator_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lockfile_hash": {
+          "$ref": "../common/ids.schema.json#/$defs/sha256"
+        }
+      }
+    },
+    "A": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package_id",
+          "version",
+          "content_hash",
+          "package_type",
+          "depends_on"
+        ],
+        "properties": {
+          "package_id": {
+            "$ref": "../common/ids.schema.json#/$defs/package_id"
+          },
+          "version": {
+            "$ref": "../common/ids.schema.json#/$defs/semver"
+          },
+          "content_hash": {
+            "$ref": "../common/ids.schema.json#/$defs/sha256"
+          },
+          "package_type": {
+            "enum": [
+              "VOCABULARY",
+              "PARAMETER",
+              "TOPOLOGY",
+              "METHOD",
+              "RULE",
+              "COMPONENT",
+              "BLOCK"
+            ]
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "$ref": "../common/ids.schema.json#/$defs/package_version_ref"
+            }
+          }
+        }
+      }
+    },
+    "B": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stage_path",
+          "topology_package",
+          "topology_revision",
+          "structure_hash",
+          "instantiated_structure_hash"
+        ],
+        "properties": {
+          "stage_path": {
+            "$ref": "../common/path.schema.json"
+          },
+          "topology_package": {
+            "$ref": "../common/ids.schema.json#/$defs/package_version_ref"
+          },
+          "topology_revision": {
+            "$ref": "../common/ids.schema.json#/$defs/topology_revision_ref"
+          },
+          "structure_hash": {
+            "$ref": "../common/ids.schema.json#/$defs/sha256"
+          },
+          "instantiated_structure_hash": {
+            "$ref": "../common/ids.schema.json#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "C": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "binding_key",
+          "method_package",
+          "resolution_mode"
+        ],
+        "properties": {
+          "binding_key": {
+            "type": "string"
+          },
+          "method_package": {
+            "$ref": "../common/ids.schema.json#/$defs/package_version_ref"
+          },
+          "resolution_mode": {
+            "enum": [
+              "AUTOMATIC",
+              "ENGINEER_SELECTED"
+            ]
+          },
+          "plan_hash": {
+            "$ref": "../common/ids.schema.json#/$defs/sha256"
+          }
+        }
+      },
+      "description": "Field set NEW (RESULT N-08); S2 fills it"
+    },
+    "D": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assignment_path",
+          "component_revision"
+        ],
+        "properties": {
+          "assignment_path": {
+            "$ref": "../common/path.schema.json"
+          },
+          "component_revision": {
+            "$ref": "../common/ids.schema.json#/$defs/package_version_ref"
+          }
+        }
+      }
+    },
+    "E": {
+      "type": "object",
+      "description": "Runtime pins; shape decided by OD-06"
+    }
+  }
+}

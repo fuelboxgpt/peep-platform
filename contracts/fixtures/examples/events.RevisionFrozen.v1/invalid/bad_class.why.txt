@@ -1,0 +1,1 @@
+Freeze class is WORKING or RELEASE

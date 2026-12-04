@@ -1,0 +1,1 @@
+Hash is 64 lowercase hex characters
