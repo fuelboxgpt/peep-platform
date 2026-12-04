@@ -1,4 +1,8 @@
-"""MOD-14 revision and lockfile ports (S1 §7.2 I-1). Protocols only (CL-07)."""
+"""MOD-14 revision and lockfile ports (S1 §7.2 I-1). Protocols only (CL-07).
+
+Every operation takes a ``CallContext`` (``peep.shared.context``) and documents its default
+``Timeout:``. One call is one transaction; nothing is written on error (S1 §7.1).
+"""
 
 from __future__ import annotations
 
@@ -6,7 +10,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Protocol
 
-from peep.shared.actors import Actor
+from peep.shared.context import CallContext
 from peep.shared.ids import DesignRevisionId, VariantId
 
 
@@ -52,46 +56,59 @@ class VerificationReport:
 
 
 class RevisionService(Protocol):
-    def create_draft(self, variant: VariantId, actor: Actor,
+    def create_draft(self, ctx: CallContext, variant: VariantId,
                      parent: DesignRevisionId | None = None) -> DesignRevisionId:
         """New DRAFT; with a parent (FROZEN or SUPERSEDED) runs the S1 §6.3 copy.
 
-        Errors: REVISION_CONFLICT, COPY_VERIFICATION_FAILED, FORBIDDEN
+        Timeout: 60 s (copy of a parent).
+        Errors: REVISION_CONFLICT, COPY_VERIFICATION_FAILED, FORBIDDEN, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
-    def submit(self, revision: DesignRevisionId, actor: Actor) -> RevisionState:
-        """DRAFT → IN_REVIEW. Errors: ILLEGAL_TRANSITION"""
+    def submit(self, ctx: CallContext, revision: DesignRevisionId) -> RevisionState:
+        """DRAFT → IN_REVIEW. Timeout: 10 s.
+        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...
 
-    def return_to_draft(self, revision: DesignRevisionId, comments: str, actor: Actor) -> RevisionState:
-        """IN_REVIEW → DRAFT. Errors: ILLEGAL_TRANSITION"""
+    def return_to_draft(self, ctx: CallContext, revision: DesignRevisionId, comments: str) -> RevisionState:
+        """IN_REVIEW → DRAFT. Timeout: 10 s.
+        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...
 
-    def reject(self, revision: DesignRevisionId, reason: str, actor: Actor) -> RevisionState:
-        """IN_REVIEW → REJECTED (terminal). Errors: ILLEGAL_TRANSITION"""
+    def reject(self, ctx: CallContext, revision: DesignRevisionId, reason: str) -> RevisionState:
+        """IN_REVIEW → REJECTED (terminal). Timeout: 10 s.
+        Errors: ILLEGAL_TRANSITION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...
 
-    def request_freeze(self, revision: DesignRevisionId, freeze_class: FreezeClass, actor: Actor,
+    def request_freeze(self, ctx: CallContext, revision: DesignRevisionId, freeze_class: FreezeClass,
                        idempotency_key: str) -> FreezeEvaluation:
         """Evaluate P1…P5 (WORKING) or P1…P9 (RELEASE); the evaluation is stored either way.
 
+        Timeout: 120 s (re-instantiation for hash checks).
         Errors: FREEZE_POLICY_UNMET, STRUCTURE_HASH_MISMATCH, ILLEGAL_TRANSITION,
-        APPROVAL_POLICY_VIOLATION, IDEMPOTENCY_KEY_REUSED
+        APPROVAL_POLICY_VIOLATION, IDEMPOTENCY_KEY_REUSED, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
-    def get_lockfile(self, revision: DesignRevisionId) -> dict[str, Any]:
-        """Lockfile as ``contracts/schemas/domain/lockfile.schema.json``. Errors: PATH_NOT_FOUND"""
+    def get_lockfile(self, ctx: CallContext, revision: DesignRevisionId) -> dict[str, Any]:
+        """Lockfile as ``contracts/schemas/domain/lockfile.schema.json``. Timeout: 5 s.
+        Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...
 
-    def verify_lockfile(self, revision: DesignRevisionId) -> VerificationReport:
+    def verify_lockfile(self, ctx: CallContext, revision: DesignRevisionId) -> VerificationReport:
         """Recompute all hashes; re-instantiate for instantiated_structure_hash (Rev 1.1 §7.2).
 
-        Errors: LOCKFILE_INTEGRITY_FAILURE, STRUCTURE_HASH_MISMATCH
+        Timeout: 120 s.
+        Errors: LOCKFILE_INTEGRITY_FAILURE, STRUCTURE_HASH_MISMATCH, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
-    def record_milestone(self, revision: DesignRevisionId, lock_stage: str, actor: Actor) -> None:
-        """S2. Errors: LOCK_STAGE_PASSED, REVISION_NOT_EDITABLE"""
+    def record_milestone(self, ctx: CallContext, revision: DesignRevisionId, lock_stage: str) -> None:
+        """S2. Timeout: 10 s.
+        Errors: LOCK_STAGE_PASSED, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...

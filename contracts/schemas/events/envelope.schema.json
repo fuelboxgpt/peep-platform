@@ -57,7 +57,22 @@
       ]
     },
     "actor": {
-      "$ref": "../common/ids.schema.json#/$defs/actor"
+      "allOf": [
+        {
+          "$ref": "../common/ids.schema.json#/$defs/actor"
+        },
+        {
+          "properties": {
+            "kind": {
+              "enum": [
+                "USER",
+                "SERVICE"
+              ]
+            }
+          }
+        }
+      ],
+      "description": "N.5 actor kind USER|SERVICE. AI identities create proposal records only (N.3, N-01) and never author S1 domain events (CX-CL-07-D-003)."
     },
     "payload": {
       "type": "object"

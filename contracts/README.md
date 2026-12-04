@@ -10,7 +10,7 @@ Status of everything here: **DRAFT 0.1.0**. Items labelled NEW are proposals by 
 | `schemas/common/path.schema.json` | Canonical element path (pattern shared with `src/peep/shared/paths.py`) | AIB §5.3 |
 | `schemas/common/quantity.schema.json` | `{value, unit}` | N.2 |
 | `schemas/common/error.schema.json` | Port error `{code, message, element_path?, details}` | S1 §7.1 |
-| `errors/error_codes.json` | Error-code catalogue: HTTP status, retryable flag, owner, source | N.7, S1 §7.2 |
+| `errors/error_codes.json` | Error-code catalogue: surface, HTTP status, retryable flag, severity, user-message template, owner, source | N.7, S1 §7.2 |
 | `schemas/domain/expression_ast.schema.json` | Neutral expression AST (OD-01a, APPROVED) | CP §2.6, S1 §4.8 |
 | `schemas/domain/constraint_definition.schema.json` | Constraint definition | WP4A §11.1 |
 | `schemas/domain/parameter_instance.schema.json` | Parameter instance with the S1 single-row CHECK rules | S1 §4.5, §6.4, GB-03 |
@@ -18,13 +18,15 @@ Status of everything here: **DRAFT 0.1.0**. Items labelled NEW are proposals by 
 | `schemas/domain/stage_instance.schema.json` | Result summary of `instantiate` | S1 §7.2 |
 | `schemas/domain/block_manifest`, `applicability_result`, `reuse_recommendation` | Reuse library (CL-01) | Part U |
 | `schemas/events/` | Event envelope; StructureChanged.v1, ParameterValuesChanged.v1, RevisionFrozen.v1 | N.5 |
+| `fixtures/jcs_number_vectors.json` | 338 canonical-number vectors generated with Node.js (RFC 8785 / ECMAScript) | RFC 8785 |
 | `fixtures/k3_truth_table.json` | Golden K3 + ERROR truth table and result mapping | S1 §4.8, D.5 |
 | `fixtures/s1_inv_vsi2l_3w_oracle.json` | Golden structure oracle for `inv.vsi2l/3w` | S1 §4.3, GC-04, GC-05 |
 | `fixtures/examples/<schema>/{valid,invalid}/` | One or more examples per schema; every invalid example has a `.why.txt` | — |
 
 **Python side.**
 - Typed ports (protocols) are in `src/peep/{knowledge,revision,design_model,analysis}/ports.py`.
-- Shared value types (path parser, typed IDs, canonical JSON, port error, actor) are in `src/peep/shared/`.
+- Shared value types (path parser, typed IDs, canonical JSON, port error, actor, call context) are in `src/peep/shared/`.
+- Every port operation takes a `CallContext`: actor, correlation, causation, deadline and cancellation (N.4). Each operation declares a default `Timeout:`.
 
 **Tests.** `tests/contracts/` checks:
 - that every schema is valid JSON Schema 2020-12;

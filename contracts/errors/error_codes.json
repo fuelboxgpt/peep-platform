@@ -1,13 +1,12 @@
 {
-  "catalogue_version": "0.1.0-draft",
-  "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04).",
+  "catalogue_version": "0.2.0-draft",
+  "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04).",
   "retryable_values": {
     "no": "never retried",
     "yes": "retry with backoff (N.6)",
     "after_reload": "retry only after reloading the resource",
     "policy": "per job retry policy (N.6)"
   },
-  "http_status_null": "The condition is a run or job status, not a request error",
   "codes": [
     {
       "code": "ADAPTER_CAPABILITY_MISSING",
@@ -16,7 +15,10 @@
       "meaning": "Operation unsupported by adapter",
       "owner": "MOD-16",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Adapter {adapter} does not support {operation}"
     },
     {
       "code": "APPLICABILITY_UNKNOWN",
@@ -25,7 +27,10 @@
       "meaning": "Applicability evaluated UNKNOWN; execution blocked",
       "owner": "WP5",
       "source": "Rev 3.0 D.5",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "WARNING",
+      "user_message": "Applicability of {definition} at {element_path} is UNKNOWN; not evaluated"
     },
     {
       "code": "APPROVAL_POLICY_VIOLATION",
@@ -34,7 +39,10 @@
       "meaning": "Authority or separation of duties",
       "owner": "MOD-15",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Approval refused: {rule}"
     },
     {
       "code": "ARTIFACT_HASH_MISMATCH",
@@ -43,7 +51,10 @@
       "meaning": "Quarantine and security alert",
       "owner": "WP2",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "CRITICAL",
+      "user_message": "Artifact {artifact} failed its hash check and was quarantined"
     },
     {
       "code": "BINDABLE_TYPE_MISMATCH",
@@ -52,7 +63,10 @@
       "meaning": "Element kind not allowed for the definition",
       "owner": "WP3",
       "source": "S1 \u00a77.2 I-2, WP3",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} cannot be bound to a {kind}"
     },
     {
       "code": "BINDING_EXISTS",
@@ -61,7 +75,10 @@
       "meaning": "Port already bound",
       "owner": "WP4A",
       "source": "S1 \u00a77.2 I-8",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Port {element_path} is already bound"
     },
     {
       "code": "BLOCKED_TOOL_UNAVAILABLE",
@@ -70,7 +87,10 @@
       "meaning": "Job status: tool or licence unavailable",
       "owner": "MOD-15",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "JOB_STATUS",
+      "severity": "ERROR",
+      "user_message": "Tool {tool} is unavailable; the job is blocked"
     },
     {
       "code": "CHANGE_CLASS_UNDERDECLARED",
@@ -79,7 +99,10 @@
       "meaning": "Structural diff exceeds the declared change class",
       "owner": "WP4A",
       "source": "S1 \u00a77.2 I-8",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Declared change class {declared} is lower than the structural change {required}"
     },
     {
       "code": "CONFIGURABILITY_VIOLATION",
@@ -88,7 +111,10 @@
       "meaning": "Write not allowed by configurability",
       "owner": "WP3",
       "source": "S1 \u00a77.2 WP3",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} is {configurability} and cannot be written this way"
     },
     {
       "code": "CONTEXT_UNDEFINED",
@@ -97,7 +123,10 @@
       "meaning": "Context not defined in the revision",
       "owner": "WP3",
       "source": "S1 \u00a77.2 I-3",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Context {context_key} is not defined in revision {revision}"
     },
     {
       "code": "CONTEXT_VARIABLE_NOT_OPERATING",
@@ -106,7 +135,10 @@
       "meaning": "Context variable is not an operating variable (N-12)",
       "owner": "WP3",
       "source": "S1 \u00a77.2 WP3",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{variable} is not an operating variable"
     },
     {
       "code": "COPY_VERIFICATION_FAILED",
@@ -115,7 +147,22 @@
       "meaning": "Revision copy did not reproduce paths and hashes",
       "owner": "WP2",
       "source": "S1 \u00a77.2 I-1",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "CRITICAL",
+      "user_message": "Copying revision {revision} did not reproduce its paths and hashes"
+    },
+    {
+      "code": "DEADLINE_EXCEEDED",
+      "http_status": 504,
+      "retryable": "yes",
+      "meaning": "Call context deadline passed; transaction rolled back",
+      "owner": "all",
+      "source": "Rev 3.0 N.4 (timeout per port); CL-07 r2",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Operation {operation} exceeded its deadline; nothing was written"
     },
     {
       "code": "DEPENDENCY_CYCLE",
@@ -124,7 +171,10 @@
       "meaning": "Unmarked cycle",
       "owner": "WP5",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Unmarked dependency cycle: {cycle}"
     },
     {
       "code": "DUPLICATE_QUANTITY_BINDING",
@@ -133,7 +183,10 @@
       "meaning": "Same quantity at an overlapping location",
       "owner": "WP3",
       "source": "Rev 3.0 N.7; S1 \u00a74.5",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} is already bound at an overlapping location ({other_path})"
     },
     {
       "code": "EXPR_DIMENSION_ERROR",
@@ -142,7 +195,10 @@
       "meaning": "Expression dimension error at type-check",
       "owner": "WP5",
       "source": "S1 \u00a77.2 I-6; CP \u00a72.9 OD01-N1",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Dimension error in expression at {ast_path}: {left} vs {right}"
     },
     {
       "code": "EXPR_RESOURCE_LIMIT",
@@ -151,7 +207,10 @@
       "meaning": "Evaluation exceeded CPU or memory limit; result ERROR",
       "owner": "WP5",
       "source": "S1 \u00a74.8; CP \u00a72.9 OD01-N3",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "ERROR",
+      "user_message": "Expression exceeded its {resource} limit; result ERROR"
     },
     {
       "code": "EXPR_TYPE_ERROR",
@@ -160,7 +219,10 @@
       "meaning": "Expression type error at type-check",
       "owner": "WP5",
       "source": "S1 \u00a77.2 I-6",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Type error in expression at {ast_path}: {details}"
     },
     {
       "code": "EXPR_UNKNOWN_FUNCTION",
@@ -169,7 +231,10 @@
       "meaning": "Function outside the fixed list",
       "owner": "WP5",
       "source": "S1 \u00a77.2 I-6; CP \u00a72.9 OD01-N2",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Function {function} is not in the allowed list"
     },
     {
       "code": "FORBIDDEN",
@@ -178,7 +243,10 @@
       "meaning": "Authorisation",
       "owner": "all",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "You are not authorised to {operation}"
     },
     {
       "code": "FREEZE_POLICY_UNMET",
@@ -187,7 +255,10 @@
       "meaning": "Lists failed freeze preconditions",
       "owner": "WP2",
       "source": "Rev 3.0 N.7; S1 \u00a77.2",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Freeze refused; failed preconditions: {preconditions}"
     },
     {
       "code": "IDEMPOTENCY_KEY_REUSED",
@@ -196,7 +267,10 @@
       "meaning": "Same idempotency key, different body",
       "owner": "all",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Idempotency key {key} was already used with a different request"
     },
     {
       "code": "IDX_UNRESOLVED",
@@ -205,7 +279,10 @@
       "meaning": "Index domain cannot be resolved from configuration",
       "owner": "WP4A",
       "source": "S1 \u00a77.2 I-8",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Index domain {domain} cannot be resolved from the configuration"
     },
     {
       "code": "ILLEGAL_TRANSITION",
@@ -214,7 +291,10 @@
       "meaning": "State machine forbids the transition (TR-4)",
       "owner": "WP2",
       "source": "Rev 3.0 N.7; S1 \u00a77.2",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Revision {revision} cannot move from {from_state} to {to_state}"
     },
     {
       "code": "INTERNAL_ERROR",
@@ -223,7 +303,10 @@
       "meaning": "Transient internal error; never exposes stack traces",
       "owner": "all",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "CRITICAL",
+      "user_message": "Internal error; reference {correlation_id}"
     },
     {
       "code": "LEGACY_KEY_NOT_IDENTITY",
@@ -232,7 +315,10 @@
       "meaning": "A legacy key was used as parameter identity",
       "owner": "WP3",
       "source": "S1 \u00a77.2 WP3",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Legacy key {legacy_key} cannot be used as a parameter identity"
     },
     {
       "code": "LOCKFILE_INTEGRITY_FAILURE",
@@ -241,7 +327,10 @@
       "meaning": "Recomputed lockfile or package hash differs",
       "owner": "WP2",
       "source": "S1 \u00a77.2 I-1, I-9",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "CRITICAL",
+      "user_message": "Lockfile of revision {revision} failed verification: {mismatches}"
     },
     {
       "code": "LOCK_STAGE_PASSED",
@@ -250,7 +339,10 @@
       "meaning": "Value locked at an earlier lock stage; change request needed",
       "owner": "WP2",
       "source": "S1 \u00a77.2",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} was locked at {lock_stage}; a change request is needed"
     },
     {
       "code": "METHOD_BINDING_UNRESOLVED",
@@ -259,7 +351,10 @@
       "meaning": "Engineer selection needed",
       "owner": "WP5",
       "source": "Rev 3.0 N.7; S1 \u00a77.2 I-9",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Method binding {binding_key} needs an engineer selection"
     },
     {
       "code": "MODEL_NOT_APPLICABLE",
@@ -268,7 +363,22 @@
       "meaning": "Applicability F or validity violated",
       "owner": "WP5",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Method {method} is not applicable or not valid at {element_path}"
+    },
+    {
+      "code": "OPERATION_CANCELLED",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Caller cancelled through the call context; transaction rolled back",
+      "owner": "all",
+      "source": "Rev 3.0 N.4, N.6 (cooperative cancellation); CL-07 r2",
+      "http_mapping": "NEW",
+      "surface": "IN_PROCESS",
+      "severity": "INFO",
+      "user_message": "Operation {operation} was cancelled; nothing was written"
     },
     {
       "code": "PACKAGE_IMMUTABLE",
@@ -277,7 +387,10 @@
       "meaning": "Package version already published",
       "owner": "WP2",
       "source": "S1 \u00a77.2 I-1, I-7",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Package {package_id}@{version} is already published"
     },
     {
       "code": "PACKAGE_SCHEMA_INVALID",
@@ -286,7 +399,10 @@
       "meaning": "Package fails owner-module schema validation",
       "owner": "WP2",
       "source": "S1 \u00a77.2 I-1",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Package {package_id}@{version} fails validation: {details}"
     },
     {
       "code": "PARAM_RANGE_VIOLATION",
@@ -295,7 +411,10 @@
       "meaning": "Outside declared validity",
       "owner": "WP3",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} = {value} is outside its declared validity {range}"
     },
     {
       "code": "PARAM_UNKNOWN_REQUIRED",
@@ -304,7 +423,10 @@
       "meaning": "Required input UNKNOWN",
       "owner": "WP3",
       "source": "Rev 3.0 N.7; S1 \u00a77.2 I-3",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Required input {definition} at {element_path} is UNKNOWN"
     },
     {
       "code": "PATH_NOT_FOUND",
@@ -313,7 +435,10 @@
       "meaning": "Path does not resolve in the revision",
       "owner": "WP4A",
       "source": "S1 \u00a77.2 I-2",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{element_path} does not exist in revision {revision}"
     },
     {
       "code": "PATH_SYNTAX",
@@ -322,7 +447,10 @@
       "meaning": "Path does not parse (AIB \u00a75.3)",
       "owner": "WP4A",
       "source": "S1 \u00a77.2 I-2",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{text} is not a valid element path"
     },
     {
       "code": "PORT_TYPE_INCOMPATIBLE",
@@ -331,7 +459,10 @@
       "meaning": "Port types not compatible (CV-07)",
       "owner": "WP4A",
       "source": "S1 \u00a74.4 (NEW name)",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Port types {type_a} and {type_b} cannot be bound"
     },
     {
       "code": "REQ_SCHEMA_INVALID",
@@ -340,7 +471,10 @@
       "meaning": "Payload fails schema",
       "owner": "all",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "The request does not match the contract: {details}"
     },
     {
       "code": "REVISION_CONFLICT",
@@ -349,7 +483,10 @@
       "meaning": "Stale token, or another DRAFT exists for the variant",
       "owner": "WP2",
       "source": "Rev 3.0 N.7; S1 \u00a77.2 I-1",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "The revision changed since you loaded it, or another draft exists; reload and retry"
     },
     {
       "code": "REVISION_FROZEN",
@@ -358,7 +495,10 @@
       "meaning": "Lifecycle forbids write (frozen)",
       "owner": "WP2",
       "source": "Rev 3.0 N.7; S1 \u00a77.2",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Revision {revision} is frozen and cannot be changed"
     },
     {
       "code": "REVISION_NOT_EDITABLE",
@@ -367,7 +507,10 @@
       "meaning": "Lifecycle forbids write (not DRAFT)",
       "owner": "WP2",
       "source": "Rev 3.0 N.7; S1 \u00a77.2",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Revision {revision} is {state}; only a DRAFT can be changed"
     },
     {
       "code": "RUN_IMMUTABLE",
@@ -376,7 +519,10 @@
       "meaning": "Run records cannot be changed",
       "owner": "WP5",
       "source": "S1 \u00a77.2 I-9",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Run {run} is a record and cannot be changed"
     },
     {
       "code": "SELECTOR_INVALID",
@@ -385,7 +531,10 @@
       "meaning": "Legacy register selector fails the path parser",
       "owner": "WP3",
       "source": "S1 \u00a76.6",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Selector {selector} is not a valid path pattern"
     },
     {
       "code": "SOLVER_NOT_CONVERGED",
@@ -394,7 +543,10 @@
       "meaning": "Per-context run status, not a request error",
       "owner": "WP5",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "RESULT_STATUS",
+      "severity": "ERROR",
+      "user_message": "Solver group {group} did not converge in context {context_key}"
     },
     {
       "code": "STATUS_NOT_PERMITTED",
@@ -403,7 +555,10 @@
       "meaning": "Epistemic status or actor not permitted (incl. AI writes, N-01)",
       "owner": "WP3",
       "source": "S1 \u00a77.2 WP3",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Status {status} is not permitted here for {actor_kind}"
     },
     {
       "code": "STRUCTURE_HASH_MISMATCH",
@@ -412,16 +567,22 @@
       "meaning": "Recomputed structure hash differs; revision quarantined for replay",
       "owner": "WP2",
       "source": "S1 \u00a77.2 I-1",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "CRITICAL",
+      "user_message": "Structure hash of {stage_path} does not match its lockfile pin; revision quarantined"
     },
     {
       "code": "STRUCTURE_UNDETERMINED",
-      "http_status": 409,
+      "http_status": null,
       "retryable": "no",
-      "meaning": "Configuration leaves structure undetermined; persisted as a finding",
+      "meaning": "Configuration leaves structure undetermined; returned as an instantiation outcome and persisted as a finding, not raised (CL-07 r2, N-13)",
       "owner": "WP4A",
       "source": "S1 \u00a74.2, \u00a77.2",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "FINDING",
+      "severity": "ERROR",
+      "user_message": "Structure of {element_path} is undetermined: {missing} not configured"
     },
     {
       "code": "TERMINAL_NOT_FOUND",
@@ -430,7 +591,10 @@
       "meaning": "Terminal does not exist",
       "owner": "WP4A",
       "source": "S1 \u00a77.2 I-8",
-      "http_mapping": "NEW"
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Terminal {element_path} does not exist"
     },
     {
       "code": "TEST_READINESS_BLOCKED",
@@ -439,7 +603,10 @@
       "meaning": "Readiness gate not met",
       "owner": "MOD-13",
       "source": "Rev 3.0 N.7",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Test execution blocked; readiness gate not met: {conditions}"
     },
     {
       "code": "UNIT_DIMENSION_MISMATCH",
@@ -448,7 +615,24 @@
       "meaning": "Incompatible unit dimension; never auto-cast",
       "owner": "WP3",
       "source": "Rev 3.0 N.7; WP12 \u00a712.11",
-      "http_mapping": "SRC"
+      "http_mapping": "SRC",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Unit {unit} does not have the dimension {expected_dimension} required by {definition}"
     }
-  ]
+  ],
+  "surface_values": {
+    "REQUEST": "Raised as a port error / returned as an HTTP error; http_status required",
+    "RESULT_STATUS": "Status inside a successful evaluation or run result (e.g. a constraint result ERROR or UNKNOWN); no HTTP status of its own",
+    "JOB_STATUS": "Status of an asynchronous job (N.6); no HTTP status of its own",
+    "FINDING": "Persisted validation finding returned in a result; no HTTP status of its own",
+    "IN_PROCESS": "Only between in-process callers (cancellation); no HTTP status"
+  },
+  "severity_values": {
+    "CRITICAL": "Integrity or security event; operator alert",
+    "ERROR": "Request or result failed",
+    "WARNING": "Result incomplete (UNKNOWN), not failed",
+    "INFO": "Informational"
+  },
+  "template_rule": "user_message placeholders {name} are filled from the error's details, element_path, or correlation_id; missing placeholders render as '?'"
 }

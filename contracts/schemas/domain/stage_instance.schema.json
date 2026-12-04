@@ -2,13 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/contracts/schemas/domain/stage_instance.schema.json",
   "title": "Stage instance summary returned by I-8 instantiate (DRAFT 0.1.0)",
-  "description": "S1 §7.2 instantiate → StageInstance. Counts let tests compare against the structure oracle (S1 §4.3). Field set NEW (RESULT N-09).",
+  "description": "S1 §7.2 instantiate → StageInstance. Counts let tests compare against the structure oracle (S1 §4.3). Field set NEW (RESULT N-09). outcome UNDETERMINED: no structural rows written, findings persisted, counts zero, no instantiated hash (CX-CL-07-D-004, N-13).",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "revision",
     "stage_path",
     "topology_revision",
+    "outcome",
     "structure_hash",
     "instantiated_structure_hash",
     "counts",
@@ -29,7 +30,14 @@
       "$ref": "../common/ids.schema.json#/$defs/sha256"
     },
     "instantiated_structure_hash": {
-      "$ref": "../common/ids.schema.json#/$defs/sha256"
+      "oneOf": [
+        {
+          "$ref": "../common/ids.schema.json#/$defs/sha256"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "counts": {
       "type": "object",
@@ -130,6 +138,101 @@
           }
         }
       }
+    },
+    "outcome": {
+      "enum": [
+        "INSTANTIATED",
+        "UNDETERMINED"
+      ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "UNDETERMINED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "instantiated_structure_hash": {
+            "type": "null"
+          },
+          "counts": {
+            "properties": {
+              "design_objects": {
+                "const": 0
+              },
+              "virtual_terminals": {
+                "const": 0
+              },
+              "power_nets": {
+                "const": 0
+              },
+              "gate_nets": {
+                "const": 0
+              },
+              "net_memberships": {
+                "const": 0
+              },
+              "terminals_in_no_net": {
+                "const": 0
+              },
+              "ports": {
+                "const": 0
+              }
+            }
+          },
+          "ports": {
+            "maxItems": 0
+          },
+          "findings": {
+            "minItems": 1,
+            "contains": {
+              "properties": {
+                "code": {
+                  "const": "STRUCTURE_UNDETERMINED"
+                }
+              },
+              "required": [
+                "code"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "INSTANTIATED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "instantiated_structure_hash": {
+            "$ref": "../common/ids.schema.json#/$defs/sha256"
+          },
+          "findings": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "code": {
+                    "const": "STRUCTURE_UNDETERMINED"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

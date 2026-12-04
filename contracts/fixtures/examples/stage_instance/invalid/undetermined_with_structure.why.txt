@@ -1,0 +1,1 @@
+UNDETERMINED writes no structure, so all counts are zero (CX-CL-07-D-004)

@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Protocol
 
+from peep.shared.context import CallContext
+
 
 class Truth(str, Enum):
     T = "T"
@@ -36,13 +38,20 @@ class Evaluation:
 
 
 class Evaluator(Protocol):
-    def typecheck(self, ast: dict[str, Any], signature: Mapping[str, str]) -> TypedAst:
-        """Errors: EXPR_TYPE_ERROR, EXPR_DIMENSION_ERROR, EXPR_UNKNOWN_FUNCTION"""
+    def typecheck(self, ctx: CallContext, ast: dict[str, Any], signature: Mapping[str, str]) -> TypedAst:
+        """Timeout: 1 s.
+        Errors: EXPR_TYPE_ERROR, EXPR_DIMENSION_ERROR, EXPR_UNKNOWN_FUNCTION, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
         ...
 
-    def evaluate(self, ast: TypedAst, bindings: Mapping[str, Any], context_key: str) -> Evaluation:
+    def evaluate(self, ctx: CallContext, ast: TypedAst, bindings: Mapping[str, Any], context_key: str) -> Evaluation:
         """Deterministic and sandboxed; K3 + ERROR semantics (S1 §4.8).
 
-        Errors: EXPR_RESOURCE_LIMIT
+        Resource limits are part of the result, not the call: an expression over its CPU or
+        memory limit returns truth E with error_code EXPR_RESOURCE_LIMIT (CP OD01-N3). The call
+        context deadline and cancellation apply to the call as a whole.
+
+        Timeout: 1 s per expression (CPU limit inside the sandbox).
+        Errors: DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...

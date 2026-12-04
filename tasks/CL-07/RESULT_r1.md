@@ -8,7 +8,7 @@
 ## Delivered
 
 See `tasks/CL-07/TASK_PACKET.md` and `contracts/README.md`.
-- 10 new schemas: 4 common, 5 domain, 4 event files counted as 1 envelope plus 3 events.
+- 13 new schema files: 4 common, 5 domain, and 4 event files (1 envelope plus 3 events). *(Count corrected in r2, CX-CL-07-D-006; r1 said 10.)*
 - An error catalogue of 49 codes.
 - 2 golden fixtures and 60 examples.
 - 4 port modules and 5 shared modules.
