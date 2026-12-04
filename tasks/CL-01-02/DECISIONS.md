@@ -1,18 +1,37 @@
 # Owner decisions — CL-01 and CL-02
 
-Only the owner edits the decision and date columns. A decision is not in force until it is recorded here and in `docs/architecture/registers/register_data.py`.
+Only the owner edits the decision and date columns. The author may transcribe a decision the owner gave in chat, citing the date and channel. A decision is not in force until it is recorded here (and, for architecture decisions, in `docs/architecture/registers/register_data.py`).
 
-## Before authoring (packet §6)
+## Before authoring
 
-| ID | Decision | Recommendation | Owner decision | Date | Notes |
+| ID | Decision | Recommendation | Owner decision | Date | Channel / notes |
 |---|---|---|---|---|---|
-| OD-A | Architect the reuse library now? | Yes: block contract in S0, prototype in S2–S3 | | | |
-| OD-B | Tenancy model | Single tenant now, with tenant-ready keys and RLS | | | |
-| OD-C | Library scopes | Personal and organisation now; public designed, not built | | | |
-| OD-E | Windows-local deployment | Containerised stack on a Windows container runtime, prototyped in S0 | | | |
-| PROC-1 | Use the EWO-lite trial (tasks/README.md) for CL-01 and CL-02 | Yes, trial only | | | |
-| PKT-1 | Approve task packet rev … | After packet review | | | |
+| OD-A | Architect the reuse library now? | Yes: block contract in S0, prototype in S2–S3 | Accepted recommendation | 2026-12-05 | Claude chat ("Accept all recommendations"); transcribed by Claude |
+| OD-B | Tenancy model | Single tenant now, with tenant-ready keys and RLS | Accepted recommendation | 2026-12-05 | as above |
+| OD-C | Library scopes | Personal and organisation now; public designed, not built | Accepted recommendation | 2026-12-05 | as above |
+| OD-E | Windows-local deployment | Containerised stack on a Windows container runtime, prototyped before commitment; feasibility unverified | Accepted recommendation | 2026-12-05 | as above |
+| PROC-1 | Bounded GitHub handoff trial (OD-EWO-LITE-01, text below) | Yes | Accepted recommendation | 2026-12-05 | as above |
+| OD-RES-1 | Data residency | Option 1 | | | Open |
+| PKT-1 | Approve task packet rev 0.2 | Approve | | | Open |
+
+## OD-EWO-LITE-01 (wording proposed by Codex, 2026-12-05)
+
+- **Title:** Bounded GitHub handoff trial for PEEP tasks CL-01 and CL-02.
+- **Scope:** Use the `task/CL-01-02` branch and the task-packet, author-report, review and response records for CL-01 and CL-02 only. Claude authors; Codex reviews; the owner approves decisions and alone merges. All deliverables stay proposed until the owner records approval.
+- **Duration:** From owner approval of the CL-01/CL-02 packet through the owner's merge or closure decision for that branch, with no more than three deliverable-review rounds. Not authorised for later tasks.
+- **Exit criteria:** The owner decides to merge or close after CI is green on the final branch head, the result report cites the exact revision and verification evidence, each review finding has a recorded disposition, and the required owner decisions are recorded. Extension to more tasks needs a separate owner decision.
+- **Does not change:** the EWO design, runtime, owner-decision register, authorisations, or any EWO phase or gate status. It claims or grants no EWO gate (P1/G1, G0b or other), authorises no real-agent execution beyond the CL-01/CL-02 task instructions, and merges nothing without the owner's approval.
+
+## OD-RES-1 Data residency (from CX-CL0102-P-006)
+
+| Option | Meaning | Implications |
+|---|---|---|
+| 1 | **No residency requirement now; location configurable.** Architecture makes data location a per-deployment and per-tenant setting; no region is assumed. Revisit before the first cloud deployment or first external customer. | Cheapest; nothing hard-coded; a later requirement is a configuration and hosting choice, not a redesign. |
+| 2 | **India-only residency** for all cloud data from the start. | Constrains cloud provider and region choice and backups now; may limit some managed services. |
+| 3 | **Per-tenant region selection** designed now. | Highest design and operating cost; justified only with known multi-region customers. |
+
+Recommendation: **option 1** (PROPOSED). Local single-user use (the first deployment) is unaffected by any option.
 
 ## After review
 
-(To be filled from the result report.)
+(Filled from the result report.)

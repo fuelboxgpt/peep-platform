@@ -24,12 +24,15 @@ Fields follow the EWO author-report contract (EWO design §8.2).
 
 ## finding_responses
 
-| Finding ID | Disposition | Justification / change made |
+| Finding ID | Response (ACCEPTED / REJECTED / DEFERRED) | Justification | Action / commit |
 |---|---|---|
 
 ## verification_performed
 
-What was actually executed, with output references. Nothing else is claimed.
+| Kind (NONE / STATIC_REVIEW / UNIT_TEST_RUN / CALCULATION / BUILD) | What | Evidence reference |
+|---|---|---|
+
+Only what was actually executed is listed.
 
 ## assumptions
 
@@ -37,5 +40,5 @@ What was actually executed, with output references. Nothing else is claimed.
 
 ## human_decisions_required
 
-| ID | Decision | Options | Recommendation | Blocking for |
+| ID | Decision (created or directly required by this task only) | Options | Recommendation | Blocking for |
 |---|---|---|---|---|

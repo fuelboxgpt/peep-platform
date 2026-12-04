@@ -16,6 +16,7 @@
 |---|---|---|---|
 | 1 | Author | Drafts the task packet on branch `task/<ID>` | `tasks/<ID>/TASK_PACKET.md` |
 | 2 | Reviewer | Reviews the packet (scope, inputs, acceptance criteria) | `tasks/<ID>/REVIEW_PACKET_<reviewer>_r<n>.md` |
+| 2a | Author | Answers each packet finding | `tasks/<ID>/RESPONSE_PACKET_r<n>.md` |
 | 3 | Author | Revises the packet if needed | Packet revision history |
 | 4 | Owner | Approves the packet (`Packet status: APPROVED`, name, date) | Packet header |
 | 5 | Author | Produces the deliverables on the same branch; runs `pytest -q` | Commits on `task/<ID>` |
@@ -30,7 +31,8 @@
 
 - Nothing reaches `main` without the owner's merge.
 - Status words: PROPOSED until the owner records APPROVED. An AI review never approves.
-- Every review finding gets an ID (`CX-<task>-<nnn>` for Codex, `CL-<task>-<nnn>` for Claude self-findings) and a disposition: ACCEPTED, REJECTED (with justification) or DEFERRED (with owner and gate).
+- Review contract: outcomes, severities, coverage statuses and closure values follow the EWO design §8.3 (see the task packet §0). Finding IDs: `CX-<task>-P-<nnn>` (packet review), `CX-<task>-D-<nnn>` (deliverable review), `CL-<task>-<nnn>` (author self-findings). Every finding gets a response: ACCEPTED, REJECTED (with justification) or DEFERRED (with owner and gate).
+- The reviewer writes only `REVIEW_*` files; the author never edits them.
 - CI must be green on the branch before the result report is written.
 - Reports are claims. Evidence (files, test output, commit hashes) must be referenced.
 - No credentials, tokens or raw agent logs in the repository.
