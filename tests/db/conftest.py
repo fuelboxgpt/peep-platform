@@ -89,8 +89,9 @@ def as_role(conn, role, tenant):
 class World:
     """Two tenants, each with organisation → project → product → variant and a DRAFT revision."""
 
-    def __init__(self, sql):
+    def __init__(self, sql, conn):
         self.sql = sql
+        self.conn = conn
         self.user = uuid.uuid4()
         self.t = {}
         for label in ("T1", "T2"):
@@ -124,16 +125,44 @@ class World:
                  "INSERT INTO wp2.lockfile (tenant_id, design_revision_id, generator_version, lockfile_hash) "
                  "VALUES (%s,%s,'test',%s)", (t["tenant"], rev, lockfile_hash))
 
+    def store_evaluation(self, label, rev, freeze_class="WORKING", failed=(), omit=(), extra=(), passed=None,
+                         flags=None):
+        """Store a freeze evaluation with its check rows in one WP2 transaction (S1 §4.9; CX-CL-11a-D-002).
+
+        Defaults give a complete, passing evaluation for the class. ``failed``/``omit``/``extra``/``flags``
+        build incomplete or inconsistent ones for negative tests.
+        """
+        t = self.t[label]
+        n = 6 if freeze_class == "WORKING" else 9
+        expected = {f"P{i}": not (freeze_class == "WORKING" and i == 6) for i in range(1, n + 1)}
+        rows = {p: b for p, b in expected.items() if p not in omit}
+        rows.update({p: True for p in extra})
+        rows.update(flags or {})
+        if passed is None:
+            passed = all(p not in failed for p, blocking in rows.items() if blocking)
+        fid = uuid.uuid4()
+        with unit_of_work(self.conn, "peep_wp2", t["tenant"]) as c:
+            c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
+                      "design_revision_id) VALUES (%s,%s,'FREEZE_EVALUATION',true,'RECORD',%s)", (t["tenant"], fid, rev))
+            c.execute("INSERT INTO wp2.freeze_evaluation (tenant_id, id, design_revision_id, freeze_class, passed, "
+                      "actor_id) VALUES (%s,%s,%s,%s,%s,%s)", (t["tenant"], fid, rev, freeze_class, passed, self.user))
+            for p, blocking in rows.items():
+                c.execute("INSERT INTO wp2.freeze_check (tenant_id, design_revision_id, freeze_evaluation_id, "
+                          "precondition, passed, blocking) VALUES (%s,%s,%s,%s,%s,%s)",
+                          (t["tenant"], rev, fid, p, p not in failed, blocking))
+        return fid
+
     def freeze(self, label, rev):
         self.write_lockfile(label, rev)
         self.move(label, rev, "IN_REVIEW")
+        self.store_evaluation(label, rev)
         self.move(label, rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z",
                   lockfile_hash="a" * 64, content_hash="b" * 64)
 
 
 @pytest.fixture
-def world(sql):
-    return World(sql)
+def world(sql, conn):
+    return World(sql, conn)
 
 
 def assert_code(excinfo, code):

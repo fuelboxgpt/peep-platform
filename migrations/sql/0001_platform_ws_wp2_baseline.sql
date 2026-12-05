@@ -74,7 +74,9 @@ CREATE TABLE platform.user_account (                           -- global identit
   auth_mode    text NOT NULL CHECK (auth_mode IN ('LOCAL_SINGLE_USER','OIDC')),
   oidc_issuer  text,
   oidc_subject text,
-  CHECK ((auth_mode = 'OIDC') = (oidc_issuer IS NOT NULL AND oidc_subject IS NOT NULL)),
+  -- each column on its own: a conjunction would let one of the pair through (CX-CL-11a-D-001 sweep)
+  CHECK ((auth_mode = 'OIDC') = (oidc_issuer IS NOT NULL)),
+  CHECK ((auth_mode = 'OIDC') = (oidc_subject IS NOT NULL)),
   UNIQUE (oidc_issuer, oidc_subject)
 );
 
@@ -174,7 +176,8 @@ CREATE TABLE wp2.design_revision (
   -- R-13 (S1 §6.4, with the CP §3.7 relaxation)
   CHECK ((state IN ('FROZEN','SUPERSEDED')) = (frozen_at IS NOT NULL)),
   CHECK ((freeze_class IS NOT NULL) = (state IN ('FROZEN','SUPERSEDED'))),
-  CHECK ((state IN ('FROZEN','SUPERSEDED')) = (lockfile_hash IS NOT NULL AND content_hash IS NOT NULL)),
+  CHECK ((state IN ('FROZEN','SUPERSEDED')) = (lockfile_hash IS NOT NULL)),   -- one CHECK per column (CX-CL-11a-D-001)
+  CHECK ((state IN ('FROZEN','SUPERSEDED')) = (content_hash IS NOT NULL)),
   CHECK ((state = 'SUPERSEDED') = (superseded_by IS NOT NULL)),
   CHECK ((state = 'REJECTED') = (rejected_at IS NOT NULL))
 );
@@ -461,12 +464,57 @@ BEGIN
   IF NEW.state = OLD.state AND OLD.state = 'REJECTED' AND NEW IS DISTINCT FROM OLD THEN
     PERFORM platform.raise_code('REVISION_NOT_EDITABLE', 'a REJECTED revision cannot change');
   END IF;
+  -- "A freeze stores a freeze evaluation" (S1 §4.9): freezing needs a passing evaluation of the same class
+  -- for this revision (CX-CL-11a-D-002 sweep, N-29).
+  IF NEW.state = 'FROZEN' AND OLD.state = 'IN_REVIEW' AND NEW.freeze_class IS NOT NULL AND NOT EXISTS (
+       SELECT 1 FROM wp2.freeze_evaluation f
+        WHERE f.design_revision_id = NEW.id AND f.freeze_class = NEW.freeze_class AND f.passed) THEN
+    PERFORM platform.raise_code('FREEZE_POLICY_UNMET', format('no passing %s freeze evaluation stored', NEW.freeze_class));
+  END IF;
   -- The stored lockfile header is authoritative; the hash written at freeze must equal it (PR-CL-11a-016, N-23).
   IF NEW.state = 'FROZEN' AND OLD.state = 'IN_REVIEW' AND NEW.lockfile_hash IS NOT NULL AND NOT EXISTS (
        SELECT 1 FROM wp2.lockfile l WHERE l.design_revision_id = NEW.id AND l.lockfile_hash = NEW.lockfile_hash) THEN
     PERFORM platform.raise_code('FREEZE_POLICY_UNMET', 'P1: lockfile header missing or its hash differs from lockfile_hash');
   END IF;
   RETURN NEW;
+END $$;
+
+-- ======================================================================= freeze evaluation completeness (R-17, CX-CL-11a-D-002)
+-- Expected rows per class (S1 §4.9 table; S1 I-1 "P1…P5 (WORKING) or P1…P9"; GC-08 analogy):
+--   WORKING: P1–P5 blocking, P6 reported non-blocking.  RELEASE: P1–P9, all blocking (NEW, N-29).
+-- At commit, an evaluation must have exactly that set, the blocking flags must match, and `passed` must equal
+-- "every blocking check passed".
+CREATE FUNCTION wp2.expected_preconditions(p_class text) RETURNS TABLE (precondition text, blocking boolean)
+  LANGUAGE sql IMMUTABLE AS $$
+  SELECT 'P' || g, NOT (p_class = 'WORKING' AND g = 6)
+    FROM generate_series(1, CASE WHEN p_class = 'WORKING' THEN 6 ELSE 9 END) AS g $$;
+
+CREATE FUNCTION wp2.tr_freeze_evaluation_complete() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+DECLARE missing text; extra text; wrong_flag text; all_blocking_passed boolean;
+BEGIN
+  SELECT string_agg(e.precondition, ',' ORDER BY e.precondition) INTO missing
+    FROM wp2.expected_preconditions(NEW.freeze_class) e
+   WHERE NOT EXISTS (SELECT 1 FROM wp2.freeze_check c WHERE c.freeze_evaluation_id = NEW.id
+                        AND c.precondition = e.precondition);
+  SELECT string_agg(c.precondition, ',' ORDER BY c.precondition) INTO extra
+    FROM wp2.freeze_check c WHERE c.freeze_evaluation_id = NEW.id
+     AND c.precondition NOT IN (SELECT precondition FROM wp2.expected_preconditions(NEW.freeze_class));
+  SELECT string_agg(c.precondition, ',' ORDER BY c.precondition) INTO wrong_flag
+    FROM wp2.freeze_check c JOIN wp2.expected_preconditions(NEW.freeze_class) e USING (precondition)
+   WHERE c.freeze_evaluation_id = NEW.id AND c.blocking IS DISTINCT FROM e.blocking;
+  IF missing IS NOT NULL OR extra IS NOT NULL OR wrong_flag IS NOT NULL THEN
+    PERFORM platform.raise_code('FREEZE_EVALUATION_INCOMPLETE',
+      format('%s evaluation %s: missing [%s], unexpected [%s], wrong blocking flag [%s]',
+             NEW.freeze_class, NEW.id, coalesce(missing,''), coalesce(extra,''), coalesce(wrong_flag,'')));
+  END IF;
+  SELECT coalesce(bool_and(c.passed), true) INTO all_blocking_passed
+    FROM wp2.freeze_check c WHERE c.freeze_evaluation_id = NEW.id AND c.blocking;
+  IF NEW.passed IS DISTINCT FROM all_blocking_passed THEN
+    PERFORM platform.raise_code('FREEZE_EVALUATION_INCOMPLETE',
+      format('evaluation %s: passed=%s but blocking checks give %s', NEW.id, NEW.passed, all_blocking_passed));
+  END IF;
+  RETURN NULL;
 END $$;
 
 -- ======================================================================= package immutability (R-15)
@@ -491,6 +539,7 @@ CREATE FUNCTION platform.tr_audit_chain() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform AS $$
 DECLARE h platform.audit_chain_head;
 BEGIN
+  NEW.id := nextval('platform.audit_event_id_seq');             -- even OVERRIDING SYSTEM VALUE cannot choose it (CX-CL-11a-D-004)
   NEW.occurred_at := clock_timestamp();                          -- writers cannot backdate events
   INSERT INTO platform.audit_chain_head (tenant_id, last_seq, last_hash)
     VALUES (NEW.tenant_id, 0, repeat('0', 64)) ON CONFLICT (tenant_id) DO NOTHING;
@@ -528,8 +577,12 @@ BEGIN
     prev := e.row_hash;
   END LOOP;
   SELECT last_seq, last_hash INTO head_seq, head_hash FROM platform.verify_audit_head(p_tenant);
-  IF n > 0 AND (head_seq IS DISTINCT FROM n OR head_hash IS DISTINCT FROM prev) THEN
-    verified_rows := n; first_broken_seq := n + 1; RETURN NEXT; RETURN;   -- rows deleted from the end
+  -- The head must agree with the scanned chain whatever its length (CX-CL-11a-D-003): rows deleted from the end,
+  -- all rows deleted while the head remains, or the head deleted while rows remain are all breaks.
+  -- Only a tenant with neither rows nor head has a genuinely empty chain.
+  IF (head_seq IS NULL AND n > 0)
+     OR (head_seq IS NOT NULL AND (head_seq <> n OR (n > 0 AND head_hash IS DISTINCT FROM prev))) THEN
+    verified_rows := n; first_broken_seq := n + 1; RETURN NEXT; RETURN;
   END IF;
   verified_rows := n; first_broken_seq := NULL; RETURN NEXT;
 END $$;
@@ -565,6 +618,8 @@ CREATE TRIGGER tr3_mutability BEFORE INSERT OR UPDATE OR DELETE ON wp2.freeze_ev
   FOR EACH ROW EXECUTE FUNCTION platform.tr3_mutability('RECORD');
 CREATE TRIGGER tr06_tenant BEFORE INSERT OR UPDATE ON wp2.freeze_evaluation
   FOR EACH ROW EXECUTE FUNCTION platform.tr6_tenant_consistency();
+CREATE CONSTRAINT TRIGGER tr_complete AFTER INSERT ON wp2.freeze_evaluation
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wp2.tr_freeze_evaluation_complete();
 CREATE CONSTRAINT TRIGGER tr2 AFTER DELETE ON wp2.freeze_evaluation
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION platform.tr2_delete_registry_row();
 CREATE TRIGGER tr3_mutability BEFORE INSERT OR UPDATE OR DELETE ON wp2.freeze_check
@@ -698,8 +753,11 @@ ALTER FUNCTION wp2.tr_dependency_tenant() OWNER TO peep_integrity;
 ALTER FUNCTION wp2.tr4_lifecycle() OWNER TO peep_integrity;
 ALTER FUNCTION platform.tr_audit_chain() OWNER TO peep_integrity;
 ALTER FUNCTION platform.verify_audit_head(uuid) OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr_freeze_evaluation_complete() OWNER TO peep_integrity;
 REVOKE CREATE ON SCHEMA platform, wp2 FROM peep_integrity;
 -- subtype tables of future kinds must GRANT SELECT to peep_integrity (TR-1 reads them); done per migration
-GRANT SELECT ON wp2.freeze_evaluation TO peep_integrity;
+GRANT SELECT ON wp2.freeze_evaluation, wp2.freeze_check TO peep_integrity;
+GRANT USAGE ON SEQUENCE platform.audit_event_id_seq TO peep_integrity;   -- id assigned in tr_audit_chain
+GRANT EXECUTE ON FUNCTION wp2.expected_preconditions(text) TO peep_integrity, peep_wp2;
 
 RESET ROLE;

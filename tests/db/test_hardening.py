@@ -316,6 +316,7 @@ def test_013_existing_content_cannot_be_updated_or_deleted(sql, world, state, co
     if state == "SUPERSEDED":
         world.write_lockfile(label, rev)
         world.move(label, rev, "IN_REVIEW")
+        world.store_evaluation(label, rev)
         world.move(label, rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z",
                    lockfile_hash="a" * 64, content_hash="b" * 64)
         nxt = world.new_revision(label, parent=rev)
@@ -353,6 +354,7 @@ def test_013_frozen_requires_content_hash(world):
     rev = world.t["T1"]["rev"]
     world.write_lockfile("T1", rev)
     world.move("T1", rev, "IN_REVIEW")
+    world.store_evaluation("T1", rev)
     with pytest.raises(psycopg.errors.CheckViolation):
         world.move("T1", rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z", lockfile_hash="a" * 64)
 
@@ -373,6 +375,7 @@ def test_016_freeze_requires_matching_lockfile_header(world, header):
     if header:
         world.write_lockfile("T1", rev, header)
     world.move("T1", rev, "IN_REVIEW")
+    world.store_evaluation("T1", rev)
     with pytest.raises(PortError) as exc:
         world.move("T1", rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z",
                    lockfile_hash="a" * 64, content_hash="b" * 64)
@@ -408,3 +411,60 @@ def test_019_migration_refuses_unsafe_existing_roles(database):
 
 def test_unused_imports_guard():
     assert insert_freeze_evaluation and revision_in and content_kind
+
+
+# ------------------------------------------------------------------ Codex r1 findings (CX-CL-11a-D-001…004)
+@pytest.mark.parametrize("state", ["DRAFT", "IN_REVIEW"])
+@pytest.mark.parametrize("column", ["lockfile_hash", "content_hash"])
+def test_cx001_a_single_freeze_hash_cannot_be_set_before_freeze(world, state, column):
+    rev = revision_in(world, "T1", state)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        world.sql("peep_wp2", world.t["T1"]["tenant"], f"UPDATE wp2.design_revision SET {column}=%s WHERE id=%s",
+                  ("a" * 64, rev))
+
+
+@pytest.mark.parametrize("cols", [("oidc_issuer",), ("oidc_subject",)])
+def test_cx001_sweep_local_user_cannot_carry_half_an_oidc_identity(sql, world, cols):
+    values = {"oidc_issuer": "https://idp.example", "oidc_subject": "abc"}
+    col = cols[0]
+    with pytest.raises(psycopg.errors.CheckViolation):
+        sql("peep_identity", world.t["T1"]["tenant"],
+            f"INSERT INTO platform.user_account (user_id, display_name, auth_mode, {col}) "
+            "VALUES (%s, 'u', 'LOCAL_SINGLE_USER', %s)", (uuid.uuid4(), values[col]))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        sql("peep_identity", world.t["T1"]["tenant"],
+            f"INSERT INTO platform.user_account (user_id, display_name, auth_mode, {col}) VALUES (%s, 'u', 'OIDC', %s)",
+            (uuid.uuid4(), values[col]))
+
+
+def test_cx003_all_rows_deleted_while_head_remains_is_a_break(sql, world, database):
+    t = world.t["T1"]["tenant"]
+    for a in ("Y1", "Y2"):
+        sql("peep_wp2", t, INSERT_AUDIT, (t, a))
+    with psycopg.connect(database, autocommit=True) as su:
+        su.execute("ALTER TABLE platform.audit_event DISABLE TRIGGER tr_append_only")
+        su.execute("DELETE FROM platform.audit_event WHERE tenant_id=%s", (t,))
+        su.execute("ALTER TABLE platform.audit_event ENABLE TRIGGER tr_append_only")
+    assert sql("peep_wp2", t, "SELECT * FROM platform.verify_audit_chain(%s)", (t,), fetch=True) == [(0, 1)]
+
+
+def test_cx003_head_deleted_while_rows_remain_is_a_break(sql, world, database):
+    t = world.t["T1"]["tenant"]
+    sql("peep_wp2", t, INSERT_AUDIT, (t, "Z1"))
+    with psycopg.connect(database, autocommit=True) as su:
+        su.execute("DELETE FROM platform.audit_chain_head WHERE tenant_id=%s", (t,))
+    assert sql("peep_wp2", t, "SELECT * FROM platform.verify_audit_chain(%s)", (t,), fetch=True) == [(1, 2)]
+
+
+def test_cx003_empty_chain_is_intact(sql, world):
+    t = world.t["T2"]["tenant"]
+    assert sql("peep_wp2", t, "SELECT * FROM platform.verify_audit_chain(%s)", (t,), fetch=True) == [(0, None)]
+
+
+def test_cx004_overriding_system_value_cannot_choose_the_audit_id(sql, world):
+    t = world.t["T1"]["tenant"]
+    sql("peep_wp2", t, "INSERT INTO platform.audit_event (id, tenant_id, actor_id, actor_kind, action, object_kind, "
+        "object_id, correlation_id, chain_seq, row_hash) OVERRIDING SYSTEM VALUE VALUES (-1, %s, gen_random_uuid(), "
+        "'USER', 'X', 'X', gen_random_uuid(), gen_random_uuid(), 0, '')", (t,))
+    (rid,), = sql("peep_wp2", t, "SELECT id FROM platform.audit_event", fetch=True)
+    assert rid > 0

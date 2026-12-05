@@ -19,15 +19,8 @@ H = "c" * 64
 
 
 def insert_freeze_evaluation(conn, world, label, rev=None):
-    t = world.t[label]
-    rev = rev or t["rev"]
-    fid = uuid.uuid4()
-    with unit_of_work(conn, "peep_wp2", t["tenant"]) as c:
-        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
-                  "design_revision_id) VALUES (%s,%s,'FREEZE_EVALUATION',true,'RECORD',%s)", (t["tenant"], fid, rev))
-        c.execute("INSERT INTO wp2.freeze_evaluation (tenant_id, id, design_revision_id, freeze_class, passed, "
-                  "actor_id) VALUES (%s,%s,%s,'WORKING',false,%s)", (t["tenant"], fid, rev, world.user))
-    return fid
+    """A complete, passing WORKING evaluation (registry row, subtype row and P1–P6 checks)."""
+    return world.store_evaluation(label, rev or world.t[label]["rev"])
 
 
 def publish(sql, world, label, package_id="params.core", version="1.0.0", ptype="PARAMETER"):
@@ -367,6 +360,10 @@ def _drive_to(world, label, rev, state):
         if s == "FROZEN":
             world.move(label, rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z",
                        lockfile_hash="a" * 64, content_hash="b" * 64)
+        elif s == "IN_REVIEW" and "FROZEN" in path:
+            world.move(label, rev, s)
+            world.store_evaluation(label, rev)
+            continue
         elif s == "SUPERSEDED":
             other = world.t[label]["rev"]
             world.move(label, rev, "SUPERSEDED", superseded_by=other)
@@ -468,6 +465,7 @@ def test_r13_frozen_requires_all_freeze_fields(world, extra):
     rev = world.t["T1"]["rev"]
     world.write_lockfile("T1", rev)
     world.move("T1", rev, "IN_REVIEW")
+    world.store_evaluation("T1", rev)
     fields = {"freeze_class": "WORKING", "frozen_at": "2026-12-05T00:00:00Z", "lockfile_hash": "a" * 64,
               "content_hash": "b" * 64}
     fields.update(extra)
@@ -526,19 +524,53 @@ def test_r16_pin_must_reference_published_package(sql, world):
 
 
 # ------------------------------------------------------------------ R-17 freeze evaluation and checks
-def test_r17_freeze_checks_per_precondition(conn, world):
+def test_r17_complete_working_and_release_evaluations_commit(world):
+    world.store_evaluation("T1", world.t["T1"]["rev"], "WORKING")
+    world.store_evaluation("T1", world.t["T1"]["rev"], "RELEASE")
+
+
+@pytest.mark.parametrize("klass,kwargs", [
+    ("WORKING", {"omit": ["P3"]}), ("WORKING", {"omit": ["P6"]}), ("WORKING", {"extra": ["P7"]}),
+    ("RELEASE", {"omit": ["P7"]}), ("RELEASE", {"omit": ["P9"]}),
+    ("WORKING", {"flags": {"P6": True}}), ("WORKING", {"flags": {"P2": False}}), ("RELEASE", {"flags": {"P6": False}}),
+    ("WORKING", {"failed": ["P4"], "passed": True}), ("WORKING", {"passed": False}),
+    ("WORKING", {"omit": ["P1", "P2", "P3", "P4", "P5", "P6"]}),
+])
+def test_r17_incomplete_or_inconsistent_evaluation_rejected_at_commit(world, klass, kwargs):
+    with pytest.raises(PortError) as exc:
+        world.store_evaluation("T1", world.t["T1"]["rev"], klass, **kwargs)
+    assert_code(exc, "FREEZE_EVALUATION_INCOMPLETE")
+
+
+def test_r17_non_blocking_p6_failure_still_passes(world):
+    world.store_evaluation("T1", world.t["T1"]["rev"], "WORKING", failed=["P6"])   # P6 reported, not blocking
+
+
+def test_r17_check_names_and_duplicates(conn, world):
     t = world.t["T1"]
-    fid = insert_freeze_evaluation(conn, world, "T1")
-    with unit_of_work(conn, "peep_wp2", t["tenant"]) as c:
-        for p in ("P1", "P2", "P3", "P4", "P5", "P6"):
-            c.execute("INSERT INTO wp2.freeze_check (tenant_id, design_revision_id, freeze_evaluation_id, precondition, "
-                      "passed, blocking) VALUES (%s,%s,%s,%s,true,%s)", (t["tenant"], t["rev"], fid, p, p != "P6"))
+    fid = uuid.uuid4()
     with pytest.raises(psycopg.errors.CheckViolation), unit_of_work(conn, "peep_wp2", t["tenant"]) as c:
-        c.execute("INSERT INTO wp2.freeze_check (tenant_id, design_revision_id, freeze_evaluation_id, precondition, passed) "
-                  "VALUES (%s,%s,%s,'P10',true)", (t["tenant"], t["rev"], fid))
-    with pytest.raises(psycopg.errors.UniqueViolation), unit_of_work(conn, "peep_wp2", t["tenant"]) as c:
-        c.execute("INSERT INTO wp2.freeze_check (tenant_id, design_revision_id, freeze_evaluation_id, precondition, passed) "
-                  "VALUES (%s,%s,%s,'P1',false)", (t["tenant"], t["rev"], fid))
+        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
+                  "design_revision_id) VALUES (%s,%s,'FREEZE_EVALUATION',true,'RECORD',%s)", (t["tenant"], fid, t["rev"]))
+        c.execute("INSERT INTO wp2.freeze_evaluation (tenant_id, id, design_revision_id, freeze_class, passed, actor_id) "
+                  "VALUES (%s,%s,%s,'WORKING',true,%s)", (t["tenant"], fid, t["rev"], world.user))
+        c.execute("INSERT INTO wp2.freeze_check (tenant_id, design_revision_id, freeze_evaluation_id, precondition, "
+                  "passed) VALUES (%s,%s,%s,'P10',true)", (t["tenant"], t["rev"], fid))
+
+
+@pytest.mark.parametrize("setup", ["none", "failing", "other_class"])
+def test_r17_freeze_needs_a_passing_evaluation_of_its_class(world, setup):
+    rev = world.t["T1"]["rev"]
+    world.write_lockfile("T1", rev)
+    world.move("T1", rev, "IN_REVIEW")
+    if setup == "failing":
+        world.store_evaluation("T1", rev, "WORKING", failed=["P1"])
+    elif setup == "other_class":
+        world.store_evaluation("T1", rev, "RELEASE")
+    with pytest.raises(PortError) as exc:
+        world.move("T1", rev, "FROZEN", freeze_class="WORKING", frozen_at="2026-12-05T00:00:00Z",
+                   lockfile_hash="a" * 64, content_hash="b" * 64)
+    assert_code(exc, "FREEZE_POLICY_UNMET")
 
 
 # ------------------------------------------------------------------ R-18 audit

@@ -1,5 +1,5 @@
 {
-  "catalogue_version": "0.3.0-draft",
+  "catalogue_version": "0.3.1-draft",
   "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04).",
   "retryable_values": {
     "no": "never retried",
@@ -271,6 +271,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "You are not authorised to {operation}"
+    },
+    {
+      "code": "FREEZE_EVALUATION_INCOMPLETE",
+      "http_status": 500,
+      "retryable": "no",
+      "meaning": "A freeze evaluation lacks a precondition row for its class, has an unexpected one, a wrong blocking flag, or a passed flag inconsistent with its blocking checks",
+      "owner": "WP2",
+      "source": "S1 \u00a74.9; CL-11a r3 (CX-CL-11a-D-002)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "CRITICAL",
+      "user_message": "Integrity error: freeze evaluation {id} is incomplete; reference {correlation_id}"
     },
     {
       "code": "FREEZE_FIELD_IMMUTABLE",

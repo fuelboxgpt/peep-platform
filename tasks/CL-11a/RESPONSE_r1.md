@@ -1,0 +1,15 @@
+# CL-11a — Response to Codex review r1
+
+| Field | Value |
+|---|---|
+| Review answered | `REVIEW_codex_r1.md` (commit `0f2de1c`, reviewed `1ea4e52`, outcome REWORK_REQUIRED) |
+| Sweep | Searched for every instance of each defect class (listed per finding) |
+
+| Finding | Response | Fix | Sweep | Tests |
+|---|---|---|---|---|
+| CX-CL-11a-D-001 (MAJOR) | **Agreed.** `state ⇔ (A AND B)` lets a single hash through outside FROZEN, and TR-4 would then lock it as write-once | One CHECK per hash column: `(state IN (FROZEN, SUPERSEDED)) = (lockfile_hash IS NOT NULL)`, and the same for `content_hash` | The same pattern was in `platform.user_account` (`auth_mode = OIDC ⇔ issuer AND subject`): a LOCAL account could carry half an OIDC identity. Split the same way. No other CHECK has the pattern (the remaining `AND`s are policy predicates, where a conjunction is intended) | `test_cx001_a_single_freeze_hash_cannot_be_set_before_freeze` (2 columns × DRAFT and IN_REVIEW); `test_cx001_sweep_local_user_…` (2) |
+| CX-CL-11a-D-002 (MAJOR) | **Agreed.** Nothing required the precondition set to be complete | Deferred constraint trigger `tr_complete` on `freeze_evaluation`. At commit the evaluation must have exactly the expected set for its class: WORKING P1–P5 blocking plus P6 non-blocking, RELEASE P1–P9 all blocking. Blocking flags must match, and `passed` must equal "every blocking check passed". New code FREEZE_EVALUATION_INCOMPLETE | S1 §4.9 says "a freeze stores a freeze evaluation", but a revision could still be frozen without one. TR-4 now refuses IN_REVIEW → FROZEN unless a passing evaluation of the same class exists (FREEZE_POLICY_UNMET) | `test_r17_…` (15): complete WORKING and RELEASE; 11 incomplete or inconsistent variants; P6 failure does not block; check names; freeze with no, failing or other-class evaluation |
+| CX-CL-11a-D-003 (MAJOR) | **Agreed.** The head comparison was skipped when zero rows remained | The head must agree with the scanned chain at any length. A head without rows, rows without a head, or a mismatched count or hash is a break. Only "no rows and no head" counts as an empty chain | The deleted-head case (rows remain, head removed) had the same gap and is now covered | `test_cx003_all_rows_deleted_…`; `test_cx003_head_deleted_…`; `test_cx003_empty_chain_is_intact` |
+| CX-CL-11a-D-004 (MINOR) | **Agreed.** `OVERRIDING SYSTEM VALUE` bypasses GENERATED ALWAYS | `tr_audit_chain` assigns `NEW.id := nextval(…)` itself, so the claim "callers cannot choose ids" now holds as stated | Other caller-supplied audit fields (`occurred_at`, `chain_seq`, `prev_hash`, `row_hash`) were already overwritten (r2) | `test_cx004_overriding_system_value_…` |
+
+**Discrepancy recorded, not resolved silently (CLAUDE.md).** S1 I-1 says `request_freeze` evaluates "P1…P5 (WORKING)", while the S1 §4.9 table lists P6 as a WORKING row ("reported, not blocking"). I follow the table: P6 is stored, with `blocking = false`. RELEASE P6 is blocking, by analogy with GC-08 (unbound ports reported for WORKING, blocking for RELEASE). This is NEW item N-29, which needs owner confirmation.
