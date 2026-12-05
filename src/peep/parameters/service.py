@@ -1,0 +1,421 @@
+"""I-3 parameter service (WP3, S1 §7.2) — task CL-11d.
+
+Binds parameter values to bindables (design objects, ports, nets) under typed operating contexts with the five value
+attributes (behaviour, configurability, lock stage, epistemic status, provenance) and the rules of Rev 1.1 §8.3.
+The single-row rules are database CHECKs (migration 0004); the rules that need other tables are enforced here in the
+same transaction (S1 §6.4). Requirement IDs refer to tasks/CL-11d/TASK_PACKET.md.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID
+
+import psycopg
+
+from peep.db.session import unit_of_work
+from peep.design_model.ports import ParameterAttributes, ParameterValue
+from peep.parameters.units import same_dimension
+from peep.shared.actors import ActorKind
+from peep.shared.context import CallContext
+from peep.shared.errors import PortError
+from peep.shared.ids import BindableRef, ContextRef, DesignRevisionId, EntityKind, EntityRef
+from peep.shared.paths import ElementClass, PathSyntaxError
+from peep.shared.paths import parse as parse_path
+
+_NUMERIC = ("SCALAR", "INTERVAL")
+_KEY = re.compile(r"^[A-Z][A-Z0-9_-]*(/[A-Z][A-Z0-9_-]*)?$")
+
+
+@dataclass(frozen=True)
+class Definition:
+    id: UUID
+    key: str
+    package_version_id: UUID
+    bindable_kind: str
+    applies_to: list[str]
+    quantity_identity: str
+    unit: str
+    value_forms: list[str]
+    enum_values: list[str] | None
+    contexts: list[str]
+    behaviour: str
+    configurability: str
+
+
+@dataclass(frozen=True)
+class ParameterRecord:
+    """Read model. ``value`` is None when the status is UNKNOWN (never 0, S1 P-10)."""
+
+    ref: EntityRef
+    definition: str
+    context_key: str
+    attributes: ParameterAttributes
+    value: ParameterValue | None
+    override_reason: str | None
+    adopted_from: UUID | None
+
+
+class ParameterServiceImpl:
+    """Implements ``peep.design_model.ports.ParameterService`` for one session (connection and tenant)."""
+
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
+        self.conn = conn
+        self.tenant = tenant_id
+
+    def _uow(self):
+        return unit_of_work(self.conn, "peep_wp3", self.tenant)
+
+    # ------------------------------------------------------------------ helpers
+    def _register(self, c, kind: EntityKind, rid: UUID, revision: UUID) -> None:
+        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,%s,true,%s,%s)", (self.tenant, rid, kind.value,
+                                                   "RECORD" if kind == EntityKind.PARAMETER_PROPOSAL else "CONTENT", revision))
+
+    @staticmethod
+    def _editable(c, revision: UUID) -> None:
+        row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
+        if not row:
+            raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+        if row[0] in ("FROZEN", "SUPERSEDED"):
+            raise PortError("REVISION_FROZEN", f"revision {revision} is {row[0]}")
+        if row[0] != "DRAFT":
+            raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
+
+    @staticmethod
+    def _human(ctx: CallContext, what: str) -> None:
+        if ctx.actor.kind == ActorKind.AI:                     # N-01
+            raise PortError("STATUS_NOT_PERMITTED", f"an AI actor cannot {what}; it may only propose")
+
+    @staticmethod
+    def _definition(c, key: str) -> Definition:
+        k, _, ver = key.partition("@")
+        rows = c.execute(
+            "SELECT d.id, d.key, d.package_version_id, d.bindable_kind, d.applies_to, d.quantity_identity, d.unit, d.value_forms, "
+            "d.enum_values, d.contexts, d.behaviour, d.configurability, p.version, d.tenant_id IS NULL "
+            "FROM wp3.parameter_definition_version d JOIN wp2.package_version p ON p.id = d.package_version_id "
+            "WHERE d.key = %s AND (%s = '' OR p.version = %s)", (k, ver, ver)).fetchall()
+        if not rows:
+            raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {key} is not published or not visible")
+        # own tenant before SYSTEM (N-30), then the highest version
+        rows.sort(key=lambda r: (r[13], [-int(x) for x in r[12].split(".")]))
+        return Definition(*rows[0][:12])
+
+    @staticmethod
+    def _context(c, revision: UUID, context: ContextRef | str) -> tuple[UUID, str, str]:
+        if isinstance(context, EntityRef):
+            row = c.execute("SELECT id, context_type, key FROM wp3.operating_context WHERE id = %s AND design_revision_id = %s",
+                            (context.id, revision)).fetchone()
+        else:
+            row = c.execute("SELECT id, context_type, key FROM wp3.operating_context WHERE design_revision_id = %s AND key = %s",
+                            (revision, context)).fetchone()
+            if not row and c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = %s",
+                                     (revision, context)).fetchone():
+                raise PortError("LEGACY_KEY_NOT_IDENTITY", f"{context} is a legacy key; use the context key")
+        if not row:
+            raise PortError("CONTEXT_UNDEFINED", f"context {context} does not exist in this revision")
+        return row[0], row[1], row[2]
+
+    @staticmethod
+    def _bindable(c, revision: UUID, bindable: BindableRef | str) -> tuple[UUID, str, str]:
+        """(id, bindable kind, element kind key: object type key, port type key or net domain)."""
+        if isinstance(bindable, str):
+            try:
+                p = parse_path(bindable)
+            except PathSyntaxError as e:
+                raise PortError("PATH_SYNTAX", str(e)) from e
+            if p.element_class == ElementClass.TERMINAL:
+                raise PortError("BINDABLE_TYPE_MISMATCH", f"{bindable} is a terminal; terminals are not bindable")
+            table = {ElementClass.PORT: ("wp4a.port_instance", "path"), ElementClass.NET: ("wp4a.net_instance", "net_path")}.get(
+                p.element_class, ("wp4a.design_object", "path"))
+            row = c.execute(f"SELECT id FROM {table[0]} WHERE design_revision_id = %s AND {table[1]} = %s",
+                            (revision, bindable)).fetchone()
+            if not row and p.element_class == ElementClass.NET:
+                row = c.execute("SELECT net_instance_id FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s",
+                                (revision, bindable)).fetchone()
+            if not row:
+                raise PortError("PATH_NOT_FOUND", f"{bindable} not found")
+            bid = row[0]
+        else:
+            if bindable.kind.value not in ("DESIGN_OBJECT", "PORT_INSTANCE", "NET_INSTANCE"):
+                raise PortError("BINDABLE_TYPE_MISMATCH", f"a {bindable.kind.value} is not bindable")
+            bid = bindable.id
+        row = c.execute(
+            "SELECT 'DESIGN_OBJECT', t.key FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+            "WHERE o.id = %(i)s AND o.design_revision_id = %(r)s "
+            "UNION ALL SELECT 'PORT_INSTANCE', pt.key FROM wp4a.port_instance p JOIN wp4a.port_type pt ON pt.id = p.port_type_id "
+            "WHERE p.id = %(i)s AND p.design_revision_id = %(r)s "
+            "UNION ALL SELECT 'NET_INSTANCE', n.domain_kind FROM wp4a.net_instance n WHERE n.id = %(i)s AND n.design_revision_id = %(r)s",
+            {"i": bid, "r": revision}).fetchone()
+        if not row:
+            raise PortError("PATH_NOT_FOUND", f"bindable {bid} not found in this revision")
+        return bid, row[0], row[1]
+
+    @staticmethod
+    def _location(c, bid: UUID, kind: str) -> set[UUID]:
+        """Nets at a bindable's electrical location (S1 §4.5 'overlapping location')."""
+        if kind == "NET_INSTANCE":
+            return {bid}
+        if kind == "PORT_INSTANCE":
+            q = ("SELECT DISTINCT m.net_instance_id FROM wp4a.port_instance_terminal pt JOIN wp4a.net_membership m "
+                 "ON (m.design_object_id, m.terminal_def_id, m.terminal_index) = (pt.design_object_id, pt.terminal_def_id, "
+                 "pt.terminal_index) WHERE pt.port_instance_id = %s")
+        else:
+            q = "SELECT DISTINCT net_instance_id FROM wp4a.net_membership WHERE design_object_id = %s"
+        return {r[0] for r in c.execute(q, (bid,))}
+
+    @staticmethod
+    def _check_target(d: Definition, kind: str, element: str, context_type: str) -> None:
+        if kind != d.bindable_kind:
+            raise PortError("BINDABLE_TYPE_MISMATCH", f"{d.key} binds to a {d.bindable_kind}, not a {kind}")
+        if element not in d.applies_to:
+            raise PortError("BINDABLE_TYPE_MISMATCH", f"{d.key} applies to {d.applies_to}, not {element}")
+        if context_type not in d.contexts:
+            raise PortError("CONTEXT_TYPE_NOT_ALLOWED", f"{d.key} takes contexts {d.contexts}, not {context_type}")
+
+    @staticmethod
+    def _check_value(d: Definition, value: ParameterValue | None) -> None:
+        if value is None:
+            return
+        if value.value_form not in d.value_forms:
+            raise PortError("VALUE_FORM_MISMATCH", f"{d.key} takes {d.value_forms}, not {value.value_form}")
+        if value.value_form == "ENUM" and value.enum_val is not None and value.enum_val not in (d.enum_values or []):
+            raise PortError("VALUE_FORM_MISMATCH", f"{value.enum_val!r} is not one of {d.enum_values}")
+        has_number = any(v is not None for v in (value.num, value.lo, value.hi))
+        if value.value_form in _NUMERIC and has_number and not same_dimension(value.unit, d.unit):
+            raise PortError("UNIT_DIMENSION_MISMATCH",
+                            f"{d.key} is in {d.unit or 'dimensionless'}; {value.unit!r} has another dimension (never auto-cast)")
+
+    def _pin_definitions(self, c, revision: UUID, d: Definition) -> None:
+        """Lockfile section A pins the PARAMETER package a value depends on (S1 §4.6, T1-29: params.core in A)."""
+        from peep.revision.lockfile import pin_packages
+        c.execute('SET LOCAL ROLE "peep_wp2"')
+        pin_packages(c, self.tenant, revision, d.package_version_id)
+        c.execute('SET LOCAL ROLE "peep_wp3"')
+
+    # ------------------------------------------------------------------ contexts (R-02)
+    def _operating_variables(self, c) -> set[str]:
+        return {r[0] for r in c.execute("SELECT name FROM wp3.operating_variable")}
+
+    def _check_variables(self, c, variables: dict[str, Any]) -> dict[str, Any]:
+        allowed = self._operating_variables(c)
+        bad = sorted(set(variables) - allowed)
+        if bad:
+            raise PortError("CONTEXT_VARIABLE_NOT_OPERATING", f"{bad} are not operating variables")
+        return {k: ("UNKNOWN" if v is None else v) for k, v in variables.items()}
+
+    def create_context(self, ctx: CallContext, revision: DesignRevisionId, context_type: str, key: str,
+                       variables: dict[str, Any]) -> ContextRef:
+        ctx.with_budget(10).check("create_context")
+        self._human(ctx, "create contexts")
+        if context_type == "DESIGN_WIDE" and key != "DESIGN_WIDE":
+            raise PortError("CONTEXT_UNDEFINED", "the DESIGN_WIDE context has the key DESIGN_WIDE (GB-03)")
+        if not _KEY.match(key):
+            raise PortError("CONTEXT_UNDEFINED", f"bad context key {key!r}")
+        with self._uow() as c:
+            self._editable(c, revision)
+            vars_ = self._check_variables(c, variables)
+            cid = uuid.uuid4()
+            self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
+            c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, key, variables) "
+                      "VALUES (%s,%s,%s,%s,%s,%s)", (self.tenant, cid, revision, context_type, key, json.dumps(vars_)))
+        return ContextRef(cid, EntityKind.OPERATING_CONTEXT, revision)
+
+    def create_envelope(self, ctx: CallContext, revision: DesignRevisionId, key: str, variables: dict[str, Any],
+                        named_points: dict[str, dict[str, Any]]) -> Sequence[ContextRef]:
+        """Envelope ``key`` with OPERATING_POINT contexts ``key/name`` (legacy key ``name``). Variables not given for a
+        point are UNKNOWN (S1 §4.5)."""
+        ctx.with_budget(30).check("create_envelope")
+        self._human(ctx, "create envelopes")
+        with self._uow() as c:
+            self._editable(c, revision)
+            env_vars = self._check_variables(c, variables)
+            eid = uuid.uuid4()
+            c.execute("INSERT INTO wp3.operating_envelope (tenant_id, id, design_revision_id, key, variables) VALUES (%s,%s,%s,%s,%s)",
+                      (self.tenant, eid, revision, key, json.dumps(env_vars)))
+            refs = []
+            for name, point in sorted(named_points.items()):
+                pv = {k: "UNKNOWN" for k in env_vars} | self._check_variables(c, point)
+                cid = uuid.uuid4()
+                self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
+                c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, envelope_id, key, "
+                          "legacy_key, variables) VALUES (%s,%s,%s,'OPERATING_POINT',%s,%s,%s,%s)",
+                          (self.tenant, cid, revision, eid, f"{key}/{name}", name, json.dumps(pv)))
+                refs.append(ContextRef(cid, EntityKind.OPERATING_CONTEXT, revision))
+        return refs
+
+    # ------------------------------------------------------------------ values (R-03 … R-06)
+    def set_parameter(self, ctx: CallContext, revision: DesignRevisionId, bindable: BindableRef | str,
+                      definition_version: str, context: ContextRef | str, attributes: ParameterAttributes,
+                      value: ParameterValue | None, *, override_reason: str | None = None) -> EntityRef:
+        ctx = ctx.with_budget(10)
+        ctx.check("set_parameter")
+        self._human(ctx, "write parameter values")
+        with self._uow() as c:
+            self._editable(c, revision)
+            return self._write(c, revision, bindable, definition_version, context, attributes, value, override_reason,
+                               provenance_extra=None)
+
+    def _write(self, c, revision, bindable, definition_version, context, a: ParameterAttributes, value, override_reason,
+               provenance_extra) -> EntityRef:
+        d = self._definition(c, definition_version)
+        bid, kind, element = self._bindable(c, revision, bindable)
+        cid, ctype, _ = self._context(c, revision, context)
+        self._check_target(d, kind, element, ctype)
+        self._check_value(d, value)
+        unknown = a.epistemic_status == "UNKNOWN"
+        has_value = value is not None and any(getattr(value, f) is not None
+                                              for f in ("num", "lo", "hi", "bool_val", "enum_val"))
+        if unknown and has_value:
+            raise PortError("STATUS_NOT_PERMITTED", "an UNKNOWN value carries no value (Rev 1.1 §8.3)")
+        if unknown and not a.missing_data_reason:
+            raise PortError("STATUS_NOT_PERMITTED", "an UNKNOWN value needs a missing-data reason")
+        if not unknown and not has_value:
+            raise PortError("STATUS_NOT_PERMITTED", f"status {a.epistemic_status} needs a value")
+        if a.behaviour != d.behaviour:
+            raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} has behaviour {d.behaviour}, not {a.behaviour}")
+        if d.configurability == "NOT_SETTABLE" and a.configurability != "NOT_SETTABLE":
+            raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} is NOT_SETTABLE")
+        if a.configurability == "NOT_SETTABLE" and has_value and not override_reason:
+            raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} is NOT_SETTABLE; a value needs an override reason (N-13)")
+        if a.behaviour == "DERIVED" and has_value and a.epistemic_status != "ASSUMED":
+            raise PortError("STATUS_NOT_PERMITTED", "a DERIVED value needs a derivation run (S2) or ASSUMED with an override")
+        if a.epistemic_status == "SPECIFIED" and a.behaviour == "INPUT" and not a.source_ref:
+            raise PortError("STATUS_NOT_PERMITTED", "SPECIFIED input needs a requirement, standard or accountable-user source")
+        if a.epistemic_status in ("CALCULATED", "SIMULATED", "MEASURED", "VERIFIED"):
+            raise PortError("STATUS_NOT_PERMITTED", f"status {a.epistemic_status} needs a run or evidence record (S2)")
+        # DUPLICATE_QUANTITY_BINDING under a transaction lock on (revision, context, quantity identity) (S1 §6.4)
+        c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{revision}|{cid}|{d.quantity_identity}",))
+        here = self._location(c, bid, kind)
+        for other_id, other_kind in c.execute(
+                "SELECT bindable_id, bindable_kind FROM wp3.parameter_instance WHERE design_revision_id = %s AND context_id = %s "
+                "AND quantity_identity = %s AND bindable_kind <> %s", (revision, cid, d.quantity_identity, kind)).fetchall():
+            if here & self._location(c, other_id, other_kind):
+                raise PortError("DUPLICATE_QUANTITY_BINDING",
+                                f"{d.quantity_identity} is already bound at an overlapping {other_kind} in this context")
+        v = value or ParameterValue(value_form=d.value_forms[0])
+        cols = {"behaviour": a.behaviour, "configurability": a.configurability, "fixed_level": a.fixed_level, "lock_stage": a.lock_stage,
+                    "epistemic_status": a.epistemic_status, "provenance": a.provenance, "source_ref": a.source_ref,
+                    "value_form": v.value_form, "num": v.num, "lo": v.lo, "hi": v.hi, "bool_val": v.bool_val, "enum_val": v.enum_val,
+                    "unit": v.unit if v.value_form in _NUMERIC else None, "missing_data_reason": a.missing_data_reason,
+                    "override_reason": override_reason, "adopted_from": None, "adopting_actor_id": None}
+        if provenance_extra:
+            cols.update(provenance_extra)
+        existing = c.execute("SELECT id FROM wp3.parameter_instance WHERE design_revision_id = %s AND bindable_id = %s "
+                             "AND definition_version_id = %s AND context_id = %s", (revision, bid, d.id, cid)).fetchone()
+        if existing:
+            pid = existing[0]
+            c.execute("UPDATE wp3.parameter_instance SET " + ", ".join(f"{k} = %s" for k in cols) + " WHERE id = %s",
+                      (*cols.values(), pid))
+        else:
+            pid = uuid.uuid4()
+            self._register(c, EntityKind.PARAMETER_INSTANCE, pid, revision)
+            names = ["tenant_id", "id", "design_revision_id", "bindable_id", "bindable_kind", "definition_version_id",
+                     "quantity_identity", "context_id", *cols]
+            c.execute(f"INSERT INTO wp3.parameter_instance ({', '.join(names)}) VALUES ({', '.join(['%s'] * len(names))})",
+                      (self.tenant, pid, revision, bid, kind, d.id, d.quantity_identity, cid, *cols.values()))
+        self._pin_definitions(c, revision, d)
+        return EntityRef(pid, EntityKind.PARAMETER_INSTANCE, revision)
+
+    def get_parameter(self, ctx: CallContext, revision: DesignRevisionId, bindable: BindableRef | str,
+                      definition_version: str, context: ContextRef | str) -> ParameterRecord | None:
+        with self._uow() as c:
+            d = self._definition(c, definition_version)
+            bid, _, _ = self._bindable(c, revision, bindable)
+            cid, _, ckey = self._context(c, revision, context)
+            r = c.execute("SELECT id, behaviour, configurability, lock_stage, epistemic_status, provenance, fixed_level, source_ref, "
+                          "missing_data_reason, value_form, num, lo, hi, bool_val, enum_val, unit, override_reason, adopted_from "
+                          "FROM wp3.parameter_instance WHERE design_revision_id = %s AND bindable_id = %s "
+                          "AND definition_version_id = %s AND context_id = %s", (revision, bid, d.id, cid)).fetchone()
+        if not r:
+            return None
+        attrs = ParameterAttributes(r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8])
+        fl = (lambda x: None if x is None else float(x))
+        value = None if r[4] == "UNKNOWN" else ParameterValue(r[9], fl(r[10]), fl(r[11]), fl(r[12]), r[13], r[14], r[15])
+        return ParameterRecord(EntityRef(r[0], EntityKind.PARAMETER_INSTANCE, revision), d.key, ckey, attrs, value, r[16], r[17])
+
+    # ------------------------------------------------------------------ proposals (R-07)
+    def propose(self, ctx: CallContext, revision: DesignRevisionId, target: BindableRef | str, definition_version: str,
+                value: ParameterValue, rationale: str, citations: Sequence[str], *,
+                context: ContextRef | str = "DESIGN_WIDE") -> EntityRef:
+        """Any actor, AI included, may propose; the proposal is a RECORD row, never a value (N-01)."""
+        ctx.with_budget(10).check("propose")
+        if not rationale or not rationale.strip():
+            raise PortError("STATUS_NOT_PERMITTED", "a proposal needs a rationale")
+        with self._uow() as c:
+            row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
+            if not row:
+                raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+            d = self._definition(c, definition_version)
+            bid, kind, element = self._bindable(c, revision, target)
+            cid, ctype, _ = self._context(c, revision, context)
+            self._check_target(d, kind, element, ctype)
+            self._check_value(d, value)
+            pid = uuid.uuid4()
+            self._register(c, EntityKind.PARAMETER_PROPOSAL, pid, revision)
+            c.execute("INSERT INTO wp3.parameter_proposal (tenant_id, id, design_revision_id, bindable_id, bindable_kind, "
+                      "definition_version_id, context_id, value_form, num, lo, hi, bool_val, enum_val, unit, rationale, citations, "
+                      "proposer_id, proposer_kind) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                      (self.tenant, pid, revision, bid, kind, d.id, cid, value.value_form, value.num, value.lo, value.hi,
+                       value.bool_val, value.enum_val, value.unit, rationale, json.dumps(list(citations)), ctx.actor.id,
+                       ctx.actor.kind.value))
+        return EntityRef(pid, EntityKind.PARAMETER_PROPOSAL, revision)
+
+    def adopt(self, ctx: CallContext, proposal: EntityRef, epistemic_status: str, *,
+              source_ref: str | None = None) -> EntityRef:
+        """A human adopts a proposal as ASSUMED, or as SPECIFIED with an accountable source (N-01, T1-26)."""
+        ctx.with_budget(10).check("adopt")
+        if ctx.actor.kind != ActorKind.USER:
+            raise PortError("STATUS_NOT_PERMITTED", "only a human user can adopt a proposal")
+        if epistemic_status not in ("ASSUMED", "SPECIFIED"):
+            raise PortError("STATUS_NOT_PERMITTED", f"a proposal can be adopted as ASSUMED or SPECIFIED, not {epistemic_status}")
+        if epistemic_status == "SPECIFIED" and not source_ref:
+            raise PortError("STATUS_NOT_PERMITTED", "SPECIFIED adoption needs a requirement, standard or accountable-user source")
+        with self._uow() as c:
+            r = c.execute("SELECT p.design_revision_id, p.bindable_id, p.bindable_kind, d.key || '@' || pv.version, p.context_id, "
+                          "p.value_form, p.num, p.lo, p.hi, p.bool_val, p.enum_val, p.unit, p.rationale, d.behaviour, d.configurability "
+                          "FROM wp3.parameter_proposal p JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
+                          "JOIN wp2.package_version pv ON pv.id = d.package_version_id WHERE p.id = %s", (proposal.id,)).fetchone()
+            if not r:
+                raise PortError("PROPOSAL_NOT_FOUND", f"proposal {proposal.id} not found")
+            revision = r[0]
+            self._editable(c, revision)
+            attrs = ParameterAttributes(behaviour=r[13], configurability=r[14], lock_stage="NONE",
+                                        epistemic_status=epistemic_status, provenance="ADOPTED_PROPOSAL", source_ref=source_ref)
+            override = f"adopted proposal: {r[12]}" if r[14] == "NOT_SETTABLE" else None
+            return self._write(c, revision, BindableRef(r[1], EntityKind(r[2]), revision), r[3],
+                               ContextRef(r[4], EntityKind.OPERATING_CONTEXT, revision), attrs,
+                               ParameterValue(r[5], *(None if x is None else float(x) for x in r[6:9]), r[9], r[10], r[11]),
+                               override, provenance_extra={"adopted_from": proposal.id, "adopting_actor_id": ctx.actor.id})
+
+
+def move_net_parameters(c, revision: UUID, old_net: UUID | None, new_net: UUID) -> None:
+    """WP3 port for WP4A's binding (GC-03 / DR-019, APPROVED): net-bound values move to the unified net in the binding
+    transaction; a collision is DUPLICATE_QUANTITY_BINDING. Called as ``peep_wp3`` inside the binding's transaction.
+
+    Collisions: the same definition and context on both nets, or, after the merge, the same quantity identity in the same
+    context at an overlapping location under another bindable kind (a port whose terminals now sit on the merged net).
+    """
+    if old_net is not None:
+        clash = c.execute(
+            "SELECT d.key FROM wp3.parameter_instance a JOIN wp3.parameter_instance b ON b.definition_version_id = "
+            "a.definition_version_id AND b.context_id = a.context_id JOIN wp3.parameter_definition_version d "
+            "ON d.id = a.definition_version_id WHERE a.bindable_id = %s AND b.bindable_id = %s", (old_net, new_net)).fetchone()
+        if clash:
+            raise PortError("DUPLICATE_QUANTITY_BINDING", f"both nets carry {clash[0]} in the same context; binding refused")
+        c.execute("UPDATE wp3.parameter_instance SET bindable_id = %s WHERE bindable_id = %s AND design_revision_id = %s",
+                  (new_net, old_net, revision))
+    for qi, ctx_id in c.execute("SELECT quantity_identity, context_id FROM wp3.parameter_instance WHERE bindable_id = %s",
+                                (new_net,)).fetchall():
+        c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{revision}|{ctx_id}|{qi}",))
+        for other_id, other_kind in c.execute(
+                "SELECT bindable_id, bindable_kind FROM wp3.parameter_instance WHERE design_revision_id = %s AND context_id = %s "
+                "AND quantity_identity = %s AND bindable_kind <> 'NET_INSTANCE'", (revision, ctx_id, qi)).fetchall():
+            if new_net in ParameterServiceImpl._location(c, other_id, other_kind):
+                raise PortError("DUPLICATE_QUANTITY_BINDING",
+                                f"{qi} would be bound twice at the merged net (net and {other_kind}); binding refused")

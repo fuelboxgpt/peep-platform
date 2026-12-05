@@ -10,6 +10,7 @@ dependencies = [
   "sqlalchemy>=2.0",        # required by Alembic
   "psycopg[binary]>=3.1",   # PostgreSQL driver (DR-031, approved)
   "jsonschema>=4.20",       # runtime package validation (CL-11b; was dev-only under PROC-2, CL-07-001)
+  "pint>=0.24",             # OD-02 / GB-01 (approved): units at the boundaries (CL-11d)
 ]
 
 [project.optional-dependencies]

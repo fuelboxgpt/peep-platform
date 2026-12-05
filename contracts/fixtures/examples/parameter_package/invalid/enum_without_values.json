@@ -1,0 +1,222 @@
+{
+ "package": "params.core",
+ "version": "1.0.0",
+ "package_type": "PARAMETER",
+ "change_class": "MINOR",
+ "label": "S1 parameter definitions (S1 \u00a74.5). Definitions SRC (Rev 1.1 \u00a717.3; WP4A \u00a78.5) as cited per definition; units, quantity identities, applies_to lists, default attributes and operating-variable names: FIXTURE where not stated in the sources. 'net.dc_rail.v_dc' and 'test.ac_3ph.i_out' are FIXTURE test definitions (S1 T1-25, T1-17).",
+ "operating_variables": [
+  "ambient_temperature",
+  "power_factor",
+  "v_in_min",
+  "v_in_max",
+  "v_battery",
+  "soc",
+  "overload_profile",
+  "p_out",
+  "f_out"
+ ],
+ "definitions": [
+  {
+   "key": "port.ac_3ph.v_ll_rms",
+   "bindable_kind": "PORT_INSTANCE",
+   "applies_to": [
+    "AC_3PH_3W"
+   ],
+   "quantity_identity": "ac.v_ll_rms",
+   "unit": "V",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "DESIGN_WIDE",
+    "OPERATING_POINT"
+   ],
+   "behaviour": "INPUT",
+   "configurability": "ENTERED",
+   "source": "Rev 1.1 \u00a717.3; WP3 \u00a73.1"
+  },
+  {
+   "key": "port.ac_3ph.pf",
+   "bindable_kind": "PORT_INSTANCE",
+   "applies_to": [
+    "AC_3PH_3W"
+   ],
+   "quantity_identity": "ac.pf",
+   "unit": "",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "OPERATING_POINT"
+   ],
+   "behaviour": "INPUT",
+   "configurability": "ENTERED",
+   "source": "Rev 1.1 \u00a717.3"
+  },
+  {
+   "key": "port.dc_bus.v_dc",
+   "bindable_kind": "PORT_INSTANCE",
+   "applies_to": [
+    "DC_BUS_2W",
+    "DC_BUS_3W"
+   ],
+   "quantity_identity": "dc_bus.v_dc",
+   "unit": "V",
+   "value_forms": [
+    "SCALAR",
+    "INTERVAL"
+   ],
+   "contexts": [
+    "OPERATING_POINT",
+    "ENVELOPE_AGGREGATE",
+    "DESIGN_WIDE"
+   ],
+   "behaviour": "DERIVED",
+   "configurability": "NOT_SETTABLE",
+   "source": "Rev 1.1 \u00a717.3; WP4A \u00a78.5"
+  },
+  {
+   "key": "net.dc_rail.v_dc",
+   "bindable_kind": "NET_INSTANCE",
+   "applies_to": [
+    "DC_RAIL_POS"
+   ],
+   "quantity_identity": "dc_bus.v_dc",
+   "unit": "V",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "OPERATING_POINT"
+   ],
+   "behaviour": "DERIVED",
+   "configurability": "NOT_SETTABLE",
+   "label": "FIXTURE (S1 T1-25)"
+  },
+  {
+   "key": "inv.vsi2l.stage.f_sw",
+   "bindable_kind": "DESIGN_OBJECT",
+   "applies_to": [
+    "inv.vsi2l.stage"
+   ],
+   "quantity_identity": "stage.f_sw",
+   "unit": "Hz",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "DESIGN_WIDE"
+   ],
+   "behaviour": "DESIGN_VARIABLE",
+   "configurability": "ENTERED",
+   "source": "WP4A \u00a78.5"
+  },
+  {
+   "key": "inv.vsi2l.stage.t_dead",
+   "bindable_kind": "DESIGN_OBJECT",
+   "applies_to": [
+    "inv.vsi2l.stage"
+   ],
+   "quantity_identity": "stage.t_dead",
+   "unit": "s",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "DESIGN_WIDE"
+   ],
+   "behaviour": "DESIGN_VARIABLE",
+   "configurability": "ENTERED",
+   "source": "WP4A \u00a78.5"
+  },
+  {
+   "key": "inv.vsi2l.stage.modulation",
+   "bindable_kind": "DESIGN_OBJECT",
+   "applies_to": [
+    "inv.vsi2l.stage"
+   ],
+   "quantity_identity": "stage.modulation",
+   "value_forms": [
+    "ENUM"
+   ],
+   "contexts": [
+    "DESIGN_WIDE"
+   ],
+   "behaviour": "INPUT",
+   "configurability": "SELECTABLE",
+   "source": "WP4A \u00a78.5"
+  },
+  {
+   "key": "cell.halfbridge.i_rms",
+   "bindable_kind": "DESIGN_OBJECT",
+   "applies_to": [
+    "cell.halfbridge"
+   ],
+   "quantity_identity": "leg.i_rms",
+   "unit": "A",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "OPERATING_POINT"
+   ],
+   "behaviour": "DERIVED",
+   "configurability": "NOT_SETTABLE",
+   "source": "WP4A \u00a78.5"
+  },
+  {
+   "key": "pos.switch.t_j",
+   "bindable_kind": "DESIGN_OBJECT",
+   "applies_to": [
+    "pos.switch"
+   ],
+   "quantity_identity": "switch.t_j",
+   "unit": "degC",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "OPERATING_POINT"
+   ],
+   "behaviour": "DERIVED",
+   "configurability": "NOT_SETTABLE",
+   "source": "Rev 1.1 \u00a717.3; WP4A \u00a78.5"
+  },
+  {
+   "key": "net.switching.dv_dt_max",
+   "bindable_kind": "NET_INSTANCE",
+   "applies_to": [
+    "SWITCHING_NODE"
+   ],
+   "quantity_identity": "node.dv_dt_max",
+   "unit": "V/s",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "ENVELOPE_AGGREGATE"
+   ],
+   "behaviour": "DERIVED",
+   "configurability": "NOT_SETTABLE",
+   "source": "Rev 1.1 \u00a717.3; WP4A \u00a78.5"
+  },
+  {
+   "key": "test.ac_3ph.i_out",
+   "bindable_kind": "PORT_INSTANCE",
+   "applies_to": [
+    "AC_3PH_3W"
+   ],
+   "quantity_identity": "test.ac.i_out",
+   "unit": "A",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "OPERATING_POINT"
+   ],
+   "behaviour": "INPUT",
+   "configurability": "ENTERED",
+   "label": "FIXTURE (S1 T1-17)"
+  }
+ ]
+}
