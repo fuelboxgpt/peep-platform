@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06 (S1-R: final check found one regression, fixed in RESULT_r4; ready for owner merge decision).
+Last updated: 2026-12-06 03:40 IST (S1-R merged to main, PR #13, 3d01cc9). Nothing else in progress.
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -39,22 +39,21 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 | Item | State |
 |---|---|
-| main | b631ace — S0 and S1 build tasks CL-01…CL-11e merged |
-| `task/owner-decisions-2026-12-05` | Pushed, **waiting for owner merge** (GC-07, OD-TEN-4, review strategy, self-check) |
-| `task/S1-R` (stacked on the above) | Rounds 1–3 and final check fixed (RESULT_r1…r4), module ports (0007), WP5 grant (0008); 709 tests pass |
-| S1-R review | Round 2 = REWORK_REQUIRED (`tasks/S1/REVIEW_claude_r2.md`), fixed in `tasks/S1/RESULT_r2.md`; round 3 confirmation running |
-| Waiting for owner | Confirm decision times / GC-07 record. Everything else decided (DR-048, DR-049 APPROVED) |
-
-Merge order: owner-decisions branch first, then S1-R.
-- https://github.com/fuelboxgpt/peep-platform/compare/main...task/owner-decisions-2026-12-05
-- https://github.com/fuelboxgpt/peep-platform/compare/main...task/S1-R
+| main | 3d01cc9 — S0, S1 (CL-01…CL-11e) and the S1 rework S1-R merged (PR #12 owner decisions, PR #13 S1-R) |
+| Open branches | None in progress |
+| Tests | 709 pass on S1-R head (`PEEP_REQUIRE_DB=1 pytest -q`) |
+| Waiting for owner | Merge PR `task/S1-records` (decision times, GC-07 record, stage-end Codex loop). Nothing else |
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. Owner merges owner-decisions branch, then S1-R (or asks for one more quick check of RESULT_r4).
-2. Owner merges both branches.
-3. One full S1 Codex review (prompt to be given to the owner).
-4. Then: CL-04b (include N-40 deviation), GD-01; then S2: CL-07b, UI-01, OD-TEN-1/2 decisions.
+1. Owner opens a new chat and says "continue from the PEEP handoff".
+2. Claude gives the owner ONE full prompt for the Codex full-S1 review (phase review; scope = everything on main for
+   S0–S1 incl. S1-R; Codex writes `tasks/S1/REVIEW_codex_r1.md`), with step-by-step instructions where to paste it.
+3. Fix Codex findings → self-check → independent Claude check → owner merges.
+4. (Done 2026-12-06: decision times and GC-07 record corrected in `task/S1-records`.)
+5. Then, only after the owner agrees: CL-04b (include the N-40 deviation), GD-01; then S2 (CL-07b, UI-01,
+   OD-TEN-1/2 decisions by question card).
+6. Dashboard: refresh datasets for the merged S1-R state (remember `source.url`).
 
 ## 6. Process per build task
 
@@ -64,7 +63,8 @@ Merge order: owner-decisions branch first, then S1-R.
    tests through the real public path; owner decisions word for word; defect classes swept codebase-wide.
 4. Independent Claude review → fix → re-review until ACCEPT.
 5. Owner decisions via question card → `DECISIONS.md`.
-6. Owner merges the pull request. Codex once per stage.
+6. Owner merges the pull request. Codex once per stage; if it finds defects: fix branch → self-check → independent
+   Claude check → owner merge → Codex re-checks the fixed findings (max 3 rounds, then the owner decides).
 
 ## 7. Running tests locally
 
@@ -93,6 +93,7 @@ Reviewer clones need `PYTHONPATH=<clone>/src`.
 - Never invent manufacturer/standard data (label FIXTURE). UNKNOWN is never defaulted.
 - Never force-push or rewrite history. Never paste tokens.
 - Update this handoff after every major step.
+- Give specific instructions with detailed steps every time.
 
 ## 10. Notes
 

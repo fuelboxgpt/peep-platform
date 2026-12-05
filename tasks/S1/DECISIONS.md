@@ -1,6 +1,6 @@
 # S1 rework (S1-R) — Owner decisions
 
-**Owner decision:** options chosen in the Claude session question cards on 2026-12-06, about 00:40–01:15 IST.
+**Owner decision:** options chosen in the Claude session question cards on 2026-12-06, answered before 00:43 IST (git time of commit `9a3e16f`, which records them).
 **Context:** independent Claude pre-review of S1 (`tasks/S1/PREREVIEW_claude_r1.md`, `main` at `b631ace`), outcome REWORK_REQUIRED.
 
 | Item | Decision |
@@ -16,7 +16,7 @@ The other findings (PR-S1-005…009, 011, 013…017) need no owner decision and 
 
 ## Round 2 — owner decisions on 2026-12-06 (question card after `REVIEW_claude_r2.md`)
 
-**Owner decision:** options chosen in the Claude session question card on 2026-12-06 (time to be confirmed by the owner).
+**Owner decision:** options chosen in the Claude session question card on 2026-12-06, answered before 03:05 IST (git time of commit `c965ef1`, which records them).
 
 | Item | Decision (option chosen) |
 |---|---|
@@ -27,9 +27,18 @@ The other findings (PR-S1-005…009, 011, 013…017) need no owner decision and 
 
 ## Round 3 — owner decisions on 2026-12-06 (question card after `REVIEW_claude_r3.md`)
 
+**Owner decision:** options chosen in the Claude session question card on 2026-12-06, answered before 03:20 IST (git time of commit `1ae22b6`, which records them).
+
 | Item | Decision (option chosen) |
 |---|---|
 | Next step after round 3 (four MINOR findings) | **Short fix pass**, then one quick check by a fresh reviewer, then the owner merges |
 | N-96 gate rule (PR-S1-207) | **Yes, only if stage port required**: a position port is exempt only when the enclosing port that covers it is required. N-96 APPROVED with this wording |
 | Content identity of faulty designs (PR-S1-202) | **Yes, same fingerprint** whatever the order of the bindings |
 | WP5 read grant on `wp2.design_revision` (PR-S1-208) | **Remove now** |
+
+## Record corrections — owner decision on 2026-12-06 after the S1-R merge (question card, answered after 03:42 IST)
+
+| Item | Decision (option chosen) |
+|---|---|
+| Decision times (review r2 obs. PR-S1-110) | **Yes, use git times**: each decision time is recorded as "answered before" the git time of the commit that records it; GC-07 marked APPROVED in `tasks/CL-03-06/DECISIONS.md` |
+| Stage-end Codex review finds defects | **Approve this loop**: fix branch → self-check → independent Claude check → owner merge → Codex re-checks the fixed findings; at most 3 rounds, then the owner decides (`tasks/README.md`) |
