@@ -89,7 +89,7 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | OD-TEN-1 | Container runtime on the owner's PC | Docker Desktop (licence check); Podman Desktop; Rancher Desktop | Licence terms vs familiarity | Decide after PT-01…09; prefer Podman Desktop if Docker Desktop terms do not fit | Owner | PT-01…09 results; licence terms | S0 | OPEN |
 | OD-TEN-2 | Local UI authentication | Windows user binding only; plus passkey; plus password | Convenience vs protection | Windows binding + optional passkey | Security owner | — | S1 | OPEN |
 | OD-TEN-3 | Export archive format | peep-export/0.1; database-native dump | Portability and verification vs effort | peep-export/0.1 | Platform architect | Round-trip test T-TEN-05 | Before first cloud step | OPEN |
-| OD-TEN-4 | Self-approval in single-user mode | SELF_APPROVED rule (V.4); no self-approval | Usability alone vs gate integrity | V.4 rule | Owner | — | S1 | OPEN |
+| OD-TEN-4 | Self-approval in single-user mode | SELF_APPROVED rule (V.4); no self-approval | Usability alone vs gate integrity | V.4 rule | Owner | — | S1 | APPROVED (owner, 2026-12-05: V.4 rule) |
 | OD13-03 | Identity provider | Organisation IdP vs Keycloak | — | Organisation IdP | Security owner | IT policy | S1 | TBD |
 | OD-R-1 | Hosting | On-prem K8s / cloud K8s / VM compose | Ops cost vs control | VM compose for MVP | Platform architect | IT constraints | S5 | TBD |
 | OD-SIM-1 | First automated simulation adapter | PLECS / LTspice / manual only | Licence availability | Decide by licence audit | MOD-12 owner | Licence inventory | S8 entry | TBD |

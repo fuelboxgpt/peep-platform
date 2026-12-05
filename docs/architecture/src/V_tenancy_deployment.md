@@ -153,7 +153,7 @@ S1 has not been implemented, so the S1 schema simply starts with `tenant_id`.
 - It never satisfies gates that require independent review: G-VER, G-REL, G-LIB (ORGANISATION_APPROVED) and INDEPENDENTLY_REVIEWED. Those wait until a second human reviewer exists (cloud step 2), and the waiting state is visible.
 - An AI review never counts as the second human.
 
-This rule is open decision OD-TEN-4.
+This rule is decision OD-TEN-4, APPROVED by the owner on 2026-12-05 (V.4 rule as written).
 
 **Local-to-cloud identity remapping.**
 
