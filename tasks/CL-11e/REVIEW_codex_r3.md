@@ -4,7 +4,7 @@
 |---|---|
 | Reviewer | ChatGPT / Codex (GPT-6; 5 Dec 2026) |
 | Reviewed branch / commit | `task/CL-11e` / `ccd4989` |
-| Inputs read | `CLAUDE.md`; `tasks/CL-11e/REVIEW_codex_r2.md`; `tasks/CL-11e/RESPONSE_r2.md`; `tasks/CL-11e/DECISIONS.md`; `tasks/CL-11e/RESULT_r1.md`; `tasks/templates/REVIEW_TEMPLATE.md`; scoped CL-11e fix `2b506c1..36a8121`; `src/peep/design_model/structure.py`; `tests/db/test_revision.py); CI run `47547644385`. Branch head verified identical to `ccd4989`; the CL-11d merge was not reviewed. |
+| Inputs read | `CLAUDE.md`; `tasks/CL-11e/REVIEW_codex_r2.md`; `tasks/CL-11e/RESPONSE_r2.md`; `tasks/CL-11e/DECISIONS.md`; `tasks/CL-11e/RESULT_r1.md`; `tasks/templates/REVIEW_TEMPLATE.md`; scoped CL-11e fix `2b506c1..36a8121`; `src/peep/design_model/structure.py`; `tests/db/test_revision.py`; CI run `47547644385`. Branch head verified identical to `ccd4989`; the CL-11d merge was not reviewed. |
 | Outcome | ACCEPT |
 
 ## Findings
