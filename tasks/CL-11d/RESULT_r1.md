@@ -52,7 +52,7 @@
 |---|---|
 | N-60 | PARAMETER package format (`parameter_package.schema.json`). Definitions come only from PARAMETER packages such as `params.core`; the `parameters` lists inside topology object types stay descriptive content |
 | N-61 | A definition reference is `key` or `key@version`: own tenant before SYSTEM, then the highest version. The PARAMETER package is pinned in lockfile section A at the first write |
-| N-62 | Envelopes are registry-less CONTENT rows (S1 has no entity kind for them). Context key `ENV-INV-001/OP-005`; the legacy key `OP-005` is unique per revision and never an identity |
+| N-62 | (Revised in r2 after CX-CL-11d-D-001.) Envelopes are registered CONTENT rows of the NEW kind OPERATING_ENVELOPE (WP3). Context key `ENV-INV-001/OP-005`; the legacy key `OP-005` is unique per revision and never an identity |
 | N-63 | Operating variables are declared in the PARAMETER package; a context may carry only those; a variable without a value is stored as "UNKNOWN" |
 | N-64 | An instance's behaviour must equal its definition's behaviour, and a NOT_SETTABLE definition makes the instance NOT_SETTABLE (CONFIGURABILITY_VIOLATION) |
 | N-65 | Additions to the I-3 signatures (keyword-only): `set_parameter(…, override_reason=)`, `adopt(…, source_ref=)`, `propose(…, context=)` (default DESIGN_WIDE); `get_parameter` added |
@@ -63,5 +63,7 @@
 | N-70 | Catalogue codes CONTEXT_TYPE_NOT_ALLOWED, VALUE_FORM_MISMATCH, DEFINITION_NOT_FOUND, PROPOSAL_NOT_FOUND |
 | N-71 | `params.core` content (units, quantity identities, applies_to lists, default attributes, variable names) is FIXTURE where the sources are silent; `net.dc_rail.v_dc` and `test.ac_3ph.i_out` are FIXTURE test definitions |
 | N-72 | Values are stored in the unit given (no conversion); `units.to_si` gives kernels the SI magnitude |
-| N-73 | CHECKs beyond the S1 DDL: a non-UNKNOWN value has a value; each value form has its column; an interval has lo ≤ hi |
+| N-73 | (Revised in r2 after CX-CL-11d-D-002.) CHECKs beyond the S1 DDL: a non-UNKNOWN value has a value; each of the six value forms has its column; only the form's own columns hold a value; an interval has lo ≤ hi; proposals carry a complete value |
 | N-74 | GC-03 collision rules at binding: the same definition and context on both nets, or a net value meeting a port value of the same quantity at the merged net, refuses the binding with DUPLICATE_QUANTITY_BINDING |
+| N-86 | (r2, CX-CL-11d-D-003) STRUCTURED and ARTIFACT value forms are refused at publication and by the service in S1; they need the artefact store (E.7) |
+| N-87 | (r2, CX-CL-11d-D-004) The E.8 attribute relationship matrix (behaviour → configurability, behaviour → status) is enforced at publication and on every write; N-66 still refuses the statuses that need run or evidence records |

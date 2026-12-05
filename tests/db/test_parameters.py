@@ -397,3 +397,93 @@ def test_gc03_port_and_net_quantity_meeting_at_the_merged_net_refuses_the_bindin
     with pytest.raises(PortError) as e:
         _bind_dclink(p)
     assert_code(e, "DUPLICATE_QUANTITY_BINDING")
+
+
+# ------------------------------------------------------------------ Codex r1 rework (CX-CL-11d-D-001…D-006)
+def test_d001_envelopes_are_registered(p):
+    rows = p.q("SELECT e.kind FROM wp3.operating_envelope v JOIN platform.entity e ON e.id = v.id "
+               "AND e.design_revision_id = v.design_revision_id WHERE v.design_revision_id = %s", (p.rev,))
+    assert rows == [("OPERATING_ENVELOPE",)]
+
+
+@pytest.mark.parametrize("assignment", [
+    "enum_val = 'SVPWM'",                                    # SCALAR row with a stray enum column
+    "value_form = 'STRUCTURED'",                             # STRUCTURED row without structured, num set
+    "value_form = 'ARTIFACT'",                               # ARTIFACT row without artifact_ref
+    "value_form = 'INTERVAL', lo = 1, hi = 2",               # INTERVAL row with a stray num
+])
+def test_d002_database_checks_every_value_form(p, conn, assignment):
+    p.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw, A("DESIGN_VARIABLE", "ENTERED", "NONE", "ASSUMED", "USER_ENTRY"),
+          V("SCALAR", num=20, unit="kHz"))
+    with pytest.raises(psycopg.errors.CheckViolation), unit_of_work(conn, "peep_wp3", p.tenant) as c:
+        c.execute(f"UPDATE wp3.parameter_instance SET {assignment} WHERE design_revision_id = %s", (p.rev,))
+
+
+@pytest.mark.parametrize("form,expect", [("STRUCTURED", "not supported in S1"), ("ARTIFACT", "not supported in S1")])
+def test_d003_unsupported_value_forms_are_refused_at_publication(conn, world, form, expect):
+    bad = copy.deepcopy(PARAMS)
+    bad["version"] = "1.0.8"
+    bad["definitions"][0]["value_forms"] = [form]
+    bad["definitions"][0].pop("unit", None)
+    with pytest.raises(PortError) as e:
+        publish(conn, world, "T1", bad)
+    assert expect in str(e.value.details["problems"])
+
+
+def test_d004_definition_configurability_matrix(conn, world):
+    bad = copy.deepcopy(PARAMS)
+    bad["version"] = "1.0.7"
+    dv = next(d for d in bad["definitions"] if d["behaviour"] == "DESIGN_VARIABLE")
+    dv["configurability"] = "NOT_SETTABLE"
+    with pytest.raises(PortError) as e:
+        publish(conn, world, "T1", bad)
+    assert "DESIGN_VARIABLE parameters are ENTERED or SELECTABLE" in str(e.value.details["problems"])
+
+
+@pytest.mark.parametrize("attrs,code", [
+    (A("DESIGN_VARIABLE", "ENTERED", "NONE", "VERIFIED", "USER_ENTRY"), "STATUS_NOT_PERMITTED"),        # not in the matrix
+    (A("DESIGN_VARIABLE", "FIXED", "NONE", "ASSUMED", "USER_ENTRY", fixed_level="TOPOLOGY"), "CONFIGURABILITY_VIOLATION"),
+])
+def test_d004_instance_attribute_matrix(p, attrs, code):
+    with pytest.raises(PortError) as e:
+        p.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw, attrs, V("SCALAR", num=20, unit="kHz"))
+    assert_code(e, code)
+    assert "E.8" in str(e.value)
+
+
+def test_d004_design_variable_may_be_specified(p):
+    p.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw,
+          A("DESIGN_VARIABLE", "ENTERED", "NONE", "SPECIFIED", "USER_ENTRY", source_ref="design review DR-1"),
+          V("SCALAR", num=20, unit="kHz"))
+
+
+@pytest.mark.parametrize("value", [
+    V("SCALAR", unit="kHz"),                                 # no payload
+    V("SCALAR", num=18, enum_val="SVPWM", unit="kHz"),       # stray field
+    V("INTERVAL", lo=20, hi=10, unit="kHz"),                 # lo > hi
+])
+def test_d005_malformed_proposals_are_refused(p, value):
+    with pytest.raises(PortError) as e:
+        p.p.propose(p.ai, p.rev, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", value, "loss balance", [])
+    assert_code(e, "VALUE_FORM_MISMATCH")
+
+
+def test_d006_values_in_two_revisions_are_independent(p, world, sql):
+    t = world.t["T1"]
+    var2 = uuid.uuid4()
+    sql("peep_ws", p.tenant, "INSERT INTO ws.product_variant VALUES (%s,%s,%s,%s)", (p.tenant, var2, t["product"], "V2"))
+    rev2 = uuid.uuid4()
+    sql("peep_wp2", p.tenant, "INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by) VALUES (%s,%s,%s,%s)",
+        (p.tenant, rev2, var2, world.user))
+    p.svc.create_system_root(p.ctx, rev2, "sys.product_root", "sys.roots@1.0.0")
+    p.svc.instantiate(p.ctx, rev2, "sys/inverter[1]", "inv.vsi2l/3w@1.2.0", {"PHASE": ["A", "B", "C"],
+                      "reverse_path_impl": "CO_PACKED_DIODE"}, "k2")
+    p.p.create_context(p.ctx, rev2, "DESIGN_WIDE", "DESIGN_WIDE", {})
+    attrs = A("DESIGN_VARIABLE", "ENTERED", "NONE", "ASSUMED", "USER_ENTRY")
+    p.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw, attrs, V("SCALAR", num=20, unit="kHz"))
+    p.p.set_parameter(p.ctx, rev2, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", "DESIGN_WIDE", attrs,
+                      V("SCALAR", num=16, unit="kHz"))
+    assert p.get("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw).value.num == 20
+    assert p.p.get_parameter(p.ctx, rev2, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", "DESIGN_WIDE").value.num == 16
+    p.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw, attrs, V("SCALAR", num=24, unit="kHz"))   # rewrite in rev 1
+    assert p.p.get_parameter(p.ctx, rev2, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", "DESIGN_WIDE").value.num == 16
