@@ -1,0 +1,15 @@
+# S1 rework (S1-R) — Owner decisions
+
+**Owner decision:** options chosen in the Claude session question cards on 2026-12-06, about 00:40–01:15 IST.
+**Context:** independent Claude pre-review of S1 (`tasks/S1/PREREVIEW_claude_r1.md`, `main` at `b631ace`), outcome REWORK_REQUIRED.
+
+| Item | Decision |
+|---|---|
+| PR-S1-001: a parameter proposal on a net that a binding absorbs | **Keep the absorbed net as a "merged into" marker** so the proposal stays valid; adopting it applies the value to the net it was merged into |
+| PR-S1-002: P4 bypass through instance configurability | **Approved fix**: an instance keeps its definition's configurability; P4 is evaluated from the definition |
+| PR-S1-003: GC-08 "required port" | **Every port is required unless the topology package marks it optional** (new `optional` flag per port; NEW item). Unbound required ports: reported for WORKING, blocking for RELEASE (GC-08) |
+| PR-S1-004: module-boundary rule | **Refactor**: WP3 and WP4A provide copy, serialise and check functions that WP2 calls in the same transaction; SELECT grants narrowed |
+| PR-S1-010: dropped deferrals | **Fix both now**: `StageInstance.ports`; the stage configuration moves to a WP3-owned record (GB-04), read by WP4A through WP3's function |
+| PR-S1-012: V.3 rule 4 (tenant_id in FKs) | **Add tenant_id** to the revision-scoped foreign keys in a new migration (0006) |
+
+The other findings (PR-S1-005…009, 011, 013…017) need no owner decision and are fixed in the same task.
