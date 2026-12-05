@@ -22,10 +22,11 @@ import psycopg
 
 from peep.analysis.evaluator_v0 import UNKNOWN, EvaluatorV0, binding_key, params_of
 from peep.analysis.ports import Truth
-from peep.db.session import unit_of_work
+from peep.db.session import scratch_unit_of_work, unit_of_work
 from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, PortDef, SlotDef
 from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, ValidationReport
 from peep.design_model.validation import run_checks
+from peep.revision.audit import audits_frozen_writes
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -299,11 +300,14 @@ def instantiated_hash(c, revision: UUID, stage_path: str) -> str:
 class StructureServiceImpl:
     """Implements ``peep.design_model.ports.StructureService`` and ``PathResolver`` for one session."""
 
-    def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID, *, scratch: bool = False):
         self.conn = conn
         self.tenant = tenant_id
+        self.scratch = scratch          # inside a rolled-back verification transaction (CL-11e R-08)
 
     def _uow(self, role: str = "peep_wp4a"):
+        if self.scratch:
+            return scratch_unit_of_work(self.conn, role)
         return unit_of_work(self.conn, role, self.tenant)
 
     # ------------------------------------------------------------------ helpers
@@ -365,6 +369,7 @@ class StructureServiceImpl:
                       (self.tenant, revision, scope, f.code, f.severity, f.element_path, f.message))
 
     # ------------------------------------------------------------------ system root (NEW, N-45)
+    @audits_frozen_writes()
     def create_system_root(self, ctx: CallContext, revision: DesignRevisionId, root_type_key: str,
                            package_ref: str) -> EntityRef:
         """Create the ``sys`` design object of a revision from a published root type (GC-02).
@@ -409,6 +414,7 @@ class StructureServiceImpl:
                       (self.tenant, revision, p.id, role, oid, otype[0], tid, tidx))
 
     # ------------------------------------------------------------------ instantiate (R-05 … R-08, R-12)
+    @audits_frozen_writes()
     def instantiate(self, ctx: CallContext, revision: DesignRevisionId, stage_slot_path: str,
                     topology: TopologyRevisionRef | str, configuration: dict[str, Any], idempotency_key: str) -> StageInstance:
         topology = topology if isinstance(topology, TopologyRevisionRef) else TopologyRevisionRef(topology)
@@ -526,6 +532,7 @@ class StructureServiceImpl:
                 c.execute('SET LOCAL ROLE "peep_wp4a"')
 
     # ------------------------------------------------------------------ bind_ports (R-09; DR-019)
+    @audits_frozen_writes()
     def bind_ports(self, ctx: CallContext, revision: DesignRevisionId, a: EntityRef, b: EntityRef) -> EntityRef:
         ctx = ctx.with_budget(30)
         ctx.check("bind_ports")
@@ -573,7 +580,17 @@ class StructureServiceImpl:
             for port_id in (pa[0], pb[0]):                     # one endpoint row per port: bound at most once (D-004)
                 c.execute("INSERT INTO wp4a.port_binding_endpoint (tenant_id, design_revision_id, port_instance_id, "
                           "port_binding_id) VALUES (%s,%s,%s,%s)", (self.tenant, revision, port_id, bid))
-            self._refresh_stage_hashes(c, revision, [pa[6], pb[6]])
+            touched = {r[0] for r in c.execute(
+                "SELECT DISTINCT m.net_instance_id FROM wp4a.port_instance_terminal x JOIN wp4a.net_membership m "
+                "ON m.design_object_id = x.design_object_id AND m.terminal_def_id = x.terminal_def_id "
+                "AND m.terminal_index = x.terminal_index WHERE x.port_instance_id IN (%s,%s)", (pa[0], pb[0])).fetchall()}
+            for nid in sorted(touched):
+                self._normalise_unified_net(c, revision, nid)
+            # every stage with a member on a touched net changes, not only the two bound stages (found with N-88 test)
+            members = [r[0] for r in c.execute(
+                "SELECT DISTINCT o.path FROM wp4a.net_membership m JOIN wp4a.design_object o ON o.id = m.design_object_id "
+                "WHERE m.net_instance_id = ANY(%s)", (sorted(touched),)).fetchall()]
+            self._refresh_stage_hashes(c, revision, [pa[6], pb[6], *members])
             self._replace_findings(c, revision, f"bind:{pa[2]}|{pb[2]}", extra)
             self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
         return EntityRef(bid, EntityKind.PORT_BINDING, revision)
@@ -587,6 +604,37 @@ class StructureServiceImpl:
         for st, h in hashes.items():
             update_instantiated_hash(c, revision, st, h)
         c.execute('SET LOCAL ROLE "peep_wp4a"')
+
+    def _normalise_unified_net(self, c, revision: UUID, net_id: UUID) -> None:
+        """N-88: name, owner and aliases of a unified net are a function of the set of bindings that reach it.
+
+        Candidates: for every binding and member role whose terminal lies in the net, ``lca#role[tag]`` (N-44). Name:
+        ``unified_net_name(candidates)``; owner: the object at the name's prefix. Aliases: every name the net held
+        before plus every other candidate, minus the name. Each part is order-free: the candidate set depends only on
+        the final bindings, and the alias set on the merged stage nets plus the candidates.
+        """
+        rows = c.execute(
+            "SELECT pa.path, pb.path, oa.path, ob.path, x.member_role FROM wp4a.port_binding b "
+            "JOIN wp4a.port_instance pa ON pa.id = b.port_a_id JOIN wp4a.port_instance pb ON pb.id = b.port_b_id "
+            "JOIN wp4a.design_object oa ON oa.id = pa.owner_object_id JOIN wp4a.design_object ob ON ob.id = pb.owner_object_id "
+            "JOIN wp4a.port_instance_terminal x ON x.port_instance_id = b.port_a_id "
+            "JOIN wp4a.net_membership m ON m.design_object_id = x.design_object_id AND m.terminal_def_id = x.terminal_def_id "
+            "AND m.terminal_index = x.terminal_index WHERE b.design_revision_id = %s AND m.net_instance_id = %s",
+            (revision, net_id)).fetchall()
+        if not rows:
+            return
+        cands = sorted({binding_candidate(_common_prefix(oa, ob), role, min(a, b)) for a, b, oa, ob, role in rows})
+        name = unified_net_name(cands)
+        owner = c.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
+                          (revision, name.split("#", 1)[0])).fetchone()[0]
+        current = c.execute("SELECT net_path FROM wp4a.net_instance WHERE id = %s", (net_id,)).fetchone()[0]
+        for alias in sorted(set(cands) | {current}):
+            if alias != name:
+                c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
+                          "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (self.tenant, revision, alias, net_id))
+        c.execute("DELETE FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s", (revision, name))
+        c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
+                  (name, owner, net_id))
 
     @staticmethod
     def _move_net_parameters(c, revision, old_net, new_net) -> None:
@@ -605,17 +653,17 @@ class StructureServiceImpl:
     def _unify(self, c, revision, ta, tb, lca: str, lca_id: UUID, role: str, port_a_path: str) -> list[Finding]:
         """DR-019: the unified net sits at the lowest common ancestor; old net paths stay as aliases."""
         def net_of(t):
-            return c.execute("SELECT n.id, n.net_path, n.domain_kind, n.expected_potential, n.isolation_group "
-                             "FROM wp4a.net_membership m JOIN wp4a.net_instance n ON n.id = m.net_instance_id "
+            return c.execute("SELECT n.id, n.net_path, n.domain_kind, n.expected_potential, n.isolation_group, "
+                             "n.net_def_id IS NULL FROM wp4a.net_membership m JOIN wp4a.net_instance n ON n.id = m.net_instance_id "
                              "WHERE m.design_object_id = %s AND m.terminal_def_id = %s AND m.terminal_index = %s",
                              (t[0], t[1], t[2])).fetchone()
         na, nb = net_of(ta), net_of(tb)
         findings: list[Finding] = []
         if na and nb and na[0] == nb[0]:
             return findings
-        seg = port_a_path[len(lca) + 1:] if port_a_path.startswith(lca + "/") else port_a_path
-        tag = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", seg)).strip("-")
-        new_path = f"{lca}#{role}[{tag}]"                               # NEW naming rule (N-44)
+        # Provisional name (N-44 rule); bind_ports then normalises every touched net from the full set of bindings
+        # (N-88, CX-CL-11e-D-006 r2), so the final name never depends on binding order.
+        new_path = binding_candidate(lca, role, port_a_path)
         keep = na or nb
         if keep is None:                                               # neither terminal in a net yet
             nid = uuid.uuid4()
@@ -638,10 +686,12 @@ class StructureServiceImpl:
                 self._move_net_parameters(c, revision, other[0], keep_id)        # GC-03: values follow the net
                 c.execute("UPDATE wp4a.net_alias SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
                 c.execute("DELETE FROM wp4a.net_instance WHERE id = %s", (other[0],))
+                if other[1] != new_path:
+                    c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
+                              "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (self.tenant, revision, other[1], keep_id))
+            if keep[1] != new_path:
                 c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
-                          "VALUES (%s,%s,%s,%s)", (self.tenant, revision, other[1], keep_id))
-            c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
-                      "VALUES (%s,%s,%s,%s)", (self.tenant, revision, keep[1], keep_id))
+                          "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (self.tenant, revision, keep[1], keep_id))
             c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
                       (new_path, lca_id, keep_id))
             if not other:
@@ -655,6 +705,7 @@ class StructureServiceImpl:
         return findings
 
     # ------------------------------------------------------------------ validate, NC declarations (R-10, R-11)
+    @audits_frozen_writes()
     def validate_structure(self, ctx: CallContext, revision: DesignRevisionId) -> ValidationReport:
         ctx.with_budget(60).check("validate_structure")
         with self._uow() as c:
@@ -663,6 +714,7 @@ class StructureServiceImpl:
             self._replace_findings(c, revision, "sys", findings)
         return ValidationReport(revision, tuple(findings))
 
+    @audits_frozen_writes()
     def declare_not_connected(self, ctx: CallContext, revision: DesignRevisionId, terminal_path_: str,
                               reason: str) -> EntityRef:
         ctx.with_budget(10).check("declare_not_connected")
@@ -747,6 +799,20 @@ class StructureServiceImpl:
 
 _COUNT_KEYS = ("design_objects", "virtual_terminals", "power_nets", "gate_nets", "net_memberships",
                "terminals_in_no_net", "ports")
+
+
+def binding_candidate(lca: str, role: str, anchor_port_path: str) -> str:
+    """The name one binding proposes for the net of one member role: ``lca#role[tag]`` (N-44, CX-CL-11c-D-003)."""
+    seg = anchor_port_path[len(lca) + 1:] if anchor_port_path.startswith(lca + "/") else anchor_port_path
+    tag = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", seg)).strip("-")
+    return f"{lca}#{role}[{tag}]"
+
+
+def unified_net_name(candidates: list[str]) -> str:
+    """The name of a net unified by one or more bindings (N-88): the candidate whose owner (the part before '#') is
+    highest in the tree, then the smallest string. A minimum under a total order, so the result does not depend on the
+    order in which the bindings were made (CX-CL-11e-D-006)."""
+    return min(candidates, key=lambda n: (n.split("#", 1)[0].count("/"), n))
 
 
 def _common_prefix(a: str, b: str) -> str:

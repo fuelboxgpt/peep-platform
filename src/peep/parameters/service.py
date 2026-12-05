@@ -22,6 +22,7 @@ from peep.db.session import unit_of_work
 from peep.design_model.ports import ParameterAttributes, ParameterValue
 from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES
 from peep.parameters.units import same_dimension
+from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -224,6 +225,7 @@ class ParameterServiceImpl:
             raise PortError("CONTEXT_VARIABLE_NOT_OPERATING", f"{bad} are not operating variables")
         return {k: ("UNKNOWN" if v is None else v) for k, v in variables.items()}
 
+    @audits_frozen_writes()
     def create_context(self, ctx: CallContext, revision: DesignRevisionId, context_type: str, key: str,
                        variables: dict[str, Any]) -> ContextRef:
         ctx.with_budget(10).check("create_context")
@@ -241,6 +243,7 @@ class ParameterServiceImpl:
                       "VALUES (%s,%s,%s,%s,%s,%s)", (self.tenant, cid, revision, context_type, key, json.dumps(vars_)))
         return ContextRef(cid, EntityKind.OPERATING_CONTEXT, revision)
 
+    @audits_frozen_writes()
     def create_envelope(self, ctx: CallContext, revision: DesignRevisionId, key: str, variables: dict[str, Any],
                         named_points: dict[str, dict[str, Any]]) -> Sequence[ContextRef]:
         """Envelope ``key`` with OPERATING_POINT contexts ``key/name`` (legacy key ``name``). Variables not given for a
@@ -266,6 +269,7 @@ class ParameterServiceImpl:
         return refs
 
     # ------------------------------------------------------------------ values (R-03 … R-06)
+    @audits_frozen_writes()
     def set_parameter(self, ctx: CallContext, revision: DesignRevisionId, bindable: BindableRef | str,
                       definition_version: str, context: ContextRef | str, attributes: ParameterAttributes,
                       value: ParameterValue | None, *, override_reason: str | None = None) -> EntityRef:
@@ -387,6 +391,7 @@ class ParameterServiceImpl:
                        ctx.actor.kind.value))
         return EntityRef(pid, EntityKind.PARAMETER_PROPOSAL, revision)
 
+    @audits_frozen_writes(lambda proposal, *_: proposal.revision)
     def adopt(self, ctx: CallContext, proposal: EntityRef, epistemic_status: str, *,
               source_ref: str | None = None) -> EntityRef:
         """A human adopts a proposal as ASSUMED, or as SPECIFIED with an accountable source (N-01, T1-26)."""

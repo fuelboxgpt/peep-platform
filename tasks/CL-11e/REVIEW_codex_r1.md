@@ -1,0 +1,57 @@
+# Review — CL-11e — deliverables — round 1
+
+| Field | Value |
+|---|---|
+| Reviewer | ChatGPT / Codex (GPT-6; 5 Dec 2026) |
+| Reviewed branch / commit | `task/CL-11e` / `dc834c5e4117cdbeb16cd9ec1ff3f1383c65bb7b` (requested review target; parent `5775c01`) |
+| Inputs read | `CLAUDE.md`; `tasks/CL-11e/TASK_PACKET.md`; `tasks/CL-11e/RESULT_r1.md`; `tasks/templates/REVIEW_TEMPLATE.md`; `tasks/CL-11c/REVIEW_codex_r1.md`; `docs/decisions/DCP-001_S1_Decision_Closure_Pack.md`; `contracts/schemas/domain/lockfile.schema.json`; `contracts/errors/error_codes.json`; `src/peep/revision/ports.py`; `migrations/sql/0005_wp2_revision_lifecycle.sql`; `migrations/versions/0005_wp2_revision_lifecycle.py`; `src/peep/db/session.py`; `src/peep/design_model/structure.py`; `src/peep/revision/lockfile.py`; `src/peep/revision/content.py`; `src/peep/revision/service.py`; `tests/db/test_revision.py`; scoped comparison and CI run for `dc834c5`. |
+| Outcome | REWORK_REQUIRED |
+
+## Findings
+
+| ID | Severity | Location | Finding | Evidence | Recommended correction | Prior ID | Closure |
+|---|---|---|---|---|---|---|---|
+| CX-CL-11e-D-001 | CRITICAL | `src/peep/revision/content.py:91-98` | The content hash omits `wp3.parameter_instance.artifact_ref`. A change to the referenced artifact therefore leaves the serialized parameter row and frozen revision hash unchanged, so verification cannot detect that content change. | The selected parameter columns include `source_ref`, values, provenance and other fields, but not `artifact_ref`; N-84 claims coverage of parameter content. | Include a stable, copy-invariant artifact identity/content reference in the serialization (without embedding an unstable row UUID), and add a test that mutates/tampers with this reference and proves the recomputed hash changes. | — | NEW |
+| CX-CL-11e-D-002 | CRITICAL | `src/peep/revision/service.py:260-264`; `DCP-001_S1_Decision_Closure_Pack.md:92` | GC-06 requires the author alone to freeze WORKING revisions. The implementation checks only the RELEASE separation-of-duties rule; a different user can successfully freeze a WORKING revision authored by someone else. | `request_freeze` obtains the author, then rejects only when RELEASE and author equals actor. The port contract also states “author alone may freeze” for WORKING. | Enforce actor == revision author for WORKING, retain the distinct-author requirement for RELEASE, and add positive and negative tests for both classes. | — | NEW |
+| CX-CL-11e-D-003 | MAJOR | `src/peep/revision/service.py:253-261`; `tests/db/test_revision.py:207-213` | Freeze idempotency is not safe for concurrent retries. The idempotency lookup happens before the revision row lock. If two requests with the same key arrive together, the second can observe no evaluation, wait for the first, then see FROZEN and raise ILLEGAL_TRANSITION instead of returning the stored evaluation. The existing test is sequential. | The revision is locked only after the initial lookup, and there is no second key lookup after that lock. | Serialize requests by revision/key before the lookup, or recheck the stored key after acquiring the revision lock; add a concurrent same-key test asserting both callers receive the same evaluation. | — | NEW |
+| CX-CL-11e-D-004 | CRITICAL | `tasks/CL-11e/TASK_PACKET.md:26, 34`; `src/peep/revision/service.py:539-548`; `tests/db/test_revision.py:228-242` | R-09 is not implemented end-to-end. The helper records a rejected frozen write only when called, but the structure and parameter writers do not call it. The test manually invokes the helper after catching each write error, so it proves the helper, not that a rejected write is audited. The scope table explicitly defers caller wiring, which conflicts with R-09 and the stated acceptance rule that each requirement is implemented and tested. | RESULT_r1 also lists wiring as a gap for CL-07b. | Resolve the scope/acceptance conflict explicitly. To meet R-09 here, wire the caller/API path to record the rejection in a separate transaction and test the actual public write path; otherwise obtain an owner-approved criterion change and do not mark R-09 met. | — | NEW |
+| CX-CL-11e-D-005 | MAJOR | `src/peep/revision/service.py:135-145`; `tasks/CL-11e/RESULT_r1.md:33`; `tests/db/test_revision.py:320-330` | R-06 copy is incomplete for frozen parents containing adopted or DERIVED parameter values. The implementation refuses the entire copy with COPY_VERIFICATION_FAILED; the packet requires the S1 copy operation, and the result leaves the resolution to an owner decision. | A parent with adopted values is explicitly tested to fail; derived values are rejected by the same guard. No test demonstrates a complete copy for either class. | Obtain and record an owner decision on how these revision-scoped/proposal/run references are copied, then implement and test the chosen behavior before claiming R-06 complete. | — | NEW |
+| CX-CL-11e-D-006 | MAJOR | `src/peep/revision/service.py:484-505, 523-528`; `tasks/CL-11e/RESULT_r1.md:46` | Verification replay can report a false structure mismatch for a valid frozen design. It replays bindings in sorted smaller-port-path order, while N-80 acknowledges that binding order can affect unified net naming. If the original order differed, replay may produce a different net name/hash even though stored content was not tampered with. | The limitation is disclosed as N-80, but no test demonstrates that valid binding-order variants verify successfully. | Make net identity/hash independent of bind order, or persist/replay the canonical operation order; test designs where multiple bindings touch the same net and the persisted order differs from lexical order. | — | NEW |
+| CX-CL-11e-D-007 | MINOR | `migrations/sql/0005_wp2_revision_lifecycle.sql:64-71` | The migration grants SELECT on `wp2.revision_transition` to WP3, WP4A, WP5, AI and integrity, and SELECT on `wp4a.structure_operation` to WP3 and WP5. The reviewed implementation uses transition rows through WP2 and reads structure operations for WP2 hashing; the extra module grants expand access without a demonstrated consumer. | RLS limits these reads to the current tenant, but does not make unnecessary cross-module access least-privilege. | Grant only the roles with a documented consumer; record the reason for any additional role and add a role-access test if the wider grants are intentional. | — | NEW |
+
+## Observations
+
+- R-03’s canonical lockfile hash implementation excludes only the hash field and hashes header plus A–D. The generated document omits E and the test validates it against the lockfile schema. The lockfile schema requires A–D and permits E, so omission is valid. Section A is refreshed from object-type and parameter-definition package references with dependency closure; B is sourced from topology pins; C and D are empty as described. The lockfile hash implementation itself is consistent with the stated rule.
+- The content serialization is path/key based for its main revision references and excludes registry IDs and RECORD tables, but D-001 means it does not cover every parameter field. Also, the final `content_hash` includes `lockfile_hash`; because N-85 includes `generated_at` in that hash and every submit gets a new time, the full hash is not copy-invariant even when the serialized content is. R-04 and N-84/N-85 should state whether “copy-invariant” applies to the content serialization or to the final combined hash.
+- N-75, N-76, N-77, N-78, N-79 and N-83 are clearly reported implementation choices; code supports their stated behavior, subject to the source limitation below. N-80 honestly discloses the order sensitivity, but that limitation weakens verify_lockfile as described in D-006. N-81 correctly reports a copy gap rather than hiding it. N-82 describes a helper, not complete TR-5 behavior. N-84 overstates coverage because `artifact_ref` is omitted. N-85 is disclosed and matches the timestamp/header code.
+- Least-privilege note: the new `revision_transition` table has ENABLE and FORCE RLS and a tenant-isolation policy. The migration is additive/forward-only; the Alembic downgrade refuses reversal. The changed SQL uses no caller-supplied SQL fragments. The inspected service error-code strings are present in the error catalogue.
+
+## Acceptance-criteria check
+
+| AC | Status (MET / PARTIAL / NOT_MET / NOT_VERIFIABLE) | Note |
+|---|---|---|
+| R-01 | MET | Draft creation, one-draft constraint, audit and refusal paths have positive/negative evidence. |
+| R-02 | MET | Lifecycle transitions, terminal rejection, required notes and audit/transition records are exercised. |
+| R-03 | MET | Header/A–D generation, canonical hash, schema validation, E omission, and a negative B-without-A case are exercised. Exact S1 normative wording was not independently available (see below). |
+| R-04 | PARTIAL | UUID-free serialization and unchanged hash after failed writes are tested, but `artifact_ref` is absent from the hash input (D-001); copy-invariance wording is ambiguous. |
+| R-05 | PARTIAL | P1–P5/P6 behavior, stored refusal evaluation, assessment basis, and sequential idempotency have tests. WORKING author authorization and concurrent idempotency are defective (D-002, D-003). |
+| R-06 | PARTIAL | Successful ordinary copy is tested in a SERIALIZABLE transaction with verification and no header/RECORD copy. Adopted/DERIVED parents are rejected and unresolved (D-005). |
+| R-07 | PARTIAL | Stored lockfile retrieval is exercised through R-03; no negative missing-header test for `get_lockfile` was found. |
+| R-08 | PARTIAL | Scratch replay rollback and tampered topology-hash detection are tested. Binding-order sensitivity remains (D-006), and no test checks closure completeness after coordinated pin tampering. |
+| R-09 | NOT_MET | The helper is tested by manually calling it; no writer/API path invokes it after a rejected frozen write (D-004). |
+
+## Validation-claims check
+
+The result reports 618 PostgreSQL 16 tests passed and Ruff clean. I verified GitHub Actions run 47543291657 for `dc834c5`: the test job completed successfully, with both `ruff check src tests migrations` and `pytest -q` successful. I could not run either command locally because this workspace is only a project mirror and has no checkout of `fuelboxgpt/peep-platform` or PostgreSQL test DSN. No simulation or physical validation is claimed.
+
+## Items the reviewer could not verify
+
+- The exact S1 Rev 0.2 source and T1-29…T1-39 table under `docs/architecture/src` were not available through the repository files I could retrieve. I checked the task packet, schema, DCP-001, code comments and related contracts, but cannot independently attest to every quoted S1 clause.
+- Local execution of pytest and Ruff was not possible; CI for the requested commit is verified as above.
+- At review time, the named branch had advanced beyond `dc834c5`. The review is pinned to the requested commit. The review file is being added at the current branch tip to preserve later branch history; only this review file is changed by this commit.
+
+## Decisions the reviewer believes need the owner
+
+- Resolve the R-09 scope contradiction (requirement versus deferred writer/API wiring).
+- Decide how copying adopted and DERIVED parameter references should behave (N-81/Q-18).
+- Clarify whether copy invariance applies to serialized content only or to the final content hash that includes a timestamp-dependent lockfile hash.
