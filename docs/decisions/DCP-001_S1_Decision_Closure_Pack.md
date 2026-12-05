@@ -4,7 +4,7 @@
 |---|---|
 | Document ID | PEEP-DCP-001 |
 | Revision | 0.2 (answers Codex review r1: CX-CL-03-06-D-001, D-002) |
-| Status | **OWNER DECIDED 2026-12-05:** all recommendations approved; GC-07 approved later the same day (§10, 23:58 IST). The record is `tasks/CL-03-06/DECISIONS.md`; §10 summarises it. The recommendation texts below are kept as they were put to the owner |
+| Status | **OWNER DECIDED 2026-12-05:** all recommendations approved; GC-07 approved later the same day (§10, before 23:52 IST). The record is `tasks/CL-03-06/DECISIONS.md`; §10 summarises it. The recommendation texts below are kept as they were put to the owner |
 | Task | CL-03 (OD-01 reframing), CL-04 part 1 (disagreement-register dispositions and errata), CL-05 (document precedence), CL-06 (gate decision pack) |
 | Branch | `task/CL-03-06` |
 | Date | 2026-12-05 |
@@ -170,9 +170,9 @@ The author transcribes the reply into `tasks/CL-03-06/DECISIONS.md`. Approved it
 | GA-01 … GA-06, GA-08, GA-09 | Approved as recommended | DR-010, DR-011, DR-017, DR-018, DR-030, DR-031, DR-002 APPROVED; OD-14, OD-03 APPROVED |
 | GB-01 … GB-04 | Approved as recommended | OD-02, OD-04 APPROVED; GB-01 performance check still to run in S1 week 1 |
 | GC-01 … GC-06, GC-08, GC-09 | Approved as recommended | DR-019 APPROVED; OI-031…OI-034 CLOSED |
-| **GC-07** `dcl.2w` oracle | Not approved at 02:51; **approved at 23:58 IST** (option a), with the port named DC_2W as in S1 §4.1 (owner decision N-56) | APPROVED. S1 Q-10 closed; gate GC complete. The structure stays labelled FIXTURE in tests until the WP4A owner supplies a sourced one |
+| **GC-07** `dcl.2w` oracle | Not approved at 02:51; **approved before 23:52 IST** (option a), with the port named DC_2W as in S1 §4.1 (owner decision N-56) | APPROVED. S1 Q-10 closed; gate GC complete. The structure stays labelled FIXTURE in tests until the WP4A owner supplies a sourced one |
 | OD-01a, OD-01c | Approved | DR-046 APPROVED; DR-016 APPROVED (interchange form only) |
 | OD-01b engine | Not decided by design | Open, gate GD |
 | §7 dispositions | Approved as proposed | Items marked "Closed" in §7 are closed; the others keep the state shown |
 
-Channel: owner message in the Claude session, 2026-12-05 02:51 IST, "approve all except GC-07". GC-07: owner question card in the Claude session, 2026-12-05 about 23:58 IST, "Approve the proposal".
+Channel: owner message in the Claude session, 2026-12-05 02:51 IST, "approve all except GC-07". GC-07: owner question card in the Claude session, 2026-12-05, answered before 23:52 IST (git time of commit `fede301`, which records it; wording confirmed by the owner on 2026-12-06), "Approve the proposal".
