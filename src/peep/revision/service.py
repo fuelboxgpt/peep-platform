@@ -372,9 +372,9 @@ class RevisionServiceImpl:
 
     @staticmethod
     def _p3(stored: list[tuple], fresh: list[tuple]) -> PreconditionResult:
-        """The system-scope structural validation report (all stages) is stored and current (N-76). Structure writes
-        other than bind_ports and validate_structure do not refresh it, so a caller runs validate_structure before
-        submitting (PR-S1-016; documented on I-8)."""
+        """The system-scope structural validation report (all stages) is stored and current (N-76). bind_ports,
+        declare_not_connected and validate_structure refresh it; instantiate does not, so a caller runs
+        validate_structure before submitting (PR-S1-016; documented on I-8)."""
         if stored == fresh:
             return PreconditionResult("P3", True, tuple(f"{x[0]} {x[1]} {x[2]}" for x in stored))
         return PreconditionResult("P3", False, (("stored system validation report is missing or stale; run "

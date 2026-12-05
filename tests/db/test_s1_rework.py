@@ -434,6 +434,9 @@ def test_201_declarations_and_bindings_in_either_order_give_the_same_findings_an
                  lambda rev=rev: _bind(s, rev, "sys/dclink[1]:DC_2W", "sys/inverter[1]:DC_IN")]
         for step in (steps if nc_first else steps[::-1]):
             step()
+        with unit_of_work(conn, "peep_wp4a", s.tenant) as c:            # stored sys report already current (P3)
+            stored, fresh = wp4a_port.system_report(c, rev)
+        assert stored == fresh
         s.svc.validate_structure(s.ctx, rev)
         assert s.q("SELECT count(*) FROM wp4a.structure_finding WHERE design_revision_id = %s AND code = 'CV-02'",
                    (rev,))[0][0] == 0
@@ -465,7 +468,10 @@ def test_202_conflicting_bindings_give_the_same_content_in_either_order(conn, wo
         for a, b in order:
             _bind(s, rev, a, b)
         assert "CV-04" in {f.code for f in s.svc.validate_structure(s.ctx, rev).findings}   # the short is still reported
-        seen.add(_content(conn, s.tenant, rev))
+        with unit_of_work(conn, "peep_wp4a", s.tenant) as c:            # P5's list: same in both orders (PR-S1-303)
+            p5 = tuple(wp4a_port.open_findings(c, rev))
+        assert any("CV-04 ERROR" in x for x in p5)
+        seen.add((_content(conn, s.tenant, rev), p5))
     assert len(seen) == 1
 
 
@@ -513,3 +519,30 @@ def test_207_an_optional_stage_gate_port_does_not_hide_the_position_gate_ports(c
     found = {f.element_path for f in s.svc.validate_structure(s.ctx, s.rev).findings if f.code == "PORT_UNBOUND"}
     assert {f"sys/inverter[1]/leg[{ph}]/{sw}:GATE" for ph in "ABC" for sw in ("S_hi", "S_lo")} <= found
     assert not {p for p in found if ":GATE_" in p}
+
+
+# ------------------------------------------------------------------ S1-R final check (tasks/S1/REVIEW_claude_r4.md)
+def test_301_a_domain_clash_through_a_binding_is_reported_by_the_system_run_and_listed_in_p5(conn, world, sql):
+    """Terminals state no domain, so only the net templates show the clash; it must survive outside the 'bind:' log."""
+    s = S1(conn, world, sql)
+    np_ = copy.deepcopy(DCLINKS)
+    np_["version"], np_["topologies"][0]["variant"] = "1.0.3", "2w_np"
+    np_["label"] = "FIXTURE test package for PR-S1-301 (net domains swapped, no potentials); not a source structure"
+    for net, dom in zip(np_["object_types"][1]["nets"], ("DC_RAIL_NEG", "DC_RAIL_POS"), strict=True):
+        net["domain"] = dom
+        net.pop("potential", None)
+    publish(conn, world, "T1", np_)
+    s.inst("sys/dclink[1]", DCL, {})
+    s.inst("sys/dclink[2]", "dcl/2w_np@1.0.0", {})
+    s.svc.bind_ports(s.ctx, s.rev, s.port("sys/dclink[1]:DC_2W"), s.port("sys/dclink[2]:DC_2W"))
+    errs = {f.element_path for f in s.svc.validate_structure(s.ctx, s.rev).findings
+            if f.code == "CV-03" and f.severity == "ERROR"}
+    assert len(errs) == 2 and all(p.startswith("sys#") for p in errs)          # both unified rails
+    with unit_of_work(conn, "peep_wp4a", s.tenant) as c:                        # P5 reads exactly this list
+        p5 = wp4a_port.open_findings(c, s.rev)
+    assert sum("CV-03 ERROR" in x and "[sys]" in x for x in p5) == 2
+    # PR-S1-302: field by field, the potentials stated only by dclink[1]'s nets are kept on the unified nets
+    pots = {p for (p,) in s.q("SELECT expected_potential FROM wp4a.net_instance WHERE design_revision_id = %s "
+                              "AND merged_into IS NULL AND net_path LIKE 'sys#%%'", (s.rev,))}
+    assert pots == {"P", "N"}
+

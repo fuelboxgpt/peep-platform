@@ -124,17 +124,25 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
                                                         "only where stated"))
     # CV-04: distinct expected potentials never share a net (from the net templates that contributed members)
     pot: dict[TermKey, set[str]] = defaultdict(set)
+    tdom: dict[TermKey, set[str]] = defaultdict(set)
     for o in by_id.values():
         cfg, domains = stage_of(o)
         model = StructureModel(k, domains, cfg)
         for _c, nd, _v, members in model.net_template_sets([o]):
-            if nd.expected_potential:
-                for key in members:
+            for key in members:
+                if nd.expected_potential:
                     pot[key].add(nd.expected_potential)
+                if nd.domain_kind and nd.domain_kind != "UNSTATED":
+                    tdom[key].add(nd.domain_kind)
     for nid, keys in net_members.items():
         ps = set().union(*(pot.get(key, set()) for key in keys))
         if len(ps) > 1:
             findings.append(Finding("CV-04", "ERROR", net_info[nid][0], f"expected potentials {sorted(ps)} share one net"))
+        # CV-03 from the final structure (PR-S1-301): the net templates whose members a net now joins disagree on the
+        # domain - e.g. a binding joins a DC_RAIL_POS net to a DC_RAIL_NEG net whose terminals state no domain
+        ds = set().union(*(tdom.get(key, set()) for key in keys))
+        if len(ds) > 1:
+            findings.append(Finding("CV-03", "ERROR", net_info[nid][0], f"net joins net domains {sorted(ds)}"))
     # CV-05: signal nets have exactly one driver (OUT) and at least one receiver
     not_evaluable = 0
     for nid, keys in net_members.items():

@@ -680,15 +680,19 @@ class StructureServiceImpl:
         c.execute("DELETE FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s", (revision, name))
         c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
                   (name, owner, net_id))
-        # PR-S1-202 (owner: same fingerprint whatever the order): when merged stage nets disagree on domain, expected
-        # potential or isolation group (CV-03/CV-04, reported by the sys run), the unified net takes the smallest of
-        # their attribute triples. The kept net always holds the smallest triple so far and every absorbed net keeps its
-        # own as a marker, so the result is the minimum over all merged stage nets, whatever the binding order.
-        triples = c.execute("SELECT domain_kind, expected_potential, isolation_group FROM wp4a.net_instance "
-                            "WHERE id = %s OR merged_into = %s", (net_id, net_id)).fetchall()
-        best = min(triples, key=lambda t: tuple((v is None, "" if v is None else str(v)) for v in t))
+        # PR-S1-202 (owner: same fingerprint whatever the order). Field by field (PR-S1-302): a unified net takes, for
+        # domain, expected potential and isolation group, the smallest stated value among its merged stage nets; a value
+        # stated by only one of them is kept, so nothing is dropped without a conflict. The kept net always holds the
+        # smallest values so far and every absorbed net keeps its own as a marker, so the result does not depend on the
+        # binding order. Conflicts are reported by the sys run from the net templates (CV-03, CV-04: PR-S1-301).
+        rows = c.execute("SELECT domain_kind, expected_potential, isolation_group FROM wp4a.net_instance "
+                         "WHERE id = %s OR merged_into = %s", (net_id, net_id)).fetchall()
+        merged = []
+        for i in range(3):
+            stated = sorted({r[i] for r in rows if r[i] is not None and not (i == 0 and r[i] == "UNSTATED")})
+            merged.append(stated[0] if stated else ("UNSTATED" if i == 0 else None))
         c.execute("UPDATE wp4a.net_instance SET domain_kind = %s, expected_potential = %s, isolation_group = %s "
-                  "WHERE id = %s", (*best, net_id))
+                  "WHERE id = %s", (*merged, net_id))
 
     @staticmethod
     def _recheck_quantities(c, revision, nets) -> None:
