@@ -580,7 +580,17 @@ class StructureServiceImpl:
             for port_id in (pa[0], pb[0]):                     # one endpoint row per port: bound at most once (D-004)
                 c.execute("INSERT INTO wp4a.port_binding_endpoint (tenant_id, design_revision_id, port_instance_id, "
                           "port_binding_id) VALUES (%s,%s,%s,%s)", (self.tenant, revision, port_id, bid))
-            self._refresh_stage_hashes(c, revision, [pa[6], pb[6]])
+            touched = {r[0] for r in c.execute(
+                "SELECT DISTINCT m.net_instance_id FROM wp4a.port_instance_terminal x JOIN wp4a.net_membership m "
+                "ON m.design_object_id = x.design_object_id AND m.terminal_def_id = x.terminal_def_id "
+                "AND m.terminal_index = x.terminal_index WHERE x.port_instance_id IN (%s,%s)", (pa[0], pb[0])).fetchall()}
+            for nid in sorted(touched):
+                self._normalise_unified_net(c, revision, nid)
+            # every stage with a member on a touched net changes, not only the two bound stages (found with N-88 test)
+            members = [r[0] for r in c.execute(
+                "SELECT DISTINCT o.path FROM wp4a.net_membership m JOIN wp4a.design_object o ON o.id = m.design_object_id "
+                "WHERE m.net_instance_id = ANY(%s)", (sorted(touched),)).fetchall()]
+            self._refresh_stage_hashes(c, revision, [pa[6], pb[6], *members])
             self._replace_findings(c, revision, f"bind:{pa[2]}|{pb[2]}", extra)
             self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
         return EntityRef(bid, EntityKind.PORT_BINDING, revision)
@@ -594,6 +604,37 @@ class StructureServiceImpl:
         for st, h in hashes.items():
             update_instantiated_hash(c, revision, st, h)
         c.execute('SET LOCAL ROLE "peep_wp4a"')
+
+    def _normalise_unified_net(self, c, revision: UUID, net_id: UUID) -> None:
+        """N-88: name, owner and aliases of a unified net are a function of the set of bindings that reach it.
+
+        Candidates: for every binding and member role whose terminal lies in the net, ``lca#role[tag]`` (N-44). Name:
+        ``unified_net_name(candidates)``; owner: the object at the name's prefix. Aliases: every name the net held
+        before plus every other candidate, minus the name. Each part is order-free: the candidate set depends only on
+        the final bindings, and the alias set on the merged stage nets plus the candidates.
+        """
+        rows = c.execute(
+            "SELECT pa.path, pb.path, oa.path, ob.path, x.member_role FROM wp4a.port_binding b "
+            "JOIN wp4a.port_instance pa ON pa.id = b.port_a_id JOIN wp4a.port_instance pb ON pb.id = b.port_b_id "
+            "JOIN wp4a.design_object oa ON oa.id = pa.owner_object_id JOIN wp4a.design_object ob ON ob.id = pb.owner_object_id "
+            "JOIN wp4a.port_instance_terminal x ON x.port_instance_id = b.port_a_id "
+            "JOIN wp4a.net_membership m ON m.design_object_id = x.design_object_id AND m.terminal_def_id = x.terminal_def_id "
+            "AND m.terminal_index = x.terminal_index WHERE b.design_revision_id = %s AND m.net_instance_id = %s",
+            (revision, net_id)).fetchall()
+        if not rows:
+            return
+        cands = sorted({binding_candidate(_common_prefix(oa, ob), role, min(a, b)) for a, b, oa, ob, role in rows})
+        name = unified_net_name(cands)
+        owner = c.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
+                          (revision, name.split("#", 1)[0])).fetchone()[0]
+        current = c.execute("SELECT net_path FROM wp4a.net_instance WHERE id = %s", (net_id,)).fetchone()[0]
+        for alias in sorted(set(cands) | {current}):
+            if alias != name:
+                c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
+                          "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (self.tenant, revision, alias, net_id))
+        c.execute("DELETE FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s", (revision, name))
+        c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
+                  (name, owner, net_id))
 
     @staticmethod
     def _move_net_parameters(c, revision, old_net, new_net) -> None:
@@ -620,15 +661,9 @@ class StructureServiceImpl:
         findings: list[Finding] = []
         if na and nb and na[0] == nb[0]:
             return findings
-        seg = port_a_path[len(lca) + 1:] if port_a_path.startswith(lca + "/") else port_a_path
-        tag = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", seg)).strip("-")
-        # NEW naming rule (N-44), made independent of binding order (N-88, CX-CL-11e-D-006): every binding proposes
-        # `lca#role[tag]`; a net already unified by an earlier binding keeps whichever candidate ranks first.
-        candidates = [f"{lca}#{role}[{tag}]"] + [n[1] for n in (na, nb) if n and n[5]]
-        new_path = unified_net_name(candidates)
-        if new_path.split("#", 1)[0] != lca:                           # an earlier, higher candidate wins
-            lca_id = c.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
-                               (revision, new_path.split("#", 1)[0])).fetchone()[0]
+        # Provisional name (N-44 rule); bind_ports then normalises every touched net from the full set of bindings
+        # (N-88, CX-CL-11e-D-006 r2), so the final name never depends on binding order.
+        new_path = binding_candidate(lca, role, port_a_path)
         keep = na or nb
         if keep is None:                                               # neither terminal in a net yet
             nid = uuid.uuid4()
@@ -764,6 +799,13 @@ class StructureServiceImpl:
 
 _COUNT_KEYS = ("design_objects", "virtual_terminals", "power_nets", "gate_nets", "net_memberships",
                "terminals_in_no_net", "ports")
+
+
+def binding_candidate(lca: str, role: str, anchor_port_path: str) -> str:
+    """The name one binding proposes for the net of one member role: ``lca#role[tag]`` (N-44, CX-CL-11c-D-003)."""
+    seg = anchor_port_path[len(lca) + 1:] if anchor_port_path.startswith(lca + "/") else anchor_port_path
+    tag = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", seg)).strip("-")
+    return f"{lca}#{role}[{tag}]"
 
 
 def unified_net_name(candidates: list[str]) -> str:

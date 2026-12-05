@@ -1,5 +1,6 @@
 """CL-11e revision lifecycle, freeze, lockfile and copy (R-01…R-09, tasks/CL-11e/TASK_PACKET.md); S1 T1-29…T1-39."""
 
+import copy
 import itertools
 import json
 import threading
@@ -13,17 +14,19 @@ from referencing import Registry, Resource
 from peep.db.session import unit_of_work
 from peep.design_model.ports import ParameterAttributes as A
 from peep.design_model.ports import ParameterValue as V
-from peep.design_model.structure import unified_net_name
+from peep.design_model.structure import instantiated_hash, unified_net_name
 from peep.revision import content as content_mod
 from peep.revision.ports import FreezeClass, RevisionState
 from peep.revision.service import RevisionServiceImpl
 from peep.shared.actors import Actor, ActorKind
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
+from peep.shared.ids import EntityKind, EntityRef
 
 from .conftest import ROOT, assert_code
+from .test_knowledge import publish
 from .test_parameters import P
-from .test_structure import DCL
+from .test_structure import DCL, DCLINKS, S1
 
 pytestmark = pytest.mark.db
 SCHEMA = ROOT / "contracts" / "schemas"
@@ -422,6 +425,54 @@ def test_r01_plain_draft_and_audit(r, conn, world, sql):
     assert sql("peep_wp2", world.t["T2"]["tenant"], "SELECT state FROM wp2.design_revision WHERE id = %s", (rid,),
                fetch=True) == [("DRAFT",)]
 
+
+
+def _dual_port_dclinks():
+    """FIXTURE test package (not a source structure): a DC link with two DC_BUS_2W ports on the same P and N nets, so
+    that several bindings reach one net and a binding can reconnect nets that are already unified (CX-CL-11e-D-006)."""
+    dual = copy.deepcopy(DCLINKS)
+    dual["version"] = "1.0.2"
+    dual["label"] = "FIXTURE test package for CX-CL-11e-D-006 (two ports on one net); not a source structure"
+    dual["topologies"][0]["variant"] = "2w_dual"
+    stage = dual["object_types"][1]
+    stage["ports"].append({**stage["ports"][0], "name": "DC_2W_B"})
+    return dual
+
+
+TRIANGLE = (("sys/dclink[1]:DC_2W", "sys/dclink[2]:DC_2W"), ("sys/dclink[1]:DC_2W_B", "sys/dclink[3]:DC_2W"),
+            ("sys/dclink[2]:DC_2W_B", "sys/dclink[3]:DC_2W_B"))      # a cycle: the last binding is always redundant
+
+
+def test_d006_net_names_owners_aliases_and_hashes_do_not_depend_on_binding_order(conn, world, sql):
+    s = S1(conn, world, sql)
+    publish(conn, world, "T1", _dual_port_dclinks())
+    t = world.t["T1"]
+    seen = set()
+    for n, order in enumerate(itertools.permutations(TRIANGLE)):
+        var, rev = uuid.uuid4(), uuid.uuid4()
+        sql("peep_ws", s.tenant, "INSERT INTO ws.product_variant VALUES (%s,%s,%s,%s)", (s.tenant, var, t["product"], f"P{n}"))
+        sql("peep_wp2", s.tenant, "INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by) "
+            "VALUES (%s,%s,%s,%s)", (s.tenant, rev, var, world.user))
+        s.svc.create_system_root(s.ctx, rev, "sys.product_root", "sys.roots@1.0.0")
+        for i in (1, 2, 3):
+            s.svc.instantiate(s.ctx, rev, f"sys/dclink[{i}]", "dcl/2w_dual@1.0.0", {}, f"k{i}")
+        for a, b in order:
+            ra, rb = s.svc.resolve_path(s.ctx, rev, a), s.svc.resolve_path(s.ctx, rev, b)
+            s.svc.bind_ports(s.ctx, rev, EntityRef(ra.id, EntityKind.PORT_INSTANCE, rev),
+                             EntityRef(rb.id, EntityKind.PORT_INSTANCE, rev))
+        nets = tuple(sorted(s.q("SELECT n.net_path, o.path FROM wp4a.net_instance n JOIN wp4a.design_object o "
+                                "ON o.id = n.owner_object_id WHERE n.design_revision_id = %s", (rev,))))
+        aliases = tuple(sorted(s.q("SELECT a.alias_path, n.net_path FROM wp4a.net_alias a JOIN wp4a.net_instance n "
+                                   "ON n.id = a.net_instance_id WHERE a.design_revision_id = %s", (rev,))))
+        hashes = tuple(s.q("SELECT stage_path, instantiated_structure_hash FROM wp2.lockfile_topology_pin "
+                           "WHERE design_revision_id = %s ORDER BY 1", (rev,)))
+        with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # stored pins are current for every stage
+            assert hashes == tuple((st, instantiated_hash(c, rev, st)) for st, _ in hashes)
+        seen.add((nets, aliases, hashes))
+    assert len(seen) == 1                                          # all 6 orders: same names, owners, aliases, hashes
+    (nets, aliases, _), = seen
+    assert dict(nets) == {"sys#neg[dclink-1-DC_2W]": "sys", "sys#pos[dclink-1-DC_2W]": "sys"}
+    assert {"sys/dclink[3]#P", "sys#pos[dclink-1-DC_2W_B]", "sys#pos[dclink-2-DC_2W_B]"} <= {a for a, _ in aliases}
 
 
 def test_d006_unified_net_name_does_not_depend_on_binding_order():
