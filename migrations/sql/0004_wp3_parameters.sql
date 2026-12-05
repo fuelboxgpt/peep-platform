@@ -88,7 +88,8 @@ BEGIN
 END $$;
 
 -- ======================================================================= operating contexts (R-02)
--- Envelopes group named points (Rev 1.1 §9.4). Registry-less CONTENT rows (no S1 entity kind exists for them).
+-- Envelopes group named points (Rev 1.1 §9.4). Registered CONTENT rows of the NEW kind OPERATING_ENVELOPE (R-08; N-62 revised
+-- after CX-CL-11d-D-001: S1 names no kind for them).
 CREATE TABLE wp3.operating_envelope (
   tenant_id            uuid NOT NULL,
   id                   uuid PRIMARY KEY,

@@ -411,10 +411,26 @@ def test_d001_envelopes_are_registered(p):
     "value_form = 'STRUCTURED'",                             # STRUCTURED row without structured, num set
     "value_form = 'ARTIFACT'",                               # ARTIFACT row without artifact_ref
     "value_form = 'INTERVAL', lo = 1, hi = 2",               # INTERVAL row with a stray num
+    "value_form = 'BOOLEAN', bool_val = true",               # BOOLEAN row with a stray num
+    "value_form = 'BOOLEAN', num = NULL",                    # BOOLEAN row without bool_val
+    "epistemic_status = 'UNKNOWN', missing_data_reason = 'x'",   # UNKNOWN row that still carries a value
 ])
 def test_d002_database_checks_every_value_form(p, conn, assignment):
+    """Direct SQL against a SCALAR row: every value-form branch and the UNKNOWN boundary (CX-CL-11d-D-002 r2)."""
     p.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw, A("DESIGN_VARIABLE", "ENTERED", "NONE", "ASSUMED", "USER_ENTRY"),
           V("SCALAR", num=20, unit="kHz"))
+    with pytest.raises(psycopg.errors.CheckViolation), unit_of_work(conn, "peep_wp3", p.tenant) as c:
+        c.execute(f"UPDATE wp3.parameter_instance SET {assignment} WHERE design_revision_id = %s", (p.rev,))
+
+
+@pytest.mark.parametrize("assignment", [
+    "num = 1",                                               # ENUM row with a stray num
+    "enum_val = NULL",                                       # ENUM row without enum_val
+    "value_form = 'SCALAR'",                                 # SCALAR row carrying enum_val and no num
+])
+def test_d002_database_checks_the_enum_form(p, conn, assignment):
+    p.set("sys/inverter[1]", "inv.vsi2l.stage.modulation", p.dw, A("INPUT", "SELECTABLE", "NONE", "ASSUMED", "USER_ENTRY"),
+          V("ENUM", enum_val="SVPWM"))
     with pytest.raises(psycopg.errors.CheckViolation), unit_of_work(conn, "peep_wp3", p.tenant) as c:
         c.execute(f"UPDATE wp3.parameter_instance SET {assignment} WHERE design_revision_id = %s", (p.rev,))
 
