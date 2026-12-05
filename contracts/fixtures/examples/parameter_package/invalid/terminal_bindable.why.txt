@@ -1,0 +1,1 @@
+Terminals are not bindable (S1 §4.5); bindable_kind must be DESIGN_OBJECT, PORT_INSTANCE or NET_INSTANCE.

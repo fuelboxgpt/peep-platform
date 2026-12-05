@@ -1,5 +1,5 @@
 {
-  "catalogue_version": "0.3.2-draft",
+  "catalogue_version": "0.3.3-draft",
   "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04).",
   "retryable_values": {
     "no": "never retried",
@@ -115,6 +115,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "{definition} is {configurability} and cannot be written this way"
+    },
+    {
+      "code": "CONTEXT_TYPE_NOT_ALLOWED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Context type not allowed by the parameter definition",
+      "owner": "WP3",
+      "source": "CL-11d (NEW)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} takes contexts {allowed}"
     },
     {
       "code": "CONTEXT_UNDEFINED",
@@ -307,6 +319,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "Operation {operation} exceeded its deadline; nothing was written"
+    },
+    {
+      "code": "DEFINITION_NOT_FOUND",
+      "http_status": 404,
+      "retryable": "no",
+      "meaning": "Parameter definition not published or not visible",
+      "owner": "WP3",
+      "source": "CL-11d (NEW)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Parameter definition {definition} not found"
     },
     {
       "code": "DEPENDENCY_CYCLE",
@@ -657,6 +681,18 @@
       "user_message": "Port types {type_a} and {type_b} cannot be bound"
     },
     {
+      "code": "PROPOSAL_NOT_FOUND",
+      "http_status": 404,
+      "retryable": "no",
+      "meaning": "Parameter proposal not found",
+      "owner": "WP3",
+      "source": "CL-11d (NEW)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Proposal {proposal} not found"
+    },
+    {
       "code": "RECORD_IMMUTABLE",
       "http_status": 409,
       "retryable": "no",
@@ -847,6 +883,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "Unit {unit} does not have the dimension {expected_dimension} required by {definition}"
+    },
+    {
+      "code": "VALUE_FORM_MISMATCH",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Value form or enum value not allowed by the parameter definition",
+      "owner": "WP3",
+      "source": "CL-11d (NEW)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} does not take this value"
     }
   ],
   "surface_values": {

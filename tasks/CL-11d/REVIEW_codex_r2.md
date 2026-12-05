@@ -1,0 +1,41 @@
+# Review — CL-11d — deliverables — round 2
+
+| Field | Value |
+|---|---|
+| Reviewer | ChatGPT / Codex (GPT-6; 5 Dec 2026) |
+| Reviewed branch / commit | `task/CL-11d` / `e3328c45c98203a51ca6294e85ee1feb4077adfb` |
+| Inputs read | `CLAUDE.md`; `tasks/CL-11d/REVIEW_codex_r1.md`; `tasks/CL-11d/RESPONSE_r1.md`; `tasks/CL-11d/RESULT_r1.md`; `docs/architecture/src/E_parameters.md` §E.8; changed files in comparison `7e1beb5...e3328c4`; `src/peep/revision/service.py` from stacked `task/CL-11e` for envelope-copy compatibility; CI run `47544202839`. |
+| Outcome | HUMAN_DECISION_REQUIRED |
+
+## Findings
+
+| ID | Severity | Location | Finding | Evidence | Recommended correction | Prior ID | Closure |
+|---|---|---|---|---|---|---|---|
+| CX-CL-11d-D-001 | — | `migrations/sql/0004_wp3_parameters.sql:92-103, 235-240, 259-262`; `src/peep/parameters/service.py:245-258`; `src/peep/shared/ids.py:27-48`; `contracts/schemas/common/ids.schema.json:19-38`; `tests/db/test_parameters.py:403-406` | Envelope registration is implemented: the envelope has the registry kind and composite FK, WP3 registers it before insert, the kind is declared in code/schema and migration, and the delete registry trigger covers envelopes. The test asserts the registered kind. The code comment at migration line 91 still calls envelopes “Registry-less CONTENT rows,” which is stale. | The changed implementation and test close the R-08 behavior gap. The stacked CL-11e copy plan includes the envelope table and treats it as a registry entity, so it no longer depends on the old registry-less shape. | Correct the stale migration comment. Record owner disposition of the new kind name OPERATING_ENVELOPE (N-62); no approval record was present in the reviewed change. | CX-CL-11d-D-001 | VERIFIED_CLOSED |
+| CX-CL-11d-D-002 | MINOR (prior severity CRITICAL; functional defect fixed) | `migrations/sql/0004_wp3_parameters.sql:128-137, 213-231`; `contracts/schemas/domain/parameter_instance.schema.json:295-493`; `tests/db/test_parameters.py:409-420` | The SQL checks now require the correct STRUCTURED and ARTIFACT payloads and exclude foreign value columns for all six forms; the JSON Schema mirrors required payloads and exclusivity. The remaining closure gap is test breadth: the new direct-SQL test exercises SCALAR, INTERVAL, STRUCTURED and ARTIFACT mutations, but does not exercise the BOOLEAN and ENUM branches of `value_columns_match` or the UNKNOWN boundary as a direct database mutation. The test title overstates the cases it covers. | The implemented function has explicit BOOLEAN and ENUM arms, but the added parameterized mutations list only four cases. | Add direct database negative cases for BOOLEAN and ENUM exclusivity (and a direct UNKNOWN boundary case), or narrow the test claim and document the existing evidence for those branches. | CX-CL-11d-D-002 | PARTIALLY_CLOSED |
+| CX-CL-11d-D-003 | — | `src/peep/parameters/definitions.py:17-18, 56-61`; `src/peep/parameters/service.py:184-199`; `tests/db/test_parameters.py:422-430` | STRUCTURED and ARTIFACT are refused during package semantic validation and again by the service value checker before payload handling. The publication test exercises both forms and confirms refusal. This closes the prior mismatch between published definitions and values the service can represent. | `S1_FORMS` contains only SCALAR, INTERVAL, BOOLEAN and ENUM; `_check_value` rejects other forms; the negative publication test is parameterized for both excluded forms. | No code correction required. Keep the S1 scope limitation explicit; if later enabled, add the corresponding DTO, persistence, read, schema and proposal support together. | CX-CL-11d-D-003 | VERIFIED_CLOSED |
+| CX-CL-11d-D-004 | — | `docs/architecture/src/E_parameters.md:107-117`; `src/peep/parameters/definitions.py:19-34, 56-64`; `src/peep/parameters/service.py:296-312`; `tests/db/test_parameters.py:433-457` | The CONFIGURABILITY and STATUSES maps match the E.8 matrix exactly. The maps are enforced at publication for definition configurability and at every value write for both behavior/configurability and behavior/status. DERIVED ASSUMED values are subject to override checks; DERIVED non-UNKNOWN values have the run/override constraint. | E.8 lists the same five configurability rows and five status rows. The tests exercise a rejected definition pair, rejected instance pairs, and an allowed DESIGN_VARIABLE/SPECIFIED case. | The matrix defect is closed. Obtain and record the owner’s decision on N-66: the service additionally refuses CALCULATED, SIMULATED, MEASURED and VERIFIED because run/evidence records are deferred. Treat that as a scope decision, not a matrix defect. | CX-CL-11d-D-004 | VERIFIED_CLOSED |
+| CX-CL-11d-D-005 | — | `src/peep/parameters/service.py:184-207, 365-388`; `migrations/sql/0004_wp3_parameters.sql:139-170`; `tests/db/test_parameters.py:460-469` | Proposal creation now requires a complete supported-form payload and rejects stray fields and invalid intervals. The proposal table has completeness, interval and exclusivity CHECKs; the malformed-proposal test exercises missing payload, stray payload and reversed interval cases. | `propose` calls `_check_value(..., complete=True)` before registering/inserting; transaction rollback prevents partial proposal/entity rows on failure. | No correction required. | CX-CL-11d-D-005 | VERIFIED_CLOSED |
+| CX-CL-11d-D-006 | — | `tests/db/test_parameters.py:471-490` | The new test demonstrates two valid revisions using the same bindable path, definition and context key with distinct values, then rewrites the first revision and confirms the second remains unchanged. | The test creates and instantiates a second revision, writes 16 kHz there versus 20 kHz in the first, then changes the first to 24 kHz and rereads the second as 16 kHz. | No correction required. | CX-CL-11d-D-006 | VERIFIED_CLOSED |
+
+## Observations
+
+- N-62 is revised consistently with the code: the envelope is now a registered CONTENT entity. The migration’s old “Registry-less” comment should be corrected. The new kind name is an implementation addition not named by the source; the result lists it as NEW, and I found no owner decision record in this change.
+- N-73’s revised integrity rules are implemented. The invalid examples for a SCALAR carrying an enum and a STRUCTURED value using an enum column are invalid for the stated reasons. The direct-SQL test covers four value-form mutation cases but not the BOOLEAN/ENUM branches noted under D-002.
+- N-86’s refusal of STRUCTURED/ARTIFACT and N-87’s matrix enforcement are accurately described in the result. N-66 is not a code defect in the E.8 matrix: the matrix permits these statuses subject to run/evidence prerequisites, while the implementation defers them because those records are not available in S1. The owner must decide whether that staged restriction is acceptable.
+- The migration still creates a fresh schema/tables and adds the new envelope kind in the same unreleased migration. The new registry FK, TR-2 trigger, RLS loop and grants include envelopes. I found no changed dependent code relying on the old registry-less envelope shape; the stacked CL-11e copy plan now copies the envelope as a registered entity.
+- No other material regression was found in the scoped changed files.
+
+## Validation-claims check
+
+I did not run tests or Ruff locally because this workspace does not contain a checkout of `fuelboxgpt/peep-platform` or a PostgreSQL test DSN. I verified CI run `47544202839` for `e3328c4`: the job completed successfully, including `ruff check src tests migrations` and `pytest -q`. This confirms the reported CI outcome; it does not independently reproduce the author’s local run.
+
+## Items the reviewer could not verify
+
+- I could not independently confirm the author’s PostgreSQL 16 local environment or local test count. CI run `47544202839` is the available execution evidence.
+- No owner decision record for N-66 or the new N-62 kind name was included in the reviewed diff.
+
+## Decisions the reviewer believes need the owner
+
+- Decide whether S1 may defer CALCULATED, SIMULATED, MEASURED and VERIFIED instance writes until run/evidence records exist (N-66).
+- Confirm the new registry kind name OPERATING_ENVELOPE (N-62), since the architecture source does not name this kind.

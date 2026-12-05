@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/parameter_package.schema.json",
+  "title": "Parameter-definition package file (DRAFT 0.1.0, task CL-11d)",
+  "description": "PARAMETER package (S1 §5.2 step 1: params.core). Projected into wp3.parameter_definition_version by the package loader. Format NEW (CL-11d, N-60): S1 names the package but not its format. A definition declares the bindable kind it binds to (S1 §4.5 binding policy), the element kinds it applies to, its quantity identity (S1 §6.4, DUPLICATE_QUANTITY_BINDING), its canonical unit (dimension checked with Pint, GB-01), value forms, allowed context types and default attributes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["package", "version", "package_type", "change_class", "definitions"],
+  "properties": {
+    "package": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"},
+    "version": {"$ref": "../common/ids.schema.json#/$defs/semver"},
+    "package_type": {"const": "PARAMETER"},
+    "change_class": {"enum": ["PATCH", "MINOR", "MAJOR"]},
+    "label": {"type": "string"},
+    "description": {"type": "string"},
+    "requires": {"type": "array", "maxItems": 0, "description": "PARAMETER packages reference element kinds by key only; no requirements in S1"},
+    "operating_variables": {
+      "type": "array", "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+      "description": "Variables an operating context may carry (N-12, CONTEXT_VARIABLE_NOT_OPERATING)"
+    },
+    "definitions": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "bindable_kind", "applies_to", "quantity_identity", "value_forms", "contexts", "behaviour", "configurability"],
+        "properties": {
+          "key": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"},
+          "bindable_kind": {"enum": ["DESIGN_OBJECT", "PORT_INSTANCE", "NET_INSTANCE"]},
+          "applies_to": {
+            "type": "array", "minItems": 1, "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1},
+            "description": "Object-type keys (DESIGN_OBJECT), port-type keys (PORT_INSTANCE) or net domain kinds (NET_INSTANCE)"
+          },
+          "quantity_identity": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"},
+          "unit": {"type": "string", "description": "Canonical unit (Pint syntax); empty or absent for dimensionless and non-numeric"},
+          "value_forms": {"type": "array", "minItems": 1, "uniqueItems": true,
+                          "items": {"enum": ["SCALAR", "INTERVAL", "BOOLEAN", "ENUM", "STRUCTURED", "ARTIFACT"]}},
+          "enum_values": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+          "contexts": {"type": "array", "minItems": 1, "uniqueItems": true,
+                       "items": {"enum": ["DESIGN_WIDE", "OPERATING_POINT", "MODE_AGGREGATE", "ENVELOPE_AGGREGATE", "TEST_CONDITION", "SOLVER_RESULT"]}},
+          "behaviour": {"enum": ["INPUT", "DERIVED", "DESIGN_VARIABLE", "CONSTRAINT", "MEASURED"]},
+          "configurability": {"enum": ["FIXED", "SELECTABLE", "ENTERED", "NOT_SETTABLE"]},
+          "source": {"type": "string"},
+          "label": {"type": "string"}
+        },
+        "allOf": [
+          {"if": {"properties": {"value_forms": {"contains": {"const": "ENUM"}}}}, "then": {"required": ["enum_values"]}}
+        ]
+      }
+    }
+  }
+}

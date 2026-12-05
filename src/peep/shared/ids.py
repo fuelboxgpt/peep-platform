@@ -31,6 +31,7 @@ class EntityKind(str, Enum):
     PORT_BINDING = "PORT_BINDING"
     NET_INSTANCE = "NET_INSTANCE"
     TERMINAL_NC_DECLARATION = "TERMINAL_NC_DECLARATION"
+    OPERATING_ENVELOPE = "OPERATING_ENVELOPE"      # NEW (CX-CL-11d-D-001): R-08 registers envelopes
     OPERATING_CONTEXT = "OPERATING_CONTEXT"
     PARAMETER_INSTANCE = "PARAMETER_INSTANCE"
     CONSTRAINT_INSTANCE = "CONSTRAINT_INSTANCE"
@@ -52,6 +53,7 @@ KIND_INFO: dict[EntityKind, tuple[str, MutabilityClass]] = {
     EntityKind.PORT_BINDING: ("WP4A", MutabilityClass.CONTENT),
     EntityKind.NET_INSTANCE: ("WP4A", MutabilityClass.CONTENT),
     EntityKind.TERMINAL_NC_DECLARATION: ("WP4A", MutabilityClass.CONTENT),
+    EntityKind.OPERATING_ENVELOPE: ("WP3", MutabilityClass.CONTENT),
     EntityKind.OPERATING_CONTEXT: ("WP3", MutabilityClass.CONTENT),
     EntityKind.PARAMETER_INSTANCE: ("WP3", MutabilityClass.CONTENT),
     EntityKind.CONSTRAINT_INSTANCE: ("WP5", MutabilityClass.CONTENT),

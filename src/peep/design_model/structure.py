@@ -589,6 +589,14 @@ class StructureServiceImpl:
         c.execute('SET LOCAL ROLE "peep_wp4a"')
 
     @staticmethod
+    def _move_net_parameters(c, revision, old_net, new_net) -> None:
+        """WP3's port: net-bound parameter values move with the unified net (GC-03); WP3 owns the rows."""
+        from peep.parameters.service import move_net_parameters
+        c.execute('SET LOCAL ROLE "peep_wp3"')
+        move_net_parameters(c, revision, old_net, new_net)
+        c.execute('SET LOCAL ROLE "peep_wp4a"')
+
+    @staticmethod
     def _port_terminals(c, port_id) -> dict[str, tuple[UUID, UUID, str, UUID]]:
         return {r[0]: (r[1], r[2], r[3], r[4]) for r in c.execute(
             "SELECT member_role, design_object_id, terminal_def_id, terminal_index, object_type_id "
@@ -627,6 +635,7 @@ class StructureServiceImpl:
                     findings.append(Finding("CV-03", "ERROR", new_path,
                                             f"binding joins domains {keep[2]} and {other[2]}"))
                 c.execute("UPDATE wp4a.net_membership SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
+                self._move_net_parameters(c, revision, other[0], keep_id)        # GC-03: values follow the net
                 c.execute("UPDATE wp4a.net_alias SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
                 c.execute("DELETE FROM wp4a.net_instance WHERE id = %s", (other[0],))
                 c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
@@ -635,6 +644,8 @@ class StructureServiceImpl:
                       "VALUES (%s,%s,%s,%s)", (self.tenant, revision, keep[1], keep_id))
             c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
                       (new_path, lca_id, keep_id))
+            if not other:
+                self._move_net_parameters(c, revision, None, keep_id)
         for t in (ta, tb):                                             # a terminal outside any net joins the unified net
             if not net_of(t):
                 bnd = c.execute("SELECT is_boundary FROM wp4a.terminal_def WHERE id = %s", (t[1],)).fetchone()[0]

@@ -28,6 +28,7 @@ from peep.shared.errors import PortError
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMAS = ROOT / "contracts" / "schemas"
 PACKAGE_SCHEMA_ID = "https://peep.local/contracts/schemas/domain/topology_package.schema.json"
+PARAMETER_SCHEMA_ID = "https://peep.local/contracts/schemas/domain/parameter_package.schema.json"   # CL-11d
 NON_STRUCTURAL = ("parameters", "description", "label")
 _IDX = r"(?:\[(\*|[a-z]|[A-Za-z0-9_-]+)\])?"
 _TERMREF = re.compile(rf"^(?:(self)|([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX})\.([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX}$")
@@ -37,7 +38,7 @@ _BIND = re.compile(r"^self/([A-Za-z][A-Za-z0-9_]{0,63})$")
 
 # ---------------------------------------------------------------------------------------------- validation
 @cache
-def _validator():
+def _validator(schema_id: str = PACKAGE_SCHEMA_ID):
     from jsonschema import Draft202012Validator
     from referencing import Registry, Resource
 
@@ -45,7 +46,7 @@ def _validator():
     for f in SCHEMAS.rglob("*.schema.json"):
         doc = json.loads(f.read_text(encoding="utf-8"))
         resources.append((doc["$id"], Resource.from_contents(doc)))
-    return Draft202012Validator({"$ref": PACKAGE_SCHEMA_ID}, registry=Registry().with_resources(resources))
+    return Draft202012Validator({"$ref": schema_id}, registry=Registry().with_resources(resources))
 
 
 def _path(parts) -> str:
@@ -53,7 +54,8 @@ def _path(parts) -> str:
 
 
 def schema_errors(pkg: dict[str, Any]) -> list[tuple[str, str]]:
-    return [(_path(e.absolute_path), e.message) for e in _validator().iter_errors(pkg)]
+    schema_id = PARAMETER_SCHEMA_ID if isinstance(pkg, dict) and pkg.get("package_type") == "PARAMETER" else PACKAGE_SCHEMA_ID
+    return [(_path(e.absolute_path), e.message) for e in _validator(schema_id).iter_errors(pkg)]
 
 
 @dataclass
@@ -83,6 +85,9 @@ class Index:
 
 def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tuple[str, str]]:
     """R-07. ``required`` maps 'package_id@version' -> content of every package named in ``requires``."""
+    if pkg.get("package_type") == "PARAMETER":
+        from peep.parameters.definitions import semantic_errors as parameter_errors
+        return parameter_errors(pkg)
     errs: list[tuple[str, str]] = []
 
     def err(path, msg):
@@ -550,9 +555,14 @@ def publish_package(conn: psycopg.Connection, pkg: dict[str, Any], *, publisher:
         conn.execute("INSERT INTO wp2.package_dependency (package_version_id, resolved_package_version_id) VALUES (%s,%s)",
                      (pv, rid))
     origin_ids = {**required_ids, f"{pkg['package']}@{pkg['version']}": pv}
-    role("peep_wp4a")
+    role("peep_wp3" if pkg["package_type"] == "PARAMETER" else "peep_wp4a")
     try:
-        revisions = _project(conn, pkg, pv, idx, origin_ids, tops, scope_tenant)
+        if pkg["package_type"] == "PARAMETER":                      # WP3 owns its definition tables (CL-11d)
+            from peep.parameters.definitions import project as project_definitions
+            project_definitions(conn, pkg, pv)
+            revisions = {}
+        else:
+            revisions = _project(conn, pkg, pv, idx, origin_ids, tops, scope_tenant)
     except BaseException:
         # Restore the caller's role only while the transaction can still run statements. In a failed transaction a
         # SET would raise InFailedSqlTransaction and hide the real error (found by the N-39 savepoint test); the
