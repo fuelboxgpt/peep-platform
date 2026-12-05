@@ -73,9 +73,12 @@ CREATE TABLE wp4a.port_type (
   id uuid PRIMARY KEY, scope text NOT NULL, tenant_id uuid, package_version_id uuid NOT NULL,
   key text NOT NULL CHECK (key ~ '^[A-Z][A-Z0-9_]*$'),
   members jsonb NOT NULL,
-  UNIQUE (package_version_id, key)
+  UNIQUE (package_version_id, key),
+  UNIQUE (id, package_version_id)
 );
-CREATE TABLE wp4a.port_type_compatibility (       -- both orders stored, plus each type with itself
+-- Both orders stored, plus each type with itself. A row may only be written by the package that defines one of
+-- its two types (tr_compat_own_side), so no tenant can relate two foreign or SYSTEM types (PR-CL-11b-001).
+CREATE TABLE wp4a.port_type_compatibility (
   scope text NOT NULL, tenant_id uuid, package_version_id uuid NOT NULL,
   a_type_id uuid NOT NULL REFERENCES wp4a.port_type(id),
   b_type_id uuid NOT NULL REFERENCES wp4a.port_type(id),
@@ -87,14 +90,17 @@ CREATE TABLE wp4a.terminal_def (
   name text NOT NULL CHECK (name ~ '^[A-Za-z][A-Za-z0-9_]{0,63}$'),
   nature text NOT NULL CHECK (nature IN ('POWER','SIGNAL','THERMAL')),
   domain_kind text,
-  direction text NOT NULL DEFAULT 'PASSIVE' CHECK (direction IN ('IN','OUT','BIDIR','PASSIVE')),
+  direction text CHECK (direction IN ('IN','OUT','BIDIR','PASSIVE')),   -- NULL = not stated; never defaulted (N-40)
   required boolean NOT NULL DEFAULT true,
   is_boundary boolean NOT NULL DEFAULT false,
   index_domain_id uuid REFERENCES wp4a.index_domain(id),       -- one terminal per value, e.g. AC[p]
-  reference_terminal_id uuid REFERENCES wp4a.terminal_def(id),
-  internal_tie_to_id uuid REFERENCES wp4a.terminal_def(id),
+  reference_terminal_id uuid,
+  internal_tie_to_id uuid,
   isolation_group text,
   FOREIGN KEY (object_type_id, package_version_id) REFERENCES wp4a.object_type(id, package_version_id),
+  -- a reference or Kelvin tie names a terminal of the same type (PR-CL-11b-003)
+  FOREIGN KEY (reference_terminal_id, object_type_id) REFERENCES wp4a.terminal_def(id, object_type_id),
+  FOREIGN KEY (internal_tie_to_id, object_type_id) REFERENCES wp4a.terminal_def(id, object_type_id),
   UNIQUE (object_type_id, name),
   UNIQUE (id, object_type_id)
 );
@@ -113,6 +119,7 @@ CREATE TABLE wp4a.slot_def (
   UNIQUE (parent_type_id, slot_name),
   UNIQUE (parent_type_id, ordinal),
   UNIQUE (id, parent_type_id),
+  UNIQUE (id, parent_type_id, child_type_id),
   CHECK (parent_type_id <> child_type_id),
   CHECK (min_count >= 0 AND max_count >= min_count)
 );
@@ -130,13 +137,22 @@ CREATE TABLE wp4a.port_def (
 );
 CREATE TABLE wp4a.port_def_terminal (
   scope text NOT NULL, tenant_id uuid, package_version_id uuid NOT NULL,
-  port_def_id uuid NOT NULL REFERENCES wp4a.port_def(id),
+  port_def_id uuid NOT NULL,
+  owner_type_id uuid NOT NULL,                               -- the port's object type
   member_role text NOT NULL,
-  member_slot_def_id uuid REFERENCES wp4a.slot_def(id),       -- NULL = terminal of the port's own object (GC-04)
+  member_slot_def_id uuid,                                   -- NULL = terminal of the port's own object (GC-04)
   member_slot_index_expr text,                               -- index variable or literal of the member slot
-  terminal_def_id uuid NOT NULL REFERENCES wp4a.terminal_def(id),
+  member_object_type_id uuid NOT NULL,                       -- type that owns the terminal
+  terminal_def_id uuid NOT NULL,
   terminal_index_expr text,                                  -- index variable or literal of an indexed terminal
-  PRIMARY KEY (port_def_id, member_role)
+  PRIMARY KEY (port_def_id, member_role),
+  -- the terminal belongs to the member's type, and the member slot belongs to the port's type (PR-CL-11b-016)
+  FOREIGN KEY (port_def_id, owner_type_id) REFERENCES wp4a.port_def(id, object_type_id),
+  FOREIGN KEY (member_slot_def_id, owner_type_id, member_object_type_id)
+      REFERENCES wp4a.slot_def(id, parent_type_id, child_type_id),
+  FOREIGN KEY (terminal_def_id, member_object_type_id) REFERENCES wp4a.terminal_def(id, object_type_id),
+  CHECK (member_slot_def_id IS NOT NULL OR member_object_type_id = owner_type_id),
+  CHECK ((member_slot_def_id IS NULL) = (member_slot_index_expr IS NULL) OR member_slot_def_id IS NOT NULL)
 );
 CREATE TABLE wp4a.net_def (
   id uuid PRIMARY KEY, scope text NOT NULL, tenant_id uuid, package_version_id uuid NOT NULL,
@@ -149,17 +165,25 @@ CREATE TABLE wp4a.net_def (
   applicability jsonb,
   FOREIGN KEY (composite_type_id, package_version_id) REFERENCES wp4a.object_type(id, package_version_id),
   UNIQUE (composite_type_id, name_pattern),
+  UNIQUE (id, composite_type_id),
   CHECK ((index_variable IS NULL) = (index_domain_id IS NULL))
 );
 CREATE TABLE wp4a.net_def_member (
   id uuid PRIMARY KEY, scope text NOT NULL, tenant_id uuid, package_version_id uuid NOT NULL,
-  net_def_id uuid NOT NULL REFERENCES wp4a.net_def(id),
-  slot_def_id uuid REFERENCES wp4a.slot_def(id),              -- NULL = boundary terminal of the composite itself
+  net_def_id uuid NOT NULL,
+  composite_type_id uuid NOT NULL,
+  slot_def_id uuid,                                           -- NULL = boundary terminal of the composite itself
   slot_index_expr text,                                       -- 'p', '*' or a literal; NULL for single slots
-  terminal_def_id uuid NOT NULL REFERENCES wp4a.terminal_def(id),
+  member_object_type_id uuid NOT NULL,
+  terminal_def_id uuid NOT NULL,
   terminal_index_expr text,
   ordinal smallint NOT NULL,
-  UNIQUE (net_def_id, ordinal)
+  UNIQUE (net_def_id, ordinal),
+  FOREIGN KEY (net_def_id, composite_type_id) REFERENCES wp4a.net_def(id, composite_type_id),
+  FOREIGN KEY (slot_def_id, composite_type_id, member_object_type_id)
+      REFERENCES wp4a.slot_def(id, parent_type_id, child_type_id),
+  FOREIGN KEY (terminal_def_id, member_object_type_id) REFERENCES wp4a.terminal_def(id, object_type_id),
+  CHECK (slot_def_id IS NOT NULL OR member_object_type_id = composite_type_id)
 );
 CREATE TABLE wp4a.switching_state_def (
   id uuid PRIMARY KEY, scope text NOT NULL, tenant_id uuid, package_version_id uuid NOT NULL,
@@ -190,14 +214,40 @@ CREATE TABLE wp4a.state_transition (
 -- ======================================================================= scope from the package (R-03)
 CREATE FUNCTION wp4a.tr_scope_from_package() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
-DECLARE s text; t uuid;
+DECLARE s text; t uuid; ptype text; same_tx boolean;
 BEGIN
-  SELECT scope, tenant_id INTO s, t FROM wp2.package_version WHERE id = NEW.package_version_id;
-  IF s IS NULL THEN
-    PERFORM platform.raise_code('PACKAGE_SCHEMA_INVALID', format('%s row names unknown package version %s', TG_TABLE_NAME, NEW.package_version_id));
+  SELECT scope, tenant_id, package_type, (xmin::text = pg_current_xact_id()::text::xid::text)
+    INTO s, t, ptype, same_tx
+    FROM wp2.package_version WHERE id = NEW.package_version_id;
+  -- One message for "unknown" and "not yours", so the check does not reveal other tenants' ids (PR-CL-11b-019)
+  IF s IS NULL OR (s = 'TENANT' AND t IS DISTINCT FROM platform.current_tenant())
+     OR (s = 'SYSTEM' AND NOT pg_has_role(session_user, 'peep_release', 'MEMBER') AND current_user <> 'peep_release'
+         AND NOT (SELECT rolsuper FROM pg_roles WHERE rolname = session_user)) THEN
+    PERFORM platform.raise_code('PACKAGE_SCHEMA_INVALID', format('%s row names an unknown package version', TG_TABLE_NAME));
+  END IF;
+  -- A published package is closed: its projection is written only in the transaction that published it
+  -- (PR-CL-11b-002). A package published inside a savepoint is refused here as well (fails closed).
+  IF NOT same_tx THEN
+    PERFORM platform.raise_code('PACKAGE_IMMUTABLE', format('package %s is published; its projection is closed', NEW.package_version_id));
+  END IF;
+  -- Vocabulary packages carry port types, compatibility and index domains only (PR-CL-11b-002)
+  IF ptype = 'VOCABULARY' AND TG_TABLE_NAME NOT IN ('port_type','port_type_compatibility','index_domain') THEN
+    PERFORM platform.raise_code('PACKAGE_SCHEMA_INVALID', format('a VOCABULARY package cannot hold %s rows', TG_TABLE_NAME));
   END IF;
   NEW.scope := s;
   NEW.tenant_id := t;
+  RETURN NEW;
+END $$;
+
+-- port_type_compatibility: one side must be defined by the row's own package (PR-CL-11b-001)
+CREATE FUNCTION wp4a.tr_compat_own_side() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp4a AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM wp4a.port_type p WHERE p.package_version_id = NEW.package_version_id
+                    AND p.id IN (NEW.a_type_id, NEW.b_type_id)) THEN
+    PERFORM platform.raise_code('PACKAGE_SCHEMA_INVALID',
+      'port_type_compatibility rows must involve a port type of their own package');
+  END IF;
   RETURN NEW;
 END $$;
 
@@ -206,21 +256,25 @@ END $$;
 -- (BYPASSRLS) so the check does not depend on what the session can see.
 CREATE FUNCTION wp4a.tr_scope_ref() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp4a AS $$
-DECLARE pair text; col text; tbl text; ref uuid; ref_tenant uuid; found_it boolean;
+DECLARE pair text; col text; tbl regclass; strict_scope boolean; ref uuid; ref_tenant uuid; ref_scope text; found_it boolean;
 BEGIN
   FOREACH pair IN ARRAY TG_ARGV LOOP
     col := split_part(pair, ':', 1);
-    tbl := split_part(pair, ':', 2);
+    tbl := split_part(pair, ':', 2)::regclass;                -- resolved, never spliced as text (PR-CL-11b-018)
+    strict_scope := split_part(pair, ':', 3) = 'strict';
     EXECUTE format('SELECT ($1).%I', col) INTO ref USING NEW;
     CONTINUE WHEN ref IS NULL;
-    EXECUTE format('SELECT true, tenant_id FROM %s WHERE id = $1', tbl) INTO found_it, ref_tenant USING ref;
+    EXECUTE format('SELECT true, tenant_id, scope FROM %s WHERE id = $1', tbl) INTO found_it, ref_tenant, ref_scope USING ref;
     IF found_it AND ref_tenant IS NOT NULL AND ref_tenant IS DISTINCT FROM NEW.tenant_id THEN
       PERFORM platform.raise_code('TENANT_MISMATCH', format('%s.%s references a %s row of another tenant', TG_TABLE_NAME, col, tbl));
+    END IF;
+    -- 'strict': same scope and tenant only. Tenants cannot add variants or revisions to SYSTEM topologies (N-41)
+    IF found_it AND strict_scope AND ref_scope IS DISTINCT FROM NEW.scope THEN
+      PERFORM platform.raise_code('TENANT_MISMATCH', format('%s.%s must reference a %s row of the same scope', TG_TABLE_NAME, col, tbl));
     END IF;
   END LOOP;
   RETURN NEW;
 END $$;
-
 CREATE TRIGGER tr05_scope BEFORE INSERT ON wp4a.topology_definition FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_from_package();
 ALTER TABLE wp4a.topology_definition ADD CONSTRAINT topology_definition_scope_tenant CHECK ((scope = 'SYSTEM') = (tenant_id IS NULL));
 ALTER TABLE wp4a.topology_definition ADD CONSTRAINT topology_definition_scope_values CHECK (scope IN ('SYSTEM','TENANT'));
@@ -237,7 +291,7 @@ CREATE TRIGGER tr05_scope BEFORE INSERT ON wp4a.topology_variant FOR EACH ROW EX
 ALTER TABLE wp4a.topology_variant ADD CONSTRAINT topology_variant_scope_tenant CHECK ((scope = 'SYSTEM') = (tenant_id IS NULL));
 ALTER TABLE wp4a.topology_variant ADD CONSTRAINT topology_variant_scope_values CHECK (scope IN ('SYSTEM','TENANT'));
 ALTER TABLE wp4a.topology_variant ADD CONSTRAINT topology_variant_package FOREIGN KEY (package_version_id) REFERENCES wp2.package_version(id);
-CREATE TRIGGER tr07_scope_ref BEFORE INSERT ON wp4a.topology_variant FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_ref('definition_id:wp4a.topology_definition');
+CREATE TRIGGER tr07_scope_ref BEFORE INSERT ON wp4a.topology_variant FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_ref('definition_id:wp4a.topology_definition:strict');
 CREATE TRIGGER tr_immutable BEFORE UPDATE OR DELETE ON wp4a.topology_variant FOR EACH ROW EXECUTE FUNCTION wp2.tr_package_immutable();
 CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp4a.topology_variant FOR EACH STATEMENT EXECUTE FUNCTION wp2.tr_package_immutable();
 ALTER TABLE wp4a.topology_variant ENABLE ROW LEVEL SECURITY;
@@ -274,7 +328,7 @@ CREATE TRIGGER tr05_scope BEFORE INSERT ON wp4a.topology_revision FOR EACH ROW E
 ALTER TABLE wp4a.topology_revision ADD CONSTRAINT topology_revision_scope_tenant CHECK ((scope = 'SYSTEM') = (tenant_id IS NULL));
 ALTER TABLE wp4a.topology_revision ADD CONSTRAINT topology_revision_scope_values CHECK (scope IN ('SYSTEM','TENANT'));
 ALTER TABLE wp4a.topology_revision ADD CONSTRAINT topology_revision_package FOREIGN KEY (package_version_id) REFERENCES wp2.package_version(id);
-CREATE TRIGGER tr07_scope_ref BEFORE INSERT ON wp4a.topology_revision FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_ref('variant_id:wp4a.topology_variant', 'root_object_type_id:wp4a.object_type');
+CREATE TRIGGER tr07_scope_ref BEFORE INSERT ON wp4a.topology_revision FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_ref('variant_id:wp4a.topology_variant:strict', 'root_object_type_id:wp4a.object_type');
 CREATE TRIGGER tr_immutable BEFORE UPDATE OR DELETE ON wp4a.topology_revision FOR EACH ROW EXECUTE FUNCTION wp2.tr_package_immutable();
 CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp4a.topology_revision FOR EACH STATEMENT EXECUTE FUNCTION wp2.tr_package_immutable();
 ALTER TABLE wp4a.topology_revision ENABLE ROW LEVEL SECURITY;
@@ -300,6 +354,7 @@ ALTER TABLE wp4a.port_type_compatibility ADD CONSTRAINT port_type_compatibility_
 ALTER TABLE wp4a.port_type_compatibility ADD CONSTRAINT port_type_compatibility_scope_values CHECK (scope IN ('SYSTEM','TENANT'));
 ALTER TABLE wp4a.port_type_compatibility ADD CONSTRAINT port_type_compatibility_package FOREIGN KEY (package_version_id) REFERENCES wp2.package_version(id);
 CREATE TRIGGER tr07_scope_ref BEFORE INSERT ON wp4a.port_type_compatibility FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_ref('a_type_id:wp4a.port_type', 'b_type_id:wp4a.port_type');
+CREATE TRIGGER tr08_compat_own_side BEFORE INSERT ON wp4a.port_type_compatibility FOR EACH ROW EXECUTE FUNCTION wp4a.tr_compat_own_side();
 CREATE TRIGGER tr_immutable BEFORE UPDATE OR DELETE ON wp4a.port_type_compatibility FOR EACH ROW EXECUTE FUNCTION wp2.tr_package_immutable();
 CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp4a.port_type_compatibility FOR EACH STATEMENT EXECUTE FUNCTION wp2.tr_package_immutable();
 ALTER TABLE wp4a.port_type_compatibility ENABLE ROW LEVEL SECURITY;
@@ -312,7 +367,7 @@ CREATE TRIGGER tr05_scope BEFORE INSERT ON wp4a.terminal_def FOR EACH ROW EXECUT
 ALTER TABLE wp4a.terminal_def ADD CONSTRAINT terminal_def_scope_tenant CHECK ((scope = 'SYSTEM') = (tenant_id IS NULL));
 ALTER TABLE wp4a.terminal_def ADD CONSTRAINT terminal_def_scope_values CHECK (scope IN ('SYSTEM','TENANT'));
 ALTER TABLE wp4a.terminal_def ADD CONSTRAINT terminal_def_package FOREIGN KEY (package_version_id) REFERENCES wp2.package_version(id);
-CREATE TRIGGER tr07_scope_ref BEFORE INSERT ON wp4a.terminal_def FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_ref('index_domain_id:wp4a.index_domain');
+CREATE TRIGGER tr07_scope_ref BEFORE INSERT ON wp4a.terminal_def FOR EACH ROW EXECUTE FUNCTION wp4a.tr_scope_ref('index_domain_id:wp4a.index_domain', 'reference_terminal_id:wp4a.terminal_def', 'internal_tie_to_id:wp4a.terminal_def');
 CREATE TRIGGER tr_immutable BEFORE UPDATE OR DELETE ON wp4a.terminal_def FOR EACH ROW EXECUTE FUNCTION wp2.tr_package_immutable();
 CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp4a.terminal_def FOR EACH STATEMENT EXECUTE FUNCTION wp2.tr_package_immutable();
 ALTER TABLE wp4a.terminal_def ENABLE ROW LEVEL SECURITY;
@@ -420,6 +475,7 @@ GRANT EXECUTE ON FUNCTION wp2.tr_package_immutable() TO peep_integrity;
 GRANT CREATE ON SCHEMA wp4a TO peep_integrity;
 ALTER FUNCTION wp4a.tr_scope_from_package() OWNER TO peep_integrity;
 ALTER FUNCTION wp4a.tr_scope_ref() OWNER TO peep_integrity;
+ALTER FUNCTION wp4a.tr_compat_own_side() OWNER TO peep_integrity;
 REVOKE CREATE ON SCHEMA wp4a FROM peep_integrity;
 
 RESET ROLE;

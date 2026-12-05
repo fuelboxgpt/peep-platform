@@ -3,7 +3,7 @@
   "version": "2.3.0",
   "package_type": "TOPOLOGY",
   "change_class": "MINOR",
-  "label": "SRC WP4A \u00a717.2 (excerpt) and \u00a78.1\u20138.4. GATE_HI[p]/GATE_LO[p] owned by the stage with member slot paths: GC-04 (APPROVED). CS[p], C_dec and VS_DC slots omitted (no types defined in WP4A; 0 instances in F-S1): FIXTURE. Constraints TC-03/TC-05 omitted until WP5 (S2): their WP4A text uses endpoint and envelope operators the S1 AST does not define; TC-06 kept. vocab.roles requirement omitted (roles are strings in S1)",
+  "label": "SRC WP4A \u00a717.2 (excerpt) and \u00a78.1\u20138.4, with these documented changes: stage terminal nature POWER from WP4A \u00a78.2 (not in the \u00a717.2 excerpt); indexed terminal AC[p] written as name AC with index PHASE and indexed net MID[p] as name MID with index PHASE (projected name_pattern 'MID[p]'); GATE_HI[p]/GATE_LO[p] owned by the stage with member slot paths: GC-04 (APPROVED). FIXTURE: CS[p], C_dec and VS_DC slots omitted (no types defined in WP4A; 0 instances in F-S1); constraints TC-03/TC-05 omitted until WP5 (their WP4A expressions use interval-endpoint and envelope operators the S1 AST does not define); TC-06 kept; vocab.roles not required (roles are strings in S1); exact versions instead of ^ ranges",
   "requires": [
     {
       "package_id": "topo.cells",
@@ -11,7 +11,7 @@
     },
     {
       "package_id": "vocab.porttypes",
-      "version": "1.0.0"
+      "version": "1.1.0"
     }
   ],
   "object_types": [

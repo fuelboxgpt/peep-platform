@@ -3,11 +3,11 @@
   "version": "1.4.0",
   "package_type": "TOPOLOGY",
   "change_class": "MINOR",
-  "label": "SRC WP4A §17.1, with applicability and interlocks converted to the neutral AST (OD-01a) and reverse_path_impl read as configuration option config.reverse_path_impl (GB-04). pos.diode terminals A/K: FIXTURE (WP4A §8.1 text). Parameters content-only (projected in CL-11d)",
+  "label": "SRC WP4A §17.1, with these documented changes: applicability and interlocks converted to the neutral AST (OD-01a); reverse_path_impl read as configuration option config.reverse_path_impl (GB-04); TH_CASE required=true per GC-05 (APPROVED; SRC says required=false); transitions P→Z→N / N→Z→P per WP4A §12.2 and D-08 (APPROVED; the §17.1 excerpt shows direct P→N); pos.diode terminals A/K FIXTURE (WP4A §8.1 text). Terminal directions only where SRC states them (never defaulted). pos.switch keeps its own GATE port (SRC); see N-42. Parameters content-only (projected in CL-11d)",
   "requires": [
     {
       "package_id": "vocab.porttypes",
-      "version": "1.0.0"
+      "version": "1.1.0"
     }
   ],
   "index_domains": [
@@ -55,7 +55,7 @@
           "name": "TH_CASE",
           "nature": "THERMAL",
           "direction": "PASSIVE",
-          "required": false
+          "required": true
         }
       ],
       "ports": [
@@ -377,18 +377,30 @@
       "transitions": [
         {
           "from": "P",
+          "to": "Z",
+          "sequence": [
+            "off:S_hi"
+          ]
+        },
+        {
+          "from": "Z",
           "to": "N",
           "sequence": [
-            "off:S_hi",
             "wait:t_dead",
             "on:S_lo"
           ]
         },
         {
           "from": "N",
+          "to": "Z",
+          "sequence": [
+            "off:S_lo"
+          ]
+        },
+        {
+          "from": "Z",
           "to": "P",
           "sequence": [
-            "off:S_lo",
             "wait:t_dead",
             "on:S_hi"
           ]

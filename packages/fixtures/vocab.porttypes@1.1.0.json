@@ -1,9 +1,9 @@
 {
   "package": "vocab.porttypes",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "package_type": "VOCABULARY",
   "change_class": "MINOR",
-  "label": "FIXTURE (S1 §4.2). Port-type keys and DC_BUS_3W ⊇ DC_BUS_2W conformance: SRC WP4A §5.1, §8.4. Member roles pos/neg, a/b/c, ctrl/ref: SRC WP4A §17. NP role and domain names of members: FIXTURE",
+  "label": "FIXTURE (S1 §4.2). Version 1.1.0 so that WP4A §17.2 'vocab.porttypes@^1.1' is satisfied (S1 uses exact versions). Port-type keys and DC_BUS_3W ⊇ DC_BUS_2W conformance: SRC WP4A §5.1, §8.4. Member roles pos/neg, a/b/c, ctrl/ref: SRC WP4A §17. NP role and member domain names: FIXTURE",
   "port_types": [
     {
       "key": "DC_BUS_2W",

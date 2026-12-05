@@ -67,14 +67,18 @@ class Index:
     domains: dict[str, dict] = field(default_factory=dict)
     domain_origin: dict[str, str] = field(default_factory=dict)
 
+    collisions: list[tuple[str, str, str, str]] = field(default_factory=list)   # (kind, key, first, second)
+
     def add(self, pkg: dict[str, Any]) -> None:
         origin = f"{pkg['package']}@{pkg['version']}"
-        for t in pkg.get("object_types", []):
-            self.types[t["key"]], self.type_origin[t["key"]] = t, origin
-        for p in pkg.get("port_types", []):
-            self.port_types[p["key"]], self.port_type_origin[p["key"]] = p, origin
-        for d in pkg.get("index_domains", []):
-            self.domains[d["key"]], self.domain_origin[d["key"]] = d, origin
+        for kind, items, store, origins in (("object type", pkg.get("object_types", []), self.types, self.type_origin),
+                                            ("port type", pkg.get("port_types", []), self.port_types, self.port_type_origin),
+                                            ("index domain", pkg.get("index_domains", []), self.domains, self.domain_origin)):
+            for it in items:
+                if it["key"] in origins and origins[it["key"]] != origin:
+                    self.collisions.append((kind, it["key"], origins[it["key"]], origin))
+                    continue                      # first definition kept; the collision is an error (PR-CL-11b-006)
+                store[it["key"]], origins[it["key"]] = it, origin
 
 
 def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tuple[str, str]]:
@@ -90,8 +94,6 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
     idx = Index()
     for content in required.values():
         idx.add(content)
-    own = Index()
-    own.add(pkg)
 
     def dupes(items, key, path):
         seen = set()
@@ -105,10 +107,11 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
     dupes(pkg.get("port_types", []), "key", "$.port_types")
     dupes(pkg.get("index_domains", []), "key", "$.index_domains")
     dupes(pkg.get("topologies", []), lambda t: (t["key"], t["variant"], t["revision"]), "$.topologies")
-    for k in own.types:
-        if k in idx.types:
-            err("$.object_types", f"type {k} is already defined by required package {idx.type_origin[k]}")
     idx.add(pkg)
+    # a key may be defined once in the visible closure (own package and its requirements) — PR-CL-11b-006
+    for kind, key, first, second in idx.collisions:
+        err("$", f"{kind} {key} is already defined by {first}; also defined by {second}")
+    dupes(pkg.get("topologies", []), lambda t: (t["key"], t["variant"]), "$.topologies")   # one revision per variant (PR-005)
 
     # port types and conformance (R-09)
     for i, pt in enumerate(pkg.get("port_types", [])):
@@ -157,8 +160,9 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
                 if "applicability" in s:
                     _check_binds(s["applicability"], slots, sp + ".applicability", err)
 
-            def term_of(slot_name, term_name, idx_expr, path, own_index=None, allow_star=True):
-                """Check 'slot[idx].TERM[idx]' or 'self.TERM[idx]' parts."""
+            def term_of(slot_name, term_name, idx_expr, path, own_index=None, allow_star=True, expect_domain=None):
+                """Check 'slot[idx].TERM[idx]' or 'self.TERM[idx]' parts; ``expect_domain`` is compared when both
+                sides state a domain (PR-CL-11b-009 e/f)."""
                 if slot_name is None:
                     target = terms
                 else:
@@ -172,6 +176,9 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
                 if term_name not in target:
                     err(path, f"terminal {term_name} is not defined on {slot_name or t['key']}")
                     return
+                stated = target[term_name].get("domain")
+                if expect_domain and stated and stated != expect_domain:
+                    err(path, f"terminal {term_name} has domain {stated}, expected {expect_domain}")
                 indexed = target[term_name].get("index")
                 if indexed and idx_expr is None:
                     err(path, f"terminal {term_name} is indexed by {indexed}; give an index")
@@ -212,7 +219,8 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
                     slot_name, s_idx, term_name, t_idx = m.groups()
                     if slot_name:
                         slot_index(slot_name, s_idx, f"{pp}.members.{role}", port.get("index"), allow_star=False)
-                    term_of(slot_name, term_name, t_idx, f"{pp}.members.{role}", port.get("index"))
+                    role_domain = next((x["domain"] for x in ptype["members"] if x["role"] == role), None) if ptype else None
+                    term_of(slot_name, term_name, t_idx, f"{pp}.members.{role}", port.get("index"), expect_domain=role_domain)
             for ni, net in enumerate(t.get("nets", [])):
                 np_ = f"{tp}.nets[{ni}]"
                 domain_ok(net.get("index"), np_ + ".index")
@@ -229,22 +237,49 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
                         err(mp, "self takes no index")
                     if slot_name:
                         slot_index(slot_name, s_idx, mp, net.get("index"), allow_star=True)
-                    term_of(None if selfp else slot_name, term_name, t_idx, mp, net.get("index"))
+                    term_of(None if selfp else slot_name, term_name, t_idx, mp, net.get("index"), expect_domain=net["domain"])
             switches = {n for n, s in slots.items() if s.get("role") == "CONTROLLED_SWITCH"}
-            states = {s["key"] for s in t.get("switching_states", [])}
+            state_by_key = {s["key"]: s for s in t.get("switching_states", [])}
+            seen_vectors: dict[tuple, str] = {}
             for si, st in enumerate(t.get("switching_states", [])):
+                sp = f"{tp}.switching_states[{si}]"
                 for g in st["gates"]:
                     if g not in switches:
-                        err(f"{tp}.switching_states[{si}].gates", f"{g} is not a CONTROLLED_SWITCH slot of {t['key']}")
+                        err(sp + ".gates", f"{g} is not a CONTROLLED_SWITCH slot of {t['key']}")
+                missing = switches - set(st["gates"])
+                if missing:                                       # WP4A §12.1: a gate value for every controllable slot
+                    err(sp + ".gates", f"no gate value for {sorted(missing)}")
+                vec = tuple(sorted(st["gates"].items()))
+                if vec in seen_vectors:
+                    err(sp + ".gates", f"same gate vector as state {seen_vectors[vec]}")
+                seen_vectors[vec] = st["key"]
             for xi, tr in enumerate(t.get("transitions", [])):
                 xp = f"{tp}.transitions[{xi}]"
+                ends = []
                 for end in ("from", "to"):
-                    if tr[end] not in states:
+                    if tr[end] not in state_by_key:
                         err(f"{xp}.{end}", f"unknown switching state {tr[end]}")
+                    else:
+                        ends.append(state_by_key[tr[end]])
+                if len(ends) == 2:
+                    a, b = ends
+                    if b["class"] == "PROHIBITED" or a["class"] == "PROHIBITED":
+                        err(xp, f"transition {tr['from']} -> {tr['to']} involves a PROHIBITED state")
+                    changed = [g for g in switches if a["gates"].get(g) != b["gates"].get(g)]
+                    if len(changed) > 1:                          # D-08 (APPROVED): P -> Z -> N, never P -> N directly
+                        err(xp, f"transition {tr['from']} -> {tr['to']} changes {len(changed)} gates at once; "
+                                "go through a TRANSITIONAL state (WP4A §12.2, D-08)")
                 for step in tr["sequence"]:
                     verb, arg = step.split(":", 1)
                     if verb in ("on", "off") and arg not in switches:
                         err(xp + ".sequence", f"{arg} is not a CONTROLLED_SWITCH slot")
+            # a terminal belongs to at most one net of this type, once (WP4A §7: one net per terminal) — PR-CL-11b-009
+            member_seen: dict[str, str] = {}
+            for ni, net in enumerate(t.get("nets", [])):
+                for mi, ref in enumerate(net["members"]):
+                    if ref in member_seen:
+                        err(f"{tp}.nets[{ni}].members[{mi}]", f"{ref} is already a member of net {member_seen[ref]}")
+                    member_seen[ref] = net["name"]
             for ii, il in enumerate(t.get("interlocks", [])):
                 _check_binds(il, slots, f"{tp}.interlocks[{ii}]", err)
 
@@ -281,7 +316,7 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
 def _check_index(expr, domain, own_index, path, idx, err, allow_star):
     if expr == "*":
         if not allow_star:
-            err(path, "'*' is allowed only in net members")
+            err(path, "'*' is allowed only as a slot index in net members")
     elif re.fullmatch(r"[a-z]", expr):
         if own_index != domain:
             err(path, f"index variable '{expr}' needs the enclosing port or net to be indexed by {domain}")
@@ -306,8 +341,42 @@ def _check_binds(ast, slots, path, err):
 
 
 # ---------------------------------------------------------------------------------------------- hashing (R-08)
+def _key(x) -> str:
+    return json.dumps(x, sort_keys=True)
+
+
 def _structural(t: dict) -> dict:
-    return {k: v for k, v in t.items() if k not in NON_STRUCTURAL}
+    """Structural view of an object type: no parameters, description or label; set-like lists sorted, so reordering
+    the file does not look like a structural change (PR-CL-11b-010). Ordered content (transition sequences, slot
+    ordinals, which are fields) keeps its order."""
+    v = {k: val for k, val in t.items() if k not in NON_STRUCTURAL}
+    for k, by in (("terminals", "name"), ("ports", "name"), ("slots", "name"), ("switching_states", "key")):
+        if k in v:
+            v[k] = sorted(v[k], key=lambda x, by=by: x[by])
+    if "nets" in v:
+        v["nets"] = sorted(({**n, "members": sorted(n["members"])} for n in v["nets"]), key=lambda n: n["name"])
+    if "transitions" in v:
+        v["transitions"] = sorted(v["transitions"], key=lambda x: (x["from"], x["to"]))
+    if "interlocks" in v:
+        v["interlocks"] = sorted(v["interlocks"], key=_key)
+    return v
+
+
+def _structural_port_type(p: dict) -> dict:
+    v = {k: val for k, val in p.items() if k != "label"}
+    v["members"] = sorted(v["members"], key=lambda m: m["role"])
+    if "conforms_to" in v:
+        v["conforms_to"] = sorted(v["conforms_to"])
+    return v
+
+
+def _structural_behaviour(top: dict) -> dict:
+    """Modes, constraints (without justification prose) and bindings, sorted by key."""
+    constraints = [{k: v for k, v in c.items() if k != "justification"} for c in top.get("constraints", [])]
+    bindings = [{**b, "candidates": sorted(b["candidates"], key=_key)} for b in top.get("method_bindings", [])]
+    return {"operating_modes": sorted(top.get("operating_modes", []), key=lambda m: m["key"]),
+            "constraints": sorted(constraints, key=lambda c: c["key"]),
+            "method_bindings": sorted(bindings, key=lambda b: b["analysis"])}
 
 
 def topology_closure(top: dict, idx: Index) -> tuple[list[str], set[str], set[str]]:
@@ -338,28 +407,46 @@ def topology_closure(top: dict, idx: Index) -> tuple[list[str], set[str], set[st
             walk(s["type"])
 
     walk(top["root"])
-    for pt in list(port_types):
-        port_types |= set(idx.port_types[pt].get("conforms_to", []))
+    port_types |= {t for pt in list(port_types) for t in conformance_closure(pt, idx)}
     return seen, port_types, domains
 
 
+def conformance_closure(key: str, idx: Index) -> set[str]:
+    """Port types that ``key`` conforms to, transitively (PR-CL-11b-021)."""
+    out: set[str] = set()
+    stack = list(idx.port_types.get(key, {}).get("conforms_to", []))
+    while stack:
+        k = stack.pop()
+        if k not in out:
+            out.add(k)
+            stack.extend(idx.port_types.get(k, {}).get("conforms_to", []))
+    return out
+
+
 def topology_hashes(top: dict, idx: Index) -> tuple[str, str]:
+    """(structure_hash, content_hash) of one topology revision (N-34, revised after PR-CL-11b-010).
+
+    structure: identity, sorted behaviour, and the structural views of every type reachable from the root with the
+    port types (and conformance targets) and index domains they use. Package names and versions are not part of the
+    structure: a PATCH release of a cell package with identical structure leaves the topology structure unchanged.
+    content: the same plus full types with their origin, the revision fields and all prose.
+    """
     types, port_types, domains = topology_closure(top, idx)
     identity = {k: top[k] for k in ("key", "conversion_function", "family", "level_count", "isolation",
                                     "power_flow_capability", "variant", "root") if k in top}
-    behaviour = {k: top.get(k, []) for k in ("operating_modes", "constraints", "method_bindings")}
     structure = {
-        "topology": {**identity, **behaviour},
-        "object_types": sorted(({"origin": idx.type_origin[k], **_structural(idx.types[k])} for k in types),
-                               key=lambda x: x["key"]),
-        "port_types": sorted((idx.port_types[k] for k in port_types), key=lambda x: x["key"]),
+        "topology": {**identity, **_structural_behaviour(top)},
+        "object_types": sorted((_structural(idx.types[k]) for k in types), key=lambda x: x["key"]),
+        "port_types": sorted((_structural_port_type(idx.port_types[k]) for k in port_types), key=lambda x: x["key"]),
         "index_domains": sorted((idx.domains[k] for k in domains), key=lambda x: x["key"]),
     }
     content = {
-        **structure,
-        "topology": {**structure["topology"], "revision": top["revision"], "change_class": top["change_class"],
-                     "label": top.get("label")},
+        "topology": top,
         "object_types": sorted(({"origin": idx.type_origin[k], **idx.types[k]} for k in types), key=lambda x: x["key"]),
+        "port_types": sorted(({"origin": idx.port_type_origin[k], **idx.port_types[k]} for k in port_types),
+                             key=lambda x: x["key"]),
+        "index_domains": sorted(({"origin": idx.domain_origin[k], **idx.domains[k]} for k in domains),
+                                key=lambda x: x["key"]),
     }
     return sha256_hex(structure), sha256_hex(content)
 
@@ -376,7 +463,7 @@ def package_hashes(pkg: dict, required: dict[str, dict]) -> tuple[str, str | Non
         structure = sha256_hex({
             "object_types": sorted((_structural(t) for t in pkg.get("object_types", [])), key=lambda x: x["key"]),
             "index_domains": sorted(pkg.get("index_domains", []), key=lambda x: x["key"]),
-            "port_types": sorted(pkg.get("port_types", []), key=lambda x: x["key"]),
+            "port_types": sorted((_structural_port_type(p) for p in pkg.get("port_types", [])), key=lambda x: x["key"]),
             "topologies": {f"{k}/{v}": h[0] for (k, v), h in sorted(tops.items())},
         })
     return sha256_hex(pkg), structure, tops
@@ -407,10 +494,16 @@ def publish_package(conn: psycopg.Connection, pkg: dict[str, Any], *, publisher:
                     system: bool = False) -> Published:
     """Validate, hash and publish ``pkg`` inside the caller's open transaction (``unit_of_work``).
 
-    ``system=True`` publishes a SYSTEM package and requires the session to be the release role. Otherwise the
-    package is TENANT-scoped for ``tenant_id``; the session must allow switching to peep_wp2 and peep_wp4a.
-    Raises PortError PACKAGE_SCHEMA_INVALID with every problem in ``details['problems']``.
+    The caller must be ``peep_wp2`` (TENANT package for ``tenant_id``) or, with ``system=True``, ``peep_release``.
+    The loader switches to ``peep_wp4a`` for the projection and restores the caller's role before returning
+    (PR-CL-11b-016). Raises PortError PACKAGE_SCHEMA_INVALID with every problem in ``details['problems']``, or
+    PACKAGE_IMMUTABLE when the package or one of its topology revisions is already published.
     """
+    caller = conn.execute("SELECT current_user").fetchone()[0]
+    expected = "peep_release" if system else "peep_wp2"
+    if caller != expected:
+        raise PortError("FORBIDDEN", f"publishing a {'SYSTEM' if system else 'TENANT'} package needs role {expected}, "
+                                     f"not {caller}")
     problems = schema_errors(pkg)
     if problems:
         raise PortError("PACKAGE_SCHEMA_INVALID", f"{len(problems)} schema problem(s)", details={"problems": problems})
@@ -418,40 +511,56 @@ def publish_package(conn: psycopg.Connection, pkg: dict[str, Any], *, publisher:
     problems = semantic_errors(pkg, required)
     if problems:
         raise PortError("PACKAGE_SCHEMA_INVALID", f"{len(problems)} semantic problem(s)", details={"problems": problems})
+    scope_tenant = None if system else tenant_id
+    if conn.execute("SELECT 1 FROM wp2.package_version WHERE package_id=%s AND version=%s AND tenant_id IS NOT DISTINCT "
+                    "FROM %s", (pkg["package"], pkg["version"], scope_tenant)).fetchone():
+        raise PortError("PACKAGE_IMMUTABLE", f"{pkg['package']}@{pkg['version']} is already published")
     content_hash, structure_hash, tops = package_hashes(pkg, required)
+    idx = Index()
+    for content in required.values():
+        idx.add(content)
+    idx.add(pkg)
 
     def role(r):
         if not system:
             conn.execute(f'SET LOCAL ROLE "{r}"')
 
     pv = uuid.uuid4()
-    role("peep_wp2")
     conn.execute(
         "INSERT INTO wp2.package_version (id, scope, tenant_id, package_id, version, package_type, declared_change_class, "
         "content, content_hash, structure_hash, published_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-        (pv, "SYSTEM" if system else "TENANT", None if system else tenant_id, pkg["package"], pkg["version"],
+        (pv, "SYSTEM" if system else "TENANT", scope_tenant, pkg["package"], pkg["version"],
          pkg["package_type"], pkg["change_class"], json.dumps(pkg), content_hash, structure_hash, publisher))
     for rid in required_ids.values():
         conn.execute("INSERT INTO wp2.package_dependency (package_version_id, resolved_package_version_id) VALUES (%s,%s)",
                      (pv, rid))
+    origin_ids = {**required_ids, f"{pkg['package']}@{pkg['version']}": pv}
     role("peep_wp4a")
-    revisions = _project(conn, pkg, pv, required_ids, tops)
-    role("peep_wp2")
+    try:
+        revisions = _project(conn, pkg, pv, idx, origin_ids, tops, scope_tenant)
+    finally:
+        role(caller)
     return Published(pv, content_hash, structure_hash, revisions)
 
 
-def _lookup(conn, table, package_ids, key_col, key):
-    row = conn.execute(f"SELECT id FROM wp4a.{table} WHERE package_version_id = ANY(%s) AND {key_col} = %s",
-                       (list(package_ids), key)).fetchone()
-    return row[0] if row else None
+def _id_of(conn, table, package_version_id, key) -> uuid.UUID:
+    """Exactly one row of ``table`` with ``key`` in the given package (PR-CL-11b-006)."""
+    rows = conn.execute(f"SELECT id FROM wp4a.{table} WHERE package_version_id = %s AND key = %s",
+                        (package_version_id, key)).fetchall()
+    if len(rows) != 1:
+        raise PortError("PACKAGE_SCHEMA_INVALID", f"{table} {key} resolved to {len(rows)} rows",
+                        details={"problems": [("$", f"{table} {key} is ambiguous or missing")]})
+    return rows[0][0]
 
 
-def _project(conn, pkg, pv, required_ids, tops) -> dict[tuple[str, str], uuid.UUID]:
-    visible = [pv, *required_ids.values()]
+def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[tuple[str, str], uuid.UUID]:
     ins = conn.execute
 
     def domain_id(key):
-        return None if key is None else _lookup(conn, "index_domain", visible, "key", key)
+        return None if key is None else _id_of(conn, "index_domain", origin_ids[idx.domain_origin[key]], key)
+
+    def port_type_id(key):
+        return _id_of(conn, "port_type", origin_ids[idx.port_type_origin[key]], key)
 
     for d in pkg.get("index_domains", []):
         ins("INSERT INTO wp4a.index_domain (id, package_version_id, key, kind, bound_to, default_values) "
@@ -461,10 +570,10 @@ def _project(conn, pkg, pv, required_ids, tops) -> dict[tuple[str, str], uuid.UU
         ins("INSERT INTO wp4a.port_type (id, package_version_id, key, members) VALUES (%s,%s,%s,%s)",
             (uuid.uuid4(), pv, pt["key"], json.dumps(pt["members"])))
     for pt in pkg.get("port_types", []):
-        a = _lookup(conn, "port_type", [pv], "key", pt["key"])
+        a = port_type_id(pt["key"])
         pairs = {(a, a)}
-        for target in pt.get("conforms_to", []):
-            b = _lookup(conn, "port_type", visible, "key", target)
+        for target in conformance_closure(pt["key"], idx):          # transitive (PR-CL-11b-021)
+            b = port_type_id(target)
             pairs |= {(a, b), (b, a)}
         for x, y in sorted(pairs, key=str):
             ins("INSERT INTO wp4a.port_type_compatibility (package_version_id, a_type_id, b_type_id) VALUES (%s,%s,%s) "
@@ -478,11 +587,10 @@ def _project(conn, pkg, pv, required_ids, tops) -> dict[tuple[str, str], uuid.UU
              t.get("is_isolation_barrier", False), json.dumps(t)))
 
     def type_id(key):
-        return type_ids.get(key) or _lookup(conn, "object_type", visible, "key", key)
+        return type_ids.get(key) or _id_of(conn, "object_type", origin_ids[idx.type_origin[key]], key)
 
     def terminal_id(tid, name):
-        row = conn.execute("SELECT id FROM wp4a.terminal_def WHERE object_type_id=%s AND name=%s", (tid, name)).fetchone()
-        return row[0]
+        return conn.execute("SELECT id FROM wp4a.terminal_def WHERE object_type_id=%s AND name=%s", (tid, name)).fetchone()[0]
 
     for t in pkg.get("object_types", []):
         tid = type_ids[t["key"]]
@@ -498,49 +606,53 @@ def _project(conn, pkg, pv, required_ids, tops) -> dict[tuple[str, str], uuid.UU
                 ins("INSERT INTO wp4a.terminal_def (id, package_version_id, object_type_id, name, nature, domain_kind, "
                     "direction, required, is_boundary, index_domain_id, reference_terminal_id, internal_tie_to_id, "
                     "isolation_group) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (tids[x["name"]], pv, tid, x["name"], x["nature"], x.get("domain"), x.get("direction", "PASSIVE"),
+                    (tids[x["name"]], pv, tid, x["name"], x["nature"], x.get("domain"), x.get("direction"),
                      x.get("required", True), x.get("boundary", False), domain_id(x.get("index")),
                      tids.get(x.get("reference")), tids.get(x.get("internal_tie")), x.get("isolation_group")))
                 inserted.add(x["name"])
                 pending.remove(x)
         slot_ids = {}
-        for s in t.get("slots", []):
-            slot_ids[s["name"]] = uuid.uuid4()
+        for sl in t.get("slots", []):
+            slot_ids[sl["name"]] = uuid.uuid4()
             ins("INSERT INTO wp4a.slot_def (id, package_version_id, parent_type_id, slot_name, child_type_id, component_role, "
                 "index_domain_id, min_count, max_count, applicability, ordinal) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                (slot_ids[s["name"]], pv, tid, s["name"], type_id(s["type"]), s.get("role"), domain_id(s.get("index")),
-                 s.get("min", 1), s.get("max", 1), json.dumps(s["applicability"]) if "applicability" in s else None,
-                 s["ordinal"]))
-        slot_child = {s["name"]: type_id(s["type"]) for s in t.get("slots", [])}
+                (slot_ids[sl["name"]], pv, tid, sl["name"], type_id(sl["type"]), sl.get("role"), domain_id(sl.get("index")),
+                 sl.get("min", 1), sl.get("max", 1), json.dumps(sl["applicability"]) if "applicability" in sl else None,
+                 sl["ordinal"]))
+        slot_child = {sl["name"]: type_id(sl["type"]) for sl in t.get("slots", [])}
 
-        def resolve(slot_name, term_name, _tid=tid, _child=slot_child):
-            owner = _tid if slot_name is None else _child[slot_name]
-            return terminal_id(owner, term_name)
+        def owner_of(slot_name, _tid=tid, _child=slot_child):
+            return _tid if slot_name is None else _child[slot_name]
 
         for port in t.get("ports", []):
             pid = uuid.uuid4()
             ins("INSERT INTO wp4a.port_def (id, package_version_id, object_type_id, name, port_type_id, index_domain_id, "
                 "power_flow) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                (pid, pv, tid, port["name"], _lookup(conn, "port_type", visible, "key", port["type"]),
-                 domain_id(port.get("index")), port.get("power_flow")))
+                (pid, pv, tid, port["name"], port_type_id(port["type"]), domain_id(port.get("index")),
+                 port.get("power_flow")))
             for r, ref in port["members"].items():
                 slot_name, s_idx, term_name, t_idx = _PORTMEMBER.match(ref).groups()
-                ins("INSERT INTO wp4a.port_def_terminal (package_version_id, port_def_id, member_role, member_slot_def_id, "
-                    "member_slot_index_expr, terminal_def_id, terminal_index_expr) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                    (pv, pid, r, slot_ids.get(slot_name), s_idx, resolve(slot_name, term_name), t_idx))
+                owner = owner_of(slot_name)
+                ins("INSERT INTO wp4a.port_def_terminal (package_version_id, port_def_id, owner_type_id, member_role, "
+                    "member_slot_def_id, member_slot_index_expr, member_object_type_id, terminal_def_id, terminal_index_expr) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (pv, pid, tid, r, slot_ids.get(slot_name), s_idx, owner, terminal_id(owner, term_name), t_idx))
         for net in t.get("nets", []):
             nid = uuid.uuid4()
+            pattern = f"{net['name']}[p]" if net.get("index") else net["name"]     # WP4A §16.3 name_pattern 'MID[p]'
             ins("INSERT INTO wp4a.net_def (id, package_version_id, composite_type_id, name_pattern, index_variable, "
                 "index_domain_id, domain_kind, expected_potential, applicability) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                (nid, pv, tid, net["name"], "p" if net.get("index") else None, domain_id(net.get("index")),
+                (nid, pv, tid, pattern, "p" if net.get("index") else None, domain_id(net.get("index")),
                  net["domain"], net.get("potential"),
                  json.dumps(net["applicability"]) if "applicability" in net else None))
             for o, ref in enumerate(net["members"], start=1):
                 selfp, slot_name, s_idx, term_name, t_idx = _TERMREF.match(ref).groups()
-                ins("INSERT INTO wp4a.net_def_member (id, package_version_id, net_def_id, slot_def_id, slot_index_expr, "
-                    "terminal_def_id, terminal_index_expr, ordinal) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (uuid.uuid4(), pv, nid, None if selfp else slot_ids[slot_name], s_idx,
-                     resolve(None if selfp else slot_name, term_name), t_idx, o))
+                sname = None if selfp else slot_name
+                owner = owner_of(sname)
+                ins("INSERT INTO wp4a.net_def_member (id, package_version_id, net_def_id, composite_type_id, slot_def_id, "
+                    "slot_index_expr, member_object_type_id, terminal_def_id, terminal_index_expr, ordinal) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (uuid.uuid4(), pv, nid, tid, slot_ids.get(sname), s_idx, owner, terminal_id(owner, term_name), t_idx, o))
         for st in t.get("switching_states", []):
             ins("INSERT INTO wp4a.switching_state_def (id, package_version_id, cell_type_id, state_key, class, hazard, "
                 "gate_vector, output_connection, conduction_paths) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -552,8 +664,10 @@ def _project(conn, pkg, pv, required_ids, tops) -> dict[tuple[str, str], uuid.UU
 
     revisions = {}
     for top in pkg.get("topologies", []):
+        # definitions and variants are scope-local: a tenant never adds to a SYSTEM topology (N-41, PR-CL-11b-004)
         row = conn.execute("SELECT id, conversion_function, family, level_count, isolation, power_flow_capability "
-                           "FROM wp4a.topology_definition WHERE key = %s", (top["key"],)).fetchone()
+                           "FROM wp4a.topology_definition WHERE key = %s AND tenant_id IS NOT DISTINCT FROM %s",
+                           (top["key"], scope_tenant)).fetchone()
         ident = (top["conversion_function"], top["family"], top.get("level_count"), top["isolation"],
                  top["power_flow_capability"])
         if row is None:
@@ -571,6 +685,9 @@ def _project(conn, pkg, pv, required_ids, tops) -> dict[tuple[str, str], uuid.UU
         if not var:
             ins("INSERT INTO wp4a.topology_variant (id, package_version_id, definition_id, variant_key) VALUES (%s,%s,%s,%s)",
                 (var_id, pv, def_id, top["variant"]))
+        elif conn.execute("SELECT 1 FROM wp4a.topology_revision WHERE variant_id=%s AND semver=%s",
+                          (var_id, top["revision"])).fetchone():
+            raise PortError("PACKAGE_IMMUTABLE", f"{top['key']}/{top['variant']}@{top['revision']} is already published")
         rev_id = uuid.uuid4()
         s_hash, c_hash = tops[(top["key"], top["variant"])]
         ins("INSERT INTO wp4a.topology_revision (id, package_version_id, variant_id, semver, root_object_type_id, state, "
