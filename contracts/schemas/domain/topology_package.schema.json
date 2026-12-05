@@ -487,6 +487,24 @@
                     ]
                   }
                 }
+              },
+              {
+                "$comment": "N-31 / CX-CL-11b-D-002: a VALID or TRANSITIONAL state states its output connection",
+                "if": {
+                  "properties": {
+                    "class": {
+                      "enum": [
+                        "VALID",
+                        "TRANSITIONAL"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "output"
+                  ]
+                }
               }
             ]
           }

@@ -269,10 +269,25 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
                     if len(changed) > 1:                          # D-08 (APPROVED): P -> Z -> N, never P -> N directly
                         err(xp, f"transition {tr['from']} -> {tr['to']} changes {len(changed)} gates at once; "
                                 "go through a TRANSITIONAL state (WP4A §12.2, D-08)")
+                commands: list[str] = []
                 for step in tr["sequence"]:
                     verb, arg = step.split(":", 1)
-                    if verb in ("on", "off") and arg not in switches:
-                        err(xp + ".sequence", f"{arg} is not a CONTROLLED_SWITCH slot")
+                    if verb in ("on", "off"):
+                        if arg not in switches:
+                            err(xp + ".sequence", f"{arg} is not a CONTROLLED_SWITCH slot")
+                        commands.append(step)
+                if len(ends) == 2:
+                    # CX-CL-11b-D-001: the gate commands must perform exactly the declared gate-vector change
+                    a, b = ends
+                    required = {f"{'on' if b['gates'].get(g) == 'ON' else 'off'}:{g}"
+                                for g in switches if a["gates"].get(g) != b["gates"].get(g)}
+                    given = set(commands)
+                    if len(commands) != len(given):
+                        err(xp + ".sequence", "a gate command appears more than once")
+                    for cmd in sorted(required - given):
+                        err(xp + ".sequence", f"missing gate command {cmd} for {tr['from']} -> {tr['to']}")
+                    for cmd in sorted(given - required):
+                        err(xp + ".sequence", f"gate command {cmd} does not match the change {tr['from']} -> {tr['to']}")
             # a terminal belongs to at most one net of this type, once (WP4A §7: one net per terminal) — PR-CL-11b-009
             member_seen: dict[str, str] = {}
             for ni, net in enumerate(t.get("nets", [])):
@@ -538,8 +553,14 @@ def publish_package(conn: psycopg.Connection, pkg: dict[str, Any], *, publisher:
     role("peep_wp4a")
     try:
         revisions = _project(conn, pkg, pv, idx, origin_ids, tops, scope_tenant)
-    finally:
-        role(caller)
+    except BaseException:
+        # Restore the caller's role only while the transaction can still run statements. In a failed transaction a
+        # SET would raise InFailedSqlTransaction and hide the real error (found by the N-39 savepoint test); the
+        # rollback that must follow resets SET LOCAL anyway.
+        if conn.connection.info.transaction_status != psycopg.pq.TransactionStatus.INERROR:
+            role(caller)
+        raise
+    role(caller)
     return Published(pv, content_hash, structure_hash, revisions)
 
 

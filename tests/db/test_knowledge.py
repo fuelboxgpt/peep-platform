@@ -307,6 +307,13 @@ MUTATIONS = [
     ("redefining a required port type", lambda: _cells_mut(lambda p: p.update(port_types=[copy.deepcopy(PORTTYPES["port_types"][0])])), "already defined"),
     ("direct P to N transition (D-08)", lambda: _cells_mut(lambda p: _hb(p)["transitions"].append({"from": "P", "to": "N", "sequence": ["off:S_hi", "on:S_lo"]})), "changes 2 gates"),
     ("transition into PROHIBITED", lambda: _cells_mut(lambda p: _hb(p)["transitions"].append({"from": "P", "to": "SHOOT_THROUGH", "sequence": ["on:S_lo"]})), "PROHIBITED"),
+    ("P->Z with the wrong gate command (CX-D-001)", lambda: _cells_mut(lambda p: _hb(p)["transitions"][0].update(sequence=["on:S_lo"])), "missing gate command off:S_hi"),
+    ("P->Z with the opposite command (CX-D-001)", lambda: _cells_mut(lambda p: _hb(p)["transitions"][0].update(sequence=["on:S_hi"])), "missing gate command off:S_hi"),
+    ("P->Z with no gate command (CX-D-001)", lambda: _cells_mut(lambda p: _hb(p)["transitions"][0].update(sequence=["wait:t_dead"])), "missing gate command off:S_hi"),
+    ("Z->N with an extra gate command (CX-D-001)", lambda: _cells_mut(lambda p: _hb(p)["transitions"][1].update(sequence=["wait:t_dead", "on:S_lo", "off:S_hi"])), "does not match the change"),
+    ("repeated gate command (CX-D-001)", lambda: _cells_mut(lambda p: _hb(p)["transitions"][0].update(sequence=["off:S_hi", "off:S_hi"])), "more than once"),
+    ("VALID state without output (CX-D-002)", lambda: _cells_mut(lambda p: _hb(p)["switching_states"][0].pop("output")), "output"),
+    ("TRANSITIONAL state without output (CX-D-002)", lambda: _cells_mut(lambda p: _hb(p)["switching_states"][2].pop("output")), "output"),
     ("incomplete gate vector", lambda: _cells_mut(lambda p: _hb(p)["switching_states"][0]["gates"].pop("S_lo")), "no gate value"),
     ("duplicate gate vector", lambda: _cells_mut(lambda p: _hb(p)["switching_states"][1].update(gates={"S_hi": "ON", "S_lo": "OFF"})), "same gate vector"),
     ("terminal in two nets", lambda: _cells_mut(lambda p: _hb(p)["nets"][2]["members"].append("self.P")), "already a member"),
@@ -575,3 +582,26 @@ def test_pr021_conformance_is_transitive():
         {"key": "A", "members": [], "conforms_to": ["B"]}, {"key": "B", "members": [], "conforms_to": ["C"]},
         {"key": "C", "members": []}]})
     assert conformance_closure("A", idx) == {"B", "C"}
+
+
+# ------------------------------------------------------------------ Codex r1 (CX-CL-11b-D-002, N-39)
+def test_cx_d002_state_without_output_is_refused_before_any_row(conn, world, sql):
+    publish(conn, world, "T1", PORTTYPES)
+    bad = copy.deepcopy(CELLS)
+    _hb(bad)["switching_states"][0].pop("output")
+    with pytest.raises(PortError) as exc:
+        publish(conn, world, "T1", bad)
+    assert_code(exc, "PACKAGE_SCHEMA_INVALID")
+    paths = [p["path"] if isinstance(p, dict) else p[0] for p in exc.value.details["problems"]]
+    assert any("switching_states[0]" in str(p) for p in paths), exc.value.details
+    assert count(sql, world, "T1", "object_type") == 0
+    assert count(sql, world, "T1", "switching_state_def") == 0
+
+
+def test_n39_a_package_published_inside_a_savepoint_fails_closed(conn, world, sql):
+    t = world.t["T1"]["tenant"]
+    with pytest.raises(PortError) as exc, unit_of_work(conn, "peep_wp2", t) as c:
+        c.execute("SAVEPOINT inner_publish")
+        publish_package(c, copy.deepcopy(PORTTYPES), publisher=world.user, tenant_id=t)
+    assert_code(exc, "PACKAGE_IMMUTABLE")
+    assert count(sql, world, "T1", "port_type") == 0

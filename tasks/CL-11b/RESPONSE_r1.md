@@ -1,0 +1,14 @@
+# CL-11b — Response to Codex review r1
+
+| Field | Value |
+|---|---|
+| Review answered | `REVIEW_codex_r1.md` (commit `897aead`, reviewed `3184717`, outcome REWORK_REQUIRED) |
+| Sweep | Searched for every instance of each defect class (listed per finding) |
+
+| Finding | Response | Fix | Sweep | Tests |
+|---|---|---|---|---|
+| CX-CL-11b-D-001 (MAJOR) | **Agreed.** The validator checked the command targets but not that the commands perform the declared change, so `P→Z ["on:S_lo"]` passed | `semantic_errors` derives the required commands from the two gate vectors (`on:g` where `g` goes OFF→ON, `off:g` where it goes ON→OFF) and compares them with the `on`/`off` steps of the sequence. It reports each missing command, each extra or opposite-direction command, and a repeated command, all with the transition's `.sequence` path. `wait` steps are not constrained (their parameter is still not validated: N-43) | The other sequence-level rule, "at most one gate changes" (D-08), already compares the vectors. The fixture's four transitions pass unchanged, so the golden hashes are unchanged | 5 mutations in `MUTATIONS`: P→Z wrong command, opposite command, no gate command; Z→N extra command; repeated command |
+| CX-CL-11b-D-002 (MAJOR) | **Agreed.** A VALID or TRANSITIONAL state without `output` passed the file checks and failed later on the N-31 database CHECK | Schema conditional: `class ∈ {VALID, TRANSITIONAL}` requires `output`. The loader reports PACKAGE_SCHEMA_INVALID with the `switching_states[i]` path before `package_version` is inserted | The other non-null projected switching-state columns (`key`, `class`, `gates`) are required by the schema already; `hazard` is tied to PROHIBITED both ways (R-10). No other column in 0002 has a CHECK the file checks do not cover | 2 mutations (VALID, TRANSITIONAL); `test_cx_d002_state_without_output_is_refused_before_any_row` (code, path, nothing written) |
+| CX-CL-11b-D-003 (MAJOR) | **Owner decision.** N-40 is unchanged: unstated direction and domain stay NULL rather than defaulting, which conflicts with WP4A §16.3 NOT NULL. Recorded as a discrepancy (CLAUDE.md: not resolved silently) | — | — | — |
+| CX-CL-11b-D-004 (OBSERVATION) | **Owner decision.** N-41 is unchanged | — | — | — |
+| N-39 (assessment note) | **Agreed:** the savepoint claim had no test. Adding it found a real defect | The package published inside a savepoint is refused (PACKAGE_IMMUTABLE), but `publish_package` then restored the caller's role in a `finally` on the aborted transaction. That raised `InFailedSqlTransaction` and hid the real code. The role is now restored only while the transaction can still run statements; the rollback that must follow resets `SET LOCAL` anyway | No other `finally` in `src/`. `unit_of_work` maps database errors before its own cleanup | `test_n39_a_package_published_inside_a_savepoint_fails_closed` (code PACKAGE_IMMUTABLE, nothing written) |
