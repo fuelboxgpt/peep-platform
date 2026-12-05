@@ -1,0 +1,23 @@
+{
+  "package": "sys.roots",
+  "version": "1.0.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "GC-02 (APPROVED): one root type sys.product_root owned by WP4A, with ports declared per product-family template. GC-02 places it in a SYSTEM-scope package; this tenant copy is a FIXTURE for tests. Port set for the S1 inverter family: AC_OUT (AC_3PH_3W) only; AC_IN and DC_BAT omitted (no stage uses them in S1): FIXTURE. Terminals are boundary terminals for external connection, required false: FIXTURE",
+  "requires": [
+    {"package_id": "topo.cells", "version": "1.4.0"},
+    {"package_id": "vocab.porttypes", "version": "1.1.0"}
+  ],
+  "object_types": [
+    {
+      "key": "sys.product_root",
+      "kind": "COMPOSITE",
+      "terminals": [
+        {"name": "AC", "nature": "POWER", "boundary": true, "index": "PHASE", "required": false}
+      ],
+      "ports": [
+        {"name": "AC_OUT", "type": "AC_3PH_3W", "members": {"a": "AC[A]", "b": "AC[B]", "c": "AC[C]"}, "power_flow": "OUT"}
+      ]
+    }
+  ]
+}

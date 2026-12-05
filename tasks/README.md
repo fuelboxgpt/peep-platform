@@ -40,3 +40,9 @@
 - Tests come from the source text and include one negative test per rule. When fixing a finding, sweep for every instance of the same class and say so in the response.
 - Process additions approved by the owner on 2026-12-05 (`tasks/CL-07/DECISIONS.md`): step 6a, the requirement checklist and the two rules above.
 - No credentials, tokens or raw agent logs in the repository.
+- Owner decisions of 2026-12-05, about 16:30 IST (30-day goal: S0–S9 by 4 Jan 2027):
+  - **Stacked branches.** The next task branches from the previous task's branch while it is under review. Merges stay one task per pull request, in order. A finding is fixed on its own branch and carried forward by rebasing the later branches.
+  - **Codex reviews every task** (unchanged). The author gives the owner a complete, paste-ready reviewer prompt for each round.
+  - **A working web UI** is built within the 30 days, from S2 on, alongside the API.
+  - **Parallel agents** may author independent tasks (for example CL-04b, the OD-01 engine comparison, CL-09) on their own branches under the same rules, including step 6a.
+
