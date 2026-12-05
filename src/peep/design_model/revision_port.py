@@ -1,0 +1,173 @@
+"""WP4A's port for WP2's revision operations: copy, serialisation, freeze checks and replay plan (PR-S1-004).
+
+WP2 calls these functions inside its own transaction after switching to ``peep_wp4a``
+(``peep.db.session.as_module``). They are the only code that reads or writes WP4A instance tables on WP2's behalf.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from uuid import UUID
+
+from peep.db.copying import copy_registry, copy_table
+from peep.db.session import as_module
+
+#: WP4A tables copied by the S1 §6.3 copy, in insert order (parents before children).
+COPY_TABLES: tuple[tuple[str, str], ...] = (
+    ("wp4a.design_object", "length(path), path"),
+    ("wp4a.port_instance", "path"),
+    ("wp4a.port_instance_terminal", "port_instance_id, member_role"),
+    ("wp4a.net_instance", "(merged_into IS NOT NULL), net_path, id"),   # kept nets before the markers that point to them
+    ("wp4a.net_membership", "design_object_id, terminal_def_id, terminal_index"),
+    ("wp4a.net_alias", "alias_path"),
+    ("wp4a.port_binding", "id"),
+    ("wp4a.port_binding_endpoint", "port_instance_id"),
+    ("wp4a.terminal_nc_declaration", "id"),
+    ("wp4a.structure_finding", "id"),
+    ("wp4a.structure_operation", "idempotency_key"),
+)
+
+
+def own_row_ids(c, revision: UUID) -> list[UUID]:
+    """Ids of registry-less WP4A CONTENT rows that have their own id (they need new ids in a copy)."""
+    return [r[0] for r in c.execute("SELECT id FROM wp4a.structure_finding WHERE design_revision_id = %s", (revision,))]
+
+
+def copy_rows(c, tenant: UUID, source: UUID, target: UUID, id_map: dict[UUID, UUID]) -> None:
+    """Registry rows of WP4A kinds, then every WP4A instance table, remapped through ``id_map``."""
+    copy_registry(c, tenant, source, target, id_map, "WP4A")
+
+    def rewrite(col, v):
+        return {**v, "revision": str(target)} if col == "result" else v
+
+    for table, order in COPY_TABLES:
+        copy_table(c, table, order, source, target, id_map, rewrite if table == "wp4a.structure_operation" else None)
+
+
+def path_sets(c, revision: UUID) -> dict[str, set[str]]:
+    q = (revision,)
+    return {
+        "objects": {r[0] for r in c.execute("SELECT path FROM wp4a.design_object WHERE design_revision_id = %s", q)},
+        "ports": {r[0] for r in c.execute("SELECT path FROM wp4a.port_instance WHERE design_revision_id = %s", q)},
+        "nets": {r[0] for r in c.execute("SELECT net_path FROM wp4a.net_instance WHERE design_revision_id = %s "
+                                         "AND merged_into IS NULL", q)},
+    }
+
+
+def stage_paths(c, revision: UUID) -> list[str]:
+    return [r[0] for r in c.execute("SELECT path FROM wp4a.design_object WHERE design_revision_id = %s "
+                                    "AND topology_revision_id IS NOT NULL ORDER BY path", (revision,))]
+
+
+def instantiated_hashes(c, revision: UUID, paths: list[str] | None = None) -> dict[str, str]:
+    from peep.design_model.structure import instantiated_hash
+    return {p: instantiated_hash(c, revision, p) for p in (paths if paths is not None else stage_paths(c, revision))}
+
+
+def referenced_packages(c, revision: UUID) -> set[UUID]:
+    """Packages of every object type the structure uses (P1 "every knowledge reference resolves")."""
+    return {r[0] for r in c.execute(
+        "SELECT DISTINCT t.package_version_id FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+        "WHERE o.design_revision_id = %s", (revision,))}
+
+
+def system_report(c, revision: UUID) -> tuple[list[tuple], list[tuple]]:
+    """(stored system-scope findings, findings of a fresh run of every check), each sorted (P3, P6; N-76)."""
+    from peep.design_model.validation import run_checks
+    stored = sorted(tuple(r) for r in c.execute(
+        "SELECT code, severity, element_path, message FROM wp4a.structure_finding WHERE design_revision_id = %s "
+        "AND run_scope = 'sys'", (revision,)).fetchall())
+    fresh = sorted((x.code, x.severity, x.element_path, x.message) for x in run_checks(c, revision, "sys"))
+    return stored, fresh
+
+
+def open_findings(c, revision: UUID) -> list[str]:
+    return [f"finding {code} {sev} {path or ''} [{scope}]" for scope, code, sev, path in c.execute(
+        "SELECT run_scope, code, severity, element_path FROM wp4a.structure_finding WHERE design_revision_id = %s "
+        "AND severity IN ('ERROR','WARNING') AND run_scope NOT LIKE 'bind:%%' ORDER BY 1, 2, 4",   # PR-S1-202, as serialise
+        (revision,)).fetchall()]
+
+
+def replay_plan(c, revision: UUID) -> dict[str, Any] | None:
+    """What a re-instantiation needs, from the pinned knowledge ids (PR-S1-008); None without a system root."""
+    from peep.parameters.configuration import stage_configurations
+    sys_row = c.execute(
+        "SELECT t.key, p.package_id || '@' || p.version, t.id FROM wp4a.design_object o JOIN wp4a.object_type t "
+        "ON t.id = o.object_type_id JOIN wp2.package_version p ON p.id = t.package_version_id "
+        "WHERE o.design_revision_id = %s AND o.path = 'sys'", (revision,)).fetchone()
+    if not sys_row:
+        return None
+    with as_module(c, "peep_wp3"):
+        configs = stage_configurations(c, revision)
+    stages = [(path, f"{dkey}/{vkey}@{sem}", tid, configs.get(oid, {})) for oid, path, dkey, vkey, sem, tid in c.execute(
+        "SELECT o.id, o.path, d.key, v.variant_key, r.semver, r.id FROM wp4a.design_object o "
+        "JOIN wp4a.topology_revision r ON r.id = o.topology_revision_id JOIN wp4a.topology_variant v ON v.id = r.variant_id "
+        "JOIN wp4a.topology_definition d ON d.id = v.definition_id WHERE o.design_revision_id = %s ORDER BY o.path",
+        (revision,)).fetchall()]
+    pairs = sorted(tuple(sorted((a, b))) for a, b in c.execute(
+        "SELECT pa.path, pb.path FROM wp4a.port_binding x JOIN wp4a.port_instance pa ON pa.id = x.port_a_id "
+        "JOIN wp4a.port_instance pb ON pb.id = x.port_b_id WHERE x.design_revision_id = %s", (revision,)).fetchall())
+    return {"sys": sys_row, "stages": stages, "pairs": pairs}
+
+
+def _tpath(obj_path: str, name: str, idx: str) -> str:
+    return f"{obj_path}.{name}" + (f"[{idx}]" if idx else "")
+
+
+def serialise(c, revision: UUID) -> dict[str, Any]:
+    """WP4A CONTENT rows by path or key, no revision-row UUIDs (S1 §4.6 content_hash scope; N-84)."""
+    q = {"r": revision}
+    obj = {r[0]: r[1] for r in c.execute("SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %(r)s", q)}
+    port = {r[0]: r[1] for r in c.execute("SELECT id, path FROM wp4a.port_instance WHERE design_revision_id = %(r)s", q)}
+    net = {r[0]: r[1] for r in c.execute("SELECT id, net_path FROM wp4a.net_instance WHERE design_revision_id = %(r)s", q)}
+    objects = [[path, f"{tk}@{pkg}@{ver}", slot, ix, topo, dom] for path, tk, pkg, ver, slot, ix, topo, dom in c.execute(
+        "SELECT o.path, t.key, p.package_id, p.version, sd.slot_name, o.index_values, "
+        "CASE WHEN o.topology_revision_id IS NULL THEN NULL ELSE d.key || '/' || v.variant_key || '@' || r.semver END, "
+        "o.index_domains FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+        "JOIN wp2.package_version p ON p.id = t.package_version_id LEFT JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id "
+        "LEFT JOIN wp4a.topology_revision r ON r.id = o.topology_revision_id "
+        "LEFT JOIN wp4a.topology_variant v ON v.id = r.variant_id LEFT JOIN wp4a.topology_definition d ON d.id = v.definition_id "
+        "WHERE o.design_revision_id = %(r)s", q).fetchall()]
+    ports = [list(r) for r in c.execute(
+        "SELECT pi.path, d.name, pt.key, pi.port_index FROM wp4a.port_instance pi JOIN wp4a.port_def d ON d.id = pi.port_def_id "
+        "JOIN wp4a.port_type pt ON pt.id = pi.port_type_id WHERE pi.design_revision_id = %(r)s", q).fetchall()]
+    port_terminals = [[port[pid], role, _tpath(obj[oid], tname, tidx)] for pid, role, oid, tname, tidx in c.execute(
+        "SELECT x.port_instance_id, x.member_role, x.design_object_id, t.name, x.terminal_index "
+        "FROM wp4a.port_instance_terminal x JOIN wp4a.terminal_def t ON t.id = x.terminal_def_id "
+        "WHERE x.design_revision_id = %(r)s", q).fetchall()]
+    # PR-S1-101: only active nets are content. Which stage net became a merged marker depends on binding order, and
+    # every marker's pre-merge path is already recorded order-independently as a net alias, so markers are left out.
+    nets = [[npath, obj[owner], ndef, dom, pot, iso] for npath, owner, ndef, dom, pot, iso in c.execute(
+        "SELECT n.net_path, n.owner_object_id, nd.name_pattern, n.domain_kind, n.expected_potential, n.isolation_group "
+        "FROM wp4a.net_instance n LEFT JOIN wp4a.net_def nd ON nd.id = n.net_def_id "
+        "WHERE n.design_revision_id = %(r)s AND n.merged_into IS NULL", q).fetchall()]
+    memberships = [[net[nid], _tpath(obj[oid], tname, tidx), bnd] for nid, oid, tname, tidx, bnd in c.execute(
+        "SELECT m.net_instance_id, m.design_object_id, t.name, m.terminal_index, m.is_boundary FROM wp4a.net_membership m "
+        "JOIN wp4a.terminal_def t ON t.id = m.terminal_def_id WHERE m.design_revision_id = %(r)s", q).fetchall()]
+    aliases = [[a, net[nid]] for a, nid in c.execute(
+        "SELECT alias_path, net_instance_id FROM wp4a.net_alias WHERE design_revision_id = %(r)s", q).fetchall()]
+    bindings = [sorted([port[a], port[b]]) for a, b in c.execute(
+        "SELECT port_a_id, port_b_id FROM wp4a.port_binding WHERE design_revision_id = %(r)s", q).fetchall()]
+    endpoints = [[port[p], sorted([port[a], port[b]])] for p, a, b in c.execute(
+        "SELECT e.port_instance_id, b.port_a_id, b.port_b_id FROM wp4a.port_binding_endpoint e "
+        "JOIN wp4a.port_binding b ON b.id = e.port_binding_id WHERE e.design_revision_id = %(r)s", q).fetchall()]
+    nc = [[_tpath(obj[oid], tname, tidx), reason] for oid, tname, tidx, reason in c.execute(
+        "SELECT x.design_object_id, t.name, x.terminal_index, x.reason FROM wp4a.terminal_nc_declaration x "
+        "JOIN wp4a.terminal_def t ON t.id = x.terminal_def_id WHERE x.design_revision_id = %(r)s", q).fetchall()]
+    # PR-S1-202: binding-time findings ('bind:' scopes) are a log of which binding first met a conflict, so they depend
+    # on the binding order; the same CV-03/CV-04 conflicts are in the sys scope, computed from the final structure
+    findings = [list(r) for r in c.execute(
+        "SELECT run_scope, code, severity, element_path, message FROM wp4a.structure_finding WHERE design_revision_id = %(r)s "
+        "AND run_scope NOT LIKE 'bind:%%'", q).fetchall()]
+    operations = [[key, req.strip(), {k: v for k, v in result.items() if k != "revision"}] for key, req, result in c.execute(
+        "SELECT idempotency_key, request_hash, result FROM wp4a.structure_operation WHERE design_revision_id = %(r)s",
+        q).fetchall()]
+
+    def srt(rows):
+        return sorted(rows, key=lambda r: json.dumps(r, sort_keys=True, default=str))
+
+    return {"objects": srt(objects), "ports": srt(ports), "port_terminals": srt(port_terminals), "nets": srt(nets),
+            "memberships": srt(memberships), "net_aliases": srt(aliases), "port_bindings": srt(bindings),
+            "binding_endpoints": srt(endpoints), "nc_declarations": srt(nc), "structure_findings": srt(findings),
+            "structure_operations": srt(operations)}

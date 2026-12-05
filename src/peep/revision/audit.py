@@ -35,7 +35,7 @@ def record_rejected_frozen_write(conn: psycopg.Connection, tenant: UUID, ctx: Ca
 
 
 def audits_frozen_writes(revision_of: Callable[..., UUID] | None = None) -> Callable[[F], F]:
-    """Decorate a service write ``method(self, ctx, revision, …)``; ``revision_of(args)`` finds the revision otherwise.
+    """Decorate a service write ``method(self, ctx, revision, …)``; ``revision_of(self, *args)`` finds it otherwise.
 
     On PortError REVISION_FROZEN the rejection is audited, then the original error is re-raised unchanged. A failure to
     write the audit event is logged and does not mask the original error. Scratch services (verification replay) are
@@ -48,7 +48,11 @@ def audits_frozen_writes(revision_of: Callable[..., UUID] | None = None) -> Call
                 return fn(self, ctx, *args, **kwargs)
             except PortError as e:
                 if e.code == "REVISION_FROZEN" and not getattr(self, "scratch", False):
-                    revision = revision_of(*args) if revision_of else args[0]
+                    try:
+                        revision = revision_of(self, *args) if revision_of else args[0]
+                    except Exception:                            # the audit must not mask the caller's error
+                        log.exception("TR-5 could not determine the revision")
+                        raise e from None
                     try:
                         record_rejected_frozen_write(self.conn, self.tenant, ctx, revision, fn.__name__)
                     except Exception:                            # never hide the caller's error

@@ -22,11 +22,12 @@ import psycopg
 
 from peep.analysis.evaluator_v0 import UNKNOWN, EvaluatorV0, binding_key, params_of
 from peep.analysis.ports import Truth
-from peep.db.session import scratch_unit_of_work, unit_of_work
+from peep.db.session import as_module, scratch_unit_of_work, unit_of_work
 from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, PortDef, SlotDef
-from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, ValidationReport
+from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, StagePort, ValidationReport
 from peep.design_model.validation import run_checks
 from peep.revision.audit import audits_frozen_writes
+from peep.revision.state_port import require_draft
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -317,14 +318,13 @@ class StructureServiceImpl:
 
     @staticmethod
     def _revision_state(c, revision: UUID) -> str:
-        row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
-        if not row:
-            raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
-        if row[0] in ("FROZEN", "SUPERSEDED"):
-            raise PortError("REVISION_FROZEN", f"revision {revision} is {row[0]}")
-        if row[0] != "DRAFT":
-            raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
-        return row[0]
+        with as_module(c, "peep_wp2"):                          # WP2 owns the revision state (PR-S1-104)
+            return require_draft(c, revision)
+
+    def _replay_only(self, op: str) -> None:
+        """The ``_pinned_*`` arguments exist for the verification replay inside a rolled-back scratch revision only."""
+        if not self.scratch:
+            raise PortError("FORBIDDEN", f"{op}: pinned knowledge ids are accepted only by the verification replay")
 
     @staticmethod
     def _resolve_topology(c, ref: str) -> tuple[UUID, UUID, UUID, str]:
@@ -371,7 +371,7 @@ class StructureServiceImpl:
     # ------------------------------------------------------------------ system root (NEW, N-45)
     @audits_frozen_writes()
     def create_system_root(self, ctx: CallContext, revision: DesignRevisionId, root_type_key: str,
-                           package_ref: str) -> EntityRef:
+                           package_ref: str, *, _pinned_object_type_id: UUID | None = None) -> EntityRef:
         """Create the ``sys`` design object of a revision from a published root type (GC-02).
 
         Timeout: 10 s.
@@ -381,9 +381,15 @@ class StructureServiceImpl:
         pkg, _, ver = package_ref.partition("@")
         with self._uow() as c:
             self._revision_state(c, revision)
-            row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
-                            "WHERE o.key = %s AND p.package_id = %s AND p.version = %s ORDER BY (p.tenant_id IS NULL) LIMIT 1",
-                            (root_type_key, pkg, ver)).fetchone()
+            if _pinned_object_type_id is not None:          # verification replay: exactly the pinned knowledge (PR-S1-008)
+                self._replay_only("create_system_root")
+                row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
+                                "WHERE o.id = %s AND o.key = %s AND p.package_id = %s AND p.version = %s",
+                                (_pinned_object_type_id, root_type_key, pkg, ver)).fetchone()   # PR-S1-103: must match
+            else:
+                row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
+                                "WHERE o.key = %s AND p.package_id = %s AND p.version = %s ORDER BY (p.tenant_id IS NULL) LIMIT 1",
+                                (root_type_key, pkg, ver)).fetchone()
             if not row:
                 raise PortError("PATH_NOT_FOUND", f"root type {root_type_key} in {package_ref} is not visible")
             if c.execute("SELECT 1 FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'", (revision,)).fetchone():
@@ -393,13 +399,20 @@ class StructureServiceImpl:
             k.load_types(c, {row[0]})
             domains = self._domains(c, k, {})                  # package-declared defaults only (no guessing)
             self._register(c, EntityKind.DESIGN_OBJECT, oid, revision)
-            c.execute("INSERT INTO wp4a.design_object (tenant_id, id, design_revision_id, path, object_type_id, configuration, "
-                      "index_domains) VALUES (%s,%s,%s,'sys',%s,'{}',%s)", (self.tenant, oid, revision, row[0], json.dumps(domains)))
+            c.execute("INSERT INTO wp4a.design_object (tenant_id, id, design_revision_id, path, object_type_id, index_domains) "
+                      "VALUES (%s,%s,%s,'sys',%s,%s)", (self.tenant, oid, revision, row[0], json.dumps(domains)))
+            self._record_configuration(c, revision, oid, {})
             model = StructureModel(k, domains, {})
             root = Obj(oid, "sys", k.types[row[0]], None, None, None, {})
             for port in model.build_ports([root]):
                 self._insert_port(c, revision, port)
         return EntityRef(oid, EntityKind.DESIGN_OBJECT, revision)
+
+    def _record_configuration(self, c, revision: UUID, object_id: UUID, configuration: dict[str, Any]) -> None:
+        """GB-04: the configuration is WP3's record; WP4A stores it through WP3's port (PR-S1-010b)."""
+        from peep.parameters.configuration import record_stage_configuration
+        with as_module(c, "peep_wp3"):
+            record_stage_configuration(c, self.tenant, revision, object_id, configuration)
 
     def _insert_port(self, c, revision: UUID, p: Port) -> None:
         self._register(c, EntityKind.PORT_INSTANCE, p.id, revision)
@@ -416,7 +429,13 @@ class StructureServiceImpl:
     # ------------------------------------------------------------------ instantiate (R-05 … R-08, R-12)
     @audits_frozen_writes()
     def instantiate(self, ctx: CallContext, revision: DesignRevisionId, stage_slot_path: str,
-                    topology: TopologyRevisionRef | str, configuration: dict[str, Any], idempotency_key: str) -> StageInstance:
+                    topology: TopologyRevisionRef | str, configuration: dict[str, Any], idempotency_key: str, *,
+                    _pinned_topology_revision_id: UUID | None = None) -> StageInstance:
+        """Instantiate a stage (I-8). ``_pinned_topology_revision_id`` is for the verification replay only (PR-S1-008).
+
+        The result of a call is recorded for idempotent replay; a later binding changes the stage's stored hash (section
+        B) but not this record, so a replay returns the hash at instantiation time (PR-S1-016).
+        """
         topology = topology if isinstance(topology, TopologyRevisionRef) else TopologyRevisionRef(topology)
         ctx = ctx.with_budget(60)
         ctx.check("instantiate")
@@ -435,7 +454,19 @@ class StructureServiceImpl:
                 if prior[0] != request_hash:
                     raise PortError("IDEMPOTENCY_KEY_REUSED", f"key {idempotency_key} was used for another request")
                 return _stage_from_json(prior[1])
-            topo_id, root_type, pkg_id, structure_hash = self._resolve_topology(c, topology.text)
+            if _pinned_topology_revision_id is not None:
+                self._replay_only("instantiate")
+                m = _TOPOREF.match(topology.text)
+                row = m and c.execute(                     # PR-S1-103: the pinned revision must be the one the reference names
+                    "SELECT r.id, r.root_object_type_id, r.package_version_id, r.structure_hash FROM wp4a.topology_revision r "
+                    "JOIN wp4a.topology_variant v ON v.id = r.variant_id JOIN wp4a.topology_definition d ON d.id = v.definition_id "
+                    "WHERE r.id = %s AND d.key = %s AND v.variant_key = %s AND r.semver = %s",
+                    (_pinned_topology_revision_id, *m.groups())).fetchone()
+                if not row:
+                    raise PortError("PATH_NOT_FOUND", f"pinned topology revision is not {topology.text}")
+                topo_id, root_type, pkg_id, structure_hash = row
+            else:
+                topo_id, root_type, pkg_id, structure_hash = self._resolve_topology(c, topology.text)
             sys_row = c.execute("SELECT id, object_type_id FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'",
                                 (revision,)).fetchone()
             if not sys_row:
@@ -456,7 +487,7 @@ class StructureServiceImpl:
                 result = StageInstance(revision, stage_slot_path, topology, InstantiationOutcome.UNDETERMINED,
                                        structure_hash, None, dict.fromkeys(_COUNT_KEYS, 0), tuple(model.undetermined))
                 self._replace_findings(c, revision, stage_slot_path, model.undetermined)
-                self._store_operation(c, revision, idempotency_key, request_hash, result, [])
+                self._store_operation(c, revision, idempotency_key, request_hash, result, None)
                 return result
 
             nets = model.build_nets(model.objects)
@@ -471,11 +502,13 @@ class StructureServiceImpl:
                 self._register(c, EntityKind.DESIGN_OBJECT, o.id, revision)
                 par = o.parent
                 c.execute("INSERT INTO wp4a.design_object (tenant_id, id, design_revision_id, path, parent_id, parent_type_id, "
-                          "object_type_id, slot_def_id, index_values, topology_revision_id, configuration, index_domains) "
-                          "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                          "object_type_id, slot_def_id, index_values, topology_revision_id, index_domains) "
+                          "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                           (self.tenant, o.id, revision, o.path, par.id if par else None, par.type.id if par else None,
                            o.type.id, o.slot.id if o.slot else None, json.dumps(o.index_values), o.topology_revision_id,
-                           json.dumps(configuration) if o is stage else None, json.dumps(domains) if o is stage else None))
+                           json.dumps(domains) if o is stage else None))
+                if o is stage:
+                    self._record_configuration(c, revision, o.id, configuration)
             for p in ports:
                 self._insert_port(c, revision, p)
             for n in nets:
@@ -509,11 +542,11 @@ class StructureServiceImpl:
             }
             findings = list(model.findings) + run_checks(c, revision, stage_slot_path)
             self._replace_findings(c, revision, stage_slot_path, findings)
+            stage_ports = tuple(StagePort(p.path, p.port_def.port_type_key, tuple(tpath(t) for _, t in sorted(p.members.items())))
+                                for p in ports if p.owner is stage)
             result = StageInstance(revision, stage_slot_path, topology, InstantiationOutcome.INSTANTIATED, structure_hash,
-                                   ihash, counts, tuple(findings))
-            port_summary = [{"path": p.path, "port_type": p.port_def.port_type_key,
-                             "members": [tpath(t) for _, t in sorted(p.members.items())]} for p in ports if p.owner is stage]
-            self._store_operation(c, revision, idempotency_key, request_hash, result, port_summary)
+                                   ihash, counts, tuple(findings), stage_ports)
+            self._store_operation(c, revision, idempotency_key, request_hash, result, None)
             return result
 
     def _store_operation(self, c, revision, key, request_hash, result: StageInstance, ports) -> None:
@@ -523,13 +556,9 @@ class StructureServiceImpl:
     def _pin(self, c, revision, stage: Obj, topo_id, pkg_id, structure_hash, ihash) -> None:
         """Lockfile sections A and B through WP2's port (WP2 owns the lockfile tables)."""
         from peep.revision.lockfile import pin_packages, pin_topology
-        c.execute('SET LOCAL ROLE "peep_wp2"')
-        try:
+        with as_module(c, "peep_wp2"):
             pin_packages(c, self.tenant, revision, pkg_id)
             pin_topology(c, self.tenant, revision, stage.id, stage.path, topo_id, pkg_id, structure_hash, ihash)
-        finally:
-            if c.info.transaction_status != psycopg.pq.TransactionStatus.INERROR:
-                c.execute('SET LOCAL ROLE "peep_wp4a"')
 
     # ------------------------------------------------------------------ bind_ports (R-09; DR-019)
     @audits_frozen_writes()
@@ -586,6 +615,7 @@ class StructureServiceImpl:
                 "AND m.terminal_index = x.terminal_index WHERE x.port_instance_id IN (%s,%s)", (pa[0], pb[0])).fetchall()}
             for nid in sorted(touched):
                 self._normalise_unified_net(c, revision, nid)
+            self._recheck_quantities(c, revision, sorted(touched))
             # every stage with a member on a touched net changes, not only the two bound stages (found with N-88 test)
             members = [r[0] for r in c.execute(
                 "SELECT DISTINCT o.path FROM wp4a.net_membership m JOIN wp4a.design_object o ON o.id = m.design_object_id "
@@ -593,17 +623,32 @@ class StructureServiceImpl:
             self._refresh_stage_hashes(c, revision, [pa[6], pb[6], *members])
             self._replace_findings(c, revision, f"bind:{pa[2]}|{pb[2]}", extra)
             self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
+            self._refresh_connection_findings(c, revision, [pa[6], pb[6], *members])
         return EntityRef(bid, EntityKind.PORT_BINDING, revision)
+
+    # Findings a binding can clear: unconnected required terminals and unbound required ports. Instantiation never
+    # produces these codes itself, so in a stage scope they always come from run_checks and can be recomputed (PR-S1-102).
+    _CONNECTION_CODES = ("CV-02", "PORT_UNBOUND")
+
+    def _refresh_connection_findings(self, c, revision: UUID, owner_paths: list[str]) -> None:
+        stages = {m.group(0) for p in owner_paths if (m := re.match(r"^sys/[A-Za-z][A-Za-z0-9_]{0,63}\[[A-Za-z0-9_-]+\]", p))}
+        for st in sorted(stages):
+            c.execute("DELETE FROM wp4a.structure_finding WHERE design_revision_id = %s AND run_scope = %s AND code = ANY(%s)",
+                      (revision, st, list(self._CONNECTION_CODES)))
+            for f in run_checks(c, revision, st):
+                if f.code in self._CONNECTION_CODES:
+                    c.execute("INSERT INTO wp4a.structure_finding (tenant_id, design_revision_id, run_scope, code, severity, "
+                              "element_path, message) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                              (self.tenant, revision, st, f.code, f.severity, f.element_path, f.message))
 
     def _refresh_stage_hashes(self, c, revision, owner_paths: list[str]) -> None:
         """Section B describes the current structure: re-pin the hash of every stage a binding touches (D-002)."""
         from peep.revision.lockfile import update_instantiated_hash
         stages = {m.group(0) for p in owner_paths if (m := re.match(r"^sys/[A-Za-z][A-Za-z0-9_]{0,63}\[[A-Za-z0-9_-]+\]", p))}
         hashes = {st: instantiated_hash(c, revision, st) for st in sorted(stages)}
-        c.execute('SET LOCAL ROLE "peep_wp2"')
-        for st, h in hashes.items():
-            update_instantiated_hash(c, revision, st, h)
-        c.execute('SET LOCAL ROLE "peep_wp4a"')
+        with as_module(c, "peep_wp2"):
+            for st, h in hashes.items():
+                update_instantiated_hash(c, revision, st, h)
 
     def _normalise_unified_net(self, c, revision: UUID, net_id: UUID) -> None:
         """N-88: name, owner and aliases of a unified net are a function of the set of bindings that reach it.
@@ -635,14 +680,34 @@ class StructureServiceImpl:
         c.execute("DELETE FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s", (revision, name))
         c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
                   (name, owner, net_id))
+        # PR-S1-202 (owner: same fingerprint whatever the order). Field by field (PR-S1-302): a unified net takes, for
+        # domain, expected potential and isolation group, the smallest stated value among its merged stage nets; a value
+        # stated by only one of them is kept, so nothing is dropped without a conflict. The kept net always holds the
+        # smallest values so far and every absorbed net keeps its own as a marker, so the result does not depend on the
+        # binding order. Conflicts are reported by the sys run from the net templates (CV-03, CV-04: PR-S1-301).
+        rows = c.execute("SELECT domain_kind, expected_potential, isolation_group FROM wp4a.net_instance "
+                         "WHERE id = %s OR merged_into = %s", (net_id, net_id)).fetchall()
+        merged = []
+        for i in range(3):
+            stated = sorted({r[i] for r in rows if r[i] is not None and not (i == 0 and r[i] == "UNSTATED")})
+            merged.append(stated[0] if stated else ("UNSTATED" if i == 0 else None))
+        c.execute("UPDATE wp4a.net_instance SET domain_kind = %s, expected_potential = %s, isolation_group = %s "
+                  "WHERE id = %s", (*merged, net_id))
+
+    @staticmethod
+    def _recheck_quantities(c, revision, nets) -> None:
+        """GC-03 after all memberships are written: any two values of one quantity in one context whose locations now
+        overlap through a merged net refuse the binding (PR-S1-009; WP3's port)."""
+        from peep.parameters.service import recheck_quantity_overlaps
+        with as_module(c, "peep_wp3"):
+            recheck_quantity_overlaps(c, revision, nets)
 
     @staticmethod
     def _move_net_parameters(c, revision, old_net, new_net) -> None:
         """WP3's port: net-bound parameter values move with the unified net (GC-03); WP3 owns the rows."""
         from peep.parameters.service import move_net_parameters
-        c.execute('SET LOCAL ROLE "peep_wp3"')
-        move_net_parameters(c, revision, old_net, new_net)
-        c.execute('SET LOCAL ROLE "peep_wp4a"')
+        with as_module(c, "peep_wp3"):
+            move_net_parameters(c, revision, old_net, new_net)
 
     @staticmethod
     def _port_terminals(c, port_id) -> dict[str, tuple[UUID, UUID, str, UUID]]:
@@ -664,7 +729,9 @@ class StructureServiceImpl:
         # Provisional name (N-44 rule); bind_ports then normalises every touched net from the full set of bindings
         # (N-88, CX-CL-11e-D-006 r2), so the final name never depends on binding order.
         new_path = binding_candidate(lca, role, port_a_path)
-        keep = na or nb
+        # The net that survives is the one with the smaller current path, so which net becomes a merged marker never
+        # depends on UUID order (the content serialisation stays UUID-free; PR-S1-001)
+        keep = min((n for n in (na, nb) if n), key=lambda n: n[1], default=None)
         if keep is None:                                               # neither terminal in a net yet
             nid = uuid.uuid4()
             self._register(c, EntityKind.NET_INSTANCE, nid, revision)
@@ -685,7 +752,11 @@ class StructureServiceImpl:
                 c.execute("UPDATE wp4a.net_membership SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
                 self._move_net_parameters(c, revision, other[0], keep_id)        # GC-03: values follow the net
                 c.execute("UPDATE wp4a.net_alias SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
-                c.execute("DELETE FROM wp4a.net_instance WHERE id = %s", (other[0],))
+                # PR-S1-001: the absorbed net stays as a marker (registry references such as proposals stay valid);
+                # markers that pointed to it now point to the kept net, so merged_into is always the final net
+                c.execute("UPDATE wp4a.net_instance SET merged_into = %s WHERE merged_into = %s", (keep_id, other[0]))
+                c.execute("UPDATE wp4a.net_instance SET merged_into = %s, owner_object_id = %s WHERE id = %s",
+                          (keep_id, lca_id, other[0]))
                 if other[1] != new_path:
                     c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
                               "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (self.tenant, revision, other[1], keep_id))
@@ -726,6 +797,11 @@ class StructureServiceImpl:
             c.execute("INSERT INTO wp4a.terminal_nc_declaration (tenant_id, id, design_revision_id, design_object_id, "
                       "object_type_id, terminal_def_id, terminal_index, reason, actor_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                       (self.tenant, did, revision, obj, otype, tdef, tidx, reason, ctx.actor.id))
+            # PR-S1-201: a declaration clears CV-02 like a binding does, so the stored connection findings are refreshed
+            # here too; the stored findings then depend only on the final structure, not on the order of the calls
+            opath = c.execute("SELECT path FROM wp4a.design_object WHERE id = %s", (obj,)).fetchone()[0]
+            self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
+            self._refresh_connection_findings(c, revision, [opath])
         return EntityRef(did, EntityKind.TERMINAL_NC_DECLARATION, revision)
 
     @staticmethod
@@ -763,8 +839,8 @@ class StructureServiceImpl:
                 kind = EntityKind.PORT_INSTANCE
             elif p.element_class == ElementClass.NET:
                 row = c.execute("SELECT id FROM wp4a.net_instance WHERE design_revision_id = %s AND net_path = %s "
-                                "UNION ALL SELECT net_instance_id FROM wp4a.net_alias WHERE design_revision_id = %s "
-                                "AND alias_path = %s", (revision, path, revision, path)).fetchone()
+                                "AND merged_into IS NULL UNION ALL SELECT net_instance_id FROM wp4a.net_alias "
+                                "WHERE design_revision_id = %s AND alias_path = %s", (revision, path, revision, path)).fetchone()
                 kind = EntityKind.NET_INSTANCE
             else:
                 row = c.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
@@ -825,7 +901,9 @@ def _common_prefix(a: str, b: str) -> str:
     return "/".join(out) or "sys"
 
 
-def stage_to_json(s: StageInstance, ports) -> dict[str, Any]:
+def stage_to_json(s: StageInstance, ports=None) -> dict[str, Any]:
+    if ports is None:
+        ports = [{"path": p.path, "port_type": p.port_type, "members": list(p.members)} for p in s.ports]
     return {"revision": str(s.revision), "stage_path": s.stage_path, "topology_revision": s.topology_revision.text,
             "outcome": s.outcome.value, "structure_hash": s.structure_hash,
             "instantiated_structure_hash": s.instantiated_structure_hash, "counts": dict(s.counts), "ports": ports,
@@ -837,4 +915,5 @@ def _stage_from_json(d: dict[str, Any]) -> StageInstance:
     return StageInstance(UUID(d["revision"]), d["stage_path"], TopologyRevisionRef(d["topology_revision"]), InstantiationOutcome(d["outcome"]),
                          d["structure_hash"], d["instantiated_structure_hash"], d["counts"],
                          tuple(Finding(f["code"], f["severity"], f.get("element_path"), f.get("message", ""))
-                               for f in d["findings"]))
+                               for f in d["findings"]),
+                         tuple(StagePort(p["path"], p["port_type"], tuple(p["members"])) for p in d.get("ports", [])))

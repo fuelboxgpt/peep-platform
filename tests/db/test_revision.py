@@ -14,6 +14,7 @@ from referencing import Registry, Resource
 from peep.db.session import unit_of_work
 from peep.design_model.ports import ParameterAttributes as A
 from peep.design_model.ports import ParameterValue as V
+from peep.design_model.revision_port import serialise
 from peep.design_model.structure import instantiated_hash, unified_net_name
 from peep.revision import content as content_mod
 from peep.revision.ports import FreezeClass, RevisionState
@@ -141,8 +142,11 @@ def test_r02_reject_is_terminal(r):
 
 def test_r02_reject_and_return_need_text(r):
     r.r.submit(r.ctx, r.rev)
-    with pytest.raises(psycopg.errors.CheckViolation):
-        r.r.reject(r.ctx, r.rev, "  ")
+    for call in (lambda: r.r.reject(r.ctx, r.rev, "  "), lambda: r.r.return_to_draft(r.ctx, r.rev, "")):
+        with pytest.raises(PortError) as e:                       # a catalogued code (PR-S1-013)
+            call()
+        assert_code(e, "TRANSITION_NOTE_REQUIRED")
+    assert r.state() == "IN_REVIEW"
 
 
 # ------------------------------------------------------------------ R-05 WORKING freeze (T1-31, T1-34)
@@ -170,7 +174,9 @@ def test_r05_defective_draft_freezes_with_p6_reported(conn, world, sql):
     d.r.submit(d.ctx, d.rev)
     ev = d.freeze()
     p6 = {p.precondition: p for p in ev.preconditions}["P6"]
-    assert ev.passed and not p6.passed and p6.findings and all(f.startswith("CV-02") for f in p6.findings)
+    assert ev.passed and not p6.passed and p6.findings
+    assert all(f.startswith(("CV-02", "PORT_UNBOUND")) for f in p6.findings)
+    assert "PORT_UNBOUND sys/dclink[1]:DC_2W" in p6.findings and "PORT_UNBOUND sys/inverter[1]:DC_IN" in p6.findings  # GC-08
     assert d.w("SELECT blocking FROM wp2.freeze_check WHERE precondition = 'P6'") == [(False,)]
 
 
@@ -215,7 +221,7 @@ def test_r05_idempotent_freeze_and_key_reuse(r):
     a = r.freeze(key="k1")
     assert r.freeze(key="k1") == a
     with pytest.raises(PortError) as e:
-        r.freeze(key="k1", cls=FreezeClass.RELEASE)
+        r.freeze(key="k1", cls=FreezeClass.RELEASE, ctx=r.other)       # GC-06 passes (another approver), the key does not
     assert_code(e, "IDEMPOTENCY_KEY_REUSED")
 
 
@@ -461,16 +467,22 @@ def test_d006_net_names_owners_aliases_and_hashes_do_not_depend_on_binding_order
             s.svc.bind_ports(s.ctx, rev, EntityRef(ra.id, EntityKind.PORT_INSTANCE, rev),
                              EntityRef(rb.id, EntityKind.PORT_INSTANCE, rev))
         nets = tuple(sorted(s.q("SELECT n.net_path, o.path FROM wp4a.net_instance n JOIN wp4a.design_object o "
-                                "ON o.id = n.owner_object_id WHERE n.design_revision_id = %s", (rev,))))
+                                "ON o.id = n.owner_object_id WHERE n.design_revision_id = %s AND n.merged_into IS NULL", (rev,))))
+        # merged-net markers (PR-S1-001) keep their pre-merge name as history; each points to an active net
+        assert s.q("SELECT count(*) FROM wp4a.net_instance m JOIN wp4a.net_instance n ON n.id = m.merged_into "
+                   "WHERE m.design_revision_id = %s AND n.merged_into IS NOT NULL", (rev,))[0][0] == 0
         aliases = tuple(sorted(s.q("SELECT a.alias_path, n.net_path FROM wp4a.net_alias a JOIN wp4a.net_instance n "
                                    "ON n.id = a.net_instance_id WHERE a.design_revision_id = %s", (rev,))))
         hashes = tuple(s.q("SELECT stage_path, instantiated_structure_hash FROM wp2.lockfile_topology_pin "
                            "WHERE design_revision_id = %s ORDER BY 1", (rev,)))
         with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # stored pins are current for every stage
             assert hashes == tuple((st, instantiated_hash(c, rev, st)) for st, _ in hashes)
-        seen.add((nets, aliases, hashes))
-    assert len(seen) == 1                                          # all 6 orders: same names, owners, aliases, hashes
-    (nets, aliases, _), = seen
+        with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # PR-S1-101: the whole serialisation (markers are left out: N-95)
+            content = json.dumps(serialise(c, rev),
+                                 sort_keys=True, default=str)
+        seen.add((nets, aliases, hashes, content))
+    assert len(seen) == 1                                          # all 6 orders: same names, owners, aliases, hashes, content
+    (nets, aliases, _, _), = seen
     assert dict(nets) == {"sys#neg[dclink-1-DC_2W]": "sys", "sys#pos[dclink-1-DC_2W]": "sys"}
     assert {"sys/dclink[3]#P", "sys#pos[dclink-1-DC_2W_B]", "sys#pos[dclink-2-DC_2W_B]"} <= {a for a, _ in aliases}
 

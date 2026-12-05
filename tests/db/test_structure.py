@@ -47,7 +47,9 @@ class S1:
         return self.svc.instantiate(self.ctx, self.rev, stage, topo, cfg, key or uuid.uuid4().hex)
 
     def q(self, statement, params=()):
-        return self.sql("peep_wp4a", self.tenant, statement, params, fetch=True)
+        """Reads as WP4A; WP2's lockfile tables are read as WP2 (since 0006 only WP2 reads them; PR-S1-004)."""
+        role = "peep_wp2" if "wp2.lockfile" in statement or "wp2.design_revision" in statement else "peep_wp4a"
+        return self.sql(role, self.tenant, statement, params, fetch=True)
 
     def net_sizes(self, stage="sys/inverter[1]"):
         return dict(self.q("SELECT n.net_path, count(*) FROM wp4a.net_instance n JOIN wp4a.net_membership m "
@@ -115,8 +117,10 @@ def test_r05_f_s1_u_is_undetermined_and_writes_no_structure(s1):
     assert len(r.findings) == 6                                          # D_hi, D_lo in each of 3 legs
     assert s1.q("SELECT count(*) FROM wp4a.design_object WHERE design_revision_id = %s", (s1.rev,))[0][0] == 1   # sys only
     assert s1.q("SELECT count(*) FROM wp2.lockfile_topology_pin WHERE design_revision_id = %s", (s1.rev,))[0][0] == 0
-    assert s1.q("SELECT count(*) FROM platform.entity WHERE design_revision_id = %s AND kind <> 'DESIGN_OBJECT' "
-                "AND kind <> 'PORT_INSTANCE'", (s1.rev,))[0][0] == 0
+    assert s1.q("SELECT count(*) FROM platform.entity WHERE design_revision_id = %s AND kind NOT IN ('DESIGN_OBJECT', "
+                "'PORT_INSTANCE', 'STAGE_CONFIGURATION')", (s1.rev,))[0][0] == 0      # sys root's configuration (GB-04)
+    assert s1.q("SELECT count(*) FROM platform.entity WHERE design_revision_id = %s AND kind = 'STAGE_CONFIGURATION'",
+                (s1.rev,))[0][0] == 1                                     # none for the undetermined stage
     assert s1.q("SELECT count(*) FROM wp4a.structure_finding WHERE design_revision_id = %s AND code = 'STRUCTURE_UNDETERMINED'",
                 (s1.rev,))[0][0] == 6
     # a later instantiate with complete configuration replaces the findings
@@ -213,8 +217,11 @@ def test_r09_bind_dclink_to_inverter_unifies_nets(s1):
     # pre-binding paths resolve through aliases
     for old in ("sys/inverter[1]#P", "sys/dclink[1]#P"):
         assert s1.svc.resolve_path(s1.ctx, s1.rev, old).id in {n.id for n in nets}
-    assert s1.q("SELECT count(*) FROM wp4a.net_instance WHERE design_revision_id = %s AND net_path LIKE 'sys/dclink[1]#%%'",
-                (s1.rev,))[0][0] == 0
+    assert s1.q("SELECT count(*) FROM wp4a.net_instance WHERE design_revision_id = %s AND net_path LIKE 'sys/dclink[1]#%%' "
+                "AND merged_into IS NULL", (s1.rev,))[0][0] == 0
+    # the absorbed nets stay as markers that point to the merged net (PR-S1-001)
+    assert {r[0] for r in s1.q("SELECT merged_into FROM wp4a.net_instance WHERE design_revision_id = %s "
+                               "AND merged_into IS NOT NULL", (s1.rev,))} == {n.id for n in nets}
     # a port is bound at most once
     with pytest.raises(PortError) as e:
         s1.svc.bind_ports(s1.ctx, s1.rev, dc_in, dc_out)

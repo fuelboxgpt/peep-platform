@@ -66,12 +66,31 @@ def unit_of_work(conn: psycopg.Connection, role: str, tenant_id: UUID | None,
 
 
 @contextmanager
+def as_module(c: psycopg.Connection, role: str) -> Iterator[psycopg.Connection]:
+    """Call another module's port inside the caller's open transaction, under that module's role (S1 §7.2).
+
+    The caller's role is restored afterwards unless the transaction failed (then it rolls back anyway, and a further
+    statement would hide the original error: N-39). Use only to call the owning module's own functions.
+    """
+    if role not in MODULE_ROLES:
+        raise ValueError(f"unknown module role {role!r}")
+    back = c.execute("SELECT current_user").fetchone()[0]
+    c.execute(f'SET LOCAL ROLE "{role}"')
+    try:
+        yield c
+    finally:
+        if c.info.transaction_status != TransactionStatus.INERROR:
+            c.execute(f'SET LOCAL ROLE "{back}"')
+
+
+@contextmanager
 def scratch_unit_of_work(conn: psycopg.Connection, role: str) -> Iterator[psycopg.Connection]:
     """A savepoint inside an open scratch transaction, as ``role`` (CL-11e R-08, verification replay only).
 
     The caller owns the outer transaction, has set the tenant in it, and always rolls it back
-    (``conn.transaction(force_rollback=True)``), so the role set here never outlives the scratch work
-    (the PR-CL-11a-007 concern does not arise). Errors map as in ``unit_of_work``.
+    (``conn.transaction(force_rollback=True)``). ``SET LOCAL`` inside a released savepoint lasts until the end of the
+    outer transaction, so the role does outlive each block (PR-S1-015); every block sets its own role first, and the
+    rollback discards everything, so no role leaks past the scratch transaction. Errors map as in ``unit_of_work``.
     """
     if role not in MODULE_ROLES:
         raise ValueError(f"unknown module role {role!r}")

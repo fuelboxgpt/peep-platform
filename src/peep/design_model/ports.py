@@ -34,6 +34,15 @@ class InstantiationOutcome(str, Enum):
 
 
 @dataclass(frozen=True)
+class StagePort:
+    """One stage-owned port of a ``StageInstance`` (schema ``ports`` item; PR-S1-010a)."""
+
+    path: str
+    port_type: str
+    members: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class StageInstance:
     """As ``contracts/schemas/domain/stage_instance.schema.json``."""
 
@@ -45,6 +54,7 @@ class StageInstance:
     instantiated_structure_hash: str | None   # None when UNDETERMINED
     counts: dict[str, int]
     findings: tuple[Finding, ...]
+    ports: tuple[StagePort, ...] = ()       # stage-owned ports with their member terminals (PR-S1-010a)
 
 
 @dataclass(frozen=True)
@@ -84,7 +94,11 @@ class StructureService(Protocol):
         ...
 
     def validate_structure(self, ctx: CallContext, revision: DesignRevisionId) -> ValidationReport:
-        """CV-01…CV-12; findings are data. Timeout: 60 s.
+        """CV-01…CV-12 and PORT_UNBOUND (GC-08); findings are data, stored as the system-scope report. Timeout: 60 s.
+
+        The freeze precondition P3 needs this stored report to be current (N-76). Only bind_ports and this call refresh
+        it: after instantiate, declare_not_connected or other structure writes, call validate_structure before submit
+        (PR-S1-016).
         Errors: PATH_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...

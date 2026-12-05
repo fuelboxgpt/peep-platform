@@ -53,18 +53,25 @@ def update_instantiated_hash(c, revision: UUID, stage_path: str, instantiated_st
 
 
 # ------------------------------------------------------------------------------------------- header (CL-11e R-03)
+def referenced_packages(c, revision: UUID) -> set[UUID]:
+    """Packages the revision's content references, from the owners' ports (PR-S1-004). Call as ``peep_wp2``."""
+    from peep.db.session import as_module
+    from peep.design_model import revision_port as wp4a_port
+    from peep.parameters import revision_port as wp3_port
+    with as_module(c, "peep_wp4a"):
+        refs = wp4a_port.referenced_packages(c, revision)
+    with as_module(c, "peep_wp3"):
+        refs |= wp3_port.referenced_packages(c, revision)
+    return refs
+
+
 def pin_referenced_packages(c, tenant: UUID, revision: UUID) -> None:
     """Section A covers every package the revision's content references (P1 "every knowledge reference resolves").
 
     Topology packages are pinned at instantiation; this adds the packages of every object type in the structure (the
     system root's package included) and of every parameter definition used, each with its dependency closure.
     """
-    rows = c.execute(
-        "SELECT DISTINCT t.package_version_id FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
-        "WHERE o.design_revision_id = %(r)s UNION SELECT DISTINCT d.package_version_id FROM wp3.parameter_instance p "
-        "JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id WHERE p.design_revision_id = %(r)s",
-        {"r": revision}).fetchall()
-    for (pid,) in sorted(rows):
+    for pid in sorted(referenced_packages(c, revision)):
         pin_packages(c, tenant, revision, pid)
 
 

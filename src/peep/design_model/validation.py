@@ -27,17 +27,22 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
 
     like = scope + "/%"
     rows = c.execute(
-        "SELECT id, path, parent_id, object_type_id, slot_def_id, index_values, configuration, index_domains "
+        "SELECT id, path, parent_id, object_type_id, slot_def_id, index_values, index_domains "
         "FROM wp4a.design_object WHERE design_revision_id = %s AND (path = %s OR path LIKE %s OR %s = 'sys') ORDER BY path",
         (revision, scope, like, scope)).fetchall()
     if not rows:
         return []
+    from peep.db.session import as_module
+    from peep.parameters.configuration import stage_configurations
+    with as_module(c, "peep_wp3"):                               # GB-04: WP3 owns the configuration (PR-S1-010b)
+        configs = stage_configurations(c, revision)
     k = Knowledge()
     k.load_types(c, {r[3] for r in rows})
     by_id: dict[UUID, Any] = {}
     stage_cfg: dict[UUID, tuple[dict, dict]] = {}
     findings: list[Finding] = []
-    for oid, path, parent_id, type_id, slot_id, index_values, cfg, domains in rows:
+    for oid, path, parent_id, type_id, slot_id, index_values, domains in rows:
+        cfg = configs.get(oid)
         par = by_id.get(parent_id)
         slot = next((s for s in par.type.slots if s.id == slot_id), None) if par and slot_id else None
         last = path.rsplit("/", 1)[-1]
@@ -119,17 +124,25 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
                                                         "only where stated"))
     # CV-04: distinct expected potentials never share a net (from the net templates that contributed members)
     pot: dict[TermKey, set[str]] = defaultdict(set)
+    tdom: dict[TermKey, set[str]] = defaultdict(set)
     for o in by_id.values():
         cfg, domains = stage_of(o)
         model = StructureModel(k, domains, cfg)
         for _c, nd, _v, members in model.net_template_sets([o]):
-            if nd.expected_potential:
-                for key in members:
+            for key in members:
+                if nd.expected_potential:
                     pot[key].add(nd.expected_potential)
+                if nd.domain_kind and nd.domain_kind != "UNSTATED":
+                    tdom[key].add(nd.domain_kind)
     for nid, keys in net_members.items():
         ps = set().union(*(pot.get(key, set()) for key in keys))
         if len(ps) > 1:
             findings.append(Finding("CV-04", "ERROR", net_info[nid][0], f"expected potentials {sorted(ps)} share one net"))
+        # CV-03 from the final structure (PR-S1-301): the net templates whose members a net now joins disagree on the
+        # domain - e.g. a binding joins a DC_RAIL_POS net to a DC_RAIL_NEG net whose terminals state no domain
+        ds = set().union(*(tdom.get(key, set()) for key in keys))
+        if len(ds) > 1:
+            findings.append(Finding("CV-03", "ERROR", net_info[nid][0], f"net joins net domains {sorted(ds)}"))
     # CV-05: signal nets have exactly one driver (OUT) and at least one receiver
     not_evaluable = 0
     for nid, keys in net_members.items():
@@ -209,4 +222,29 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
         if spans and not (o.slot and o.slot.role == "BONDING_OBJECT"):
             findings.append(Finding("CV-12", "ERROR", o.path,
                                     "object joins NEUTRAL and PROTECTIVE_EARTH but is not a declared bonding object"))
+    # GC-08 (APPROVED): an unbound required port is a freeze finding — reported (WARNING) here, so that P6 reports it for
+    # a WORKING freeze and blocks a RELEASE freeze. Every port is required unless its package marks it optional (N-90).
+    # Owner decisions (S1 rounds 2 and 3, N-96 APPROVED): a port is not required when every one of its terminals is a
+    # terminal of a REQUIRED port of an enclosing object, or on one net with such a terminal - e.g. a switch position's
+    # GATE, which reaches the stage's GATE_HI/GATE_LO (GC-04) through the leg's gate nets. If the covering port is
+    # optional, the inner port is reported again, so no unconnected gate goes unreported (PR-S1-207).
+    for path, in c.execute(
+            "SELECT p.path FROM wp4a.port_instance p JOIN wp4a.port_def d ON d.id = p.port_def_id "
+            "JOIN wp4a.design_object po ON po.id = p.owner_object_id "
+            "WHERE p.design_revision_id = %s AND p.owner_object_id = ANY(%s) AND NOT d.optional AND NOT EXISTS "
+            "(SELECT 1 FROM wp4a.port_binding_endpoint e WHERE e.port_instance_id = p.id) "
+            "AND NOT (EXISTS (SELECT 1 FROM wp4a.port_instance_terminal x WHERE x.port_instance_id = p.id) "
+            "AND NOT EXISTS (SELECT 1 FROM wp4a.port_instance_terminal x WHERE x.port_instance_id = p.id AND NOT EXISTS "
+            "(SELECT 1 FROM wp4a.port_instance_terminal y JOIN wp4a.port_instance q ON q.id = y.port_instance_id "
+            "JOIN wp4a.port_def qd ON qd.id = q.port_def_id "
+            "JOIN wp4a.design_object qo ON qo.id = q.owner_object_id WHERE q.design_revision_id = p.design_revision_id "
+            "AND NOT qd.optional "
+            "AND q.id <> p.id AND starts_with(po.path, qo.path || '/') AND ((y.design_object_id = x.design_object_id "
+            "AND y.terminal_def_id = x.terminal_def_id AND y.terminal_index = x.terminal_index) OR EXISTS "
+            "(SELECT 1 FROM wp4a.net_membership mx JOIN wp4a.net_membership my ON my.net_instance_id = mx.net_instance_id "
+            "WHERE mx.design_object_id = x.design_object_id AND mx.terminal_def_id = x.terminal_def_id "
+            "AND mx.terminal_index = x.terminal_index AND my.design_object_id = y.design_object_id "
+            "AND my.terminal_def_id = y.terminal_def_id AND my.terminal_index = y.terminal_index))))) "
+            "ORDER BY p.path", (revision, obj_ids)).fetchall():
+        findings.append(Finding("PORT_UNBOUND", "WARNING", path, "required port is not bound (GC-08)"))
     return findings

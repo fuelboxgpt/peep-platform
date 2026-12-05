@@ -1,5 +1,5 @@
 {
-  "catalogue_version": "0.3.3-draft",
+  "catalogue_version": "0.3.4-draft",
   "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04).",
   "retryable_values": {
     "no": "never retried",
@@ -681,6 +681,18 @@
       "user_message": "Port types {type_a} and {type_b} cannot be bound"
     },
     {
+      "code": "PORT_UNBOUND",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "A required port (not marked optional) is not bound; reported for a WORKING freeze, blocking for RELEASE (GC-08)",
+      "owner": "WP4A",
+      "source": "DCP-001 GC-08; S1-R (NEW, N-90)",
+      "http_mapping": "NEW",
+      "surface": "FINDING",
+      "severity": "WARNING",
+      "user_message": "Required port {element_path} is not bound"
+    },
+    {
       "code": "PROPOSAL_NOT_FOUND",
       "http_status": 404,
       "retryable": "no",
@@ -691,6 +703,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "Proposal {proposal} not found"
+    },
+    {
+      "code": "PROVENANCE_NOT_ALLOWED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Provenance is not an E.8 kind, is ADOPTED_PROPOSAL outside adopt, or needs a run or evidence record that S1 does not have",
+      "owner": "WP3",
+      "source": "E.8; S1-R (NEW, N-92)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Provenance {provenance} is not allowed here"
     },
     {
       "code": "RECORD_IMMUTABLE",
@@ -871,6 +895,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "Test execution blocked; readiness gate not met: {conditions}"
+    },
+    {
+      "code": "TRANSITION_NOTE_REQUIRED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "Returning a revision to draft needs comments and rejecting it needs a reason",
+      "owner": "WP2",
+      "source": "S1 \u00a77.2 I-1; S1-R (NEW)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{operation} needs a non-blank {field}"
     },
     {
       "code": "UNIT_DIMENSION_MISMATCH",

@@ -53,6 +53,7 @@ class VerificationReport:
     package_hashes_ok: bool
     structure_hashes_ok: bool
     mismatches: tuple[str, ...] = ()
+    content_hash_ok: bool = True        # NEW (PR-S1-007, N-94): a frozen revision's stored content still hashes to content_hash
 
 
 class RevisionService(Protocol):

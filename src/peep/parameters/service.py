@@ -18,10 +18,12 @@ from uuid import UUID
 
 import psycopg
 
-from peep.db.session import unit_of_work
+from peep.db.session import as_module, unit_of_work
+from peep.design_model import element_port as wp4a
 from peep.design_model.ports import ParameterAttributes, ParameterValue
 from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES
 from peep.parameters.units import same_dimension
+from peep.revision import state_port as wp2
 from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
 from peep.shared.context import CallContext
@@ -31,6 +33,9 @@ from peep.shared.paths import ElementClass, PathSyntaxError
 from peep.shared.paths import parse as parse_path
 
 _NUMERIC = ("SCALAR", "INTERVAL")
+#: E.8 provenance kinds (each with a source_ref).
+PROVENANCE_KINDS = frozenset({"REQUIREMENT", "USER_ENTRY", "STANDARD", "DATASHEET", "ENGINEERING_RULE", "PACKAGE_DEFAULT",
+                              "CALCULATION", "SIMULATION", "MEASUREMENT", "ADOPTED_PROPOSAL"})
 _FORM_FIELDS = {"SCALAR": {"num"}, "INTERVAL": {"lo", "hi"}, "BOOLEAN": {"bool_val"}, "ENUM": {"enum_val"}}
 _KEY = re.compile(r"^[A-Z][A-Z0-9_-]*(/[A-Z][A-Z0-9_-]*)?$")
 
@@ -82,13 +87,8 @@ class ParameterServiceImpl:
 
     @staticmethod
     def _editable(c, revision: UUID) -> None:
-        row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
-        if not row:
-            raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
-        if row[0] in ("FROZEN", "SUPERSEDED"):
-            raise PortError("REVISION_FROZEN", f"revision {revision} is {row[0]}")
-        if row[0] != "DRAFT":
-            raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
+        with as_module(c, "peep_wp2"):                          # WP2 owns the revision state (PR-S1-104)
+            wp2.require_draft(c, revision)
 
     @staticmethod
     def _human(ctx: CallContext, what: str) -> None:
@@ -134,43 +134,26 @@ class ParameterServiceImpl:
                 raise PortError("PATH_SYNTAX", str(e)) from e
             if p.element_class == ElementClass.TERMINAL:
                 raise PortError("BINDABLE_TYPE_MISMATCH", f"{bindable} is a terminal; terminals are not bindable")
-            table = {ElementClass.PORT: ("wp4a.port_instance", "path"), ElementClass.NET: ("wp4a.net_instance", "net_path")}.get(
-                p.element_class, ("wp4a.design_object", "path"))
-            row = c.execute(f"SELECT id FROM {table[0]} WHERE design_revision_id = %s AND {table[1]} = %s",
-                            (revision, bindable)).fetchone()
-            if not row and p.element_class == ElementClass.NET:
-                row = c.execute("SELECT net_instance_id FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s",
-                                (revision, bindable)).fetchone()
-            if not row:
+            with as_module(c, "peep_wp4a"):                    # WP4A owns the structure (PR-S1-104)
+                found = wp4a.find_bindable(c, revision, p.element_class, bindable)
+            if found is None:
                 raise PortError("PATH_NOT_FOUND", f"{bindable} not found")
-            bid = row[0]
+            bid = found
         else:
             if bindable.kind.value not in ("DESIGN_OBJECT", "PORT_INSTANCE", "NET_INSTANCE"):
                 raise PortError("BINDABLE_TYPE_MISMATCH", f"a {bindable.kind.value} is not bindable")
             bid = bindable.id
-        row = c.execute(
-            "SELECT 'DESIGN_OBJECT', t.key FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
-            "WHERE o.id = %(i)s AND o.design_revision_id = %(r)s "
-            "UNION ALL SELECT 'PORT_INSTANCE', pt.key FROM wp4a.port_instance p JOIN wp4a.port_type pt ON pt.id = p.port_type_id "
-            "WHERE p.id = %(i)s AND p.design_revision_id = %(r)s "
-            "UNION ALL SELECT 'NET_INSTANCE', n.domain_kind FROM wp4a.net_instance n WHERE n.id = %(i)s AND n.design_revision_id = %(r)s",
-            {"i": bid, "r": revision}).fetchone()
-        if not row:
+        with as_module(c, "peep_wp4a"):
+            described = wp4a.describe_bindable(c, revision, bid)
+        if described is None:
             raise PortError("PATH_NOT_FOUND", f"bindable {bid} not found in this revision")
-        return bid, row[0], row[1]
+        return described        # a merged net resolves to the net it was merged into (PR-S1-001)
 
     @staticmethod
     def _location(c, bid: UUID, kind: str) -> set[UUID]:
-        """Nets at a bindable's electrical location (S1 §4.5 'overlapping location')."""
-        if kind == "NET_INSTANCE":
-            return {bid}
-        if kind == "PORT_INSTANCE":
-            q = ("SELECT DISTINCT m.net_instance_id FROM wp4a.port_instance_terminal pt JOIN wp4a.net_membership m "
-                 "ON (m.design_object_id, m.terminal_def_id, m.terminal_index) = (pt.design_object_id, pt.terminal_def_id, "
-                 "pt.terminal_index) WHERE pt.port_instance_id = %s")
-        else:
-            q = "SELECT DISTINCT net_instance_id FROM wp4a.net_membership WHERE design_object_id = %s"
-        return {r[0] for r in c.execute(q, (bid,))}
+        """Nets at a bindable's electrical location (S1 §4.5 'overlapping location'), from WP4A's port."""
+        with as_module(c, "peep_wp4a"):
+            return wp4a.location(c, bid, kind)
 
     @staticmethod
     def _check_target(d: Definition, kind: str, element: str, context_type: str) -> None:
@@ -303,8 +286,15 @@ class ParameterServiceImpl:
             raise PortError("CONFIGURABILITY_VIOLATION", f"{a.behaviour} parameters are not {a.configurability} (E.8)")
         if a.epistemic_status not in STATUSES[a.behaviour]:
             raise PortError("STATUS_NOT_PERMITTED", f"{a.behaviour} parameters cannot be {a.epistemic_status} (E.8)")
-        if d.configurability == "NOT_SETTABLE" and a.configurability != "NOT_SETTABLE":
-            raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} is NOT_SETTABLE")
+        if a.configurability != d.configurability:            # PR-S1-002: the definition decides (P4 relies on it)
+            raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} is {d.configurability}, not {a.configurability}")
+        if a.provenance not in PROVENANCE_KINDS:                 # PR-S1-005: E.8 provenance kinds
+            raise PortError("PROVENANCE_NOT_ALLOWED", f"provenance {a.provenance!r} is not one of {sorted(PROVENANCE_KINDS)} (E.8)")
+        if a.provenance == "ADOPTED_PROPOSAL" and not provenance_extra:
+            raise PortError("PROVENANCE_NOT_ALLOWED", "ADOPTED_PROPOSAL is set only by adopt (N-01)")
+        if a.provenance in ("CALCULATION", "SIMULATION", "MEASUREMENT"):
+            raise PortError("PROVENANCE_NOT_ALLOWED",
+                            f"provenance {a.provenance} needs a run or evidence record (S2; N-66, N-92)")
         if a.configurability == "NOT_SETTABLE" and has_value and not override_reason:
             raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} is NOT_SETTABLE; a value needs an override reason (N-13)")
         if a.behaviour == "DERIVED" and has_value and a.epistemic_status != "ASSUMED":
@@ -373,8 +363,9 @@ class ParameterServiceImpl:
         if not rationale or not rationale.strip():
             raise PortError("STATUS_NOT_PERMITTED", "a proposal needs a rationale")
         with self._uow() as c:
-            row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
-            if not row:
+            with as_module(c, "peep_wp2"):
+                state = wp2.revision_state(c, revision)
+            if state is None:
                 raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
             d = self._definition(c, definition_version)
             bid, kind, element = self._bindable(c, revision, target)
@@ -391,7 +382,7 @@ class ParameterServiceImpl:
                        ctx.actor.kind.value))
         return EntityRef(pid, EntityKind.PARAMETER_PROPOSAL, revision)
 
-    @audits_frozen_writes(lambda proposal, *_: proposal.revision)
+    @audits_frozen_writes(lambda svc, proposal, *_: _proposal_revision(svc, proposal))
     def adopt(self, ctx: CallContext, proposal: EntityRef, epistemic_status: str, *,
               source_ref: str | None = None) -> EntityRef:
         """A human adopts a proposal as ASSUMED, or as SPECIFIED with an accountable source (N-01, T1-26)."""
@@ -445,3 +436,37 @@ def move_net_parameters(c, revision: UUID, old_net: UUID | None, new_net: UUID) 
             if new_net in ParameterServiceImpl._location(c, other_id, other_kind):
                 raise PortError("DUPLICATE_QUANTITY_BINDING",
                                 f"{qi} would be bound twice at the merged net (net and {other_kind}); binding refused")
+
+
+def _proposal_revision(svc: ParameterServiceImpl, proposal: EntityRef) -> UUID:
+    """The proposal's stored revision for the TR-5 audit of a refused adopt (PR-S1-017); the ref's revision otherwise."""
+    with unit_of_work(svc.conn, "peep_wp3", svc.tenant) as c:
+        row = c.execute("SELECT design_revision_id FROM wp3.parameter_proposal WHERE id = %s", (proposal.id,)).fetchone()
+    return row[0] if row else proposal.revision
+
+
+def recheck_quantity_overlaps(c, revision: UUID, nets: list[UUID]) -> None:
+    """WP3 port for WP4A's binding, after all memberships are written (GC-03 / R-05; PR-S1-009).
+
+    Every pair of values of one quantity identity in one context, bound to different bindables whose electrical
+    locations overlap, refuses the binding with DUPLICATE_QUANTITY_BINDING. Only values whose location includes one of
+    the merged nets are considered: no other overlap changed. Called as ``peep_wp3``.
+    """
+    if not nets:
+        return
+    touched = set(nets)
+    groups: dict[tuple[UUID, str], list[tuple[UUID, str, set[UUID]]]] = {}
+    for bid, kind, ctx_id, qi in c.execute(
+            "SELECT bindable_id, bindable_kind, context_id, quantity_identity FROM wp3.parameter_instance "
+            "WHERE design_revision_id = %s ORDER BY context_id, quantity_identity, bindable_id", (revision,)).fetchall():
+        loc = ParameterServiceImpl._location(c, bid, kind)
+        groups.setdefault((ctx_id, qi), []).append((bid, kind, loc))
+    for (ctx_id, qi), vals in groups.items():
+        if len(vals) < 2 or not any(v[2] & touched for v in vals):
+            continue
+        c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{revision}|{ctx_id}|{qi}",))
+        for i, (b1, k1, l1) in enumerate(vals):
+            for b2, k2, l2 in vals[i + 1:]:
+                if b1 != b2 and k1 != k2 and l1 & l2 & touched:
+                    raise PortError("DUPLICATE_QUANTITY_BINDING",
+                                    f"{qi} would be bound twice at the merged net ({k1} and {k2}); binding refused")
