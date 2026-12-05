@@ -20,7 +20,8 @@
 | 3 | Author | Revises the packet if needed | Packet revision history |
 | 4 | Owner | Approves the packet (`Packet status: APPROVED`, name, date) | Packet header |
 | 5 | Author | Produces the deliverables on the same branch; runs `pytest -q` | Commits on `task/<ID>` |
-| 6 | Author | Writes the result report (claims, not approval) | `tasks/<ID>/RESULT_r<n>.md` |
+| 6 | Author | Writes the result report (claims, not approval), including a **requirement checklist**: every rule in the cited source sections maps to an implementing file and a test, or is listed as a gap | `tasks/<ID>/RESULT_r<n>.md` |
+| 6a | Pre-reviewer | An independent Claude agent that has not seen the authoring work reviews the deliverables against the same sources and writes findings. The author fixes or answers each finding before step 7 | `tasks/<ID>/PREREVIEW_claude_r<n>.md` |
 | 7 | Reviewer | Reviews the deliverables against the acceptance criteria | `tasks/<ID>/REVIEW_<reviewer>_r<n>.md` |
 | 8 | Author | Accepts or rejects each finding with justification; corrects | `tasks/<ID>/RESPONSE_r<n>.md`, new commits |
 | 9 | — | Steps 6–8 repeat, at most 3 rounds; then the owner decides | — |
@@ -35,4 +36,7 @@
 - The reviewer writes only `REVIEW_*` files; the author never edits them.
 - CI must be green on the branch before the result report is written.
 - Reports are claims. Evidence (files, test output, commit hashes) must be referenced.
+- No conformance claim without outside evidence: a statement that something "conforms to", "was executed" or "matches" a reference needs a reference check (vectors from another implementation, an executed run, published examples); otherwise write "intended to follow".
+- Tests come from the source text and include one negative test per rule. When fixing a finding, sweep for every instance of the same class and say so in the response.
+- Process additions approved by the owner on 2026-12-05 (`tasks/CL-07/DECISIONS.md`): step 6a, the requirement checklist and the two rules above.
 - No credentials, tokens or raw agent logs in the repository.

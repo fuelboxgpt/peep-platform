@@ -6,6 +6,9 @@ requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.26",
   "scipy>=1.11",
+  "alembic>=1.13",          # GA-08 / DR-030 (approved): forward-only migrations
+  "sqlalchemy>=2.0",        # required by Alembic
+  "psycopg[binary]>=3.1",   # PostgreSQL driver (DR-031, approved)
 ]
 
 [project.optional-dependencies]
@@ -20,6 +23,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["db: needs PostgreSQL (PEEP_TEST_DSN); required in CI (PEEP_REQUIRE_DB=1)"]
 
 [tool.ruff]
 line-length = 110
