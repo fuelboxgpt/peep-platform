@@ -27,17 +27,22 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
 
     like = scope + "/%"
     rows = c.execute(
-        "SELECT id, path, parent_id, object_type_id, slot_def_id, index_values, configuration, index_domains "
+        "SELECT id, path, parent_id, object_type_id, slot_def_id, index_values, index_domains "
         "FROM wp4a.design_object WHERE design_revision_id = %s AND (path = %s OR path LIKE %s OR %s = 'sys') ORDER BY path",
         (revision, scope, like, scope)).fetchall()
     if not rows:
         return []
+    from peep.db.session import as_module
+    from peep.parameters.configuration import stage_configurations
+    with as_module(c, "peep_wp3"):                               # GB-04: WP3 owns the configuration (PR-S1-010b)
+        configs = stage_configurations(c, revision)
     k = Knowledge()
     k.load_types(c, {r[3] for r in rows})
     by_id: dict[UUID, Any] = {}
     stage_cfg: dict[UUID, tuple[dict, dict]] = {}
     findings: list[Finding] = []
-    for oid, path, parent_id, type_id, slot_id, index_values, cfg, domains in rows:
+    for oid, path, parent_id, type_id, slot_id, index_values, domains in rows:
+        cfg = configs.get(oid)
         par = by_id.get(parent_id)
         slot = next((s for s in par.type.slots if s.id == slot_id), None) if par and slot_id else None
         last = path.rsplit("/", 1)[-1]
@@ -209,4 +214,12 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
         if spans and not (o.slot and o.slot.role == "BONDING_OBJECT"):
             findings.append(Finding("CV-12", "ERROR", o.path,
                                     "object joins NEUTRAL and PROTECTIVE_EARTH but is not a declared bonding object"))
+    # GC-08 (APPROVED): an unbound required port is a freeze finding — reported (WARNING) here, so that P6 reports it for
+    # a WORKING freeze and blocks a RELEASE freeze. Every port is required unless its package marks it optional (N-90).
+    for path, in c.execute(
+            "SELECT p.path FROM wp4a.port_instance p JOIN wp4a.port_def d ON d.id = p.port_def_id "
+            "WHERE p.design_revision_id = %s AND p.owner_object_id = ANY(%s) AND NOT d.optional AND NOT EXISTS "
+            "(SELECT 1 FROM wp4a.port_binding_endpoint e WHERE e.port_instance_id = p.id) ORDER BY p.path",
+            (revision, obj_ids)).fetchall():
+        findings.append(Finding("PORT_UNBOUND", "WARNING", path, "required port is not bound (GC-08)"))
     return findings

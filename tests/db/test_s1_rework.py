@@ -1,0 +1,278 @@
+"""S1-R: fixes after the independent S1 pre-review (tasks/S1/PREREVIEW_claude_r1.md, tasks/S1/DECISIONS.md).
+
+Each test goes through the public service path and fails without its fix (author self-check, tasks/README.md).
+"""
+
+import copy
+import json
+import uuid
+
+import jsonschema
+import psycopg
+import pytest
+
+from peep.db.session import unit_of_work
+from peep.design_model import revision_port as wp4a_port
+from peep.design_model.ports import ParameterAttributes as A
+from peep.design_model.ports import ParameterValue as V
+from peep.revision import content as content_mod
+from peep.revision.ports import FreezeClass
+from peep.shared.errors import PortError
+
+from .conftest import ROOT, assert_code
+from .test_knowledge import publish
+from .test_parameters import PARAMS
+from .test_revision import R, _dual_port_dclinks
+from .test_structure import DCL, S1
+
+pytestmark = pytest.mark.db
+F_S1 = {"PHASE": ["A", "B", "C"], "reverse_path_impl": "CO_PACKED_DIODE"}
+ATTR_DV = A("DESIGN_VARIABLE", "ENTERED", "NONE", "ASSUMED", "USER_ENTRY")
+
+
+@pytest.fixture
+def r(conn, world, sql):
+    return R(conn, world, sql)
+
+
+# ------------------------------------------------------------------ PR-S1-001 proposals on merged nets
+@pytest.mark.parametrize("order", ["dclink_first", "inverter_first"])
+def test_001_a_proposal_on_a_net_survives_the_binding_and_adoption_targets_the_merged_net(conn, world, sql, order):
+    r = R(conn, world, sql, bind=False)
+    props = [r.p.propose(r.ai, r.rev, net, "net.dc_rail.v_dc", V("SCALAR", num=800, unit="V"), "bus design", [],
+                         context="ENV-INV-001/OP-005") for net in ("sys/dclink[1]#P", "sys/inverter[1]#P")]
+    a, b = r.port("sys/dclink[1]:DC_2W"), r.port("sys/inverter[1]:DC_IN")
+    r.svc.bind_ports(r.ctx, r.rev, *((a, b) if order == "dclink_first" else (b, a)))   # was a raw ForeignKeyViolation
+    merged = r.svc.resolve_path(r.ctx, r.rev, "sys/inverter[1]#P").id
+    markers = r.q("SELECT net_path, merged_into FROM wp4a.net_instance WHERE design_revision_id = %s "
+                  "AND merged_into IS NOT NULL AND net_path LIKE '%%#P'", (r.rev,))
+    assert len(markers) == 1 and markers[0][1] == merged          # one stage net absorbed, kept as a marker
+    ref = r.p.adopt(r.ctx, props[0], "ASSUMED")                   # a proposal on either original net applies to the merge
+    assert r.q("SELECT bindable_id FROM wp3.parameter_instance WHERE id = %s", (ref.id,))[0][0] == merged
+    ref2 = r.p.adopt(r.ctx, props[1], "ASSUMED")                  # same definition and context at the same net: one value
+    assert ref2.id == ref.id
+    assert r.q("SELECT count(*) FROM wp3.parameter_instance WHERE bindable_id = %s", (merged,))[0][0] == 1
+
+
+# ------------------------------------------------------------------ PR-S1-002 P4 from the definition
+def test_002_a_selectable_definition_cannot_be_written_as_entered(r):
+    with pytest.raises(PortError) as e:
+        r.set("sys/inverter[1]", "inv.vsi2l.stage.modulation", r.dw,
+              A("INPUT", "ENTERED", "ARCHITECTURE_SELECTION", "UNKNOWN", "USER_ENTRY", missing_data_reason="later"))
+    assert_code(e, "CONFIGURABILITY_VIOLATION")
+
+
+def test_002_p4_checks_every_selectable_option_whatever_its_lock_stage(r):
+    r.set("sys/inverter[1]", "inv.vsi2l.stage.modulation", r.dw,
+          A("INPUT", "SELECTABLE", "NONE", "UNKNOWN", "USER_ENTRY", missing_data_reason="not chosen"))
+    r.svc.validate_structure(r.ctx, r.rev)
+    r.r.submit(r.ctx, r.rev)
+    with pytest.raises(PortError) as e:
+        r.freeze()
+    assert e.value.details["failed"] == ["P4"]
+
+
+# ------------------------------------------------------------------ PR-S1-003 GC-08 unbound required ports
+def test_003_unbound_required_ports_are_reported_and_optional_ports_are_not(conn, world, sql):
+    s = S1(conn, world, sql)
+    dual = _dual_port_dclinks()
+    dual["object_types"][1]["ports"][1]["optional"] = True        # FIXTURE: DC_2W_B optional (N-90)
+    publish(conn, world, "T1", dual)
+    s.inst("sys/dclink[1]", "dcl/2w_dual@1.0.0", {})
+    found = {f.element_path for f in s.svc.validate_structure(s.ctx, s.rev).findings if f.code == "PORT_UNBOUND"}
+    assert "sys/dclink[1]:DC_2W" in found and "sys:AC_OUT" in found
+    assert "sys/dclink[1]:DC_2W_B" not in found
+    assert s.q("SELECT optional FROM wp4a.port_def WHERE name = 'DC_2W_B'") == [(True,)]
+
+
+def test_003_a_release_freeze_is_blocked_by_unbound_ports(r):
+    r.r.submit(r.ctx, r.rev)
+    with pytest.raises(PortError) as e:
+        r.freeze(cls=FreezeClass.RELEASE, ctx=r.other)
+    assert "P6" in e.value.details["failed"]
+    p6 = r.w("SELECT c.findings FROM wp2.freeze_check c WHERE c.precondition = 'P6' AND c.blocking")[0][0]
+    assert any(f.startswith("PORT_UNBOUND") for f in p6)
+
+
+# ------------------------------------------------------------------ PR-S1-004 module boundaries and grants
+@pytest.mark.parametrize("role,table", [
+    ("peep_wp2", "wp4a.design_object"), ("peep_wp2", "wp3.parameter_instance"), ("peep_wp4a", "wp3.parameter_instance"),
+    ("peep_wp4a", "wp2.lockfile_topology_pin"), ("peep_wp5", "wp4a.net_instance"), ("peep_wp3", "wp2.lockfile_topology_pin"),
+])
+def test_004_modules_read_other_modules_instance_tables_only_where_a_consumer_exists(r, conn, role, table):
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), unit_of_work(conn, role, r.tenant) as c:
+        c.execute(f"SELECT 1 FROM {table} LIMIT 1")
+
+
+def test_004_wp4a_cannot_write_the_wp3_configuration_record(r, conn):
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), unit_of_work(conn, "peep_wp4a", r.tenant) as c:
+        c.execute("UPDATE wp3.stage_configuration SET configuration = '{}' WHERE design_revision_id = %s", (r.rev,))
+
+
+# ------------------------------------------------------------------ PR-S1-005 provenance kinds
+@pytest.mark.parametrize("provenance", ["nonsense", "CALCULATION", "MEASUREMENT", "ADOPTED_PROPOSAL"])
+def test_005_provenance_is_an_e8_kind_and_needs_its_records(r, provenance):
+    with pytest.raises(PortError) as e:
+        r.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", r.dw,
+              A("DESIGN_VARIABLE", "ENTERED", "NONE", "ASSUMED", provenance), V("SCALAR", num=20, unit="kHz"))
+    assert_code(e, "PROVENANCE_NOT_ALLOWED")
+
+
+def test_005_the_database_refuses_an_unknown_provenance(r, conn):
+    with pytest.raises(psycopg.errors.CheckViolation), unit_of_work(conn, "peep_wp3", r.tenant) as c:
+        c.execute("UPDATE wp3.parameter_instance SET provenance = 'nonsense' WHERE design_revision_id = %s", (r.rev,))
+
+
+# ------------------------------------------------------------------ PR-S1-006 freeze replay
+def test_006_a_replayed_refusal_raises_again_and_gc06_comes_first(r):
+    r.set("sys/inverter[1]", "inv.vsi2l.stage.modulation", r.dw,
+          A("INPUT", "SELECTABLE", "NONE", "UNKNOWN", "USER_ENTRY", missing_data_reason="not chosen"))
+    r.svc.validate_structure(r.ctx, r.rev)
+    r.r.submit(r.ctx, r.rev)
+    with pytest.raises(PortError) as first:
+        r.freeze(key="k")
+    with pytest.raises(PortError) as again:
+        r.freeze(key="k")
+    assert again.value.code == first.value.code == "FREEZE_POLICY_UNMET"
+    assert again.value.details == first.value.details
+    with pytest.raises(PortError) as e:
+        r.freeze(key="k", ctx=r.other)
+    assert_code(e, "APPROVAL_POLICY_VIOLATION")
+
+
+# ------------------------------------------------------------------ PR-S1-007 / -008 verification
+def test_007_verify_detects_tampering_of_the_stored_structure_and_content(r, database):
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    with psycopg.connect(database, autocommit=True) as su:
+        for t in ("wp4a.net_alias", "wp4a.net_membership"):
+            su.execute(f"ALTER TABLE {t} DISABLE TRIGGER tr3_mutability")
+        su.execute("DELETE FROM wp4a.net_alias WHERE design_revision_id = %s", (r.rev,))
+        su.execute("DELETE FROM wp4a.net_membership WHERE ctid = (SELECT ctid FROM wp4a.net_membership "
+                   "WHERE design_revision_id = %s LIMIT 1)", (r.rev,))
+        for t in ("wp4a.net_alias", "wp4a.net_membership"):
+            su.execute(f"ALTER TABLE {t} ENABLE TRIGGER tr3_mutability")
+    rep = r.r.verify_lockfile(r.ctx, r.rev)
+    assert not rep.structure_hashes_ok and not rep.content_hash_ok
+    assert any("stored structure" in m for m in rep.mismatches)
+
+
+def test_008_the_replay_plan_uses_the_pinned_knowledge_ids(r, conn):
+    with unit_of_work(conn, "peep_wp4a", r.tenant) as c:
+        plan = wp4a_port.replay_plan(c, r.rev)
+        sys_type = c.execute("SELECT object_type_id FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'",
+                             (r.rev,)).fetchone()[0]
+    pins = dict(r.w("SELECT stage_path, topology_revision_id FROM wp2.lockfile_topology_pin WHERE design_revision_id = %s",
+                    (r.rev,)))
+    assert plan["sys"][2] == sys_type
+    assert {path: tid for path, _, tid, _ in plan["stages"]} == pins
+
+
+# ------------------------------------------------------------------ PR-S1-009 GC-03 recheck after the merge
+def test_009_an_object_value_and_a_port_value_meeting_through_a_binding_refuse_it(conn, world, sql):
+    p = R(conn, world, sql, bind=False)
+    extra = copy.deepcopy(PARAMS)                                   # FIXTURE test definition (not a source definition)
+    extra["version"] = "1.0.6"
+    extra["definitions"].append({"key": "test.sys.v_ll_rms", "bindable_kind": "DESIGN_OBJECT", "applies_to": ["sys.product_root"],
+                                 "quantity_identity": "ac.v_ll_rms", "unit": "V", "value_forms": ["SCALAR"],
+                                 "contexts": ["DESIGN_WIDE"], "behaviour": "INPUT", "configurability": "ENTERED",
+                                 "source": "FIXTURE (S1-R test)"})
+    publish(conn, world, "T1", extra)
+    p.set("sys", "test.sys.v_ll_rms", p.dw, A("INPUT", "ENTERED", "NONE", "ASSUMED", "USER_ENTRY"), V("SCALAR", num=400, unit="V"))
+    # inverter AC_OUT already carries port.ac_3ph.v_ll_rms (415 V, DESIGN_WIDE) from the R fixture
+    with pytest.raises(PortError) as e:
+        p.svc.bind_ports(p.ctx, p.rev, p.port("sys:AC_OUT"), p.port("sys/inverter[1]:AC_OUT"))
+    assert_code(e, "DUPLICATE_QUANTITY_BINDING")
+
+
+# ------------------------------------------------------------------ PR-S1-010 StageInstance.ports and GB-04
+def test_010a_stage_instance_carries_its_ports_and_matches_the_contract(conn, world, sql):
+    s = S1(conn, world, sql)
+    res = s.inst(key="k1")
+    assert {p.path for p in res.ports} >= {"sys/inverter[1]:DC_IN", "sys/inverter[1]:AC_OUT"}
+    assert s.inst(key="k1").ports == res.ports                      # idempotent replay keeps them
+    from peep.design_model.structure import stage_to_json
+    store = {}
+    for path in (ROOT / "contracts" / "schemas").rglob("*.schema.json"):
+        d = json.loads(path.read_text())
+        store[d["$id"]] = d
+    from referencing import Registry, Resource
+    schema = store["https://peep.local/contracts/schemas/domain/stage_instance.schema.json"]
+    reg = Registry().with_resources([(k, Resource.from_contents(v)) for k, v in store.items()])
+    jsonschema.Draft202012Validator(schema, registry=reg).validate(stage_to_json(res))
+
+
+def test_010b_the_configuration_is_a_wp3_record(conn, world, sql):
+    s = S1(conn, world, sql)
+    s.inst()
+    rows = s.sql("peep_wp3", s.tenant, "SELECT o.path, c.configuration FROM wp3.stage_configuration c "
+                 "JOIN wp4a.design_object o ON o.id = c.stage_object_id WHERE c.design_revision_id = %s ORDER BY 1",
+                 (s.rev,), fetch=True)
+    assert rows == [("sys", {}), ("sys/inverter[1]", F_S1)]
+    cols = {r[0] for r in s.q("SELECT column_name FROM information_schema.columns WHERE table_schema = 'wp4a' "
+                              "AND table_name = 'design_object'")}
+    assert "configuration" not in cols
+
+
+# ------------------------------------------------------------------ PR-S1-012 tenant_id in foreign keys
+def test_012_every_fk_between_tenant_owned_tables_includes_tenant_id(r, database):
+    with psycopg.connect(database) as su:
+        bad = su.execute(
+            "SELECT con.conname FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace WHERE con.contype = 'f' AND n.nspname IN ('wp2','wp3','wp4a') "
+            "AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = con.conrelid AND a.attname = 'tenant_id' AND a.attnotnull) "
+            "AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = con.confrelid AND a.attname = 'tenant_id' AND a.attnotnull) "
+            "AND NOT EXISTS (SELECT 1 FROM unnest(con.conkey) k JOIN pg_attribute a ON a.attrelid = con.conrelid "
+            "AND a.attnum = k WHERE a.attname = 'tenant_id')").fetchall()
+    assert bad == []
+
+
+# ------------------------------------------------------------------ PR-S1-014 audit rows and conflicts
+def test_014_lifecycle_audit_rows(r):
+    r.r.submit(r.ctx, r.rev)
+    r.r.return_to_draft(r.ctx, r.rev, "rework")
+    r.r.submit(r.ctx, r.rev)
+    r.r.reject(r.ctx, r.rev, "superseded by another variant")
+    actions = [a for (a,) in r.w("SELECT action FROM platform.audit_event WHERE object_id = %s ORDER BY chain_seq", (r.rev,))]
+    assert actions[-4:] == ["SUBMIT", "RETURN", "SUBMIT", "REJECT"]
+
+
+def test_014_plain_create_draft_audits_and_one_draft_per_variant(conn, world, sql):
+    from peep.revision.service import RevisionServiceImpl
+    from peep.shared.actors import Actor, ActorKind
+    from peep.shared.context import CallContext
+    t = world.t["T2"]
+    svc, ctx = RevisionServiceImpl(conn, t["tenant"]), CallContext(actor=Actor(world.user, ActorKind.USER))
+    with pytest.raises(PortError) as e:                             # T2 already has a DRAFT for this variant
+        svc.create_draft(ctx, t["variant"])
+    assert_code(e, "REVISION_CONFLICT")
+    sql("peep_wp2", t["tenant"], "DELETE FROM wp2.design_revision WHERE id = %s", (t["rev"],))
+    rid = svc.create_draft(ctx, t["variant"])
+    assert sql("peep_wp2", t["tenant"], "SELECT action FROM platform.audit_event WHERE object_id = %s", (rid,),
+               fetch=True) == [("CREATE_DRAFT",)]
+
+
+def test_014_the_whole_serialisation_is_uuid_free_with_equal_keys(conn, world, sql):
+    out = []
+    for label in ("T1", "T2"):
+        s = S1(conn, world, sql, label)
+        s.inst(key="k-inv")
+        s.inst("sys/dclink[1]", DCL, {}, key="k-dcl")
+        s.svc.bind_ports(s.ctx, s.rev, s.port("sys/dclink[1]:DC_2W"), s.port("sys/inverter[1]:DC_IN"))
+        with unit_of_work(conn, "peep_wp2", s.tenant) as c:
+            out.append(content_mod.serialise(c, s.rev))
+    assert out[0] == out[1]                                         # structure_operations included
+
+
+# ------------------------------------------------------------------ PR-S1-017 audit of a refused adopt
+def test_017_a_refused_adopt_audits_the_proposals_own_revision(r):
+    prop = r.p.propose(r.ai, r.rev, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", V("SCALAR", num=18, unit="kHz"), "x", [])
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    wrong = type(prop)(prop.id, prop.kind, uuid.uuid4())             # caller passes a wrong revision in the ref
+    with pytest.raises(PortError) as e:
+        r.p.adopt(r.ctx, wrong, "ASSUMED")
+    assert_code(e, "REVISION_FROZEN")
+    assert r.w("SELECT count(*) FROM platform.audit_event WHERE object_id = %s AND action = 'REJECTED_FROZEN_WRITE:adopt'",
+               (r.rev,))[0][0] == 1
+

@@ -498,7 +498,7 @@ class Published:
     topology_revisions: dict[tuple[str, str], uuid.UUID]
 
 
-def _required_contents(conn: psycopg.Connection, pkg: dict) -> tuple[dict[str, dict], dict[str, uuid.UUID]]:
+def required_contents(conn: psycopg.Connection, pkg: dict) -> tuple[dict[str, dict], dict[str, uuid.UUID]]:
     contents, ids = {}, {}
     for r in pkg.get("requires", []):
         # the tenant's own package wins over a SYSTEM package of the same id and version (N-30)
@@ -527,7 +527,7 @@ def publish_package(conn: psycopg.Connection, pkg: dict[str, Any], *, publisher:
     problems = schema_errors(pkg)
     if problems:
         raise PortError("PACKAGE_SCHEMA_INVALID", f"{len(problems)} schema problem(s)", details={"problems": problems})
-    required, required_ids = _required_contents(conn, pkg)
+    required, required_ids = required_contents(conn, pkg)
     problems = semantic_errors(pkg, required)
     if problems:
         raise PortError("PACKAGE_SCHEMA_INVALID", f"{len(problems)} semantic problem(s)", details={"problems": problems})
@@ -658,9 +658,9 @@ def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[
         for port in t.get("ports", []):
             pid = uuid.uuid4()
             ins("INSERT INTO wp4a.port_def (id, package_version_id, object_type_id, name, port_type_id, index_domain_id, "
-                "power_flow) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                "power_flow, optional) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                 (pid, pv, tid, port["name"], port_type_id(port["type"]), domain_id(port.get("index")),
-                 port.get("power_flow")))
+                 port.get("power_flow"), bool(port.get("optional", False))))
             for r, ref in port["members"].items():
                 slot_name, s_idx, term_name, t_idx = _PORTMEMBER.match(ref).groups()
                 owner = owner_of(slot_name)

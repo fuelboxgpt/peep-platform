@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/contracts/schemas/domain/topology_package.schema.json",
   "title": "Topology / vocabulary package file (DRAFT 0.1.0)",
-  "description": "Authored in source control, validated here, projected into wp4a knowledge tables by the package loader (WP4A \u00a717). Applicability and interlocks are neutral AST nodes (OD-01a). Terminal and net member references use 'slot[idx].TERMINAL[idx]' or 'self.TERMINAL[idx]' where idx is '*', an index variable (one lower-case letter) or a literal index value (WP4A \u00a717.1\u201317.2). Exact-version 'requires' only in S1 (range resolution NEW, later).",
+  "description": "Authored in source control, validated here, projected into wp4a knowledge tables by the package loader (WP4A §17). Applicability and interlocks are neutral AST nodes (OD-01a). Terminal and net member references use 'slot[idx].TERMINAL[idx]' or 'self.TERMINAL[idx]' where idx is '*', an index variable (one lower-case letter) or a literal index value (WP4A §17.1–17.2). Exact-version 'requires' only in S1 (range resolution NEW, later).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -37,7 +37,7 @@
     },
     "label": {
       "type": "string",
-      "description": "Provenance label, e.g. 'FIXTURE (S1 \u00a74.2)'"
+      "description": "Provenance label, e.g. 'FIXTURE (S1 §4.2)'"
     },
     "requires": {
       "type": "array",
@@ -324,7 +324,11 @@
                   "type": "string",
                   "pattern": "^(([A-Za-z][A-Za-z0-9_]{0,63})(\\[([a-z]|[A-Za-z0-9_-]+)\\])?\\.)?[A-Za-z][A-Za-z0-9_]{0,63}(\\[([a-z]|[A-Za-z0-9_-]+)\\])?$"
                 },
-                "description": "port-type role \u2192 own terminal ('P', 'AC[A]') or member slot path terminal ('leg[p].G_HI', GC-04)"
+                "description": "port-type role → own terminal ('P', 'AC[A]') or member slot path terminal ('leg[p].G_HI', GC-04)"
+              },
+              "optional": {
+                "type": "boolean",
+                "description": "GC-08 (N-90): ports are required unless marked optional; an unbound required port is a freeze finding"
               }
             }
           }

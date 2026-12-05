@@ -45,6 +45,12 @@ class P(S1):
     def set(self, path, key, ctx, attrs, value=None, **kw):
         return self.p.set_parameter(self.ctx, self.rev, path, key, ctx, attrs, value, **kw)
 
+    def q(self, statement, params=()):
+        """Reads as WP3: since 0006 WP4A has no read access to WP3 instance tables (PR-S1-004); WP3 reads the structure.
+        WP2's lockfile tables are read as WP2."""
+        role = "peep_wp2" if "wp2.lockfile" in statement else "peep_wp3"
+        return self.sql(role, self.tenant, statement, params, fetch=True)
+
     def get(self, path, key, ctx):
         return self.p.get_parameter(self.ctx, self.rev, path, key, ctx)
 
