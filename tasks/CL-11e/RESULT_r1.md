@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Branch | `task/CL-11e`, stacked on `task/CL-11d` (`5775c01`) |
-| Tests (local, PostgreSQL 16) | `pytest -q`: 618 passed. New: 24 in `tests/db/test_revision.py` |
+| Tests (local, PostgreSQL 16) | `pytest -q`: 635 passed after merging CL-11d r2 (`e3328c4`) into this branch. New: 24 in `tests/db/test_revision.py` |
 | Lint | `ruff check src tests migrations`: clean |
 | Step 6a (independent pre-review) | Not run: usage limit until Mon 7 Dec 2026, 20:30 IST |
 

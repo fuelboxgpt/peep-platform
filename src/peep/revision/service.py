@@ -56,8 +56,9 @@ COPY_PLAN: tuple[tuple[str, str, str], ...] = (
     ("wp3.operating_context", "peep_wp3", "key"),
     ("wp3.parameter_instance", "peep_wp3", "id"),
 )
-#: Registry-less content tables with their own ``id`` primary key: new ids in the copy.
-OWN_ID_TABLES = ("wp4a.structure_finding", "wp3.operating_envelope")
+#: Registry-less content tables with their own ``id`` primary key: new ids in the copy (envelopes are registered since
+#: CX-CL-11d-D-001, so their ids come from the registry).
+OWN_ID_TABLES = ("wp4a.structure_finding",)
 ROLE_OF_WP = {"WP2": "peep_wp2", "WP3": "peep_wp3", "WP4A": "peep_wp4a", "WP5": "peep_wp5"}
 
 
