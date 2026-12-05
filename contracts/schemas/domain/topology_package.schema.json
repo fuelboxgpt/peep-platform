@@ -1,0 +1,710 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/topology_package.schema.json",
+  "title": "Topology / vocabulary package file (DRAFT 0.1.0)",
+  "description": "Authored in source control, validated here, projected into wp4a knowledge tables by the package loader (WP4A \u00a717). Applicability and interlocks are neutral AST nodes (OD-01a). Terminal and net member references use 'slot[idx].TERMINAL[idx]' or 'self.TERMINAL[idx]' where idx is '*', an index variable (one lower-case letter) or a literal index value (WP4A \u00a717.1\u201317.2). Exact-version 'requires' only in S1 (range resolution NEW, later).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "package",
+    "version",
+    "package_type",
+    "change_class"
+  ],
+  "properties": {
+    "package": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+    },
+    "version": {
+      "$ref": "../common/ids.schema.json#/$defs/semver"
+    },
+    "package_type": {
+      "enum": [
+        "VOCABULARY",
+        "TOPOLOGY"
+      ]
+    },
+    "change_class": {
+      "enum": [
+        "PATCH",
+        "MINOR",
+        "MAJOR"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string",
+      "description": "Provenance label, e.g. 'FIXTURE (S1 \u00a74.2)'"
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package_id",
+          "version"
+        ],
+        "properties": {
+          "package_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+          },
+          "version": {
+            "$ref": "../common/ids.schema.json#/$defs/semver"
+          }
+        }
+      }
+    },
+    "index_domains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "kind"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "kind": {
+            "enum": [
+              "ENUM",
+              "RANGE"
+            ]
+          },
+          "bound_to": {
+            "type": "string",
+            "pattern": "^config\\.[a-z0-9_.]+$"
+          },
+          "default": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "port_types": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "members"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "members": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "domain"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "domain": {
+                  "type": "string",
+                  "pattern": "^[A-Z][A-Z0-9_]*$"
+                },
+                "required": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            }
+          },
+          "conforms_to": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            }
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "object_types": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/object_type"
+      }
+    },
+    "topologies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/topology"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "package_type": {
+            "const": "VOCABULARY"
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "object_types"
+              ]
+            },
+            {
+              "required": [
+                "topologies"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "terminal_ref": {
+      "type": "string",
+      "pattern": "^((self)|([A-Za-z][A-Za-z0-9_]{0,63})(\\[(\\*|[a-z]|[A-Za-z0-9_-]+)\\])?)\\.[A-Za-z][A-Za-z0-9_]{0,63}(\\[(\\*|[a-z]|[A-Za-z0-9_-]+)\\])?$"
+    },
+    "object_type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "kind",
+        "terminals"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+        },
+        "kind": {
+          "enum": [
+            "LEAF",
+            "COMPOSITE"
+          ]
+        },
+        "is_switching_cell": {
+          "type": "boolean"
+        },
+        "is_isolation_barrier": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "terminals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "nature"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "nature": {
+                "enum": [
+                  "POWER",
+                  "SIGNAL",
+                  "THERMAL"
+                ]
+              },
+              "domain": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "direction": {
+                "enum": [
+                  "IN",
+                  "OUT",
+                  "BIDIR",
+                  "PASSIVE"
+                ]
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "boundary": {
+                "type": "boolean"
+              },
+              "index": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "description": "Index domain: one terminal per value, e.g. AC[p]"
+              },
+              "reference": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "internal_tie": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "isolation_group": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              }
+            }
+          }
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type",
+              "members"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "type": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "index": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "power_flow": {
+                "enum": [
+                  "IN",
+                  "OUT",
+                  "BIDIR"
+                ]
+              },
+              "members": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^(([A-Za-z][A-Za-z0-9_]{0,63})(\\[([a-z]|[A-Za-z0-9_-]+)\\])?\\.)?[A-Za-z][A-Za-z0-9_]{0,63}(\\[([a-z]|[A-Za-z0-9_-]+)\\])?$"
+                },
+                "description": "port-type role \u2192 own terminal ('P', 'AC[A]') or member slot path terminal ('leg[p].G_HI', GC-04)"
+              }
+            }
+          }
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type",
+              "ordinal"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "type": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+              },
+              "role": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "index": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ordinal": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "applicability": {
+                "$ref": "expression_ast.schema.json"
+              }
+            }
+          }
+        },
+        "nets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "domain",
+              "members"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+              },
+              "index": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "domain": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "potential": {
+                "enum": [
+                  "P",
+                  "N",
+                  "NP",
+                  "SWITCHING",
+                  "FLOATING"
+                ]
+              },
+              "applicability": {
+                "$ref": "expression_ast.schema.json"
+              },
+              "members": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/terminal_ref"
+                }
+              }
+            }
+          }
+        },
+        "switching_states": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "class",
+              "gates"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]+$"
+              },
+              "class": {
+                "enum": [
+                  "VALID",
+                  "TRANSITIONAL",
+                  "PROHIBITED"
+                ]
+              },
+              "hazard": {
+                "enum": [
+                  "SHOOT_THROUGH",
+                  "DC_CAPACITOR_SHORT",
+                  "UNEQUAL_VOLTAGE_SHARING",
+                  "UNDEFINED_OUTPUT"
+                ]
+              },
+              "gates": {
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "enum": [
+                    "ON",
+                    "OFF"
+                  ]
+                }
+              },
+              "output": {
+                "type": "string"
+              },
+              "paths": {
+                "type": "object"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "class": {
+                      "const": "PROHIBITED"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "hazard"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "hazard"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to",
+              "sequence"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "sequence": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(on|off|wait):[A-Za-z0-9_]+$"
+                }
+              }
+            }
+          }
+        },
+        "interlocks": {
+          "type": "array",
+          "items": {
+            "$ref": "expression_ast.schema.json"
+          }
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Content only; WP3 parameter definitions are projected in CL-11d"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "LEAF"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "slots"
+                  ]
+                },
+                {
+                  "required": [
+                    "nets"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "topology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "conversion_function",
+        "family",
+        "isolation",
+        "power_flow_capability",
+        "variant",
+        "revision",
+        "change_class",
+        "root"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+        },
+        "conversion_function": {
+          "enum": [
+            "AC_DC",
+            "DC_DC",
+            "DC_AC",
+            "AC_AC",
+            "DC_LINK"
+          ]
+        },
+        "family": {
+          "type": "string"
+        },
+        "level_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "isolation": {
+          "enum": [
+            "NONE",
+            "GALVANIC"
+          ]
+        },
+        "power_flow_capability": {
+          "enum": [
+            "UNI",
+            "BI"
+          ]
+        },
+        "variant": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "revision": {
+          "$ref": "../common/ids.schema.json#/$defs/semver"
+        },
+        "change_class": {
+          "enum": [
+            "PATCH",
+            "MINOR",
+            "MAJOR"
+          ]
+        },
+        "root": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+        },
+        "operating_modes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "flow": {
+                "type": "object",
+                "additionalProperties": {
+                  "enum": [
+                    "IN",
+                    "OUT",
+                    "BIDIR"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "constraint_definition.schema.json"
+          }
+        },
+        "method_bindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "analysis",
+              "required",
+              "candidates"
+            ],
+            "properties": {
+              "analysis": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "candidates": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "properties": {
+                    "method": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "capability": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

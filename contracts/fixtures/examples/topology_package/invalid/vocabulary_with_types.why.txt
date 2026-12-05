@@ -1,0 +1,1 @@
+A VOCABULARY package carries no object types or topologies

@@ -1,0 +1,72 @@
+{
+  "package": "vocab.porttypes",
+  "version": "1.0.0",
+  "package_type": "VOCABULARY",
+  "change_class": "MINOR",
+  "label": "FIXTURE (S1 §4.2). Port-type keys and DC_BUS_3W ⊇ DC_BUS_2W conformance: SRC WP4A §5.1, §8.4. Member roles pos/neg, a/b/c, ctrl/ref: SRC WP4A §17. NP role and domain names of members: FIXTURE",
+  "port_types": [
+    {
+      "key": "DC_BUS_2W",
+      "members": [
+        {
+          "role": "pos",
+          "domain": "DC_RAIL_POS"
+        },
+        {
+          "role": "neg",
+          "domain": "DC_RAIL_NEG"
+        }
+      ]
+    },
+    {
+      "key": "DC_BUS_3W",
+      "members": [
+        {
+          "role": "pos",
+          "domain": "DC_RAIL_POS"
+        },
+        {
+          "role": "np",
+          "domain": "DC_RAIL_MID"
+        },
+        {
+          "role": "neg",
+          "domain": "DC_RAIL_NEG"
+        }
+      ],
+      "conforms_to": [
+        "DC_BUS_2W"
+      ]
+    },
+    {
+      "key": "AC_3PH_3W",
+      "members": [
+        {
+          "role": "a",
+          "domain": "AC_PHASE"
+        },
+        {
+          "role": "b",
+          "domain": "AC_PHASE"
+        },
+        {
+          "role": "c",
+          "domain": "AC_PHASE"
+        }
+      ]
+    },
+    {
+      "key": "GATE_DRIVE",
+      "members": [
+        {
+          "role": "ctrl",
+          "domain": "GATE_DRIVE"
+        },
+        {
+          "role": "ref",
+          "domain": "GATE_DRIVE"
+        }
+      ]
+    }
+  ]
+}

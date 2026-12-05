@@ -9,6 +9,7 @@ dependencies = [
   "alembic>=1.13",          # GA-08 / DR-030 (approved): forward-only migrations
   "sqlalchemy>=2.0",        # required by Alembic
   "psycopg[binary]>=3.1",   # PostgreSQL driver (DR-031, approved)
+  "jsonschema>=4.20",       # runtime package validation (CL-11b; was dev-only under PROC-2, CL-07-001)
 ]
 
 [project.optional-dependencies]
