@@ -24,3 +24,12 @@ The other findings (PR-S1-005…009, 011, 013…017) need no owner decision and 
 | Position-level GATE ports when the stage's own GATE ports expose the same switches | **Stage level only**: per-position gate ports become optional, no duplicate warnings |
 | PR-S1-104: WP3 and WP4A still read other modules' tables | **Fix now in S1**, before the S1 Codex review |
 | Configurability vs E.8 (E.8 calls the definition's setting a default) | **Yes, record refinement**: the owner's decision on PR-S1-002 is recorded as a refinement of E.8 |
+
+## Round 3 — owner decisions on 2026-12-06 (question card after `REVIEW_claude_r3.md`)
+
+| Item | Decision (option chosen) |
+|---|---|
+| Next step after round 3 (four MINOR findings) | **Short fix pass**, then one quick check by a fresh reviewer, then the owner merges |
+| N-96 gate rule (PR-S1-207) | **Yes, only if stage port required**: a position port is exempt only when the enclosing port that covers it is required. N-96 APPROVED with this wording |
+| Content identity of faulty designs (PR-S1-202) | **Yes, same fingerprint** whatever the order of the bindings |
+| WP5 read grant on `wp2.design_revision` (PR-S1-208) | **Remove now** |

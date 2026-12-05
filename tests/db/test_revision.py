@@ -477,7 +477,7 @@ def test_d006_net_names_owners_aliases_and_hashes_do_not_depend_on_binding_order
                            "WHERE design_revision_id = %s ORDER BY 1", (rev,)))
         with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # stored pins are current for every stage
             assert hashes == tuple((st, instantiated_hash(c, rev, st)) for st, _ in hashes)
-        with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # PR-S1-101: the whole serialisation, markers incl.
+        with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # PR-S1-101: the whole serialisation (markers are left out: N-95)
             content = json.dumps(serialise(c, rev),
                                  sort_keys=True, default=str)
         seen.add((nets, aliases, hashes, content))

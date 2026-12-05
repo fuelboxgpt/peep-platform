@@ -41,7 +41,7 @@ CREATE UNIQUE INDEX ux_net_instance_active_path ON wp4a.net_instance (design_rev
 
 -- ======================================================================= PR-S1-003 optional ports (GC-08)
 -- GC-08: an unbound required port is a freeze finding. Every port is required unless its package marks it optional
--- (owner decision on PR-S1-003; the details are proposal N-90, awaiting the owner). Knowledge rows keep their sealed content; existing ports default to required.
+-- (owner decision on PR-S1-003; details N-90, approved by the owner in round 2). Knowledge rows keep their sealed content; existing ports default to required.
 ALTER TABLE wp4a.port_def ADD COLUMN optional boolean NOT NULL DEFAULT false;
 
 -- ======================================================================= PR-S1-010b stage configuration owned by WP3 (GB-04)

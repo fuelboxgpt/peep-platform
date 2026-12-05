@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06 (S1-R round 2 fixes + owner round-2 decisions applied; independent review running).
+Last updated: 2026-12-06 (S1-R round 3 fix pass done; final quick check by a fresh reviewer running).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -41,9 +41,9 @@ The dashboard "Reviews" table lists every round and its verdict.
 |---|---|
 | main | b631ace — S0 and S1 build tasks CL-01…CL-11e merged |
 | `task/owner-decisions-2026-12-05` | Pushed, **waiting for owner merge** (GC-07, OD-TEN-4, review strategy, self-check) |
-| `task/S1-R` (stacked on the above) | Round 1 + round 2 fixes, WP3/WP4A module ports (migration 0007), gate-port rule; 702 tests pass |
+| `task/S1-R` (stacked on the above) | Rounds 1–3 fixed (RESULT_r1/r2/r3), module ports (0007), WP5 grant (0008); 708 tests pass |
 | S1-R review | Round 2 = REWORK_REQUIRED (`tasks/S1/REVIEW_claude_r2.md`), fixed in `tasks/S1/RESULT_r2.md`; round 3 confirmation running |
-| Waiting for owner | N-96 (general port-coverage rule); confirm decision times / GC-07 record. (N-90…N-95, PR-S1-104, gate ports, E.8 decided 2026-12-06) |
+| Waiting for owner | Confirm decision times / GC-07 record. Everything else decided (DR-048, DR-049 APPROVED) |
 
 Merge order: owner-decisions branch first, then S1-R.
 - https://github.com/fuelboxgpt/peep-platform/compare/main...task/owner-decisions-2026-12-05
@@ -51,7 +51,7 @@ Merge order: owner-decisions branch first, then S1-R.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. Independent review of the latest S1-R commit → fix if needed → owner OK on N-96 and decision times.
+1. Final quick check of S1-R by a fresh reviewer (owner decision after round 3) → owner merges owner-decisions branch, then S1-R.
 2. Owner merges both branches.
 3. One full S1 Codex review (prompt to be given to the owner).
 4. Then: CL-04b (include N-40 deviation), GD-01; then S2: CL-07b, UI-01, OD-TEN-1/2 decisions.

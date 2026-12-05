@@ -216,9 +216,10 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
                                     "object joins NEUTRAL and PROTECTIVE_EARTH but is not a declared bonding object"))
     # GC-08 (APPROVED): an unbound required port is a freeze finding — reported (WARNING) here, so that P6 reports it for
     # a WORKING freeze and blocks a RELEASE freeze. Every port is required unless its package marks it optional (N-90).
-    # Owner decision (S1 round 2, "stage level only"): a port is not required when every one of its terminals is a terminal
-    # of a port of an enclosing object, or on one net with such a terminal - e.g. a switch position's GATE, which reaches
-    # the stage's GATE_HI/GATE_LO (GC-04) through the leg's gate nets (N-96).
+    # Owner decisions (S1 rounds 2 and 3, N-96 APPROVED): a port is not required when every one of its terminals is a
+    # terminal of a REQUIRED port of an enclosing object, or on one net with such a terminal - e.g. a switch position's
+    # GATE, which reaches the stage's GATE_HI/GATE_LO (GC-04) through the leg's gate nets. If the covering port is
+    # optional, the inner port is reported again, so no unconnected gate goes unreported (PR-S1-207).
     for path, in c.execute(
             "SELECT p.path FROM wp4a.port_instance p JOIN wp4a.port_def d ON d.id = p.port_def_id "
             "JOIN wp4a.design_object po ON po.id = p.owner_object_id "
@@ -227,7 +228,9 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
             "AND NOT (EXISTS (SELECT 1 FROM wp4a.port_instance_terminal x WHERE x.port_instance_id = p.id) "
             "AND NOT EXISTS (SELECT 1 FROM wp4a.port_instance_terminal x WHERE x.port_instance_id = p.id AND NOT EXISTS "
             "(SELECT 1 FROM wp4a.port_instance_terminal y JOIN wp4a.port_instance q ON q.id = y.port_instance_id "
+            "JOIN wp4a.port_def qd ON qd.id = q.port_def_id "
             "JOIN wp4a.design_object qo ON qo.id = q.owner_object_id WHERE q.design_revision_id = p.design_revision_id "
+            "AND NOT qd.optional "
             "AND q.id <> p.id AND starts_with(po.path, qo.path || '/') AND ((y.design_object_id = x.design_object_id "
             "AND y.terminal_def_id = x.terminal_def_id AND y.terminal_index = x.terminal_index) OR EXISTS "
             "(SELECT 1 FROM wp4a.net_membership mx JOIN wp4a.net_membership my ON my.net_instance_id = mx.net_instance_id "

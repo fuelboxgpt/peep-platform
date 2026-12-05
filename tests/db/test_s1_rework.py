@@ -20,9 +20,10 @@ from peep.revision import content as content_mod
 from peep.revision.ports import FreezeClass
 from peep.revision.service import RevisionServiceImpl
 from peep.shared.errors import PortError
+from peep.shared.ids import EntityKind, EntityRef
 
 from .conftest import ROOT, assert_code
-from .test_knowledge import PORTTYPES, publish
+from .test_knowledge import INVERTERS, PORTTYPES, publish
 from .test_parameters import PARAMS
 from .test_revision import R, _dual_port_dclinks
 from .test_structure import DCL, DCLINKS, S1
@@ -105,7 +106,7 @@ def test_003_a_release_freeze_is_blocked_by_unbound_ports(r):
     *[("peep_wp3", f"wp4a.{t}") for t in ("design_object", "port_instance", "port_instance_terminal", "net_instance",
                                            "net_membership", "net_alias", "port_binding", "port_binding_endpoint",
                                            "terminal_nc_declaration", "structure_finding")],
-    ("peep_wp3", "wp2.design_revision"), ("peep_wp4a", "wp2.design_revision"),
+    ("peep_wp3", "wp2.design_revision"), ("peep_wp4a", "wp2.design_revision"), ("peep_wp5", "wp2.design_revision"),  # 0008
     *[(role, f"wp2.{t}") for role in ("peep_wp3", "peep_wp4a", "peep_wp5") for t in ("lockfile", "lockfile_package_pin")],
 ])
 def test_004_modules_read_other_modules_instance_tables_only_where_a_consumer_exists(r, conn, role, table):
@@ -398,3 +399,117 @@ def test_104_wp3_and_wp4a_work_through_the_owners_ports_without_table_grants(r):
     with pytest.raises(PortError) as e:
         r.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", r.dw, ATTR_DV, V("SCALAR", num=10, unit="kHz"))
     assert_code(e, "REVISION_FROZEN")
+
+
+# ------------------------------------------------------------------ S1-R round 3 (tasks/S1/REVIEW_claude_r3.md)
+def _new_revision(s, n):
+    var, rev = uuid.uuid4(), uuid.uuid4()
+    t = s.world.t[s.label]
+    s.sql("peep_ws", s.tenant, "INSERT INTO ws.product_variant VALUES (%s,%s,%s,%s)", (s.tenant, var, t["product"], f"R3-{n}"))
+    s.sql("peep_wp2", s.tenant, "INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by) "
+          "VALUES (%s,%s,%s,%s)", (s.tenant, rev, var, s.world.user))
+    s.svc.create_system_root(s.ctx, rev, "sys.product_root", "sys.roots@1.0.0")
+    return rev
+
+
+def _bind(s, rev, a, b):
+    ra, rb = s.svc.resolve_path(s.ctx, rev, a), s.svc.resolve_path(s.ctx, rev, b)
+    s.svc.bind_ports(s.ctx, rev, EntityRef(ra.id, EntityKind.PORT_INSTANCE, rev), EntityRef(rb.id, EntityKind.PORT_INSTANCE, rev))
+
+
+def _content(conn, tenant, rev):
+    with unit_of_work(conn, "peep_wp4a", tenant) as c:
+        return json.dumps(wp4a_port.serialise(c, rev), sort_keys=True, default=str)
+
+
+def test_201_declarations_and_bindings_in_either_order_give_the_same_findings_and_content(conn, world, sql):
+    s = S1(conn, world, sql)
+    th = [f"sys/inverter[1]/leg[{ph}]/{sw}.TH_CASE" for ph in "ABC" for sw in ("S_hi", "S_lo")]
+    seen = set()
+    for n, nc_first in enumerate((True, False)):
+        rev = _new_revision(s, n)
+        s.svc.instantiate(s.ctx, rev, "sys/inverter[1]", INV_REF, F_S1, "i")
+        s.svc.instantiate(s.ctx, rev, "sys/dclink[1]", DCL, {}, "d")
+        steps = [lambda rev=rev: [s.svc.declare_not_connected(s.ctx, rev, t, "FIXTURE: no thermal interface") for t in th],
+                 lambda rev=rev: _bind(s, rev, "sys/dclink[1]:DC_2W", "sys/inverter[1]:DC_IN")]
+        for step in (steps if nc_first else steps[::-1]):
+            step()
+        s.svc.validate_structure(s.ctx, rev)
+        assert s.q("SELECT count(*) FROM wp4a.structure_finding WHERE design_revision_id = %s AND code = 'CV-02'",
+                   (rev,))[0][0] == 0
+        seen.add(_content(conn, s.tenant, rev))
+    assert len(seen) == 1
+
+
+def _swapped():
+    pkg = copy.deepcopy(DCLINKS)
+    pkg["version"] = "1.0.1"
+    pkg["label"] = "FIXTURE test package (swapped DC-link port members); not a source structure"
+    pkg["topologies"][0]["variant"] = "2w_swapped"
+    pkg["object_types"][1]["ports"][0]["members"] = {"pos": "N", "neg": "P"}
+    return pkg
+
+
+def test_202_conflicting_bindings_give_the_same_content_in_either_order(conn, world, sql):
+    """A rail short through bindings (CV-04) still hashes the same whatever the binding order (owner, round 3)."""
+    s = S1(conn, world, sql)
+    publish(conn, world, "T1", _swapped())
+    publish(conn, world, "T1", _dual_port_dclinks())
+    b1 = ("sys/dclink[2]:DC_2W", "sys/dclink[3]:DC_2W")
+    b2 = ("sys/dclink[2]:DC_2W_B", "sys/dclink[1]:DC_2W")
+    seen = set()
+    for n, order in enumerate(((b1, b2), (b2, b1))):
+        rev = _new_revision(s, 10 + n)
+        for i, topo in ((1, "dcl/2w_swapped@1.0.0"), (2, "dcl/2w_dual@1.0.0"), (3, DCL)):
+            s.svc.instantiate(s.ctx, rev, f"sys/dclink[{i}]", topo, {}, f"k{i}")
+        for a, b in order:
+            _bind(s, rev, a, b)
+        assert "CV-04" in {f.code for f in s.svc.validate_structure(s.ctx, rev).findings}   # the short is still reported
+        seen.add(_content(conn, s.tenant, rev))
+    assert len(seen) == 1
+
+
+def test_203_create_system_root_pins_are_replay_only_and_must_match(conn, world, sql):
+    s = S1(conn, world, sql)
+    root_id = s.q("SELECT object_type_id FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'",
+                  (s.rev,))[0][0]
+    with pytest.raises(PortError) as e:                              # public path: refused
+        s.svc.create_system_root(s.ctx, s.rev, "sys.product_root", "sys.roots@1.0.0", _pinned_object_type_id=root_id)
+    assert_code(e, "FORBIDDEN")
+    inv_type = s.q("SELECT id FROM wp4a.object_type WHERE key = 'inv.vsi2l.stage' AND tenant_id = %s", (s.tenant,))[0][0]
+    with conn.transaction(force_rollback=True):                      # replay: another type or an unknown id is refused
+        conn.execute("SELECT set_config('peep.tenant_id', %s, true)", (str(s.tenant),))
+        replay = StructureServiceImpl(conn, s.tenant, scratch=True)
+        for pinned in (inv_type, uuid.uuid4()):
+            with pytest.raises(PortError) as e:
+                replay.create_system_root(s.ctx, s.rev, "sys.product_root", "sys.roots@1.0.0", _pinned_object_type_id=pinned)
+            assert_code(e, "PATH_NOT_FOUND")
+
+
+def test_203_the_verification_replay_passes_the_pinned_root_type(r, monkeypatch):
+    real, seen = StructureServiceImpl.create_system_root, []
+
+    def spy(self, ctx, revision, key, ref, **kw):
+        seen.append(kw.get("_pinned_object_type_id"))
+        return real(self, ctx, revision, key, ref, **kw)
+
+    monkeypatch.setattr(StructureServiceImpl, "create_system_root", spy)
+    r.r.submit(r.ctx, r.rev)
+    assert r.r.verify_lockfile(r.ctx, r.rev).structure_hashes_ok
+    root = r.q("SELECT object_type_id FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'", (r.rev,))
+    assert seen == [root[0][0]]
+
+
+def test_207_an_optional_stage_gate_port_does_not_hide_the_position_gate_ports(conn, world, sql):
+    s = S1(conn, world, sql)
+    inv = copy.deepcopy(INVERTERS)
+    inv["version"], inv["topologies"][0]["revision"] = "2.3.1", "1.2.1"
+    inv["label"] = "FIXTURE test package for PR-S1-207 (stage gate ports optional); not a source structure"
+    for p in inv["object_types"][0]["ports"]:
+        if p["name"] in ("GATE_HI", "GATE_LO"):
+            p["optional"] = True
+    publish(conn, world, "T1", inv)
+    s.inst(topo="inv.vsi2l/3w@1.2.1")
+    found = {f.element_path for f in s.svc.validate_structure(s.ctx, s.rev).findings if f.code == "PORT_UNBOUND"}
+    assert {f"sys/inverter[1]/leg[{ph}]/{sw}:GATE" for ph in "ABC" for sw in ("S_hi", "S_lo")} <= found
+    assert not {p for p in found if ":GATE_" in p}

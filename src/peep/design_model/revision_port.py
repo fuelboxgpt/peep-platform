@@ -85,7 +85,8 @@ def system_report(c, revision: UUID) -> tuple[list[tuple], list[tuple]]:
 def open_findings(c, revision: UUID) -> list[str]:
     return [f"finding {code} {sev} {path or ''} [{scope}]" for scope, code, sev, path in c.execute(
         "SELECT run_scope, code, severity, element_path FROM wp4a.structure_finding WHERE design_revision_id = %s "
-        "AND severity IN ('ERROR','WARNING') ORDER BY 1, 2, 4", (revision,)).fetchall()]
+        "AND severity IN ('ERROR','WARNING') AND run_scope NOT LIKE 'bind:%%' ORDER BY 1, 2, 4",   # PR-S1-202, as serialise
+        (revision,)).fetchall()]
 
 
 def replay_plan(c, revision: UUID) -> dict[str, Any] | None:
@@ -154,9 +155,11 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
     nc = [[_tpath(obj[oid], tname, tidx), reason] for oid, tname, tidx, reason in c.execute(
         "SELECT x.design_object_id, t.name, x.terminal_index, x.reason FROM wp4a.terminal_nc_declaration x "
         "JOIN wp4a.terminal_def t ON t.id = x.terminal_def_id WHERE x.design_revision_id = %(r)s", q).fetchall()]
+    # PR-S1-202: binding-time findings ('bind:' scopes) are a log of which binding first met a conflict, so they depend
+    # on the binding order; the same CV-03/CV-04 conflicts are in the sys scope, computed from the final structure
     findings = [list(r) for r in c.execute(
-        "SELECT run_scope, code, severity, element_path, message FROM wp4a.structure_finding WHERE design_revision_id = %(r)s",
-        q).fetchall()]
+        "SELECT run_scope, code, severity, element_path, message FROM wp4a.structure_finding WHERE design_revision_id = %(r)s "
+        "AND run_scope NOT LIKE 'bind:%%'", q).fetchall()]
     operations = [[key, req.strip(), {k: v for k, v in result.items() if k != "revision"}] for key, req, result in c.execute(
         "SELECT idempotency_key, request_hash, result FROM wp4a.structure_operation WHERE design_revision_id = %(r)s",
         q).fetchall()]

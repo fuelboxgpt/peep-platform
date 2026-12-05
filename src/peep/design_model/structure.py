@@ -680,6 +680,15 @@ class StructureServiceImpl:
         c.execute("DELETE FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s", (revision, name))
         c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
                   (name, owner, net_id))
+        # PR-S1-202 (owner: same fingerprint whatever the order): when merged stage nets disagree on domain, expected
+        # potential or isolation group (CV-03/CV-04, reported by the sys run), the unified net takes the smallest of
+        # their attribute triples. The kept net always holds the smallest triple so far and every absorbed net keeps its
+        # own as a marker, so the result is the minimum over all merged stage nets, whatever the binding order.
+        triples = c.execute("SELECT domain_kind, expected_potential, isolation_group FROM wp4a.net_instance "
+                            "WHERE id = %s OR merged_into = %s", (net_id, net_id)).fetchall()
+        best = min(triples, key=lambda t: tuple((v is None, "" if v is None else str(v)) for v in t))
+        c.execute("UPDATE wp4a.net_instance SET domain_kind = %s, expected_potential = %s, isolation_group = %s "
+                  "WHERE id = %s", (*best, net_id))
 
     @staticmethod
     def _recheck_quantities(c, revision, nets) -> None:
@@ -784,6 +793,11 @@ class StructureServiceImpl:
             c.execute("INSERT INTO wp4a.terminal_nc_declaration (tenant_id, id, design_revision_id, design_object_id, "
                       "object_type_id, terminal_def_id, terminal_index, reason, actor_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                       (self.tenant, did, revision, obj, otype, tdef, tidx, reason, ctx.actor.id))
+            # PR-S1-201: a declaration clears CV-02 like a binding does, so the stored connection findings are refreshed
+            # here too; the stored findings then depend only on the final structure, not on the order of the calls
+            opath = c.execute("SELECT path FROM wp4a.design_object WHERE id = %s", (obj,)).fetchone()[0]
+            self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
+            self._refresh_connection_findings(c, revision, [opath])
         return EntityRef(did, EntityKind.TERMINAL_NC_DECLARATION, revision)
 
     @staticmethod
