@@ -62,11 +62,10 @@ CREATE POLICY tenant_isolation ON wp2.revision_transition USING (tenant_id = pla
   WITH CHECK (tenant_id = platform.current_tenant());
 
 GRANT SELECT, INSERT ON wp2.revision_transition TO peep_wp2;
-GRANT SELECT ON wp2.revision_transition TO peep_wp3, peep_wp4a, peep_wp5, peep_ai, peep_integrity;
 
 -- ======================================================================= R-04 content_hash covers the instantiation records
 -- wp4a.structure_operation is a CONTENT table (0003), so the revision content_hash covers it (S1 §4.6); WP2 reads it like
 -- the other WP4A instance tables (0003 grants them already).
-GRANT SELECT ON wp4a.structure_operation TO peep_wp2, peep_wp3, peep_wp5, peep_integrity;
+GRANT SELECT ON wp4a.structure_operation TO peep_wp2;     -- least privilege: WP2 is the only consumer (CX-CL-11e-D-007)
 
 RESET ROLE;

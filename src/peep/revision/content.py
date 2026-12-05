@@ -2,9 +2,12 @@
 
 "All CONTENT-kind rows (§6.3) serialised by path or key, plus lockfile_hash; excludes UUIDs and all RECORD-kind rows."
 Every revision-scoped reference is replaced by the path or key of the row it points to; knowledge references are
-replaced by ``key@package@version``. Actor UUIDs are left out. The result is copy-invariant: a copy (S1 §6.3) of a
-revision has the same serialisation, so its content_hash differs only through lockfile_hash (the header carries the
-revision id and generation time).
+replaced by ``key@package@version``. Actor UUIDs are left out. An artefact reference (``artifact_ref``) is kept as it
+is: it names content outside the revision, a copy does not remap it, and it is therefore stable (CX-CL-11e-D-001).
+
+Copy invariance applies to the serialisation: a copy (S1 §6.3) of a revision serialises identically. The final
+content_hash also covers lockfile_hash, whose header carries the revision id and generation time, so a copy's
+content_hash differs from its parent's (N-84, clarified after Codex r1).
 
 The serialisation reads WP4A and WP3 tables through the SELECT grants those modules give WP2 (read-only); it writes
 nothing.
@@ -90,7 +93,8 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
     for row in c.execute(
             "SELECT p.bindable_id, p.bindable_kind, d.key, pv.package_id, pv.version, p.context_id, p.quantity_identity, "
             "p.behaviour, p.configurability, p.fixed_level, p.lock_stage, p.epistemic_status, p.provenance, p.source_ref, "
-            "p.value_form, p.num, p.lo, p.hi, p.bool_val, p.enum_val, p.structured, p.unit, p.missing_data_reason, "
+            "p.value_form, p.num, p.lo, p.hi, p.bool_val, p.enum_val, p.structured, p.artifact_ref::text, p.unit, "
+            "p.missing_data_reason, "
             "p.override_reason, p.derivation_run_id IS NOT NULL, p.adopted_from IS NOT NULL "
             "FROM wp3.parameter_instance p JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
             "JOIN wp2.package_version pv ON pv.id = d.package_version_id WHERE p.design_revision_id = %(r)s", q).fetchall():

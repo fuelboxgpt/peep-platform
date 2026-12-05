@@ -30,13 +30,12 @@
 | R-06 | `_copy`, `_copy_table`, `_verify_copy` | `test_r06_copy_of_frozen_revision` (T1-39: new UUIDs, same paths, RECORD rows and header absent, B hashes equal, parent unchanged, copy edited, submitted and frozen), `…copy_needs_frozen_parent…`, `…copy_refuses_adopted_values` | Met, with N-81 |
 | R-07 | `get_lockfile` | `test_r03_*` | Met |
 | R-08 | `verify_lockfile`, `_replay_hashes` | `test_r08_verify_lockfile_in_a_fresh_connection_reinstantiates` (T1-35; scratch rows rolled back), `test_r08_verify_detects_a_tampered_instantiated_hash` | Met |
-| R-09 | `record_rejected_frozen_write` | `test_r04_frozen_writes_are_rejected_and_content_hash_unchanged` (3 audit events) | Helper met; wiring into writers is a gap |
+| R-09 | (r2) `peep.revision.audit.audits_frozen_writes` on every public write of `StructureServiceImpl` and `ParameterServiceImpl` | `test_r09_public_writes_to_a_frozen_revision_are_audited` (9 operations), `test_r09_rejected_writes_on_a_draft_are_not_audited` | Met (r2) |
 
 ## Gaps (not claimed)
 
 | Gap | Where it goes |
 |---|---|
-| TR-5 is a helper; the structure and parameter services do not call it themselves | CL-07b (the API layer sees actor and error together) |
 | RELEASE freeze (P7–P9) | S3+ (N-78) |
 | `record_milestone`, lock stages | S2 |
 | DERIVED values copied from a parent run (Q-18) and adopted values (N-81): the copy refuses with COPY_VERIFICATION_FAILED | Owner decision, then S2 |
@@ -52,9 +51,11 @@
 | N-77 | `wp2.revision_transition` (RECORD) stores every transition with the return comments and the rejection reason (required, non-blank); written before the state changes |
 | N-78 | RELEASE freeze in S1: P1–P6 all blocking, P7–P9 stored as not passed ("not defined in S1"), so a RELEASE freeze is always refused; GC-06 author check first (APPROVAL_POLICY_VIOLATION) |
 | N-79 | The assessment (UNKNOWN, with basis) is stored on `wp2.freeze_evaluation` until WP5 owns an assessment record; the evaluation also stores the content and lockfile hashes it froze |
-| N-80 | `verify_lockfile` re-instantiates every stage in a scratch revision (scratch variant, rolled back) and replays bindings in the order of their smaller port path; if a net is touched by several bindings and the original order differed, the unified net name can differ and verification reports a mismatch |
+| N-80 | `verify_lockfile` re-instantiates every stage in a scratch revision (scratch variant, rolled back) and replays the bindings. (Revised in r2.) Since N-88 the unified net name does not depend on binding order, so the replay order does not matter |
 | N-81 | A copy refuses a parent with adopted values (they reference proposals, which are RECORD rows not copied) and with DERIVED values from runs (Q-18), with COPY_VERIFICATION_FAILED. Options: copy the referenced proposals; drop the link and keep provenance text; or keep refusing |
-| N-82 | TR-5 audit action is `REJECTED_FROZEN_WRITE:<operation>`, written by `record_rejected_frozen_write` in its own transaction |
+| N-82 | TR-5 audit action is `REJECTED_FROZEN_WRITE:<operation>`, written in its own transaction after the rollback by the decorator on each service write (r2) |
 | N-83 | The copy maps old ids to new ids in sorted order, so ordering CHECKs between ids (`port_a_id < port_b_id`) hold without rewriting rows |
-| N-84 | Content hash scope in detail: objects (with configuration and index domains), ports, port terminals, nets, memberships, aliases, bindings, endpoints, NC declarations (reason, not actor), structure findings, structure operations (without the revision id), envelopes, contexts, parameters (bindable by path, definition by `key@package@version`, context by key; numbers normalised), A and B pins; plus `lockfile_hash` |
+| N-84 | Content hash scope in detail: objects (with configuration and index domains), ports, port terminals, nets, memberships, aliases, bindings, endpoints, NC declarations (reason, not actor), structure findings, structure operations (without the revision id), envelopes, contexts, parameters (bindable by path, definition by `key@package@version`, context by key; `artifact_ref` as stored, r2; numbers normalised), A and B pins; plus `lockfile_hash`. (Clarified in r2.) Copy invariance applies to the serialisation; the final content_hash includes `lockfile_hash` and so differs between a copy and its parent |
 | N-85 | `generator_version` is `peep <package version>`; `generated_at` is UTC with microseconds and is part of the hashed header, so each submit yields a new `lockfile_hash` |
+| N-88 | (r2, CX-CL-11e-D-006; revises N-44 of CL-11c) A net unified by several bindings takes, among the candidate names `lca#role[tag]`, the one whose owner is highest in the tree, then the smallest string; the result does not depend on binding order |
+| N-89 | (r2, CX-CL-11e-D-002) GC-06 is enforced for submit as well as for the WORKING freeze: only the author submits and freezes WORKING (APPROVAL_POLICY_VIOLATION); a RELEASE freeze needs another approver |

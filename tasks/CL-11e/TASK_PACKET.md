@@ -31,7 +31,7 @@ Carry a design revision through DRAFT → IN_REVIEW → FROZEN (WORKING), with r
 |---|---|
 | Migration 0005, `src/peep/revision/{lockfile,content,service}.py`, scratch unit of work for the replay | `record_milestone` and lock stages (S2) |
 | WORKING freeze; RELEASE refused in S1 (P7–P9 undefined) | RELEASE preconditions P7–P9 (S3+) |
-| TR-5 helper | Calling it from every writer (API layer, CL-07b) |
+| TR-5 audit on every public write of the structure and parameter services (changed in r2 after CX-CL-11e-D-004) | Raw SQL writes outside the services (no caller to audit them; the API layer CL-07b uses the services) |
 
 ## Acceptance
 

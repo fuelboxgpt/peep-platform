@@ -26,6 +26,7 @@ from peep.db.session import scratch_unit_of_work, unit_of_work
 from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, PortDef, SlotDef
 from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, ValidationReport
 from peep.design_model.validation import run_checks
+from peep.revision.audit import audits_frozen_writes
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -368,6 +369,7 @@ class StructureServiceImpl:
                       (self.tenant, revision, scope, f.code, f.severity, f.element_path, f.message))
 
     # ------------------------------------------------------------------ system root (NEW, N-45)
+    @audits_frozen_writes()
     def create_system_root(self, ctx: CallContext, revision: DesignRevisionId, root_type_key: str,
                            package_ref: str) -> EntityRef:
         """Create the ``sys`` design object of a revision from a published root type (GC-02).
@@ -412,6 +414,7 @@ class StructureServiceImpl:
                       (self.tenant, revision, p.id, role, oid, otype[0], tid, tidx))
 
     # ------------------------------------------------------------------ instantiate (R-05 … R-08, R-12)
+    @audits_frozen_writes()
     def instantiate(self, ctx: CallContext, revision: DesignRevisionId, stage_slot_path: str,
                     topology: TopologyRevisionRef | str, configuration: dict[str, Any], idempotency_key: str) -> StageInstance:
         topology = topology if isinstance(topology, TopologyRevisionRef) else TopologyRevisionRef(topology)
@@ -529,6 +532,7 @@ class StructureServiceImpl:
                 c.execute('SET LOCAL ROLE "peep_wp4a"')
 
     # ------------------------------------------------------------------ bind_ports (R-09; DR-019)
+    @audits_frozen_writes()
     def bind_ports(self, ctx: CallContext, revision: DesignRevisionId, a: EntityRef, b: EntityRef) -> EntityRef:
         ctx = ctx.with_budget(30)
         ctx.check("bind_ports")
@@ -608,8 +612,8 @@ class StructureServiceImpl:
     def _unify(self, c, revision, ta, tb, lca: str, lca_id: UUID, role: str, port_a_path: str) -> list[Finding]:
         """DR-019: the unified net sits at the lowest common ancestor; old net paths stay as aliases."""
         def net_of(t):
-            return c.execute("SELECT n.id, n.net_path, n.domain_kind, n.expected_potential, n.isolation_group "
-                             "FROM wp4a.net_membership m JOIN wp4a.net_instance n ON n.id = m.net_instance_id "
+            return c.execute("SELECT n.id, n.net_path, n.domain_kind, n.expected_potential, n.isolation_group, "
+                             "n.net_def_id IS NULL FROM wp4a.net_membership m JOIN wp4a.net_instance n ON n.id = m.net_instance_id "
                              "WHERE m.design_object_id = %s AND m.terminal_def_id = %s AND m.terminal_index = %s",
                              (t[0], t[1], t[2])).fetchone()
         na, nb = net_of(ta), net_of(tb)
@@ -618,7 +622,13 @@ class StructureServiceImpl:
             return findings
         seg = port_a_path[len(lca) + 1:] if port_a_path.startswith(lca + "/") else port_a_path
         tag = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", seg)).strip("-")
-        new_path = f"{lca}#{role}[{tag}]"                               # NEW naming rule (N-44)
+        # NEW naming rule (N-44), made independent of binding order (N-88, CX-CL-11e-D-006): every binding proposes
+        # `lca#role[tag]`; a net already unified by an earlier binding keeps whichever candidate ranks first.
+        candidates = [f"{lca}#{role}[{tag}]"] + [n[1] for n in (na, nb) if n and n[5]]
+        new_path = unified_net_name(candidates)
+        if new_path.split("#", 1)[0] != lca:                           # an earlier, higher candidate wins
+            lca_id = c.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
+                               (revision, new_path.split("#", 1)[0])).fetchone()[0]
         keep = na or nb
         if keep is None:                                               # neither terminal in a net yet
             nid = uuid.uuid4()
@@ -641,10 +651,12 @@ class StructureServiceImpl:
                 self._move_net_parameters(c, revision, other[0], keep_id)        # GC-03: values follow the net
                 c.execute("UPDATE wp4a.net_alias SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
                 c.execute("DELETE FROM wp4a.net_instance WHERE id = %s", (other[0],))
+                if other[1] != new_path:
+                    c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
+                              "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (self.tenant, revision, other[1], keep_id))
+            if keep[1] != new_path:
                 c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
-                          "VALUES (%s,%s,%s,%s)", (self.tenant, revision, other[1], keep_id))
-            c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
-                      "VALUES (%s,%s,%s,%s)", (self.tenant, revision, keep[1], keep_id))
+                          "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (self.tenant, revision, keep[1], keep_id))
             c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
                       (new_path, lca_id, keep_id))
             if not other:
@@ -658,6 +670,7 @@ class StructureServiceImpl:
         return findings
 
     # ------------------------------------------------------------------ validate, NC declarations (R-10, R-11)
+    @audits_frozen_writes()
     def validate_structure(self, ctx: CallContext, revision: DesignRevisionId) -> ValidationReport:
         ctx.with_budget(60).check("validate_structure")
         with self._uow() as c:
@@ -666,6 +679,7 @@ class StructureServiceImpl:
             self._replace_findings(c, revision, "sys", findings)
         return ValidationReport(revision, tuple(findings))
 
+    @audits_frozen_writes()
     def declare_not_connected(self, ctx: CallContext, revision: DesignRevisionId, terminal_path_: str,
                               reason: str) -> EntityRef:
         ctx.with_budget(10).check("declare_not_connected")
@@ -750,6 +764,13 @@ class StructureServiceImpl:
 
 _COUNT_KEYS = ("design_objects", "virtual_terminals", "power_nets", "gate_nets", "net_memberships",
                "terminals_in_no_net", "ports")
+
+
+def unified_net_name(candidates: list[str]) -> str:
+    """The name of a net unified by one or more bindings (N-88): the candidate whose owner (the part before '#') is
+    highest in the tree, then the smallest string. A minimum under a total order, so the result does not depend on the
+    order in which the bindings were made (CX-CL-11e-D-006)."""
+    return min(candidates, key=lambda n: (n.split("#", 1)[0].count("/"), n))
 
 
 def _common_prefix(a: str, b: str) -> str:

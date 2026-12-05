@@ -22,6 +22,7 @@ from psycopg.types.json import Jsonb
 from peep.db.session import unit_of_work
 from peep.revision import content as content_mod
 from peep.revision import lockfile
+from peep.revision.audit import record_rejected_frozen_write  # noqa: F401  (re-exported, TR-5)
 from peep.revision.ports import (
     FreezeClass,
     FreezeEvaluation,
@@ -101,6 +102,17 @@ class RevisionServiceImpl:
     def _transition(self, c, ctx: CallContext, revision: UUID, frm: str, to: str, note: str | None = None) -> None:
         c.execute("INSERT INTO wp2.revision_transition (tenant_id, id, design_revision_id, from_state, to_state, note, actor_id) "
                   "VALUES (%s,%s,%s,%s,%s,%s,%s)", (self.tenant, uuid.uuid4(), revision, frm, to, note, ctx.actor.id))
+
+    @staticmethod
+    def _gc06(ctx: CallContext, author: UUID, freeze_class: FreezeClass | None) -> None:
+        """GC-06 (APPROVED): the author alone submits and freezes a WORKING revision; a RELEASE freeze needs an approver
+        who is not the author (CX-CL-11e-D-002). ``freeze_class`` None means submit."""
+        if freeze_class == FreezeClass.RELEASE:
+            if author == ctx.actor.id:
+                raise PortError("APPROVAL_POLICY_VIOLATION", "a RELEASE freeze needs an approver other than the author (GC-06)")
+        elif author != ctx.actor.id:
+            what = "submits" if freeze_class is None else "freezes a WORKING revision"
+            raise PortError("APPROVAL_POLICY_VIOLATION", f"only the author {what} (GC-06)")
 
     @staticmethod
     def _expect(state: str, allowed: str, op: str) -> None:
@@ -217,7 +229,9 @@ class RevisionServiceImpl:
         """DRAFT → IN_REVIEW. The lockfile header is generated first, while the revision is still DRAFT (N-75)."""
         ctx.with_budget(10).check("submit")
         with self._uow() as c:
-            self._expect(self._lock(c, revision)[0], "DRAFT", "submit")
+            state, author = self._lock(c, revision)[:2]
+            self._expect(state, "DRAFT", "submit")
+            self._gc06(ctx, author, None)
             doc = lockfile.write_header(c, self.tenant, revision)
             self._transition(c, ctx, revision, "DRAFT", "IN_REVIEW")
             c.execute("UPDATE wp2.design_revision SET state = 'IN_REVIEW' WHERE id = %s", (revision,))
@@ -252,16 +266,17 @@ class RevisionServiceImpl:
         freeze_class = FreezeClass(freeze_class)
         refusal: PortError | None = None
         with self._uow() as c:
+            # Lock first, then look up the key: a concurrent retry with the same key waits here and then finds the
+            # stored evaluation instead of meeting a FROZEN revision (CX-CL-11e-D-003).
+            state, author = self._lock(c, revision)[:2]
             prior = c.execute("SELECT id, freeze_class FROM wp2.freeze_evaluation WHERE design_revision_id = %s "
                               "AND idempotency_key = %s", (revision, idempotency_key)).fetchone()
             if prior:
                 if prior[1] != freeze_class.value:
                     raise PortError("IDEMPOTENCY_KEY_REUSED", f"key {idempotency_key} was used for a {prior[1]} freeze")
                 return self._stored_evaluation(c, prior[0])
-            state, author = self._lock(c, revision)[:2]
             self._expect(state, "IN_REVIEW", "request_freeze")
-            if freeze_class == FreezeClass.RELEASE and author == ctx.actor.id:
-                raise PortError("APPROVAL_POLICY_VIOLATION", "a RELEASE freeze needs an approver other than the author (GC-06)")
+            self._gc06(ctx, author, freeze_class)
             checks, lf_hash = self._evaluate(c, ctx, revision, freeze_class)
             passed = all(ch.passed for ch, blocking in checks if blocking)
             c_hash = content_mod.content_hash(c, revision, lf_hash) if passed and lf_hash else None
@@ -536,13 +551,3 @@ class RevisionServiceImpl:
                 out["__error__"] = f"{e.code}: {e}"
         return out
 
-
-def record_rejected_frozen_write(conn: psycopg.Connection, tenant: UUID, ctx: CallContext, revision: UUID,
-                                 operation: str) -> None:
-    """TR-5 (S1 §6.3, P-02): audit a write rejected because the revision is frozen, in its own transaction after the
-    rollback (a trigger's own write would roll back with it). Callers that catch REVISION_FROZEN call this (N-82)."""
-    with unit_of_work(conn, "peep_wp2", tenant) as c:
-        c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
-                  "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,%s,'DESIGN_REVISION',%s,%s,0,'')",
-                  (tenant, ctx.actor.id, ctx.actor.kind.value, f"REJECTED_FROZEN_WRITE:{operation}"[:120], revision,
-                   ctx.correlation_id))

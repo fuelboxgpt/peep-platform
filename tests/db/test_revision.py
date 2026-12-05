@@ -1,6 +1,8 @@
 """CL-11e revision lifecycle, freeze, lockfile and copy (R-01…R-09, tasks/CL-11e/TASK_PACKET.md); S1 T1-29…T1-39."""
 
+import itertools
 import json
+import threading
 import uuid
 
 import jsonschema
@@ -11,9 +13,10 @@ from referencing import Registry, Resource
 from peep.db.session import unit_of_work
 from peep.design_model.ports import ParameterAttributes as A
 from peep.design_model.ports import ParameterValue as V
+from peep.design_model.structure import unified_net_name
 from peep.revision import content as content_mod
 from peep.revision.ports import FreezeClass, RevisionState
-from peep.revision.service import RevisionServiceImpl, record_rejected_frozen_write
+from peep.revision.service import RevisionServiceImpl
 from peep.shared.actors import Actor, ActorKind
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -234,12 +237,93 @@ def test_r04_frozen_writes_are_rejected_and_content_hash_unchanged(r, conn):
         with pytest.raises(PortError) as e, unit_of_work(conn, role, r.tenant) as c:
             c.execute(stmt, (r.rev,))
         assert_code(e, "REVISION_FROZEN")
-        record_rejected_frozen_write(conn, r.tenant, r.ctx, r.rev, stmt.split()[0])
     with unit_of_work(conn, "peep_wp2", r.tenant) as c:
         assert content_mod.content_hash(c, r.rev, ev.lockfile_hash) == ev.content_hash
-    n = r.q("SELECT count(*) FROM platform.audit_event WHERE object_id = %s AND action LIKE 'REJECTED_FROZEN_WRITE:%%'",
-            (r.rev,))[0][0]
-    assert n == 3
+
+
+def test_r09_public_writes_to_a_frozen_revision_are_audited(r):
+    """TR-5 through the real service paths (CX-CL-11e-D-004): each rejected write leaves one audit event."""
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    attrs = A("DESIGN_VARIABLE", "ENTERED", "NONE", "ASSUMED", "USER_ENTRY")
+    prop = r.p.propose(r.ai, r.rev, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", V("SCALAR", num=18, unit="kHz"), "x", [])
+    calls = {
+        "set_parameter": lambda: r.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", r.dw, attrs, V("SCALAR", num=9, unit="kHz")),
+        "create_context": lambda: r.p.create_context(r.ctx, r.rev, "OPERATING_POINT", "OP-X", {}),
+        "create_envelope": lambda: r.p.create_envelope(r.ctx, r.rev, "ENV-2", {}, {"OP-1": {}}),
+        "adopt": lambda: r.p.adopt(r.ctx, prop, "ASSUMED"),
+        "instantiate": lambda: r.inst("sys/inverter[2]"),
+        "bind_ports": lambda: r.svc.bind_ports(r.ctx, r.rev, r.port("sys:AC_OUT"), r.port("sys/inverter[1]:AC_OUT")),
+        "validate_structure": lambda: r.svc.validate_structure(r.ctx, r.rev),
+        "declare_not_connected": lambda: r.svc.declare_not_connected(r.ctx, r.rev, "sys/inverter[1]/leg[A]/S_hi.TH_CASE", "x"),
+        "create_system_root": lambda: r.svc.create_system_root(r.ctx, r.rev, "sys.product_root", "sys.roots@1.0.0"),
+    }
+    for call in calls.values():
+        with pytest.raises(PortError) as e:
+            call()
+        assert_code(e, "REVISION_FROZEN")
+    got = sorted(a for (a,) in r.w("SELECT action FROM platform.audit_event WHERE object_id = %s "
+                                   "AND action LIKE 'REJECTED_FROZEN_WRITE:%%'", (r.rev,)))
+    assert got == sorted(f"REJECTED_FROZEN_WRITE:{n}" for n in calls)
+
+
+def test_r09_rejected_writes_on_a_draft_are_not_audited(r):
+    with pytest.raises(PortError):
+        r.inst("sys/inverter[1]")                                       # BINDING_EXISTS, not a frozen write
+    assert r.w("SELECT count(*) FROM platform.audit_event WHERE action LIKE 'REJECTED_FROZEN_WRITE:%%'")[0][0] == 0
+
+
+def test_d001_content_hash_covers_artifact_ref(r, database):
+    r.r.submit(r.ctx, r.rev)
+    ev = r.freeze()
+    with psycopg.connect(database, autocommit=True) as su:      # tamper as superuser with TR-3 off (no ARTIFACT in S1)
+        su.execute("ALTER TABLE wp3.parameter_instance DISABLE TRIGGER tr3_mutability")
+        su.execute("UPDATE wp3.parameter_instance SET value_form = 'ARTIFACT', num = NULL, unit = NULL, artifact_ref = %s "
+                   "WHERE design_revision_id = %s AND quantity_identity IN (SELECT quantity_identity FROM wp3.parameter_instance "
+                   "WHERE design_revision_id = %s AND num IS NOT NULL LIMIT 1)", (uuid.uuid4(), r.rev, r.rev))
+        su.execute("ALTER TABLE wp3.parameter_instance ENABLE TRIGGER tr3_mutability")
+    with unit_of_work(r.conn, "peep_wp2", r.tenant) as c:
+        h1 = content_mod.content_hash(c, r.rev, ev.lockfile_hash)
+    assert h1 != ev.content_hash
+    with psycopg.connect(database, autocommit=True) as su:
+        su.execute("ALTER TABLE wp3.parameter_instance DISABLE TRIGGER tr3_mutability")
+        su.execute("UPDATE wp3.parameter_instance SET artifact_ref = %s WHERE artifact_ref IS NOT NULL", (uuid.uuid4(),))
+        su.execute("ALTER TABLE wp3.parameter_instance ENABLE TRIGGER tr3_mutability")
+    with unit_of_work(r.conn, "peep_wp2", r.tenant) as c:
+        assert content_mod.content_hash(c, r.rev, ev.lockfile_hash) not in (h1, ev.content_hash)
+
+
+def test_d002_gc06_author_alone_submits_and_freezes_working(r):
+    with pytest.raises(PortError) as e:
+        r.r.submit(r.other, r.rev)
+    assert_code(e, "APPROVAL_POLICY_VIOLATION")
+    r.r.submit(r.ctx, r.rev)
+    with pytest.raises(PortError) as e:
+        r.freeze(ctx=r.other)
+    assert_code(e, "APPROVAL_POLICY_VIOLATION")
+    assert r.state() == "IN_REVIEW"
+    assert r.freeze().passed                                            # the author may
+
+
+def test_d003_concurrent_freezes_with_one_key_return_one_evaluation(r, database):
+    r.r.submit(r.ctx, r.rev)
+    results, errors = [], []
+
+    def worker():
+        try:
+            with psycopg.connect(database) as c:
+                results.append(RevisionServiceImpl(c, r.tenant).request_freeze(r.ctx, r.rev, FreezeClass.WORKING, "same"))
+        except Exception as e:                                          # noqa: BLE001 - reported below
+            errors.append(e)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors, errors
+    assert len(results) == 4 and all(x == results[0] for x in results) and results[0].passed
+    assert r.w("SELECT count(*) FROM wp2.freeze_evaluation WHERE design_revision_id = %s", (r.rev,))[0][0] == 1
 
 
 def test_r04_content_hash_is_uuid_free(conn, world, sql):
@@ -338,3 +422,15 @@ def test_r01_plain_draft_and_audit(r, conn, world, sql):
     assert sql("peep_wp2", world.t["T2"]["tenant"], "SELECT state FROM wp2.design_revision WHERE id = %s", (rid,),
                fetch=True) == [("DRAFT",)]
 
+
+
+def test_d006_unified_net_name_does_not_depend_on_binding_order():
+    """N-88: the name is a minimum under a total order, so every order of the same bindings gives the same name."""
+    cands = ["sys#pos[dclink-1-DC_2W]", "sys/inverter[1]#pos[leg-A-x]", "sys#pos[battery-1-DC]", "sys#neg[a]"]
+    names = set()
+    for perm in itertools.permutations(cands):
+        name = perm[0]
+        for nxt in perm[1:]:                                            # incremental, as bind_ports applies it
+            name = unified_net_name([nxt, name])
+        names.add(name)
+    assert names == {"sys#neg[a]"}
