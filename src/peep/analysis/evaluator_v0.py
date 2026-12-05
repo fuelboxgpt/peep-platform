@@ -98,7 +98,7 @@ class EvaluatorV0:
             v = self._eval(node, bindings, trace)
         except _Err as e:
             return Evaluation(truth=Truth.E, value=None, error_code=e.code, trace=(*trace, str(e)))
-        except Exception as e:  # totality: nothing escapes (MM-06.05 invariant)
+        except Exception as e:  # noqa: BLE001 — totality: nothing escapes (MM-06.05 invariant)
             return Evaluation(truth=Truth.E, value=None, error_code="EXPR_TYPE_ERROR", trace=(*trace, repr(e)))
         if isinstance(v, Truth):
             return Evaluation(truth=v, value=None, error_code=None, trace=tuple(trace))

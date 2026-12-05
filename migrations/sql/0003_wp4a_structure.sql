@@ -33,6 +33,8 @@ CREATE TABLE wp4a.design_object (
   slot_def_id          uuid,                                   -- NULL for the system root and stage roots
   index_values         jsonb NOT NULL DEFAULT '{}',
   topology_revision_id uuid REFERENCES wp4a.topology_revision(id),   -- stage roots only
+  configuration        jsonb,                                  -- system and stage roots: the configuration used
+  index_domains        jsonb,                                  -- system and stage roots: resolved index-domain values
   FOREIGN KEY (tenant_id, id, kind, design_revision_id)
       REFERENCES platform.entity(tenant_id, id, kind, design_revision_id),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
@@ -47,6 +49,7 @@ CREATE TABLE wp4a.design_object (
   CHECK ((parent_id IS NULL) = (parent_type_id IS NULL)),
   CHECK (parent_id IS NOT NULL OR path = 'sys'),               -- only the system root has no parent
   CHECK (slot_def_id IS NOT NULL OR topology_revision_id IS NOT NULL OR path = 'sys'),
+  CHECK ((topology_revision_id IS NOT NULL OR path = 'sys') = (configuration IS NOT NULL AND index_domains IS NOT NULL)),
   CHECK (path ~ '^sys(/[A-Za-z][A-Za-z0-9_]{0,63}(\[[A-Za-z0-9_-]+(,[A-Za-z0-9_-]+)*\])?)*$')
 );
 CREATE INDEX ix_design_object_parent ON wp4a.design_object (parent_id);

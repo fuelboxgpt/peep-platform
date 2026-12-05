@@ -1,0 +1,715 @@
+"""I-8 structure service (MM-05.01 instantiator, MM-05.02 port binder) and I-2 path resolver — task CL-11c.
+
+WP4A §16.5 instantiation without topology-specific code: expand the pinned topology's root type slot by slot,
+evaluate applicability with evaluator v0 (DR-018), create ports and the flattened nets (union-find over the
+net-template member sets), register every element, pin lockfile sections A and B, then run CV-01…CV-12 and store
+the findings. Requirement IDs refer to tasks/CL-11c/TASK_PACKET.md.
+
+The provider is bound to one session (connection and tenant). Each public call is one transaction (S1 §7.1).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID
+
+import psycopg
+
+from peep.analysis.evaluator_v0 import UNKNOWN, EvaluatorV0, binding_key, params_of
+from peep.analysis.ports import Truth
+from peep.db.session import unit_of_work
+from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, PortDef, SlotDef
+from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, ValidationReport
+from peep.design_model.validation import run_checks
+from peep.shared.canonical import sha256_hex
+from peep.shared.context import CallContext
+from peep.shared.errors import PortError
+from peep.shared.ids import BindableRef, DesignRevisionId, EntityKind, EntityRef, TopologyRevisionRef
+from peep.shared.paths import ElementClass, PathSyntaxError
+from peep.shared.paths import parse as parse_path
+
+_TOPOREF = re.compile(r"^([a-z][a-z0-9_.]*)/([a-z0-9_]+)@(\d+\.\d+\.\d+)$")
+_STAGE = re.compile(r"^(sys)/([A-Za-z][A-Za-z0-9_]{0,63})\[([A-Za-z0-9_-]+)\]$")
+_VAR = re.compile(r"^[a-z][a-z0-9_]*$")
+
+TermKey = tuple[UUID, UUID, str]          # (design object id, terminal definition id, terminal index)
+
+
+@dataclass
+class Obj:
+    id: UUID
+    path: str
+    type: ObjectType
+    parent: Obj | None
+    slot: SlotDef | None
+    slot_index: str | None
+    index_values: dict[str, str]
+    topology_revision_id: UUID | None = None
+    children: list[Obj] = field(default_factory=list)
+
+    @property
+    def depth(self) -> int:
+        return self.path.count("/")
+
+
+@dataclass
+class Net:
+    id: UUID
+    owner: Obj
+    path: str
+    net_def: NetDef | None
+    domain_kind: str
+    expected_potential: str | None
+    members: list[TermKey]
+    potentials: set[str]
+    isolation_group: str | None = None
+
+
+@dataclass
+class Port:
+    id: UUID
+    owner: Obj
+    port_def: PortDef
+    index: str
+    path: str
+    members: dict[str, TermKey]
+
+
+def _expr_value(expr: str | None, var_value: str | None) -> str | None:
+    """Index expression of a member: None, a variable (lower case) or a literal."""
+    if expr is None:
+        return None
+    if _VAR.match(expr):
+        return var_value
+    return expr
+
+
+def terminal_path(obj_path: str, name: str, index: str) -> str:
+    return f"{obj_path}.{name}" + (f"[{index}]" if index else "")
+
+
+class StructureModel:
+    """In-memory expansion of one stage (pure; no database access)."""
+
+    def __init__(self, knowledge: Knowledge, domains: dict[str, list[str]], configuration: dict[str, Any]):
+        self.k = knowledge
+        self.domains = domains
+        self.config = configuration
+        self.evaluator = EvaluatorV0()
+        self.objects: list[Obj] = []
+        self.undetermined: list[Finding] = []
+        self.findings: list[Finding] = []
+
+    # ------------------------------------------------------------------ applicability (R-04)
+    def _bindings(self, ast: Any, scope_path: str) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        for param, bind in params_of(ast):
+            target = scope_path + bind[len("self"):] if bind.startswith("self") else None
+            out[binding_key(param, bind)] = self._config_value(param, target)
+        return out
+
+    def _config_value(self, param: str, target_path: str | None) -> Any:
+        if not param.startswith("config."):
+            return UNKNOWN                                     # only configuration is known at instantiation
+        v = self.config.get(param[len("config."):], UNKNOWN)
+        if isinstance(v, dict):                                # per-object values keyed by absolute path
+            return v.get(target_path, UNKNOWN) if target_path else UNKNOWN
+        return v
+
+    def applicable(self, ast: Any, scope_path: str, element_path: str) -> bool | None:
+        if ast is None:
+            return True
+        ev = self.evaluator.evaluate(None, ast, self._bindings(ast, scope_path))
+        if ev.truth == Truth.T:
+            return True
+        if ev.truth == Truth.F:
+            return False
+        if ev.truth == Truth.E:
+            self.findings.append(Finding(ev.error_code or "EXPR_TYPE_ERROR", "ERROR", element_path,
+                                         "applicability evaluated to ERROR: " + "; ".join(ev.trace)))
+            return None
+        self.undetermined.append(Finding("STRUCTURE_UNDETERMINED", "ERROR", element_path,
+                                         "applicability is UNKNOWN: " + "; ".join(ev.trace)))
+        return None
+
+    # ------------------------------------------------------------------ expansion (R-05)
+    def expand(self, stage_path: str, root_type_id: UUID, topology_revision_id: UUID, parent: Obj | None) -> Obj:
+        m = _STAGE.match(stage_path)
+        assert m
+        root = Obj(uuid.uuid4(), stage_path, self.k.types[root_type_id], parent, None, m.group(3),
+                   {}, topology_revision_id)
+        self.objects.append(root)
+        self._expand_children(root)
+        return root
+
+    def _expand_children(self, obj: Obj) -> None:
+        for slot in sorted(obj.type.slots, key=lambda s: s.ordinal):
+            indices: list[str | None] = list(self.domains[slot.index_domain]) if slot.index_domain else [None]
+            for idx in indices:
+                path = f"{obj.path}/{slot.name}" + (f"[{idx}]" if idx is not None else "")
+                ok = self.applicable(slot.applicability, obj.path, path)
+                if ok is not True:
+                    continue
+                values = dict(obj.index_values)
+                if idx is not None:
+                    values[slot.index_domain] = idx
+                child = Obj(uuid.uuid4(), path, self.k.types[slot.child_type_id], obj, slot, idx, values)
+                obj.children.append(child)
+                self.objects.append(child)
+                self._expand_children(child)
+
+    # ------------------------------------------------------------------ terminals, ports, nets (R-06, R-07)
+    def terminal_keys(self, obj: Obj) -> list[TermKey]:
+        keys: list[TermKey] = []
+        for t in obj.type.terminals:
+            for v in (self.domains[t.index_domain] if t.index_domain else [""]):
+                keys.append((obj.id, t.id, v))
+        return keys
+
+    def _children_in(self, obj: Obj, slot_def_id: UUID, expr: str | None, var_value: str | None) -> list[Obj]:
+        kids = [c for c in obj.children if c.slot and c.slot.id == slot_def_id]
+        if expr is None or expr == "*":
+            return kids
+        want = _expr_value(expr, var_value)
+        return [c for c in kids if c.slot_index == want]
+
+    def net_template_sets(self, objects: list[Obj]) -> list[tuple[Obj, NetDef, str | None, list[TermKey]]]:
+        sets = []
+        for c in objects:
+            for nd in c.type.nets:
+                for v in (self.domains[nd.index_domain] if nd.index_domain else [None]):
+                    name = self.net_name(nd, v)
+                    ok = self.applicable(nd.applicability, c.path, f"{c.path}#{name}")
+                    if ok is not True:
+                        continue
+                    members: list[TermKey] = []
+                    for m in nd.members:
+                        targets = [c] if m.slot_def_id is None else self._children_in(c, m.slot_def_id, m.slot_index_expr, v)
+                        tidx = _expr_value(m.terminal_index_expr, v) or ""
+                        members.extend((t.id, m.terminal_def_id, tidx) for t in targets)
+                    sets.append((c, nd, v, members))
+        return sets
+
+    @staticmethod
+    def net_name(nd: NetDef, v: str | None) -> str:
+        if nd.index_variable and v is not None:
+            return re.sub(rf"\[{re.escape(nd.index_variable)}\]", f"[{v}]", nd.name_pattern)
+        return nd.name_pattern
+
+    def build_nets(self, objects: list[Obj]) -> list[Net]:
+        sets = self.net_template_sets(objects)
+        parent: dict[TermKey, TermKey] = {}
+
+        def find(x: TermKey) -> TermKey:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        for _, _, _, members in sets:
+            for t in members:
+                parent.setdefault(t, t)
+            for t in members[1:]:
+                ra, rb = find(members[0]), find(t)
+                if ra != rb:
+                    parent[rb] = ra
+        groups: dict[TermKey, list[tuple[Obj, NetDef, str | None, list[TermKey]]]] = defaultdict(list)
+        for s in sets:
+            if s[3]:
+                groups[find(s[3][0])].append(s)
+        nets = []
+        for root, templates in groups.items():
+            members = sorted({t for t in parent if find(t) == root}, key=str)
+            anchor = min(templates, key=lambda s: (s[0].depth, s[0].path, s[1].name_pattern))
+            c, nd, v, _ = anchor
+            net = Net(uuid.uuid4(), c, f"{c.path}#{self.net_name(nd, v)}", nd, nd.domain_kind,
+                      nd.expected_potential, members, {s[1].expected_potential for s in templates if s[1].expected_potential})
+            nets.append(net)
+        return nets
+
+    def build_ports(self, objects: list[Obj]) -> list[Port]:
+        ports = []
+        for o in objects:
+            for pd in o.type.ports:
+                for v in (self.domains[pd.index_domain] if pd.index_domain else [None]):
+                    path = f"{o.path}:{pd.name}" + (f"[{v}]" if v is not None else "")
+                    members: dict[str, TermKey] = {}
+                    for m in pd.members:
+                        if m.slot_def_id is None:
+                            targets = [o]
+                        else:
+                            targets = self._children_in(o, m.slot_def_id, m.slot_index_expr, v)
+                        if len(targets) != 1:
+                            self.findings.append(Finding("CV-08", "ERROR", path,
+                                                         f"port member {m.role} resolves to {len(targets)} objects"))
+                            continue
+                        members[m.role] = (targets[0].id, m.terminal_def_id, _expr_value(m.terminal_index_expr, v) or "")
+                    ports.append(Port(uuid.uuid4(), o, pd, v or "", path, members))
+        return ports
+
+
+def instantiated_hash(objects: list[Obj], ports: list[Port], nets: list[Net], term_path) -> str:
+    """S1 §4.6: sorted path records, no UUIDs, so the hash survives a revision copy."""
+    rec = {
+        "objects": sorted([o.path, f"{o.type.key}@{o.type.package}@{o.type.version}", o.slot.name if o.slot else None,
+                           sorted(o.index_values.items())] for o in objects),
+        "ports": sorted([p.path, p.port_def.name, p.port_def.port_type_key] for p in ports),
+        "nets": sorted([n.path, n.domain_kind, n.expected_potential] for n in nets),
+        "memberships": sorted([n.path, term_path(t)] for n in nets for t in n.members),
+        "port_bindings": [],
+    }
+    return sha256_hex(rec)
+
+
+class StructureServiceImpl:
+    """Implements ``peep.design_model.ports.StructureService`` and ``PathResolver`` for one session."""
+
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
+        self.conn = conn
+        self.tenant = tenant_id
+
+    def _uow(self, role: str = "peep_wp4a"):
+        return unit_of_work(self.conn, role, self.tenant)
+
+    # ------------------------------------------------------------------ helpers
+    def _register(self, c, kind: EntityKind, rid: UUID, revision: UUID) -> None:
+        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,%s,true,'CONTENT',%s)", (self.tenant, rid, kind.value, revision))
+
+    @staticmethod
+    def _revision_state(c, revision: UUID) -> str:
+        row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
+        if not row:
+            raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+        if row[0] in ("FROZEN", "SUPERSEDED"):
+            raise PortError("REVISION_FROZEN", f"revision {revision} is {row[0]}")
+        if row[0] != "DRAFT":
+            raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
+        return row[0]
+
+    @staticmethod
+    def _resolve_topology(c, ref: str) -> tuple[UUID, UUID, UUID, str]:
+        m = _TOPOREF.match(ref)
+        if not m:
+            raise PortError("PATH_SYNTAX", f"bad topology reference {ref!r}")
+        rows = c.execute(
+            "SELECT r.id, r.root_object_type_id, r.package_version_id, r.structure_hash, r.tenant_id IS NULL "
+            "FROM wp4a.topology_revision r JOIN wp4a.topology_variant v ON v.id = r.variant_id "
+            "JOIN wp4a.topology_definition d ON d.id = v.definition_id "
+            "WHERE d.key = %s AND v.variant_key = %s AND r.semver = %s AND r.state = 'PUBLISHED' "
+            "ORDER BY (r.tenant_id IS NULL)", m.groups()).fetchall()     # own tenant before SYSTEM (N-30)
+        if not rows:
+            raise PortError("PATH_NOT_FOUND", f"topology {ref} is not published or not visible")
+        return rows[0][0], rows[0][1], rows[0][2], rows[0][3]
+
+    @staticmethod
+    def _domains(c, knowledge: Knowledge, configuration: dict[str, Any]) -> dict[str, list[str]]:
+        needed = set()
+        for t in knowledge.types.values():
+            needed |= {s.index_domain for s in t.slots} | {x.index_domain for x in t.terminals}
+            needed |= {p.index_domain for p in t.ports} | {n.index_domain for n in t.nets}
+        needed.discard(None)
+        out: dict[str, list[str]] = {}
+        for key in sorted(needed):
+            if key in configuration:
+                vals = configuration[key]
+            else:
+                row = c.execute("SELECT default_values FROM wp4a.index_domain WHERE key = %s AND default_values IS NOT NULL "
+                                "ORDER BY (tenant_id IS NULL) LIMIT 1", (key,)).fetchone()
+                vals = row[0] if row else None
+            if not isinstance(vals, list) or not vals or not all(isinstance(v, str) and re.match(r"^[A-Za-z0-9_-]+$", v) for v in vals):
+                raise PortError("IDX_UNRESOLVED", f"index domain {key} has no values in the configuration")
+            out[key] = vals
+        return out
+
+    def _replace_findings(self, c, revision: UUID, scope: str, findings: list[Finding]) -> None:
+        c.execute("DELETE FROM wp4a.structure_finding WHERE design_revision_id = %s AND run_scope = %s", (revision, scope))
+        for f in findings:
+            c.execute("INSERT INTO wp4a.structure_finding (tenant_id, design_revision_id, run_scope, code, severity, "
+                      "element_path, message) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                      (self.tenant, revision, scope, f.code, f.severity, f.element_path, f.message))
+
+    # ------------------------------------------------------------------ system root (NEW, N-45)
+    def create_system_root(self, ctx: CallContext, revision: DesignRevisionId, root_type_key: str,
+                           package_ref: str) -> EntityRef:
+        """Create the ``sys`` design object of a revision from a published root type (GC-02).
+
+        Timeout: 10 s.
+        Errors: REVISION_FROZEN, REVISION_NOT_EDITABLE, PATH_NOT_FOUND, BINDING_EXISTS
+        """
+        ctx.with_budget(10).check("create_system_root")
+        pkg, _, ver = package_ref.partition("@")
+        with self._uow() as c:
+            self._revision_state(c, revision)
+            row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
+                            "WHERE o.key = %s AND p.package_id = %s AND p.version = %s ORDER BY (p.tenant_id IS NULL) LIMIT 1",
+                            (root_type_key, pkg, ver)).fetchone()
+            if not row:
+                raise PortError("PATH_NOT_FOUND", f"root type {root_type_key} in {package_ref} is not visible")
+            if c.execute("SELECT 1 FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'", (revision,)).fetchone():
+                raise PortError("BINDING_EXISTS", "the revision already has a system root")
+            oid = uuid.uuid4()
+            k = Knowledge()
+            k.load_types(c, {row[0]})
+            domains = self._domains(c, k, {})                  # package-declared defaults only (no guessing)
+            self._register(c, EntityKind.DESIGN_OBJECT, oid, revision)
+            c.execute("INSERT INTO wp4a.design_object (tenant_id, id, design_revision_id, path, object_type_id, configuration, "
+                      "index_domains) VALUES (%s,%s,%s,'sys',%s,'{}',%s)", (self.tenant, oid, revision, row[0], json.dumps(domains)))
+            model = StructureModel(k, domains, {})
+            root = Obj(oid, "sys", k.types[row[0]], None, None, None, {})
+            for port in model.build_ports([root]):
+                self._insert_port(c, revision, port)
+        return EntityRef(oid, EntityKind.DESIGN_OBJECT, revision)
+
+    def _insert_port(self, c, revision: UUID, p: Port) -> None:
+        self._register(c, EntityKind.PORT_INSTANCE, p.id, revision)
+        c.execute("INSERT INTO wp4a.port_instance (tenant_id, id, design_revision_id, owner_object_id, owner_object_type_id, "
+                  "port_def_id, port_type_id, port_index, path) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (self.tenant, p.id, revision, p.owner.id, p.owner.type.id, p.port_def.id, p.port_def.port_type_id,
+                   p.index, p.path))
+        for role, (oid, tid, tidx) in p.members.items():
+            otype = c.execute("SELECT object_type_id FROM wp4a.design_object WHERE id = %s", (oid,)).fetchone()
+            c.execute("INSERT INTO wp4a.port_instance_terminal (tenant_id, design_revision_id, port_instance_id, member_role, "
+                      "design_object_id, object_type_id, terminal_def_id, terminal_index) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                      (self.tenant, revision, p.id, role, oid, otype[0], tid, tidx))
+
+    # ------------------------------------------------------------------ instantiate (R-05 … R-08, R-12)
+    def instantiate(self, ctx: CallContext, revision: DesignRevisionId, stage_slot_path: str,
+                    topology: TopologyRevisionRef | str, configuration: dict[str, Any], idempotency_key: str) -> StageInstance:
+        topology = topology if isinstance(topology, TopologyRevisionRef) else TopologyRevisionRef(topology)
+        ctx = ctx.with_budget(60)
+        ctx.check("instantiate")
+        try:
+            parsed = parse_path(stage_slot_path)
+        except PathSyntaxError as e:
+            raise PortError("PATH_SYNTAX", str(e)) from e
+        if not _STAGE.match(stage_slot_path) or parsed.element is not None:
+            raise PortError("PATH_SYNTAX", f"{stage_slot_path} is not a stage slot path sys/<slot>[<index>]")
+        request_hash = sha256_hex({"stage": stage_slot_path, "topology": topology.text, "configuration": configuration})
+        with self._uow() as c:
+            self._revision_state(c, revision)
+            prior = c.execute("SELECT request_hash, result FROM wp4a.structure_operation WHERE design_revision_id = %s "
+                              "AND idempotency_key = %s", (revision, idempotency_key)).fetchone()
+            if prior:
+                if prior[0] != request_hash:
+                    raise PortError("IDEMPOTENCY_KEY_REUSED", f"key {idempotency_key} was used for another request")
+                return _stage_from_json(prior[1])
+            topo_id, root_type, pkg_id, structure_hash = self._resolve_topology(c, topology.text)
+            sys_row = c.execute("SELECT id, object_type_id FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'",
+                                (revision,)).fetchone()
+            if not sys_row:
+                raise PortError("PATH_NOT_FOUND", "the revision has no system root (create_system_root first)")
+            if c.execute("SELECT 1 FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
+                         (revision, stage_slot_path)).fetchone():
+                raise PortError("BINDING_EXISTS", f"{stage_slot_path} is already instantiated")
+            k = Knowledge()
+            k.load_types(c, {root_type, sys_row[1]})
+            domains = self._domains(c, k, configuration)
+            model = StructureModel(k, domains, configuration)
+            sys_obj = Obj(sys_row[0], "sys", k.types[sys_row[1]], None, None, None, {})
+            stage = model.expand(stage_slot_path, root_type, topo_id, sys_obj)
+            ctx.check("instantiate")
+
+            if model.undetermined:
+                # S1 §4.2 / N-13: no structural, registry or lockfile rows; the findings alone are persisted
+                result = StageInstance(revision, stage_slot_path, topology, InstantiationOutcome.UNDETERMINED,
+                                       structure_hash, None, dict.fromkeys(_COUNT_KEYS, 0), tuple(model.undetermined))
+                self._replace_findings(c, revision, stage_slot_path, model.undetermined)
+                self._store_operation(c, revision, idempotency_key, request_hash, result, [])
+                return result
+
+            nets = model.build_nets(model.objects)
+            ports = model.build_ports(model.objects)
+            obj_by_id = {o.id: o for o in model.objects}
+
+            def tpath(t: TermKey) -> str:
+                o = obj_by_id[t[0]]
+                return terminal_path(o.path, o.type.terminal(t[1]).name, t[2])
+
+            ihash = instantiated_hash(model.objects, ports, nets, tpath)
+            for o in model.objects:                              # parents precede children
+                self._register(c, EntityKind.DESIGN_OBJECT, o.id, revision)
+                par = o.parent
+                c.execute("INSERT INTO wp4a.design_object (tenant_id, id, design_revision_id, path, parent_id, parent_type_id, "
+                          "object_type_id, slot_def_id, index_values, topology_revision_id, configuration, index_domains) "
+                          "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                          (self.tenant, o.id, revision, o.path, par.id if par else None, par.type.id if par else None,
+                           o.type.id, o.slot.id if o.slot else None, json.dumps(o.index_values), o.topology_revision_id,
+                           json.dumps(configuration) if o is stage else None, json.dumps(domains) if o is stage else None))
+            for p in ports:
+                self._insert_port(c, revision, p)
+            for n in nets:
+                self._register(c, EntityKind.NET_INSTANCE, n.id, revision)
+                groups = {obj_by_id[t[0]].type.terminal(t[1]).isolation_group for t in n.members} - {None}
+                n.isolation_group = next(iter(groups)) if len(groups) == 1 else None
+                c.execute("INSERT INTO wp4a.net_instance (tenant_id, id, design_revision_id, owner_object_id, net_path, net_def_id, "
+                          "domain_kind, expected_potential, isolation_group) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                          (self.tenant, n.id, revision, n.owner.id, n.path, n.net_def.id if n.net_def else None, n.domain_kind,
+                           n.expected_potential, n.isolation_group))
+                for t in n.members:
+                    o = obj_by_id[t[0]]
+                    c.execute("INSERT INTO wp4a.net_membership (tenant_id, design_revision_id, net_instance_id, design_object_id, "
+                              "object_type_id, terminal_def_id, terminal_index, is_boundary) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                              (self.tenant, revision, n.id, o.id, o.type.id, t[1], t[2], o.type.terminal(t[1]).is_boundary))
+            ctx.check("instantiate")
+            self._pin(c, revision, stage, topo_id, pkg_id, structure_hash, ihash)
+
+            stage_objs = [o for o in model.objects]
+            n_terms = sum(len(model.terminal_keys(o)) for o in stage_objs)
+            in_net = {t for n in nets for t in n.members}
+            counts = {
+                "design_objects": len(stage_objs),
+                "virtual_terminals": n_terms,
+                "power_nets": sum(1 for n in nets if n.domain_kind != "GATE_DRIVE"),
+                "gate_nets": sum(1 for n in nets if n.domain_kind == "GATE_DRIVE"),
+                "net_memberships": len(in_net),
+                "terminals_in_no_net": n_terms - len(in_net),
+                "ports": sum(1 for p in ports if p.owner is stage),          # stage-owned ports (N-42)
+            }
+            findings = list(model.findings) + run_checks(c, revision, stage_slot_path)
+            self._replace_findings(c, revision, stage_slot_path, findings)
+            result = StageInstance(revision, stage_slot_path, topology, InstantiationOutcome.INSTANTIATED, structure_hash,
+                                   ihash, counts, tuple(findings))
+            port_summary = [{"path": p.path, "port_type": p.port_def.port_type_key,
+                             "members": [tpath(t) for _, t in sorted(p.members.items())]} for p in ports if p.owner is stage]
+            self._store_operation(c, revision, idempotency_key, request_hash, result, port_summary)
+            return result
+
+    def _store_operation(self, c, revision, key, request_hash, result: StageInstance, ports) -> None:
+        c.execute("INSERT INTO wp4a.structure_operation (tenant_id, design_revision_id, idempotency_key, request_hash, result) "
+                  "VALUES (%s,%s,%s,%s,%s)", (self.tenant, revision, key, request_hash, json.dumps(stage_to_json(result, ports))))
+
+    def _pin(self, c, revision, stage: Obj, topo_id, pkg_id, structure_hash, ihash) -> None:
+        """Lockfile sections A and B through WP2's port (WP2 owns the lockfile tables)."""
+        from peep.revision.lockfile import pin_packages, pin_topology
+        c.execute('SET LOCAL ROLE "peep_wp2"')
+        try:
+            pin_packages(c, self.tenant, revision, pkg_id)
+            pin_topology(c, self.tenant, revision, stage.id, stage.path, topo_id, pkg_id, structure_hash, ihash)
+        finally:
+            if c.info.transaction_status != psycopg.pq.TransactionStatus.INERROR:
+                c.execute('SET LOCAL ROLE "peep_wp4a"')
+
+    # ------------------------------------------------------------------ bind_ports (R-09; DR-019)
+    def bind_ports(self, ctx: CallContext, revision: DesignRevisionId, a: EntityRef, b: EntityRef) -> EntityRef:
+        ctx = ctx.with_budget(30)
+        ctx.check("bind_ports")
+        if a.kind != EntityKind.PORT_INSTANCE or b.kind != EntityKind.PORT_INSTANCE:
+            raise PortError("PORT_TYPE_INCOMPATIBLE", "both ends of a binding must be port instances")
+        if a.revision != revision or b.revision != revision or a.id == b.id:
+            raise PortError("PORT_TYPE_INCOMPATIBLE", "a binding links two different ports of the same revision")
+        with self._uow() as c:
+            self._revision_state(c, revision)
+            rows = {r[0]: r for r in c.execute(
+                "SELECT p.id, p.port_type_id, p.path, pt.key, pt.members, d.power_flow, o.path FROM wp4a.port_instance p "
+                "JOIN wp4a.port_type pt ON pt.id = p.port_type_id JOIN wp4a.port_def d ON d.id = p.port_def_id "
+                "JOIN wp4a.design_object o ON o.id = p.owner_object_id "
+                "WHERE p.id = ANY(%s) AND p.design_revision_id = %s", ([a.id, b.id], revision))}
+            if len(rows) != 2:
+                raise PortError("PATH_NOT_FOUND", "port not found in this revision")
+            pa, pb = sorted(rows.values(), key=lambda r: str(r[0]))
+            if not c.execute("SELECT 1 FROM wp4a.port_type_compatibility WHERE a_type_id = %s AND b_type_id = %s",
+                             (pa[1], pb[1])).fetchone():
+                raise PortError("PORT_TYPE_INCOMPATIBLE", f"{pa[3]} ({pa[2]}) cannot bind to {pb[3]} ({pb[2]})")
+            if c.execute("SELECT 1 FROM wp4a.port_binding WHERE port_a_id IN (%s,%s) OR port_b_id IN (%s,%s)",
+                         (pa[0], pb[0], pa[0], pb[0])).fetchone():
+                raise PortError("BINDING_EXISTS", "a port is bound at most once")
+            ta = self._port_terminals(c, pa[0])
+            tb = self._port_terminals(c, pb[0])
+            if set(ta) != set(tb):                                         # roles map one-to-one (CV-07)
+                missing = sorted(set(ta) ^ set(tb))
+                raise PortError("PORT_TYPE_INCOMPATIBLE", f"member roles do not map one-to-one: {missing} unmapped")
+            if pa[5] and pb[5] and pa[5] == pb[5] and pa[5] in ("IN", "OUT"):
+                raise PortError("PORT_TYPE_INCOMPATIBLE", f"both ports have power flow {pa[5]}")
+            lca = _common_prefix(pa[6], pb[6])
+            lca_row = c.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
+                                (revision, lca)).fetchone()
+            extra: list[Finding] = []
+            for role in sorted(ta):
+                extra += self._unify(c, revision, ta[role], tb[role], lca, lca_row[0], role, pa[2])
+            bid = uuid.uuid4()
+            self._register(c, EntityKind.PORT_BINDING, bid, revision)
+            c.execute("INSERT INTO wp4a.port_binding (tenant_id, id, design_revision_id, port_a_id, port_a_type_id, port_b_id, "
+                      "port_b_type_id) VALUES (%s,%s,%s,%s,%s,%s,%s)", (self.tenant, bid, revision, pa[0], pa[1], pb[0], pb[1]))
+            self._replace_findings(c, revision, f"bind:{pa[2]}|{pb[2]}", extra)
+            self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
+        return EntityRef(bid, EntityKind.PORT_BINDING, revision)
+
+    @staticmethod
+    def _port_terminals(c, port_id) -> dict[str, tuple[UUID, UUID, str, UUID]]:
+        return {r[0]: (r[1], r[2], r[3], r[4]) for r in c.execute(
+            "SELECT member_role, design_object_id, terminal_def_id, terminal_index, object_type_id "
+            "FROM wp4a.port_instance_terminal WHERE port_instance_id = %s", (port_id,))}
+
+    def _unify(self, c, revision, ta, tb, lca: str, lca_id: UUID, role: str, port_a_path: str) -> list[Finding]:
+        """DR-019: the unified net sits at the lowest common ancestor; old net paths stay as aliases."""
+        def net_of(t):
+            return c.execute("SELECT n.id, n.net_path, n.domain_kind, n.expected_potential, n.isolation_group "
+                             "FROM wp4a.net_membership m JOIN wp4a.net_instance n ON n.id = m.net_instance_id "
+                             "WHERE m.design_object_id = %s AND m.terminal_def_id = %s AND m.terminal_index = %s",
+                             (t[0], t[1], t[2])).fetchone()
+        na, nb = net_of(ta), net_of(tb)
+        findings: list[Finding] = []
+        if na and nb and na[0] == nb[0]:
+            return findings
+        seg = port_a_path[len(lca) + 1:] if port_a_path.startswith(lca + "/") else port_a_path
+        tag = re.sub(r"[^A-Za-z0-9_-]", "-", seg).strip("-")
+        new_path = f"{lca}#{role}[{tag}]"                               # NEW naming rule (N-44)
+        keep = na or nb
+        if keep is None:                                               # neither terminal in a net yet
+            nid = uuid.uuid4()
+            self._register(c, EntityKind.NET_INSTANCE, nid, revision)
+            dom = c.execute("SELECT domain_kind FROM wp4a.terminal_def WHERE id = %s", (ta[1],)).fetchone()[0] or "UNSTATED"
+            c.execute("INSERT INTO wp4a.net_instance (tenant_id, id, design_revision_id, owner_object_id, net_path, domain_kind) "
+                      "VALUES (%s,%s,%s,%s,%s,%s)", (self.tenant, nid, revision, lca_id, new_path, dom))
+            keep_id = nid
+        else:
+            keep_id = keep[0]
+            other = nb if keep is na else na
+            if other:
+                if keep[3] and other[3] and keep[3] != other[3]:
+                    findings.append(Finding("CV-04", "ERROR", new_path,
+                                            f"binding joins expected potentials {keep[3]} and {other[3]} (rail short)"))
+                if keep[2] != other[2]:
+                    findings.append(Finding("CV-03", "ERROR", new_path,
+                                            f"binding joins domains {keep[2]} and {other[2]}"))
+                c.execute("UPDATE wp4a.net_membership SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
+                c.execute("UPDATE wp4a.net_alias SET net_instance_id = %s WHERE net_instance_id = %s", (keep_id, other[0]))
+                c.execute("DELETE FROM wp4a.net_instance WHERE id = %s", (other[0],))
+                c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
+                          "VALUES (%s,%s,%s,%s)", (self.tenant, revision, other[1], keep_id))
+            c.execute("INSERT INTO wp4a.net_alias (tenant_id, design_revision_id, alias_path, net_instance_id) "
+                      "VALUES (%s,%s,%s,%s)", (self.tenant, revision, keep[1], keep_id))
+            c.execute("UPDATE wp4a.net_instance SET net_path = %s, owner_object_id = %s, net_def_id = NULL WHERE id = %s",
+                      (new_path, lca_id, keep_id))
+        for t in (ta, tb):                                             # a terminal outside any net joins the unified net
+            if not net_of(t):
+                bnd = c.execute("SELECT is_boundary FROM wp4a.terminal_def WHERE id = %s", (t[1],)).fetchone()[0]
+                c.execute("INSERT INTO wp4a.net_membership (tenant_id, design_revision_id, net_instance_id, design_object_id, "
+                          "object_type_id, terminal_def_id, terminal_index, is_boundary) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                          (self.tenant, revision, keep_id, t[0], t[3], t[1], t[2], bnd))
+        return findings
+
+    # ------------------------------------------------------------------ validate, NC declarations (R-10, R-11)
+    def validate_structure(self, ctx: CallContext, revision: DesignRevisionId) -> ValidationReport:
+        ctx.with_budget(60).check("validate_structure")
+        with self._uow() as c:
+            self._revision_state(c, revision)
+            findings = run_checks(c, revision, "sys")
+            self._replace_findings(c, revision, "sys", findings)
+        return ValidationReport(revision, tuple(findings))
+
+    def declare_not_connected(self, ctx: CallContext, revision: DesignRevisionId, terminal_path_: str,
+                              reason: str) -> EntityRef:
+        ctx.with_budget(10).check("declare_not_connected")
+        with self._uow() as c:
+            self._revision_state(c, revision)
+            obj, tdef, tidx, otype = self._terminal(c, revision, terminal_path_)
+            did = uuid.uuid4()
+            self._register(c, EntityKind.TERMINAL_NC_DECLARATION, did, revision)
+            c.execute("INSERT INTO wp4a.terminal_nc_declaration (tenant_id, id, design_revision_id, design_object_id, "
+                      "object_type_id, terminal_def_id, terminal_index, reason, actor_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                      (self.tenant, did, revision, obj, otype, tdef, tidx, reason, ctx.actor.id))
+        return EntityRef(did, EntityKind.TERMINAL_NC_DECLARATION, revision)
+
+    @staticmethod
+    def _terminal(c, revision, path: str):
+        try:
+            p = parse_path(path)
+        except PathSyntaxError as e:
+            raise PortError("PATH_SYNTAX", str(e)) from e
+        if p.element_class != ElementClass.TERMINAL:
+            raise PortError("TERMINAL_NOT_FOUND", f"{path} is not a terminal path")
+        row = c.execute("SELECT o.id, t.id, t.index_domain_id, o.object_type_id FROM wp4a.design_object o "
+                        "JOIN wp4a.terminal_def t ON t.object_type_id = o.object_type_id "
+                        "WHERE o.design_revision_id = %s AND o.path = %s AND t.name = %s",
+                        (revision, p.object_path, p.element.name)).fetchone()
+        if not row:
+            raise PortError("TERMINAL_NOT_FOUND", f"terminal {path} not found")
+        idx = ",".join(p.element.indices)
+        if bool(row[2]) != bool(idx):
+            raise PortError("TERMINAL_NOT_FOUND", f"terminal {path}: index {'missing' if row[2] else 'not expected'}")
+        return row[0], row[1], idx, row[3]
+
+    # ------------------------------------------------------------------ I-2 path resolver
+    def resolve_path(self, ctx: CallContext, revision: DesignRevisionId, path: str) -> BindableRef | str:
+        try:
+            p = parse_path(path)
+        except PathSyntaxError as e:
+            raise PortError("PATH_SYNTAX", str(e)) from e
+        with self._uow() as c:
+            if p.element_class == ElementClass.TERMINAL:
+                self._terminal(c, revision, path)
+                return path
+            if p.element_class == ElementClass.PORT:
+                row = c.execute("SELECT id FROM wp4a.port_instance WHERE design_revision_id = %s AND path = %s",
+                                (revision, path)).fetchone()
+                kind = EntityKind.PORT_INSTANCE
+            elif p.element_class == ElementClass.NET:
+                row = c.execute("SELECT id FROM wp4a.net_instance WHERE design_revision_id = %s AND net_path = %s "
+                                "UNION ALL SELECT net_instance_id FROM wp4a.net_alias WHERE design_revision_id = %s "
+                                "AND alias_path = %s", (revision, path, revision, path)).fetchone()
+                kind = EntityKind.NET_INSTANCE
+            else:
+                row = c.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
+                                (revision, path)).fetchone()
+                kind = EntityKind.DESIGN_OBJECT
+        if not row:
+            raise PortError("PATH_NOT_FOUND", f"{path} not found")
+        return BindableRef(row[0], kind, revision)
+
+    def list_bindables(self, ctx: CallContext, revision: DesignRevisionId, kind: str | None = None) -> list[BindableRef]:
+        with self._uow() as c:
+            rows = c.execute("SELECT id, kind FROM platform.entity WHERE design_revision_id = %s AND kind = ANY(%s) "
+                             "ORDER BY kind, id", (revision, [kind] if kind else ["DESIGN_OBJECT", "PORT_INSTANCE",
+                                                                                  "NET_INSTANCE"])).fetchall()
+        return [BindableRef(r[0], EntityKind(r[1]), revision) for r in rows]
+
+    def electrical_location(self, ctx: CallContext, bindable: BindableRef) -> list[EntityRef]:
+        """Nets at a bindable's location: a net itself; the nets of a port's or an object's terminals."""
+        with self._uow() as c:
+            if bindable.kind == EntityKind.NET_INSTANCE:
+                ids = [bindable.id]
+            elif bindable.kind == EntityKind.PORT_INSTANCE:
+                ids = [r[0] for r in c.execute(
+                    "SELECT DISTINCT m.net_instance_id FROM wp4a.port_instance_terminal pt JOIN wp4a.net_membership m "
+                    "ON (m.design_object_id, m.terminal_def_id, m.terminal_index) = (pt.design_object_id, pt.terminal_def_id, "
+                    "pt.terminal_index) WHERE pt.port_instance_id = %s", (bindable.id,))]
+            else:
+                ids = [r[0] for r in c.execute("SELECT DISTINCT net_instance_id FROM wp4a.net_membership WHERE design_object_id = %s",
+                                               (bindable.id,))]
+        return [EntityRef(i, EntityKind.NET_INSTANCE, bindable.revision) for i in sorted(ids, key=str)]
+
+
+_COUNT_KEYS = ("design_objects", "virtual_terminals", "power_nets", "gate_nets", "net_memberships",
+               "terminals_in_no_net", "ports")
+
+
+def _common_prefix(a: str, b: str) -> str:
+    sa, sb = a.split("/"), b.split("/")
+    out = []
+    for x, y in zip(sa, sb, strict=False):
+        if x != y:
+            break
+        out.append(x)
+    return "/".join(out) or "sys"
+
+
+def stage_to_json(s: StageInstance, ports) -> dict[str, Any]:
+    return {"revision": str(s.revision), "stage_path": s.stage_path, "topology_revision": s.topology_revision.text,
+            "outcome": s.outcome.value, "structure_hash": s.structure_hash,
+            "instantiated_structure_hash": s.instantiated_structure_hash, "counts": dict(s.counts), "ports": ports,
+            "findings": [{k: v for k, v in (("code", f.code), ("severity", f.severity), ("element_path", f.element_path),
+                                            ("message", f.message)) if v is not None} for f in s.findings]}
+
+
+def _stage_from_json(d: dict[str, Any]) -> StageInstance:
+    return StageInstance(UUID(d["revision"]), d["stage_path"], TopologyRevisionRef(d["topology_revision"]), InstantiationOutcome(d["outcome"]),
+                         d["structure_hash"], d["instantiated_structure_hash"], d["counts"],
+                         tuple(Finding(f["code"], f["severity"], f.get("element_path"), f.get("message", ""))
+                               for f in d["findings"]))

@@ -27,7 +27,7 @@ PORT_FILES = [ROOT / "src/peep" / m / "ports.py" for m in ("knowledge", "revisio
 def test_catalogue_entries_are_complete_and_unique():
     assert len(CODES) == len(CATALOGUE["codes"])
     for c in CATALOGUE["codes"]:
-        assert re.fullmatch(r"[A-Z][A-Z0-9_]*", c["code"])
+        assert re.fullmatch(r"[A-Z][A-Z0-9_]*", c["code"]) or (c["surface"] == "FINDING" and re.fullmatch(r"CV-\d\d", c["code"]))
         assert c["retryable"] in CATALOGUE["retryable_values"]
         assert c["severity"] in CATALOGUE["severity_values"]
         assert c["surface"] in CATALOGUE["surface_values"]
