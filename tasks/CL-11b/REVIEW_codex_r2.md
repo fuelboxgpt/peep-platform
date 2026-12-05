@@ -25,7 +25,7 @@ The owner decision commit adds only `tasks/CL-11b/DECISIONS.md` beyond the imple
 | AC | Status (MET / PARTIAL / NOT_MET / NOT_VERIFIABLE) | Note |
 |---|---|---|
 | R-01 | MET | Schema validation and neutral AST references remain as reviewed. |
-| R-02 | MET WITH APPROVED DEVIATION | Knowledge tables and projections remain consistent; N-40’s nullable direction/domain policy is an explicit owner-approved deviation from WP4A §16.3 and is to be added to the WP4A change sheet. |
+| R-02 | PARTIAL | Knowledge tables and projections remain consistent; N-40’s nullable direction/domain policy is an explicit owner-approved deviation from WP4A §16.3 and is to be added to the WP4A change sheet. |
 | R-03 | MET | Scope, tenant, RLS and writer-role controls are unchanged by this diff. |
 | R-04 | MET | Same-tenant/SYSTEM knowledge references and strict-scope topology policy remain implemented; N-41 is approved. |
 | R-05 | MET | Published knowledge immutability controls are unchanged. |
