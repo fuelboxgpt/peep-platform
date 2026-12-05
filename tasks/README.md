@@ -42,7 +42,15 @@
 - No credentials, tokens or raw agent logs in the repository.
 - Owner decisions of 2026-12-05, about 16:30 IST (30-day goal: S0–S9 by 4 Jan 2027):
   - **Stacked branches.** The next task branches from the previous task's branch while it is under review. Merges stay one task per pull request, in order. A finding is fixed on its own branch and carried forward by rebasing the later branches.
-  - **Codex reviews every task** (unchanged). The author gives the owner a complete, paste-ready reviewer prompt for each round.
+  - ~~**Codex reviews every task**~~ — replaced by the owner decision of 2026-12-05, about 23:58 IST, below.
   - **A working web UI** is built within the 30 days, from S2 on, alongside the API.
   - **Parallel agents** may author independent tasks (for example CL-04b, the OD-01 engine comparison, CL-09) on their own branches under the same rules, including step 6a.
+- Owner decisions of 2026-12-05, about 23:58 IST (question card in the Claude session; Codex budget limited until its monthly reset):
+  - **Review strategy.** Every task gets an independent Claude review (step 6a, an agent that has not seen the authoring work, on its own worktree) as its review gate before the owner merges. Codex reviews once per phase: one full review of S1 now, one full review of S2 at the end of S2. The author still gives the owner complete, paste-ready prompts. An AI review never approves (V.4); the owner merges.
+  - **Author self-check before any review (mandatory).** Before handing a task to any reviewer the author records in the result report that:
+    1. every requirement in the task packet was checked against its source text (quote the clause or decision ID); a requirement that cannot be met is put to the owner as a question before the review, never listed as a "gap" or deferred by a scope note;
+    2. every claim and every NEW item in the result report was checked line by line against the code and tests;
+    3. every test goes through the real public path (service, database, API), not a helper called by hand; a fix is proved by a test that fails without it;
+    4. owner decisions (GA…GF items, OD-…, N-…) are applied word for word;
+    5. each defect class found is swept across the codebase, and the sweep is reported.
 
