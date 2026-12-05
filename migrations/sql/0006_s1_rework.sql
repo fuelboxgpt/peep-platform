@@ -16,7 +16,8 @@ END $$;
 
 -- The stage configuration moves from WP4A to WP3 (GB-04). No deployed database holds S1 instance data yet; a database
 -- that does needs a reviewed backfill (TR-3 refuses CONTENT writes to frozen revisions), so this migration refuses to
--- run there instead of moving data silently (N-93). Checked before SET ROLE, so RLS does not hide rows.
+-- run there instead of moving data silently (N-93). Checked before SET ROLE, so RLS does not hide rows -- this holds
+-- only for a migration login that bypasses RLS (superuser or BYPASSRLS), as in the test set-up (review r2).
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM wp4a.design_object) THEN
@@ -40,7 +41,7 @@ CREATE UNIQUE INDEX ux_net_instance_active_path ON wp4a.net_instance (design_rev
 
 -- ======================================================================= PR-S1-003 optional ports (GC-08)
 -- GC-08: an unbound required port is a freeze finding. Every port is required unless its package marks it optional
--- (owner decision, N-90). Knowledge rows keep their sealed content; existing ports default to required.
+-- (owner decision on PR-S1-003; the details are proposal N-90, awaiting the owner). Knowledge rows keep their sealed content; existing ports default to required.
 ALTER TABLE wp4a.port_def ADD COLUMN optional boolean NOT NULL DEFAULT false;
 
 -- ======================================================================= PR-S1-010b stage configuration owned by WP3 (GB-04)

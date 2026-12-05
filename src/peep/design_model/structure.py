@@ -326,6 +326,11 @@ class StructureServiceImpl:
             raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
         return row[0]
 
+    def _replay_only(self, op: str) -> None:
+        """The ``_pinned_*`` arguments exist for the verification replay inside a rolled-back scratch revision only."""
+        if not self.scratch:
+            raise PortError("FORBIDDEN", f"{op}: pinned knowledge ids are accepted only by the verification replay")
+
     @staticmethod
     def _resolve_topology(c, ref: str) -> tuple[UUID, UUID, UUID, str]:
         m = _TOPOREF.match(ref)
@@ -382,7 +387,10 @@ class StructureServiceImpl:
         with self._uow() as c:
             self._revision_state(c, revision)
             if _pinned_object_type_id is not None:          # verification replay: exactly the pinned knowledge (PR-S1-008)
-                row = c.execute("SELECT id FROM wp4a.object_type WHERE id = %s", (_pinned_object_type_id,)).fetchone()
+                self._replay_only("create_system_root")
+                row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
+                                "WHERE o.id = %s AND o.key = %s AND p.package_id = %s AND p.version = %s",
+                                (_pinned_object_type_id, root_type_key, pkg, ver)).fetchone()   # PR-S1-103: must match
             else:
                 row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
                                 "WHERE o.key = %s AND p.package_id = %s AND p.version = %s ORDER BY (p.tenant_id IS NULL) LIMIT 1",
@@ -452,9 +460,16 @@ class StructureServiceImpl:
                     raise PortError("IDEMPOTENCY_KEY_REUSED", f"key {idempotency_key} was used for another request")
                 return _stage_from_json(prior[1])
             if _pinned_topology_revision_id is not None:
-                topo_id, root_type, pkg_id, structure_hash = c.execute(
-                    "SELECT id, root_object_type_id, package_version_id, structure_hash FROM wp4a.topology_revision WHERE id = %s",
-                    (_pinned_topology_revision_id,)).fetchone()
+                self._replay_only("instantiate")
+                m = _TOPOREF.match(topology.text)
+                row = m and c.execute(                     # PR-S1-103: the pinned revision must be the one the reference names
+                    "SELECT r.id, r.root_object_type_id, r.package_version_id, r.structure_hash FROM wp4a.topology_revision r "
+                    "JOIN wp4a.topology_variant v ON v.id = r.variant_id JOIN wp4a.topology_definition d ON d.id = v.definition_id "
+                    "WHERE r.id = %s AND d.key = %s AND v.variant_key = %s AND r.semver = %s",
+                    (_pinned_topology_revision_id, *m.groups())).fetchone()
+                if not row:
+                    raise PortError("PATH_NOT_FOUND", f"pinned topology revision is not {topology.text}")
+                topo_id, root_type, pkg_id, structure_hash = row
             else:
                 topo_id, root_type, pkg_id, structure_hash = self._resolve_topology(c, topology.text)
             sys_row = c.execute("SELECT id, object_type_id FROM wp4a.design_object WHERE design_revision_id = %s AND path = 'sys'",
@@ -613,7 +628,23 @@ class StructureServiceImpl:
             self._refresh_stage_hashes(c, revision, [pa[6], pb[6], *members])
             self._replace_findings(c, revision, f"bind:{pa[2]}|{pb[2]}", extra)
             self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
+            self._refresh_connection_findings(c, revision, [pa[6], pb[6], *members])
         return EntityRef(bid, EntityKind.PORT_BINDING, revision)
+
+    # Findings a binding can clear: unconnected required terminals and unbound required ports. Instantiation never
+    # produces these codes itself, so in a stage scope they always come from run_checks and can be recomputed (PR-S1-102).
+    _CONNECTION_CODES = ("CV-02", "PORT_UNBOUND")
+
+    def _refresh_connection_findings(self, c, revision: UUID, owner_paths: list[str]) -> None:
+        stages = {m.group(0) for p in owner_paths if (m := re.match(r"^sys/[A-Za-z][A-Za-z0-9_]{0,63}\[[A-Za-z0-9_-]+\]", p))}
+        for st in sorted(stages):
+            c.execute("DELETE FROM wp4a.structure_finding WHERE design_revision_id = %s AND run_scope = %s AND code = ANY(%s)",
+                      (revision, st, list(self._CONNECTION_CODES)))
+            for f in run_checks(c, revision, st):
+                if f.code in self._CONNECTION_CODES:
+                    c.execute("INSERT INTO wp4a.structure_finding (tenant_id, design_revision_id, run_scope, code, severity, "
+                              "element_path, message) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                              (self.tenant, revision, st, f.code, f.severity, f.element_path, f.message))
 
     def _refresh_stage_hashes(self, c, revision, owner_paths: list[str]) -> None:
         """Section B describes the current structure: re-pin the hash of every stage a binding touches (D-002)."""

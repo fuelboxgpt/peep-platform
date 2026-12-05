@@ -14,6 +14,7 @@ from referencing import Registry, Resource
 from peep.db.session import unit_of_work
 from peep.design_model.ports import ParameterAttributes as A
 from peep.design_model.ports import ParameterValue as V
+from peep.design_model.revision_port import serialise
 from peep.design_model.structure import instantiated_hash, unified_net_name
 from peep.revision import content as content_mod
 from peep.revision.ports import FreezeClass, RevisionState
@@ -476,9 +477,12 @@ def test_d006_net_names_owners_aliases_and_hashes_do_not_depend_on_binding_order
                            "WHERE design_revision_id = %s ORDER BY 1", (rev,)))
         with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # stored pins are current for every stage
             assert hashes == tuple((st, instantiated_hash(c, rev, st)) for st, _ in hashes)
-        seen.add((nets, aliases, hashes))
-    assert len(seen) == 1                                          # all 6 orders: same names, owners, aliases, hashes
-    (nets, aliases, _), = seen
+        with unit_of_work(conn, "peep_wp4a", s.tenant) as c:             # PR-S1-101: the whole serialisation, markers incl.
+            content = json.dumps(serialise(c, rev),
+                                 sort_keys=True, default=str)
+        seen.add((nets, aliases, hashes, content))
+    assert len(seen) == 1                                          # all 6 orders: same names, owners, aliases, hashes, content
+    (nets, aliases, _, _), = seen
     assert dict(nets) == {"sys#neg[dclink-1-DC_2W]": "sys", "sys#pos[dclink-1-DC_2W]": "sys"}
     assert {"sys/dclink[3]#P", "sys#pos[dclink-1-DC_2W_B]", "sys#pos[dclink-2-DC_2W_B]"} <= {a for a, _ in aliases}
 

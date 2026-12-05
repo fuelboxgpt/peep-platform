@@ -135,10 +135,12 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
         "SELECT x.port_instance_id, x.member_role, x.design_object_id, t.name, x.terminal_index "
         "FROM wp4a.port_instance_terminal x JOIN wp4a.terminal_def t ON t.id = x.terminal_def_id "
         "WHERE x.design_revision_id = %(r)s", q).fetchall()]
-    nets = [[npath, obj[owner], ndef, dom, pot, iso, net.get(merged)] for npath, owner, ndef, dom, pot, iso, merged in c.execute(
-        "SELECT n.net_path, n.owner_object_id, nd.name_pattern, n.domain_kind, n.expected_potential, n.isolation_group, "
-        "n.merged_into FROM wp4a.net_instance n LEFT JOIN wp4a.net_def nd ON nd.id = n.net_def_id "
-        "WHERE n.design_revision_id = %(r)s", q).fetchall()]
+    # PR-S1-101: only active nets are content. Which stage net became a merged marker depends on binding order, and
+    # every marker's pre-merge path is already recorded order-independently as a net alias, so markers are left out.
+    nets = [[npath, obj[owner], ndef, dom, pot, iso] for npath, owner, ndef, dom, pot, iso in c.execute(
+        "SELECT n.net_path, n.owner_object_id, nd.name_pattern, n.domain_kind, n.expected_potential, n.isolation_group "
+        "FROM wp4a.net_instance n LEFT JOIN wp4a.net_def nd ON nd.id = n.net_def_id "
+        "WHERE n.design_revision_id = %(r)s AND n.merged_into IS NULL", q).fetchall()]
     memberships = [[net[nid], _tpath(obj[oid], tname, tidx), bnd] for nid, oid, tname, tidx, bnd in c.execute(
         "SELECT m.net_instance_id, m.design_object_id, t.name, m.terminal_index, m.is_boundary FROM wp4a.net_membership m "
         "JOIN wp4a.terminal_def t ON t.id = m.terminal_def_id WHERE m.design_revision_id = %(r)s", q).fetchall()]

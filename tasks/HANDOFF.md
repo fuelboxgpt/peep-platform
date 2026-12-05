@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06 (after S1-R, before the S1-R re-review result).
+Last updated: 2026-12-06 (S1-R round 2 fixes done; round 3 confirmation review running).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -41,9 +41,9 @@ The dashboard "Reviews" table lists every round and its verdict.
 |---|---|
 | main | b631ace — S0 and S1 build tasks CL-01…CL-11e merged |
 | `task/owner-decisions-2026-12-05` | Pushed, **waiting for owner merge** (GC-07, OD-TEN-4, review strategy, self-check) |
-| `task/S1-R` (stacked on the above) | d38c058 — fixes for S1 pre-review PR-S1-001…017; 677 tests pass |
-| S1-R independent re-review (round 2) | Running; result goes to `tasks/S1/REVIEW_claude_r2.md` |
-| Proposals waiting for owner | N-90…N-94 (in `tasks/S1/RESULT_r1.md`) |
+| `task/S1-R` (stacked on the above) | Round 1 fixes (PR-S1-001…017) and round 2 fixes (PR-S1-101…106); 682 tests pass |
+| S1-R review | Round 2 = REWORK_REQUIRED (`tasks/S1/REVIEW_claude_r2.md`), fixed in `tasks/S1/RESULT_r2.md`; round 3 confirmation running |
+| Waiting for owner | N-90…N-95; PR-S1-104 (extend ports to WP3/WP4A or exception); E.8 refinement; GATE-port question; decision times / GC-07 record |
 
 Merge order: owner-decisions branch first, then S1-R.
 - https://github.com/fuelboxgpt/peep-platform/compare/main...task/owner-decisions-2026-12-05
@@ -51,7 +51,7 @@ Merge order: owner-decisions branch first, then S1-R.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. Receive S1-R re-review → fix findings → self-check → owner card for N-90…N-94.
+1. Receive S1-R round 3 → fix if needed → owner card for N-90…N-95 and the open questions.
 2. Owner merges both branches.
 3. One full S1 Codex review (prompt to be given to the owner).
 4. Then: CL-04b (include N-40 deviation), GD-01; then S2: CL-07b, UI-01, OD-TEN-1/2 decisions.
@@ -93,3 +93,7 @@ Reviewer clones need `PYTHONPATH=<clone>/src`.
 - Never invent manufacturer/standard data (label FIXTURE). UNKNOWN is never defaulted.
 - Never force-push or rewrite history. Never paste tokens.
 - Update this handoff after every major step.
+
+## 10. Notes
+
+- Migration 0006's data-present guard needs a migration login that bypasses RLS (superuser/BYPASSRLS).

@@ -15,15 +15,18 @@ from peep.db.session import unit_of_work
 from peep.design_model import revision_port as wp4a_port
 from peep.design_model.ports import ParameterAttributes as A
 from peep.design_model.ports import ParameterValue as V
+from peep.design_model.structure import StructureServiceImpl
 from peep.revision import content as content_mod
 from peep.revision.ports import FreezeClass
+from peep.revision.service import RevisionServiceImpl
 from peep.shared.errors import PortError
 
 from .conftest import ROOT, assert_code
-from .test_knowledge import publish
+from .test_knowledge import PORTTYPES, publish
 from .test_parameters import PARAMS
 from .test_revision import R, _dual_port_dclinks
-from .test_structure import DCL, S1
+from .test_structure import DCL, DCLINKS, S1
+from .test_structure import INV as INV_REF
 
 pytestmark = pytest.mark.db
 F_S1 = {"PHASE": ["A", "B", "C"], "reverse_path_impl": "CO_PACKED_DIODE"}
@@ -276,3 +279,93 @@ def test_017_a_refused_adopt_audits_the_proposals_own_revision(r):
     assert r.w("SELECT count(*) FROM platform.audit_event WHERE object_id = %s AND action = 'REJECTED_FROZEN_WRITE:adopt'",
                (r.rev,))[0][0] == 1
 
+
+
+# ------------------------------------------------------------------ S1-R round 2 (tasks/S1/REVIEW_claude_r2.md)
+def test_102_binding_clears_the_stored_unbound_port_findings_of_the_bound_stages(r):
+    stored = {p for (p,) in r.q("SELECT element_path FROM wp4a.structure_finding WHERE design_revision_id = %s "
+                                "AND code = 'PORT_UNBOUND'", (r.rev,))}
+    assert not stored & {"sys/inverter[1]:DC_IN", "sys/dclink[1]:DC_2W"}
+    assert "sys:AC_OUT" in stored                                    # an unbound port stays reported
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    p5 = r.w("SELECT findings FROM wp2.freeze_check WHERE design_revision_id = %s AND precondition = 'P5'", (r.rev,))[0][0]
+    assert not any("DC_IN" in x or "dclink[1]:DC_2W" in x for x in p5 if "PORT_UNBOUND" in x)
+
+
+def _shadow(variant, extra_port, vocab=None):
+    """FIXTURE copy of the DC-link package with its own variant key (PR-S1-106); not a source structure."""
+    pkg = copy.deepcopy(DCLINKS)
+    if vocab:
+        pkg["requires"] = [{"package_id": vocab, "version": PORTTYPES["version"]}]
+    pkg["package"] = f"topo.pin{variant}"
+    pkg["label"] = "FIXTURE test package for PR-S1-106 (pinned replay); not a source structure"
+    pkg["topologies"][0]["variant"] = variant
+    for t in pkg["object_types"]:
+        t["key"] = t["key"].replace("dcl.2w", f"dcl.{variant}")
+    pkg["topologies"][0]["root"] = pkg["topologies"][0]["root"].replace("dcl.2w", f"dcl.{variant}")
+    if extra_port:
+        stage = pkg["object_types"][1]
+        stage["ports"].append({**stage["ports"][0], "name": "DC_2W_X"})
+    return pkg
+
+
+def test_106_verification_replays_the_pinned_topology_not_a_later_shadow(conn, world, sql):
+    """A tenant topology published later with the same key@version wins name resolution (N-30); the replay must still
+    use the pinned SYSTEM revision, so verification stays clean."""
+    s = S1(conn, world, sql)
+    variant = "p" + uuid.uuid4().hex[:10]
+    vocab = f"vocab.pin_{variant}"
+    publish(conn, world, None, dict(copy.deepcopy(PORTTYPES), package=vocab), system=True)
+    publish(conn, world, None, _shadow(variant, False, vocab), system=True)
+    s.inst("sys/dclink[1]", f"dcl/{variant}@1.0.0", {})
+    rs = RevisionServiceImpl(conn, s.tenant)
+    rs.submit(s.ctx, s.rev)                                          # the lockfile header is written at submit (N-75)
+    assert rs.verify_lockfile(s.ctx, s.rev).structure_hashes_ok
+    publish(conn, world, "T1", _shadow(variant, True))              # the tenant shadow, a different structure
+    rep = rs.verify_lockfile(s.ctx, s.rev)
+    assert rep.structure_hashes_ok, rep.mismatches
+
+
+def test_103_pinned_ids_are_refused_outside_the_replay_and_must_match_the_reference(conn, world, sql):
+    s = S1(conn, world, sql)
+    tid = s.q("SELECT r.id FROM wp4a.topology_revision r JOIN wp4a.topology_variant v ON v.id = r.variant_id "
+              "JOIN wp4a.topology_definition d ON d.id = v.definition_id WHERE d.key = 'dcl' AND v.variant_key = '2w' "
+              "AND r.tenant_id = %s", (s.tenant,))[0][0]
+    with pytest.raises(PortError) as e:                             # the public path refuses pinned ids
+        s.svc.instantiate(s.ctx, s.rev, "sys/inverter[1]", INV_REF, F_S1, "k1", _pinned_topology_revision_id=tid)
+    assert_code(e, "FORBIDDEN")
+    with conn.transaction(force_rollback=True):                     # the replay: a mismatch or unknown id is a PortError
+        conn.execute("SELECT set_config('peep.tenant_id', %s, true)", (str(s.tenant),))
+        replay = StructureServiceImpl(conn, s.tenant, scratch=True)
+        for pinned in (tid, uuid.uuid4()):
+            with pytest.raises(PortError) as e:
+                replay.instantiate(s.ctx, s.rev, "sys/inverter[1]", INV_REF, F_S1, f"k-{pinned}",
+                                   _pinned_topology_revision_id=pinned)
+            assert_code(e, "PATH_NOT_FOUND")
+
+
+@pytest.mark.parametrize("failures,ok", [(1, True), (3, False)])
+def test_013_a_serialization_conflict_in_the_copy_is_retried_then_refused(r, monkeypatch, failures, ok):
+    """PR-S1-013 / review r2 observation 107: the SERIALIZABLE copy retries COPY_ATTEMPTS (3) times."""
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    real, calls = RevisionServiceImpl._copy, []
+
+    def flaky(self, c, ctx, source, target):
+        calls.append(target)
+        if len(calls) <= failures:
+            raise psycopg.errors.SerializationFailure("FIXTURE: simulated concurrent change")
+        return real(self, c, ctx, source, target)
+
+    monkeypatch.setattr(RevisionServiceImpl, "_copy", flaky)
+    variant = r.world.t["T1"]["variant"]
+    if ok:
+        child = r.r.create_draft(r.ctx, variant, parent=r.rev)
+        assert len(calls) == 2 and r.state(child) == "DRAFT"
+    else:
+        with pytest.raises(PortError) as e:
+            r.r.create_draft(r.ctx, variant, parent=r.rev)
+        assert_code(e, "REVISION_CONFLICT")
+        assert len(calls) == 3
+        assert r.w("SELECT count(*) FROM wp2.design_revision WHERE parent_revision_id = %s", (r.rev,))[0][0] == 0
