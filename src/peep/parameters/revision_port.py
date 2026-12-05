@@ -13,6 +13,8 @@ from typing import Any
 from uuid import UUID
 
 from peep.db.copying import copy_registry, copy_table
+from peep.db.session import as_module
+from peep.design_model.element_port import element_paths
 
 #: WP3 tables copied by the S1 §6.3 copy, in insert order.
 COPY_TABLES: tuple[tuple[str, str], ...] = (
@@ -47,12 +49,14 @@ def p4_findings(c, revision: UUID) -> list[str]:
     """S1 §4.9 P4: every SELECTABLE option present in the revision resolves to a permitted value. Configurability comes
     from the definition (PR-S1-002); every lock stage of S1 is at or before the freeze, so no option is skipped (N-91)."""
     out = []
-    for path, dkey, status, form, enum_val, forms, enums in c.execute(
-            "SELECT coalesce(o.path, pi.path, n.net_path), d.key, p.epistemic_status, p.value_form, p.enum_val, d.value_forms, "
-            "d.enum_values FROM wp3.parameter_instance p JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
-            "LEFT JOIN wp4a.design_object o ON o.id = p.bindable_id LEFT JOIN wp4a.port_instance pi ON pi.id = p.bindable_id "
-            "LEFT JOIN wp4a.net_instance n ON n.id = p.bindable_id "
-            "WHERE p.design_revision_id = %s AND d.configurability = 'SELECTABLE' ORDER BY 2, 1", (revision,)).fetchall():
+    with as_module(c, "peep_wp4a"):                              # paths from WP4A's port (PR-S1-104)
+        paths = element_paths(c, revision)
+    rows = sorted(((paths.get(bid), dkey, *rest) for bid, dkey, *rest in c.execute(
+        "SELECT p.bindable_id, d.key, p.epistemic_status, p.value_form, p.enum_val, d.value_forms, d.enum_values "
+        "FROM wp3.parameter_instance p JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
+        "WHERE p.design_revision_id = %s AND d.configurability = 'SELECTABLE'", (revision,)).fetchall()),
+        key=lambda r: (r[1], r[0] or ""))
+    for path, dkey, status, form, enum_val, forms, enums in rows:
         if status == "UNKNOWN":
             out.append(f"{dkey} on {path}: SELECTABLE option is UNKNOWN")
         elif form not in (forms or []):
@@ -80,10 +84,8 @@ def _num(v: Any) -> Any:
 def serialise(c, revision: UUID) -> dict[str, Any]:
     """WP3 CONTENT rows by path or key, no revision-row UUIDs (S1 §4.6 content_hash scope; N-84)."""
     q = {"r": revision}
-    paths = {r[0]: r[1] for r in c.execute(
-        "SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %(r)s UNION ALL "
-        "SELECT id, path FROM wp4a.port_instance WHERE design_revision_id = %(r)s UNION ALL "
-        "SELECT id, net_path FROM wp4a.net_instance WHERE design_revision_id = %(r)s", q)}
+    with as_module(c, "peep_wp4a"):                              # paths from WP4A's port (PR-S1-104)
+        paths = element_paths(c, revision)
     ctx = {r[0]: r[1] for r in c.execute("SELECT id, key FROM wp3.operating_context WHERE design_revision_id = %(r)s", q)}
     env = {r[0]: r[1] for r in c.execute("SELECT id, key FROM wp3.operating_envelope WHERE design_revision_id = %(r)s", q)}
     envelopes = [[k, v] for k, v in c.execute(

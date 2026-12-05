@@ -101,6 +101,12 @@ def test_003_a_release_freeze_is_blocked_by_unbound_ports(r):
 @pytest.mark.parametrize("role,table", [
     ("peep_wp2", "wp4a.design_object"), ("peep_wp2", "wp3.parameter_instance"), ("peep_wp4a", "wp3.parameter_instance"),
     ("peep_wp4a", "wp2.lockfile_topology_pin"), ("peep_wp5", "wp4a.net_instance"), ("peep_wp3", "wp2.lockfile_topology_pin"),
+    # 0007 (PR-S1-104): WP3 reads the structure and WP3/WP4A read the revision state only through the owners' ports
+    *[("peep_wp3", f"wp4a.{t}") for t in ("design_object", "port_instance", "port_instance_terminal", "net_instance",
+                                           "net_membership", "net_alias", "port_binding", "port_binding_endpoint",
+                                           "terminal_nc_declaration", "structure_finding")],
+    ("peep_wp3", "wp2.design_revision"), ("peep_wp4a", "wp2.design_revision"),
+    *[(role, f"wp2.{t}") for role in ("peep_wp3", "peep_wp4a", "peep_wp5") for t in ("lockfile", "lockfile_package_pin")],
 ])
 def test_004_modules_read_other_modules_instance_tables_only_where_a_consumer_exists(r, conn, role, table):
     with pytest.raises(psycopg.errors.InsufficientPrivilege), unit_of_work(conn, role, r.tenant) as c:
@@ -208,9 +214,10 @@ def test_010a_stage_instance_carries_its_ports_and_matches_the_contract(conn, wo
 def test_010b_the_configuration_is_a_wp3_record(conn, world, sql):
     s = S1(conn, world, sql)
     s.inst()
-    rows = s.sql("peep_wp3", s.tenant, "SELECT o.path, c.configuration FROM wp3.stage_configuration c "
-                 "JOIN wp4a.design_object o ON o.id = c.stage_object_id WHERE c.design_revision_id = %s ORDER BY 1",
-                 (s.rev,), fetch=True)
+    cfg = s.sql("peep_wp3", s.tenant, "SELECT stage_object_id, configuration FROM wp3.stage_configuration "
+                "WHERE design_revision_id = %s", (s.rev,), fetch=True)
+    paths = dict(s.q("SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %s", (s.rev,)))
+    rows = sorted((paths[o], c) for o, c in cfg)                   # each table read by its owner (0007)
     assert rows == [("sys", {}), ("sys/inverter[1]", F_S1)]
     cols = {r[0] for r in s.q("SELECT column_name FROM information_schema.columns WHERE table_schema = 'wp4a' "
                               "AND table_name = 'design_object'")}
@@ -369,3 +376,25 @@ def test_013_a_serialization_conflict_in_the_copy_is_retried_then_refused(r, mon
         assert_code(e, "REVISION_CONFLICT")
         assert len(calls) == 3
         assert r.w("SELECT count(*) FROM wp2.design_revision WHERE parent_revision_id = %s", (r.rev,))[0][0] == 0
+
+
+def test_n96_position_gate_ports_reached_by_the_stage_gate_ports_are_not_required(r):
+    """Owner decision (round 2): stage level only. The switch positions' GATE ports reach the stage's GATE_HI/GATE_LO
+    through the leg's gate nets, so only the stage ports are reported."""
+    found = {f.element_path for f in r.svc.validate_structure(r.ctx, r.rev).findings if f.code == "PORT_UNBOUND"}
+    assert not {p for p in found if p.endswith(":GATE")}
+    assert {f"sys/inverter[1]:GATE_{s}[{ph}]" for s in ("HI", "LO") for ph in "ABC"} <= found
+    assert {"sys:AC_OUT", "sys/inverter[1]:AC_OUT"} <= found
+
+
+def test_104_wp3_and_wp4a_work_through_the_owners_ports_without_table_grants(r):
+    """The whole walking skeleton (bind, set, propose, validate, freeze) runs with the 0007 grants: the r fixture built
+    it, here a proposal by path and a frozen-revision refusal go through WP4A's and WP2's ports."""
+    prop = r.p.propose(r.ai, r.rev, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", V("SCALAR", num=18, unit="kHz"),
+                       "FIXTURE rationale", [])
+    assert prop.revision == r.rev
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    with pytest.raises(PortError) as e:
+        r.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", r.dw, ATTR_DV, V("SCALAR", num=10, unit="kHz"))
+    assert_code(e, "REVISION_FROZEN")

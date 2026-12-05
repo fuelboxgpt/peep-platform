@@ -1,6 +1,6 @@
 # S1-R — result of round 2 fixes (answer to `REVIEW_claude_r2.md`)
 
-Branch `task/S1-R`. Suite: 682 passed (`PEEP_REQUIRE_DB=1 python3 -m pytest -q`); ruff clean on `src`, `tests`,
+Branch `task/S1-R`. Suite: 702 passed (`PEEP_REQUIRE_DB=1 python3 -m pytest -q`); ruff clean on `src`, `tests`,
 `migrations` (the 44 remaining ruff items are older, in `docs/architecture/build`, `registers` and `worksheets`).
 
 ## Findings fixed
@@ -14,15 +14,21 @@ Branch `task/S1-R`. Suite: 682 passed (`PEEP_REQUIRE_DB=1 python3 -m pytest -q`)
 | PR-S1-106 | New test: a SYSTEM topology is pinned, then the tenant publishes a different structure under the same key@version (wins name resolution, N-30); verification stays clean only because the replay uses the pinned id. | `test_106_verification_replays_the_pinned_topology_not_a_later_shadow` |
 | Obs. (013 retry untested) | Test simulates serialization failures: one failure → retried and copied; three → REVISION_CONFLICT, nothing left behind. | `test_013_a_serialization_conflict_in_the_copy_is_retried_then_refused` (2) |
 
-## Not changed — needs the owner
+## Owner decisions of round 2, applied (`DECISIONS.md`, DR-049)
 
-| Item | Why it waits |
+| Item | Applied | Proof |
+|---|---|---|
+| PR-S1-104 "Fix now in S1" | New WP4A port `design_model/element_port.py` (find, describe, location, paths) used by WP3; new WP2 port `revision/state_port.py` used by WP3 and WP4A; migration 0007 removes the read grants the reviewer listed. Sweep: each instance table (`wp2.design_revision`/`lockfile*`/`freeze*`, `wp3.*` instance, `wp4a.*` instance) is now named only in its owner module (grep over `src/peep`). Shared knowledge tables stay readable. | `test_004_…` (24 grant cases; 18 fail without 0007), `test_104_…` (propose by path, frozen refusal) and the whole suite running under the narrowed grants |
+| Gate ports "stage level only" | PORT_UNBOUND skips a port whose terminals are all exposed by ports of enclosing objects, directly or through one net (N-96, how it is applied — PROPOSED). Sample design: 14 → 8 warnings. | `test_n96_position_gate_ports_reached_by_the_stage_gate_ports_are_not_required` |
+| N-90…N-95 "Approve all" | DR-048 and register now say APPROVED (round 2) | Text |
+| E.8 refinement | DR-049 item 3; register row | Text |
+
+## Still waiting for the owner
+
+| Item | Why |
 |---|---|
-| PR-S1-104 (WP3/WP4A still read other modules' tables; some grants wider than needed) | Owner choice: extend the port refactor to WP3 and WP4A now, or record an exception to the module rule. |
-| Configurability vs E.8 (E.8 calls the definition's value a *default*) | The owner decided "configurability equals the definition's" (PR-S1-002); recording it as a refinement of E.8 needs the owner's OK. |
-| Decision times (DECISIONS.md, DCP-001) and `tasks/CL-03-06/DECISIONS.md` still saying GC-07 NOT APPROVED | Only the owner can confirm when he answered; then the records are corrected. |
-| N-90 detail: do position-level GATE ports count as required when the stage's own GATE ports expose the same cells? (14 PORT_UNBOUND on the bound R fixture) | Owner choice. |
-| N-90…N-95 | Proposals; each needs the owner's answer. |
+| N-96 (general port-coverage rule used to apply "stage level only") | It is wider than GATE ports, so it needs its own OK. |
+| Decision times in `DECISIONS.md` and DCP-001; `tasks/CL-03-06/DECISIONS.md` still says GC-07 NOT APPROVED | Only the owner can confirm when he answered; then the records are corrected. |
 
 ## Observations kept as they are (with reason)
 
@@ -31,11 +37,12 @@ Branch `task/S1-R`. Suite: 682 passed (`PEEP_REQUIRE_DB=1 python3 -m pytest -q`)
 - The quantity recheck runs one query per parameter value on each binding. Correct today; a set-based query is a
   performance item for S2 profiling, not an S1 requirement.
 
-## NEW proposal for the owner
+## NEW items
 
-| ID | Proposal |
-|---|---|
-| N-95 | Merged-net markers stay as rows (owner decision on PR-S1-001) but are not part of the content identity (`content_hash`); their pre-merge names are already in the net aliases. |
+| ID | Proposal | Status |
+|---|---|---|
+| N-95 | Merged-net markers stay as rows (owner decision on PR-S1-001) but are not part of the content identity (`content_hash`); their pre-merge names are already in the net aliases. | APPROVED (round 2) |
+| N-96 | A port is not required when each of its terminals is a terminal of a port of an enclosing object, or on one net with one. | PROPOSED |
 
 ## Author self-check (tasks/README.md)
 
@@ -44,4 +51,5 @@ Branch `task/S1-R`. Suite: 682 passed (`PEEP_REQUIRE_DB=1 python3 -m pytest -q`)
 3. Tests through the public path: `bind_ports`, `instantiate`, `create_draft`, `verify_lockfile`, `freeze`.
 4. Owner decisions word for word: nothing is marked APPROVED that the owner did not answer.
 5. Defect classes swept: other `_pinned` uses (only the two methods); other stored findings a binding can clear
-   (only CV-02, PORT_UNBOUND); other APPROVED claims for N-items (DR-048, register, 0006 — all corrected).
+   (only CV-02, PORT_UNBOUND); other APPROVED claims for N-items (DR-048, register, 0006 — all corrected); the
+   module-boundary class across every module (grep of instance-table names over `src/peep`, listed above).

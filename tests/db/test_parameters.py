@@ -46,9 +46,9 @@ class P(S1):
         return self.p.set_parameter(self.ctx, self.rev, path, key, ctx, attrs, value, **kw)
 
     def q(self, statement, params=()):
-        """Reads as WP3: since 0006 WP4A has no read access to WP3 instance tables (PR-S1-004); WP3 reads the structure.
-        WP2's lockfile tables are read as WP2."""
-        role = "peep_wp2" if "wp2.lockfile" in statement else "peep_wp3"
+        """Reads as the owning module (0006, 0007; PR-S1-004, -104): WP2 tables as WP2, WP3 tables as WP3, otherwise WP4A."""
+        role = ("peep_wp2" if "wp2.lockfile" in statement or "wp2.design_revision" in statement
+                else "peep_wp3" if "wp3." in statement else "peep_wp4a")
         return self.sql(role, self.tenant, statement, params, fetch=True)
 
     def get(self, path, key, ctx):
@@ -380,9 +380,9 @@ def test_gc03_net_bound_value_moves_to_the_unified_net(p):
     _bind_dclink(p)
     rec = p.get("sys/dclink[1]#P", "net.dc_rail.v_dc", OP5)               # old path resolves through the alias
     assert rec is not None and rec.attributes.epistemic_status == "UNKNOWN"
-    net = p.q("SELECT n.net_path FROM wp3.parameter_instance i JOIN wp4a.net_instance n ON n.id = i.bindable_id "
-              "WHERE i.design_revision_id = %s", (p.rev,))
-    assert net == [("sys#pos[dclink-1-DC_2W]",)]
+    ids = [r[0] for r in p.q("SELECT bindable_id FROM wp3.parameter_instance WHERE design_revision_id = %s", (p.rev,))]
+    net = p.q("SELECT net_path FROM wp4a.net_instance WHERE id = ANY(%s)", (ids,))   # each table read by its owner (0007)
+    assert len(ids) == 1 and net == [("sys#pos[dclink-1-DC_2W]",)]
 
 
 def test_gc03_same_value_on_both_nets_refuses_the_binding(p):

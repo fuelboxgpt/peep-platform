@@ -13,3 +13,14 @@
 | PR-S1-012: V.3 rule 4 (tenant_id in FKs) | **Add tenant_id** to the revision-scoped foreign keys in a new migration (0006) |
 
 The other findings (PR-S1-005…009, 011, 013…017) need no owner decision and are fixed in the same task.
+
+## Round 2 — owner decisions on 2026-12-06 (question card after `REVIEW_claude_r2.md`)
+
+**Owner decision:** options chosen in the Claude session question card on 2026-12-06 (time to be confirmed by the owner).
+
+| Item | Decision (option chosen) |
+|---|---|
+| N-90…N-95 (proposals in `RESULT_r1.md` and `RESULT_r2.md`) | **Approve all** |
+| Position-level GATE ports when the stage's own GATE ports expose the same switches | **Stage level only**: per-position gate ports become optional, no duplicate warnings |
+| PR-S1-104: WP3 and WP4A still read other modules' tables | **Fix now in S1**, before the S1 Codex review |
+| Configurability vs E.8 (E.8 calls the definition's setting a default) | **Yes, record refinement**: the owner's decision on PR-S1-002 is recorded as a refinement of E.8 |

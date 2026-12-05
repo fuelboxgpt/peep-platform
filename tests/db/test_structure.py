@@ -48,7 +48,7 @@ class S1:
 
     def q(self, statement, params=()):
         """Reads as WP4A; WP2's lockfile tables are read as WP2 (since 0006 only WP2 reads them; PR-S1-004)."""
-        role = "peep_wp2" if "wp2.lockfile" in statement else "peep_wp4a"
+        role = "peep_wp2" if "wp2.lockfile" in statement or "wp2.design_revision" in statement else "peep_wp4a"
         return self.sql(role, self.tenant, statement, params, fetch=True)
 
     def net_sizes(self, stage="sys/inverter[1]"):

@@ -18,10 +18,12 @@ from uuid import UUID
 
 import psycopg
 
-from peep.db.session import unit_of_work
+from peep.db.session import as_module, unit_of_work
+from peep.design_model import element_port as wp4a
 from peep.design_model.ports import ParameterAttributes, ParameterValue
 from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES
 from peep.parameters.units import same_dimension
+from peep.revision import state_port as wp2
 from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
 from peep.shared.context import CallContext
@@ -85,13 +87,8 @@ class ParameterServiceImpl:
 
     @staticmethod
     def _editable(c, revision: UUID) -> None:
-        row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
-        if not row:
-            raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
-        if row[0] in ("FROZEN", "SUPERSEDED"):
-            raise PortError("REVISION_FROZEN", f"revision {revision} is {row[0]}")
-        if row[0] != "DRAFT":
-            raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
+        with as_module(c, "peep_wp2"):                          # WP2 owns the revision state (PR-S1-104)
+            wp2.require_draft(c, revision)
 
     @staticmethod
     def _human(ctx: CallContext, what: str) -> None:
@@ -137,48 +134,26 @@ class ParameterServiceImpl:
                 raise PortError("PATH_SYNTAX", str(e)) from e
             if p.element_class == ElementClass.TERMINAL:
                 raise PortError("BINDABLE_TYPE_MISMATCH", f"{bindable} is a terminal; terminals are not bindable")
-            table = {ElementClass.PORT: ("wp4a.port_instance", "path"), ElementClass.NET: ("wp4a.net_instance", "net_path")}.get(
-                p.element_class, ("wp4a.design_object", "path"))
-            active = " AND merged_into IS NULL" if p.element_class == ElementClass.NET else ""
-            row = c.execute(f"SELECT id FROM {table[0]} WHERE design_revision_id = %s AND {table[1]} = %s{active}",
-                            (revision, bindable)).fetchone()
-            if not row and p.element_class == ElementClass.NET:
-                row = c.execute("SELECT net_instance_id FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s",
-                                (revision, bindable)).fetchone()
-            if not row:
+            with as_module(c, "peep_wp4a"):                    # WP4A owns the structure (PR-S1-104)
+                found = wp4a.find_bindable(c, revision, p.element_class, bindable)
+            if found is None:
                 raise PortError("PATH_NOT_FOUND", f"{bindable} not found")
-            bid = row[0]
+            bid = found
         else:
             if bindable.kind.value not in ("DESIGN_OBJECT", "PORT_INSTANCE", "NET_INSTANCE"):
                 raise PortError("BINDABLE_TYPE_MISMATCH", f"a {bindable.kind.value} is not bindable")
             bid = bindable.id
-        row = c.execute(
-            "SELECT 'DESIGN_OBJECT', t.key FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
-            "WHERE o.id = %(i)s AND o.design_revision_id = %(r)s "
-            "UNION ALL SELECT 'PORT_INSTANCE', pt.key FROM wp4a.port_instance p JOIN wp4a.port_type pt ON pt.id = p.port_type_id "
-            "WHERE p.id = %(i)s AND p.design_revision_id = %(r)s "
-            "UNION ALL SELECT 'NET_INSTANCE', n.domain_kind FROM wp4a.net_instance n WHERE n.id = %(i)s AND n.design_revision_id = %(r)s",
-            {"i": bid, "r": revision}).fetchone()
-        if row and row[0] == "NET_INSTANCE":                     # a net merged by a binding: its value goes to the merged net
-            merged = c.execute("SELECT merged_into FROM wp4a.net_instance WHERE id = %s", (bid,)).fetchone()[0]
-            if merged is not None:                               # PR-S1-001 (merged_into is always the final net)
-                bid = merged
-        if not row:
+        with as_module(c, "peep_wp4a"):
+            described = wp4a.describe_bindable(c, revision, bid)
+        if described is None:
             raise PortError("PATH_NOT_FOUND", f"bindable {bid} not found in this revision")
-        return bid, row[0], row[1]
+        return described        # a merged net resolves to the net it was merged into (PR-S1-001)
 
     @staticmethod
     def _location(c, bid: UUID, kind: str) -> set[UUID]:
-        """Nets at a bindable's electrical location (S1 §4.5 'overlapping location')."""
-        if kind == "NET_INSTANCE":
-            return {bid}
-        if kind == "PORT_INSTANCE":
-            q = ("SELECT DISTINCT m.net_instance_id FROM wp4a.port_instance_terminal pt JOIN wp4a.net_membership m "
-                 "ON (m.design_object_id, m.terminal_def_id, m.terminal_index) = (pt.design_object_id, pt.terminal_def_id, "
-                 "pt.terminal_index) WHERE pt.port_instance_id = %s")
-        else:
-            q = "SELECT DISTINCT net_instance_id FROM wp4a.net_membership WHERE design_object_id = %s"
-        return {r[0] for r in c.execute(q, (bid,))}
+        """Nets at a bindable's electrical location (S1 §4.5 'overlapping location'), from WP4A's port."""
+        with as_module(c, "peep_wp4a"):
+            return wp4a.location(c, bid, kind)
 
     @staticmethod
     def _check_target(d: Definition, kind: str, element: str, context_type: str) -> None:
@@ -388,8 +363,9 @@ class ParameterServiceImpl:
         if not rationale or not rationale.strip():
             raise PortError("STATUS_NOT_PERMITTED", "a proposal needs a rationale")
         with self._uow() as c:
-            row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
-            if not row:
+            with as_module(c, "peep_wp2"):
+                state = wp2.revision_state(c, revision)
+            if state is None:
                 raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
             d = self._definition(c, definition_version)
             bid, kind, element = self._bindable(c, revision, target)

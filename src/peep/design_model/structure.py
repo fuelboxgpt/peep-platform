@@ -27,6 +27,7 @@ from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, Port
 from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, StagePort, ValidationReport
 from peep.design_model.validation import run_checks
 from peep.revision.audit import audits_frozen_writes
+from peep.revision.state_port import require_draft
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -317,14 +318,8 @@ class StructureServiceImpl:
 
     @staticmethod
     def _revision_state(c, revision: UUID) -> str:
-        row = c.execute("SELECT state FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
-        if not row:
-            raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
-        if row[0] in ("FROZEN", "SUPERSEDED"):
-            raise PortError("REVISION_FROZEN", f"revision {revision} is {row[0]}")
-        if row[0] != "DRAFT":
-            raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
-        return row[0]
+        with as_module(c, "peep_wp2"):                          # WP2 owns the revision state (PR-S1-104)
+            return require_draft(c, revision)
 
     def _replay_only(self, op: str) -> None:
         """The ``_pinned_*`` arguments exist for the verification replay inside a rolled-back scratch revision only."""
