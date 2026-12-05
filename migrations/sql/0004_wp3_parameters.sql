@@ -92,9 +92,12 @@ END $$;
 CREATE TABLE wp3.operating_envelope (
   tenant_id            uuid NOT NULL,
   id                   uuid PRIMARY KEY,
+  kind                 text NOT NULL DEFAULT 'OPERATING_ENVELOPE' CHECK (kind = 'OPERATING_ENVELOPE'),   -- R-08 (CX-CL-11d-D-001)
   design_revision_id   uuid NOT NULL,
   key                  text NOT NULL CHECK (key ~ '^[A-Z][A-Z0-9_-]*$'),
   variables            jsonb NOT NULL DEFAULT '{}',
+  FOREIGN KEY (tenant_id, id, kind, design_revision_id)
+      REFERENCES platform.entity(tenant_id, id, kind, design_revision_id),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
   UNIQUE (design_revision_id, key),
   UNIQUE (id, design_revision_id)
@@ -121,6 +124,18 @@ CREATE TABLE wp3.operating_context (
 CREATE UNIQUE INDEX ux_one_design_wide ON wp3.operating_context (design_revision_id) WHERE context_type = 'DESIGN_WIDE';
 
 -- ======================================================================= proposals (R-07)
+-- Which value columns a value form may use (N-73 revised after CX-CL-11d-D-002). UNKNOWN rows carry none (separate CHECK).
+CREATE FUNCTION wp3.value_columns_match(form text, num numeric, lo numeric, hi numeric, b boolean, e text, s jsonb, a uuid)
+  RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE form
+    WHEN 'SCALAR'     THEN num_nonnulls(lo, hi, b, e, s, a) = 0
+    WHEN 'INTERVAL'   THEN num_nonnulls(num, b, e, s, a) = 0
+    WHEN 'BOOLEAN'    THEN num_nonnulls(num, lo, hi, e, s, a) = 0
+    WHEN 'ENUM'       THEN num_nonnulls(num, lo, hi, b, s, a) = 0
+    WHEN 'STRUCTURED' THEN num_nonnulls(num, lo, hi, b, e, a) = 0
+    WHEN 'ARTIFACT'   THEN num_nonnulls(num, lo, hi, b, e, s) = 0
+    ELSE false END $$;
+
 CREATE TABLE wp3.parameter_proposal (
   tenant_id            uuid NOT NULL,
   id                   uuid PRIMARY KEY,
@@ -144,7 +159,15 @@ CREATE TABLE wp3.parameter_proposal (
   FOREIGN KEY (tenant_id, context_id, context_kind, design_revision_id)
       REFERENCES platform.entity(tenant_id, id, kind, design_revision_id),
   FOREIGN KEY (definition_version_id, bindable_kind) REFERENCES wp3.parameter_definition_version(id, bindable_kind),
-  UNIQUE (id, design_revision_id)
+  UNIQUE (id, design_revision_id),
+  -- a proposal always carries a complete value of its form (CX-CL-11d-D-005); S1 proposals use four forms (N-86)
+  CHECK (value_form IN ('SCALAR','INTERVAL','BOOLEAN','ENUM')),
+  CHECK (value_form <> 'SCALAR' OR num IS NOT NULL),
+  CHECK (value_form <> 'INTERVAL' OR (lo IS NOT NULL AND hi IS NOT NULL AND lo <= hi)),
+  CHECK (value_form <> 'BOOLEAN' OR bool_val IS NOT NULL),
+  CHECK (value_form <> 'ENUM' OR enum_val IS NOT NULL),
+  CONSTRAINT proposal_value_columns_match_form CHECK (wp3.value_columns_match(value_form, num, lo, hi, bool_val, enum_val,
+                                                                            NULL, NULL))
 );
 
 -- ======================================================================= parameter instances (R-03; S1 §6.4 DDL)
@@ -200,12 +223,18 @@ CREATE TABLE wp3.parameter_instance (
   CHECK (value_form <> 'INTERVAL' OR epistemic_status = 'UNKNOWN' OR (lo IS NOT NULL AND hi IS NOT NULL AND lo <= hi)),
   CHECK (value_form <> 'SCALAR' OR epistemic_status = 'UNKNOWN' OR num IS NOT NULL),
   CHECK (value_form <> 'ENUM' OR epistemic_status = 'UNKNOWN' OR enum_val IS NOT NULL),
-  CHECK (value_form <> 'BOOLEAN' OR epistemic_status = 'UNKNOWN' OR bool_val IS NOT NULL)
+  CHECK (value_form <> 'BOOLEAN' OR epistemic_status = 'UNKNOWN' OR bool_val IS NOT NULL),
+  CHECK (value_form <> 'STRUCTURED' OR epistemic_status = 'UNKNOWN' OR structured IS NOT NULL),   -- CX-CL-11d-D-002
+  CHECK (value_form <> 'ARTIFACT' OR epistemic_status = 'UNKNOWN' OR artifact_ref IS NOT NULL),
+  -- exclusivity: only the form's own columns carry a value (CX-CL-11d-D-002, N-73)
+  CONSTRAINT param_value_columns_match_form CHECK (wp3.value_columns_match(value_form, num, lo, hi, bool_val, enum_val,
+                                                                         structured, artifact_ref))
 );
 CREATE INDEX ix_param_quantity ON wp3.parameter_instance (design_revision_id, context_id, quantity_identity);
 
 -- ======================================================================= registry kinds (S1 §6.2; ids.KIND_INFO)
 INSERT INTO platform.entity_kind VALUES
+  ('OPERATING_ENVELOPE', 'WP3', true, 'CONTENT', 'wp3.operating_envelope'),
   ('OPERATING_CONTEXT',  'WP3', true, 'CONTENT', 'wp3.operating_context'),
   ('PARAMETER_INSTANCE', 'WP3', true, 'CONTENT', 'wp3.parameter_instance'),
   ('PARAMETER_PROPOSAL', 'WP3', true, 'RECORD',  'wp3.parameter_proposal');
@@ -227,7 +256,7 @@ BEGIN
     EXECUTE format('CREATE POLICY tenant_isolation ON %s USING (tenant_id = platform.current_tenant()) '
                    'WITH CHECK (tenant_id = platform.current_tenant())', t);
   END LOOP;
-  FOREACH t IN ARRAY ARRAY['wp3.operating_context','wp3.parameter_instance'] LOOP
+  FOREACH t IN ARRAY ARRAY['wp3.operating_envelope','wp3.operating_context','wp3.parameter_instance'] LOOP
     EXECUTE format('CREATE TRIGGER tr2_registry AFTER DELETE ON %s FOR EACH ROW '
                    'EXECUTE FUNCTION platform.tr2_delete_registry_row()', t);
   END LOOP;

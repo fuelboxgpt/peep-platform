@@ -1,0 +1,1 @@
+Only the form's own columns carry a value: a SCALAR value has no enum_val (CX-CL-11d-D-002).

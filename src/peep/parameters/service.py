@@ -20,6 +20,7 @@ import psycopg
 
 from peep.db.session import unit_of_work
 from peep.design_model.ports import ParameterAttributes, ParameterValue
+from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES
 from peep.parameters.units import same_dimension
 from peep.shared.actors import ActorKind
 from peep.shared.context import CallContext
@@ -29,6 +30,7 @@ from peep.shared.paths import ElementClass, PathSyntaxError
 from peep.shared.paths import parse as parse_path
 
 _NUMERIC = ("SCALAR", "INTERVAL")
+_FORM_FIELDS = {"SCALAR": {"num"}, "INTERVAL": {"lo", "hi"}, "BOOLEAN": {"bool_val"}, "ENUM": {"enum_val"}}
 _KEY = re.compile(r"^[A-Z][A-Z0-9_-]*(/[A-Z][A-Z0-9_-]*)?$")
 
 
@@ -179,11 +181,24 @@ class ParameterServiceImpl:
             raise PortError("CONTEXT_TYPE_NOT_ALLOWED", f"{d.key} takes contexts {d.contexts}, not {context_type}")
 
     @staticmethod
-    def _check_value(d: Definition, value: ParameterValue | None) -> None:
+    def _check_value(d: Definition, value: ParameterValue | None, *, complete: bool = False) -> None:
+        """Form, enum membership, unit dimension; and only the form's own fields carry a value (CX-CL-11d-D-002/005).
+
+        ``complete``: the form's payload must be present (proposals, and non-UNKNOWN writes)."""
         if value is None:
             return
         if value.value_form not in d.value_forms:
             raise PortError("VALUE_FORM_MISMATCH", f"{d.key} takes {d.value_forms}, not {value.value_form}")
+        if value.value_form not in S1_FORMS:
+            raise PortError("VALUE_FORM_MISMATCH", f"value form {value.value_form} is not supported in S1 (N-86)")
+        own = _FORM_FIELDS[value.value_form]
+        stray = [f for f in ("num", "lo", "hi", "bool_val", "enum_val") if f not in own and getattr(value, f) is not None]
+        if stray:
+            raise PortError("VALUE_FORM_MISMATCH", f"a {value.value_form} value does not use {stray}")
+        if complete and any(getattr(value, f) is None for f in own):
+            raise PortError("VALUE_FORM_MISMATCH", f"a {value.value_form} value needs {sorted(own)}")
+        if value.value_form == "INTERVAL" and value.lo is not None and value.hi is not None and value.lo > value.hi:
+            raise PortError("VALUE_FORM_MISMATCH", "an interval needs lo <= hi")
         if value.value_form == "ENUM" and value.enum_val is not None and value.enum_val not in (d.enum_values or []):
             raise PortError("VALUE_FORM_MISMATCH", f"{value.enum_val!r} is not one of {d.enum_values}")
         has_number = any(v is not None for v in (value.num, value.lo, value.hi))
@@ -236,6 +251,7 @@ class ParameterServiceImpl:
             self._editable(c, revision)
             env_vars = self._check_variables(c, variables)
             eid = uuid.uuid4()
+            self._register(c, EntityKind.OPERATING_ENVELOPE, eid, revision)       # R-08 (CX-CL-11d-D-001)
             c.execute("INSERT INTO wp3.operating_envelope (tenant_id, id, design_revision_id, key, variables) VALUES (%s,%s,%s,%s,%s)",
                       (self.tenant, eid, revision, key, json.dumps(env_vars)))
             refs = []
@@ -267,7 +283,7 @@ class ParameterServiceImpl:
         bid, kind, element = self._bindable(c, revision, bindable)
         cid, ctype, _ = self._context(c, revision, context)
         self._check_target(d, kind, element, ctype)
-        self._check_value(d, value)
+        self._check_value(d, value, complete=a.epistemic_status != "UNKNOWN")
         unknown = a.epistemic_status == "UNKNOWN"
         has_value = value is not None and any(getattr(value, f) is not None
                                               for f in ("num", "lo", "hi", "bool_val", "enum_val"))
@@ -279,6 +295,10 @@ class ParameterServiceImpl:
             raise PortError("STATUS_NOT_PERMITTED", f"status {a.epistemic_status} needs a value")
         if a.behaviour != d.behaviour:
             raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} has behaviour {d.behaviour}, not {a.behaviour}")
+        if a.configurability not in CONFIGURABILITY[a.behaviour]:             # E.8 matrix (CX-CL-11d-D-004)
+            raise PortError("CONFIGURABILITY_VIOLATION", f"{a.behaviour} parameters are not {a.configurability} (E.8)")
+        if a.epistemic_status not in STATUSES[a.behaviour]:
+            raise PortError("STATUS_NOT_PERMITTED", f"{a.behaviour} parameters cannot be {a.epistemic_status} (E.8)")
         if d.configurability == "NOT_SETTABLE" and a.configurability != "NOT_SETTABLE":
             raise PortError("CONFIGURABILITY_VIOLATION", f"{d.key} is NOT_SETTABLE")
         if a.configurability == "NOT_SETTABLE" and has_value and not override_reason:
@@ -288,6 +308,7 @@ class ParameterServiceImpl:
         if a.epistemic_status == "SPECIFIED" and a.behaviour == "INPUT" and not a.source_ref:
             raise PortError("STATUS_NOT_PERMITTED", "SPECIFIED input needs a requirement, standard or accountable-user source")
         if a.epistemic_status in ("CALCULATED", "SIMULATED", "MEASURED", "VERIFIED"):
+            # permitted by E.8, but the run or evidence record it needs does not exist in S1 (N-66, owner decision)
             raise PortError("STATUS_NOT_PERMITTED", f"status {a.epistemic_status} needs a run or evidence record (S2)")
         # DUPLICATE_QUANTITY_BINDING under a transaction lock on (revision, context, quantity identity) (S1 §6.4)
         c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"{revision}|{cid}|{d.quantity_identity}",))
@@ -355,7 +376,7 @@ class ParameterServiceImpl:
             bid, kind, element = self._bindable(c, revision, target)
             cid, ctype, _ = self._context(c, revision, context)
             self._check_target(d, kind, element, ctype)
-            self._check_value(d, value)
+            self._check_value(d, value, complete=True)
             pid = uuid.uuid4()
             self._register(c, EntityKind.PARAMETER_PROPOSAL, pid, revision)
             c.execute("INSERT INTO wp3.parameter_proposal (tenant_id, id, design_revision_id, bindable_id, bindable_kind, "

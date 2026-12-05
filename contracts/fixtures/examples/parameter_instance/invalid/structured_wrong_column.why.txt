@@ -1,0 +1,1 @@
+A STRUCTURED value must carry structured, not another column (CX-CL-11d-D-002).

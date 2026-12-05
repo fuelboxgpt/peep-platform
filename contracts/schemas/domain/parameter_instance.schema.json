@@ -390,6 +390,331 @@
           "enum_val"
         ]
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "STRUCTURED"
+          }
+        },
+        "not": {
+          "properties": {
+            "epistemic_status": {
+              "const": "UNKNOWN"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "structured"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "ARTIFACT"
+          }
+        },
+        "not": {
+          "properties": {
+            "epistemic_status": {
+              "const": "UNKNOWN"
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "artifact_ref"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "SCALAR"
+          }
+        },
+        "required": [
+          "value_form"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "lo"
+              ]
+            },
+            {
+              "required": [
+                "hi"
+              ]
+            },
+            {
+              "required": [
+                "bool_val"
+              ]
+            },
+            {
+              "required": [
+                "enum_val"
+              ]
+            },
+            {
+              "required": [
+                "structured"
+              ]
+            },
+            {
+              "required": [
+                "artifact_ref"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "INTERVAL"
+          }
+        },
+        "required": [
+          "value_form"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "num"
+              ]
+            },
+            {
+              "required": [
+                "bool_val"
+              ]
+            },
+            {
+              "required": [
+                "enum_val"
+              ]
+            },
+            {
+              "required": [
+                "structured"
+              ]
+            },
+            {
+              "required": [
+                "artifact_ref"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "BOOLEAN"
+          }
+        },
+        "required": [
+          "value_form"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "num"
+              ]
+            },
+            {
+              "required": [
+                "lo"
+              ]
+            },
+            {
+              "required": [
+                "hi"
+              ]
+            },
+            {
+              "required": [
+                "enum_val"
+              ]
+            },
+            {
+              "required": [
+                "structured"
+              ]
+            },
+            {
+              "required": [
+                "artifact_ref"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "ENUM"
+          }
+        },
+        "required": [
+          "value_form"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "num"
+              ]
+            },
+            {
+              "required": [
+                "lo"
+              ]
+            },
+            {
+              "required": [
+                "hi"
+              ]
+            },
+            {
+              "required": [
+                "bool_val"
+              ]
+            },
+            {
+              "required": [
+                "structured"
+              ]
+            },
+            {
+              "required": [
+                "artifact_ref"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "STRUCTURED"
+          }
+        },
+        "required": [
+          "value_form"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "num"
+              ]
+            },
+            {
+              "required": [
+                "lo"
+              ]
+            },
+            {
+              "required": [
+                "hi"
+              ]
+            },
+            {
+              "required": [
+                "bool_val"
+              ]
+            },
+            {
+              "required": [
+                "enum_val"
+              ]
+            },
+            {
+              "required": [
+                "artifact_ref"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "value_form": {
+            "const": "ARTIFACT"
+          }
+        },
+        "required": [
+          "value_form"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "num"
+              ]
+            },
+            {
+              "required": [
+                "lo"
+              ]
+            },
+            {
+              "required": [
+                "hi"
+              ]
+            },
+            {
+              "required": [
+                "bool_val"
+              ]
+            },
+            {
+              "required": [
+                "enum_val"
+              ]
+            },
+            {
+              "required": [
+                "structured"
+              ]
+            }
+          ]
+        }
+      }
     }
   ]
 }
