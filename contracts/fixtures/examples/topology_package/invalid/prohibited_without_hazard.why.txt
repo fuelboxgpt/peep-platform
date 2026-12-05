@@ -1,0 +1,1 @@
+PROHIBITED states need a hazard (WP4A §16.3)

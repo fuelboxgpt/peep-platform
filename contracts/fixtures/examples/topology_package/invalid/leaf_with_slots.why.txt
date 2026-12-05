@@ -1,0 +1,1 @@
+LEAF types have no slots

@@ -9,8 +9,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 
-@dataclass(frozen=True)
+@dataclass(eq=False)
 class PortError(Exception):
+    """Not frozen: Python sets ``__traceback__`` on exceptions as they propagate (for example through a
+    context manager), which a frozen dataclass forbids (found in CL-11b, self-finding CL-11b-001)."""
+
     code: str
     message: str
     element_path: str | None = None

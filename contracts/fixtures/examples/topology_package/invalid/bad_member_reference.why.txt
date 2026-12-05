@@ -1,0 +1,1 @@
+Members are 'slot[idx].TERMINAL[idx]' or 'self.TERMINAL[idx]'

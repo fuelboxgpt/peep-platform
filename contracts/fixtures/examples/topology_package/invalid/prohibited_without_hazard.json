@@ -1,0 +1,434 @@
+{
+  "package": "topo.cells",
+  "version": "1.4.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "SRC WP4A \u00a717.1, with applicability and interlocks converted to the neutral AST (OD-01a) and reverse_path_impl read as configuration option config.reverse_path_impl (GB-04). pos.diode terminals A/K: FIXTURE (WP4A \u00a78.1 text). Parameters content-only (projected in CL-11d)",
+  "requires": [
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.0.0"
+    }
+  ],
+  "index_domains": [
+    {
+      "key": "PHASE",
+      "kind": "ENUM",
+      "bound_to": "config.phase_labels",
+      "default": [
+        "A",
+        "B",
+        "C"
+      ]
+    }
+  ],
+  "object_types": [
+    {
+      "key": "pos.switch",
+      "kind": "LEAF",
+      "terminals": [
+        {
+          "name": "HV",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        },
+        {
+          "name": "LV",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        },
+        {
+          "name": "CTRL",
+          "nature": "SIGNAL",
+          "domain": "GATE_DRIVE",
+          "direction": "IN",
+          "reference": "CTRL_REF"
+        },
+        {
+          "name": "CTRL_REF",
+          "nature": "SIGNAL",
+          "domain": "GATE_DRIVE",
+          "direction": "IN",
+          "internal_tie": "LV"
+        },
+        {
+          "name": "TH_CASE",
+          "nature": "THERMAL",
+          "direction": "PASSIVE",
+          "required": false
+        }
+      ],
+      "ports": [
+        {
+          "name": "GATE",
+          "type": "GATE_DRIVE",
+          "members": {
+            "ctrl": "CTRL",
+            "ref": "CTRL_REF"
+          }
+        }
+      ],
+      "parameters": [
+        {
+          "key": "reverse_path_impl",
+          "form": "ENUM",
+          "values": [
+            "CO_PACKED_DIODE",
+            "BODY_DIODE",
+            "SYNCHRONOUS_CHANNEL",
+            "DISCRETE"
+          ],
+          "configurability": "SELECTABLE"
+        },
+        {
+          "key": "v_block_rated",
+          "quantity": "voltage",
+          "form": "SCALAR",
+          "default_role": "CONSTRAINT",
+          "source": "component"
+        },
+        {
+          "key": "v_stress_max",
+          "quantity": "voltage",
+          "form": "SCALAR",
+          "default_role": "DERIVED",
+          "contexts": [
+            "ENVELOPE_AGGREGATE"
+          ],
+          "aggregation": "MAX"
+        },
+        {
+          "key": "t_j",
+          "quantity": "temperature",
+          "form": "SCALAR",
+          "default_role": "DERIVED",
+          "contexts": [
+            "OPERATING_POINT"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pos.diode",
+      "kind": "LEAF",
+      "label": "FIXTURE terminals (WP4A \u00a78.1: anode on LV, cathode on HV)",
+      "terminals": [
+        {
+          "name": "A",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        },
+        {
+          "name": "K",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        }
+      ]
+    },
+    {
+      "key": "cell.halfbridge",
+      "kind": "COMPOSITE",
+      "is_switching_cell": true,
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "MID",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "G_HI",
+          "nature": "SIGNAL",
+          "domain": "GATE_DRIVE",
+          "boundary": true,
+          "isolation_group": "HI"
+        },
+        {
+          "name": "GR_HI",
+          "nature": "SIGNAL",
+          "domain": "GATE_DRIVE",
+          "boundary": true,
+          "isolation_group": "HI"
+        },
+        {
+          "name": "G_LO",
+          "nature": "SIGNAL",
+          "domain": "GATE_DRIVE",
+          "boundary": true,
+          "isolation_group": "LO"
+        },
+        {
+          "name": "GR_LO",
+          "nature": "SIGNAL",
+          "domain": "GATE_DRIVE",
+          "boundary": true,
+          "isolation_group": "LO"
+        }
+      ],
+      "slots": [
+        {
+          "name": "S_hi",
+          "type": "pos.switch",
+          "role": "CONTROLLED_SWITCH",
+          "ordinal": 1
+        },
+        {
+          "name": "S_lo",
+          "type": "pos.switch",
+          "role": "CONTROLLED_SWITCH",
+          "ordinal": 2
+        },
+        {
+          "name": "D_hi",
+          "type": "pos.diode",
+          "role": "REVERSE_PATH_DIODE",
+          "min": 0,
+          "max": 1,
+          "ordinal": 3,
+          "applicability": {
+            "op": "eq",
+            "args": [
+              {
+                "param": "config.reverse_path_impl",
+                "bind": "self/S_hi"
+              },
+              {
+                "enum": "DISCRETE"
+              }
+            ]
+          }
+        },
+        {
+          "name": "D_lo",
+          "type": "pos.diode",
+          "role": "REVERSE_PATH_DIODE",
+          "min": 0,
+          "max": 1,
+          "ordinal": 4,
+          "applicability": {
+            "op": "eq",
+            "args": [
+              {
+                "param": "config.reverse_path_impl",
+                "bind": "self/S_lo"
+              },
+              {
+                "enum": "DISCRETE"
+              }
+            ]
+          }
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "S_hi.HV",
+            "D_hi.K"
+          ]
+        },
+        {
+          "name": "MID",
+          "domain": "SWITCHING_NODE",
+          "potential": "SWITCHING",
+          "members": [
+            "self.MID",
+            "S_hi.LV",
+            "S_lo.HV",
+            "D_hi.A",
+            "D_lo.K"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "S_lo.LV",
+            "D_lo.A"
+          ]
+        },
+        {
+          "name": "G_HI",
+          "domain": "GATE_DRIVE",
+          "members": [
+            "self.G_HI",
+            "S_hi.CTRL"
+          ]
+        },
+        {
+          "name": "GR_HI",
+          "domain": "GATE_DRIVE",
+          "members": [
+            "self.GR_HI",
+            "S_hi.CTRL_REF"
+          ]
+        },
+        {
+          "name": "G_LO",
+          "domain": "GATE_DRIVE",
+          "members": [
+            "self.G_LO",
+            "S_lo.CTRL"
+          ]
+        },
+        {
+          "name": "GR_LO",
+          "domain": "GATE_DRIVE",
+          "members": [
+            "self.GR_LO",
+            "S_lo.CTRL_REF"
+          ]
+        }
+      ],
+      "switching_states": [
+        {
+          "key": "P",
+          "class": "VALID",
+          "gates": {
+            "S_hi": "ON",
+            "S_lo": "OFF"
+          },
+          "output": "P",
+          "paths": {
+            "pos": [
+              [
+                "S_hi",
+                "CHANNEL_FWD"
+              ]
+            ],
+            "neg": [
+              [
+                "S_hi",
+                "REVERSE_PATH"
+              ]
+            ]
+          }
+        },
+        {
+          "key": "N",
+          "class": "VALID",
+          "gates": {
+            "S_hi": "OFF",
+            "S_lo": "ON"
+          },
+          "output": "N",
+          "paths": {
+            "pos": [
+              [
+                "S_lo",
+                "REVERSE_PATH"
+              ]
+            ],
+            "neg": [
+              [
+                "S_lo",
+                "CHANNEL_FWD"
+              ]
+            ]
+          }
+        },
+        {
+          "key": "Z",
+          "class": "TRANSITIONAL",
+          "gates": {
+            "S_hi": "OFF",
+            "S_lo": "OFF"
+          },
+          "output": "CURRENT_DEPENDENT",
+          "paths": {
+            "pos": [
+              [
+                "S_lo",
+                "REVERSE_PATH"
+              ]
+            ],
+            "neg": [
+              [
+                "S_hi",
+                "REVERSE_PATH"
+              ]
+            ]
+          }
+        },
+        {
+          "key": "SHOOT_THROUGH",
+          "class": "PROHIBITED",
+          "gates": {
+            "S_hi": "ON",
+            "S_lo": "ON"
+          }
+        }
+      ],
+      "transitions": [
+        {
+          "from": "P",
+          "to": "N",
+          "sequence": [
+            "off:S_hi",
+            "wait:t_dead",
+            "on:S_lo"
+          ]
+        },
+        {
+          "from": "N",
+          "to": "P",
+          "sequence": [
+            "off:S_lo",
+            "wait:t_dead",
+            "on:S_hi"
+          ]
+        }
+      ],
+      "interlocks": [
+        {
+          "op": "not",
+          "args": [
+            {
+              "op": "and",
+              "args": [
+                {
+                  "op": "eq",
+                  "args": [
+                    {
+                      "param": "state.gate",
+                      "bind": "self/S_hi"
+                    },
+                    {
+                      "enum": "ON"
+                    }
+                  ]
+                },
+                {
+                  "op": "eq",
+                  "args": [
+                    {
+                      "param": "state.gate",
+                      "bind": "self/S_lo"
+                    },
+                    {
+                      "enum": "ON"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -28,6 +28,9 @@ _CODE = re.compile(r"^([A-Z][A-Z0-9_]+): (.*)$", re.DOTALL)
 CONSTRAINT_CODES = {
     "ux_one_draft_per_variant": "REVISION_CONFLICT",
     "package_version_tenant_id_package_id_version_key": "PACKAGE_IMMUTABLE",
+    "topology_revision_variant_id_semver_key": "PACKAGE_IMMUTABLE",         # PR-CL-11b-012
+    "topology_definition_tenant_id_key_key": "PACKAGE_IMMUTABLE",
+    "topology_variant_definition_id_variant_key_key": "PACKAGE_IMMUTABLE",
 }
 
 

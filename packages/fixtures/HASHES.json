@@ -1,0 +1,23 @@
+{
+  "_note": "Golden hashes of the S1 fixture packages (CL-11b R-08). Regenerated in r2 after PR-CL-11b-007/010/013/014 changed the fixtures and the structural view. Regenerate only with an intended package change, and say so in the commit.",
+  "topo.cells@1.4.0": {
+    "content_hash": "27b8a3b7fd4168fadd26245d19c9b8a8a3155bba996dfa3c2772fe11e9aef34d",
+    "structure_hash": "8635b253250a7d07900709f0680df80465daaf54b2a10e19adda3e82b7c96088",
+    "topologies": {}
+  },
+  "topo.inverters@2.3.0": {
+    "content_hash": "55f5aa9a9b593d2fa31b2425f904cee90b76bb2c06c944dfbfb70b822b74ce18",
+    "structure_hash": "d524fef6d21421a3620f82cab146244765fe67bc3300e7cb38dd4d76916afc4b",
+    "topologies": {
+      "inv.vsi2l/3w": {
+        "content_hash": "e53de814a10b71c4a54dd7b77300b36fe5726c397deaaa7ed268d9703acd0ae5",
+        "structure_hash": "6b20b645c3d647c4af3613b77508cd1c52d6a16fa6ce1dbe22378955ca616e53"
+      }
+    }
+  },
+  "vocab.porttypes@1.1.0": {
+    "content_hash": "428ece71d6d30c4b44a83dc668cf4ad52ba5225e5bde4a1d6ed82d191d96b6a7",
+    "structure_hash": null,
+    "topologies": {}
+  }
+}
