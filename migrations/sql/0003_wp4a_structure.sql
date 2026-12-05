@@ -177,18 +177,37 @@ CREATE TABLE wp4a.port_binding_endpoint (
   FOREIGN KEY (port_binding_id, design_revision_id) REFERENCES wp4a.port_binding(id, design_revision_id),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id)
 );
--- At commit every binding has exactly its two endpoint rows (a binding cannot bypass the endpoint key)
-CREATE FUNCTION wp4a.tr_binding_endpoints() RETURNS trigger
+-- At commit every binding has exactly its two endpoint rows, checked from both sides: after any change to a binding
+-- and after any INSERT, UPDATE or DELETE of an endpoint row (old and new binding). A binding and its endpoints can be
+-- deleted together (DRAFT edit); an endpoint alone cannot be removed or moved (CX-CL-11c-D-005).
+CREATE FUNCTION wp4a.check_binding_endpoints(bid uuid) RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp4a AS $$
 DECLARE b record; n int;
 BEGIN
-  SELECT * INTO b FROM wp4a.port_binding WHERE id = NEW.id;
-  IF NOT FOUND THEN RETURN NULL; END IF;                         -- deleted since
+  SELECT * INTO b FROM wp4a.port_binding WHERE id = bid;
+  IF NOT FOUND THEN
+    IF EXISTS (SELECT 1 FROM wp4a.port_binding_endpoint e WHERE e.port_binding_id = bid) THEN
+      PERFORM platform.raise_code('BINDING_EXISTS', format('endpoint rows of deleted binding %s remain', bid));
+    END IF;
+    RETURN;
+  END IF;
   SELECT count(*) INTO n FROM wp4a.port_binding_endpoint e
    WHERE e.port_binding_id = b.id AND e.port_instance_id IN (b.port_a_id, b.port_b_id);
   IF n <> 2 OR EXISTS (SELECT 1 FROM wp4a.port_binding_endpoint e WHERE e.port_binding_id = b.id
                          AND e.port_instance_id NOT IN (b.port_a_id, b.port_b_id)) THEN
-    PERFORM platform.raise_code('BINDING_EXISTS', format('binding %s lacks its two endpoint rows', b.id));
+    PERFORM platform.raise_code('BINDING_EXISTS', format('binding %s must have exactly its two endpoint rows', b.id));
+  END IF;
+END $$;
+
+CREATE FUNCTION wp4a.tr_binding_endpoints() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp4a AS $$
+BEGIN
+  IF TG_TABLE_NAME = 'port_binding' THEN
+    PERFORM wp4a.check_binding_endpoints(CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END);
+    IF TG_OP = 'UPDATE' AND OLD.id <> NEW.id THEN PERFORM wp4a.check_binding_endpoints(OLD.id); END IF;
+  ELSE
+    IF TG_OP IN ('UPDATE', 'DELETE') THEN PERFORM wp4a.check_binding_endpoints(OLD.port_binding_id); END IF;
+    IF TG_OP IN ('INSERT', 'UPDATE') THEN PERFORM wp4a.check_binding_endpoints(NEW.port_binding_id); END IF;
   END IF;
   RETURN NULL;
 END $$;
@@ -330,7 +349,9 @@ CREATE TRIGGER tr07_ref BEFORE INSERT OR UPDATE ON wp2.lockfile_topology_pin FOR
   wp4a.tr_instance_knowledge_ref('topology_revision_id:wp4a.topology_revision');
 CREATE TRIGGER tr07_knowledge_ref BEFORE INSERT OR UPDATE ON wp2.lockfile_topology_pin
   FOR EACH ROW EXECUTE FUNCTION platform.tr_knowledge_ref('package_version_id');
-CREATE CONSTRAINT TRIGGER tr08_endpoints AFTER INSERT OR UPDATE ON wp4a.port_binding
+CREATE CONSTRAINT TRIGGER tr08_endpoints AFTER INSERT OR UPDATE OR DELETE ON wp4a.port_binding
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wp4a.tr_binding_endpoints();
+CREATE CONSTRAINT TRIGGER tr08_endpoints AFTER INSERT OR UPDATE OR DELETE ON wp4a.port_binding_endpoint
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wp4a.tr_binding_endpoints();
 
 -- WP4A writes its instance tables; WP2 owns lockfile section B (other modules use its port, never its table)
@@ -346,6 +367,8 @@ GRANT SELECT ON wp4a.design_object, wp4a.port_instance, wp4a.port_instance_termi
 GRANT CREATE ON SCHEMA wp4a TO peep_integrity;
 ALTER FUNCTION wp4a.tr_instance_knowledge_ref() OWNER TO peep_integrity;
 ALTER FUNCTION wp4a.tr_binding_endpoints() OWNER TO peep_integrity;
+ALTER FUNCTION wp4a.check_binding_endpoints(uuid) OWNER TO peep_integrity;
+REVOKE ALL ON FUNCTION wp4a.check_binding_endpoints(uuid) FROM PUBLIC;
 REVOKE CREATE ON SCHEMA wp4a FROM peep_integrity;
 
 RESET ROLE;

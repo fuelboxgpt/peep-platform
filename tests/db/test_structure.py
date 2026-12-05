@@ -520,3 +520,45 @@ def test_cx_r05_error_in_applicability_is_undetermined_not_a_guess(conn, world, 
     r = s.inst(topo="inv.vsi2l/3w@1.2.1")
     assert r.outcome.value == "UNDETERMINED"
     assert {f.code for f in r.findings} == {"EXPR_TYPE_ERROR"}
+
+
+def _bound(s1):
+    s1.inst()
+    s1.inst("sys/dclink[1]", DCL, {})
+    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_OUT"), s1.port("sys/inverter[1]:DC_IN"))
+    return s1.q("SELECT id FROM wp4a.port_binding WHERE design_revision_id = %s", (s1.rev,))[0][0]
+
+
+def test_cx_d005_an_endpoint_cannot_be_removed_alone(s1):
+    _bound(s1)
+    with pytest.raises(PortError) as e, _wp4a(s1) as c:
+        c.execute("DELETE FROM wp4a.port_binding_endpoint WHERE port_instance_id = "
+                  "(SELECT id FROM wp4a.port_instance WHERE design_revision_id = %s AND path = 'sys/inverter[1]:DC_IN')", (s1.rev,))
+    assert_code(e, "BINDING_EXISTS")
+    assert s1.q("SELECT count(*) FROM wp4a.port_binding_endpoint WHERE design_revision_id = %s", (s1.rev,))[0][0] == 2
+
+
+def test_cx_d005_an_endpoint_cannot_be_moved(s1):
+    _bound(s1)
+    with pytest.raises(PortError) as e, _wp4a(s1) as c:
+        c.execute("UPDATE wp4a.port_binding_endpoint SET port_instance_id = (SELECT id FROM wp4a.port_instance "
+                  "WHERE design_revision_id = %s AND path = 'sys/inverter[1]:AC_OUT') WHERE port_instance_id = "
+                  "(SELECT id FROM wp4a.port_instance WHERE design_revision_id = %s AND path = 'sys/inverter[1]:DC_IN')",
+                  (s1.rev, s1.rev))
+    assert_code(e, "BINDING_EXISTS")
+
+
+def test_cx_d005_binding_and_endpoints_deleted_together_frees_the_ports(s1):
+    bid = _bound(s1)
+    with _wp4a(s1) as c:
+        c.execute("DELETE FROM wp4a.port_binding_endpoint WHERE port_binding_id = %s", (bid,))
+        c.execute("DELETE FROM wp4a.port_binding WHERE id = %s", (bid,))
+    assert s1.q("SELECT count(*) FROM platform.entity WHERE id = %s", (bid,))[0][0] == 0       # TR-2
+    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_OUT"), s1.port("sys/inverter[1]:DC_IN"))
+
+
+def test_cx_d005_a_binding_cannot_be_deleted_leaving_endpoints(s1):
+    bid = _bound(s1)
+    import psycopg
+    with pytest.raises((PortError, psycopg.errors.ForeignKeyViolation)), _wp4a(s1) as c:
+        c.execute("DELETE FROM wp4a.port_binding WHERE id = %s", (bid,))
