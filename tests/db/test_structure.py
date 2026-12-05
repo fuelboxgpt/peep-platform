@@ -169,7 +169,7 @@ def test_r05_unknown_topology(s1):
 def test_r02_every_element_is_registered(s1):
     s1.inst()
     s1.inst("sys/dclink[1]", DCL, {})
-    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_OUT"), s1.port("sys/inverter[1]:DC_IN"))
+    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_2W"), s1.port("sys/inverter[1]:DC_IN"))
     s1.svc.declare_not_connected(s1.ctx, s1.rev, "sys/inverter[1]/leg[A]/S_hi.TH_CASE", "GC-05")
     for kind, table in (("DESIGN_OBJECT", "design_object"), ("PORT_INSTANCE", "port_instance"),
                         ("NET_INSTANCE", "net_instance"), ("PORT_BINDING", "port_binding"),
@@ -201,7 +201,7 @@ def test_r12_instantiated_hash_is_uuid_free_and_configuration_sensitive(conn, wo
 def test_r09_bind_dclink_to_inverter_unifies_nets(s1):
     s1.inst()
     s1.inst("sys/dclink[1]", DCL, {})
-    dc_in, dc_out = s1.port("sys/inverter[1]:DC_IN"), s1.port("sys/dclink[1]:DC_OUT")
+    dc_in, dc_out = s1.port("sys/inverter[1]:DC_IN"), s1.port("sys/dclink[1]:DC_2W")
     b = s1.svc.bind_ports(s1.ctx, s1.rev, dc_out, dc_in)
     assert b.kind == EntityKind.PORT_BINDING
     nets = s1.svc.electrical_location(s1.ctx, s1.svc.resolve_path(s1.ctx, s1.rev, "sys/inverter[1]:DC_IN"))
@@ -226,7 +226,7 @@ def test_r09_incompatible_port_types_rejected_and_nothing_written(s1):
     s1.inst("sys/dclink[1]", DCL, {})
     before = s1.q("SELECT count(*) FROM wp4a.net_instance WHERE design_revision_id = %s", (s1.rev,))[0][0]
     with pytest.raises(PortError) as e:
-        s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_OUT"), s1.port("sys/inverter[1]:AC_OUT"))
+        s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_2W"), s1.port("sys/inverter[1]:AC_OUT"))
     assert_code(e, "PORT_TYPE_INCOMPATIBLE")
     assert s1.q("SELECT count(*) FROM wp4a.net_instance WHERE design_revision_id = %s", (s1.rev,))[0][0] == before
     assert s1.q("SELECT count(*) FROM wp4a.port_binding WHERE design_revision_id = %s", (s1.rev,))[0][0] == 0
@@ -249,7 +249,7 @@ def test_r10_cv04_rail_short_through_binding(conn, world, sql):
     publish(conn, world, "T1", swapped)
     s.inst()
     s.inst("sys/dclink[1]", "dcl/2w_swapped@1.0.0", {})
-    s.svc.bind_ports(s.ctx, s.rev, s.port("sys/dclink[1]:DC_OUT"), s.port("sys/inverter[1]:DC_IN"))
+    s.svc.bind_ports(s.ctx, s.rev, s.port("sys/dclink[1]:DC_2W"), s.port("sys/inverter[1]:DC_IN"))
     f = s.svc.validate_structure(s.ctx, s.rev).findings
     assert len(s.errors(f, "CV-04")) == 2
     stored = s.q("SELECT code FROM wp4a.structure_finding WHERE design_revision_id = %s AND run_scope LIKE 'bind:%%'", (s.rev,))
@@ -443,7 +443,7 @@ def _bound_pair(conn, world, sql, label, reverse=False):
     s.inst("sys/dclink[1]", DCL, {})
     before = s.q("SELECT instantiated_structure_hash FROM wp2.lockfile_topology_pin WHERE design_revision_id = %s "
                  "AND stage_path = 'sys/inverter[1]'", (s.rev,))[0][0]
-    a, b = s.port("sys/dclink[1]:DC_OUT"), s.port("sys/inverter[1]:DC_IN")
+    a, b = s.port("sys/dclink[1]:DC_2W"), s.port("sys/inverter[1]:DC_IN")
     s.svc.bind_ports(s.ctx, s.rev, *((b, a) if reverse else (a, b)))
     pins = dict(s.q("SELECT stage_path, instantiated_structure_hash FROM wp2.lockfile_topology_pin WHERE design_revision_id = %s",
                     (s.rev,)))
@@ -459,7 +459,7 @@ def test_cx_d002_d003_binding_refreshes_section_b_and_names_independently_of_uui
     from peep.design_model.structure import instantiated_hash
     with _wp4a(s1_) as c:
         assert pins1["sys/inverter[1]"] == instantiated_hash(c, s1_.rev, "sys/inverter[1]")
-    assert nets1 == nets2 == ["sys#neg[dclink-1-DC_OUT]", "sys#pos[dclink-1-DC_OUT]"]
+    assert nets1 == nets2 == ["sys#neg[dclink-1-DC_2W]", "sys#pos[dclink-1-DC_2W]"]
     assert pins1 == pins2                                                      # equivalent designs, equal hashes
 
 
@@ -467,7 +467,7 @@ def test_cx_d004_a_port_is_bound_once_on_either_side(s1):
     s1.inst()
     s1.inst("sys/inverter[2]")
     s1.inst("sys/dclink[1]", DCL, {})
-    out = s1.port("sys/dclink[1]:DC_OUT")
+    out = s1.port("sys/dclink[1]:DC_2W")
     s1.svc.bind_ports(s1.ctx, s1.rev, out, s1.port("sys/inverter[1]:DC_IN"))
     with pytest.raises(PortError) as e:
         s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/inverter[2]:DC_IN"), out)
@@ -525,7 +525,7 @@ def test_cx_r05_error_in_applicability_is_undetermined_not_a_guess(conn, world, 
 def _bound(s1):
     s1.inst()
     s1.inst("sys/dclink[1]", DCL, {})
-    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_OUT"), s1.port("sys/inverter[1]:DC_IN"))
+    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_2W"), s1.port("sys/inverter[1]:DC_IN"))
     return s1.q("SELECT id FROM wp4a.port_binding WHERE design_revision_id = %s", (s1.rev,))[0][0]
 
 
@@ -554,7 +554,7 @@ def test_cx_d005_binding_and_endpoints_deleted_together_frees_the_ports(s1):
         c.execute("DELETE FROM wp4a.port_binding_endpoint WHERE port_binding_id = %s", (bid,))
         c.execute("DELETE FROM wp4a.port_binding WHERE id = %s", (bid,))
     assert s1.q("SELECT count(*) FROM platform.entity WHERE id = %s", (bid,))[0][0] == 0       # TR-2
-    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_OUT"), s1.port("sys/inverter[1]:DC_IN"))
+    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_2W"), s1.port("sys/inverter[1]:DC_IN"))
 
 
 def test_cx_d005_a_binding_cannot_be_deleted_leaving_endpoints(s1):

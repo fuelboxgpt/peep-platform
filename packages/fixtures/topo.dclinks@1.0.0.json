@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "package_type": "TOPOLOGY",
   "change_class": "MINOR",
-  "label": "PROPOSED — GC-07 NOT APPROVED. Structure of dcl.2w from the DCP-001 GC-07 proposal (no source defines it; S1 Q-10; the WP4A owner must supply or confirm it before S1 exit). Topology key 'dcl' with variant '2w' so that the reference reads dcl/2w@1.0.0. pos.cap_bank terminal names A/K and the one-element bank (parallel count is a parameter, OD-08): FIXTURE",
+  "label": "PROPOSED — GC-07 NOT APPROVED. Structure of dcl.2w from the DCP-001 GC-07 proposal (no source defines it; S1 Q-10; the WP4A owner must supply or confirm it before S1 exit). Topology key 'dcl' with variant '2w' so that the reference reads dcl/2w@1.0.0. Port name DC_2W as in S1 §4.1 (owner decision N-56, 2026-12-05; the GC-07 proposal said DC_OUT). pos.cap_bank terminal names A/K and the one-element bank (parallel count is a parameter, OD-08): FIXTURE",
   "requires": [
     {"package_id": "vocab.porttypes", "version": "1.1.0"}
   ],
@@ -24,7 +24,7 @@
         {"name": "N", "nature": "POWER", "boundary": true}
       ],
       "ports": [
-        {"name": "DC_OUT", "type": "DC_BUS_2W", "members": {"pos": "P", "neg": "N"}, "power_flow": "BIDIR"}
+        {"name": "DC_2W", "type": "DC_BUS_2W", "members": {"pos": "P", "neg": "N"}, "power_flow": "BIDIR"}
       ],
       "slots": [
         {"name": "cap_bank", "type": "pos.cap_bank", "role": "CAPACITOR_BANK", "ordinal": 1}
