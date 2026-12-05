@@ -66,6 +66,31 @@ def unit_of_work(conn: psycopg.Connection, role: str, tenant_id: UUID | None,
 
 
 @contextmanager
+def scratch_unit_of_work(conn: psycopg.Connection, role: str) -> Iterator[psycopg.Connection]:
+    """A savepoint inside an open scratch transaction, as ``role`` (CL-11e R-08, verification replay only).
+
+    The caller owns the outer transaction, has set the tenant in it, and always rolls it back
+    (``conn.transaction(force_rollback=True)``), so the role set here never outlives the scratch work
+    (the PR-CL-11a-007 concern does not arise). Errors map as in ``unit_of_work``.
+    """
+    if role not in MODULE_ROLES:
+        raise ValueError(f"unknown module role {role!r}")
+    if conn.info.transaction_status != TransactionStatus.INTRANS:
+        raise RuntimeError("scratch_unit_of_work needs an open scratch transaction")
+    try:
+        with conn.transaction():
+            conn.execute(f'SET LOCAL ROLE "{role}"')
+            yield conn
+    except psycopg.errors.RaiseException as exc:
+        raise to_port_error(exc) from exc
+    except psycopg.errors.IntegrityError as exc:
+        name = exc.diag.constraint_name
+        if name in CONSTRAINT_CODES:
+            raise PortError(CONSTRAINT_CODES[name], exc.diag.message_primary or str(exc)) from exc
+        raise
+
+
+@contextmanager
 def release_unit_of_work(conn: psycopg.Connection) -> Iterator[psycopg.Connection]:
     """Unit of work for the release process (SYSTEM packages), on its own login connection."""
     with unit_of_work(conn, RELEASE_ROLE, None, _allowed=frozenset({RELEASE_ROLE})) as c:

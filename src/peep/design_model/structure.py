@@ -22,7 +22,7 @@ import psycopg
 
 from peep.analysis.evaluator_v0 import UNKNOWN, EvaluatorV0, binding_key, params_of
 from peep.analysis.ports import Truth
-from peep.db.session import unit_of_work
+from peep.db.session import scratch_unit_of_work, unit_of_work
 from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, PortDef, SlotDef
 from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, ValidationReport
 from peep.design_model.validation import run_checks
@@ -299,11 +299,14 @@ def instantiated_hash(c, revision: UUID, stage_path: str) -> str:
 class StructureServiceImpl:
     """Implements ``peep.design_model.ports.StructureService`` and ``PathResolver`` for one session."""
 
-    def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID, *, scratch: bool = False):
         self.conn = conn
         self.tenant = tenant_id
+        self.scratch = scratch          # inside a rolled-back verification transaction (CL-11e R-08)
 
     def _uow(self, role: str = "peep_wp4a"):
+        if self.scratch:
+            return scratch_unit_of_work(self.conn, role)
         return unit_of_work(self.conn, role, self.tenant)
 
     # ------------------------------------------------------------------ helpers

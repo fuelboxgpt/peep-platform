@@ -1,13 +1,25 @@
-"""WP2 lockfile pins, sections A and B (S1 §4.6, §6.4) — task CL-11c.
+"""WP2 lockfile: pins (sections A and B, CL-11c), header and lockfile_hash (CL-11e) — S1 §4.6, §6.4.
 
 WP2 owns the lockfile tables. Other modules call these functions (WP2's in-process port) inside their own
-transaction after switching to ``peep_wp2``; they never write the tables themselves. Header and hash computation
-arrive with the freeze in CL-11e.
+transaction after switching to ``peep_wp2``; they never write the tables themselves.
+
+lockfile_hash (SRC Rev 1.1 §7.2): SHA-256 over canonical JSON of all sections except the hash itself. The header
+fields other than the hash are part of the hashed text. Section C follows GC-01 (APPROVED): exactly the method
+bindings the analysis plan requires, empty while the plan is empty (S1 has no analysis plan). D is empty without
+component assignments. E is absent until OD-06.
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
+
+from peep import __version__
+from peep.shared.canonical import sha256_hex
+
+LOCKFILE_SCHEMA = "peep-lockfile/0.1"
+GENERATOR_VERSION = f"peep {__version__}"
 
 
 def pin_packages(c, tenant: UUID, revision: UUID, package_version_id: UUID) -> list[UUID]:
@@ -38,3 +50,81 @@ def update_instantiated_hash(c, revision: UUID, stage_path: str, instantiated_st
     """Section B follows the structure while the revision is DRAFT (binding changes it; CX-CL-11c-D-002)."""
     c.execute("UPDATE wp2.lockfile_topology_pin SET instantiated_structure_hash = %s "
               "WHERE design_revision_id = %s AND stage_path = %s", (instantiated_structure_hash, revision, stage_path))
+
+
+# ------------------------------------------------------------------------------------------- header (CL-11e R-03)
+def pin_referenced_packages(c, tenant: UUID, revision: UUID) -> None:
+    """Section A covers every package the revision's content references (P1 "every knowledge reference resolves").
+
+    Topology packages are pinned at instantiation; this adds the packages of every object type in the structure (the
+    system root's package included) and of every parameter definition used, each with its dependency closure.
+    """
+    rows = c.execute(
+        "SELECT DISTINCT t.package_version_id FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+        "WHERE o.design_revision_id = %(r)s UNION SELECT DISTINCT d.package_version_id FROM wp3.parameter_instance p "
+        "JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id WHERE p.design_revision_id = %(r)s",
+        {"r": revision}).fetchall()
+    for (pid,) in sorted(rows):
+        pin_packages(c, tenant, revision, pid)
+
+
+def _iso(ts: datetime) -> str:
+    return ts.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def sections(c, revision: UUID) -> dict[str, Any]:
+    """Sections A–D as stored (sorted, no UUIDs), in the shape of contracts/schemas/domain/lockfile.schema.json."""
+    pins = c.execute(
+        "SELECT p.id, p.package_id, p.version, l.content_hash, p.package_type FROM wp2.lockfile_package_pin l "
+        "JOIN wp2.package_version p ON p.id = l.package_version_id WHERE l.design_revision_id = %s", (revision,)).fetchall()
+    deps: dict[UUID, list[dict[str, str]]] = {}
+    for pid, dep_id, dep_ver in c.execute(
+            "SELECT d.package_version_id, r.package_id, r.version FROM wp2.package_dependency d "
+            "JOIN wp2.package_version r ON r.id = d.resolved_package_version_id WHERE d.package_version_id = ANY(%s)",
+            ([p[0] for p in pins],)).fetchall():
+        deps.setdefault(pid, []).append({"package_id": dep_id, "semver": dep_ver})
+    a = sorted(({"package_id": pkg, "version": ver, "content_hash": h.strip(), "package_type": ptype,
+                 "depends_on": sorted(deps.get(pid, []), key=lambda d: (d["package_id"], d["semver"]))}
+                for pid, pkg, ver, h, ptype in pins), key=lambda x: (x["package_id"], x["version"]))
+    b = [{"stage_path": sp, "topology_package": {"package_id": pkg, "semver": ver},
+          "topology_revision": f"{dkey}/{vkey}@{sem}", "structure_hash": sh.strip(),
+          "instantiated_structure_hash": ih.strip()}
+         for sp, pkg, ver, dkey, vkey, sem, sh, ih in c.execute(
+            "SELECT t.stage_path, p.package_id, p.version, d.key, v.variant_key, r.semver, t.structure_hash, "
+            "t.instantiated_structure_hash FROM wp2.lockfile_topology_pin t JOIN wp2.package_version p ON p.id = t.package_version_id "
+            "JOIN wp4a.topology_revision r ON r.id = t.topology_revision_id JOIN wp4a.topology_variant v ON v.id = r.variant_id "
+            "JOIN wp4a.topology_definition d ON d.id = v.definition_id WHERE t.design_revision_id = %s ORDER BY t.stage_path",
+            (revision,)).fetchall()]
+    return {"A": a, "B": b, "C": [], "D": []}
+
+
+def lockfile_hash(header: dict[str, Any], body: dict[str, Any]) -> str:
+    """SHA-256 of canonical JSON of the header (without lockfile_hash) and sections A–D (E absent)."""
+    head = {k: v for k, v in header.items() if k != "lockfile_hash"}
+    return sha256_hex({"header": head, **body})
+
+
+def write_header(c, tenant: UUID, revision: UUID) -> dict[str, Any]:
+    """(Re)generate the header of a DRAFT revision: refresh section A, compute and store lockfile_hash."""
+    pin_referenced_packages(c, tenant, revision)
+    c.execute("DELETE FROM wp2.lockfile WHERE design_revision_id = %s", (revision,))
+    generated_at = c.execute("SELECT date_trunc('microseconds', clock_timestamp())").fetchone()[0]
+    header = {"lockfile_schema": LOCKFILE_SCHEMA, "design_revision_id": str(revision), "generated_at": _iso(generated_at),
+              "generator_version": GENERATOR_VERSION}
+    body = sections(c, revision)
+    header["lockfile_hash"] = lockfile_hash(header, body)
+    c.execute("INSERT INTO wp2.lockfile (tenant_id, design_revision_id, lockfile_schema, generated_at, generator_version, "
+              "lockfile_hash) VALUES (%s,%s,%s,%s,%s,%s)",
+              (tenant, revision, LOCKFILE_SCHEMA, generated_at, GENERATOR_VERSION, header["lockfile_hash"]))
+    return {"header": header, **body}
+
+
+def stored_document(c, revision: UUID) -> dict[str, Any] | None:
+    """The lockfile as stored: header row plus the current sections (None if no header exists)."""
+    row = c.execute("SELECT lockfile_schema, generated_at, generator_version, lockfile_hash FROM wp2.lockfile "
+                    "WHERE design_revision_id = %s", (revision,)).fetchone()
+    if not row:
+        return None
+    header = {"lockfile_schema": row[0], "design_revision_id": str(revision), "generated_at": _iso(row[1]),
+              "generator_version": row[2], "lockfile_hash": row[3].strip()}
+    return {"header": header, **sections(c, revision)}
