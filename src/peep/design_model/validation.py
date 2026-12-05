@@ -173,7 +173,9 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
                     findings.append(Finding("CV-08", "ERROR", f"{o.path}/{slot.name}" + (f"[{v}]" if v else ""),
                                             f"required slot has {n} instances (minimum {slot.min_count})"))
     # CV-09: template rule
-    findings.append(Finding("CV-09", "INFO", scope, "net-template patterns are checked at package publication (CL-11b R-07)"))
+    findings.append(Finding("CV-09", "INFO", scope, "net-template patterns are checked at package publication: CL-11b R-07, "
+                            "tests/db/test_knowledge.py::test_r07_semantic_validation_reports_the_problem_with_a_path "
+                            "(cases 'unknown net terminal', 'unknown net slot', 'index variable without indexed net')"))
     # CV-10: a connected signal terminal's reference terminal is connected in the same isolation group
     for key, (o, t) in terms.items():
         if t.reference_terminal_id is None or key not in net_of:
@@ -189,9 +191,22 @@ def run_checks(c, revision: UUID, scope: str) -> list[Finding]:
     for nid, keys in net_members.items():
         if len(keys) == 1 and not (keys[0] in terms and terms[keys[0]][1].is_boundary):
             findings.append(Finding("CV-11", "WARNING", net_info[nid][0], "net has a single member"))
-    # CV-12: NEUTRAL and PROTECTIVE_EARTH join only through a bonding object
-    for nid, keys in net_members.items():
-        doms = {terms[key][1].domain_kind for key in keys if key in terms} | {net_info[nid][1]}
-        if {"NEUTRAL", "PROTECTIVE_EARTH"} <= doms:
-            findings.append(Finding("CV-12", "ERROR", net_info[nid][0], "NEUTRAL and PROTECTIVE_EARTH share a net"))
+    # CV-12: NEUTRAL and PROTECTIVE_EARTH join only through a declared bonding object (WP4A §7.5, §7.5.1 matrix).
+    # Mapping (NEW, N-57): "through" means the NEUTRAL net and the PE net stay distinct nets and the only objects
+    # with terminals on both are declared bonding objects (slot role BONDING_OBJECT). A net that holds both domains
+    # is a direct join; an undeclared object spanning the two nets is a join through a non-bonding object.
+    def net_domains(nid):
+        return {terms[key][1].domain_kind for key in net_members[nid] if key in terms} | {net_info[nid][1]}
+    neutral = {nid for nid in net_members if "NEUTRAL" in net_domains(nid)}
+    earth = {nid for nid in net_members if "PROTECTIVE_EARTH" in net_domains(nid)}
+    for nid in sorted(neutral & earth, key=lambda n: net_info[n][0]):
+        findings.append(Finding("CV-12", "ERROR", net_info[nid][0], "NEUTRAL and PROTECTIVE_EARTH on one net (direct join)"))
+    for o in sorted(by_id.values(), key=lambda x: x.path):
+        if o.type.kind != "LEAF":                                # a composite's boundary terminals are not a join
+            continue
+        mine = {net_of[key] for key in terms if key[0] == o.id and key in net_of}
+        spans = mine & neutral and mine & earth and not (mine & neutral & earth)
+        if spans and not (o.slot and o.slot.role == "BONDING_OBJECT"):
+            findings.append(Finding("CV-12", "ERROR", o.path,
+                                    "object joins NEUTRAL and PROTECTIVE_EARTH but is not a declared bonding object"))
     return findings

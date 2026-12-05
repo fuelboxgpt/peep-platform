@@ -168,8 +168,12 @@ def test_r05_unknown_topology(s1):
 # ------------------------------------------------------------------ R-02 registry, R-12 lockfile
 def test_r02_every_element_is_registered(s1):
     s1.inst()
+    s1.inst("sys/dclink[1]", DCL, {})
+    s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/dclink[1]:DC_OUT"), s1.port("sys/inverter[1]:DC_IN"))
+    s1.svc.declare_not_connected(s1.ctx, s1.rev, "sys/inverter[1]/leg[A]/S_hi.TH_CASE", "GC-05")
     for kind, table in (("DESIGN_OBJECT", "design_object"), ("PORT_INSTANCE", "port_instance"),
-                        ("NET_INSTANCE", "net_instance")):
+                        ("NET_INSTANCE", "net_instance"), ("PORT_BINDING", "port_binding"),
+                        ("TERMINAL_NC_DECLARATION", "terminal_nc_declaration")):
         n_sub = s1.q(f"SELECT count(*) FROM wp4a.{table} WHERE design_revision_id = %s", (s1.rev,))[0][0]
         n_reg = s1.q("SELECT count(*) FROM platform.entity WHERE design_revision_id = %s AND kind = %s", (s1.rev, kind))[0][0]
         assert n_sub == n_reg > 0
@@ -391,3 +395,128 @@ def test_r01_one_net_per_terminal(s1, database):
         c.execute("INSERT INTO wp4a.net_membership SELECT tenant_id, design_revision_id, net_instance_id, design_object_id, "
                   "object_type_id, terminal_def_id, terminal_index, is_boundary FROM wp4a.net_membership "
                   "WHERE design_revision_id = %s LIMIT 1", (s1.rev,))
+
+
+# ------------------------------------------------------------------ Codex r1 (CX-CL-11c-D-001 … D-004)
+def _earth_package(version, variant, role):
+    """FIXTURE test package: a stage whose NEUTRAL and PE nets are joined by one object in slot role ``role``."""
+    return {
+        "package": "test.earth", "version": version, "package_type": "TOPOLOGY", "change_class": "MINOR",
+        "label": "FIXTURE for CV-12 tests only", "requires": [],
+        "object_types": [
+            {"key": "pos.bond", "kind": "LEAF", "terminals": [
+                {"name": "N", "nature": "POWER", "domain": "NEUTRAL", "direction": "PASSIVE"},
+                {"name": "PE", "nature": "POWER", "domain": "PROTECTIVE_EARTH", "direction": "PASSIVE"}]},
+            {"key": "test.earth.stage", "kind": "COMPOSITE", "terminals": [
+                {"name": "N", "nature": "POWER", "domain": "NEUTRAL", "boundary": True},
+                {"name": "PE", "nature": "POWER", "domain": "PROTECTIVE_EARTH", "boundary": True}],
+             "slots": [{"name": "link", "type": "pos.bond", "role": role, "ordinal": 1}],
+             "nets": [{"name": "NN", "domain": "NEUTRAL", "members": ["self.N", "link.N"]},
+                      {"name": "NPE", "domain": "PROTECTIVE_EARTH", "members": ["self.PE", "link.PE"]}]}],
+        "topologies": [{"key": "test.earth", "conversion_function": "AC_AC", "family": "TEST", "isolation": "NONE",
+                        "power_flow_capability": "BI", "variant": variant, "revision": "1.0.0", "change_class": "MINOR",
+                        "root": "test.earth.stage", "operating_modes": []}],
+    }
+
+
+def test_cx_d001_cv12_bonding_object_permitted_other_objects_and_direct_joins_not(conn, world, sql):
+    s = S1(conn, world, sql)
+    publish(conn, world, "T1", _earth_package("1.0.0", "bonded", "BONDING_OBJECT"))
+    publish(conn, world, "T1", _earth_package("1.0.1", "unbonded", "LINK"))
+    ok = s.inst("sys/earth[1]", "test.earth/bonded@1.0.0", {})
+    assert s.errors(ok.findings, "CV-12") == []                          # bonded through a declared bonding object
+    bad = s.inst("sys/earth[2]", "test.earth/unbonded@1.0.0", {})
+    assert [f.element_path for f in s.errors(bad.findings, "CV-12")] == ["sys/earth[2]/link"]
+    # a direct join: the PE boundary terminal moved onto the NEUTRAL net
+    stage = _obj(s, "sys/earth[1]")
+    nn = s.q("SELECT id FROM wp4a.net_instance WHERE design_revision_id = %s AND net_path = 'sys/earth[1]#NN'", (s.rev,))[0][0]
+    with _wp4a(s) as c:
+        c.execute("UPDATE wp4a.net_membership m SET net_instance_id = %s FROM wp4a.terminal_def t "
+                  "WHERE t.id = m.terminal_def_id AND m.design_object_id = %s AND t.name = 'PE'", (nn, stage))
+    f = s.svc.validate_structure(s.ctx, s.rev).findings
+    assert "sys/earth[1]#NN" in [x.element_path for x in s.errors(f, "CV-12")]
+
+
+def _bound_pair(conn, world, sql, label, reverse=False):
+    s = S1(conn, world, sql, label)
+    s.inst()
+    s.inst("sys/dclink[1]", DCL, {})
+    before = s.q("SELECT instantiated_structure_hash FROM wp2.lockfile_topology_pin WHERE design_revision_id = %s "
+                 "AND stage_path = 'sys/inverter[1]'", (s.rev,))[0][0]
+    a, b = s.port("sys/dclink[1]:DC_OUT"), s.port("sys/inverter[1]:DC_IN")
+    s.svc.bind_ports(s.ctx, s.rev, *((b, a) if reverse else (a, b)))
+    pins = dict(s.q("SELECT stage_path, instantiated_structure_hash FROM wp2.lockfile_topology_pin WHERE design_revision_id = %s",
+                    (s.rev,)))
+    nets = sorted(p for (p,) in s.q("SELECT net_path FROM wp4a.net_instance WHERE design_revision_id = %s AND net_path LIKE 'sys#%%'",
+                                    (s.rev,)))
+    return s, before, pins, nets
+
+
+def test_cx_d002_d003_binding_refreshes_section_b_and_names_independently_of_uuids(conn, world, sql):
+    s1_, before, pins1, nets1 = _bound_pair(conn, world, sql, "T1")
+    _, _, pins2, nets2 = _bound_pair(conn, world, sql, "T2", reverse=True)    # other UUIDs, reversed argument order
+    assert pins1["sys/inverter[1]"] != before                                  # the bind changed the pinned hash
+    from peep.design_model.structure import instantiated_hash
+    with _wp4a(s1_) as c:
+        assert pins1["sys/inverter[1]"] == instantiated_hash(c, s1_.rev, "sys/inverter[1]")
+    assert nets1 == nets2 == ["sys#neg[dclink-1-DC_OUT]", "sys#pos[dclink-1-DC_OUT]"]
+    assert pins1 == pins2                                                      # equivalent designs, equal hashes
+
+
+def test_cx_d004_a_port_is_bound_once_on_either_side(s1):
+    s1.inst()
+    s1.inst("sys/inverter[2]")
+    s1.inst("sys/dclink[1]", DCL, {})
+    out = s1.port("sys/dclink[1]:DC_OUT")
+    s1.svc.bind_ports(s1.ctx, s1.rev, out, s1.port("sys/inverter[1]:DC_IN"))
+    with pytest.raises(PortError) as e:
+        s1.svc.bind_ports(s1.ctx, s1.rev, s1.port("sys/inverter[2]:DC_IN"), out)
+    assert_code(e, "BINDING_EXISTS")
+
+
+def test_cx_d004_concurrent_bindings_of_one_port_serialize(s1, database):
+    """Four sessions bind the same two ports at once: exactly one succeeds (endpoint primary key)."""
+    import threading
+
+    import psycopg
+    s1.inst()
+    a, root = s1.port("sys/inverter[1]:AC_OUT"), s1.port("sys:AC_OUT")
+    start = threading.Barrier(4)
+    res = []
+
+    def bind():
+        with psycopg.connect(database) as c:
+            svc = StructureServiceImpl(c, s1.tenant)
+            start.wait()
+            try:
+                svc.bind_ports(s1.ctx, s1.rev, root, a)
+                res.append("ok")
+            except PortError as exc:
+                res.append(exc.code)
+            except Exception as exc:  # noqa: BLE001 — recorded so the assertion shows it
+                res.append(repr(exc))
+
+    threads = [threading.Thread(target=bind) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(res) == ["BINDING_EXISTS"] * 3 + ["ok"]
+    assert s1.q("SELECT count(*) FROM wp4a.port_binding WHERE design_revision_id = %s", (s1.rev,))[0][0] == 1
+
+
+def test_cx_r05_error_in_applicability_is_undetermined_not_a_guess(conn, world, sql):
+    s = S1(conn, world, sql)
+    broken = copy.deepcopy(CELLS)
+    broken["version"] = "1.4.1"
+    for slot in broken["object_types"][2]["slots"][2:]:
+        slot["applicability"] = {"op": "eq", "args": [{"param": "config.reverse_path_impl", "bind": "self/S_hi"}, {"num": 1}]}
+    inv = copy.deepcopy(INVERTERS)
+    inv["version"] = "2.3.1"
+    inv["requires"] = [{"package_id": "topo.cells", "version": "1.4.1"}, {"package_id": "vocab.porttypes", "version": "1.1.0"}]
+    inv["topologies"][0]["revision"] = "1.2.1"
+    publish(conn, world, "T1", broken)
+    publish(conn, world, "T1", inv)
+    r = s.inst(topo="inv.vsi2l/3w@1.2.1")
+    assert r.outcome.value == "UNDETERMINED"
+    assert {f.code for f in r.findings} == {"EXPR_TYPE_ERROR"}

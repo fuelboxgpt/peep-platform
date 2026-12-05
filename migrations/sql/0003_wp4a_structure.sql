@@ -164,15 +164,33 @@ CREATE TABLE wp4a.port_binding (
   UNIQUE (port_a_id),                                          -- a port is bound at most once (BINDING_EXISTS)
   UNIQUE (port_b_id)
 );
--- A port may not be side A of one binding and side B of another
-CREATE FUNCTION wp4a.tr_port_bound_once() RETURNS trigger
+-- One endpoint row per bound port: a port is bound at most once on either side, enforced atomically by the primary
+-- key (concurrent bindings of the same port: the second waits on the key and fails; CX-CL-11c-D-004).
+ALTER TABLE wp4a.port_binding ADD CONSTRAINT port_binding_id_rev UNIQUE (id, design_revision_id);
+CREATE TABLE wp4a.port_binding_endpoint (
+  tenant_id            uuid NOT NULL,
+  design_revision_id   uuid NOT NULL,
+  port_instance_id     uuid NOT NULL,
+  port_binding_id      uuid NOT NULL,
+  CONSTRAINT port_binding_endpoint_port_once PRIMARY KEY (port_instance_id),
+  FOREIGN KEY (port_instance_id, design_revision_id) REFERENCES wp4a.port_instance(id, design_revision_id),
+  FOREIGN KEY (port_binding_id, design_revision_id) REFERENCES wp4a.port_binding(id, design_revision_id),
+  FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id)
+);
+-- At commit every binding has exactly its two endpoint rows (a binding cannot bypass the endpoint key)
+CREATE FUNCTION wp4a.tr_binding_endpoints() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp4a AS $$
+DECLARE b record; n int;
 BEGIN
-  IF EXISTS (SELECT 1 FROM wp4a.port_binding b WHERE b.id <> NEW.id
-               AND (b.port_a_id IN (NEW.port_a_id, NEW.port_b_id) OR b.port_b_id IN (NEW.port_a_id, NEW.port_b_id))) THEN
-    PERFORM platform.raise_code('BINDING_EXISTS', 'a port is bound at most once');
+  SELECT * INTO b FROM wp4a.port_binding WHERE id = NEW.id;
+  IF NOT FOUND THEN RETURN NULL; END IF;                         -- deleted since
+  SELECT count(*) INTO n FROM wp4a.port_binding_endpoint e
+   WHERE e.port_binding_id = b.id AND e.port_instance_id IN (b.port_a_id, b.port_b_id);
+  IF n <> 2 OR EXISTS (SELECT 1 FROM wp4a.port_binding_endpoint e WHERE e.port_binding_id = b.id
+                         AND e.port_instance_id NOT IN (b.port_a_id, b.port_b_id)) THEN
+    PERFORM platform.raise_code('BINDING_EXISTS', format('binding %s lacks its two endpoint rows', b.id));
   END IF;
-  RETURN NEW;
+  RETURN NULL;
 END $$;
 
 -- ======================================================================= NOT_CONNECTED declarations (R-11)
@@ -274,7 +292,7 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['wp4a.design_object','wp4a.port_instance','wp4a.port_instance_terminal','wp4a.net_instance',
-      'wp4a.net_membership','wp4a.net_alias','wp4a.port_binding','wp4a.terminal_nc_declaration',
+      'wp4a.net_membership','wp4a.net_alias','wp4a.port_binding','wp4a.port_binding_endpoint','wp4a.terminal_nc_declaration',
       'wp4a.structure_finding','wp4a.structure_operation','wp2.lockfile_topology_pin'] LOOP
     EXECUTE format('CREATE TRIGGER tr06_tenant BEFORE INSERT OR UPDATE ON %s FOR EACH ROW '
                    'EXECUTE FUNCTION platform.tr6_tenant_consistency()', t);
@@ -312,21 +330,22 @@ CREATE TRIGGER tr07_ref BEFORE INSERT OR UPDATE ON wp2.lockfile_topology_pin FOR
   wp4a.tr_instance_knowledge_ref('topology_revision_id:wp4a.topology_revision');
 CREATE TRIGGER tr07_knowledge_ref BEFORE INSERT OR UPDATE ON wp2.lockfile_topology_pin
   FOR EACH ROW EXECUTE FUNCTION platform.tr_knowledge_ref('package_version_id');
-CREATE TRIGGER tr08_bound_once BEFORE INSERT OR UPDATE ON wp4a.port_binding FOR EACH ROW EXECUTE FUNCTION wp4a.tr_port_bound_once();
+CREATE CONSTRAINT TRIGGER tr08_endpoints AFTER INSERT OR UPDATE ON wp4a.port_binding
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION wp4a.tr_binding_endpoints();
 
 -- WP4A writes its instance tables; WP2 owns lockfile section B (other modules use its port, never its table)
 GRANT SELECT, INSERT, UPDATE, DELETE ON wp4a.design_object, wp4a.port_instance, wp4a.port_instance_terminal,
-  wp4a.net_instance, wp4a.net_membership, wp4a.net_alias, wp4a.port_binding, wp4a.terminal_nc_declaration,
-  wp4a.structure_finding, wp4a.structure_operation TO peep_wp4a;
+  wp4a.net_instance, wp4a.net_membership, wp4a.net_alias, wp4a.port_binding, wp4a.port_binding_endpoint,
+  wp4a.terminal_nc_declaration, wp4a.structure_finding, wp4a.structure_operation TO peep_wp4a;
 GRANT SELECT, INSERT, UPDATE, DELETE ON wp2.lockfile_topology_pin TO peep_wp2;
 GRANT SELECT ON wp2.lockfile_topology_pin TO peep_wp3, peep_wp4a, peep_wp5, peep_integrity;
 GRANT SELECT ON wp4a.design_object, wp4a.port_instance, wp4a.port_instance_terminal, wp4a.net_instance,
-  wp4a.net_membership, wp4a.net_alias, wp4a.port_binding, wp4a.terminal_nc_declaration, wp4a.structure_finding
-  TO peep_wp2, peep_wp3, peep_wp5, peep_ai, peep_integrity;
+  wp4a.net_membership, wp4a.net_alias, wp4a.port_binding, wp4a.port_binding_endpoint, wp4a.terminal_nc_declaration,
+  wp4a.structure_finding TO peep_wp2, peep_wp3, peep_wp5, peep_ai, peep_integrity;
 
 GRANT CREATE ON SCHEMA wp4a TO peep_integrity;
 ALTER FUNCTION wp4a.tr_instance_knowledge_ref() OWNER TO peep_integrity;
-ALTER FUNCTION wp4a.tr_port_bound_once() OWNER TO peep_integrity;
+ALTER FUNCTION wp4a.tr_binding_endpoints() OWNER TO peep_integrity;
 REVOKE CREATE ON SCHEMA wp4a FROM peep_integrity;
 
 RESET ROLE;

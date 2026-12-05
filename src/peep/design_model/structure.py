@@ -129,9 +129,9 @@ class StructureModel:
             return True
         if ev.truth == Truth.F:
             return False
-        if ev.truth == Truth.E:
-            self.findings.append(Finding(ev.error_code or "EXPR_TYPE_ERROR", "ERROR", element_path,
-                                         "applicability evaluated to ERROR: " + "; ".join(ev.trace)))
+        if ev.truth == Truth.E:                                 # a broken rule never yields a guessed structure
+            self.undetermined.append(Finding(ev.error_code or "EXPR_TYPE_ERROR", "ERROR", element_path,
+                                             "applicability evaluated to ERROR: " + "; ".join(ev.trace)))
             return None
         self.undetermined.append(Finding("STRUCTURE_UNDETERMINED", "ERROR", element_path,
                                          "applicability is UNKNOWN: " + "; ".join(ev.trace)))
@@ -253,15 +253,45 @@ class StructureModel:
         return ports
 
 
-def instantiated_hash(objects: list[Obj], ports: list[Port], nets: list[Net], term_path) -> str:
-    """S1 §4.6: sorted path records, no UUIDs, so the hash survives a revision copy."""
+def instantiated_hash(c, revision: UUID, stage_path: str) -> str:
+    """S1 §4.6 instantiated_structure_hash of one stage, read back from the stored structure.
+
+    Sorted path records, no UUIDs, so the hash survives a revision copy (ID-3, ID-7). Covers the stage subtree's
+    objects and ports, every net with a member in the subtree (with all its members, so an inter-stage net after
+    binding is included), and every port binding that touches a port of the stage (CX-CL-11c-D-002).
+    """
+    like = stage_path + "/%"
+    in_stage = "(o.path = %(s)s OR o.path LIKE %(l)s)"
+    q = {"r": revision, "s": stage_path, "l": like}
+    objects = c.execute(
+        "SELECT o.path, t.key || '@' || p.package_id || '@' || p.version, sd.slot_name, o.index_values::text "
+        "FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+        "JOIN wp2.package_version p ON p.id = t.package_version_id LEFT JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id "
+        f"WHERE o.design_revision_id = %(r)s AND {in_stage}", q).fetchall()
+    ports = c.execute(
+        "SELECT pi.path, d.name, pt.key FROM wp4a.port_instance pi JOIN wp4a.port_def d ON d.id = pi.port_def_id "
+        "JOIN wp4a.port_type pt ON pt.id = pi.port_type_id JOIN wp4a.design_object o ON o.id = pi.owner_object_id "
+        f"WHERE pi.design_revision_id = %(r)s AND {in_stage}", q).fetchall()
+    nets_sql = ("SELECT DISTINCT m.net_instance_id FROM wp4a.net_membership m JOIN wp4a.design_object o "
+                f"ON o.id = m.design_object_id WHERE m.design_revision_id = %(r)s AND {in_stage}")
+    nets = c.execute(f"SELECT net_path, domain_kind, expected_potential FROM wp4a.net_instance WHERE id IN ({nets_sql})",
+                     q).fetchall()
+    members = c.execute(
+        "SELECT n.net_path, o.path || '.' || t.name || CASE WHEN m.terminal_index = '' THEN '' "
+        "ELSE '[' || m.terminal_index || ']' END FROM wp4a.net_membership m JOIN wp4a.net_instance n ON n.id = m.net_instance_id "
+        "JOIN wp4a.design_object o ON o.id = m.design_object_id JOIN wp4a.terminal_def t ON t.id = m.terminal_def_id "
+        f"WHERE m.net_instance_id IN ({nets_sql})", q).fetchall()
+    bindings = c.execute(
+        "SELECT pa.path, pb.path FROM wp4a.port_binding b JOIN wp4a.port_instance pa ON pa.id = b.port_a_id "
+        "JOIN wp4a.port_instance pb ON pb.id = b.port_b_id JOIN wp4a.design_object oa ON oa.id = pa.owner_object_id "
+        "JOIN wp4a.design_object ob ON ob.id = pb.owner_object_id WHERE b.design_revision_id = %(r)s AND "
+        "(oa.path = %(s)s OR oa.path LIKE %(l)s OR ob.path = %(s)s OR ob.path LIKE %(l)s)", q).fetchall()
     rec = {
-        "objects": sorted([o.path, f"{o.type.key}@{o.type.package}@{o.type.version}", o.slot.name if o.slot else None,
-                           sorted(o.index_values.items())] for o in objects),
-        "ports": sorted([p.path, p.port_def.name, p.port_def.port_type_key] for p in ports),
-        "nets": sorted([n.path, n.domain_kind, n.expected_potential] for n in nets),
-        "memberships": sorted([n.path, term_path(t)] for n in nets for t in n.members),
-        "port_bindings": [],
+        "objects": sorted([list(r[:3]) + [json.loads(r[3])] for r in objects], key=json.dumps),
+        "ports": sorted(list(r) for r in ports),
+        "nets": sorted([list(r) for r in nets], key=json.dumps),
+        "memberships": sorted(list(r) for r in members),
+        "port_bindings": sorted(sorted(r) for r in bindings),
     }
     return sha256_hex(rec)
 
@@ -431,7 +461,6 @@ class StructureServiceImpl:
                 o = obj_by_id[t[0]]
                 return terminal_path(o.path, o.type.terminal(t[1]).name, t[2])
 
-            ihash = instantiated_hash(model.objects, ports, nets, tpath)
             for o in model.objects:                              # parents precede children
                 self._register(c, EntityKind.DESIGN_OBJECT, o.id, revision)
                 par = o.parent
@@ -457,6 +486,7 @@ class StructureServiceImpl:
                               "object_type_id, terminal_def_id, terminal_index, is_boundary) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                               (self.tenant, revision, n.id, o.id, o.type.id, t[1], t[2], o.type.terminal(t[1]).is_boundary))
             ctx.check("instantiate")
+            ihash = instantiated_hash(c, revision, stage_slot_path)
             self._pin(c, revision, stage, topo_id, pkg_id, structure_hash, ihash)
 
             stage_objs = [o for o in model.objects]
@@ -512,12 +542,16 @@ class StructureServiceImpl:
                 "WHERE p.id = ANY(%s) AND p.design_revision_id = %s", ([a.id, b.id], revision))}
             if len(rows) != 2:
                 raise PortError("PATH_NOT_FOUND", "port not found in this revision")
-            pa, pb = sorted(rows.values(), key=lambda r: str(r[0]))
+            pa, pb = sorted(rows.values(), key=lambda r: str(r[0]))            # storage order (CHECK a < b)
+            anchor = min(pa, pb, key=lambda r: r[2])                          # naming order: by path (CX-CL-11c-D-003)
+            # Serialize bindings that touch either port: lock both port rows in a stable order, then check. Under
+            # READ COMMITTED the checks below see a binding committed while this call waited (CX-CL-11c-D-004).
+            c.execute("SELECT id FROM wp4a.port_instance WHERE id = ANY(%s) ORDER BY id FOR UPDATE", ([pa[0], pb[0]],))
             if not c.execute("SELECT 1 FROM wp4a.port_type_compatibility WHERE a_type_id = %s AND b_type_id = %s",
                              (pa[1], pb[1])).fetchone():
                 raise PortError("PORT_TYPE_INCOMPATIBLE", f"{pa[3]} ({pa[2]}) cannot bind to {pb[3]} ({pb[2]})")
-            if c.execute("SELECT 1 FROM wp4a.port_binding WHERE port_a_id IN (%s,%s) OR port_b_id IN (%s,%s)",
-                         (pa[0], pb[0], pa[0], pb[0])).fetchone():
+            if c.execute("SELECT 1 FROM wp4a.port_binding_endpoint WHERE port_instance_id IN (%s,%s)",
+                         (pa[0], pb[0])).fetchone():
                 raise PortError("BINDING_EXISTS", "a port is bound at most once")
             ta = self._port_terminals(c, pa[0])
             tb = self._port_terminals(c, pb[0])
@@ -531,14 +565,28 @@ class StructureServiceImpl:
                                 (revision, lca)).fetchone()
             extra: list[Finding] = []
             for role in sorted(ta):
-                extra += self._unify(c, revision, ta[role], tb[role], lca, lca_row[0], role, pa[2])
+                extra += self._unify(c, revision, ta[role], tb[role], lca, lca_row[0], role, anchor[2])
             bid = uuid.uuid4()
             self._register(c, EntityKind.PORT_BINDING, bid, revision)
             c.execute("INSERT INTO wp4a.port_binding (tenant_id, id, design_revision_id, port_a_id, port_a_type_id, port_b_id, "
                       "port_b_type_id) VALUES (%s,%s,%s,%s,%s,%s,%s)", (self.tenant, bid, revision, pa[0], pa[1], pb[0], pb[1]))
+            for port_id in (pa[0], pb[0]):                     # one endpoint row per port: bound at most once (D-004)
+                c.execute("INSERT INTO wp4a.port_binding_endpoint (tenant_id, design_revision_id, port_instance_id, "
+                          "port_binding_id) VALUES (%s,%s,%s,%s)", (self.tenant, revision, port_id, bid))
+            self._refresh_stage_hashes(c, revision, [pa[6], pb[6]])
             self._replace_findings(c, revision, f"bind:{pa[2]}|{pb[2]}", extra)
             self._replace_findings(c, revision, "sys", run_checks(c, revision, "sys"))
         return EntityRef(bid, EntityKind.PORT_BINDING, revision)
+
+    def _refresh_stage_hashes(self, c, revision, owner_paths: list[str]) -> None:
+        """Section B describes the current structure: re-pin the hash of every stage a binding touches (D-002)."""
+        from peep.revision.lockfile import update_instantiated_hash
+        stages = {m.group(0) for p in owner_paths if (m := re.match(r"^sys/[A-Za-z][A-Za-z0-9_]{0,63}\[[A-Za-z0-9_-]+\]", p))}
+        hashes = {st: instantiated_hash(c, revision, st) for st in sorted(stages)}
+        c.execute('SET LOCAL ROLE "peep_wp2"')
+        for st, h in hashes.items():
+            update_instantiated_hash(c, revision, st, h)
+        c.execute('SET LOCAL ROLE "peep_wp4a"')
 
     @staticmethod
     def _port_terminals(c, port_id) -> dict[str, tuple[UUID, UUID, str, UUID]]:
@@ -558,7 +606,7 @@ class StructureServiceImpl:
         if na and nb and na[0] == nb[0]:
             return findings
         seg = port_a_path[len(lca) + 1:] if port_a_path.startswith(lca + "/") else port_a_path
-        tag = re.sub(r"[^A-Za-z0-9_-]", "-", seg).strip("-")
+        tag = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", seg)).strip("-")
         new_path = f"{lca}#{role}[{tag}]"                               # NEW naming rule (N-44)
         keep = na or nb
         if keep is None:                                               # neither terminal in a net yet

@@ -32,3 +32,9 @@ def pin_topology(c, tenant: UUID, revision: UUID, stage_object_id: UUID, stage_p
               "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
               (tenant, revision, stage_object_id, stage_path, topology_revision_id, package_version_id, structure_hash,
                instantiated_structure_hash))
+
+
+def update_instantiated_hash(c, revision: UUID, stage_path: str, instantiated_structure_hash: str) -> None:
+    """Section B follows the structure while the revision is DRAFT (binding changes it; CX-CL-11c-D-002)."""
+    c.execute("UPDATE wp2.lockfile_topology_pin SET instantiated_structure_hash = %s "
+              "WHERE design_revision_id = %s AND stage_path = %s", (instantiated_structure_hash, revision, stage_path))

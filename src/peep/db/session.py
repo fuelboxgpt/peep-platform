@@ -31,6 +31,10 @@ CONSTRAINT_CODES = {
     "topology_revision_variant_id_semver_key": "PACKAGE_IMMUTABLE",         # PR-CL-11b-012
     "topology_definition_tenant_id_key_key": "PACKAGE_IMMUTABLE",
     "topology_variant_definition_id_variant_key_key": "PACKAGE_IMMUTABLE",
+    "port_binding_endpoint_port_once": "BINDING_EXISTS",                     # CX-CL-11c-D-004
+    "port_binding_port_a_id_key": "BINDING_EXISTS",
+    "port_binding_port_b_id_key": "BINDING_EXISTS",
+    "port_binding_port_a_id_port_b_id_key": "BINDING_EXISTS",
 }
 
 
