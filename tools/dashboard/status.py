@@ -94,7 +94,7 @@ TASKS = [
     ("S1-CX", "Fixes for the Codex S1 stage review", "S1", "S1 build", "MERGED", 5, "#15 #16", 749, "S1-records", "Codex r2 review file: PR #17 (your merge)",
      "Codex r1: 2 minor (stale decision records) fixed with a sweep; register sync test; OD-05 deferred to S5; Codex r2 ACCEPT; S1 checkpoint passed", 11),
     ("S2-entry", "S2 start: your setup decisions and the S2 plan", "S2", "S2 build", "IN_REVIEW", 2, "", 764, "S1-CX",
-     "Review r1 answered; revised S2 plan (rev 0.2) needs your approval",
+     "Review r1 answered, plan rev 0.2 approved; re-review, then your merge",
      "Records OD-TEN-1 (Docker Desktop) and OD-TEN-2 (Windows user + optional passkey); S2 task packet for the API and the first web UI", 12),
     ("CL-04b", "Rev 3.1 consolidation and Appendix A corrections", "S1", "Architecture", "IN_REVIEW", 0, "", None, "CL-03-06",
      "Being built (packet approved 6 Dec)",
@@ -124,7 +124,7 @@ GATES = [
 
 # id, title, raised in, status, needed by, urgency (NOW / NEXT / LATER / DONE), count
 DECISIONS = [
-    ("S2-PLAN-0.2", "Approve the revised S2 plan (rev 0.2: sign-in key, N.2 conventions, S2-entry items)", "S2-entry review", "PENDING", "S2-entry merge", "NOW", 1),
+    ("S2-PLAN-0.2", "Revised S2 plan rev 0.2 (sign-in key, N.2 conventions, S2-entry items)", "S2-entry review", "APPROVED", "—", "DONE", 1),
     ("PACKETS", "Task packets CL-04b, GD-01 and S2 rev 0.1 approved, with your answers", "6 Dec", "APPROVED", "—", "DONE", 3),
     ("DR-051", "S2 first-build choices: React UI, N.2 routes, passkey in UI-01, install key + launcher sign-in", "S2-entry", "APPROVED", "—", "DONE", 4),
     ("OD-12", "First user: PE designer (WF-05/06)", "S2-entry", "APPROVED", "—", "DONE", 1),

@@ -42,3 +42,9 @@ Recorded in `register_data.py` (OD-12, OD-LIB-1, OI-041, DR-015, DR-036, OD-TEN-
 RC-081), `docs/adr/DR-051.md`, `docs/adr/DR-036.md`, and pinned by text in `tests/contracts/test_registers_in_sync.py`.
 The packet changes these answers cause are in `S2_PLAN_AND_PACKET.md` revision 0.2, which goes back to the owner for
 approval (PR-S2E-011).
+
+## 2026-12-06 — S2 plan revision 0.2, question card answered after 18:45 IST (recorded in the commit that adds this section)
+
+| Item | Question as asked (summary) | Decision (option chosen) |
+|---|---|---|
+| `S2_PLAN_AND_PACKET.md` revision 0.2 | Approve revision 0.2 (Recommended); Show me the plan first | **Approve revision 0.2 (Recommended)**: sign-in by install key + launcher (FORBIDDEN on refusal); tests for the N.2 conventions; S2-entry items decided or deferred as above; PT-09 stays the owner's LAN check; PT-03 pending until S2-RUN |
