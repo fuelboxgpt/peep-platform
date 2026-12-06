@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | S2-entry: the S2 task breakdown, and the task packet for the first S2 build (CL-07b + DEP-01, then UI-01) |
-| Packet status | PROPOSED (author draft, 2026-12-06) |
+| Packet status | APPROVED (owner, 2026-12-06, question card, see `DECISIONS.md`) |
 | Branch | `task/S2-entry` from `main` at `0fb19d2` (holds OD-TEN-1/2 records, the dashboard generator and this file) |
 | Author / pre-reviewer / reviewer / approver | Claude / independent Claude agent (step 6a) / Codex once at the end of S2 / Owner |
 | Sources | S_roadmap S.3 "S2" and S.4 (MM-06.05); N_contracts N.2 (REST API and resource catalogue), N.3 (authentication), N.7 (error model); C_architecture MOD-18 Web UI / BFF; R_deployment R.1–R.2 (stack; frontend "TypeScript + React (PROPOSED)"); V_tenancy_deployment V.4 (LOCAL_SINGLE_USER), V.6 (Windows-local-first deployment, PT-01…PT-09), V.13; tasks/README.md (owner decision of 2026-12-05: "A working web UI is built within the 30 days, from S2 on, alongside the API"); tasks/S2-entry/DECISIONS.md (OD-TEN-1 Docker Desktop, OD-TEN-2 Windows user + optional passkey); existing services `src/peep/revision/service.py`, `design_model/structure.py`, `parameters/service.py`; migrations 0001–0008 (ws.project/product/product_variant exist, no workspace service yet) |

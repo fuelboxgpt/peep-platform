@@ -14,3 +14,14 @@ and the record clean-up (CL-04b). S2 needs two open decisions first.
 
 Recorded in `docs/architecture/registers/register_data.py` (OD-TEN-1, OD-TEN-2 rows; erratum RC-062 for V.13) and
 pinned in `tests/contracts/test_registers_in_sync.py`.
+
+## 2026-12-06 — S2 first build packet (`S2_PLAN_AND_PACKET.md`), question card answered about 15:50 IST
+
+| Item | Question as asked (summary) | Decision (option chosen) |
+|---|---|---|
+| Packet (S2 start) | Approve, start the API now (Recommended); Show me the plan first | **Approve, start the API now (Recommended)**: API and local stack first, web UI right after; each reviewed by an independent Claude agent before the owner's merge |
+| Q-1 web UI technology | TypeScript + React (Recommended); Server-rendered pages (Python) | **TypeScript + React (Recommended)**: matches R.2 (R.2 row "Frontend: TypeScript + React (PROPOSED)" is now approved by the owner for UI-01) |
+| Q-2 API style | Follow the architecture exactly (Recommended); Adjust where tools prefer it | **Follow the architecture exactly (Recommended)**: same addresses as Part N.2, including action routes such as `POST /revisions/{id}:submit` |
+| Q-3 passkey | In the first web UI, off by default (Recommended); Later | **In the first web UI, off by default (Recommended)** |
+
+Also on 2026-12-06, about 15:30 IST: the owner approved the CL-04b and GD-01 task packets (recorded in each task's `DECISIONS.md`).
