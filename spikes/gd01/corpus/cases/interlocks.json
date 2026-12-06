@@ -1,0 +1,1377 @@
+{
+ "cases": [
+  {
+   "bindings": {
+    "state.s_hi@self": false,
+    "state.s_lo@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.half_bridge (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.half_bridge",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s_hi"
+        },
+        {
+         "bind": "self",
+         "param": "state.s_lo"
+        }
+       ],
+       "op": "and"
+      }
+     ],
+     "op": "not"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-HB-00",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s_hi": "BOOL",
+    "state.s_lo": "BOOL"
+   },
+   "source": "WP4A §12.2 p.48 (interlock NOT (S_hi AND S_lo)); CP §2.6 interlock vectors"
+  },
+  {
+   "bindings": {
+    "state.s_hi@self": true,
+    "state.s_lo@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.half_bridge (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.half_bridge",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s_hi"
+        },
+        {
+         "bind": "self",
+         "param": "state.s_lo"
+        }
+       ],
+       "op": "and"
+      }
+     ],
+     "op": "not"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-HB-10",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s_hi": "BOOL",
+    "state.s_lo": "BOOL"
+   },
+   "source": "WP4A §12.2 p.48 (interlock NOT (S_hi AND S_lo)); CP §2.6 interlock vectors"
+  },
+  {
+   "bindings": {
+    "state.s_hi@self": false,
+    "state.s_lo@self": true
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.half_bridge (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.half_bridge",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s_hi"
+        },
+        {
+         "bind": "self",
+         "param": "state.s_lo"
+        }
+       ],
+       "op": "and"
+      }
+     ],
+     "op": "not"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-HB-01",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s_hi": "BOOL",
+    "state.s_lo": "BOOL"
+   },
+   "source": "WP4A §12.2 p.48 (interlock NOT (S_hi AND S_lo)); CP §2.6 interlock vectors"
+  },
+  {
+   "bindings": {
+    "state.s_hi@self": true,
+    "state.s_lo@self": true
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.half_bridge (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.half_bridge",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s_hi"
+        },
+        {
+         "bind": "self",
+         "param": "state.s_lo"
+        }
+       ],
+       "op": "and"
+      }
+     ],
+     "op": "not"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "FAIL"
+   },
+   "id": "IL-HB-11",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s_hi": "BOOL",
+    "state.s_lo": "BOOL"
+   },
+   "source": "WP4A §12.2 p.48 (interlock NOT (S_hi AND S_lo)); CP §2.6 interlock vectors"
+  },
+  {
+   "bindings": {
+    "state.s1@self": true,
+    "state.s2@self": true,
+    "state.s3@self": false,
+    "state.s4@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-NPC-P",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": false,
+    "state.s2@self": true,
+    "state.s3@self": true,
+    "state.s4@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-NPC-O",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": false,
+    "state.s2@self": false,
+    "state.s3@self": true,
+    "state.s4@self": true
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-NPC-N",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": false,
+    "state.s2@self": true,
+    "state.s3@self": false,
+    "state.s4@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-NPC-PO_dead",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": false,
+    "state.s2@self": false,
+    "state.s3@self": true,
+    "state.s4@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-NPC-ON_dead",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": false,
+    "state.s2@self": false,
+    "state.s3@self": false,
+    "state.s4@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "PASS"
+   },
+   "id": "IL-NPC-ALL_OFF",
+   "kind": "constraint",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": true,
+    "state.s2@self": true,
+    "state.s3@self": true,
+    "state.s4@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "FAIL"
+   },
+   "id": "IL-NPC-S1S3",
+   "kind": "constraint",
+   "label": "DERIVED",
+   "note": "the table's don't-care gates ('—') set to one concrete prohibited pattern (1110 = S1..S4)",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": false,
+    "state.s2@self": true,
+    "state.s3@self": true,
+    "state.s4@self": true
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "FAIL"
+   },
+   "id": "IL-NPC-S2S4",
+   "kind": "constraint",
+   "label": "DERIVED",
+   "note": "the table's don't-care gates ('—') set to one concrete prohibited pattern (0111 = S1..S4)",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": true,
+    "state.s2@self": false,
+    "state.s3@self": false,
+    "state.s4@self": false
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "FAIL"
+   },
+   "id": "IL-NPC-S1notS2",
+   "kind": "constraint",
+   "label": "DERIVED",
+   "note": "the table's don't-care gates ('—') set to one concrete prohibited pattern (1000 = S1..S4)",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  },
+  {
+   "bindings": {
+    "state.s1@self": false,
+    "state.s2@self": false,
+    "state.s3@self": false,
+    "state.s4@self": true
+   },
+   "constraint": {
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "il.npc (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "il.npc",
+    "kind": "STRUCTURAL",
+    "predicate": {
+     "args": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s1"
+          },
+          {
+           "bind": "self",
+           "param": "state.s3"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "bind": "self",
+           "param": "state.s2"
+          },
+          {
+           "bind": "self",
+           "param": "state.s4"
+          }
+         ],
+         "op": "and"
+        }
+       ],
+       "op": "not"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s1"
+        },
+        {
+         "bind": "self",
+         "param": "state.s2"
+        }
+       ],
+       "op": "implies"
+      },
+      {
+       "args": [
+        {
+         "bind": "self",
+         "param": "state.s4"
+        },
+        {
+         "bind": "self",
+         "param": "state.s3"
+        }
+       ],
+       "op": "implies"
+      }
+     ],
+     "op": "and"
+    },
+    "scope_kind": "OBJECT",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "PHASE_LEG",
+      "within": "stage"
+     }
+    },
+    "severity": "HARD",
+    "source_kind": "TOPOLOGY",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "FAIL"
+   },
+   "id": "IL-NPC-S4notS3",
+   "kind": "constraint",
+   "label": "DERIVED",
+   "note": "the table's don't-care gates ('—') set to one concrete prohibited pattern (0001 = S1..S4)",
+   "scope": "sys/inverter[1]/leg[1]",
+   "signature": {
+    "state.s1": "BOOL",
+    "state.s2": "BOOL",
+    "state.s3": "BOOL",
+    "state.s4": "BOOL"
+   },
+   "source": "WP4A §12.3 pp.48-49 (interlocks NOT (S1 AND S3), NOT (S2 AND S4), S1 IMPLIES S2, S4 IMPLIES S3)"
+  }
+ ],
+ "group": "interlocks",
+ "title": "interlock vectors (14)",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}

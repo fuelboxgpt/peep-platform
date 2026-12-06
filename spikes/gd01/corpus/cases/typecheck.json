@@ -1,0 +1,189 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.i"
+     },
+     {
+      "bind": "self",
+      "param": "x.v"
+     }
+    ],
+    "op": "le"
+   },
+   "expect": {
+    "typecheck_error": "EXPR_DIMENSION_ERROR"
+   },
+   "id": "TC-N1-A-vs-V",
+   "kind": "typecheck",
+   "label": "SRC",
+   "signature": {
+    "x.i": "A",
+    "x.v": "V"
+   },
+   "source": "CP Rev 1.1 §2.9 p.9 OD01-N1 (A compared with V)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "bind": "self",
+        "param": "x.i"
+       },
+       {
+        "qty": {
+         "unit": "V",
+         "value": 1
+        }
+       }
+      ],
+      "op": "add"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "expect": {
+    "typecheck_error": "EXPR_DIMENSION_ERROR"
+   },
+   "id": "TC-N1-add",
+   "kind": "typecheck",
+   "label": "DERIVED",
+   "signature": {
+    "x.i": "A"
+   },
+   "source": "CP Rev 1.1 §2.9 p.9 OD01-N1"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "exec"
+     },
+     {
+      "num": 1
+     }
+    ],
+    "op": "eq"
+   },
+   "expect": {
+    "typecheck_error": "EXPR_UNKNOWN_FUNCTION"
+   },
+   "id": "TC-N2-unknown-function",
+   "invalid_input": true,
+   "kind": "typecheck",
+   "label": "SRC",
+   "signature": {},
+   "source": "CP Rev 1.1 §2.9 p.9 OD01-N2"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "bind": "self",
+        "param": "x.v"
+       },
+       {
+        "bind": "self",
+        "param": "x.k"
+       }
+      ],
+      "op": "mul"
+     },
+     {
+      "qty": {
+       "unit": "kV",
+       "value": 1
+      }
+     }
+    ],
+    "op": "ge"
+   },
+   "expect": {
+    "typecheck": "OK"
+   },
+   "id": "TC-ok-mul",
+   "kind": "typecheck",
+   "label": "DERIVED",
+   "signature": {
+    "x.k": "1",
+    "x.v": "V"
+   },
+   "source": "D.4"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.v"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "and"
+   },
+   "expect": {
+    "typecheck_error": "EXPR_TYPE_ERROR"
+   },
+   "id": "TC-bool-vs-qty",
+   "kind": "typecheck",
+   "label": "DERIVED",
+   "signature": {
+    "x.v": "V"
+   },
+   "source": "S.4 MM-06.05 row 6 (typecheck)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.mode"
+     },
+     {
+      "enum": "SPWM"
+     }
+    ],
+    "op": "lt"
+   },
+   "expect": {
+    "typecheck_error": "EXPR_TYPE_ERROR"
+   },
+   "id": "TC-enum-order",
+   "kind": "typecheck",
+   "label": "DERIVED",
+   "signature": {
+    "x.mode": "ENUM"
+   },
+   "source": "S.4 MM-06.05 row 6 (enums)"
+  }
+ ],
+ "group": "typecheck",
+ "title": "type-check rejections (OD01-N1, N2)",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}
