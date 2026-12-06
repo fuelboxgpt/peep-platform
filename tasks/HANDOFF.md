@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06 15:05 IST (Codex S1 re-check round 2: ACCEPT, PR #17 open for the owner to merge; S1 stage checkpoint passes).
+Last updated: 2026-12-06 19:00 IST (S2-entry review r1 answered; revised S2 plan rev 0.2 to the owner; CL-04b, GD-01, CL-07b agents resumed after the 5-hour usage limit).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -37,25 +37,29 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-06 15:05 IST)
+## 4. Current state (2026-12-06 19:00 IST)
 
 | Item | State |
 |---|---|
-| main | 0fb19d2 — S0, S1 (CL-01…CL-11e), S1-R (PR #13), S1 records (PR #14), Codex S1 review r1 (PR #15), S1-CX fixes (PR #16) |
-| PR #15 `review/S1-codex-r1` | Codex S1 stage review file only (`tasks/S1/REVIEW_codex_r1.md`): ACCEPT_WITH_OBSERVATIONS, CX-S1-D-001/002 (MINOR, stale decision records). Merged. |
-| PR #16 `task/S1-CX` | Fixes CX-S1-D-001/002 + sweep (D-2, DR-046, OD-01 gates/owner; RC-056; errata RC-060/061; OD-05 deferred to S5 by owner card; CSV copies now generated; register sync test). Independent Claude review r1 REWORK → r2 ACCEPT_WITH_OBSERVATIONS → r3 fixes. CI green (749 passed). Merged. |
-| PR #17 `review/S1-codex-r2` | Codex re-check of CX-S1-D-001/002: both VERIFIED_CLOSED, outcome **ACCEPT** (`tasks/S1/REVIEW_codex_r2.md`). Codex again ran no local commands (relied on CI run 47632662818) and reported only on the two findings, not on the sweep items (C–E); those were covered by the independent Claude reviews. Owner to merge. |
-| S1 stage checkpoint | **Passed** (owner rule 2026-12-06: passes when Codex accepts) |
-| Owner decisions today | OD-05: defer to S5 (`tasks/S1-CX/DECISIONS.md`) |
-| Tests | 749 pass (`PEEP_REQUIRE_DB=1 pytest -q`); CI needs `openpyxl` (now in `dev` extras) |
+| main | 0fb19d2 + PR #17 (Codex S1 review r2, ACCEPT) if the owner merged it. **S1 stage checkpoint passed.** |
+| `task/S2-entry` (77ac217, from main) | OD-TEN-1 Docker Desktop, OD-TEN-2 Windows user + optional passkey (register + erratum RC-062 + pinned test); dashboard generator `tools/dashboard/status.py`; S2 plan `tasks/S2-entry/S2_PLAN_AND_PACKET.md` (rev 0.1 APPROVED; rev 0.2 PROPOSED after review PR-S2E-001…012: install key + launcher sign-in, N.2 conventions, S2-entry items); DR-051, errata RC-080/081; OD-12 PE designer; OD-LIB-1, DR-015, DR-036, OI-041 deferred. Review r1 REWORK → RESULT_r1; re-review and owner approval of rev 0.2 next; then PR (first in order) |
+| `task/CL-04b` (from main) | Packet APPROVED (owner card ~15:30): change sheet departures + refinements, sources from EWO repo, Part M errata only, Appendix A rows corrected in place, exact k_mod APPROVED. Work agent running (own DB port 5546, RC-063+) |
+| `task/GD-01` (from main) | Packet APPROVED: K3 must match exactly, must-pass gates then compare, CEL screening of 3 libraries, spikes/gd01 on main with CI, structural functions included, winner seeds S2. Work agent running (port 5547, RC-070+, DR-050) |
+| `task/CL-07b` (stacked on S2-entry) | REST API + workspace service + local identity + OpenAPI + DEP-01 docker/app + install guide + PT checklist. Work agent running (port 5548). UI-01 (React + TS, passkey off by default) follows |
+| EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only (clone `/home/claude/engineering-workflow-orchestrator`): source PDFs WP4A, S1 Rev 0.2, CP in `projects/PEEP/source/baseline/`; lineage comparison and disagreement register in `audit/consolidated/` |
+| Dashboard | Refreshed 15:15 (S1 done, S2 started, new reviews/decisions); page card "task in progress" now matches any "* build" track |
+| Owner decisions today | OD-05 defer to S5; next work = all four; OD-TEN-1/2; CL-04b and GD-01 packets + answers; S2 packet + React/N.2 routes/passkey; install key + launcher; OD-12 PE designer; OD-LIB-1, DR-015, DR-036, OI-041 deferred |
+| Tests | 764 on S2-entry; CI needs `openpyxl` (dev extra) |
+| Usage limit | Agents stop when the 5-hour limit hits; resume each with SendMessage (work is saved in its /tmp clone); restart its PostgreSQL cluster |
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. (Done) Owner merged PR #15, then PR #16.
-2. (Done) Codex re-check round 2: ACCEPT. Owner merges PR #17.
-3. Next, only after the owner agrees (asked 15:05): CL-04b (include the N-40 deviation), GD-01; then S2 (CL-07b, UI-01,
-   OD-TEN-1/2 decisions by question card). At S4 planning, recheck the OD-05 reason (S5 runs parallel with S4).
-4. Dashboard: refresh datasets for the merged S1 state (remember `source.url`).
+1. Owner merges PR #17 (Codex S1 review r2) if not yet done.
+2. S2-entry review → fixes → PR → owner merge (before CL-07b's PR, which is stacked on it).
+3. As each agent reports: run an independent Claude review (fresh agent, own clone + own DB port), fix, PR, owner merge. Order of merges: S2-entry, then CL-04b / GD-01 / CL-07b as ready (renumber RC/DR rows at merge if they clash).
+4. GD-01 result → owner decides OD-01b (gate GD) → S2-EVAL.
+5. UI-01 after CL-07b merge. Owner runs PT-01…PT-09 on his PC with the install guide.
+6. Keep `tools/dashboard/status.py` current; rerun, upload JSON, set `datasets/<id>.source.url`.
 
 ## 6. Process per build task
 
@@ -82,8 +86,8 @@ run `python3 registers/build_registers.py` from `docs/architecture` (writes Part
 
 ## 8. Dashboard
 
-- https://claude.ai/artifact/VFLfcZ4Kb7UVQu3Aw6zmYn (slug e4c06a29-fd19-4f31-ac44-bce4c84bcc9b); its generator
-  `status.py` lived in a previous workspace and must be rebuilt from the repo if missing.
+- https://claude.ai/artifact/VFLfcZ4Kb7UVQu3Aw6zmYn (slug e4c06a29-fd19-4f31-ac44-bce4c84bcc9b); generator
+  `tools/dashboard/status.py` (in the repo since S2-entry): `python3 tools/dashboard/status.py <out_dir>`.
 - Data lives in datasets `tasks, decisions, gates, graph, phases, reviews, blockers`.
   **The page reads `datasets/<id>.source.url`** — upload new JSON, then set `source.url` only after the upload returns.
 - Page `files/index.html`: anything filled from data must be a `data-draw` element filled inside `dash.draw`.

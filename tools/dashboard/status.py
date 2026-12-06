@@ -5,7 +5,9 @@ Upload the JSON files to the dashboard artifact (one asset each) and point datas
 Sources (fuelboxgpt/peep-platform): docs/architecture/src/S_roadmap.md (phases S0-S9, windows, exit gates),
 docs/architecture/src/T_governance.md (OD-LIB / OD-TEN "needed by"), docs/decisions/DCP-001 (gates GA-GD),
 S1 Rev 0.2 section 9 (gates GE, GF), git merge history, tasks/*/REVIEW_*, PREREVIEW_*, RESULT_*, DECISIONS.md.
-Plan weeks count from 2026-12-04 (repository created). Months convert at 4.345 weeks.
+Day 0 of the 30-day plan is 2026-12-05 (PLAN_START); Part S windows are kept as text. Months convert at 4.345 weeks.
+Review counts: one column per severity; "info" counts OBSERVATION findings; a re-check round counts findings still
+open or new in that round (closed ones are not counted again).
 Kept in the repository (tools/dashboard/) since 2026-12-06 so it survives workspace resets.
 """
 import json
@@ -81,27 +83,27 @@ TASKS = [
      "Migration 0002: 15 WP4A knowledge tables, package format, loader, hashes; N-30…N-43 approved", 5),
     ("CL-11c", "Design structure, instantiation and port binding", "S1", "S1 build", "MERGED", 5, "#7", 560, "CL-11b", "",
      "F-S1 oracle reproduced exactly; binding with net unification; CV-01…CV-12; evaluator v0; lockfile A/B", 6),
-    ("CL-11d", "Parameters and operating contexts", "S1", "S1 build", "MERGED", 5, "#9", 648, "CL-11c, GB", "",
+    ("CL-11d", "Parameters and operating contexts", "S1", "S1 build", "MERGED", 5, "#9", 617, "CL-11c, GB", "",
      "params.core definitions, ENV-INV-001 contexts, the full S1 parameter set, Pint units, AI proposals and human adoption, values follow merged nets (GC-03)", 7),
-    ("CL-11e", "Revision lifecycle and WORKING freeze", "S1", "S1 build", "MERGED", 5, "#10", 648, "CL-11c, CL-11d", "",
+    ("CL-11e", "Revision lifecycle and WORKING freeze", "S1", "S1 build", "MERGED", 5, "#10 #11", 648, "CL-11c, CL-11d", "",
      "Submit/return/reject, lockfile header and hash, WORKING freeze with P1–P6 stored, content hash, verify by re-instantiation, revision copy", 8),
-    ("S1-R", "S1 rework: fixes from the independent review of all S1 code", "S1", "S1 build", "MERGED", 5, "#12 #13", 709, "CL-11e", "",
+    ("S1-R", "S1 rework: fixes from the independent review of all S1 code", "S1", "S1 build", "MERGED", 5, "#13", 709, "CL-11e", "",
      "Independent Claude review r1–r4: every finding fixed or accepted; owner decisions in three rounds; merged 6 Dec", 9),
     ("S1-records", "S1 record corrections (decision times, GC-07 record, stage-end Codex loop)", "S1", "S1 build", "MERGED", 5, "#14", 709, "S1-R", "",
      "Corrected decision records after the S1-R merge", 10),
-    ("S1-CX", "Fixes for the Codex S1 stage review", "S1", "S1 build", "MERGED", 5, "#15 #16 #17", 749, "S1-records", "",
+    ("S1-CX", "Fixes for the Codex S1 stage review", "S1", "S1 build", "MERGED", 5, "#15 #16", 749, "S1-records", "Codex r2 review file: PR #17 (your merge)",
      "Codex r1: 2 minor (stale decision records) fixed with a sweep; register sync test; OD-05 deferred to S5; Codex r2 ACCEPT; S1 checkpoint passed", 11),
-    ("S2-entry", "S2 start: your setup decisions and the S2 plan", "S2", "S2 build", "IN_REVIEW", 0, "", 751, "S1-CX",
-     "S2 task packet (being drafted), then your approval",
+    ("S2-entry", "S2 start: your setup decisions and the S2 plan", "S2", "S2 build", "IN_REVIEW", 2, "", 764, "S1-CX",
+     "Review r1 answered, plan rev 0.2 approved; re-review, then your merge",
      "Records OD-TEN-1 (Docker Desktop) and OD-TEN-2 (Windows user + optional passkey); S2 task packet for the API and the first web UI", 12),
-    ("CL-04b", "Rev 3.1 consolidation and Appendix A corrections", "S1", "Architecture", "PLANNED", 0, "", None, "CL-03-06",
-     "Task packet being drafted; then your approval",
+    ("CL-04b", "Rev 3.1 consolidation and Appendix A corrections", "S1", "Architecture", "IN_REVIEW", 0, "", None, "CL-03-06",
+     "Being built (packet approved 6 Dec)",
      "WP4A change sheet (D-07) incl. the N-40 deviation, Appendix A corrections, Part M DDL update, lineage corrections (D-16)", 13),
-    ("GD-01", "OD-01 engine comparison (custom vs CEL) for gate GD", "S0", "Architecture", "PLANNED", 0, "", None, "CL-07",
-     "Task packet being drafted; then your approval",
+    ("GD-01", "OD-01 engine comparison (custom vs CEL) for gate GD", "S0", "Architecture", "IN_REVIEW", 0, "", None, "CL-07",
+     "Being built (packet approved 6 Dec)",
      "Corpus from S1 §4.8, two candidate evaluators, measured comparison, draft ADR for your OD-01b decision", 14),
-    ("CL-07b", "External REST API (OpenAPI)", "S2", "Contracts", "PLANNED", 0, "", None, "S2-entry", "",
-     "OpenAPI for the S1 services", 15),
+    ("CL-07b", "External REST API (OpenAPI) and local stack", "S2", "Contracts", "IN_REVIEW", 0, "", None, "S2-entry", "Being built (packet rev 0.1 approved 6 Dec)",
+     "Workspace service, REST API over the S1 services (N.2 routes and conventions), install key + launcher sign-in, OpenAPI, Docker app service, install guide, PT checklist", 15),
     ("UI-01", "Web UI: projects, designs, structure and parameters", "S2", "UI", "PLANNED", 0, "", None, "CL-07b", "",
      "Working web UI over the API (your decision of 5 Dec); extended in each later phase", 16),
     ("CL-08", "Product cybersecurity and standards placeholders", "S1", "Architecture", "PLANNED", 0, "", None, "", "",
@@ -115,16 +117,20 @@ GATES = [
     ("GA", "S1 schema and instantiation", "Entity registry, mutability, RLS, copy, lifecycle, evaluator v0, precedence, stack, modules", 9, 9, "PASSED", ""),
     ("GB", "S1 parameter work", "Unit library, value state, DESIGN_WIDE, reverse-path option", 4, 4, "PASSED", ""),
     ("GC", "S1 exit", "Lockfile C, sys root, net identity, GATE ports, TH_CASE, freeze roles, dcl.2w oracle, unbound ports, analysis plan", 9, 9, "PASSED", "S1 stage review accepted by Codex, 6 Dec"),
-    ("GD", "S2 evaluator", "OD-01a interchange form, OD-01c comparison plan, OD-01b engine", 2, 3, "OPEN", "OD-01b engine choice after the comparison (GD-01)"),
+    ("GD", "S2 evaluator", "OD-01c comparison plan, OD-01b engine (OD-01a belongs to GA)", 1, 2, "OPEN", "OD-01b engine choice after the comparison (GD-01)"),
     ("GE", "S2 exit", "Source of v_dc, method package ID, writes during IN_REVIEW, runtime pins", 0, 4, "NOT_PREPARED", "Prepared during S2"),
     ("GF", "Battery increment / S5", "OD-05 register, Q-14…Q-16, CP §6 change note, release-record typing", 0, 4, "NOT_PREPARED", "Prepared before S5 (OD-05 deferred to S5 on 6 Dec)"),
 ]
 
 # id, title, raised in, status, needed by, urgency (NOW / NEXT / LATER / DONE), count
 DECISIONS = [
-    ("PACKETS", "Approve the task packets for CL-04b, GD-01 and S2 (being drafted)", "6 Dec", "PENDING", "Start of each task", "NEXT", 3),
+    ("S2-PLAN-0.2", "Revised S2 plan rev 0.2 (sign-in key, N.2 conventions, S2-entry items)", "S2-entry review", "APPROVED", "—", "DONE", 1),
+    ("PACKETS", "Task packets CL-04b, GD-01 and S2 rev 0.1 approved, with your answers", "6 Dec", "APPROVED", "—", "DONE", 3),
+    ("DR-051", "S2 first-build choices: React UI, N.2 routes, passkey in UI-01, install key + launcher sign-in", "S2-entry", "APPROVED", "—", "DONE", 4),
+    ("OD-12", "First user: PE designer (WF-05/06)", "S2-entry", "APPROVED", "—", "DONE", 1),
+    ("S2-DEFER", "Deferred to where used: DR-015 (S2-METH), DR-036 (S5), OI-041 (multi-user)", "S2-entry", "DEFERRED", "Where each is used", "LATER", 3),
     ("OD-01b", "Constraint evaluation engine (custom vs CEL), after the comparison", "CL-03-06", "PENDING", "Gate GD, S2 evaluator", "NEXT", 1),
-    ("OD-LIB-1", "Function and port-type vocabulary governance", "CL-01-02", "PENDING", "S2 entry", "NEXT", 1),
+    ("OD-LIB-1", "Function and port-type vocabulary governance: deferred to library work", "CL-01-02", "DEFERRED", "S5 entry", "LATER", 1),
     ("OD-TEN-1", "Container runtime on your PC: Docker Desktop", "CL-01-02", "APPROVED", "—", "DONE", 1),
     ("OD-TEN-2", "Local UI sign-in: Windows user + optional passkey", "CL-01-02", "APPROVED", "—", "DONE", 1),
     ("OD-05", "Legacy WP3 key mapping: deferred to S5 (stays a proposal)", "S1-CX", "DEFERRED", "S5 entry", "LATER", 1),
@@ -174,12 +180,11 @@ GRAPH = [
     # S2 (phase work packages from Part S; split into task packets when S2 starts)
     ("OD-01b", "OD-01b Your decision: evaluator engine", "decision", "BLOCKING", "GD-01", "S2"),
     ("GD", "GD Gate", "gate", "PLANNED", "OD-01b", "S2"),
-    ("OD-LIB-1", "OD-LIB-1 Your decision: vocabulary governance", "decision", "BLOCKING", "", "S2"),
     ("OD-TEN-1", "OD-TEN-1 Container runtime: Docker Desktop (approved)", "decision", "DONE", "", "S2"),
     ("OD-TEN-2", "OD-TEN-2 UI sign-in: Windows user + passkey (approved)", "decision", "DONE", "", "S2"),
     ("OD-TEN-4", "OD-TEN-4 Self-approval rule (approved)", "decision", "DONE", "", "S2"),
     ("S2-ENTRY", "S2-ENTRY Setup decisions and S2 plan", "task", "ACTIVE", "S1X, OD-TEN-1, OD-TEN-2", "S2"),
-    ("S2", "S2 start", "milestone", "PLANNED", "S2-ENTRY, GD, OD-LIB-1", "S2"),
+    ("S2", "S2 start", "milestone", "PLANNED", "S2-ENTRY, GD", "S2"),
     ("CL-07b", "CL-07b REST API", "task", "PLANNED", "S2-ENTRY", "S2"),
     ("UI-01", "UI-01 Web UI", "task", "PLANNED", "CL-07b, OD-TEN-1, OD-TEN-2", "S2"),
     ("S2-EVAL", "S2-EVAL Full constraint evaluator", "task", "PLANNED", "S2, GD", "S2"),
@@ -200,6 +205,7 @@ GRAPH = [
     ("S4-NP", "S4-NP DC_BUS_3W and NP balance", "task", "PLANNED", "S4-TOPO", "S4"),
     ("S4X", "S4 exit (new topologies without code change)", "milestone", "PLANNED", "S4-NP", "S4"),
     # S5
+    ("OD-LIB-1", "OD-LIB-1 Your decision: vocabulary governance (deferred to S5)", "decision", "BLOCKING", "", "S5"),
     ("OD-LIB-2", "OD-LIB-2 Your decision: block maturity", "decision", "BLOCKING", "", "S5"),
     ("OD-LIB-3", "OD-LIB-3 Your decision: library roles", "decision", "BLOCKING", "", "S5"),
     ("OD-TEN-3", "OD-TEN-3 Your decision: export format", "decision", "BLOCKING", "", "S5"),
@@ -207,7 +213,7 @@ GRAPH = [
     ("GF", "GF Gate (battery increment)", "gate", "PLANNED", "S3X, OD-05", "S5"),
     ("S5-LOCKE", "S5-LOCKE Lockfile E, runtime pins", "task", "PLANNED", "S3X, GF", "S5"),
     ("S5-MIG", "S5-MIG Legacy WP3/WP13 migration", "task", "PLANNED", "S3X, OD-TEN-3, OD-05", "S5"),
-    ("S5-HARD", "S5-HARD Benchmarks, backup drill, hardening", "task", "PLANNED", "S3X, CL-08, OD-LIB-2, OD-LIB-3", "S5"),
+    ("S5-HARD", "S5-HARD Benchmarks, backup drill, hardening", "task", "PLANNED", "S3X, CL-08, OD-LIB-1, OD-LIB-2, OD-LIB-3", "S5"),
     ("S5X", "S5 exit (performance and safety targets met)", "milestone", "PLANNED", "S5-LOCKE, S5-MIG, S5-HARD", "S5"),
     # S6
     ("IN-SCH", "IN-SCH A real KiCad reference design (you)", "input", "PLANNED", "", "S6"),
@@ -239,6 +245,8 @@ GRAPH = [
 
 # task, round label, reviewer, critical, major, minor, info, verdict, seq
 REVIEWS = [
+    ("CL-01-02", "Packet Codex r1", "Codex", 0, 5, 2, 0, "REWORK_REQUIRED", 0.1),
+    ("CL-01-02", "Packet Codex r2", "Codex", 0, 1, 0, 0, "REWORK_REQUIRED", 0.2),
     ("CL-01-02", "Codex r1", "Codex", 0, 5, 0, 0, "REWORK_REQUIRED", 1),
     ("CL-01-02", "Codex r2", "Codex", 0, 0, 0, 0, "HUMAN_DECISION_REQUIRED", 2),
     ("CL-03-06", "Codex r1", "Codex", 0, 1, 1, 0, "REWORK_REQUIRED", 3),
@@ -249,20 +257,20 @@ REVIEWS = [
     ("CL-07", "Codex r3", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 8),
     ("CL-11a", "Pre-review r1", "Independent Claude", 0, 6, 10, 5, "REWORK_REQUIRED", 9),
     ("CL-11a", "Codex r1", "Codex", 0, 3, 1, 0, "REWORK_REQUIRED", 10),
-    ("CL-11a", "Codex r2", "Codex", 0, 0, 0, 0, "HUMAN_DECISION_REQUIRED", 11),
+    ("CL-11a", "Codex r2", "Codex", 0, 0, 0, 1, "HUMAN_DECISION_REQUIRED", 11),
     ("CL-11b", "Pre-review r1", "Independent Claude", 1, 7, 9, 4, "REWORK_REQUIRED", 12),
     ("CL-11b", "Codex r1", "Codex", 0, 3, 0, 1, "REWORK_REQUIRED", 13),
     ("CL-11b", "Codex r2", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 13.5),
     ("CL-11c", "Codex r1", "Codex", 0, 4, 0, 0, "REWORK_REQUIRED", 14),
     ("CL-11c", "Codex r2", "Codex", 0, 1, 0, 0, "REWORK_REQUIRED", 15),
     ("CL-11c", "Codex r3", "Codex", 0, 0, 0, 0, "HUMAN_DECISION_REQUIRED", 16),
-    ("CL-11c", "Codex r4", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 17),
+    ("CL-11c", "Codex r4", "Codex", 0, 0, 0, 1, "ACCEPT_WITH_OBSERVATIONS", 17),
     ("CL-11d", "Codex r1", "Codex", 2, 3, 1, 0, "REWORK_REQUIRED", 18),
     ("CL-11e", "Codex r1", "Codex", 3, 3, 1, 0, "REWORK_REQUIRED", 19),
     ("CL-11d", "Codex r2", "Codex", 0, 0, 1, 0, "HUMAN_DECISION_REQUIRED", 20),
-    ("CL-11e", "Codex r2", "Codex", 0, 1, 0, 0, "REWORK_REQUIRED", 21),
+    ("CL-11e", "Codex r2", "Codex", 0, 1, 0, 1, "REWORK_REQUIRED", 21),
     ("CL-11d", "Codex r3", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 22),
-    ("CL-11e", "Codex r3", "Codex", 0, 0, 0, 0, "ACCEPT", 23),
+    ("CL-11e", "Codex r3", "Codex", 0, 0, 0, 1, "ACCEPT", 23),
     ("S1", "Claude review r1 (all S1)", "Claude agent", 0, 4, 10, 3, "REWORK_REQUIRED", 24),
     ("S1-R", "Claude review r2", "Independent Claude", 0, 1, 5, 5, "REWORK_REQUIRED", 25),
     ("S1-R", "Claude review r3", "Independent Claude", 0, 0, 4, 4, "REWORK_REQUIRED", 26),
@@ -271,6 +279,7 @@ REVIEWS = [
     ("S1-CX", "Pre-review r1", "Independent Claude", 0, 1, 5, 3, "REWORK_REQUIRED", 29),
     ("S1-CX", "Claude review r2", "Independent Claude", 0, 0, 3, 0, "ACCEPT_WITH_OBSERVATIONS", 30),
     ("S1", "Codex stage review r2", "Codex", 0, 0, 0, 0, "ACCEPT", 31),
+    ("S2-entry", "Pre-review r1", "Independent Claude", 0, 2, 7, 3, "REWORK_REQUIRED", 32),
 ]
 
 
