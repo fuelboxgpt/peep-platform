@@ -1,0 +1,295 @@
+"""Writes the PEEP progress dashboard data files.
+
+Edit the tables below as work moves, then rerun: python3 status.py <out_dir>
+Upload the JSON files to the dashboard artifact (one asset each) and point datasets/<id>.source.url at them.
+Sources (fuelboxgpt/peep-platform): docs/architecture/src/S_roadmap.md (phases S0-S9, windows, exit gates),
+docs/architecture/src/T_governance.md (OD-LIB / OD-TEN "needed by"), docs/decisions/DCP-001 (gates GA-GD),
+S1 Rev 0.2 section 9 (gates GE, GF), git merge history, tasks/*/REVIEW_*, PREREVIEW_*, RESULT_*, DECISIONS.md.
+Plan weeks count from 2026-12-04 (repository created). Months convert at 4.345 weeks.
+Kept in the repository (tools/dashboard/) since 2026-12-06 so it survives workspace resets.
+"""
+import json
+import sys
+from pathlib import Path
+
+ME = Path(__file__).read_text(encoding="utf-8")
+STEPS = ["Build", "Independent pre-review", "Rework", "Codex review", "Owner merge"]
+PLAN_START = "2026-12-05"  # day 0 of the 30-day plan (owner target: everything within one month)
+M = 4.345  # weeks per month
+
+# id, name, planned window (Part S text), start_wk, end_wk (None = not stated), depends_on, exit gate, status, scope, order
+PHASES = [
+    ("S0", "Contracts and spikes", "weeks 1–4, overlaps S1", 0, 4, "", "GA: S1-blocking decisions closed", "IN_PROGRESS",
+     "Close the S1-blocking decisions (done: DCP-001), machine contracts and path parser (done: CL-07), container runtime decided (Docker Desktop, 6 Dec). Still open: OD-01 engine comparison (gate GD)", 1),
+    ("S1", "Walking skeleton: 2L structure, parameters, lifecycle", "weeks 2–12", 1, 12, "S0", "GB–GD of S1 Rev 0.2; GC before exit", "DONE",
+     "Done 6 Dec: database baseline, topology knowledge, 2L instantiation and port binding, parameters, WORKING freeze, structure-hash replay. Codex stage review accepted (round 2)", 2),
+    ("S2", "First engineering flow", "weeks 10–20", 9, 20, "S1", "XS2: requirement → run → evidence → freeze", "IN_PROGRESS",
+     "Full constraint evaluator (OD-01b), method package dc.min_voltage_2l with lockfile C, TC-05 with five result states, one CalculationRun, evidence, assessment, RELEASE freeze, replay with integrity check; plus REST API and first web UI (your decision of 5 Dec)", 3),
+    ("S3", "Coupled engineering model", "weeks 18–36", 17, 36, "S2", "Review Gate 2 (REV §14)", "NOT_STARTED",
+     "Loss, thermal and component methods (G-01…G-12), component read-through with lockfile D (about 20 devices), generated envelope points, impact engine v1. Needs calibration data (OD-13)", 4),
+    ("S4", "Generalisation: NPC, rectifier, split link", "after S3 (duration not stated)", 36, None, "S3", "NFR-010: new topologies without core code change", "NOT_STARTED",
+     "dcl.split, inv.npc3l, T-type and rectifier packages, DC_BUS_3W, NP-balance method; NPC counts 22/114/12+24/102/14", 5),
+    ("S5", "Hardening and migration", "parallel with S4 (duration not stated)", 36, None, "S3", "NFR-004…NFR-007 measured and met", "NOT_STARTED",
+     "Lockfile E (runtime pins), legacy WP3/WP13 migration (OD-05 decided before S5), benchmarks B-01…B-05, backup and restore drill, security hardening", 6),
+    ("S6", "BOM and schematic", "months ~9–15", round(9 * M), round(15 * M), "S3, S4", "XG-1 and XG-2 on the reference product", "NOT_STARTED",
+     "BOM module, electrical design repository, scaffold generator, KiCad adapter with 3-way sync, semantic checks SC-01…SC-10", 7),
+    ("S7", "MCU, firmware and HW↔FW trace", "months ~13–20", round(13 * M), round(20 * M), "S6", "XG-3 and XG-4", "NOT_STARTED",
+     "MCU catalogue, pin/peripheral allocation solver, BSP configuration generator, toolchain registry, CI build ingestion, timing budgets", 8),
+    ("S8", "Simulation, verification and PCB constraints", "months ~15–24", round(15 * M), round(24 * M), "S3, S6", "G-07/G-08 rows VALIDATED (L5)", "NOT_STARTED",
+     "Simulation templates and correlation, test plans and measurement ingestion, PCB constraint compiler and manufacturing package", 9),
+    ("S9", "Release governance, AI and scale", "months 24+", round(24 * M), None, "S8", "First product revision released through PEEP", "NOT_STARTED",
+     "Release service and release BOM, AI use cases behind evaluation gates, change control, multi-product scale", 10),
+]
+
+# 30-day plan (owner target 2026-12-05): phase -> (start_day, end_day, target text). Day 0 = 5 Dec 2026, day 30 = 4 Jan 2027.
+TARGET = {
+    "S0": (0, 3, "5–8 Dec"), "S1": (0, 6, "5–11 Dec"), "S2": (5, 11, "10–16 Dec"), "S3": (10, 17, "15–22 Dec"),
+    "S4": (14, 19, "19–24 Dec"), "S5": (14, 21, "19–26 Dec"), "S6": (17, 24, "22–29 Dec"), "S7": (20, 26, "25–31 Dec"),
+    "S8": (22, 28, "27 Dec–2 Jan"), "S9": (25, 30, "30 Dec–4 Jan"),
+}
+
+# item, phase, what code can deliver by the target, what needs real-world input (and from whom)
+BLOCKERS = [
+    ("Device loss and thermal calibration data (OD-13)", "S3", "Methods G-01…G-12 implemented and checked against the 36 worksheet golden vectors",
+     "Acceptance 'within validation tolerance against calibration data' needs real datasheet or measured data (you / suppliers)"),
+    ("Component data, about 20 devices", "S3", "Component library, read-through, lockfile D, selection logic; FIXTURE devices for tests",
+     "Real manufacturer values must come from datasheets (never invented); I can ingest them from public datasheets you approve"),
+    ("MCU catalogue, at least 2 families", "S7", "Catalogue model, allocation solver, BSP generator, tested on FIXTURE devices",
+     "Pin and peripheral data and errata from the vendors' datasheets (sourced, per family)"),
+    ("Reference power-stage schematic", "S6", "KiCad adapter, 3-way sync and semantic checks, tested on a generated design",
+     "A real KiCad design to prove round-trip fidelity (you)"),
+    ("HIL timing test on a reference board", "S7", "Timing budget service and test harness", "Hardware; Part S allows a documented deferral"),
+    ("Model validation to VALIDATED (L5)", "S8", "Correlation and acceptance workflow, measurement ingestion",
+     "Measurements on real hardware"),
+    ("First product revision released through PEEP", "S9", "Release service, release BOM, effectivity, signing hook",
+     "A real product and an external signing service"),
+    ("PEEP running on your PC (PT-01…PT-09)", "S2", "Docker Compose stack and written install steps",
+     "You install Docker Desktop and run the nine checks on your PC (install, restart, backup, sleep, network scan)"),
+]
+
+# task, title, phase, track, state, step (index into STEPS; 5 = done), prs, tests at hand-over, depends_on, waiting_on, scope, order
+TASKS = [
+    ("CL-01-02", "Reuse library (Part U) and tenancy (Part V)", "S0", "Architecture", "MERGED", 5, "#1", 66, "", "",
+     "Rev 3.1 delta: reuse library and tenancy / Windows-local-first deployment", 1),
+    ("CL-03-06", "Decision closure pack DCP-001", "S0", "Architecture", "MERGED", 5, "#2 #3", 66, "CL-01-02", "",
+     "Gates GA–GC decisions, OD-01 split, disagreement-register dispositions, document precedence", 2),
+    ("CL-07", "S0/S1 machine contracts", "S0", "Contracts", "MERGED", 5, "#4 #5", 236, "CL-03-06", "",
+     "JSON schemas, error catalogue, path parser, canonical JSON, K3 truth table, port interfaces", 3),
+    ("CL-11a", "Database baseline: tenancy, registry, revisions", "S1", "S1 build", "MERGED", 5, "#6", 368, "CL-07, GA", "",
+     "Migration 0001: roles, RLS, entity registry, design revisions, packages, lockfile A, audit chain, triggers", 4),
+    ("CL-11b", "Topology knowledge tables and package loader", "S1", "S1 build", "MERGED", 5, "#8", 459, "CL-11a", "",
+     "Migration 0002: 15 WP4A knowledge tables, package format, loader, hashes; N-30…N-43 approved", 5),
+    ("CL-11c", "Design structure, instantiation and port binding", "S1", "S1 build", "MERGED", 5, "#7", 560, "CL-11b", "",
+     "F-S1 oracle reproduced exactly; binding with net unification; CV-01…CV-12; evaluator v0; lockfile A/B", 6),
+    ("CL-11d", "Parameters and operating contexts", "S1", "S1 build", "MERGED", 5, "#9", 648, "CL-11c, GB", "",
+     "params.core definitions, ENV-INV-001 contexts, the full S1 parameter set, Pint units, AI proposals and human adoption, values follow merged nets (GC-03)", 7),
+    ("CL-11e", "Revision lifecycle and WORKING freeze", "S1", "S1 build", "MERGED", 5, "#10", 648, "CL-11c, CL-11d", "",
+     "Submit/return/reject, lockfile header and hash, WORKING freeze with P1–P6 stored, content hash, verify by re-instantiation, revision copy", 8),
+    ("S1-R", "S1 rework: fixes from the independent review of all S1 code", "S1", "S1 build", "MERGED", 5, "#12 #13", 709, "CL-11e", "",
+     "Independent Claude review r1–r4: every finding fixed or accepted; owner decisions in three rounds; merged 6 Dec", 9),
+    ("S1-records", "S1 record corrections (decision times, GC-07 record, stage-end Codex loop)", "S1", "S1 build", "MERGED", 5, "#14", 709, "S1-R", "",
+     "Corrected decision records after the S1-R merge", 10),
+    ("S1-CX", "Fixes for the Codex S1 stage review", "S1", "S1 build", "MERGED", 5, "#15 #16 #17", 749, "S1-records", "",
+     "Codex r1: 2 minor (stale decision records) fixed with a sweep; register sync test; OD-05 deferred to S5; Codex r2 ACCEPT; S1 checkpoint passed", 11),
+    ("S2-entry", "S2 start: your setup decisions and the S2 plan", "S2", "S2 build", "IN_REVIEW", 0, "", 751, "S1-CX",
+     "S2 task packet (being drafted), then your approval",
+     "Records OD-TEN-1 (Docker Desktop) and OD-TEN-2 (Windows user + optional passkey); S2 task packet for the API and the first web UI", 12),
+    ("CL-04b", "Rev 3.1 consolidation and Appendix A corrections", "S1", "Architecture", "PLANNED", 0, "", None, "CL-03-06",
+     "Task packet being drafted; then your approval",
+     "WP4A change sheet (D-07) incl. the N-40 deviation, Appendix A corrections, Part M DDL update, lineage corrections (D-16)", 13),
+    ("GD-01", "OD-01 engine comparison (custom vs CEL) for gate GD", "S0", "Architecture", "PLANNED", 0, "", None, "CL-07",
+     "Task packet being drafted; then your approval",
+     "Corpus from S1 §4.8, two candidate evaluators, measured comparison, draft ADR for your OD-01b decision", 14),
+    ("CL-07b", "External REST API (OpenAPI)", "S2", "Contracts", "PLANNED", 0, "", None, "S2-entry", "",
+     "OpenAPI for the S1 services", 15),
+    ("UI-01", "Web UI: projects, designs, structure and parameters", "S2", "UI", "PLANNED", 0, "", None, "CL-07b", "",
+     "Working web UI over the API (your decision of 5 Dec); extended in each later phase", 16),
+    ("CL-08", "Product cybersecurity and standards placeholders", "S1", "Architecture", "PLANNED", 0, "", None, "", "",
+     "Scope to be fixed in its task packet", 17),
+    ("CL-09", "Requirement traceability and dependency register", "S1", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
+     "Requirement-level traceability (D-20), external dependency register (D-21)", 18),
+]
+
+# id, needed before, items, approved, total, status, open items
+GATES = [
+    ("GA", "S1 schema and instantiation", "Entity registry, mutability, RLS, copy, lifecycle, evaluator v0, precedence, stack, modules", 9, 9, "PASSED", ""),
+    ("GB", "S1 parameter work", "Unit library, value state, DESIGN_WIDE, reverse-path option", 4, 4, "PASSED", ""),
+    ("GC", "S1 exit", "Lockfile C, sys root, net identity, GATE ports, TH_CASE, freeze roles, dcl.2w oracle, unbound ports, analysis plan", 9, 9, "PASSED", "S1 stage review accepted by Codex, 6 Dec"),
+    ("GD", "S2 evaluator", "OD-01a interchange form, OD-01c comparison plan, OD-01b engine", 2, 3, "OPEN", "OD-01b engine choice after the comparison (GD-01)"),
+    ("GE", "S2 exit", "Source of v_dc, method package ID, writes during IN_REVIEW, runtime pins", 0, 4, "NOT_PREPARED", "Prepared during S2"),
+    ("GF", "Battery increment / S5", "OD-05 register, Q-14…Q-16, CP §6 change note, release-record typing", 0, 4, "NOT_PREPARED", "Prepared before S5 (OD-05 deferred to S5 on 6 Dec)"),
+]
+
+# id, title, raised in, status, needed by, urgency (NOW / NEXT / LATER / DONE), count
+DECISIONS = [
+    ("PACKETS", "Approve the task packets for CL-04b, GD-01 and S2 (being drafted)", "6 Dec", "PENDING", "Start of each task", "NEXT", 3),
+    ("OD-01b", "Constraint evaluation engine (custom vs CEL), after the comparison", "CL-03-06", "PENDING", "Gate GD, S2 evaluator", "NEXT", 1),
+    ("OD-LIB-1", "Function and port-type vocabulary governance", "CL-01-02", "PENDING", "S2 entry", "NEXT", 1),
+    ("OD-TEN-1", "Container runtime on your PC: Docker Desktop", "CL-01-02", "APPROVED", "—", "DONE", 1),
+    ("OD-TEN-2", "Local UI sign-in: Windows user + optional passkey", "CL-01-02", "APPROVED", "—", "DONE", 1),
+    ("OD-05", "Legacy WP3 key mapping: deferred to S5 (stays a proposal)", "S1-CX", "DEFERRED", "S5 entry", "LATER", 1),
+    ("NEXT-6DEC", "Next work after S1: all four (S2, dashboard, GD-01, CL-04b)", "owner card", "APPROVED", "—", "DONE", 1),
+    ("GC-07", "dcl.2w structure oracle (stays FIXTURE until a sourced one exists)", "CL-03-06", "APPROVED", "—", "DONE", 1),
+    ("OD-TEN-4", "Self-approval in single-user mode: V.4 SELF_APPROVED rule", "CL-01-02", "APPROVED", "—", "DONE", 1),
+    ("S1-R", "Decisions on the S1 review findings in three rounds (merged markers, P4, optional ports, module ports, tenant links, N-96, same fingerprint, WP5 grant)", "S1 review", "APPROVED", "—", "DONE", 14),
+    ("N-90…N-96", "My proposals in S1-R", "S1-R", "APPROVED", "—", "DONE", 7),
+    ("CODEX-LOOP", "Stage-end Codex review loop (fix branch, Claude check, Codex re-check, max 3 rounds)", "owner card", "APPROVED", "—", "DONE", 1),
+    ("REVIEW", "Review strategy: independent Claude per task, Codex once per phase; author self-check", "owner card", "APPROVED", "—", "DONE", 2),
+    ("OD-LIB-2", "Minimum block maturity per freeze class", "CL-01-02", "PENDING", "S5 entry", "LATER", 1),
+    ("OD-LIB-3", "Library roles: block owner, reviewer, approver", "CL-01-02", "PENDING", "S5 entry", "LATER", 1),
+    ("OD-TEN-3", "Export archive format", "CL-01-02", "PENDING", "Before the first cloud step", "LATER", 1),
+    ("OD-LIB-4", "Public library operation", "CL-01-02", "PENDING", "S9", "LATER", 1),
+    ("DCP-001", "Gate items GA, GB, GC (all but GC-07)", "CL-03-06", "APPROVED", "—", "DONE", 21),
+    ("N-01…N-14", "Contract rules", "CL-07", "APPROVED", "—", "DONE", 14),
+    ("N-15…N-29", "Database rules", "CL-11a", "APPROVED", "—", "DONE", 15),
+    ("N-75…N-89", "Lifecycle rules from CL-11e", "CL-11e", "APPROVED", "—", "DONE", 15),
+    ("N-60…N-74, N-86, N-87", "Parameter rules from CL-11d", "CL-11d", "APPROVED", "—", "DONE", 17),
+    ("N-44…N-59", "Structure rules (N-56: dcl.2w port named DC_2W as in S1)", "CL-11c", "APPROVED", "—", "DONE", 16),
+    ("N-30…N-43", "Topology knowledge rules (N-40 recorded as a deviation from WP4A §16.3)", "CL-11b", "APPROVED", "—", "DONE", 14),
+]
+
+# id, label, kind (task / gate / decision / milestone / input), status (DONE / ACTIVE / BLOCKING / PLANNED), depends_on, phase
+# S2–S9 rows are phase work packages from Part S (not yet task packets); IN-* rows are real-world inputs
+GRAPH = [
+    # S0 / S1 detail (tasks with task packets)
+    ("CL-01-02", "CL-01-02 Reuse + tenancy", "task", "DONE", "", "S0"),
+    ("CL-03-06", "CL-03-06 Decisions DCP-001", "task", "DONE", "CL-01-02", "S0"),
+    ("CL-07", "CL-07 Contracts", "task", "DONE", "CL-03-06", "S0"),
+    ("GD-01", "GD-01 Engine comparison", "task", "ACTIVE", "CL-07", "S0"),
+    ("GA", "GA Gate", "gate", "DONE", "CL-03-06", "S1"),
+    ("GB", "GB Gate", "gate", "DONE", "CL-03-06", "S1"),
+    ("CL-04b", "CL-04b Rev 3.1 consolidation", "task", "ACTIVE", "CL-03-06", "S1"),
+    ("CL-08", "CL-08 Cybersecurity", "task", "PLANNED", "", "S1"),
+    ("CL-11a", "CL-11a DB baseline", "task", "DONE", "CL-07, GA", "S1"),
+    ("CL-11b", "CL-11b Topology knowledge", "task", "DONE", "CL-11a", "S1"),
+    ("CL-11c", "CL-11c Structure", "task", "DONE", "CL-11b", "S1"),
+    ("CL-11d", "CL-11d Parameters", "task", "DONE", "CL-11c, GB", "S1"),
+    ("CL-11e", "CL-11e Lifecycle + freeze", "task", "DONE", "CL-11c, CL-11d", "S1"),
+    ("GC-07", "GC-07 dcl.2w structure (approved)", "decision", "DONE", "", "S1"),
+    ("GC", "GC Gate", "gate", "DONE", "GC-07", "S1"),
+    ("CL-09", "CL-09 Traceability", "task", "PLANNED", "CL-04b", "S1"),
+    ("S1-R", "S1-R Fixes from the independent S1 review", "task", "DONE", "CL-11e, GC", "S1"),
+    ("S1REV", "S1-REVIEW Codex stage review of all S1 (accepted)", "task", "DONE", "S1-R", "S1"),
+    ("S1X", "S1 exit", "milestone", "DONE", "S1REV", "S1"),
+    # S2 (phase work packages from Part S; split into task packets when S2 starts)
+    ("OD-01b", "OD-01b Your decision: evaluator engine", "decision", "BLOCKING", "GD-01", "S2"),
+    ("GD", "GD Gate", "gate", "PLANNED", "OD-01b", "S2"),
+    ("OD-LIB-1", "OD-LIB-1 Your decision: vocabulary governance", "decision", "BLOCKING", "", "S2"),
+    ("OD-TEN-1", "OD-TEN-1 Container runtime: Docker Desktop (approved)", "decision", "DONE", "", "S2"),
+    ("OD-TEN-2", "OD-TEN-2 UI sign-in: Windows user + passkey (approved)", "decision", "DONE", "", "S2"),
+    ("OD-TEN-4", "OD-TEN-4 Self-approval rule (approved)", "decision", "DONE", "", "S2"),
+    ("S2-ENTRY", "S2-ENTRY Setup decisions and S2 plan", "task", "ACTIVE", "S1X, OD-TEN-1, OD-TEN-2", "S2"),
+    ("S2", "S2 start", "milestone", "PLANNED", "S2-ENTRY, GD, OD-LIB-1", "S2"),
+    ("CL-07b", "CL-07b REST API", "task", "PLANNED", "S2-ENTRY", "S2"),
+    ("UI-01", "UI-01 Web UI", "task", "PLANNED", "CL-07b, OD-TEN-1, OD-TEN-2", "S2"),
+    ("S2-EVAL", "S2-EVAL Full constraint evaluator", "task", "PLANNED", "S2, GD", "S2"),
+    ("S2-METH", "S2-METH Method dc.min_voltage_2l, lockfile C", "task", "PLANNED", "S2-EVAL", "S2"),
+    ("S2-RUN", "S2-RUN Calculation run, evidence, assessment", "task", "PLANNED", "S2-METH", "S2"),
+    ("S2-REL", "S2-REL RELEASE freeze and replay check", "task", "PLANNED", "S2-RUN, OD-TEN-4", "S2"),
+    ("GE", "GE Gate (S2 exit decisions)", "gate", "PLANNED", "S2-RUN", "S2"),
+    ("S2X", "S2 exit (requirement → run → evidence → freeze)", "milestone", "PLANNED", "S2-REL, GE, UI-01", "S2"),
+    # S3
+    ("IN-CAL", "IN-CAL Calibration data (OD-13; you or suppliers)", "input", "PLANNED", "", "S3"),
+    ("IN-COMP", "IN-COMP Datasheets for about 20 devices", "input", "PLANNED", "", "S3"),
+    ("S3-LOSS", "S3-LOSS Loss, thermal, component methods", "task", "PLANNED", "S2X, IN-CAL", "S3"),
+    ("S3-COMP", "S3-COMP Component library, lockfile D", "task", "PLANNED", "S2X, IN-COMP", "S3"),
+    ("S3-ENV", "S3-ENV Envelope points, impact engine", "task", "PLANNED", "S2X", "S3"),
+    ("S3X", "S3 exit (Review Gate 2)", "milestone", "PLANNED", "S3-LOSS, S3-COMP, S3-ENV", "S3"),
+    # S4
+    ("S4-TOPO", "S4-TOPO NPC, T-type, rectifier, split link", "task", "PLANNED", "S3X", "S4"),
+    ("S4-NP", "S4-NP DC_BUS_3W and NP balance", "task", "PLANNED", "S4-TOPO", "S4"),
+    ("S4X", "S4 exit (new topologies without code change)", "milestone", "PLANNED", "S4-NP", "S4"),
+    # S5
+    ("OD-LIB-2", "OD-LIB-2 Your decision: block maturity", "decision", "BLOCKING", "", "S5"),
+    ("OD-LIB-3", "OD-LIB-3 Your decision: library roles", "decision", "BLOCKING", "", "S5"),
+    ("OD-TEN-3", "OD-TEN-3 Your decision: export format", "decision", "BLOCKING", "", "S5"),
+    ("OD-05", "OD-05 Your decision: legacy key map (deferred to S5)", "decision", "BLOCKING", "", "S5"),
+    ("GF", "GF Gate (battery increment)", "gate", "PLANNED", "S3X, OD-05", "S5"),
+    ("S5-LOCKE", "S5-LOCKE Lockfile E, runtime pins", "task", "PLANNED", "S3X, GF", "S5"),
+    ("S5-MIG", "S5-MIG Legacy WP3/WP13 migration", "task", "PLANNED", "S3X, OD-TEN-3, OD-05", "S5"),
+    ("S5-HARD", "S5-HARD Benchmarks, backup drill, hardening", "task", "PLANNED", "S3X, CL-08, OD-LIB-2, OD-LIB-3", "S5"),
+    ("S5X", "S5 exit (performance and safety targets met)", "milestone", "PLANNED", "S5-LOCKE, S5-MIG, S5-HARD", "S5"),
+    # S6
+    ("IN-SCH", "IN-SCH A real KiCad reference design (you)", "input", "PLANNED", "", "S6"),
+    ("S6-BOM", "S6-BOM BOM module", "task", "PLANNED", "S3X, S4X", "S6"),
+    ("S6-EDR", "S6-EDR Design repository, scaffold generator", "task", "PLANNED", "S6-BOM", "S6"),
+    ("S6-KICAD", "S6-KICAD KiCad 3-way sync, checks SC-01…10", "task", "PLANNED", "S6-EDR, IN-SCH", "S6"),
+    ("S6X", "S6 exit (XG-1, XG-2)", "milestone", "PLANNED", "S6-KICAD", "S6"),
+    # S7
+    ("IN-MCU", "IN-MCU MCU vendor datasheets (2 families)", "input", "PLANNED", "", "S7"),
+    ("IN-HIL", "IN-HIL Reference board for timing test", "input", "PLANNED", "", "S7"),
+    ("S7-MCU", "S7-MCU MCU catalogue, pin allocation solver", "task", "PLANNED", "S6X, IN-MCU", "S7"),
+    ("S7-BSP", "S7-BSP BSP generator, toolchains, CI builds", "task", "PLANNED", "S7-MCU", "S7"),
+    ("S7-TIME", "S7-TIME Timing budgets", "task", "PLANNED", "S7-BSP, IN-HIL", "S7"),
+    ("S7X", "S7 exit (XG-3, XG-4)", "milestone", "PLANNED", "S7-TIME", "S7"),
+    # S8
+    ("IN-MEAS", "IN-MEAS Measurements on real hardware", "input", "PLANNED", "", "S8"),
+    ("S8-SIM", "S8-SIM Simulation templates, correlation", "task", "PLANNED", "S3X, S6X", "S8"),
+    ("S8-VER", "S8-VER Test plans, measurement ingestion", "task", "PLANNED", "S8-SIM, IN-MEAS", "S8"),
+    ("S8-PCB", "S8-PCB PCB constraints, manufacturing package", "task", "PLANNED", "S6X", "S8"),
+    ("S8X", "S8 exit (models VALIDATED)", "milestone", "PLANNED", "S8-VER, S8-PCB", "S8"),
+    # S9
+    ("OD-LIB-4", "OD-LIB-4 Your decision: public library", "decision", "BLOCKING", "", "S9"),
+    ("IN-PROD", "IN-PROD A real product and signing service", "input", "PLANNED", "", "S9"),
+    ("S9-REL", "S9-REL Release service, release BOM", "task", "PLANNED", "S8X, S7X", "S9"),
+    ("S9-AI", "S9-AI AI use cases behind evaluation gates", "task", "PLANNED", "S8X", "S9"),
+    ("S9-CHG", "S9-CHG Change control, multi-product, library", "task", "PLANNED", "S9-REL, OD-LIB-4", "S9"),
+    ("S9X", "S9 exit (first product released through PEEP)", "milestone", "PLANNED", "S9-REL, S9-AI, S9-CHG, IN-PROD", "S9"),
+]
+
+# task, round label, reviewer, critical, major, minor, info, verdict, seq
+REVIEWS = [
+    ("CL-01-02", "Codex r1", "Codex", 0, 5, 0, 0, "REWORK_REQUIRED", 1),
+    ("CL-01-02", "Codex r2", "Codex", 0, 0, 0, 0, "HUMAN_DECISION_REQUIRED", 2),
+    ("CL-03-06", "Codex r1", "Codex", 0, 1, 1, 0, "REWORK_REQUIRED", 3),
+    ("CL-03-06", "Codex r2", "Codex", 0, 1, 0, 0, "REWORK_REQUIRED", 4),
+    ("CL-03-06", "Codex r3", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 5),
+    ("CL-07", "Codex r1", "Codex", 0, 5, 1, 0, "REWORK_REQUIRED", 6),
+    ("CL-07", "Codex r2", "Codex", 0, 1, 0, 0, "REWORK_REQUIRED", 7),
+    ("CL-07", "Codex r3", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 8),
+    ("CL-11a", "Pre-review r1", "Independent Claude", 0, 6, 10, 5, "REWORK_REQUIRED", 9),
+    ("CL-11a", "Codex r1", "Codex", 0, 3, 1, 0, "REWORK_REQUIRED", 10),
+    ("CL-11a", "Codex r2", "Codex", 0, 0, 0, 0, "HUMAN_DECISION_REQUIRED", 11),
+    ("CL-11b", "Pre-review r1", "Independent Claude", 1, 7, 9, 4, "REWORK_REQUIRED", 12),
+    ("CL-11b", "Codex r1", "Codex", 0, 3, 0, 1, "REWORK_REQUIRED", 13),
+    ("CL-11b", "Codex r2", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 13.5),
+    ("CL-11c", "Codex r1", "Codex", 0, 4, 0, 0, "REWORK_REQUIRED", 14),
+    ("CL-11c", "Codex r2", "Codex", 0, 1, 0, 0, "REWORK_REQUIRED", 15),
+    ("CL-11c", "Codex r3", "Codex", 0, 0, 0, 0, "HUMAN_DECISION_REQUIRED", 16),
+    ("CL-11c", "Codex r4", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 17),
+    ("CL-11d", "Codex r1", "Codex", 2, 3, 1, 0, "REWORK_REQUIRED", 18),
+    ("CL-11e", "Codex r1", "Codex", 3, 3, 1, 0, "REWORK_REQUIRED", 19),
+    ("CL-11d", "Codex r2", "Codex", 0, 0, 1, 0, "HUMAN_DECISION_REQUIRED", 20),
+    ("CL-11e", "Codex r2", "Codex", 0, 1, 0, 0, "REWORK_REQUIRED", 21),
+    ("CL-11d", "Codex r3", "Codex", 0, 0, 0, 0, "ACCEPT_WITH_OBSERVATIONS", 22),
+    ("CL-11e", "Codex r3", "Codex", 0, 0, 0, 0, "ACCEPT", 23),
+    ("S1", "Claude review r1 (all S1)", "Claude agent", 0, 4, 10, 3, "REWORK_REQUIRED", 24),
+    ("S1-R", "Claude review r2", "Independent Claude", 0, 1, 5, 5, "REWORK_REQUIRED", 25),
+    ("S1-R", "Claude review r3", "Independent Claude", 0, 0, 4, 4, "REWORK_REQUIRED", 26),
+    ("S1-R", "Claude review r4", "Independent Claude", 0, 0, 1, 3, "REWORK_REQUIRED", 27),
+    ("S1", "Codex stage review r1", "Codex", 0, 0, 2, 0, "ACCEPT_WITH_OBSERVATIONS", 28),
+    ("S1-CX", "Pre-review r1", "Independent Claude", 0, 1, 5, 3, "REWORK_REQUIRED", 29),
+    ("S1-CX", "Claude review r2", "Independent Claude", 0, 0, 3, 0, "ACCEPT_WITH_OBSERVATIONS", 30),
+    ("S1", "Codex stage review r2", "Codex", 0, 0, 0, 0, "ACCEPT", 31),
+]
+
+
+def write(out, name, cols, rows, extra_meta=()):
+    data = {"rows": [dict(zip(cols, r, strict=True)) for r in rows],
+            "meta": [{"label": "status.py", "value": ME, "type": "code", "lang": "python"}, *extra_meta]}
+    (out / name).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    out = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+    out.mkdir(parents=True, exist_ok=True)
+    phase_rows = [(p[0], p[1], p[2], *TARGET[p[0]], *p[5:]) for p in PHASES]
+    write(out, "phases.json", ["phase", "name", "original_window", "start_day", "end_day", "target", "depends_on", "exit_gate", "status", "scope", "order"],
+          phase_rows, [{"label": "Plan start", "value": PLAN_START}, {"label": "Basis", "value": "Targets: owner's 30-day goal. original_window: Part S plan of record, which assumed a team of 4–6"}])
+    write(out, "tasks.json", ["task", "title", "phase", "track", "state", "step", "prs", "tests", "depends_on", "waiting_on", "scope", "order"],
+          TASKS, [{"label": "Steps", "value": " → ".join(STEPS)}])
+    write(out, "gates.json", ["gate", "needed_before", "items", "approved", "total", "status", "open_items"], GATES)
+    write(out, "decisions.json", ["item", "title", "raised_in", "status", "needed_by", "urgency", "count"], DECISIONS)
+    write(out, "graph.json", ["id", "label", "kind", "status", "depends_on", "phase"], GRAPH)
+    write(out, "blockers.json", ["item", "phase", "code_delivers", "needs"], BLOCKERS)
+    write(out, "reviews.json", ["task", "round", "reviewer", "critical", "major", "minor", "info", "verdict", "seq"], REVIEWS)
