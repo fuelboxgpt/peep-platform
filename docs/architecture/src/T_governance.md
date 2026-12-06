@@ -64,7 +64,7 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 
 | ID | Subject | Options | Trade-offs | Recommendation | Owner | Evidence needed | Closure gate | Status |
 |---|---|---|---|---|---|---|---|---|
-| OD-01 | Constraint expression language | (a) neutral JSON AST; (b) Python subset; (c) SQL | (a) safe, portable, more tooling; (b) expressive, unsafe | (a), CP §2.6 | WP5 owner | Spike corpus TC-01…12 | GA | SPLIT: OD-01a and OD-01c APPROVED (owner, 2026-12-05, DCP-001 §6); OD-01b engine OPEN (gate GD) |
+| OD-01 | Constraint expression language | (a) neutral JSON AST; (b) Python subset; (c) SQL | (a) safe, portable, more tooling; (b) expressive, unsafe | (a), CP §2.6 | Architecture owner (WP5 delivers; DCP-001 §6) | Spike corpus TC-01…12 | GA (OD-01a); GD (OD-01b, OD-01c) (DCP-001 §6; Rev 3.0 planned GA) | SPLIT: OD-01a and OD-01c APPROVED (owner, 2026-12-05, DCP-001 §6); OD-01b engine OPEN (gate GD) |
 | OD-02 | Unit and quantity library | (a) Pint at boundary; (b) own library; (c) unyt | (a) mature, slower; (b) control, effort | (a) with SI floats in kernels | WP3 owner | Spike: performance + dimension coverage | GB | APPROVED (owner, 2026-12-05, DCP-001) |
 | OD-03 | Lifecycle enum confirmation | CP §3 mapping | — | Adopt CP mapping | WP2 owner | Review | GA | APPROVED (owner, 2026-12-05, DCP-001) |
 | OD-04 | Value-level revision_state | (a) none (revision-level only); (b) per-value states | (b) duplicates revision lifecycle | (a) | WP3 owner | S1 tests | GB | APPROVED (owner, 2026-12-05, DCP-001) |

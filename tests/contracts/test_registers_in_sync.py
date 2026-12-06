@@ -24,8 +24,9 @@ def regenerated(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("arch")
     shutil.copytree(REG, tmp / "registers", ignore=shutil.ignore_patterns("__pycache__"))
     (tmp / "src").mkdir()
-    subprocess.run([sys.executable, str(tmp / "registers" / "build_registers.py")], check=True,
-                   capture_output=True, cwd=tmp)
+    run = subprocess.run([sys.executable, str(tmp / "registers" / "build_registers.py")],
+                         capture_output=True, text=True, cwd=tmp, check=False)
+    assert run.returncode == 0, f"build_registers.py failed:\n{run.stderr}"
     return tmp
 
 
@@ -44,16 +45,6 @@ def test_csv_copies_match_register_data(regenerated):
     assert not stale, f"CSV copies out of date: {stale}; run docs/architecture/registers/build_registers.py"
 
 
-def _adr_rows():
-    sys.path.insert(0, str(REG))
-    try:
-        import register_data
-    finally:
-        sys.path.remove(str(REG))
-    # ADR columns: ID, title, decision, alternatives, status, owner, source, closure gate
-    return {r[0]: r for r in register_data.ADR}
-
-
 def _field(text, label):
     m = re.search(rf"^\| {re.escape(label)} \| (.*) \|$", text, re.MULTILINE)
     return m.group(1).strip() if m else None
@@ -64,7 +55,7 @@ ADR_FILES = sorted((ROOT / "docs" / "adr").glob("DR-*.md"))
 
 @pytest.mark.parametrize("path", ADR_FILES, ids=[p.stem for p in ADR_FILES])
 def test_adr_file_status_and_gate_match_the_register(path):
-    row = _adr_rows().get(path.stem)
+    row = _rows("ADR").get(path.stem)
     assert row is not None, f"{path.stem} has an ADR file but no row in register_data.ADR"
     text = path.read_text(encoding="utf-8")
     status, gate = _field(text, "Status"), _field(text, "Closure gate")
@@ -72,9 +63,58 @@ def test_adr_file_status_and_gate_match_the_register(path):
     assert status is not None and gate is not None
     # Compare the gate codes (the text may add a note such as "(S1 exit)").
     def codes(g):
-        return g.split(" ")[0], re.findall(r"\bG[A-F]\b", g)
+        return g.split(" ")[0], _gate_codes(g)
 
     assert codes(gate) == codes(row[7]), (
         f"{path.stem}: closure gate '{gate}' in the ADR file, '{row[7]}' in the register")
-    assert status.split(" ")[0].rstrip(":") in row[4] or row[4].split(" ")[0] in status, (
+    assert _word(status) == _word(row[4]), (
         f"{path.stem}: status '{status}' in the ADR file, '{row[4]}' in the register")
+
+
+def _word(status):
+    """The leading status word (APPROVED, PROPOSED, ACCEPTED, OPEN …); 'Items 1–6: APPROVED' gives APPROVED."""
+    return re.search(r"\b[A-Z][A-Z_]{2,}\b", status).group()
+
+
+def _gate_codes(gate):
+    return re.findall(r"\bG[A-F]\b(?!-)|\bS\d entry\b", gate)
+
+
+def _rows(table):
+    sys.path.insert(0, str(REG))
+    try:
+        import register_data
+    finally:
+        sys.path.remove(str(REG))
+    return {r[0]: r for r in getattr(register_data, table)}
+
+
+# The owner's record, pinned (DCP-001 §3–§6 and §10, owner message 2026-12-05; tasks/S1-CX/DECISIONS.md for OD-05).
+# (table, ID, status column, gate column, expected status word, expected gate codes)
+OWNER_RECORD = [
+    ("OPEN", "D-1", 8, 7, "APPROVED", ["GA"]),         # GA-06
+    ("OPEN", "D-2", 8, 7, "APPROVED", ["GC", "GA"]),   # GC-01; "Rev 3.0 planned GA" kept as history
+    ("ADR", "DR-018", 4, 7, "APPROVED", ["GA"]),       # GA-06
+    ("ADR", "DR-019", 4, 7, "APPROVED", ["GC", "GB"]), # GC-03; "Rev 3.0 planned GB" kept as history
+    ("ADR", "DR-046", 4, 7, "APPROVED", ["GA", "GD"]), # §6: OD-01a GA; OD-01b, OD-01c GD
+    ("OPEN", "OD-01", 8, 7, "SPLIT", ["GA", "GD", "GA"]),
+    ("OPEN", "OD-05", 8, 7, "PROPOSED", ["S5 entry", "GB"]),  # owner: defer to S5, stays PROPOSED
+    ("OPEN", "OI-031", 8, 7, "CLOSED", ["GC"]),        # GC-02
+    ("OPEN", "OI-032", 8, 7, "CLOSED", ["GC"]),        # GC-04
+    ("OPEN", "OI-033", 8, 7, "CLOSED", ["GC"]),        # GC-03
+    ("OPEN", "OI-034", 8, 7, "CLOSED", ["GC"]),        # GC-05
+]
+
+
+@pytest.mark.parametrize("table,rid,scol,gcol,word,gates", OWNER_RECORD, ids=[r[1] for r in OWNER_RECORD])
+def test_register_rows_match_the_owner_record(table, rid, scol, gcol, word, gates):
+    row = _rows(table)[rid]
+    assert _word(row[scol]) == word, f"{rid}: status '{row[scol]}', owner record says {word}"
+    assert _gate_codes(row[gcol]) == gates, f"{rid}: gate '{row[gcol]}', owner record says {gates}"
+
+
+def test_od01c_is_at_gate_gd():
+    """DCP-001 §6: OD-01c (comparison plan) has gate GD, only OD-01a has GA."""
+    for table, rid, col in [("ADR", "DR-046", 7), ("OPEN", "OD-01", 7)]:
+        gate = _rows(table)[rid][col]
+        assert re.search(r"GA \(OD-01a\); GD \(OD-01b, OD-01c\)", gate), f"{rid}: '{gate}'"
