@@ -21,7 +21,7 @@
 
 ## Questions raised by round 1 (`RESULT_r1.md` OQ-1…OQ-4)
 
-**Channel:** owner question cards in the Claude session, 2026-12-06, answered before 19:40 IST, relayed by the coordinating session. Time rule: the commit that records an answer is its upper bound.
+**Channel:** owner question cards in the Claude session, 2026-12-06, answered on 2026-12-06 before 19:40 IST per the coordinator's relay; commit bound 0ffaac5 (2026-12-07 00:11:54). Relayed by the coordinating session. Time rule: the commit that records an answer is its upper bound.
 
 | ID | Question as asked | Owner answer (word for word) | Effect |
 |---|---|---|---|

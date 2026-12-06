@@ -123,3 +123,11 @@ The owner answered OQ-5: "Interlocks interim now, others for approval (Recommend
 | P-02 | Port-type members as JSON | §16.1 p59 table `port_type_member` | `wp4a.port_type.members` JSONB (migration 0002); roles are checked by the loader | Record as an interim departure; revisit when port types gain member attributes beyond role and domain |
 
 **D-07 state to record at merge (unchanged in substance):** closed except row W-16 (closes with the fixed-values task, OQ-1) and the two open proposals P-01 and P-02 (close when the owner decides the follow-up). **D-16:** partly closed, as stated above.
+
+## Round 2 review
+
+`REVIEW_claude_r2.md`: ACCEPT_WITH_OBSERVATIONS (4 observations).
+- **PR-CL04B-101:** answered in `evidence/BUILD_EVIDENCE.md`. The only differences from the `0ffaac5` build are RC-068's row range and the T.12 row text; no rebuild was done.
+- **PR-CL04B-102:** the T.12 text now reads "RC-063…RC-069 and the DR-002 correction note"; registers regenerated. `tasks/HANDOFF.md` is left for the coordinator to update at merge.
+- **PR-CL04B-103:** `DECISIONS.md` now states the source of the time (the coordinator's relay) and the commit bound `0ffaac5` (2026-12-07 00:11:54).
+- **PR-CL04B-104:** optional and **not done**. The label check stays a prefix on the whole cell, so a second test listed after ";" in a `not enforced` row would not need the label. W-16 lists one test per side. Relabelling a row back to `code` cannot be detected by the test.

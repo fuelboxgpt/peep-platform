@@ -39,3 +39,5 @@ The register rows changed in round 2 (RC-063, RC-068, RC-069, and RC-062/080/081
 | "Error! Reference" markers | 0 |
 
 The fix stays incidental and fragile, as stated above. Not performed: no visual page inspection in round 2 (text checks only); no Word.
+
+**Difference from the final head (PR-CL04B-101).** After `0ffaac5`, the register changes are: RC-068's row range ("W-01…W-20" became "W-01…W-21", in `be6cc30`), and the T.12 history row text ("RC-063…RC-068" became "RC-063…RC-069 and the DR-002 correction note", in round-2 review fixes). Both are a few words inside existing table cells, and no row was added. No rebuild was done for them; a rebuild is needed only if more register content changes.
