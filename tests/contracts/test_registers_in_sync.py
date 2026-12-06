@@ -122,3 +122,27 @@ def test_od01c_is_at_gate_gd():
     for table, rid, col in [("ADR", "DR-046", 7), ("OPEN", "OD-01", 7)]:
         gate = _rows(table)[rid][col]
         assert re.search(r"GA \(OD-01a\); GD \(OD-01b, OD-01c\)", gate), f"{rid}: '{gate}'"
+
+
+# The chosen option, pinned by text (S2-entry review PR-S2E-010: a status word alone would pass "APPROVED … Podman").
+OWNER_CHOICES = [
+    ("OPEN", "OD-TEN-1", 8, "Docker Desktop"),
+    ("OPEN", "OD-TEN-2", 8, "Windows user binding plus optional passkey"),
+    ("OPEN", "OD-TEN-2", 8, "install key in the Windows profile plus launcher one-time link"),
+    ("OPEN", "OD-12", 8, "PE designer"),
+    ("OPEN", "OD-LIB-1", 8, "DEFERRED to reuse library work"),
+    ("OPEN", "OI-041", 8, "DEFERRED to multi-user mode"),
+    ("ADR", "DR-015", 4, "DEFERRED to the first method package task S2-METH"),
+    ("ADR", "DR-036", 4, "DEFERRED to reuse library work"),
+    ("ADR", "DR-051", 2, "TypeScript + React"),
+    ("RECON", "RC-062", 8, "OD-TEN-1 Docker Desktop and OD-TEN-2 Windows user binding plus optional passkey APPROVED"),
+    ("RECON", "RC-080", 8, "TypeScript + React APPROVED"),
+    ("RECON", "RC-081", 8, "OIDC applies to the OIDC mode only"),
+]
+
+
+@pytest.mark.parametrize("table,rid,col,text", OWNER_CHOICES, ids=[f"{r[1]}:{r[3][:20]}" for r in OWNER_CHOICES])
+def test_register_rows_state_the_owner_choice(table, rid, col, text):
+    row = _rows(table).get(rid)
+    assert row is not None, f"{rid} missing from register_data.{table}"
+    assert text in row[col], f"{rid}: '{row[col]}' does not state the owner's choice '{text}'"
