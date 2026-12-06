@@ -1,9 +1,9 @@
 ID,Subject,Options,Trade-offs,Recommendation,Owner,Evidence needed,Closure gate,Status
-OD-01,Constraint expression language,(a) neutral JSON AST; (b) Python subset; (c) SQL,"(a) safe, portable, more tooling; (b) expressive, unsafe","(a), CP §2.6",WP5 owner,Spike corpus TC-01…12,GA,"SPLIT: OD-01a and OD-01c APPROVED (owner, 2026-12-05, DCP-001 §6); OD-01b engine OPEN (gate GD)"
+OD-01,Constraint expression language,(a) neutral JSON AST; (b) Python subset; (c) SQL,"(a) safe, portable, more tooling; (b) expressive, unsafe","(a), CP §2.6",Architecture owner (WP5 delivers; DCP-001 §6),Spike corpus TC-01…12,"GA (OD-01a); GD (OD-01b, OD-01c) (DCP-001 §6; Rev 3.0 planned GA)","SPLIT: OD-01a and OD-01c APPROVED (owner, 2026-12-05, DCP-001 §6); OD-01b engine OPEN (gate GD)"
 OD-02,Unit and quantity library,(a) Pint at boundary; (b) own library; (c) unyt,"(a) mature, slower; (b) control, effort",(a) with SI floats in kernels,WP3 owner,Spike: performance + dimension coverage,GB,"APPROVED (owner, 2026-12-05, DCP-001)"
 OD-03,Lifecycle enum confirmation,CP §3 mapping,—,Adopt CP mapping,WP2 owner,Review,GA,"APPROVED (owner, 2026-12-05, DCP-001)"
 OD-04,Value-level revision_state,(a) none (revision-level only); (b) per-value states,(b) duplicates revision lifecycle,(a),WP3 owner,S1 tests,GB,"APPROVED (owner, 2026-12-05, DCP-001)"
-OD-05,Legacy WP3 key mapping,CP §4 register,—,Adopt CP register,WP3 owner,Migration test,GB,PROPOSED
+OD-05,Legacy WP3 key mapping,CP §4 register,—,Adopt CP register,WP3 owner,Migration test,S5 entry (owner deferral 2026-12-06; Rev 3.0 planned GB),"PROPOSED; DEFERRED to S5 (owner, 2026-12-06, tasks/S1-CX/DECISIONS.md): S1–S4 import no v2.3 data"
 OD-06,Runtime pins (lockfile E),(a) container digest; (b) package list,(a) exact; (b) readable,(a) + package list,WP2 owner,Replay test across upgrade,S5,TBD
 OD-07,Project-local topology variants,(a) forbid; (b) allow as project-scoped packages,(b) flexibility vs governance,(b) with publication pipeline,WP4A owner,Use cases,S4,TBD
 OD-08,Parallel devices,(a) multiplicity on assignment; (b) explicit objects,(a) compact; (b) per-device asymmetry,(a) with optional expansion,WP4A owner,Current-sharing method need,S3,TBD
@@ -13,8 +13,8 @@ OD-11,Reference product identity,UPS vs inverter-charger,Standards and topology,
 OD-12,First user and workflow,PE designer vs system architect,—,"PE designer, WF-05/06",Product owner,User interviews,S2 entry,TBD
 OD-13,Calibration product,A product with measured losses/Tj,Data access,Identify one,Product owner,Measured data set,S3 entry,TBD
 OD-14,Entity registry,CP §5 + triple FK,—,Adopt DR-010,WP2 owner,S1 tests,GA,"APPROVED (owner, 2026-12-05, DCP-001)"
-D-1,Evaluator availability in S1 (S1 Rev 0.2 §9.2),(A) evaluator v0 in S1; (B) move instantiation; (C) second evaluator,(C) violates AP-08,(A) = DR-018,Architecture owner,Evaluator v0 scope,GA,PROPOSED
-D-2,Lockfile section C in S1 (S1 Rev 0.2 §9.3),(a) empty section satisfies the policy; (b) defer section C,—,"(a), as in S1 Rev 0.2",WP2 + WP5 owners,S1 freeze test,GA,TBD
+D-1,Evaluator availability in S1 (S1 Rev 0.2 §9.2),(A) evaluator v0 in S1; (B) move instantiation; (C) second evaluator,(C) violates AP-08,(A) = DR-018,Architecture owner,Evaluator v0 scope,GA,"APPROVED (owner, 2026-12-05, DCP-001 GA-06): option (A) = DR-018"
+D-2,Lockfile section C in S1 (S1 Rev 0.2 §9.3),(a) empty section satisfies the policy; (b) defer section C,—,"(a), as in S1 Rev 0.2",WP2 + WP5 owners,S1 freeze test,GC (DCP-001 GC-01; Rev 3.0 planned GA),"APPROVED (owner, 2026-12-05, DCP-001 GC-01): option (a), an empty section C is valid when the analysis plan is empty; RELEASE still needs a complete plan"
 OD-001,REV: reference product requirements (with OD-002),Requirements workshop,—,Close through OI-001…OI-015,Product owner,Signed requirement baseline,G-REQ,OPEN (REV)
 OD-002,REV: reference product requirements (with OD-001),Requirements workshop,—,Close through OI-001…OI-015,Product owner,Signed requirement baseline,G-REQ,OPEN (REV)
 OD-006,REV: licence verification per tool,Per-tool licence audit,—,Runtime outcome (NFR-011) plus audit,MOD-16 owner,Licence inventory,S6 entry,OPEN (REV)
@@ -27,7 +27,7 @@ OD-LIB-4,Public library operation,Hosted curator; federated signed-archive excha
 OD-TEN-1,Container runtime on the owner's PC,Docker Desktop (licence check); Podman Desktop; Rancher Desktop,Licence terms vs familiarity,Decide after PT-01…09; prefer Podman Desktop if Docker Desktop terms do not fit,Owner,PT-01…09 results; licence terms,S0,OPEN
 OD-TEN-2,Local UI authentication,Windows user binding only; plus passkey; plus password,Convenience vs protection,Windows binding + optional passkey,Security owner,—,S1,OPEN
 OD-TEN-3,Export archive format,peep-export/0.1; database-native dump,Portability and verification vs effort,peep-export/0.1,Platform architect,Round-trip test T-TEN-05,Before first cloud step,OPEN
-OD-TEN-4,Self-approval in single-user mode,SELF_APPROVED rule (V.4); no self-approval,Usability alone vs gate integrity,V.4 rule,Owner,—,S1,OPEN
+OD-TEN-4,Self-approval in single-user mode,SELF_APPROVED rule (V.4); no self-approval,Usability alone vs gate integrity,V.4 rule,Owner,—,S1,"APPROVED (owner, 2026-12-05: V.4 rule)"
 OD13-03,Identity provider,Organisation IdP vs Keycloak,—,Organisation IdP,Security owner,IT policy,S1,TBD
 OD-R-1,Hosting,On-prem K8s / cloud K8s / VM compose,Ops cost vs control,VM compose for MVP,Platform architect,IT constraints,S5,TBD
 OD-SIM-1,First automated simulation adapter,PLECS / LTspice / manual only,Licence availability,Decide by licence audit,MOD-12 owner,Licence inventory,S8 entry,TBD

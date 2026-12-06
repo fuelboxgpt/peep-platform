@@ -1,5 +1,5 @@
 """Generates src/T_governance.md, src/Y_appendix_A.md and PEEP_Registers.xlsx from register_data.py."""
-import json, sys, os
+import csv, json, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from register_data import *
 
@@ -106,7 +106,7 @@ open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","src","T_gover
 
 A = f"""# Appendix A — Source reconciliation register
 
-Every material statement taken from, changed in, or rejected from the six sources is listed here. A PROPOSED item is not approved. A CONFLICT item is still open: it is resolved only by the owner named in T.2.
+Every material statement taken from, changed in, or rejected from the six sources is listed here. The Status column records the status of the source statement when it was taken in (a PROPOSED source statement was not approved; a CONFLICT was open at intake). Whether a conflict has since been resolved, and by which owner decision, is stated in the Consequence column; a conflict is resolved only by the owner named in T.2.
 
 {md_table(H['RECON'], RECON)}
 """
@@ -135,4 +135,11 @@ for name, head, rows in sheets:
         ws.column_dimensions[get_column_letter(i)].width = min(max(10, width * 0.9), 60)
     ws.freeze_panes = "A2"; ws.auto_filter.ref = ws.dimensions
 wb.save(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","PEEP_Registers.xlsx"))
+# CSV copies (registers/csv/<sheet>.csv) are written from the same rows, so they cannot drift either.
+_csv_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "csv")
+for name, head, rows in sheets:
+    with open(os.path.join(_csv_dir, name.replace(" ", "_") + ".csv"), "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)  # default \r\n line ends, as in the existing files
+        w.writerow(head)
+        for r in rows: w.writerow(["" if v is None else v for v in r])
 print("recon", len(RECON), "adr", len(ADR), "decisions", len(decisions), "issues", len(issues))

@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06 03:40 IST (S1-R merged to main, PR #13, 3d01cc9). Nothing else in progress.
+Last updated: 2026-12-06 15:10 IST (Codex S1 review done: ACCEPT_WITH_OBSERVATIONS, 2 MINOR; fixes in PR #16, ready for the owner).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -22,8 +22,10 @@ Paste this file's link into a new chat and say "continue from the handoff".
 | GC-xx | Checkpoint question | One condition inside a checkpoint |
 | OD-xx, OD-TEN-x | Your decision | An open design choice only the owner can settle |
 | N-xx | My proposal | Something Claude decided while building; needs owner OK |
-| PR-S1-xxx | Review finding | A defect a reviewer found |
+| PR-S1-xxx, PR-S1CX-xxx | Review finding | A defect the independent Claude reviewer found |
+| CX-S1-D-xxx | Codex finding | A defect Codex found in the stage review |
 | DR-xxx | Decision record | The written, approved decision (docs/adr/) |
+| RC-xxx | Reconciliation / erratum row | Appendix A: how a source statement was treated, incl. corrections to Rev 3.0 text |
 | IN-xx | Real-world input | Data from outside (datasheets, standards) we must not invent |
 
 ## 3. Where to find reviews and fixes
@@ -35,30 +37,29 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-06)
+## 4. Current state (2026-12-06 15:10 IST)
 
 | Item | State |
 |---|---|
-| main | 3d01cc9 — S0, S1 (CL-01…CL-11e) and the S1 rework S1-R merged (PR #12 owner decisions, PR #13 S1-R) |
-| Open branches | None in progress |
-| Tests | 709 pass on S1-R head (`PEEP_REQUIRE_DB=1 pytest -q`) |
-| Waiting for owner | Merge PR `task/S1-records` (decision times, GC-07 record, stage-end Codex loop). Nothing else |
+| main | 5743307 — S0, S1 (CL-01…CL-11e), S1-R (PR #13), S1 record corrections (PR #14) |
+| PR #15 `review/S1-codex-r1` | Codex S1 stage review file only (`tasks/S1/REVIEW_codex_r1.md`): ACCEPT_WITH_OBSERVATIONS, CX-S1-D-001/002 (MINOR, stale decision records). **Owner merges first.** |
+| PR #16 `task/S1-CX` | Fixes CX-S1-D-001/002 + sweep (D-2, DR-046, OD-01 gates/owner; RC-056; errata RC-060/061; OD-05 deferred to S5 by owner card; CSV copies now generated; register sync test). Independent Claude review r1 REWORK → r2 ACCEPT_WITH_OBSERVATIONS → r3 fixes. CI green (749 passed). **Owner merges second.** |
+| Owner decisions today | OD-05: defer to S5 (`tasks/S1-CX/DECISIONS.md`) |
+| Tests | 749 pass (`PEEP_REQUIRE_DB=1 pytest -q`); CI needs `openpyxl` (now in `dev` extras) |
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. Owner opens a new chat and says "continue from the PEEP handoff".
-2. Claude gives the owner ONE full prompt for the Codex full-S1 review (phase review; scope = everything on main for
-   S0–S1 incl. S1-R; Codex writes `tasks/S1/REVIEW_codex_r1.md`), with step-by-step instructions where to paste it.
-3. Fix Codex findings → self-check → independent Claude check → owner merges.
-4. (Done 2026-12-06: decision times and GC-07 record corrected in `task/S1-records`.)
-5. Then, only after the owner agrees: CL-04b (include the N-40 deviation), GD-01; then S2 (CL-07b, UI-01,
-   OD-TEN-1/2 decisions by question card).
-6. Dashboard: refresh datasets for the merged S1-R state (remember `source.url`).
+1. Owner merges PR #15, then PR #16.
+2. Claude gives the owner the Codex re-check prompt (round 2: only CX-S1-D-001/002, on main after both merges;
+   Codex writes `tasks/S1/REVIEW_codex_r2.md`). Codex accepts → checkpoint passes; otherwise loop (max 3 rounds).
+3. Then, only after the owner agrees: CL-04b (include the N-40 deviation), GD-01; then S2 (CL-07b, UI-01,
+   OD-TEN-1/2 decisions by question card). At S4 planning, recheck the OD-05 reason (S5 runs parallel with S4).
+4. Dashboard: refresh datasets for the merged S1 state (remember `source.url`).
 
 ## 6. Process per build task
 
 1. Branch from the previous branch (stacked).
-2. Build + tests (`pytest -q` must pass).
+2. Build + tests (`pytest -q` must pass); CI must be green before the result report.
 3. Author self-check (5 points): requirements vs sources; claims vs code line by line;
    tests through the real public path; owner decisions word for word; defect classes swept codebase-wide.
 4. Independent Claude review → fix → re-review until ACCEPT.
@@ -69,14 +70,19 @@ The dashboard "Reviews" table lists every round and its verdict.
 ## 7. Running tests locally
 
 ```
+mkdir -p /tmp/pg && chown postgres /tmp/pg
+su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /tmp/pg/data -A trust"   # fresh workspace only
 su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -o '-k /tmp/pg -p 5544' -l /tmp/pg/log start -w"
+pip install --break-system-packages -e ".[dev]"
 PEEP_TEST_DSN="host=/tmp/pg port=5544 user=postgres dbname=postgres" PEEP_REQUIRE_DB=1 python3 -m pytest -q
 ```
-Reviewer clones need `PYTHONPATH=<clone>/src`.
+Reviewer clones need `PYTHONPATH=<clone>/src`. Registers: edit `docs/architecture/registers/register_data.py`, then
+run `python3 registers/build_registers.py` from `docs/architecture` (writes Part T, Appendix A, xlsx and CSVs).
 
 ## 8. Dashboard
 
-- https://claude.ai/artifact/VFLfcZ4Kb7UVQu3Aw6zmYn (slug e4c06a29-fd19-4f31-ac44-bce4c84bcc9b), source in `/home/claude/peep-dashboard/status.py`.
+- https://claude.ai/artifact/VFLfcZ4Kb7UVQu3Aw6zmYn (slug e4c06a29-fd19-4f31-ac44-bce4c84bcc9b); its generator
+  `status.py` lived in a previous workspace and must be rebuilt from the repo if missing.
 - Data lives in datasets `tasks, decisions, gates, graph, phases, reviews, blockers`.
   **The page reads `datasets/<id>.source.url`** — upload new JSON, then set `source.url` only after the upload returns.
 - Page `files/index.html`: anything filled from data must be a `data-draw` element filled inside `dash.draw`.
@@ -92,9 +98,11 @@ Reviewer clones need `PYTHONPATH=<clone>/src`.
 - Explain terms plainly. Finish current tasks before starting new ones.
 - Never invent manufacturer/standard data (label FIXTURE). UNKNOWN is never defaulted.
 - Never force-push or rewrite history. Never paste tokens.
-- Update this handoff after every major step.
+- Update this handoff after every major step (project copy `claude/PEEP_HANDOFF.md` and this repo copy).
 - Give specific instructions with detailed steps every time.
 
 ## 10. Notes
 
 - Migration 0006's data-present guard needs a migration login that bypasses RLS (superuser/BYPASSRLS).
+- GitHub GraphQL is blocked from Claude sessions; use `gh api repos/...` (REST) for PRs and CI runs.
+- Codex (cloud) could not run tests locally in the S1 review (no network/PostgreSQL); it relied on CI logs.
