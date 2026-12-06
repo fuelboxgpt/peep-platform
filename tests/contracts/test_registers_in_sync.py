@@ -105,6 +105,8 @@ OWNER_RECORD = [
     ("OPEN", "OI-032", 8, 7, "CLOSED", ["GC"]),        # GC-04
     ("OPEN", "OI-033", 8, 7, "CLOSED", ["GC"]),        # GC-03
     ("OPEN", "OI-034", 8, 7, "CLOSED", ["GC"]),        # GC-05
+    ("OPEN", "OD-TEN-1", 8, 7, "APPROVED", []),        # owner card 2026-12-06: Docker Desktop (gate S0)
+    ("OPEN", "OD-TEN-2", 8, 7, "APPROVED", []),        # owner card 2026-12-06: Windows user + optional passkey (gate S1)
 ]
 
 

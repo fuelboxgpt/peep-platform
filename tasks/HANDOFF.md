@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06 15:10 IST (Codex S1 review done: ACCEPT_WITH_OBSERVATIONS, 2 MINOR; fixes in PR #16, ready for the owner).
+Last updated: 2026-12-06 15:05 IST (Codex S1 re-check round 2: ACCEPT, PR #17 open for the owner to merge; S1 stage checkpoint passes).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -37,22 +37,23 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-06 15:10 IST)
+## 4. Current state (2026-12-06 15:05 IST)
 
 | Item | State |
 |---|---|
-| main | 5743307 — S0, S1 (CL-01…CL-11e), S1-R (PR #13), S1 record corrections (PR #14) |
-| PR #15 `review/S1-codex-r1` | Codex S1 stage review file only (`tasks/S1/REVIEW_codex_r1.md`): ACCEPT_WITH_OBSERVATIONS, CX-S1-D-001/002 (MINOR, stale decision records). **Owner merges first.** |
-| PR #16 `task/S1-CX` | Fixes CX-S1-D-001/002 + sweep (D-2, DR-046, OD-01 gates/owner; RC-056; errata RC-060/061; OD-05 deferred to S5 by owner card; CSV copies now generated; register sync test). Independent Claude review r1 REWORK → r2 ACCEPT_WITH_OBSERVATIONS → r3 fixes. CI green (749 passed). **Owner merges second.** |
+| main | 0fb19d2 — S0, S1 (CL-01…CL-11e), S1-R (PR #13), S1 records (PR #14), Codex S1 review r1 (PR #15), S1-CX fixes (PR #16) |
+| PR #15 `review/S1-codex-r1` | Codex S1 stage review file only (`tasks/S1/REVIEW_codex_r1.md`): ACCEPT_WITH_OBSERVATIONS, CX-S1-D-001/002 (MINOR, stale decision records). Merged. |
+| PR #16 `task/S1-CX` | Fixes CX-S1-D-001/002 + sweep (D-2, DR-046, OD-01 gates/owner; RC-056; errata RC-060/061; OD-05 deferred to S5 by owner card; CSV copies now generated; register sync test). Independent Claude review r1 REWORK → r2 ACCEPT_WITH_OBSERVATIONS → r3 fixes. CI green (749 passed). Merged. |
+| PR #17 `review/S1-codex-r2` | Codex re-check of CX-S1-D-001/002: both VERIFIED_CLOSED, outcome **ACCEPT** (`tasks/S1/REVIEW_codex_r2.md`). Codex again ran no local commands (relied on CI run 47632662818) and reported only on the two findings, not on the sweep items (C–E); those were covered by the independent Claude reviews. Owner to merge. |
+| S1 stage checkpoint | **Passed** (owner rule 2026-12-06: passes when Codex accepts) |
 | Owner decisions today | OD-05: defer to S5 (`tasks/S1-CX/DECISIONS.md`) |
 | Tests | 749 pass (`PEEP_REQUIRE_DB=1 pytest -q`); CI needs `openpyxl` (now in `dev` extras) |
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. Owner merges PR #15, then PR #16.
-2. Claude gives the owner the Codex re-check prompt (round 2: only CX-S1-D-001/002, on main after both merges;
-   Codex writes `tasks/S1/REVIEW_codex_r2.md`). Codex accepts → checkpoint passes; otherwise loop (max 3 rounds).
-3. Then, only after the owner agrees: CL-04b (include the N-40 deviation), GD-01; then S2 (CL-07b, UI-01,
+1. (Done) Owner merged PR #15, then PR #16.
+2. (Done) Codex re-check round 2: ACCEPT. Owner merges PR #17.
+3. Next, only after the owner agrees (asked 15:05): CL-04b (include the N-40 deviation), GD-01; then S2 (CL-07b, UI-01,
    OD-TEN-1/2 decisions by question card). At S4 planning, recheck the OD-05 reason (S5 runs parallel with S4).
 4. Dashboard: refresh datasets for the merged S1 state (remember `source.url`).
 
