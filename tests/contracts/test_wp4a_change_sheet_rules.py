@@ -50,15 +50,26 @@ def test_w05_the_neutral_ast_forms_are_accepted(registry):
 
 
 # ------------------------------------------------------------------ W-07 (RC-028, RC-031)
-ROUNDED = re.compile(r"(?<![\d.])0\.(612|707)(?!\d)")
+# 0.612 has no other use; 0.707 is flagged only near a modulation context, so a 1/√2 used for another purpose is not
+# (limit stated in CS-001: other roundings such as 0.6124 are not detected).
+ROUNDED_SPWM = re.compile(r"(?<![\d.])0\.612(?!\d)")
+ROUNDED_SVPWM = re.compile(r"(?is)(k_mod|SV?PWM).{0,80}(?<![\d.])0\.707(?!\d)|(?<![\d.])0\.707(?!\d).{0,80}(k_mod|SV?PWM)")
+
+
+def rounded_k_mod(text: str) -> bool:
+    return bool(ROUNDED_SPWM.search(text) or ROUNDED_SVPWM.search(text))
 
 
 def test_w07_no_package_or_contract_file_uses_the_rounded_k_mod_constants():
     """W-07: WP4A TC-05 'k_mod = 0.612 / 0.707' must not reappear in packages, contract fixtures or method code."""
     files = [*(ROOT / "packages").rglob("*.json"), *(ROOT / "contracts").rglob("*.json"),
              *(ROOT / "src").rglob("*.py"), *(ROOT / "worksheets").rglob("*.py")]
-    hits = [str(f.relative_to(ROOT)) for f in files if ROUNDED.search(f.read_text(encoding="utf-8"))]
+    hits = [str(f.relative_to(ROOT)) for f in files if rounded_k_mod(f.read_text(encoding="utf-8"))]
     assert not hits, hits
+    # the scan itself: flags the WP4A forms, not an unrelated 1/√2 factor
+    assert rounded_k_mod('"expr": "k_mod(stage.modulation)", "k": 0.707')
+    assert rounded_k_mod("(k_mod = 0.612 SPWM, 0.707 SVPWM / SPWM_3H)")
+    assert not rounded_k_mod('"rms_factor": 0.707, "note": "sine peak to RMS"')
 
 
 def test_w07_the_reference_method_uses_the_exact_coefficients():

@@ -177,12 +177,16 @@ def test_w13_wp4a_cannot_write_parameter_or_context_rows(conn, world, sql, table
 
 
 def test_w13_wp3_owns_the_rows(conn, world, sql):
-    """W-13: the parameter service (WP3) writes contexts and values; the tables are in the wp3 schema."""
+    """W-13: the parameter service (WP3) writes contexts and values; WP3 holds the write grant, WP4A does not."""
     s = P(conn, world, sql)
     owners = dict(s.q("SELECT c.relname, pg_get_userbyid(c.relowner) FROM pg_class c JOIN pg_namespace n "
                       "ON n.oid = c.relnamespace WHERE n.nspname = 'wp3' AND c.relname IN ('parameter_instance', "
                       "'operating_context')"))
     assert set(owners) == {"parameter_instance", "operating_context"}
+    for table in ("wp3.parameter_instance", "wp3.operating_context"):
+        (wp3, wp4a), = s.q("SELECT has_table_privilege('peep_wp3', %s, 'INSERT'), "
+                           "has_table_privilege('peep_wp4a', %s, 'INSERT')", (table, table))
+        assert (wp3, wp4a) == (True, False), table
     assert s.q("SELECT count(*) FROM wp3.operating_context WHERE design_revision_id = %s", (s.rev,))[0][0] == 11
 
 
