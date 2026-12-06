@@ -1,0 +1,593 @@
+{
+ "C7_maintenance": {
+  "add_one_function_touch_points": {
+   "A": [
+    "common/semantics.py (operation)",
+    "common/typecheck.py (type rule)",
+    "engine_a/evaluator.py (dispatch branch)"
+   ],
+   "B": [
+    "common/semantics.py (operation)",
+    "common/typecheck.py (type rule)",
+    "engine_b/evaluator.py (compiler branch)",
+    "engine_b/evaluator.py (extension registration)"
+   ],
+   "note": "counted from the code structure; not measured by a timed change"
+  },
+  "b_extension_functions": [
+   "p_",
+   "p_agg",
+   "p_and",
+   "p_arith",
+   "p_assigned",
+   "p_barrier",
+   "p_cmp",
+   "p_count",
+   "p_ctxs",
+   "p_fold",
+   "p_get",
+   "p_getv",
+   "p_implies",
+   "p_in",
+   "p_iv",
+   "p_kmod",
+   "p_math",
+   "p_members",
+   "p_nonempty",
+   "p_not",
+   "p_or",
+   "p_sel",
+   "p_subset"
+  ],
+  "lockfile_E": {
+   "A": "PEEP evaluator version",
+   "B": "PEEP extension version + CEL library version (CP \u00a72.4)"
+  },
+  "sloc_engine_a": {
+   "evaluator.py": 133
+  },
+  "sloc_engine_b": {
+   "evaluator.py": 286
+  },
+  "sloc_shared_semantics_and_typecheck": {
+   "semantics.py": 403,
+   "typecheck.py": 176
+  },
+  "sloc_total_A": 712,
+  "sloc_total_B": 865,
+  "third_party_A": [],
+  "third_party_B": [
+   {
+    "license": "Apache-2.0",
+    "name": "common-expression-language",
+    "version": "0.10.0"
+   },
+   {
+    "license": "MIT",
+    "name": "typer",
+    "version": "0.29.3"
+   },
+   {
+    "license": "MIT",
+    "name": "pydantic",
+    "version": "2.13.5"
+   },
+   {
+    "license": "MIT",
+    "name": "annotated-types",
+    "version": "0.8.0"
+   },
+   {
+    "license": "MIT",
+    "name": "pydantic_core",
+    "version": "2.46.5"
+   },
+   {
+    "license": "PSF-2.0",
+    "name": "typing_extensions",
+    "version": "4.16.0"
+   },
+   {
+    "license": "MIT",
+    "name": "typing-inspection",
+    "version": "0.4.4"
+   },
+   {
+    "license": "ISC License",
+    "name": "shellingham",
+    "version": "1.5.4"
+   },
+   {
+    "license": "MIT",
+    "name": "rich",
+    "version": "15.0.0"
+   },
+   {
+    "license": "MIT License",
+    "name": "markdown-it-py",
+    "version": "4.2.0"
+   },
+   {
+    "license": "MIT License",
+    "name": "mdurl",
+    "version": "0.1.2"
+   },
+   {
+    "license": "BSD-2-Clause",
+    "name": "Pygments",
+    "version": "2.21.0"
+   },
+   {
+    "license": "MIT",
+    "name": "annotated-doc",
+    "version": "0.0.7"
+   },
+   {
+    "license": "BSD License",
+    "name": "colorama",
+    "version": "0.4.6"
+   },
+   {
+    "license": "BSD License",
+    "name": "prompt_toolkit",
+    "version": "3.0.53"
+   },
+   {
+    "license": "MIT License",
+    "name": "wcwidth",
+    "version": "0.9.6"
+   }
+  ]
+ },
+ "b_native_k3_gap": {
+  "engine": "common-expression-language",
+  "mismatches": [
+   {
+    "a": "T",
+    "b": "E",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "or"
+   },
+   {
+    "a": "F",
+    "b": "E",
+    "fixture": "E",
+    "native_cel": "F",
+    "op": "and"
+   },
+   {
+    "a": "F",
+    "b": "E",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "implies"
+   },
+   {
+    "a": "E",
+    "b": "T",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "or"
+   },
+   {
+    "a": "E",
+    "b": "T",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "implies"
+   },
+   {
+    "a": "E",
+    "b": "F",
+    "fixture": "E",
+    "native_cel": "F",
+    "op": "and"
+   }
+  ],
+  "rows_checked": 30,
+  "rows_not_representable": 22
+ },
+ "candidates": {
+  "A": {
+   "C1_k3_conformance": {
+    "corpus_pass": [
+     245,
+     245
+    ],
+    "fails": [],
+    "k3_fixture_rows": [
+     52,
+     52
+    ],
+    "per_group": {
+     "aggregation": [
+      9,
+      9
+     ],
+     "errors": [
+      15,
+      15
+     ],
+     "interlocks": [
+      14,
+      14
+     ],
+     "interval": [
+      6,
+      6
+     ],
+     "k3": [
+      66,
+      66
+     ],
+     "quantifiers": [
+      17,
+      17
+     ],
+     "result_mapping": [
+      3,
+      3
+     ],
+     "sandbox": [
+      5,
+      5
+     ],
+     "structure": [
+      12,
+      12
+     ],
+     "tc_vectors": [
+      83,
+      83
+     ],
+     "typecheck": [
+      6,
+      6
+     ],
+     "units": [
+      9,
+      9
+     ]
+    }
+   },
+   "C2_units": {
+    "unit_and_dimension_cases": [
+     35,
+     35
+    ],
+    "v6_rejected_at_typecheck": 12,
+    "v6_total": 12
+   },
+   "C3_error_channel": {
+    "corpus_E_without_catalogue_code": [],
+    "error_masked_as_fail_or_unknown": 0,
+    "fuzz": {
+     "E_without_code": 0,
+     "escape_examples": [],
+     "escapes": 0,
+     "typecheck_escapes": 0
+    }
+   },
+   "C4_determinism": {
+    "identical": true,
+    "note": "TC-12-V4 (CPU-time limit) excluded: its trace length depends on machine speed; its result state is checked in C6",
+    "runs": [
+     {
+      "PYTHONHASHSEED": "1",
+      "hashes": [
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133"
+      ],
+      "permuted_bindings": false,
+      "stderr": ""
+     },
+     {
+      "PYTHONHASHSEED": "2",
+      "hashes": [
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133"
+      ],
+      "permuted_bindings": true,
+      "stderr": ""
+     }
+    ]
+   },
+   "C5_performance": {
+    "evals_per_run": 3000,
+    "median_evals_per_s": 29412,
+    "meets_target": false,
+    "per_expression": {
+     "IL-NPC-P": {
+      "evals_per_s": 46346,
+      "first_call_s": 5.5e-05
+     },
+     "TC-01-V1": {
+      "evals_per_s": 73711,
+      "first_call_s": 3.4e-05
+     },
+     "TC-02-V1": {
+      "evals_per_s": 19755,
+      "first_call_s": 8.2e-05
+     },
+     "TC-03-V1": {
+      "evals_per_s": 28728,
+      "first_call_s": 3.7e-05
+     },
+     "TC-04-V1": {
+      "evals_per_s": 14476,
+      "first_call_s": 5.4e-05
+     },
+     "TC-05-V1": {
+      "evals_per_s": 21587,
+      "first_call_s": 3.8e-05
+     },
+     "TC-06-V1": {
+      "evals_per_s": 30170,
+      "first_call_s": 4.6e-05
+     },
+     "TC-07-V1": {
+      "evals_per_s": 24318,
+      "first_call_s": 4.2e-05
+     },
+     "TC-08-V1": {
+      "evals_per_s": 26366,
+      "first_call_s": 5.6e-05
+     },
+     "TC-09-V1": {
+      "evals_per_s": 113044,
+      "first_call_s": 1.4e-05
+     },
+     "TC-10-V1": {
+      "evals_per_s": 215951,
+      "first_call_s": 8e-06
+     },
+     "TC-11-V1": {
+      "evals_per_s": 29412,
+      "first_call_s": 7.7e-05
+     },
+     "TC-12-V1": {
+      "evals_per_s": 137139,
+      "first_call_s": 1.2e-05
+     }
+    },
+    "runs": 5,
+    "target": 100000,
+    "tc03_1000_contexts_s": 0.0043
+   },
+   "C6_sandbox": {
+    "events": {},
+    "io_events": 0,
+    "limit_code": "EXPR_RESOURCE_LIMIT",
+    "limit_ok": true,
+    "limit_state": "ERROR",
+    "sandbox_group": [
+     5,
+     5
+    ],
+    "time_to_limit_s": 1.033
+   },
+   "G7_explanation_trace": {
+    "constraint_results_without_trace": 1
+   },
+   "all_gates_pass": true,
+   "gates": {
+    "G-DET identical results on every run": true,
+    "G-ESC no exception escapes (corpus + fuzz)": true,
+    "G-IO no file or network access": true,
+    "G-K3 100% match with the K3 fixture": true
+   },
+   "name": "A (PEEP evaluator)"
+  },
+  "B": {
+   "C1_k3_conformance": {
+    "corpus_pass": [
+     245,
+     245
+    ],
+    "fails": [],
+    "k3_fixture_rows": [
+     52,
+     52
+    ],
+    "per_group": {
+     "aggregation": [
+      9,
+      9
+     ],
+     "errors": [
+      15,
+      15
+     ],
+     "interlocks": [
+      14,
+      14
+     ],
+     "interval": [
+      6,
+      6
+     ],
+     "k3": [
+      66,
+      66
+     ],
+     "quantifiers": [
+      17,
+      17
+     ],
+     "result_mapping": [
+      3,
+      3
+     ],
+     "sandbox": [
+      5,
+      5
+     ],
+     "structure": [
+      12,
+      12
+     ],
+     "tc_vectors": [
+      83,
+      83
+     ],
+     "typecheck": [
+      6,
+      6
+     ],
+     "units": [
+      9,
+      9
+     ]
+    }
+   },
+   "C2_units": {
+    "unit_and_dimension_cases": [
+     35,
+     35
+    ],
+    "v6_rejected_at_typecheck": 12,
+    "v6_total": 12
+   },
+   "C3_error_channel": {
+    "corpus_E_without_catalogue_code": [],
+    "error_masked_as_fail_or_unknown": 0,
+    "fuzz": {
+     "E_without_code": 0,
+     "escape_examples": [],
+     "escapes": 0,
+     "typecheck_escapes": 0
+    }
+   },
+   "C4_determinism": {
+    "identical": true,
+    "note": "TC-12-V4 (CPU-time limit) excluded: its trace length depends on machine speed; its result state is checked in C6",
+    "runs": [
+     {
+      "PYTHONHASHSEED": "1",
+      "hashes": [
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133"
+      ],
+      "permuted_bindings": false,
+      "stderr": ""
+     },
+     {
+      "PYTHONHASHSEED": "2",
+      "hashes": [
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133",
+       "3e486f17307ef5dbc00fd3f912313a0ef652ab09f6efe934f4215890f11d7133"
+      ],
+      "permuted_bindings": true,
+      "stderr": ""
+     }
+    ]
+   },
+   "C5_performance": {
+    "evals_per_run": 3000,
+    "median_evals_per_s": 23319,
+    "meets_target": false,
+    "per_expression": {
+     "IL-NPC-P": {
+      "evals_per_s": 37730,
+      "first_call_s": 0.000131
+     },
+     "TC-01-V1": {
+      "evals_per_s": 55953,
+      "first_call_s": 4.7e-05
+     },
+     "TC-02-V1": {
+      "evals_per_s": 16317,
+      "first_call_s": 0.000128
+     },
+     "TC-03-V1": {
+      "evals_per_s": 22947,
+      "first_call_s": 6.5e-05
+     },
+     "TC-04-V1": {
+      "evals_per_s": 14006,
+      "first_call_s": 8.9e-05
+     },
+     "TC-05-V1": {
+      "evals_per_s": 20117,
+      "first_call_s": 7.7e-05
+     },
+     "TC-06-V1": {
+      "evals_per_s": 27925,
+      "first_call_s": 0.000109
+     },
+     "TC-07-V1": {
+      "evals_per_s": 23319,
+      "first_call_s": 8.7e-05
+     },
+     "TC-08-V1": {
+      "evals_per_s": 23237,
+      "first_call_s": 9.6e-05
+     },
+     "TC-09-V1": {
+      "evals_per_s": 121569,
+      "first_call_s": 2.8e-05
+     },
+     "TC-10-V1": {
+      "evals_per_s": 217938,
+      "first_call_s": 1.5e-05
+     },
+     "TC-11-V1": {
+      "evals_per_s": 16077,
+      "first_call_s": 0.000202
+     },
+     "TC-12-V1": {
+      "evals_per_s": 61810,
+      "first_call_s": 2.2e-05
+     }
+    },
+    "runs": 5,
+    "target": 100000,
+    "tc03_1000_contexts_s": 0.0734
+   },
+   "C6_sandbox": {
+    "events": {},
+    "io_events": 0,
+    "limit_code": "EXPR_RESOURCE_LIMIT",
+    "limit_ok": true,
+    "limit_state": "ERROR",
+    "sandbox_group": [
+     5,
+     5
+    ],
+    "time_to_limit_s": 1.007
+   },
+   "G7_explanation_trace": {
+    "constraint_results_without_trace": 1
+   },
+   "all_gates_pass": true,
+   "gates": {
+    "G-DET identical results on every run": true,
+    "G-ESC no exception escapes (corpus + fuzz)": true,
+    "G-IO no file or network access": true,
+    "G-K3 100% match with the K3 fixture": true
+   },
+   "name": "B (CEL: common-expression-language)"
+  }
+ },
+ "corpus_sha256sums": "60511b9ddd741e7e6da345e0a0f2a773468210c806f5cc1b14e854fcb05eacb9  cases/aggregation.json\n6a1c2fb65a4d04ebaeb6a28bc62c6f9d385b6f76427a30cefed54d97ee82a552  cases/errors.json\nda8924948edebfaae7c3b1696da829ccc467cbda054eee25e268bcdf0049b895  cases/interlocks.json\n9803458b320f6ca96a56d1db8bc889ab63efac9c0496e1d0ff26976fd9655482  cases/interval.json\n9595818d3978e48916c83c592f797fc5039041c3f4f77f531c10d7debe7e0623  cases/k3.json\nb4e53539e68735c2fd288f16eedf319c8be61b0aa2f99f3c76f751114fa4385e  cases/quantifiers.json\n9e8b56636f70a4f3164e09270b08e10e30985c022090f99b97c90d654afc162a  cases/result_mapping.json\nb7c5cbb00e060eed8fe691aa3d8c58d8bc860be71c0440bafe7a90febb7bbac4  cases/sandbox.json\n0a018aaed793d84fd044e185b9a714fcb4b04c464720fc087e269d1a866ff7aa  cases/structure.json\nbe6a3fb8f0e525361d7ba89d3395d4e859d1dbd3e118e5f22ee9dc52768f126f  cases/tc_vectors.json\n52e6ce8f4ecf7b4d1c09903800d6fa51c81b8d09942b1007397c5ac4db51c83b  cases/typecheck.json\nb6dc1d444daf6eb974df2685e22ce85a1ea2eb7220ce1c716f1a8c3e812486b9  cases/units.json\nb7b3132d8669fd9de03a73888f77c2eff2c64f5da2a9b568247f76950c3ed91f  fixtures.json\n",
+ "engine_b": {
+  "library": "common-expression-language",
+  "version": "0.10.0"
+ },
+ "fuzz": {
+  "a_b_identical_results": 10000,
+  "n": 10000,
+  "seed": 20261206
+ },
+ "machine": {
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "python": "3.13.18"
+ },
+ "mode": "full"
+}
