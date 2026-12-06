@@ -106,7 +106,7 @@ open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","src","T_gover
 
 A = f"""# Appendix A — Source reconciliation register
 
-Every material statement taken from, changed in, or rejected from the six sources is listed here. A PROPOSED item is not approved. A CONFLICT item is still open: it is resolved only by the owner named in T.2.
+Every material statement taken from, changed in, or rejected from the six sources is listed here. The Status column records the status of the source statement when it was taken in (a PROPOSED source statement was not approved; a CONFLICT was open at intake). Whether a conflict has since been resolved, and by which owner decision, is stated in the Consequence column; a conflict is resolved only by the owner named in T.2.
 
 {md_table(H['RECON'], RECON)}
 """

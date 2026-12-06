@@ -73,7 +73,9 @@ def test_adr_file_status_and_gate_match_the_register(path):
 
 def _word(status):
     """The leading status word (APPROVED, PROPOSED, ACCEPTED, OPEN …); 'Items 1–6: APPROVED' gives APPROVED."""
-    return re.search(r"\b[A-Z][A-Z_]{2,}\b", status).group()
+    m = re.match(r"(?:Items [^:]*: )?([A-Z][A-Z_]{2,})\b", status)
+    assert m, f"status does not start with a status word: '{status}'"
+    return m.group(1)
 
 
 def _gate_codes(gate):
