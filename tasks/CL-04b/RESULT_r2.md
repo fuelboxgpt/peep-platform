@@ -109,3 +109,17 @@ This round answers the independent pre-review r1 (`PREREVIEW_claude_r1.md`, REWO
 
 - No visual inspection of the round-2 PDF (text checks only).
 - The fixed-values task (OQ-1) and the lost-capabilities follow-up (OQ-2) are separate tasks, not started.
+
+## Addendum (OQ-5, owner answer 2026-12-07)
+
+The owner answered OQ-5: "Interlocks interim now, others for approval (Recommended)" (`DECISIONS.md`).
+
+- **Recorded now.** Row W-21: cell interlocks stored as neutral-AST JSON in `object_type.content` until S2. Not built in S1 as a table, so the row has no tests. The index test now expects W-01…W-21.
+- **PROPOSED for a follow-up** (the author proposes, the owner approves):
+
+| ID | Item | WP4A rule | PEEP as built | Proposal |
+|---|---|---|---|---|
+| P-01 | Applicability rules inline | §5.1 p13 ApplicabilityRule "Kept", identity "key + version", "Used by many entities"; §16.1 p60 table `applicability_rule` | AST stored on `slot_def.applicability` / `net_def.applicability` (migration 0002), no reusable rule entity | Record as an interim departure until a second package needs to share a rule (S4); then decide between a rule entity and inline ASTs |
+| P-02 | Port-type members as JSON | §16.1 p59 table `port_type_member` | `wp4a.port_type.members` JSONB (migration 0002); roles are checked by the loader | Record as an interim departure; revisit when port types gain member attributes beyond role and domain |
+
+**D-07 state to record at merge (unchanged in substance):** closed except row W-16 (closes with the fixed-values task, OQ-1) and the two open proposals P-01 and P-02 (close when the owner decides the follow-up). **D-16:** partly closed, as stated above.

@@ -63,7 +63,7 @@ def collected():
 
 
 def test_the_sheet_has_the_rows_the_packet_requires():
-    expected = {f"W-{i:02d}" for i in range(1, 21)} | {f"C-{i:02d}" for i in range(1, 9)}
+    expected = {f"W-{i:02d}" for i in range(1, 22)} | {f"C-{i:02d}" for i in range(1, 9)}
     assert set(ROWS) == expected
     assert "C-09 excluded" in SHEET.read_text(encoding="utf-8")
 
