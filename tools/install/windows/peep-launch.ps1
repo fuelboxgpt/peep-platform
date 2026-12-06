@@ -1,10 +1,11 @@
-# PEEP launcher (owner decision "Install key + launcher", tasks/S2-entry/DECISIONS.md). NOT TESTED ON WINDOWS by the
-# author (written in a Linux workspace); the owner verifies it in PT-01/PT-02.
+# PEEP launcher (DR-051 item 4, owner decision "Install key + launcher", tasks/S2-entry/DECISIONS.md).
+# NOT TESTED ON WINDOWS by the author (written in a Linux workspace); the owner verifies it in PT-01/PT-02.
 #
-# Reads the install key protected with DPAPI (CurrentUser scope: only this Windows account can decrypt it), builds a
-# one-time login link and opens it in the default browser. The API exchanges the link for a session cookie
-# (HttpOnly, SameSite=Strict, host-only 127.0.0.1). The link is valid once and for 120 seconds.
-# Code formula (same as peep.api.identity.login_code): hex(HMAC-SHA256(key, "peep-login-v1|<ts>|<nonce>")).
+# 1. Decrypts the install key protected with DPAPI (CurrentUser scope: only this Windows account can decrypt it).
+# 2. Sends it once in the body of POST http://127.0.0.1:8080/api/v1/session:ticket (never in a URL). The API keeps only
+#    a salted hash of the key and answers with a one-time ticket (valid once, for 120 seconds).
+# 3. Opens the one-time login link in the default browser; the API sets the session cookie (HttpOnly,
+#    SameSite=Strict, host-only 127.0.0.1).
 param([string]$BaseUrl = 'http://127.0.0.1:8080')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
@@ -15,11 +16,7 @@ $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $Key = $Utf8.GetString([System.Security.Cryptography.ProtectedData]::Unprotect($Blob, $null,
         [System.Security.Cryptography.DataProtectionScope]::CurrentUser))
 
-$ts = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-$NonceBytes = New-Object byte[] 16
-(New-Object System.Security.Cryptography.RNGCryptoServiceProvider).GetBytes($NonceBytes)
-$nonce = ($NonceBytes | ForEach-Object { $_.ToString('x2') }) -join ''
-$Hmac = New-Object System.Security.Cryptography.HMACSHA256 (, $Utf8.GetBytes($Key))
-$code = ($Hmac.ComputeHash($Utf8.GetBytes("peep-login-v1|$ts|$nonce")) | ForEach-Object { $_.ToString('x2') }) -join ''
-
-Start-Process "$BaseUrl/api/v1/session:login?ts=$ts&nonce=$nonce&code=$code"
+$Body = @{ install_key = $Key } | ConvertTo-Json -Compress
+$Ticket = Invoke-RestMethod -Method Post -Uri "$BaseUrl/api/v1/session:ticket" -ContentType 'application/json' -Body $Body
+Remove-Variable Key, Body
+Start-Process ($BaseUrl + $Ticket.login_url)

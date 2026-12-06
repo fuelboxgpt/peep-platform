@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from peep.api import errors
 from peep.api.app import create_app
-from peep.api.identity import LocalIdentity, host_of, login_code
+from peep.api.identity import LocalIdentity, hash_install_key, host_of, verify_install_key
 from peep.api.openapi import PATH as OPENAPI_PATH
 from peep.api.openapi import render
 from peep.api.settings import Settings, SettingsError, check_bind_host
@@ -50,6 +50,7 @@ ROUTE_MAP = {
     ("POST", "/api/v1/revisions/{revision_id}/structure:validate"): "NEW N-99",
     ("POST", "/api/v1/revisions/{revision_id}/contexts"): "NEW N-100",
     ("GET", "/api/v1/health"): "NEW N-101",
+    ("POST", "/api/v1/session:ticket"): "NEW N-102",
     ("GET", "/api/v1/session:login"): "NEW N-102",
     ("GET", "/api/v1/session"): "NEW N-102",
     ("POST", "/api/v1/session:logout"): "NEW N-102",
@@ -57,7 +58,7 @@ ROUTE_MAP = {
 
 
 def app():
-    return create_app(Settings(database_dsn="unused", identity=CFG, install_key="k" * 40))
+    return create_app(Settings(database_dsn="unused", identity=CFG, install_key_hash=hash_install_key("k" * 43)))
 
 
 # ------------------------------------------------------------------ criterion 1 and 4
@@ -169,7 +170,7 @@ ENV = {"PEEP_DATABASE_DSN": "host=db", "PEEP_AUTH_MODE": "LOCAL_SINGLE_USER", "P
 
 def test_settings_from_env_default_loopback_and_required_values(tmp_path):
     s = Settings.from_env(ENV)
-    assert (s.bind_host, s.bind_port, s.in_container, s.install_key) == ("127.0.0.1", 8080, False, "")
+    assert (s.bind_host, s.bind_port, s.in_container, s.install_key_hash) == ("127.0.0.1", 8080, False, "")
     for k in ENV:
         with pytest.raises(SettingsError):
             Settings.from_env({**ENV, k: ""})
@@ -177,44 +178,76 @@ def test_settings_from_env_default_loopback_and_required_values(tmp_path):
         Settings.from_env({**ENV, "PEEP_AUTH_MODE": "OIDC"})
     with pytest.raises(SettingsError):
         Settings.from_env({**ENV, "PEEP_BIND_HOST": "0.0.0.0"})
-    f = tmp_path / "install_key"
-    f.write_text("s" * 43 + "\n")
-    s = Settings.from_env({**ENV, "PEEP_INSTALL_KEY_FILE": str(f), "PEEP_BIND_HOST": "0.0.0.0", "PEEP_CONTAINER": "1"})
-    assert s.install_key == "s" * 43 and s.bind_host == "0.0.0.0"
-    assert "s" * 43 not in repr(s)
+    f = tmp_path / "install_key_hash"
+    stored = hash_install_key("s" * 43)
+    f.write_text(stored + "\n")
+    s = Settings.from_env({**ENV, "PEEP_INSTALL_KEY_HASH_FILE": str(f), "PEEP_BIND_HOST": "0.0.0.0", "PEEP_CONTAINER": "1"})
+    assert s.install_key_hash == stored and s.bind_host == "0.0.0.0"
+    assert stored not in repr(s)
+    assert "PEEP_INSTALL_KEY_FILE" not in (ROOT / "docker-compose.yml").read_text()     # never the plain key
+
+
+def publish_violations(doc: dict) -> list[str]:
+    """Every published port must name host address 127.0.0.1 (short or long syntax); host networking is refused."""
+    bad = []
+    for name, svc in (doc.get("services") or {}).items():
+        if svc.get("network_mode") == "host":
+            bad.append(f"{name}: network_mode host")
+        for p in svc.get("ports", []):
+            if isinstance(p, dict):
+                ok = p.get("host_ip") == "127.0.0.1" and p.get("published") is not None
+            else:
+                ok = isinstance(p, str) and p.startswith("127.0.0.1:") and p.count(":") == 2
+            if not ok:
+                bad.append(f"{name}: {p}")
+    return bad
 
 
 def test_compose_publishes_every_port_on_127_0_0_1_only():
     import yaml
 
     doc = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
-    published = [(name, p) for name, svc in doc["services"].items() for p in svc.get("ports", [])]
-    assert published and any(n == "app" for n, _ in published)
-    for name, p in published:
-        assert isinstance(p, str) and p.startswith("127.0.0.1:"), f"{name}: {p}"
-    app_env = doc["services"]["app"]["environment"]
-    assert app_env["PEEP_CONTAINER"] == "1" and doc["services"]["app"]["ports"] == ["127.0.0.1:8080:8080"]
-    assert "healthcheck" in doc["services"]["app"]
+    assert publish_violations(doc) == []
+    assert doc["services"]["app"]["ports"] == ["127.0.0.1:8080:8080"]           # V.6
+    assert doc["services"]["app"]["environment"]["PEEP_CONTAINER"] == "1" and "healthcheck" in doc["services"]["app"]
+    assert "objectstore" not in doc["services"]                                   # V.5 filesystem adapter, no MinIO
+    assert doc["secrets"] == {"install_key_hash": {"file": "./secrets/install_key_hash"}}
+
+
+@pytest.mark.parametrize("ports", [["5432:5432"], ["0.0.0.0:8080:8080"], ["8080"], [{"target": 8080, "published": 8080}],
+                                   [{"target": 8080, "published": 8080, "host_ip": "0.0.0.0"}], ["[::]:8080:8080"]])
+def test_compose_check_rejects_exposed_publications(ports):
+    assert publish_violations({"services": {"x": {"ports": ports}}})
+    assert publish_violations({"services": {"x": {"network_mode": "host"}}})
+    assert not publish_violations({"services": {"x": {"ports": [{"target": 1, "published": 1, "host_ip": "127.0.0.1"}]}}})
 
 
 # ------------------------------------------------------------------ criterion 6: identity units
-def test_login_code_formula_pinned_for_the_launcher():
-    key, ts, nonce = "FIXTURE-install-key-0123456789abcdef", 1765000000, "0123456789abcdef0123"
-    want = hmac.new(key.encode(), f"peep-login-v1|{ts}|{nonce}".encode(), hashlib.sha256).hexdigest()
-    assert login_code(key, ts, nonce) == want
-    ps1 = (ROOT / "tools/install/windows/peep-launch.ps1").read_text(encoding="utf-8")
-    assert '"peep-login-v1|$ts|$nonce"' in ps1 and "CurrentUser" in ps1 and "HMACSHA256" in ps1
+def test_install_key_hash_formula_is_pinned_across_python_and_powershell():
+    key, salt = "FIXTURE-install-key-0123456789abcdef", "00112233445566778899aabbccddeeff"
+    want = hmac.new(bytes.fromhex(salt), key.encode(), hashlib.sha256).hexdigest()
+    stored = hash_install_key(key, salt)
+    assert stored == f"peep-key-v1${salt}${want}"
+    assert verify_install_key(stored, key) and not verify_install_key(stored, key + "x")
+    assert not verify_install_key("plain-key-not-a-hash", "plain-key-not-a-hash")
+    assert hash_install_key(key) != hash_install_key(key)                 # per-install salt
+    ps1 = (ROOT / "tools/install/windows/install.ps1").read_text(encoding="utf-8")
+    assert "HMACSHA256" in ps1 and "peep-key-v1$" in ps1 and "CurrentUser" in ps1
+    launch = (ROOT / "tools/install/windows/peep-launch.ps1").read_text(encoding="utf-8")
+    assert "session:ticket" in launch and "CurrentUser" in launch and "login_url" in launch
 
 
-def test_short_key_and_bad_links_are_refused():
-    ident = LocalIdentity(CFG, "short")
-    with pytest.raises(PortError) as e:
-        ident.login("1", "a" * 20, "0" * 64)
-    assert e.value.code == "FORBIDDEN"
-    ident = LocalIdentity(CFG, "k" * 40)
-    for ts, nonce in (("x", "a" * 20), ("1", "short"), ("1", "a" * 19 + "!")):
-        with pytest.raises(PortError):
-            ident.login(ts, nonce, "0" * 64)
+def test_bad_or_missing_hash_refuses_and_tickets_are_one_time():
+    for stored in ("", "short", "peep-key-v1$00$" + "0" * 64):
+        with pytest.raises(PortError) as e:
+            LocalIdentity(CFG, stored).issue_ticket("k" * 43)
+        assert e.value.code == "FORBIDDEN"
+    ident = LocalIdentity(CFG, hash_install_key("k" * 43))
+    t = ident.issue_ticket("k" * 43)
+    ident.login(t)
+    with pytest.raises(PortError):
+        ident.login(t)
+    assert "k" * 43 not in repr(ident) and ident.install_key_hash not in repr(ident)
 
 
 @pytest.mark.parametrize("header,host", [("127.0.0.1:8080", "127.0.0.1"), ("localhost", "localhost"),

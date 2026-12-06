@@ -1,34 +1,37 @@
 """Local identity for the REST API (V.4 LOCAL_SINGLE_USER) — task CL-07b.
 
-Implements the API side of the owner decision of 2026-12-06 on local identity, "Install key + launcher"
-(tasks/S2-entry/DECISIONS.md): "At install a secret key is saved in your Windows profile (encrypted to your account).
-A 'PEEP' shortcut opens the browser with a one-time link that sets a session. Other accounts can't read the key.
-Passkey stays an optional extra lock."
+Implements the API side of DR-051 item 4 / the owner decision "Install key + launcher" (tasks/S2-entry/DECISIONS.md):
+"At install a secret key is saved in your Windows profile (encrypted to your account). A 'PEEP' shortcut opens the
+browser with a one-time link that sets a session. Other accounts can't read the key. Passkey stays an optional extra
+lock."
 
 Mechanism (details NEW, PROPOSED — RESULT CL-07b):
 
-* **Install key.** A random secret written at install; the stack reads it from ``PEEP_INSTALL_KEY_FILE`` (a Docker
-  secret) or ``PEEP_INSTALL_KEY``. It is never committed and never sent over HTTP. A missing or short key refuses every
-  login (fails closed).
-* **One-time login link.** The launcher (``tools/install/windows/peep-launch.ps1``) opens
-  ``/api/v1/session:login?ts=<unix seconds>&nonce=<random>&code=<hex>`` where
-  ``code = HMAC-SHA256(key, "peep-login-v1|<ts>|<nonce>")``. The API accepts a link once: the code must match (constant
-  time), ``ts`` must be within ``LOGIN_WINDOW_S`` of the server clock, and the nonce must not have been used before.
-* **Session.** A valid link sets the cookie ``peep_session`` (random 256-bit id; ``HttpOnly``, ``SameSite=Strict``,
-  ``Path=/``, no ``Domain`` attribute, so the browser sends it only to the host it was set by: 127.0.0.1) and redirects
-  to ``/``. Sessions live in the API process and expire after ``session_ttl_s`` (absolute); a restart ends them all.
-* **Host check.** Every request must name a loopback host (127.0.0.1, localhost, [::1]) in ``Host``; this refuses
-  DNS-rebinding requests from web pages that resolve another name to 127.0.0.1.
+* **Install key, server side: hash only (PR-S2E-106).** The API never holds the plain key. It reads one line
+  ``peep-key-v1$<salt hex>$<HMAC-SHA-256(salt, key) hex>`` from ``PEEP_INSTALL_KEY_HASH_FILE`` (a Docker secret written
+  at install). The key is 256 random bits, so a fast salted hash is enough: a slow hash (PBKDF2, scrypt) only slows the
+  guessing of low-entropy secrets, and 2^256 keys cannot be guessed at any speed. The per-install salt keeps two
+  installs' files from being compared. A missing or malformed hash refuses every sign-in (fails closed).
+* **Launcher → ticket.** The launcher (``tools/install/windows/peep-launch.ps1``) decrypts the DPAPI copy of the key on
+  the Windows side and sends it once, in the body of ``POST /api/v1/session:ticket`` to 127.0.0.1 (never in a URL). The
+  API hashes it with the stored salt, compares in constant time, and returns a random one-time ticket.
+* **One-time link → session.** The launcher opens ``/api/v1/session:login?ticket=<ticket>`` in the browser. A ticket
+  works once and for ``TICKET_TTL_S`` seconds. It sets the cookie ``peep_session`` (random 256-bit id; ``HttpOnly``,
+  ``SameSite=Strict``, ``Path=/``, no ``Domain`` attribute, so the browser returns it only to 127.0.0.1) and redirects.
+  Sessions live in the API process and expire after ``session_ttl_s`` (absolute); a restart ends them.
+* **Host check.** Every request must name a loopback host (127.0.0.1, localhost, [::1]); this refuses DNS-rebinding
+  requests from web pages that resolve another name to 127.0.0.1.
 * **Refusal.** FORBIDDEN (N.7; the catalogue has no UNAUTHENTICATED code).
 
 The passkey of OD-TEN-2 is UI-01 scope; it plugs in as a further check in ``authenticate``. N.2/N.3 OIDC bearer tokens
-apply to the OIDC mode only (V.4).
+apply to the OIDC mode only (RC-081).
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 import threading
 import time
@@ -39,16 +42,29 @@ from peep.identity.local import LocalIdentityConfig, Principal
 from peep.shared.errors import PortError
 
 SESSION_COOKIE = "peep_session"
-LOGIN_PREFIX = "peep-login-v1"
-LOGIN_WINDOW_S = 120
-MIN_KEY_LENGTH = 32
+HASH_SCHEME = "peep-key-v1"
+TICKET_TTL_S = 120
 DEFAULT_SESSION_TTL_S = 12 * 3600
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
+_HASH = re.compile(r"^peep-key-v1\$([0-9a-f]{32,128})\$([0-9a-f]{64})$")
 
 
-def login_code(key: str, ts: int, nonce: str) -> str:
-    """The one-time code the launcher computes (same formula in peep-launch.ps1)."""
-    return hmac.new(key.encode("utf-8"), f"{LOGIN_PREFIX}|{ts}|{nonce}".encode(), hashlib.sha256).hexdigest()
+def hash_install_key(key: str, salt_hex: str | None = None) -> str:
+    """The stored form of an install key (same formula in install.ps1 and tools/install/new_env.py)."""
+    salt_hex = salt_hex or secrets.token_hex(16)
+    digest = hmac.new(bytes.fromhex(salt_hex), key.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{HASH_SCHEME}${salt_hex}${digest}"
+
+
+def verify_install_key(stored: str, key: str) -> bool:
+    m = _HASH.match(stored.strip())
+    if not m or not key:
+        return False
+    return hmac.compare_digest(hash_install_key(key, m.group(1)), stored.strip())
+
+
+def valid_hash(stored: str) -> bool:
+    return bool(_HASH.match(stored.strip()))
 
 
 def host_of(host_header: str) -> str:
@@ -61,11 +77,11 @@ def host_of(host_header: str) -> str:
 @dataclass
 class LocalIdentity:
     config: LocalIdentityConfig
-    install_key: str = field(repr=False)
+    install_key_hash: str = field(repr=False)
     session_ttl_s: int = DEFAULT_SESSION_TTL_S
     clock: Callable[[], float] = time.time
     _sessions: dict[str, float] = field(default_factory=dict, repr=False)      # session id -> expiry
-    _nonces: dict[str, float] = field(default_factory=dict, repr=False)        # used nonce -> forget after
+    _tickets: dict[str, float] = field(default_factory=dict, repr=False)       # one-time ticket -> expiry
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     # ------------------------------------------------------------------ checks used by every request
@@ -87,30 +103,35 @@ class LocalIdentity:
         cfg = self.config
         return Principal(cfg.user_id, cfg.tenant_id, cfg.organisation_id, cfg.windows_user)
 
-    # ------------------------------------------------------------------ one-time login link and logout
-    def login(self, ts: str, nonce: str, code: str) -> str:
-        """Exchange a one-time link for a new session id. Errors: FORBIDDEN."""
-        if not self.install_key or len(self.install_key) < MIN_KEY_LENGTH:
-            raise PortError("FORBIDDEN", "no install key is configured for this stack; login is refused")
-        try:
-            t = int(ts)
-        except ValueError:
-            raise PortError("FORBIDDEN", "login link is malformed") from None
-        if not (16 <= len(nonce) <= 128) or not nonce.isalnum():
-            raise PortError("FORBIDDEN", "login link is malformed")
-        if not hmac.compare_digest(code.lower().encode(), login_code(self.install_key, t, nonce).encode()):
-            raise PortError("FORBIDDEN", "login link is not valid for this stack")
+    def _prune(self, now: float) -> None:
+        for d in (self._tickets, self._sessions):
+            for k in [k for k, until in d.items() if until <= now]:
+                del d[k]
+
+    # ------------------------------------------------------------------ launcher ticket, one-time link, logout
+    def issue_ticket(self, install_key: str) -> str:
+        """Errors: FORBIDDEN (no hash configured, or the key does not match)."""
+        if not valid_hash(self.install_key_hash or ""):
+            raise PortError("FORBIDDEN", "no install key is configured for this stack; sign-in is refused")
+        if not verify_install_key(self.install_key_hash, install_key):
+            raise PortError("FORBIDDEN", "the install key does not match this stack")
         now = self.clock()
-        if abs(now - t) > LOGIN_WINDOW_S:
-            raise PortError("FORBIDDEN", "login link has expired: open PEEP with the launcher again")
+        ticket = secrets.token_urlsafe(32)
         with self._lock:
-            for n in [n for n, until in self._nonces.items() if until <= now]:
-                del self._nonces[n]
-            for s in [s for s, until in self._sessions.items() if until <= now]:
-                del self._sessions[s]
-            if nonce in self._nonces:
-                raise PortError("FORBIDDEN", "login link was already used")
-            self._nonces[nonce] = now + 2 * LOGIN_WINDOW_S + 1
+            self._prune(now)
+            self._tickets[ticket] = now + TICKET_TTL_S
+        return ticket
+
+    def login(self, ticket: str) -> str:
+        """Exchange a one-time ticket for a new session id. Errors: FORBIDDEN."""
+        now = self.clock()
+        with self._lock:
+            expiry = self._tickets.pop(ticket, None)            # one-time: removed whether or not it is still valid
+            if expiry is None:
+                raise PortError("FORBIDDEN", "login link is not valid or was already used: open PEEP with the launcher again")
+            if expiry <= now:
+                raise PortError("FORBIDDEN", "login link has expired: open PEEP with the launcher again")
+            self._prune(now)
             sid = secrets.token_urlsafe(32)
             self._sessions[sid] = now + self.session_ttl_s
         return sid

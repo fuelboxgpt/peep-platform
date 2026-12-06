@@ -248,6 +248,16 @@ class ParametersOut(BaseModel):
     written: list[WrittenOut]
 
 
+class TicketIn(Strict):
+    install_key: str = Field(min_length=1)
+
+
+class TicketOut(BaseModel):
+    ticket: str
+    expires_in: int
+    login_url: str
+
+
 class SessionOut(BaseModel):
     user_id: UUID
     tenant_id: UUID

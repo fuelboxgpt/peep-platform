@@ -37,7 +37,7 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
                               "routes marked NEW await the owner's OK (tasks/CL-07b/RESULT_r1.md).")
     app.state.settings = settings
     app.state.connect = connect or (lambda: psycopg.connect(settings.database_dsn))
-    app.state.identity = identity or LocalIdentity(settings.identity, settings.install_key, settings.session_ttl_s)
+    app.state.identity = identity or LocalIdentity(settings.identity, settings.install_key_hash, settings.session_ttl_s)
 
     @app.middleware("http")
     async def correlation(request: Request, call_next):

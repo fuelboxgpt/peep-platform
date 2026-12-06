@@ -1,19 +1,17 @@
 """Smoke test of a running local stack through HTTP (DEP-01; packet criterion 8, run in CI on a Linux runner).
 
 Standard library only. Checks: health 200; a request without a session is refused with FORBIDDEN (N.7 problem
-document); a one-time launcher link signs in (same formula as peep-launch.ps1); the session reads the local user; a
-project is created; the link cannot be used twice. Reads the install key from secrets/install_key.
+document); a wrong key gets no ticket; the launcher's steps (POST the key for a ticket, open the one-time link) sign in; the session reads the local user; a
+project is created; the link cannot be used twice. Reads the plain install key from secrets/install_key (client side;
+the stack itself holds only secrets/install_key_hash).
 """
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import http.cookiejar
 import json
 import secrets
 import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -42,12 +40,12 @@ def main() -> int:
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     assert call(opener, "GET", "/health")["status"] == "ok"
     assert call(opener, "GET", "/projects", expect=403)["code"] == "FORBIDDEN"
-    ts, nonce = int(time.time()), secrets.token_hex(16)
-    code = hmac.new(key.encode(), f"peep-login-v1|{ts}|{nonce}".encode(), hashlib.sha256).hexdigest()
-    link = f"/session:login?ts={ts}&nonce={nonce}&code={code}"
+    assert call(opener, "POST", "/session:ticket", {"install_key": "wrong-" + key}, expect=403)["code"] == "FORBIDDEN"
+    t = call(opener, "POST", "/session:ticket", {"install_key": key}, expect=201)     # what the launcher does
+    link = t["login_url"].removeprefix("/api/v1")
     me = call(opener, "GET", link)                      # follows the 303 to /session with the new cookie
     print(f"     signed in as {me['display_name']} ({me['auth_mode']})")
-    p = call(opener, "POST", "/projects", {"project_code": f"SMOKE-{nonce[:6]}", "name": "FIXTURE smoke"}, expect=201)
+    p = call(opener, "POST", "/projects", {"project_code": f"SMOKE-{secrets.token_hex(3)}", "name": "FIXTURE smoke"}, expect=201)
     assert any(x["project_id"] == p["project_id"] for x in call(opener, "GET", "/projects")["items"])
     fresh = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     assert call(fresh, "GET", link, expect=403)["code"] == "FORBIDDEN"

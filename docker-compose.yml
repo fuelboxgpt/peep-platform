@@ -1,6 +1,8 @@
-# Local stack (Part R.1, V.6; DEP-01). Every port is published on 127.0.0.1 only (V.4, PT-09; checked by
-# tests/api/test_api_contract.py and tools/install/check_bind_addresses.sh). Values come from .env and secrets/,
-# generated at install (tools/install/windows/install.ps1 or tools/install/new_env.py); both are git-ignored.
+# Local stack (Part R.1, V.6; DEP-01). Every published port is bound to 127.0.0.1 on the host (V.4, V.6; PR-S2E-104;
+# checked by tests/api/test_api_contract.py and tools/install/check_bind_addresses.sh). Inside its container the app
+# listens on 0.0.0.0; only the host publish address is 127.0.0.1. No MinIO: the local stack uses the filesystem
+# object-store adapter (V.5, DR-042 PROPOSED; not built yet). Values come from .env and secrets/, written at install
+# (tools/install/windows/install.ps1 or tools/install/new_env.py); both are git-ignored.
 services:
   db:
     image: postgres:16
@@ -31,11 +33,11 @@ services:
       PEEP_TENANT_ID: ${PEEP_TENANT_ID:?run the install step}
       PEEP_ORGANISATION_ID: ${PEEP_ORGANISATION_ID:?run the install step}
       PEEP_SESSION_HOURS: ${PEEP_SESSION_HOURS:-12}
-      PEEP_INSTALL_KEY_FILE: /run/secrets/install_key
+      PEEP_INSTALL_KEY_HASH_FILE: /run/secrets/install_key_hash
       PEEP_CONTAINER: "1"
       PEEP_BIND_HOST: 0.0.0.0
       PEEP_BIND_PORT: "8080"
-    secrets: [install_key]
+    secrets: [install_key_hash]
     ports: ["127.0.0.1:8080:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health', timeout=4).status == 200 else 1)"]
@@ -43,15 +45,8 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
-  objectstore:
-    image: minio/minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: peep
-      MINIO_ROOT_PASSWORD: ${PEEP_OBJECTSTORE_PASSWORD:?run the install step}
-    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
 secrets:
-  install_key:
-    file: ./secrets/install_key
+  install_key_hash:                     # hash only (PR-S2E-106); the plain key never enters the stack
+    file: ./secrets/install_key_hash
 volumes:
   pgdata:

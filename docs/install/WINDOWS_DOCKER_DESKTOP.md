@@ -4,14 +4,14 @@
 |---|---|
 | Status | DRAFT (task CL-07b + DEP-01). **Not yet followed on Windows**: written and checked in a Linux workspace and in CI (Linux runner). The owner runs it as PT-01. |
 | Sources | V.4 (LOCAL_SINGLE_USER), V.5, V.6 (layout, PT-01…PT-09); OD-TEN-1 Docker Desktop and OD-TEN-2 / "Install key + launcher" (tasks/S2-entry/DECISIONS.md) |
-| Stack | `db` (PostgreSQL 16), `app` (API; the web UI arrives with UI-01), `objectstore` (MinIO, unchanged from before). `worker-calc` of V.6 does not exist yet. |
+| Stack | `db` (PostgreSQL 16) and `app` (API; the web UI arrives with UI-01). No MinIO: V.5 gives the local stack the filesystem object-store adapter (DR-042, PROPOSED; not built yet). `worker-calc` of V.6 does not exist yet. |
 
 ## 0. Licence check (owner)
 
 Docker Desktop is free (Docker Personal) for a company with **fewer than 250 employees and less than US$10 million
 annual revenue**; a paid subscription is needed when the firm passes either limit (OD-TEN-1, as recorded from Docker's
 pricing FAQ on 2026-12-06). **You must confirm that this applies to your firm** before installing; this guide does not
-decide it. MinIO (the `objectstore` service) is AGPL; its licence review is open (OI-050).
+decide it.
 
 ## 1. Prerequisites (once)
 
@@ -34,7 +34,7 @@ This writes (owner decision "Install key + launcher"):
 | What | Where | Protection |
 |---|---|---|
 | Install key, for the launcher | `%LOCALAPPDATA%\PEEP\install-key.dpapi` | Windows DPAPI, CurrentUser scope: only your account can decrypt it |
-| Install key, for the `app` container | `<repo>\secrets\install_key` (Docker secret) | ACL: your account only. It must be readable by Docker Desktop, so it is a plain copy — see "Known limits" |
+| Hash of the install key, for the `app` container | `<repo>\secrets\install_key_hash` (Docker secret) | `peep-key-v1$<salt>$<HMAC-SHA-256(salt, key)>`; ACL: your account only. The stack never receives the key itself (PR-S2E-106) |
 | Database passwords, local user, tenant and organisation ids | `<repo>\.env` | ACL: your account only |
 | Desktop shortcut **PEEP** | Desktop | runs `tools\install\windows\peep-launch.ps1` |
 
@@ -49,14 +49,16 @@ docker compose ps          # db and app "healthy" within about 2 minutes (PT-02)
 ```
 
 On first start the `app` container runs the forward-only migrations, enables the `peep_app` database login and creates
-the local tenant, organisation and user. Every port is published on **127.0.0.1 only**: app 8080, db 5432, MinIO
-9000/9001.
+the local tenant, organisation and user. Every published port is bound to **127.0.0.1** on the host: app 8080 and
+db 5432. Inside its container the app listens on 0.0.0.0; Docker forwards only from the host's 127.0.0.1.
 
 ## 4. Open PEEP
 
-Double-click **PEEP** on the desktop. The launcher reads the DPAPI-protected key, builds a one-time link (valid once,
-for 120 seconds) and opens `http://127.0.0.1:8080/api/v1/session:login?...` in your browser. The API answers with a
-session cookie (HttpOnly, SameSite=Strict, sent only to 127.0.0.1) and shows the signed-in user at `/api/v1/session`.
+Double-click **PEEP** on the desktop. The launcher decrypts the DPAPI-protected key, sends it once in the body of
+`POST http://127.0.0.1:8080/api/v1/session:ticket` (the API compares its salted hash, in constant time, with the stored
+hash), receives a one-time ticket (valid once, for 120 seconds) and opens
+`http://127.0.0.1:8080/api/v1/session:login?ticket=...` in your browser. The API answers with a session cookie
+(HttpOnly, SameSite=Strict, sent only to 127.0.0.1) and shows the signed-in user at `/api/v1/session`.
 Until UI-01 delivers the web UI, the API documentation is at `http://127.0.0.1:8080/api/v1/docs`.
 
 Sessions end after 12 hours (`PEEP_SESSION_HOURS` in `.env`) and when the `app` container restarts; double-click PEEP
@@ -72,9 +74,13 @@ again. Without the launcher every API request is refused with `403 FORBIDDEN`.
 
 ## Known limits (stated plainly)
 
-* The container cannot use DPAPI, so the key it checks against is a plain file protected by the Windows ACL only.
-  Another administrator of the PC can read it. (Owner question in tasks/CL-07b/RESULT_r1.md.)
-* The one-time link appears in the browser history; it cannot be used again and expires after 120 seconds.
+* The container cannot use DPAPI. It therefore receives only the salted hash of the key; the hash cannot be turned
+  back into the key, so reading the hash file does not let anyone sign in. The DPAPI copy stays on the Windows side
+  for the launcher.
+* Any process running as your Windows account can decrypt the DPAPI copy (that is what CurrentUser scope means), and an
+  administrator of the PC can act as your account. The optional passkey (UI-01) is the extra lock against that.
+* The one-time link (with its ticket) appears in the browser history; it cannot be used again and expires after 120
+  seconds. The app does not write an access log, so tickets do not reach the logs.
 * The scripts in `tools\install\windows\` were **not run on Windows** by the author.
 
 ## PT-01…PT-09 checklist (V.6 prototype test plan) — to be run by the owner
@@ -91,5 +97,5 @@ Nothing below has been executed on the owner's PC. A PT check passes only when y
 | PT-05 Backup / restore | Back up, delete volumes, restore | Database and objects restored; hashes and freeze signatures verify | Not scriptable yet (no backup script; freeze signatures are S3+) | Not built |
 | PT-06 Resources | Task Manager / `docker stats` idle and under load | Idle ≤ 3 GB RAM (target to be confirmed by owner) | `docker stats --no-stream` | Not run (owner) |
 | PT-07 Sleep / hibernate | Sleep and resume with the stack running; then launcher and `/api/v1/health` | Recovers without data loss | — | Not run (owner) |
-| PT-08 File performance | Import a 200 MB artefact set into the object store | Completes; throughput recorded | Not scriptable yet (no object-store adapter in S1) | Not built |
-| PT-09 Network exposure | From **another device on the LAN**: `nmap -p 8080,5432,9000,9001 <PC LAN IP>` (or on another Windows PC `Test-NetConnection <PC LAN IP> -Port 8080`, repeat per port) | No PEEP port reachable | On the PC first: `tools\install\windows\pt09-listeners.ps1` (local listener check only). CI runs the container-side **bind-address check** `tools/install/check_bind_addresses.sh` on Linux; that is not PT-09 | Not run (owner) |
+| PT-08 File performance | Import a 200 MB artefact set into the object store | Completes; throughput recorded | Not scriptable yet (the filesystem object-store adapter of V.5 is not built) | Not built |
+| PT-09 Network exposure | From **another device on the LAN**: `nmap -p 8080,5432 <PC LAN IP>` (or on another Windows PC `Test-NetConnection <PC LAN IP> -Port 8080`, repeat per port) | No PEEP port reachable | On the PC first: `tools\install\windows\pt09-listeners.ps1` (local listener check only). CI runs the **bind-address check** `tools/install/check_bind_addresses.sh` on Linux (host publish address 127.0.0.1; a connection to the host's non-loopback address is refused, with a positive control); that is not PT-09 | Not run (owner) |

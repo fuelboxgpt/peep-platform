@@ -10,8 +10,8 @@ from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from peep.api.deps import HostDep, PrincipalDep
-from peep.api.identity import SESSION_COOKIE
-from peep.api.models import HealthOut, SessionOut
+from peep.api.identity import SESSION_COOKIE, TICKET_TTL_S
+from peep.api.models import HealthOut, SessionOut, TicketIn, TicketOut
 from peep.identity.local import check_installed
 
 router = APIRouter(tags=["system"])
@@ -37,12 +37,18 @@ def health(request: Request, _: HostDep) -> JSONResponse:
     return JSONResponse(body.model_dump(), status_code=200 if body.status == "ok" else 503)
 
 
-@router.get("/session:login", status_code=303, summary="Exchange a one-time launcher link for a session (NEW N-102)",
+@router.post("/session:ticket", status_code=201, response_model=TicketOut,
+             summary="Launcher: exchange the install key for a one-time login ticket (NEW N-102)")
+def ticket(request: Request, body: TicketIn, _: HostDep) -> TicketOut:
+    t = request.app.state.identity.issue_ticket(body.install_key)
+    return TicketOut(ticket=t, expires_in=TICKET_TTL_S, login_url=f"/api/v1/session:login?ticket={t}")
+
+
+@router.get("/session:login", status_code=303, summary="Exchange a one-time ticket for a session (NEW N-102)",
             response_class=RedirectResponse)
-def login(request: Request, _: HostDep, ts: Annotated[str, Query(min_length=1)],
-          nonce: Annotated[str, Query(min_length=1)], code: Annotated[str, Query(min_length=1)]) -> RedirectResponse:
+def login(request: Request, _: HostDep, ticket: Annotated[str, Query(min_length=1)]) -> RedirectResponse:
     identity = request.app.state.identity
-    sid = identity.login(ts, nonce, code)
+    sid = identity.login(ticket)
     resp = RedirectResponse(AFTER_LOGIN, status_code=303)
     # host-only cookie (no Domain): sent back only to 127.0.0.1; HttpOnly; SameSite=Strict; not Secure (plain HTTP on loopback)
     resp.set_cookie(SESSION_COOKIE, sid, max_age=identity.session_ttl_s, path="/", httponly=True, samesite="strict")

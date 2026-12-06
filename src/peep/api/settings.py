@@ -1,8 +1,8 @@
 """API settings from the environment (written at install into ``.env``; V.6 "one configuration file") — CL-07b.
 
 Nothing here is defaulted that the install must decide: the database DSN, the Windows account and the local ids are
-required. The install key (``PEEP_INSTALL_KEY_FILE`` or ``PEEP_INSTALL_KEY``) has no default; without it every
-login is refused (owner decision "Install key + launcher", tasks/S2-entry/DECISIONS.md). The only defaults are the loopback bind address and port (V.6: ``app`` published only on 127.0.0.1:8080).
+required. The API receives only the hash of the install key (``PEEP_INSTALL_KEY_HASH_FILE``, a Docker secret; PR-S2E-106),
+never the key; without it every sign-in is refused (DR-051 item 4, tasks/S2-entry/DECISIONS.md). The only defaults are the loopback bind address and port (V.6: ``app`` published only on 127.0.0.1:8080).
 
 Bind rule (V.4 "API bound to 127.0.0.1 only"; packet criterion 5):
 
@@ -44,7 +44,7 @@ def check_bind_host(host: str, in_container: bool) -> str:
 class Settings:
     database_dsn: str
     identity: LocalIdentityConfig
-    install_key: str = field(default="", repr=False)      # empty: every login is refused (fails closed)
+    install_key_hash: str = field(default="", repr=False)  # hash only (PR-S2E-106); empty: sign-in refused
     session_ttl_s: int = 12 * 3600
     bind_host: str = "127.0.0.1"
     bind_port: int = 8080
@@ -74,11 +74,9 @@ class Settings:
                                            organisation_id=UUID(need("PEEP_ORGANISATION_ID")))
         except ValueError as e:
             raise SettingsError(str(e)) from e
-        key = env.get("PEEP_INSTALL_KEY", "").strip()
-        key_file = env.get("PEEP_INSTALL_KEY_FILE", "").strip()
-        if key_file:                                       # Docker secret written at install
-            key = Path(key_file).read_text(encoding="utf-8").strip()
-        return cls(database_dsn=need("PEEP_DATABASE_DSN"), identity=identity, install_key=key,
+        hash_file = env.get("PEEP_INSTALL_KEY_HASH_FILE", "").strip()
+        key_hash = Path(hash_file).read_text(encoding="utf-8").strip() if hash_file else ""   # Docker secret
+        return cls(database_dsn=need("PEEP_DATABASE_DSN"), identity=identity, install_key_hash=key_hash,
                    session_ttl_s=int(float(env.get("PEEP_SESSION_HOURS", "12")) * 3600),
                    bind_host=env.get("PEEP_BIND_HOST", "127.0.0.1").strip() or "127.0.0.1",
                    bind_port=int(env.get("PEEP_BIND_PORT", "8080")),

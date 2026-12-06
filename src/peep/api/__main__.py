@@ -22,7 +22,7 @@ def main(argv: list[str]) -> None:
         from peep.db.deploy import prepare
         prepare(os.environ["PEEP_ADMIN_DSN"], os.environ["PEEP_APP_DB_PASSWORD"], settings.identity, settings.database_dsn)
     uvicorn.run(create_app(settings), host=settings.bind_host, port=settings.bind_port, proxy_headers=False,
-                server_header=False)
+                server_header=False, access_log=False)   # no URLs (one-time tickets) in logs
 
 
 if __name__ == "__main__":

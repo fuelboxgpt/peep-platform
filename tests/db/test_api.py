@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from peep.api.identity import LOGIN_WINDOW_S, SESSION_COOKIE
+from peep.api.identity import SESSION_COOKIE, TICKET_TTL_S
 
 from .api_support import Stack, problem
 
@@ -312,7 +312,10 @@ def test_requests_without_a_session_are_refused(stack):
 def test_one_time_link_sets_a_strict_httponly_host_only_session_cookie(stack):
     s = stack
     s.client.cookies.clear()
-    r = s.client.get("/api/v1/session:login", params=s.link(), follow_redirects=False)
+    t = s.ticket()
+    assert t.status_code == 201 and t.json()["expires_in"] == TICKET_TTL_S
+    assert s.key not in t.text                            # the key is never returned
+    r = s.client.get(t.json()["login_url"], follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/api/v1/session"
     cookie = r.headers["set-cookie"]
     low = cookie.lower()
@@ -325,19 +328,21 @@ def test_one_time_link_sets_a_strict_httponly_host_only_session_cookie(stack):
     problem(s.client.get("/api/v1/session"), 403, "FORBIDDEN")        # the ended session is gone server-side
 
 
-def test_login_link_is_one_time_fresh_and_bound_to_the_install_key(stack):
+def test_ticket_is_one_time_expires_and_needs_the_install_key(stack):
     s = stack
     s.client.cookies.clear()
-    link = s.link()
-    assert s.client.get("/api/v1/session:login", params=link, follow_redirects=False).status_code == 303
+    problem(s.ticket(key=secrets.token_urlsafe(32)), 403, "FORBIDDEN")                 # other key
+    problem(s.client.post("/api/v1/session:ticket", json={}), 422, "REQ_SCHEMA_INVALID")
+    url = s.ticket().json()["login_url"]
+    assert s.client.get(url, follow_redirects=False).status_code == 303
     s.client.cookies.clear()
-    problem(s.client.get("/api/v1/session:login", params=link, follow_redirects=False), 403, "FORBIDDEN")   # reused
-    old = s.link(ts=int(time.time()) - LOGIN_WINDOW_S - 5)
-    problem(s.client.get("/api/v1/session:login", params=old, follow_redirects=False), 403, "FORBIDDEN")     # stale
-    other = s.link(key=secrets.token_urlsafe(32))
-    problem(s.client.get("/api/v1/session:login", params=other, follow_redirects=False), 403, "FORBIDDEN")   # other key
-    tampered = dict(s.link(), nonce=secrets.token_hex(16))
-    problem(s.client.get("/api/v1/session:login", params=tampered, follow_redirects=False), 403, "FORBIDDEN")
+    problem(s.client.get(url, follow_redirects=False), 403, "FORBIDDEN")                # reused
+    problem(s.client.get("/api/v1/session:login", params={"ticket": "made-up"}, follow_redirects=False), 403, "FORBIDDEN")
+    now = [time.time()]
+    s.app.state.identity.clock = lambda: now[0]
+    url = s.ticket().json()["login_url"]
+    now[0] += TICKET_TTL_S + 1
+    problem(s.client.get(url, follow_redirects=False), 403, "FORBIDDEN")                # stale
     problem(s.client.get("/api/v1/projects"), 403, "FORBIDDEN")
 
 
@@ -352,18 +357,19 @@ def test_session_expires(stack):
     problem(s.client.get("/api/v1/session"), 403, "FORBIDDEN")
 
 
-def test_no_install_key_refuses_every_login(database):
+def test_no_install_key_hash_refuses_every_sign_in(database):
     s = Stack(database, "K" + uuid.uuid4().hex[:4], publish=False)
-    s.app.state.identity.install_key = ""
     s.client.cookies.clear()
-    problem(s.client.get("/api/v1/session:login", params=s.link(), follow_redirects=False), 403, "FORBIDDEN")
+    for broken in ("", "peep-key-v1$zz$00", s.key):        # missing, malformed, or a plain key put where the hash belongs
+        s.app.state.identity.install_key_hash = broken
+        problem(s.ticket(), 403, "FORBIDDEN")
 
 
 def test_non_loopback_host_header_is_refused(stack):
     s = stack
     problem(s.client.get("/api/v1/projects", headers={"host": "evil.example:8080"}), 403, "FORBIDDEN")
-    problem(s.client.get("/api/v1/session:login", params=s.link(), headers={"host": "evil.example"},
-                         follow_redirects=False), 403, "FORBIDDEN")
+    problem(s.client.post("/api/v1/session:ticket", json={"install_key": s.key}, headers={"host": "evil.example"}),
+            403, "FORBIDDEN")
     assert s.client.get("/api/v1/projects", headers={"host": "localhost:8080"}).status_code == 200
 
 

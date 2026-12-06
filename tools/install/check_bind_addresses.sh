@@ -2,7 +2,7 @@
 # Bind-address check of the running local stack (DEP-01; packet criterion 5). Runs in CI (Linux) and on any Docker host.
 # It is NOT PT-09: PT-09 is the owner's port scan from another device on the LAN (docs/install/WINDOWS_DOCKER_DESKTOP.md).
 #  1. every published port of the compose project is bound to 127.0.0.1;
-#  2. from a container, the host's PEEP ports are unreachable through the host's non-loopback (gateway) address,
+#  2. a connection to the host's non-loopback (gateway) address on the PEEP ports is refused from a container,
 #     while a control port published on 0.0.0.0 IS reachable the same way (so the negative result means something).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -37,7 +37,7 @@ ctl="$(probe 18999)"
 docker rm -f peep-bind-control >/dev/null
 if [ "$ctl" = "open" ]; then echo "ok   control port 18999 on 0.0.0.0 is reachable (probe works)"; else
   echo "FAIL control port not reachable: the probe cannot tell exposed from closed"; fail=1; fi
-for p in 8080 5432 9000 9001; do
+for p in 8080 5432; do
   r="$(probe "$p")"
   if [ "$r" = "closed" ]; then echo "ok   port $p not reachable via the gateway"; else echo "FAIL port $p reachable via the gateway"; fail=1; fi
 done

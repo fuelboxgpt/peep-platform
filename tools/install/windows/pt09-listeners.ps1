@@ -1,7 +1,7 @@
 # PT-09 helper for the owner's PC (V.6). NOT TESTED ON WINDOWS by the author.
 # Lists the TCP listeners on the PEEP ports and fails when any of them listens on an address other than loopback.
 # This is a local check only; PT-09 itself is the port scan from another device on the LAN (see the install guide).
-param([int[]]$Ports = @(8080, 5432, 9000, 9001))
+param([int[]]$Ports = @(8080, 5432))
 $bad = @()
 foreach ($p in $Ports) {
     $l = Get-NetTCPConnection -State Listen -LocalPort $p -ErrorAction SilentlyContinue

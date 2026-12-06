@@ -991,6 +991,44 @@
         "title": "SystemRootIn",
         "type": "object"
       },
+      "TicketIn": {
+        "additionalProperties": false,
+        "properties": {
+          "install_key": {
+            "minLength": 1,
+            "title": "Install Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "install_key"
+        ],
+        "title": "TicketIn",
+        "type": "object"
+      },
+      "TicketOut": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "login_url": {
+            "title": "Login Url",
+            "type": "string"
+          },
+          "ticket": {
+            "title": "Ticket",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "expires_in",
+          "login_url"
+        ],
+        "title": "TicketOut",
+        "type": "object"
+      },
       "ValidationOut": {
         "properties": {
           "findings": {
@@ -2803,31 +2841,11 @@
         "parameters": [
           {
             "in": "query",
-            "name": "ts",
+            "name": "ticket",
             "required": true,
             "schema": {
               "minLength": 1,
-              "title": "Ts",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "nonce",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "title": "Nonce",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "code",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "title": "Code",
+              "title": "Ticket",
               "type": "string"
             }
           }
@@ -2859,7 +2877,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "Exchange a one-time launcher link for a session (NEW N-102)",
+        "summary": "Exchange a one-time ticket for a session (NEW N-102)",
         "tags": [
           "system"
         ]
@@ -2896,6 +2914,59 @@
           }
         },
         "summary": "End the local session (NEW N-102)",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/session:ticket": {
+      "post": {
+        "operationId": "ticket_api_v1_session_ticket_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Launcher: exchange the install key for a one-time login ticket (NEW N-102)",
         "tags": [
           "system"
         ]

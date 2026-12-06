@@ -8,7 +8,6 @@ Knowledge packages are published by the test setup through the knowledge loader:
 from __future__ import annotations
 
 import secrets
-import time
 import uuid
 from pathlib import Path
 
@@ -16,7 +15,7 @@ import psycopg
 from fastapi.testclient import TestClient
 
 from peep.api.app import create_app
-from peep.api.identity import login_code
+from peep.api.identity import hash_install_key
 from peep.api.settings import Settings
 from peep.db.deploy import enable_app_login
 from peep.db.session import unit_of_work
@@ -53,7 +52,7 @@ class Stack:
                     for p in PACKAGES:
                         publish_package(u, load_file(FIX / f"{p}.json"), publisher=self.identity.user_id,
                                         tenant_id=self.identity.tenant_id)
-        self.settings = Settings(database_dsn=self.dsn, identity=self.identity, install_key=self.key)
+        self.settings = Settings(database_dsn=self.dsn, identity=self.identity, install_key_hash=hash_install_key(self.key))
         self.app = create_app(self.settings)
         self.client = TestClient(self.app, base_url=BASE_URL)
         self.login()
@@ -62,13 +61,14 @@ class Stack:
     def tenant(self) -> uuid.UUID:
         return self.identity.tenant_id
 
-    def link(self, ts: int | None = None, nonce: str | None = None, key: str | None = None) -> dict[str, str]:
-        ts = int(time.time()) if ts is None else ts
-        nonce = nonce or secrets.token_hex(16)
-        return {"ts": str(ts), "nonce": nonce, "code": login_code(key or self.key, ts, nonce)}
+    def ticket(self, key: str | None = None):
+        """What the launcher does first: POST the install key, get a one-time ticket."""
+        return self.client.post("/api/v1/session:ticket", json={"install_key": key or self.key})
 
     def login(self):
-        r = self.client.get("/api/v1/session:login", params=self.link(), follow_redirects=False)
+        t = self.ticket()
+        assert t.status_code == 201, t.text
+        r = self.client.get(t.json()["login_url"], follow_redirects=False)
         assert r.status_code == 303, r.text
         return r
 

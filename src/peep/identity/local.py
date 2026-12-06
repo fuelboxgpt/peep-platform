@@ -4,9 +4,8 @@ V.4: "Local account created at install. Default: bound to the Windows user runni
 or password for the web UI. API bound to 127.0.0.1 only." OD-TEN-2 chose "Windows user + optional passkey"; the passkey
 is built in UI-01 (tasks/S2-entry/DECISIONS.md Q-3), not here.
 
-Design (NEW, PROPOSED — RESULT CL-07b). The credential that proves a request comes from the local user is NOT decided
-(owner question, coordinator note 2026-12-06: the API runs in a Linux container and cannot see the Windows session).
-This module holds only what does not depend on that decision:
+Design (NEW, PROPOSED — RESULT CL-07b). The request credential (DR-051 item 4, "Install key + launcher") is checked at
+the API edge in ``peep.api.identity``; this module holds the parts that do not depend on it:
 
 * ``LocalIdentityConfig``: the one local user, tenant and organisation, written at install (``.env``). The Windows
   account name is recorded as the user's display name; it is not a credential.
@@ -14,8 +13,7 @@ This module holds only what does not depend on that decision:
   the identity module role.
 * ``check_installed``: read-only probe used by the health endpoint.
 
-The request credential check lives behind ``peep.api.identity.CredentialCheck`` (default: refuse unless the configured
-install token is presented). N.2/N.3 OIDC bearer tokens apply to the OIDC mode only (V.4).
+N.2/N.3 OIDC bearer tokens apply to the OIDC mode only (RC-081).
 """
 
 from __future__ import annotations
