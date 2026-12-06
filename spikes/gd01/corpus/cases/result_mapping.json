@@ -1,0 +1,260 @@
+{
+ "cases": [
+  {
+   "bindings": {
+    "profile.f_sw_preferred_min@self": {
+     "qty": {
+      "unit": "Hz",
+      "value": 16000
+     }
+    },
+    "stage.f_sw@self": {
+     "qty": {
+      "unit": "Hz",
+      "value": 20000.0
+     }
+    }
+   },
+   "constraint": {
+    "applicability": {
+     "args": [
+      {
+       "bind": "self",
+       "param": "profile.has_f_sw_preference"
+      },
+      {
+       "bool": true
+      }
+     ],
+     "op": "eq"
+    },
+    "comparator": "GE",
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "TC-12 (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "TC-12",
+    "kind": "PARAMETRIC",
+    "lhs": {
+     "bind": "self",
+     "param": "stage.f_sw"
+    },
+    "margin_definition": {
+     "form": "ABSOLUTE",
+     "safe_sign": "POSITIVE"
+    },
+    "rhs": {
+     "bind": "self",
+     "param": "profile.f_sw_preferred_min"
+    },
+    "scope_kind": "STAGE",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "STAGE",
+      "within": "stage"
+     }
+    },
+    "severity": "PREFERENCE",
+    "source_kind": "TOPOLOGY",
+    "units": "Hz",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "UNKNOWN"
+   },
+   "id": "RM-appl-U-block",
+   "kind": "constraint",
+   "label": "SRC",
+   "note": "applicability U, on_unknown default BLOCK",
+   "scope": "sys/inverter[1]",
+   "signature": {
+    "profile.f_sw_preferred_min": "Hz",
+    "profile.has_f_sw_preference": "BOOL",
+    "stage.f_sw": "Hz"
+   },
+   "source": "S1 Rev 0.2 §4.8 pp.53-54 'Result mapping'"
+  },
+  {
+   "bindings": {
+    "profile.f_sw_preferred_min@self": {
+     "qty": {
+      "unit": "Hz",
+      "value": 16000
+     }
+    },
+    "profile.has_f_sw_preference@self": {
+     "status": "ERROR"
+    },
+    "stage.f_sw@self": {
+     "qty": {
+      "unit": "Hz",
+      "value": 20000.0
+     }
+    }
+   },
+   "constraint": {
+    "applicability": {
+     "args": [
+      {
+       "bind": "self",
+       "param": "profile.has_f_sw_preference"
+      },
+      {
+       "bool": true
+      }
+     ],
+     "op": "eq"
+    },
+    "comparator": "GE",
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "TC-12 (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "TC-12",
+    "kind": "PARAMETRIC",
+    "lhs": {
+     "bind": "self",
+     "param": "stage.f_sw"
+    },
+    "margin_definition": {
+     "form": "ABSOLUTE",
+     "safe_sign": "POSITIVE"
+    },
+    "rhs": {
+     "bind": "self",
+     "param": "profile.f_sw_preferred_min"
+    },
+    "scope_kind": "STAGE",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "STAGE",
+      "within": "stage"
+     }
+    },
+    "severity": "PREFERENCE",
+    "source_kind": "TOPOLOGY",
+    "units": "Hz",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "state": "ERROR"
+   },
+   "id": "RM-appl-E",
+   "kind": "constraint",
+   "label": "DERIVED",
+   "note": "E absorbs: an ERROR applicability is ERROR",
+   "scope": "sys/inverter[1]",
+   "signature": {
+    "profile.f_sw_preferred_min": "Hz",
+    "profile.has_f_sw_preference": "BOOL",
+    "stage.f_sw": "Hz"
+   },
+   "source": "S1 Rev 0.2 §4.8 pp.53-54 'Result mapping'"
+  },
+  {
+   "bindings": {
+    "profile.f_sw_preferred_min@self": {
+     "qty": {
+      "unit": "Hz",
+      "value": 16000
+     }
+    },
+    "stage.f_sw@self": {
+     "qty": {
+      "unit": "Hz",
+      "value": 20000.0
+     }
+    }
+   },
+   "constraint": {
+    "applicability": {
+     "args": [
+      {
+       "bind": "self",
+       "param": "profile.has_f_sw_preference"
+      },
+      {
+       "bool": true
+      }
+     ],
+     "op": "eq"
+    },
+    "comparator": "GE",
+    "context_mode": "EACH_CONTEXT",
+    "justification": {
+     "sources": [
+      "WP4A §11.4"
+     ],
+     "text": "TC-12 (WP4A §11.4; CP Rev 1.1 §2.6). FIXTURE corpus copy for GD-01"
+    },
+    "key": "TC-12",
+    "kind": "PARAMETRIC",
+    "lhs": {
+     "bind": "self",
+     "param": "stage.f_sw"
+    },
+    "margin_definition": {
+     "form": "ABSOLUTE",
+     "safe_sign": "POSITIVE"
+    },
+    "on_unknown": "ACTIVATE",
+    "rhs": {
+     "bind": "self",
+     "param": "profile.f_sw_preferred_min"
+    },
+    "scope_kind": "STAGE",
+    "scope_selector": {
+     "args": [],
+     "call": "objects",
+     "filter": {
+      "role": "STAGE",
+      "within": "stage"
+     }
+    },
+    "severity": "PREFERENCE",
+    "source_kind": "TOPOLOGY",
+    "units": "Hz",
+    "version": "0.1.0"
+   },
+   "expect": {
+    "margin": 4000,
+    "margin_unit": "Hz",
+    "state": "PASS"
+   },
+   "id": "RM-appl-U-activate-pass",
+   "kind": "constraint",
+   "label": "SRC",
+   "note": "applicability U with on_unknown ACTIVATE evaluates the constraint",
+   "scope": "sys/inverter[1]",
+   "signature": {
+    "profile.f_sw_preferred_min": "Hz",
+    "profile.has_f_sw_preference": "BOOL",
+    "stage.f_sw": "Hz"
+   },
+   "source": "S1 Rev 0.2 §4.8 pp.53-54 'Result mapping'"
+  }
+ ],
+ "group": "result_mapping",
+ "title": "result mapping rows not covered by a TC vector",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}

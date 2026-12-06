@@ -1,0 +1,269 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "kV",
+       "value": 0.8
+      }
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 800
+      }
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-kV",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "mA",
+       "value": 1500
+      }
+     },
+     {
+      "qty": {
+       "unit": "A",
+       "value": 2
+      }
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-mA",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "µs",
+       "value": 1.5
+      }
+     },
+     {
+      "qty": {
+       "unit": "s",
+       "value": 1e-06
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-us",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "kHz",
+       "value": 16
+      }
+     },
+     {
+      "qty": {
+       "unit": "Hz",
+       "value": 16000
+      }
+     }
+    ],
+    "op": "ge"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-kHz",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "kV",
+       "value": 0.5
+      }
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 300
+      }
+     }
+    ],
+    "op": "add"
+   },
+   "bindings": {},
+   "expect": {
+    "unit": "V",
+    "value": 800
+   },
+   "id": "UN-value-kV",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "degC",
+       "value": 25
+      }
+     },
+     {
+      "qty": {
+       "unit": "K",
+       "value": 300
+      }
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-affine-abs",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion' TC-11 affine case: a °C absolute compared with K (298.15 K < 300 K)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "degC",
+       "value": 30
+      }
+     },
+     {
+      "qty": {
+       "unit": "K",
+       "value": 300
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-affine-abs-2",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion' TC-11 affine case (303.15 K > 300 K)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "qty": {
+       "unit": "delta_degC",
+       "value": 10
+      }
+     },
+     {
+      "qty": {
+       "unit": "K",
+       "value": 20
+      }
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-affine-diff",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.54 'V7 unit conversion' TC-11 affine case: a temperature difference must not get the offset (10 K < 20 K; with the offset it would wrongly be 283.15 K)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "qty": {
+         "unit": "V",
+         "value": 400
+        }
+       },
+       {
+        "num": 2
+       }
+      ],
+      "op": "mul"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 800
+      }
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "UN-dimensionless-mul",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "D.4; CP §2.6 'literals with units'"
+  }
+ ],
+ "group": "units",
+ "title": "units, V7 conversion and affine temperature",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}

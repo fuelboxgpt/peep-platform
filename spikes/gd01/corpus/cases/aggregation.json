@@ -1,0 +1,517 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [
+     {
+      "lambda": {
+       "body": {
+        "bind": "stage:DC_IN",
+        "param": "port.dc_bus.v_dc_hi"
+       },
+       "var": "ctx"
+      }
+     }
+    ],
+    "call": "max_over"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 750
+      }
+     }
+    },
+    "OP-02": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 780
+      }
+     }
+    },
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 760
+      }
+     }
+    }
+   },
+   "expect": {
+    "governing": "OP-02",
+    "unit": "V",
+    "value": 780
+   },
+   "id": "AG-max",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "lambda": {
+       "body": {
+        "bind": "stage:DC_IN",
+        "param": "port.dc_bus.v_dc_hi"
+       },
+       "var": "ctx"
+      }
+     }
+    ],
+    "call": "min_over"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 750
+      }
+     }
+    },
+    "OP-02": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 780
+      }
+     }
+    },
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 760
+      }
+     }
+    }
+   },
+   "expect": {
+    "governing": "OP-01",
+    "unit": "V",
+    "value": 750
+   },
+   "id": "AG-min",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "lambda": {
+       "body": {
+        "bind": "stage:DC_IN",
+        "param": "port.dc_bus.v_dc_hi"
+       },
+       "var": "ctx"
+      }
+     }
+    ],
+    "call": "max_over"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 780
+      }
+     }
+    },
+    "OP-02": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 750
+      }
+     }
+    },
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 780
+      }
+     }
+    }
+   },
+   "expect": {
+    "governing": "OP-01",
+    "unit": "V",
+    "value": 780
+   },
+   "id": "AG-max-tie",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over' (ties by canonical context key)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "lambda": {
+       "body": {
+        "bind": "stage:DC_IN",
+        "param": "port.dc_bus.v_dc_hi"
+       },
+       "var": "ctx"
+      }
+     }
+    ],
+    "call": "min_over"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 780
+      }
+     }
+    },
+    "OP-02": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 750
+      }
+     }
+    },
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 750
+      }
+     }
+    }
+   },
+   "expect": {
+    "governing": "OP-02",
+    "unit": "V",
+    "value": 750
+   },
+   "id": "AG-min-tie",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over' (ties by canonical context key)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "lambda": {
+         "body": {
+          "bind": "stage:DC_IN",
+          "param": "port.dc_bus.v_dc_hi"
+         },
+         "var": "ctx"
+        }
+       }
+      ],
+      "call": "max_over"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 750
+      }
+     }
+    },
+    "OP-02": {},
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 760
+      }
+     }
+    }
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "AG-max-U",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "lambda": {
+         "body": {
+          "bind": "stage:DC_IN",
+          "param": "port.dc_bus.v_dc_hi"
+         },
+         "var": "ctx"
+        }
+       }
+      ],
+      "call": "max_over"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 750
+      }
+     }
+    },
+    "OP-02": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "status": "SOLVER_NOT_CONVERGED"
+     }
+    },
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 760
+      }
+     }
+    }
+   },
+   "expect": {
+    "code": "SOLVER_NOT_CONVERGED",
+    "truth": "E"
+   },
+   "id": "AG-max-E",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "lambda": {
+         "body": {
+          "bind": "stage:DC_IN",
+          "param": "port.dc_bus.v_dc_hi"
+         },
+         "var": "ctx"
+        }
+       }
+      ],
+      "call": "max_over"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {},
+    "OP-02": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "status": "SOLVER_NOT_CONVERGED"
+     }
+    },
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 760
+      }
+     }
+    }
+   },
+   "expect": {
+    "truth": "E"
+   },
+   "id": "AG-max-EU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over' (E before U)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "lambda": {
+         "body": {
+          "bind": "stage:DC_IN",
+          "param": "port.dc_bus.v_dc_hi"
+         },
+         "var": "ctx"
+        }
+       }
+      ],
+      "call": "min_over"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "contexts": {
+    "OP-01": {},
+    "OP-02": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 780
+      }
+     }
+    },
+    "OP-03": {
+     "port.dc_bus.v_dc_hi@stage:DC_IN": {
+      "qty": {
+       "unit": "V",
+       "value": 760
+      }
+     }
+    }
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "AG-min-U",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "bind": {
+         "var": "s"
+        },
+        "param": "pos.switch.t_off_max"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "max_over"
+   },
+   "bindings": {
+    "pos.switch.t_off_max@sys/inverter[1]/leg[1]/S_hi": {
+     "qty": {
+      "unit": "s",
+      "value": 9e-07
+     }
+    },
+    "pos.switch.t_off_max@sys/inverter[1]/leg[1]/S_lo": {
+     "qty": {
+      "unit": "s",
+      "value": 1.1e-06
+     }
+    },
+    "pos.switch.t_off_max@sys/inverter[1]/leg[2]/S_hi": {
+     "qty": {
+      "unit": "s",
+      "value": 1e-06
+     }
+    },
+    "pos.switch.t_off_max@sys/inverter[1]/leg[2]/S_lo": {
+     "qty": {
+      "unit": "s",
+      "value": 1.2e-06
+     }
+    },
+    "pos.switch.t_off_max@sys/inverter[1]/leg[3]/S_hi": {
+     "qty": {
+      "unit": "s",
+      "value": 9.499999999999999e-07
+     }
+    },
+    "pos.switch.t_off_max@sys/inverter[1]/leg[3]/S_lo": {
+     "qty": {
+      "unit": "s",
+      "value": 1.05e-06
+     }
+    }
+   },
+   "expect": {
+    "governing": "sys/inverter[1]/leg[2]/S_lo",
+    "unit": "s",
+    "value": 1.2e-06
+   },
+   "id": "AG-max-set",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'max_over / min_over' (over an object set)",
+   "structure": "F-2L"
+  }
+ ],
+ "group": "aggregation",
+ "title": "max_over / min_over and governing context",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}
