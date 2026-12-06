@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Task | GD-01: run the approved OD-01c comparison and prepare the OD-01b engine decision (gate GD) |
-| Packet status | PROPOSED (author draft, 2026-12-06) |
-| Packet revision | 0.1 |
+| Packet status | APPROVED (owner, 2026-12-06, question card, see DECISIONS.md) |
+| Packet revision | 0.2 (owner approval and answers to Q1–Q7 recorded; see Revision history) |
 | Branch | `task/GD-01` from `main` (at `0fb19d2`, after PR #16) |
 | Author / pre-reviewer / reviewer / approver | Claude / independent Claude agent (step 6a, own worktree; the review gate for this task) / Codex (at the S2 stage review, per the 2026-12-05 review strategy) / Owner |
 | Accountability | Architecture owner is accountable for OD-01, WP5 delivers, gate GD (DCP-001 §6, register D-10) |
@@ -179,7 +179,7 @@ Both candidates live in `spikes/gd01/` and implement `peep.analysis.ports.Evalua
 
 ## 9. Owner questions to settle before work
 
-See the list after the packet.
+The owner questions Q1–Q7 are listed in the section "Owner questions (plain language)" at the end of this packet. The owner answered all seven on 2026-12-06; the answers are recorded word for word in `tasks/GD-01/DECISIONS.md` and summarised in the Revision history.
 
 ## 10. Risks
 
@@ -275,3 +275,12 @@ See the list after the packet.
 - **The CEL check is a smoke test, not the comparison.** It used two libraries and four expressions; the B-native run in the task should confirm it across the full table.
 - **The 169k/s v0 figure** is one sandbox run on one expression, not a benchmark.
 - **ADR and RC numbers.** DR-0xx / RC-0xx: next free numbers on main when the work is done.
+
+---
+
+## Revision history
+
+| Rev | Date | Change |
+|---|---|---|
+| 0.1 | 2026-12-06 | Author draft (commit `8c77a8c`) |
+| 0.2 | 2026-12-06 | Owner approved the packet by question card (about 15:30 IST) and answered Q1–Q7 (`DECISIONS.md`): Q1 half-day screening of all three CEL libraries; Q2 B matches PEEP's K3 + E exactly and the B-native gap is reported; Q3 must-pass gates (100 % match with the K3 fixture, no exception escapes, identical results on every run, no file/network access), then compare speed, units and upkeep, 100k evaluations/s a target and not a gate; Q4 structural functions included through a shared in-memory FIXTURE model; Q5 + Q7 spike folder `spikes/gd01/` on main, spike tests run in CI with CEL as optional extra `spike-gd01` (production dependencies unchanged), the winner seeds the S2 evaluator task; Q6 the owner gave read access to the EWO repository, so the corpus is built from the original S1 Rev 0.2 §4.8 and CP Rev 1.1 §2.6/§2.9 text (gaps closed where the text allows, remaining gaps kept). New numbers given by the coordinator: DR-050 for the ADR, RC-070 onward for reconciliation rows (may need renumbering at merge). §9 reworded |
