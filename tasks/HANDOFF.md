@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06 19:00 IST (S2-entry review r1 answered; revised S2 plan rev 0.2 to the owner; CL-04b, GD-01, CL-07b agents resumed after the 5-hour usage limit).
+Last updated: 2026-12-06, at the commit that writes this line (S2-entry reviews r1+r2 answered, ready for the owner's merge; CL-04b built and under independent review; GD-01 and CL-07b being built).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -37,24 +37,24 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-06 19:00 IST)
+## 4. Current state (2026-12-06 evening)
 
 | Item | State |
 |---|---|
-| main | 0fb19d2 + PR #17 (Codex S1 review r2, ACCEPT) if the owner merged it. **S1 stage checkpoint passed.** |
-| `task/S2-entry` (77ac217, from main) | OD-TEN-1 Docker Desktop, OD-TEN-2 Windows user + optional passkey (register + erratum RC-062 + pinned test); dashboard generator `tools/dashboard/status.py`; S2 plan `tasks/S2-entry/S2_PLAN_AND_PACKET.md` (rev 0.1 APPROVED; rev 0.2 PROPOSED after review PR-S2E-001…012: install key + launcher sign-in, N.2 conventions, S2-entry items); DR-051, errata RC-080/081; OD-12 PE designer; OD-LIB-1, DR-015, DR-036, OI-041 deferred. Review r1 REWORK → RESULT_r1; re-review and owner approval of rev 0.2 next; then PR (first in order) |
-| `task/CL-04b` (from main) | Packet APPROVED (owner card ~15:30): change sheet departures + refinements, sources from EWO repo, Part M errata only, Appendix A rows corrected in place, exact k_mod APPROVED. Work agent running (own DB port 5546, RC-063+) |
+| main | PR #17 (Codex S1 review r2, ACCEPT) merged 18:45 IST on top of 0fb19d2. **S1 stage checkpoint passed.** |
+| `task/S2-entry` (from main) | OD-TEN-1/2, DR-051 (React, N.2 routes, passkey in UI-01, install key + launcher), errata RC-062/080/081; OD-12 PE designer; OD-LIB-1, DR-015, DR-035, DR-036, OI-041 deferred; dashboard generator; S2 plan rev 0.2 APPROVED. Independent review r1 REWORK → r2 ACCEPT_WITH_OBSERVATIONS → fixes (RESULT_r2). **Ready for the owner's merge (first in order)** |
+| `task/CL-04b` (from main) | Built (ef5ccbf, CI green, 824 tests): WP4A change sheet CS-001 (W-01…W-19, C-01…C-08) with tests, D-16 corrections, errata RC-063…068, p.187 build checked. Independent review running. Owner answered its OQ-1…4 (canonical path values later; follow-up task for lost capabilities; DR-002 correction note; RC-063 approved; D-07/D-16 close on merge) — to be recorded on its branch after the review |
 | `task/GD-01` (from main) | Packet APPROVED: K3 must match exactly, must-pass gates then compare, CEL screening of 3 libraries, spikes/gd01 on main with CI, structural functions included, winner seeds S2. Work agent running (port 5547, RC-070+, DR-050) |
-| `task/CL-07b` (stacked on S2-entry) | REST API + workspace service + local identity + OpenAPI + DEP-01 docker/app + install guide + PT checklist. Work agent running (port 5548). UI-01 (React + TS, passkey off by default) follows |
+| `task/CL-07b` (stacked on S2-entry) | REST API + workspace service + install key/launcher sign-in (server keeps only a hash, Docker secret/mounted file) + N.2 conventions + OpenAPI + DEP-01 (all compose ports on 127.0.0.1, MinIO dropped/unpublished) + install guide + PT checklist. Work agent running (port 5548). UI-01 (React + TS, passkey off by default, PE designer) follows |
 | EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only (clone `/home/claude/engineering-workflow-orchestrator`): source PDFs WP4A, S1 Rev 0.2, CP in `projects/PEEP/source/baseline/`; lineage comparison and disagreement register in `audit/consolidated/` |
 | Dashboard | Refreshed 15:15 (S1 done, S2 started, new reviews/decisions); page card "task in progress" now matches any "* build" track |
 | Owner decisions today | OD-05 defer to S5; next work = all four; OD-TEN-1/2; CL-04b and GD-01 packets + answers; S2 packet + React/N.2 routes/passkey; install key + launcher; OD-12 PE designer; OD-LIB-1, DR-015, DR-036, OI-041 deferred |
-| Tests | 764 on S2-entry; CI needs `openpyxl` (dev extra) |
+| Tests | 777 on S2-entry; CI needs `openpyxl` (dev extra) |
 | Usage limit | Agents stop when the 5-hour limit hits; resume each with SendMessage (work is saved in its /tmp clone); restart its PostgreSQL cluster |
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. Owner merges PR #17 (Codex S1 review r2) if not yet done.
+1. (Done) PR #17 merged.
 2. S2-entry review → fixes → PR → owner merge (before CL-07b's PR, which is stacked on it).
 3. As each agent reports: run an independent Claude review (fresh agent, own clone + own DB port), fix, PR, owner merge. Order of merges: S2-entry, then CL-04b / GD-01 / CL-07b as ready (renumber RC/DR rows at merge if they clash).
 4. GD-01 result → owner decides OD-01b (gate GD) → S2-EVAL.
