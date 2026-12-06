@@ -39,7 +39,10 @@ This writes (owner decision "Install key + launcher"):
 | Desktop shortcut **PEEP** | Desktop | runs `tools\install\windows\peep-launch.ps1` |
 
 `.env` and `secrets\` are git-ignored; never commit or share them. Re-running the script refuses to overwrite an
-install; `-Force` makes a new install (new ids — the old database volume then belongs to the old identity).
+install. `-Force` makes a new install with new passwords and ids, which **cannot use an existing database volume**
+(PostgreSQL keeps the password it was created with). The script therefore refuses while the volume `<folder>_pgdata`
+exists. To start again: back up first (section 5), then run `docker compose down -v`. **`docker compose down -v`
+deletes all PEEP data in the volume.**
 
 ## 3. Start the stack
 
@@ -59,10 +62,19 @@ Double-click **PEEP** on the desktop. The launcher decrypts the DPAPI-protected 
 hash), receives a one-time ticket (valid once, for 120 seconds) and opens
 `http://127.0.0.1:8080/api/v1/session:login?ticket=...` in your browser. The API answers with a session cookie
 (HttpOnly, SameSite=Strict, sent only to 127.0.0.1) and shows the signed-in user at `/api/v1/session`.
-Until UI-01 delivers the web UI, the API documentation is at `http://127.0.0.1:8080/api/v1/docs`.
+Until UI-01 delivers the web UI there is no browsable documentation page: the built-in docs page is switched off
+because it loads scripts from the internet (PR-CL07B-001). The API description is the file
+`contracts/openapi/peep-api.v1.json` in the repository (also served, after sign-in, at `/api/v1/openapi.json`).
 
 Sessions end after 12 hours (`PEEP_SESSION_HOURS` in `.env`) and when the `app` container restarts; double-click PEEP
-again. Without the launcher every API request is refused with `403 FORBIDDEN`.
+again. Without a valid session every API request is refused with `401 UNAUTHENTICATED` ("sign in again");
+`403 FORBIDDEN` means the request is not allowed at all, for example because it does not address 127.0.0.1 or a web
+page on another origin tried to change data (owner answer OQ-8, tasks/CL-07b/DECISIONS.md).
+
+**If the launcher shows "PEEP could not sign you in"** with `401 … no install key is configured for this stack`, the
+`app` container cannot read `secrets\install_key_hash` (Docker Desktop file sharing or the file's permissions); with
+`… does not match this stack`, the DPAPI key and the hash come from different installs. Either way: check
+`docker compose logs app`, and note it in your PT-01/PT-02 record.
 
 ## 5. Stop, upgrade, back up
 
@@ -73,6 +85,12 @@ again. Without the launcher every API request is refused with `403 FORBIDDEN`.
   `docker compose cp db:/tmp/peep.dump .\peep.dump`. (Scripted backup/restore for PT-05 is not built yet.)
 
 ## Known limits (stated plainly)
+
+* If PowerShell module or script-block logging is turned on for your PC (some company policies do this), the launcher's
+  request body, which holds the install key, may be written to the Windows event log.
+* Compose also reads `docker-compose.override.yml` if one exists. Any such file must publish ports on 127.0.0.1 only;
+  the repository test checks every `docker-compose*.yml` in the repository, and `tools/install/check_bind_addresses.sh`
+  checks the running stack.
 
 * The container cannot use DPAPI. It therefore receives only the salted hash of the key; the hash cannot be turned
   back into the key, so reading the hash file does not let anyone sign in. The DPAPI copy stays on the Windows side
@@ -90,8 +108,8 @@ Nothing below has been executed on the owner's PC. A PT check passes only when y
 
 | Test | Procedure | Pass criterion (V.6) | Script / help | Status |
 |---|---|---|---|---|
-| PT-01 Install | From a clean user account: sections 1–3 of this guide, timing your hands-on time | Running stack in ≤ 60 min, written steps only | this guide; `install.ps1` | Not run (owner) |
-| PT-02 Health | `docker compose ps`; open `http://127.0.0.1:8080/api/v1/health` | All services healthy within 2 min of start | compose healthchecks; CI runs `tools/install/smoke_stack.py` on Linux | Not run on Windows |
+| PT-01 Install | From a clean user account: sections 1–3 of this guide, timing your hands-on time; then double-click PEEP | Running stack in ≤ 60 min, written steps only | this guide; `install.ps1`. The proof that the key hash reaches the container is that the launcher signs in; the symptom if not is in section 4 | Not run (owner) |
+| PT-02 Health | `docker compose ps`; open `http://127.0.0.1:8080/api/v1/health`; double-click PEEP and see your user at `/api/v1/session` | All services healthy within 2 min of start | compose healthchecks; CI runs `tools/install/smoke_stack.py` on Linux | Not run on Windows |
 | PT-03 Function | Golden-vector suite and one calculation through the API | All checks pass; identical to CI | Completes only after S2-RUN (no calculation route before S2-EVAL/S2-RUN). Until then: the F.11 structure counts through the API (CI test `tests/db/test_api.py`) | Blocked until S2-RUN |
 | PT-04 Persistence | Restart the PC; `docker compose up -d`; launcher; check that your projects are still listed (`/api/v1/projects`) | Data intact; no manual repair | — | Not run (owner) |
 | PT-05 Backup / restore | Back up, delete volumes, restore | Database and objects restored; hashes and freeze signatures verify | Not scriptable yet (no backup script; freeze signatures are S3+) | Not built |

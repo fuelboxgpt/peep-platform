@@ -16,7 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from peep.api import errors
 from peep.api.deps import correlation_id
-from peep.api.identity import LocalIdentity
+from peep.api.identity import LocalIdentity, is_loopback_host
 from peep.api.models import ProblemOut
 from peep.api.routes import parameters, revisions, structure, system, workspace
 from peep.api.settings import Settings
@@ -29,18 +29,42 @@ _PROBLEM = {"model": ProblemOut, "content": {"application/problem+json": {}},
 PROBLEM_RESPONSES: dict[int | str, dict] = {"4XX": _PROBLEM, "5XX": _PROBLEM}
 
 
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def same_origin(headers) -> bool:
+    """True unless a browser says the request comes from another origin (Origin header, else Sec-Fetch-Site)."""
+    origin = headers.get("origin")
+    if origin is not None:
+        return origin.lower() in {f"http://{headers.get('host', '').lower()}"} and is_loopback_host(headers.get("host"))
+    site = headers.get("sec-fetch-site")
+    return site is None or site in ("same-origin", "none")
+
+
 def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | None = None,
                identity: LocalIdentity | None = None) -> FastAPI:
-    app = FastAPI(title="PEEP REST API", version=API_VERSION, openapi_url=f"{BASE}/openapi.json",
-                  docs_url=f"{BASE}/docs", redoc_url=None,
+    # FastAPI's built-in schema and docs routes are off (PR-CL07B-001): they would be served without Host or session
+    # checks, and the docs page loads unpinned scripts from a CDN into this origin. The schema is served by a guarded
+    # route (routes/system.py) and is in the repository (contracts/openapi/peep-api.v1.json).
+    app = FastAPI(title="PEEP REST API", version=API_VERSION, openapi_url=None, docs_url=None, redoc_url=None,
+                  swagger_ui_oauth2_redirect_url=None,
                   description="Power Electronics Engineering Platform, REST API v1 (Rev 3.0 Part N.2). DRAFT; "
-                              "routes marked NEW await the owner's OK (tasks/CL-07b/RESULT_r1.md).")
+                              "routes marked NEW were approved by the owner on 2026-12-07 (tasks/CL-07b/DECISIONS.md).")
     app.state.settings = settings
     app.state.connect = connect or (lambda: psycopg.connect(settings.database_dsn))
     app.state.identity = identity or LocalIdentity(settings.identity, settings.install_key_hash, settings.session_ttl_s)
 
     @app.middleware("http")
-    async def correlation(request: Request, call_next):
+    async def same_origin_writes(request: Request, call_next):
+        # PR-CL07B-005: SameSite ignores the port, so a page on another 127.0.0.1 port is "same-site". Unsafe methods
+        # from a browser must come from this origin; clients without Origin/Sec-Fetch-Site (launcher, scripts) pass.
+        if request.method not in SAFE_METHODS and not same_origin(request.headers):
+            return errors.problem("FORBIDDEN", "cross-origin write refused (Origin or Sec-Fetch-Site is not this API)",
+                                  request.state.correlation_id)
+        return await call_next(request)
+
+    @app.middleware("http")
+    async def correlation(request: Request, call_next):          # registered last, so it runs first
         cid: UUID = correlation_id(request.headers.get("x-correlation-id"))
         request.state.correlation_id = cid
         response = await call_next(request)

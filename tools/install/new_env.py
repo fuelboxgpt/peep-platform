@@ -42,6 +42,10 @@ def main(argv: list[str]) -> int:
     if (env.exists() or key.exists()) and not a.force:
         print(f"{env} or {key} exists; refusing to overwrite an install (use --force for a new install)", file=sys.stderr)
         return 1
+    if a.force:                                          # PR-CL07B-004
+        print("WARNING: a new install has new database passwords and ids. An existing pgdata volume cannot be used "
+              "with it: back up, then 'docker compose down -v' (this DELETES ALL PEEP DATA in the volume).",
+              file=sys.stderr)
     if "\n" in a.user or "'" in a.user or not a.user.strip():
         print("--user must be a plain account name", file=sys.stderr)
         return 1

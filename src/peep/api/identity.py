@@ -21,7 +21,9 @@ Mechanism (details NEW, PROPOSED — RESULT CL-07b):
   Sessions live in the API process and expire after ``session_ttl_s`` (absolute); a restart ends them.
 * **Host check.** Every request must name a loopback host (127.0.0.1, localhost, [::1]); this refuses DNS-rebinding
   requests from web pages that resolve another name to 127.0.0.1.
-* **Refusal.** FORBIDDEN (N.7; the catalogue has no UNAUTHENTICATED code).
+* **Refusal.** UNAUTHENTICATED (401) when the session, ticket or install key is missing, invalid or expired ("sign in
+  again"); FORBIDDEN (403) when the request is not allowed at all (not a loopback Host, a foreign Origin). Owner answer
+  to OQ-8, 2026-12-07 (tasks/CL-07b/DECISIONS.md).
 
 The passkey of OD-TEN-2 is UI-01 scope; it plugs in as a further check in ``authenticate``. N.2/N.3 OIDC bearer tokens
 apply to the OIDC mode only (RC-081).
@@ -45,7 +47,6 @@ SESSION_COOKIE = "peep_session"
 HASH_SCHEME = "peep-key-v1"
 TICKET_TTL_S = 120
 DEFAULT_SESSION_TTL_S = 12 * 3600
-LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
 _HASH = re.compile(r"^peep-key-v1\$([0-9a-f]{32,128})\$([0-9a-f]{64})$")
 
 
@@ -67,11 +68,13 @@ def valid_hash(stored: str) -> bool:
     return bool(_HASH.match(stored.strip()))
 
 
-def host_of(host_header: str) -> str:
-    h = host_header.strip().lower()
-    if h.startswith("["):                               # [::1]:8080
-        return h[: h.index("]") + 1] if "]" in h else h
-    return h.rsplit(":", 1)[0] if ":" in h else h
+#: Strict Host grammar (PR-CL07B-002): a loopback name, then optionally ":" and a port of 1–5 digits, nothing else.
+_LOOPBACK_HOST = re.compile(r"^(127\.0\.0\.1|localhost|\[::1\])(:(\d{1,5}))?$", re.IGNORECASE)
+
+
+def is_loopback_host(host_header: str | None) -> bool:
+    m = _LOOPBACK_HOST.match((host_header or "").strip())
+    return bool(m) and (m.group(3) is None or 0 < int(m.group(3)) <= 65535)
 
 
 @dataclass
@@ -87,19 +90,19 @@ class LocalIdentity:
     # ------------------------------------------------------------------ checks used by every request
     @staticmethod
     def check_host(host_header: str | None) -> None:
-        if not host_header or host_of(host_header) not in LOOPBACK_HOSTS:
+        if not is_loopback_host(host_header):
             raise PortError("FORBIDDEN", "requests must be addressed to 127.0.0.1 (Host header is not a loopback name)")
 
     def authenticate(self, cookies: Mapping[str, str]) -> Principal:
         sid = cookies.get(SESSION_COOKIE)
         if not sid:
-            raise PortError("FORBIDDEN", "no local session: open PEEP with the launcher shortcut")
+            raise PortError("UNAUTHENTICATED", "no local session: open PEEP with the launcher shortcut")
         now = self.clock()
         with self._lock:
             expiry = self._sessions.get(sid)
             if expiry is None or expiry <= now:
                 self._sessions.pop(sid, None)
-                raise PortError("FORBIDDEN", "the local session is unknown or has expired: open PEEP with the launcher again")
+                raise PortError("UNAUTHENTICATED", "the local session is unknown or has expired: open PEEP with the launcher again")
         cfg = self.config
         return Principal(cfg.user_id, cfg.tenant_id, cfg.organisation_id, cfg.windows_user)
 
@@ -110,11 +113,11 @@ class LocalIdentity:
 
     # ------------------------------------------------------------------ launcher ticket, one-time link, logout
     def issue_ticket(self, install_key: str) -> str:
-        """Errors: FORBIDDEN (no hash configured, or the key does not match)."""
+        """Errors: UNAUTHENTICATED (no hash configured, or the key does not match)."""
         if not valid_hash(self.install_key_hash or ""):
-            raise PortError("FORBIDDEN", "no install key is configured for this stack; sign-in is refused")
+            raise PortError("UNAUTHENTICATED", "no install key is configured for this stack; sign-in is refused")
         if not verify_install_key(self.install_key_hash, install_key):
-            raise PortError("FORBIDDEN", "the install key does not match this stack")
+            raise PortError("UNAUTHENTICATED", "the install key does not match this stack")
         now = self.clock()
         ticket = secrets.token_urlsafe(32)
         with self._lock:
@@ -123,14 +126,14 @@ class LocalIdentity:
         return ticket
 
     def login(self, ticket: str) -> str:
-        """Exchange a one-time ticket for a new session id. Errors: FORBIDDEN."""
+        """Exchange a one-time ticket for a new session id. Errors: UNAUTHENTICATED."""
         now = self.clock()
         with self._lock:
             expiry = self._tickets.pop(ticket, None)            # one-time: removed whether or not it is still valid
             if expiry is None:
-                raise PortError("FORBIDDEN", "login link is not valid or was already used: open PEEP with the launcher again")
+                raise PortError("UNAUTHENTICATED", "login link is not valid or was already used: open PEEP with the launcher again")
             if expiry <= now:
-                raise PortError("FORBIDDEN", "login link has expired: open PEEP with the launcher again")
+                raise PortError("UNAUTHENTICATED", "login link has expired: open PEEP with the launcher again")
             self._prune(now)
             sid = secrets.token_urlsafe(32)
             self._sessions[sid] = now + self.session_ttl_s

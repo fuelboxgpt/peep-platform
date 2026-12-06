@@ -1,6 +1,6 @@
 """Smoke test of a running local stack through HTTP (DEP-01; packet criterion 8, run in CI on a Linux runner).
 
-Standard library only. Checks: health 200; a request without a session is refused with FORBIDDEN (N.7 problem
+Standard library only. Checks: health 200; a request without a session is refused with UNAUTHENTICATED (N.7 problem
 document); a wrong key gets no ticket; the launcher's steps (POST the key for a ticket, open the one-time link) sign in; the session reads the local user; a
 project is created; the link cannot be used twice. Reads the plain install key from secrets/install_key (client side;
 the stack itself holds only secrets/install_key_hash).
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import http.cookiejar
 import json
+import re
 import secrets
 import sys
 import urllib.error
@@ -30,7 +31,7 @@ def call(opener, method, path, body=None, expect=200):
         status, text = e.code, e.read().decode()
     if status != expect:
         raise SystemExit(f"FAIL {method} {path}: {status} (expected {expect}) {text[:300]}")
-    print(f"ok   {method} {path} -> {status}")
+    print(f"ok   {method} {re.sub(r'ticket=[^&]+', 'ticket=<redacted>', path)} -> {status}")   # PR-CL07B-008
     return json.loads(text) if text else None
 
 
@@ -39,8 +40,8 @@ def main() -> int:
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     assert call(opener, "GET", "/health")["status"] == "ok"
-    assert call(opener, "GET", "/projects", expect=403)["code"] == "FORBIDDEN"
-    assert call(opener, "POST", "/session:ticket", {"install_key": "wrong-" + key}, expect=403)["code"] == "FORBIDDEN"
+    assert call(opener, "GET", "/projects", expect=401)["code"] == "UNAUTHENTICATED"
+    assert call(opener, "POST", "/session:ticket", {"install_key": "wrong-" + key}, expect=401)["code"] == "UNAUTHENTICATED"
     t = call(opener, "POST", "/session:ticket", {"install_key": key}, expect=201)     # what the launcher does
     link = t["login_url"].removeprefix("/api/v1")
     me = call(opener, "GET", link)                      # follows the 303 to /session with the new cookie
@@ -48,7 +49,7 @@ def main() -> int:
     p = call(opener, "POST", "/projects", {"project_code": f"SMOKE-{secrets.token_hex(3)}", "name": "FIXTURE smoke"}, expect=201)
     assert any(x["project_id"] == p["project_id"] for x in call(opener, "GET", "/projects")["items"])
     fresh = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-    assert call(fresh, "GET", link, expect=403)["code"] == "FORBIDDEN"
+    assert call(fresh, "GET", link, expect=401)["code"] == "UNAUTHENTICATED"
     print("smoke: PASS")
     return 0
 

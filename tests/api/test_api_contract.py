@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from peep.api import errors
 from peep.api.app import create_app
-from peep.api.identity import LocalIdentity, hash_install_key, host_of, verify_install_key
+from peep.api.identity import LocalIdentity, hash_install_key, is_loopback_host, verify_install_key
 from peep.api.openapi import PATH as OPENAPI_PATH
 from peep.api.openapi import render
 from peep.api.settings import Settings, SettingsError, check_bind_host
@@ -50,6 +50,7 @@ ROUTE_MAP = {
     ("POST", "/api/v1/revisions/{revision_id}/structure:validate"): "NEW N-99",
     ("POST", "/api/v1/revisions/{revision_id}/contexts"): "NEW N-100",
     ("GET", "/api/v1/health"): "NEW N-101",
+    ("GET", "/api/v1/openapi.json"): "FastAPI built-in schema route, now behind Host + session (PR-CL07B-001)",
     ("POST", "/api/v1/session:ticket"): "NEW N-102",
     ("GET", "/api/v1/session:login"): "NEW N-102",
     ("GET", "/api/v1/session"): "NEW N-102",
@@ -57,18 +58,60 @@ ROUTE_MAP = {
 }
 
 
+KEY = "FIXTURE-" + "k" * 40
+
+
 def app():
-    return create_app(Settings(database_dsn="unused", identity=CFG, install_key_hash=hash_install_key("k" * 43)))
+    return create_app(Settings(database_dsn="unused", identity=CFG, install_key_hash=hash_install_key(KEY)))
 
 
 # ------------------------------------------------------------------ criterion 1 and 4
+def served_routes(application) -> set[tuple[str, str]]:
+    """Every (method, path) the app answers, walked from ``app.routes`` (not only the schema; PR-CL07B-001)."""
+    out: set[tuple[str, str]] = set()
+
+    def walk(routes, prefix=""):
+        for r in routes:
+            if hasattr(r, "original_router"):                 # FastAPI's included-router wrapper
+                walk(r.original_router.routes, prefix + r.include_context.prefix)
+            elif hasattr(r, "routes") and not hasattr(r, "methods"):
+                walk(r.routes, prefix + getattr(r, "path", ""))
+            else:
+                for m in getattr(r, "methods", None) or {"ANY"}:
+                    if m not in ("HEAD", "OPTIONS"):
+                        out.add((m, prefix + r.path))
+    walk(application.routes)
+    return out
+
+
 def test_every_route_maps_to_n2_or_a_new_item():
-    # the schema lists every operation (no route sets include_in_schema=False; checked below)
-    doc = app().openapi()
-    served = {(m.upper(), path) for path, ops in doc["paths"].items() for m in ops}
+    a = app()
+    served = served_routes(a)
     assert served == set(ROUTE_MAP), {"unmapped": served - set(ROUTE_MAP), "missing": set(ROUTE_MAP) - served}
-    src = "".join(f.read_text(encoding="utf-8") for f in (ROOT / "src/peep/api").rglob("*.py"))
-    assert "include_in_schema" not in src
+    doc = a.openapi()
+    assert {(m.upper(), path) for path, ops in doc["paths"].items() for m in ops} == set(ROUTE_MAP)
+
+
+#: Routes that need no session (the sign-in steps and the health probe); every other route must refuse without one.
+OPEN_ROUTES = {("GET", "/api/v1/health"), ("POST", "/api/v1/session:ticket"), ("GET", "/api/v1/session:login")}
+
+
+@pytest.mark.parametrize("cookie", [None, "forged-session-id"])
+@pytest.mark.parametrize("method,path", sorted(set(ROUTE_MAP) - OPEN_ROUTES))
+def test_every_guarded_route_is_unauthenticated_without_a_session(method, path, cookie):
+    c = TestClient(app(), base_url="http://127.0.0.1:8080")
+    if cookie:
+        c.cookies.set("peep_session", cookie)
+    url = re.sub(r"\{[a-z_]+\}", str(uuid.uuid4()), path)
+    r = c.request(method, url, json={})                       # body would be invalid: identity is checked first
+    assert r.status_code == 401 and r.json()["code"] == "UNAUTHENTICATED", (method, path, r.text)
+
+
+def test_builtin_docs_routes_are_off():
+    c = TestClient(app(), base_url="http://127.0.0.1:8080")
+    for path in ("/api/v1/docs", "/docs", "/redoc", "/docs/oauth2-redirect", "/openapi.json"):
+        assert c.get(path).status_code == 404, path
+    assert c.get("/api/v1/openapi.json", headers={"host": "evil.example"}).json()["code"] == "FORBIDDEN"
 
 
 def test_colon_action_routes_resolve_exactly_as_n2():
@@ -76,12 +119,20 @@ def test_colon_action_routes_resolve_exactly_as_n2():
     rid = uuid.uuid4()
     for action in ("submit", "return", "reject", "freeze"):
         r = c.post(f"/api/v1/revisions/{rid}:{action}")
-        assert r.json()["code"] == "FORBIDDEN"           # the route matched (identity refuses before any service)
+        assert r.json()["code"] == "UNAUTHENTICATED"     # the route matched (identity refuses before any service)
     assert c.post(f"/api/v1/revisions/{rid}/submit").json()["code"] == "RESOURCE_NOT_FOUND"
 
 
-def test_openapi_file_equals_the_served_schema():
+def signed_in_client() -> TestClient:
     c = TestClient(app(), base_url="http://127.0.0.1:8080")
+    t = c.post("/api/v1/session:ticket", json={"install_key": KEY})
+    assert t.status_code == 201, t.text
+    assert c.get(t.json()["login_url"], follow_redirects=False).status_code == 303
+    return c
+
+
+def test_openapi_file_equals_the_served_schema():
+    c = signed_in_client()
     served = c.get("/api/v1/openapi.json").json()
     assert served["openapi"].startswith("3.1")
     assert json.loads(OPENAPI_PATH.read_text(encoding="utf-8")) == served
@@ -203,11 +254,17 @@ def publish_violations(doc: dict) -> list[str]:
     return bad
 
 
+COMPOSE_FILES = sorted({*ROOT.glob("docker-compose*.yml"), *ROOT.glob("docker-compose*.yaml"),
+                        *ROOT.glob("compose*.yml"), *ROOT.glob("compose*.yaml")})
+
+
 def test_compose_publishes_every_port_on_127_0_0_1_only():
     import yaml
 
+    assert ROOT / "docker-compose.yml" in COMPOSE_FILES
+    for f in COMPOSE_FILES:                                 # incl. any override file compose would load (PR-CL07B-012)
+        assert publish_violations(yaml.safe_load(f.read_text(encoding="utf-8"))) == [], f.name
     doc = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
-    assert publish_violations(doc) == []
     assert doc["services"]["app"]["ports"] == ["127.0.0.1:8080:8080"]           # V.6
     assert doc["services"]["app"]["environment"]["PEEP_CONTAINER"] == "1" and "healthcheck" in doc["services"]["app"]
     assert "objectstore" not in doc["services"]                                   # V.5 filesystem adapter, no MinIO
@@ -241,7 +298,7 @@ def test_bad_or_missing_hash_refuses_and_tickets_are_one_time():
     for stored in ("", "short", "peep-key-v1$00$" + "0" * 64):
         with pytest.raises(PortError) as e:
             LocalIdentity(CFG, stored).issue_ticket("k" * 43)
-        assert e.value.code == "FORBIDDEN"
+        assert e.value.code == "UNAUTHENTICATED"
     ident = LocalIdentity(CFG, hash_install_key("k" * 43))
     t = ident.issue_ticket("k" * 43)
     ident.login(t)
@@ -250,7 +307,28 @@ def test_bad_or_missing_hash_refuses_and_tickets_are_one_time():
     assert "k" * 43 not in repr(ident) and ident.install_key_hash not in repr(ident)
 
 
-@pytest.mark.parametrize("header,host", [("127.0.0.1:8080", "127.0.0.1"), ("localhost", "localhost"),
-                                         ("[::1]:8080", "[::1]"), ("Evil.Example:80", "evil.example")])
-def test_host_of(header, host):
-    assert host_of(header) == host
+@pytest.mark.parametrize("header,ok", [
+    ("127.0.0.1:8080", True), ("127.0.0.1", True), ("localhost", True), ("LOCALHOST:80", True), ("[::1]:8080", True),
+    ("[::1]", True), ("127.0.0.1:65535", True),
+    ("127.0.0.1:8080@evil", False), ("[::1]evil", False), ("127.0.0.1:99999", False), ("127.0.0.1:0", False),
+    ("127.0.0.1.evil.com", False), ("localhost.evil:80", False), ("evil.example", False), ("", False), (None, False),
+    ("127.0.0.1:", False), ("127.0.0.1:8080:1", False), ("::1", False), (" 127.0.0.1:abc", False)])
+def test_loopback_host_is_parsed_strictly(header, ok):
+    assert is_loopback_host(header) is ok
+
+
+# ------------------------------------------------------------------ PR-CL07B-005: unsafe methods only from this origin
+@pytest.mark.parametrize("headers,refused", [
+    ({"origin": "http://127.0.0.1:3000"}, True), ({"origin": "http://evil.example"}, True), ({"origin": "null"}, True),
+    ({"origin": "http://localhost:8080"}, True),            # another origin than the Host the request names
+    ({"sec-fetch-site": "same-site"}, True), ({"sec-fetch-site": "cross-site"}, True),
+    ({"origin": "http://127.0.0.1:8080"}, False), ({"sec-fetch-site": "same-origin"}, False),
+    ({"sec-fetch-site": "none"}, False), ({}, False)])
+def test_unsafe_methods_need_this_origin(headers, refused):
+    c = TestClient(app(), base_url="http://127.0.0.1:8080")
+    r = c.post(f"/api/v1/revisions/{uuid.uuid4()}:submit", headers=headers)
+    if refused:
+        assert r.status_code == 403 and r.json()["code"] == "FORBIDDEN" and "cross-origin" in r.json()["detail"]
+    else:
+        assert r.json()["code"] == "UNAUTHENTICATED"          # passed the origin check, then no session
+    assert c.get("/api/v1/health", headers=headers).status_code in (200, 503)   # safe methods are not checked

@@ -300,13 +300,13 @@ def test_lists_page_with_cursor(stack):
 
 
 # ------------------------------------------------------------------ criterion 6: local identity (owner decision)
-def test_requests_without_a_session_are_refused(stack):
+def test_requests_without_a_session_are_unauthenticated(stack):
     s = stack
     s.client.cookies.clear()
-    problem(s.client.get("/api/v1/projects"), 403, "FORBIDDEN")
-    problem(s.client.post("/api/v1/projects", json={"project_code": "X", "name": "n"}), 403, "FORBIDDEN")
+    problem(s.client.get("/api/v1/projects"), 401, "UNAUTHENTICATED")
+    problem(s.client.post("/api/v1/projects", json={"project_code": "X", "name": "n"}), 401, "UNAUTHENTICATED")
     s.client.cookies.set(SESSION_COOKIE, "forged-session-id")
-    problem(s.client.get("/api/v1/session"), 403, "FORBIDDEN")
+    problem(s.client.get("/api/v1/session"), 401, "UNAUTHENTICATED")
 
 
 def test_one_time_link_sets_a_strict_httponly_host_only_session_cookie(stack):
@@ -325,25 +325,25 @@ def test_one_time_link_sets_a_strict_httponly_host_only_session_cookie(stack):
     assert me["user_id"] == str(s.identity.user_id) and me["auth_mode"] == "LOCAL_SINGLE_USER"
     s.call("POST", "/session:logout", 204)
     s.client.cookies.set(SESSION_COOKIE, cookie.split(";")[0].split("=", 1)[1])
-    problem(s.client.get("/api/v1/session"), 403, "FORBIDDEN")        # the ended session is gone server-side
+    problem(s.client.get("/api/v1/session"), 401, "UNAUTHENTICATED")        # the ended session is gone server-side
 
 
 def test_ticket_is_one_time_expires_and_needs_the_install_key(stack):
     s = stack
     s.client.cookies.clear()
-    problem(s.ticket(key=secrets.token_urlsafe(32)), 403, "FORBIDDEN")                 # other key
+    problem(s.ticket(key=secrets.token_urlsafe(32)), 401, "UNAUTHENTICATED")                 # other key
     problem(s.client.post("/api/v1/session:ticket", json={}), 422, "REQ_SCHEMA_INVALID")
     url = s.ticket().json()["login_url"]
     assert s.client.get(url, follow_redirects=False).status_code == 303
     s.client.cookies.clear()
-    problem(s.client.get(url, follow_redirects=False), 403, "FORBIDDEN")                # reused
-    problem(s.client.get("/api/v1/session:login", params={"ticket": "made-up"}, follow_redirects=False), 403, "FORBIDDEN")
+    problem(s.client.get(url, follow_redirects=False), 401, "UNAUTHENTICATED")                # reused
+    problem(s.client.get("/api/v1/session:login", params={"ticket": "made-up"}, follow_redirects=False), 401, "UNAUTHENTICATED")
     now = [time.time()]
     s.app.state.identity.clock = lambda: now[0]
     url = s.ticket().json()["login_url"]
     now[0] += TICKET_TTL_S + 1
-    problem(s.client.get(url, follow_redirects=False), 403, "FORBIDDEN")                # stale
-    problem(s.client.get("/api/v1/projects"), 403, "FORBIDDEN")
+    problem(s.client.get(url, follow_redirects=False), 401, "UNAUTHENTICATED")                # stale
+    problem(s.client.get("/api/v1/projects"), 401, "UNAUTHENTICATED")
 
 
 def test_session_expires(stack):
@@ -354,7 +354,7 @@ def test_session_expires(stack):
     s.login()
     s.call("GET", "/session", 200)
     now[0] += s.app.state.identity.session_ttl_s + 1
-    problem(s.client.get("/api/v1/session"), 403, "FORBIDDEN")
+    problem(s.client.get("/api/v1/session"), 401, "UNAUTHENTICATED")
 
 
 def test_no_install_key_hash_refuses_every_sign_in(database):
@@ -362,7 +362,7 @@ def test_no_install_key_hash_refuses_every_sign_in(database):
     s.client.cookies.clear()
     for broken in ("", "peep-key-v1$zz$00", s.key):        # missing, malformed, or a plain key put where the hash belongs
         s.app.state.identity.install_key_hash = broken
-        problem(s.ticket(), 403, "FORBIDDEN")
+        problem(s.ticket(), 401, "UNAUTHENTICATED")
 
 
 def test_non_loopback_host_header_is_refused(stack):

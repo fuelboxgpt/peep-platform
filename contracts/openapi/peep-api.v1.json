@@ -1264,7 +1264,7 @@
     }
   },
   "info": {
-    "description": "Power Electronics Engineering Platform, REST API v1 (Rev 3.0 Part N.2). DRAFT; routes marked NEW await the owner's OK (tasks/CL-07b/RESULT_r1.md).",
+    "description": "Power Electronics Engineering Platform, REST API v1 (Rev 3.0 Part N.2). DRAFT; routes marked NEW were approved by the owner on 2026-12-07 (tasks/CL-07b/DECISIONS.md).",
     "title": "PEEP REST API",
     "version": "1.0.0-draft"
   },
@@ -1318,6 +1318,47 @@
           }
         },
         "summary": "Liveness and readiness (NEW N-101); no session needed",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "operationId": "openapi_schema_api_v1_openapi_json_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "This API's OpenAPI 3.1 schema (FastAPI built-in, now behind Host + session; PR-CL07B-001)",
         "tags": [
           "system"
         ]

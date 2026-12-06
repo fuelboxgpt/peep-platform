@@ -37,6 +37,12 @@ def health(request: Request, _: HostDep) -> JSONResponse:
     return JSONResponse(body.model_dump(), status_code=200 if body.status == "ok" else 503)
 
 
+@router.get("/openapi.json", summary="This API's OpenAPI 3.1 schema (FastAPI built-in, now behind Host + session; "
+            "PR-CL07B-001)")
+def openapi_schema(request: Request, _: PrincipalDep) -> JSONResponse:
+    return JSONResponse(request.app.openapi())
+
+
 @router.post("/session:ticket", status_code=201, response_model=TicketOut,
              summary="Launcher: exchange the install key for a one-time login ticket (NEW N-102)")
 def ticket(request: Request, body: TicketIn, _: HostDep) -> TicketOut:

@@ -24,6 +24,16 @@ $Protected = Join-Path $ProfileDir 'install-key.dpapi'
 if (((Test-Path $EnvFile) -or (Test-Path $SecretFile) -or (Test-Path $Protected)) -and -not $Force) {
     throw "An install exists ($EnvFile, $SecretFile or $Protected). Use -Force only for a new install (new ids, new database)."
 }
+# PR-CL07B-004: a new install writes new database passwords and new ids. An existing database volume keeps the old
+# superuser password and the old identity, so the app could not start. Refuse while that volume exists.
+$Project = ((Split-Path $Repo -Leaf).ToLower() -replace '[^a-z0-9_-]', '')
+$Volumes = @()
+try { $Volumes = @(docker volume ls --format '{{.Name}}' 2>$null) } catch { }
+if ($Volumes -contains "${Project}_pgdata") {
+    throw ("The database volume ${Project}_pgdata of an earlier install exists. A new install cannot use it. " +
+           "If you really want to start again: back up first (see the install guide section 5), then run " +
+           "'docker compose down -v' in $Repo. WARNING: 'docker compose down -v' DELETES ALL PEEP DATA in that volume.")
+}
 
 function New-Secret([int]$Bytes) {
     $b = New-Object byte[] $Bytes
