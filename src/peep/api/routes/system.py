@@ -1,0 +1,65 @@
+"""Health and local session routes (NEW: N-101 health, N-102 session; DEP-01 and the owner decision "Install key +
+launcher", tasks/S2-entry/DECISIONS.md)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
+
+from peep.api.deps import HostDep, PrincipalDep
+from peep.api.identity import SESSION_COOKIE
+from peep.api.models import HealthOut, SessionOut
+from peep.identity.local import check_installed
+
+router = APIRouter(tags=["system"])
+log = logging.getLogger("peep.api")
+#: Where a successful login lands. UI-01 serves "/" and changes this to it.
+AFTER_LOGIN = "/api/v1/session"
+
+
+@router.get("/health", response_model=HealthOut, summary="Liveness and readiness (NEW N-101); no session needed",
+            responses={503: {"model": HealthOut}})
+def health(request: Request, _: HostDep) -> JSONResponse:
+    db, installed = False, False
+    try:
+        conn = request.app.state.connect()
+        try:
+            state = check_installed(conn, request.app.state.settings.identity)
+            db, installed = True, all(state.values())
+        finally:
+            conn.close()
+    except Exception:
+        log.warning("health probe: database or identity check failed", exc_info=True)
+    body = HealthOut(status="ok" if db and installed else "degraded", database=db, identity_installed=installed)
+    return JSONResponse(body.model_dump(), status_code=200 if body.status == "ok" else 503)
+
+
+@router.get("/session:login", status_code=303, summary="Exchange a one-time launcher link for a session (NEW N-102)",
+            response_class=RedirectResponse)
+def login(request: Request, _: HostDep, ts: Annotated[str, Query(min_length=1)],
+          nonce: Annotated[str, Query(min_length=1)], code: Annotated[str, Query(min_length=1)]) -> RedirectResponse:
+    identity = request.app.state.identity
+    sid = identity.login(ts, nonce, code)
+    resp = RedirectResponse(AFTER_LOGIN, status_code=303)
+    # host-only cookie (no Domain): sent back only to 127.0.0.1; HttpOnly; SameSite=Strict; not Secure (plain HTTP on loopback)
+    resp.set_cookie(SESSION_COOKIE, sid, max_age=identity.session_ttl_s, path="/", httponly=True, samesite="strict")
+    resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
+
+
+@router.get("/session", response_model=SessionOut, summary="The signed-in local user (NEW N-102)")
+def whoami(who: PrincipalDep) -> SessionOut:
+    return SessionOut(user_id=who.user_id, tenant_id=who.tenant_id, organisation_id=who.organisation_id,
+                      display_name=who.display_name, auth_mode=who.auth_mode)
+
+
+@router.post("/session:logout", status_code=204, summary="End the local session (NEW N-102)")
+def logout(request: Request, _: PrincipalDep) -> Response:
+    request.app.state.identity.logout(request.cookies)
+    resp = Response(status_code=204)
+    resp.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+    return resp

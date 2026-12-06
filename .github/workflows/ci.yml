@@ -23,5 +23,22 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests migrations
+      - run: ruff check src tests migrations tools
+      - run: python -m peep.api.openapi --check
       - run: pytest -q
+  stack:
+    # DEP-01 (packet criterion 8): the install steps on a clean Linux runner, as far as they apply off Windows.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/install/new_env.py --user "ci\\runner" --container-readable
+      - run: docker compose up -d --build --wait db app
+      - run: python tools/install/smoke_stack.py
+      - run: bash tools/install/check_bind_addresses.sh
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down -v

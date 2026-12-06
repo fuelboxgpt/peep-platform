@@ -1,0 +1,95 @@
+# Install guide — PEEP local stack on Windows with Docker Desktop (DEP-01)
+
+| Field | Value |
+|---|---|
+| Status | DRAFT (task CL-07b + DEP-01). **Not yet followed on Windows**: written and checked in a Linux workspace and in CI (Linux runner). The owner runs it as PT-01. |
+| Sources | V.4 (LOCAL_SINGLE_USER), V.5, V.6 (layout, PT-01…PT-09); OD-TEN-1 Docker Desktop and OD-TEN-2 / "Install key + launcher" (tasks/S2-entry/DECISIONS.md) |
+| Stack | `db` (PostgreSQL 16), `app` (API; the web UI arrives with UI-01), `objectstore` (MinIO, unchanged from before). `worker-calc` of V.6 does not exist yet. |
+
+## 0. Licence check (owner)
+
+Docker Desktop is free (Docker Personal) for a company with **fewer than 250 employees and less than US$10 million
+annual revenue**; a paid subscription is needed when the firm passes either limit (OD-TEN-1, as recorded from Docker's
+pricing FAQ on 2026-12-06). **You must confirm that this applies to your firm** before installing; this guide does not
+decide it. MinIO (the `objectstore` service) is AGPL; its licence review is open (OI-050).
+
+## 1. Prerequisites (once)
+
+1. Windows 10/11 64-bit with virtualisation enabled in the firmware.
+2. WSL 2: in an administrator PowerShell, `wsl --install`, then restart.
+3. Docker Desktop for Windows, WSL 2 back end. Start it once and wait until it says "Engine running".
+4. Git for Windows. Clone the repository, e.g. `git clone https://github.com/fuelboxgpt/peep-platform C:\PEEP\peep-platform`.
+
+## 2. Install configuration (once per install)
+
+In a normal (not administrator) PowerShell window, signed in as the Windows account that will use PEEP:
+
+```powershell
+cd C:\PEEP\peep-platform
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\install\windows\install.ps1
+```
+
+This writes (owner decision "Install key + launcher"):
+
+| What | Where | Protection |
+|---|---|---|
+| Install key, for the launcher | `%LOCALAPPDATA%\PEEP\install-key.dpapi` | Windows DPAPI, CurrentUser scope: only your account can decrypt it |
+| Install key, for the `app` container | `<repo>\secrets\install_key` (Docker secret) | ACL: your account only. It must be readable by Docker Desktop, so it is a plain copy — see "Known limits" |
+| Database passwords, local user, tenant and organisation ids | `<repo>\.env` | ACL: your account only |
+| Desktop shortcut **PEEP** | Desktop | runs `tools\install\windows\peep-launch.ps1` |
+
+`.env` and `secrets\` are git-ignored; never commit or share them. Re-running the script refuses to overwrite an
+install; `-Force` makes a new install (new ids — the old database volume then belongs to the old identity).
+
+## 3. Start the stack
+
+```powershell
+docker compose up -d --build
+docker compose ps          # db and app "healthy" within about 2 minutes (PT-02)
+```
+
+On first start the `app` container runs the forward-only migrations, enables the `peep_app` database login and creates
+the local tenant, organisation and user. Every port is published on **127.0.0.1 only**: app 8080, db 5432, MinIO
+9000/9001.
+
+## 4. Open PEEP
+
+Double-click **PEEP** on the desktop. The launcher reads the DPAPI-protected key, builds a one-time link (valid once,
+for 120 seconds) and opens `http://127.0.0.1:8080/api/v1/session:login?...` in your browser. The API answers with a
+session cookie (HttpOnly, SameSite=Strict, sent only to 127.0.0.1) and shows the signed-in user at `/api/v1/session`.
+Until UI-01 delivers the web UI, the API documentation is at `http://127.0.0.1:8080/api/v1/docs`.
+
+Sessions end after 12 hours (`PEEP_SESSION_HOURS` in `.env`) and when the `app` container restarts; double-click PEEP
+again. Without the launcher every API request is refused with `403 FORBIDDEN`.
+
+## 5. Stop, upgrade, back up
+
+* Stop: `docker compose stop`. Start again: `docker compose up -d`.
+* Upgrade: `git pull`, then `docker compose up -d --build` (migrations run on start; the automatic pre-upgrade backup of
+  V.6 is not built yet — take a manual backup first).
+* Manual backup: `docker compose exec db pg_dump -U peep -d peep -Fc -f /tmp/peep.dump` then
+  `docker compose cp db:/tmp/peep.dump .\peep.dump`. (Scripted backup/restore for PT-05 is not built yet.)
+
+## Known limits (stated plainly)
+
+* The container cannot use DPAPI, so the key it checks against is a plain file protected by the Windows ACL only.
+  Another administrator of the PC can read it. (Owner question in tasks/CL-07b/RESULT_r1.md.)
+* The one-time link appears in the browser history; it cannot be used again and expires after 120 seconds.
+* The scripts in `tools\install\windows\` were **not run on Windows** by the author.
+
+## PT-01…PT-09 checklist (V.6 prototype test plan) — to be run by the owner
+
+Nothing below has been executed on the owner's PC. A PT check passes only when you run it and record the result.
+"CI" means the Linux runner job `stack` in `.github/workflows/ci.yml`, which is evidence for the Linux behaviour only.
+
+| Test | Procedure | Pass criterion (V.6) | Script / help | Status |
+|---|---|---|---|---|
+| PT-01 Install | From a clean user account: sections 1–3 of this guide, timing your hands-on time | Running stack in ≤ 60 min, written steps only | this guide; `install.ps1` | Not run (owner) |
+| PT-02 Health | `docker compose ps`; open `http://127.0.0.1:8080/api/v1/health` | All services healthy within 2 min of start | compose healthchecks; CI runs `tools/install/smoke_stack.py` on Linux | Not run on Windows |
+| PT-03 Function | Golden-vector suite and one calculation through the API | All checks pass; identical to CI | Completes only after S2-RUN (no calculation route before S2-EVAL/S2-RUN). Until then: the F.11 structure counts through the API (CI test `tests/db/test_api.py`) | Blocked until S2-RUN |
+| PT-04 Persistence | Restart the PC; `docker compose up -d`; launcher; check that your projects are still listed (`/api/v1/projects`) | Data intact; no manual repair | — | Not run (owner) |
+| PT-05 Backup / restore | Back up, delete volumes, restore | Database and objects restored; hashes and freeze signatures verify | Not scriptable yet (no backup script; freeze signatures are S3+) | Not built |
+| PT-06 Resources | Task Manager / `docker stats` idle and under load | Idle ≤ 3 GB RAM (target to be confirmed by owner) | `docker stats --no-stream` | Not run (owner) |
+| PT-07 Sleep / hibernate | Sleep and resume with the stack running; then launcher and `/api/v1/health` | Recovers without data loss | — | Not run (owner) |
+| PT-08 File performance | Import a 200 MB artefact set into the object store | Completes; throughput recorded | Not scriptable yet (no object-store adapter in S1) | Not built |
+| PT-09 Network exposure | From **another device on the LAN**: `nmap -p 8080,5432,9000,9001 <PC LAN IP>` (or on another Windows PC `Test-NetConnection <PC LAN IP> -Port 8080`, repeat per port) | No PEEP port reachable | On the PC first: `tools\install\windows\pt09-listeners.ps1` (local listener check only). CI runs the container-side **bind-address check** `tools/install/check_bind_addresses.sh` on Linux; that is not PT-09 | Not run (owner) |

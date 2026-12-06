@@ -1,19 +1,57 @@
-# Local development services (Part R.1). The application service is added in S1.
+# Local stack (Part R.1, V.6; DEP-01). Every port is published on 127.0.0.1 only (V.4, PT-09; checked by
+# tests/api/test_api_contract.py and tools/install/check_bind_addresses.sh). Values come from .env and secrets/,
+# generated at install (tools/install/windows/install.ps1 or tools/install/new_env.py); both are git-ignored.
 services:
   db:
     image: postgres:16
     environment:
       POSTGRES_DB: peep
       POSTGRES_USER: peep
-      POSTGRES_PASSWORD: peep-dev-only
-    ports: ["5432:5432"]
+      POSTGRES_PASSWORD: ${PEEP_DB_PASSWORD:?run the install step (docs/install/WINDOWS_DOCKER_DESKTOP.md)}
+    ports: ["127.0.0.1:5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U peep -d peep"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    image: peep-app:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PEEP_ADMIN_DSN: host=db port=5432 dbname=peep user=peep password=${PEEP_DB_PASSWORD:?run the install step}
+      PEEP_DATABASE_DSN: host=db port=5432 dbname=peep user=peep_app password=${PEEP_APP_DB_PASSWORD:?run the install step}
+      PEEP_APP_DB_PASSWORD: ${PEEP_APP_DB_PASSWORD:?run the install step}
+      PEEP_AUTH_MODE: ${PEEP_AUTH_MODE:?run the install step}
+      PEEP_LOCAL_USER: ${PEEP_LOCAL_USER:?run the install step}
+      PEEP_LOCAL_USER_ID: ${PEEP_LOCAL_USER_ID:?run the install step}
+      PEEP_TENANT_ID: ${PEEP_TENANT_ID:?run the install step}
+      PEEP_ORGANISATION_ID: ${PEEP_ORGANISATION_ID:?run the install step}
+      PEEP_SESSION_HOURS: ${PEEP_SESSION_HOURS:-12}
+      PEEP_INSTALL_KEY_FILE: /run/secrets/install_key
+      PEEP_CONTAINER: "1"
+      PEEP_BIND_HOST: 0.0.0.0
+      PEEP_BIND_PORT: "8080"
+    secrets: [install_key]
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health', timeout=4).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
   objectstore:
     image: minio/minio
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: peep
-      MINIO_ROOT_PASSWORD: peep-dev-only
-    ports: ["9000:9000", "9001:9001"]
+      MINIO_ROOT_PASSWORD: ${PEEP_OBJECTSTORE_PASSWORD:?run the install step}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+secrets:
+  install_key:
+    file: ./secrets/install_key
 volumes:
   pgdata:

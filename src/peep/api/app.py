@@ -1,0 +1,62 @@
+"""FastAPI application of the PEEP REST API v1 (N.2; MOD-18 BFF edge) — task CL-07b.
+
+Routes call only module services and ports, never SQL (CLAUDE.md module rule; sweep in ``tests/api``). The tenant of
+every request is the local identity's tenant (V.4 LOCAL_SINGLE_USER). Errors follow N.7 (``peep.api.errors``).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from uuid import UUID
+
+import psycopg
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from peep.api import errors
+from peep.api.deps import correlation_id
+from peep.api.identity import LocalIdentity
+from peep.api.models import ProblemOut
+from peep.api.routes import parameters, revisions, structure, system, workspace
+from peep.api.settings import Settings
+from peep.shared.errors import PortError
+
+BASE = "/api/v1"
+API_VERSION = "1.0.0-draft"
+_PROBLEM = {"model": ProblemOut, "content": {"application/problem+json": {}},
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"}
+PROBLEM_RESPONSES: dict[int | str, dict] = {"4XX": _PROBLEM, "5XX": _PROBLEM}
+
+
+def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | None = None,
+               identity: LocalIdentity | None = None) -> FastAPI:
+    app = FastAPI(title="PEEP REST API", version=API_VERSION, openapi_url=f"{BASE}/openapi.json",
+                  docs_url=f"{BASE}/docs", redoc_url=None,
+                  description="Power Electronics Engineering Platform, REST API v1 (Rev 3.0 Part N.2). DRAFT; "
+                              "routes marked NEW await the owner's OK (tasks/CL-07b/RESULT_r1.md).")
+    app.state.settings = settings
+    app.state.connect = connect or (lambda: psycopg.connect(settings.database_dsn))
+    app.state.identity = identity or LocalIdentity(settings.identity, settings.install_key, settings.session_ttl_s)
+
+    @app.middleware("http")
+    async def correlation(request: Request, call_next):
+        cid: UUID = correlation_id(request.headers.get("x-correlation-id"))
+        request.state.correlation_id = cid
+        response = await call_next(request)
+        response.headers["X-Correlation-ID"] = str(cid)
+        return response
+
+    app.add_exception_handler(PortError, errors.on_port_error)
+    app.add_exception_handler(RequestValidationError, errors.on_validation_error)
+    app.add_exception_handler(StarletteHTTPException, errors.on_http_error)
+    app.add_exception_handler(Exception, errors.on_unexpected)
+    for r in (system.router, workspace.router, revisions.router, structure.router, parameters.router):
+        app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
+    return app
+
+
+def openapi_document(app: FastAPI) -> dict:
+    doc = app.openapi()
+    doc["openapi"] = doc.get("openapi", "3.1.0")
+    return doc
