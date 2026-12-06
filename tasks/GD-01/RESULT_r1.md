@@ -6,9 +6,9 @@ Fields follow the EWO author-report contract (EWO design §8.2). This report sta
 |---|---|
 | Task ID | GD-01 (OD-01c comparison; prepares the OD-01b decision, gate GD) |
 | Round | 1 |
-| Branch / head commit | `task/GD-01`. Code and data head: `5e8e8ce`. This report and the DECISIONS.md time correction come in the next commit |
+| Branch / head commit | `task/GD-01`. Code, data and this report: `d0707e0`; then a merge of `origin/main` (`cf877d9`, PR #18: DR-051, RC-062, RC-080, RC-081) with the register rows interleaved by number (DR-050 and RC-070…072 were still free on main) |
 | status | COMPLETED (deliverables); the owner's decision and the independent review are pending |
-| CI result on head commit | Run **47654848319** on `5e8e8ce`: success. Main step `pytest -q`: 1253 passed, 252 skipped (B tests skip without the extra). GD-01 spike step (`.[dev,spike-gd01]`, `PEEP_REQUIRE_SPIKE=1`): ruff clean, 755 passed, quick measurement "A gates True corpus [245, 245]", "B gates True corpus [245, 245]". Earlier runs: 47652964130 (corpus) success; 47654035840 failure (CL-GD-01-004, fixed); 47654576763 success |
+| CI result on head commit | Run **47655731599** on `d0707e0`: success. Main step `pytest -q`: 1268 passed, 267 skipped (B tests skip without the extra). GD-01 spike step (`.[dev,spike-gd01]`, `PEEP_REQUIRE_SPIKE=1`): ruff clean, 785 passed, quick measurement "A gates True corpus [245, 245]" and B the same. The run on the merge commit is given in the final reply. Earlier runs: 47652964130 (corpus) success; 47654035840 failure (CL-GD-01-004, fixed); 47654576763 and 47654848319 success |
 
 ## summary
 
@@ -51,7 +51,7 @@ Fields follow the EWO author-report contract (EWO design §8.2). This report sta
 | `docs/architecture/registers/register_data.py` (+ regenerated `T_governance.md`, `Y_appendix_A.md`, CSVs, xlsx) | DR-050 PROPOSED; RC-070, RC-071, RC-072 (CONFLICT, deferred) |
 | `tasks/GD-01/RESULTS.md`, `RESULT_r1.md` | Results table; this report |
 
-`git diff main -- src/ contracts/ migrations/` is empty (checked at `5e8e8ce`).
+`git diff origin/main -- src/ contracts/ migrations/` is empty (checked after the merge).
 
 ## Requirement checklist (packet §3)
 
@@ -64,7 +64,7 @@ Fields follow the EWO author-report contract (EWO design §8.2). This report sta
 | R-05 B: AST → CEL + PEEP extensions; AST stays the stored form | OD-01b (B) "AST compiled to it" | `engine_b/evaluator.py` | corpus tests [B]; `test_b_never_splices_ast_strings_into_cel_source` |
 | R-06 deterministic, no I/O, total, limits, EXPR_RESOURCE_LIMIT | S.4 MM-06.05 rows 14, 18; I-6 docstring (CP OD01-N3) | `common/semantics.py` (`Budget`, `static_limits`), both engines | `test_identical_results_across_hash_seeds_and_binding_order`, `test_no_file_or_network_access_and_limit_holds`, `test_fuzz_never_escapes`, `test_cpu_time_limit_gives_error_resource_limit`, cases `SB-*` |
 | R-07 UNKNOWN never defaulted | CLAUDE.md; AIB §12.3 | `semantics.lookup` (absent → UNKNOWN) | cases `UK-*`, every V3 |
-| R-08 no production change; pytest and ruff pass | CLAUDE.md | — | CI 47654848319; empty diff above |
+| R-08 no production change; pytest and ruff pass | CLAUDE.md | — | CI 47655731599; empty diff above |
 | R-09 ADR selecting the engine, PROPOSED | OD-01c "the result goes to an ADR selecting the engine" | `docs/adr/DR-050.md`, register row | `tests/contracts/test_registers_in_sync.py` (DR-050 row/file agree) |
 | R-10 no invented manufacturer/standard data; FIXTURE labels | CLAUDE.md | fixtures and numeric bindings labelled FIXTURE; k_mod is the mathematical form from Rev 3.0 F.8 (RC-031, PROPOSED) | `test_fixture_structures_are_labelled_fixture` |
 
@@ -80,7 +80,7 @@ Fields follow the EWO author-report contract (EWO design §8.2). This report sta
 | 6 `results.json` has C1–C7 per candidate from one re-runnable command | Yes | `results.json`; command in `RESULTS.md`; test above |
 | 7 fuzz escapes, hash equality, audit events reported | Yes | `results.json` C3/C4/C6 (0, identical, 0) |
 | 8 B-native K3 side run reported | Yes | `results.json` `b_native_k3_gap` (6 mismatches of 30, 22 not representable); `test_b_native_cel_logic_violates_e_absorption` |
-| 9 no change under `src/ contracts/ migrations/`; pytest and ruff in CI | Yes | Empty diff; CI 47654848319 |
+| 9 no change under `src/ contracts/ migrations/`; pytest and ruff in CI | Yes | Empty diff; CI 47655731599 |
 | 10 DR-050 PROPOSED with results and S2 consequences; nothing APPROVED | Yes | `docs/adr/DR-050.md` |
 | 11 no standard/manufacturer numbers; FIXTURE labels | Yes | Corpus labels; README |
 | 12 checklist, gaps, discrepancies, self-check here | Yes | This file |
@@ -137,7 +137,7 @@ Fields follow the EWO author-report contract (EWO design §8.2). This report sta
 | Kind | What | Evidence reference |
 |---|---|---|
 | UNIT_TEST_RUN | Full suite with PostgreSQL 16 (`PEEP_REQUIRE_DB=1`) and the CEL extra installed, locally (count in the final reply) | local run on the final tree |
-| UNIT_TEST_RUN | CI | Run 47654848319 (see header) |
+| UNIT_TEST_RUN | CI | Run 47655731599 (see header) |
 | BUILD | `ruff check src tests migrations spikes` clean | local; CI |
 | CALCULATION | Measurement runs (local, 3 full runs; CI quick) | `results.json`; `RESULTS.md` ranges |
 | STATIC_REVIEW | Corpus expectations against S1 §4.8, CP §2.6/§2.9, WP4A §11.4/§12.2–12.3, AIB §12.3 text | `corpus/README.md` source map |
