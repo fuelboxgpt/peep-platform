@@ -1,6 +1,6 @@
 # GD-01 — Owner decisions
 
-**Owner decision:** packet approval and answers to Q1–Q7, chosen on question cards in the Claude session on 2026-12-06, about 15:30 IST. Relayed to the author by the coordinating Claude session; the answer texts below are the card labels as relayed, word for word.
+**Owner decision:** packet approval and answers to Q1–Q7, chosen on question cards in the Claude session on 2026-12-06, answered before 15:21 IST (recorded on task/S2-entry in 77ac217, 15:21:03; on this branch in 707779b). Relayed to the author by the coordinating Claude session; the answer texts below are the card labels as relayed, word for word.
 **Context:** `TASK_PACKET.md` rev 0.1 (commit `8c77a8c`, branch `task/GD-01`).
 
 ## Packet

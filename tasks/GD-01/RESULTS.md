@@ -46,15 +46,15 @@ Both candidates pass every gate. Under the owner's rule the decision then rests 
 | C3 | Fuzz: 10,000 seeded ASTs, exceptions escaping | 0 | 0 |
 | C3 | Fuzz: A and B results identical | 10,000/10,000 | (same) |
 | C4 | Determinism (hash-identical across runs, seeds, binding order) | yes | yes |
-| C5 | Warm evaluations/s, median over the 13 TC V1 / interlock expressions | 39,581 (3 runs: 32,685–39,826) | 22,801 (3 runs: 22,590–24,456) |
+| C5 | Warm evaluations/s, median over the 13 TC V1 / interlock expressions | 39,724 (3 runs: 39,578–40,119) | 22,859 (3 runs: 22,221–22,999) |
 | C5 | Expressions at or above the 100k/s target (a target, not a gate) | 3 of 13 (TC-09, TC-10, TC-12) | 3 of 13 (TC-09, TC-10, TC-12) |
-| C5 | Slowest expression | TC-04 20,311/s | TC-04 13,752/s |
-| C5 | TC-03 over 1,000 contexts (OD01-P3; governing context correct) | 4.2–6.8 ms | 65–81 ms |
+| C5 | Slowest expression | TC-04 20,348/s | TC-04 14,244/s |
+| C5 | TC-03 over 1,000 contexts (OD01-P3; governing context correct) | 4.2 ms | 64–67 ms |
 | C6 | Sandbox cases (depth, size, injection, unknown call) | 5/5 | 5/5 |
 | C6 | CPU-time limit: TC-12 V4 → ERROR EXPR_RESOURCE_LIMIT, time to limit | 1.04 s | 1.01 s |
 | C6 | File/network/process audit events during the corpus | 0 | 0 |
 | C6 | AST strings in engine source (injection surface) | none (no source text) | none: keys, filters and enums go to side tables by integer index (test) |
-| C7 | PEEP-owned SLOC (shared 590 + engine) | 723 (590 + 133) | 876 (590 + 286) |
+| C7 | PEEP-owned SLOC (shared 598 + engine) | 731 (598 + 133) | 884 (598 + 286) |
 | C7 | Extension functions to maintain | — | 23 |
 | C7 | Third-party packages added | 0 | 16 (`common-expression-language` and its declared dependency tree: typer, rich, prompt-toolkit, pygments, pydantic …; all MIT/BSD/Apache/PSF/ISC per metadata) |
 | C7 | Touch points to add one function (counted, not timed) | 3 | 4 |
@@ -73,7 +73,7 @@ This is why B routes all logic through PEEP functions.
 1. **Semantics.** Both candidates give the same results, because the semantics are PEEP code in both. In B, CEL parses the generated program and dispatches extension calls. Each call passes integer handles, and the PEEP functions do the work.
    - This is the shape CP Rev 1.1 §2.3 and §2.4 predicted: "Plain CEL is assumed insufficient", and UNKNOWN "must be emulated".
    - CEL's own type system, operators and sandbox are not exercised on PEEP values. B's resource limit and injection safety come from the PEEP wrapper, not from CEL.
-2. **Speed.** A is about 1.7× faster per expression and about 10–15× faster on the 1,000-context envelope. B's map macro crosses the Python–engine boundary once per element.
+2. **Speed.** A is about 1.7× faster per expression and about 15× faster on the 1,000-context envelope. B's map macro crosses the Python–engine boundary once per element.
    - Neither candidate reaches 100k/s on the median expression. Both reach it on the three simplest.
    - A's time goes into binding conversion and Pint-free quantity arithmetic in pure Python. It is the obvious S2 optimisation target, for example converting bindings once per run.
 3. **Units.** There is no difference: the dimension pre-pass and the quantity type are shared PEEP code (CP §2.3 option B as written). CEL adds no unit capability.
@@ -96,5 +96,5 @@ The draft decision record is `docs/adr/DR-050.md` (status PROPOSED).
 - **Not CP's full method.** The owner's Q3 rule was applied, not CP §2.6's G1–G7 gates and weighted scoring. The CP items needing people were not done: the independent second-engineer oracle, the blind readability review by two power-electronics engineers, and the equal logged time budget per option. This is recorded as RC-071.
 - **The oracle is the author's.** The candidates are also the author's, and A extends the author's own v0 (author-bias risk). Mitigations: the corpus was committed before any candidate (commit `c966d31`), the oracle shares no code (test), and an independent review follows.
 - **One B design only.** B was built in one design: integer handles, PEEP semantics. A B that represents quantities as CEL values and uses CEL's type checker was not built. It could use more of CEL, but CP §2.4 lists its risk ("gaps where the engine's own operators bypass the checks").
-- **Performance** was measured on one sandbox machine. The median varied by up to 20 % between runs (ranges above).
+- **Performance** was measured on one sandbox machine. Medians varied by a few per cent between the three cited runs; an earlier run of the same code before the last fix gave A 32,685/s (machine noise).
 - **Fixtures are in memory.** F-NPC and F-ISO are not real packages (S1 §4.8: NPC does not enter S1).

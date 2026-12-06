@@ -118,3 +118,12 @@ def test_every_constraint_result_renders_an_explanation_trace(candidate):
             assert got["trace"], case["id"]
             if "governing" in case["expect"]:
                 assert any(t.startswith("governing=") for t in got["trace"]), case["id"]
+
+
+@pytest.mark.parametrize("junk", measure.JUNK, ids=repr)
+def test_typecheck_is_total_on_malformed_nodes(candidate, junk):
+    """CL-GD-01-002: type-check raises only PortError (catalogue code), also for malformed nodes inside operators."""
+    from peep.shared.errors import PortError
+    for ast in (junk, {"op": "and", "args": [junk, {"bool": True}]}):
+        with pytest.raises(PortError):
+            candidate.typecheck(None, ast, {"x.v": "V"})

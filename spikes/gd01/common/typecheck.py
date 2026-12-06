@@ -63,6 +63,10 @@ def typecheck(ast: Any, signature: Mapping[str, str]) -> TypedAst:
     return TypedAst(ast=ast, result_type=rt, dimension=repr(t[1]) if t[0] == "INTERVAL" else None)
 
 
+def _is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
 def _same_qty(op: str, a, b):
     if a[0] != "QTY" or b[0] != "QTY":
         raise _err("EXPR_TYPE_ERROR", f"{op} needs quantities, got {a[0]} and {b[0]}")
@@ -74,15 +78,21 @@ def _check(n: Any, sig: Mapping[str, str], env: dict[str, tuple]) -> tuple:
     if not isinstance(n, dict):
         raise _err("EXPR_TYPE_ERROR", "node is not an object")
     if "bool" in n:
+        if not isinstance(n["bool"], bool):
+            raise _err("EXPR_TYPE_ERROR", "bool literal is not boolean")
         return BOOL
     if "num" in n:
+        if not _is_number(n["num"]):
+            raise _err("EXPR_TYPE_ERROR", "num literal is not a number")
         return QTY(())
     if "qty" in n:
         q = n["qty"]
-        if not isinstance(q, dict) or not isinstance(q.get("unit"), str):
+        if not isinstance(q, dict) or not isinstance(q.get("unit"), str) or not _is_number(q.get("value")):
             raise _err("EXPR_TYPE_ERROR", "bad qty literal")
         return QTY(_dim_of_unit(q["unit"]))
     if "enum" in n:
+        if not isinstance(n["enum"], str):
+            raise _err("EXPR_TYPE_ERROR", "enum literal is not a string")
         return ENUM
     if "interval" in n:
         iv = n["interval"]

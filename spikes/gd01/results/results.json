@@ -51,10 +51,10 @@
   },
   "sloc_shared_semantics_and_typecheck": {
    "semantics.py": 414,
-   "typecheck.py": 176
+   "typecheck.py": 184
   },
-  "sloc_total_A": 723,
-  "sloc_total_B": 876,
+  "sloc_total_A": 731,
+  "sloc_total_B": 884,
   "third_party_A": [],
   "third_party_B": [
    {
@@ -297,65 +297,65 @@
    },
    "C5_performance": {
     "evals_per_run": 3000,
-    "median_evals_per_s": 39581,
+    "median_evals_per_s": 39724,
     "meets_target": false,
     "per_expression": {
      "IL-NPC-P": {
-      "evals_per_s": 57222,
-      "first_call_s": 5.4e-05
+      "evals_per_s": 58242,
+      "first_call_s": 6.7e-05
      },
      "TC-01-V1": {
-      "evals_per_s": 73278,
-      "first_call_s": 5e-05
+      "evals_per_s": 83239,
+      "first_call_s": 6.2e-05
      },
      "TC-02-V1": {
-      "evals_per_s": 26808,
-      "first_call_s": 6.4e-05
+      "evals_per_s": 26649,
+      "first_call_s": 8.2e-05
      },
      "TC-03-V1": {
-      "evals_per_s": 39891,
-      "first_call_s": 4.2e-05
+      "evals_per_s": 39724,
+      "first_call_s": 3.4e-05
      },
      "TC-04-V1": {
-      "evals_per_s": 20311,
-      "first_call_s": 5.3e-05
+      "evals_per_s": 20348,
+      "first_call_s": 5.2e-05
      },
      "TC-05-V1": {
-      "evals_per_s": 32113,
-      "first_call_s": 4.2e-05
+      "evals_per_s": 32396,
+      "first_call_s": 4e-05
      },
      "TC-06-V1": {
-      "evals_per_s": 39581,
-      "first_call_s": 5.1e-05
+      "evals_per_s": 41482,
+      "first_call_s": 5.7e-05
      },
      "TC-07-V1": {
-      "evals_per_s": 35448,
-      "first_call_s": 4.9e-05
+      "evals_per_s": 34956,
+      "first_call_s": 4.5e-05
      },
      "TC-08-V1": {
-      "evals_per_s": 32410,
-      "first_call_s": 5.8e-05
+      "evals_per_s": 37845,
+      "first_call_s": 5.7e-05
      },
      "TC-09-V1": {
-      "evals_per_s": 143316,
+      "evals_per_s": 174864,
       "first_call_s": 1.5e-05
      },
      "TC-10-V1": {
-      "evals_per_s": 246874,
-      "first_call_s": 1.6e-05
+      "evals_per_s": 217570,
+      "first_call_s": 2.2e-05
      },
      "TC-11-V1": {
-      "evals_per_s": 28808,
-      "first_call_s": 7.9e-05
+      "evals_per_s": 27315,
+      "first_call_s": 0.000152
      },
      "TC-12-V1": {
-      "evals_per_s": 133834,
+      "evals_per_s": 144693,
       "first_call_s": 1.3e-05
      }
     },
     "runs": 5,
     "target": 100000,
-    "tc03_1000_contexts_s": 0.0068
+    "tc03_1000_contexts_s": 0.0042
    },
    "C6_sandbox": {
     "events": {},
@@ -489,65 +489,65 @@
    },
    "C5_performance": {
     "evals_per_run": 3000,
-    "median_evals_per_s": 22801,
+    "median_evals_per_s": 22859,
     "meets_target": false,
     "per_expression": {
      "IL-NPC-P": {
-      "evals_per_s": 38845,
-      "first_call_s": 0.00011
+      "evals_per_s": 40432,
+      "first_call_s": 0.00014
      },
      "TC-01-V1": {
-      "evals_per_s": 51276,
-      "first_call_s": 5.1e-05
+      "evals_per_s": 56997,
+      "first_call_s": 4.7e-05
      },
      "TC-02-V1": {
-      "evals_per_s": 16158,
-      "first_call_s": 0.000129
+      "evals_per_s": 16341,
+      "first_call_s": 0.000148
      },
      "TC-03-V1": {
-      "evals_per_s": 22423,
-      "first_call_s": 0.000111
+      "evals_per_s": 22859,
+      "first_call_s": 6.4e-05
      },
      "TC-04-V1": {
-      "evals_per_s": 13752,
-      "first_call_s": 0.000101
+      "evals_per_s": 14244,
+      "first_call_s": 9.2e-05
      },
      "TC-05-V1": {
-      "evals_per_s": 19997,
-      "first_call_s": 7.4e-05
+      "evals_per_s": 17465,
+      "first_call_s": 6.9e-05
      },
      "TC-06-V1": {
-      "evals_per_s": 24522,
+      "evals_per_s": 24645,
       "first_call_s": 8.4e-05
      },
      "TC-07-V1": {
-      "evals_per_s": 21503,
+      "evals_per_s": 21928,
       "first_call_s": 8e-05
      },
      "TC-08-V1": {
-      "evals_per_s": 22801,
-      "first_call_s": 9.9e-05
+      "evals_per_s": 22117,
+      "first_call_s": 0.000116
      },
      "TC-09-V1": {
-      "evals_per_s": 121900,
-      "first_call_s": 2.5e-05
+      "evals_per_s": 120227,
+      "first_call_s": 3.2e-05
      },
      "TC-10-V1": {
-      "evals_per_s": 167725,
-      "first_call_s": 7.8e-05
+      "evals_per_s": 170430,
+      "first_call_s": 2.2e-05
      },
      "TC-11-V1": {
-      "evals_per_s": 14691,
-      "first_call_s": 0.000161
+      "evals_per_s": 15006,
+      "first_call_s": 0.000182
      },
      "TC-12-V1": {
-      "evals_per_s": 102817,
-      "first_call_s": 2.1e-05
+      "evals_per_s": 103057,
+      "first_call_s": 2.3e-05
      }
     },
     "runs": 5,
     "target": 100000,
-    "tc03_1000_contexts_s": 0.0808
+    "tc03_1000_contexts_s": 0.0645
    },
    "C6_sandbox": {
     "events": {},
