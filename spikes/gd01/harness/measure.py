@@ -36,7 +36,12 @@ RESULTS = SPIKE / "results" / "results.json"
 CATALOGUE = {c["code"] for c in json.loads((ROOT / "contracts" / "errors" / "error_codes.json")
                                             .read_text(encoding="utf-8"))["codes"]}
 CATALOGUE |= {"OUT_OF_MODEL_RANGE"}       # AIB §12.3 status name passed through as the upstream reason
-PERF_TARGET = 100_000                     # S.4 MM-06.05 row 17 (Rev 3.0 text, PROPOSED): a target, not a gate
+PERF_TARGET = 100_000
+HIDDEN = ("internal fault", "extension fault", "engine fault", "compile fault")   # catch-all conversions (PR-GD01-006)
+
+
+def hidden_fault(trace) -> bool:
+    return any(h in t for t in trace or () for h in HIDDEN)                     # S.4 MM-06.05 row 17 (Rev 3.0 text, PROPOSED): a target, not a gate
 
 
 def candidate(name: str) -> Any:
@@ -64,9 +69,12 @@ def corpus_run(ev, cases, fixtures, tol) -> dict[str, Any]:
     masked = 0
     no_code = []
     trace_missing = 0
+    hidden = []
     for c in cases:
         got = run_case(ev, c, fixtures)
         results[c["id"]] = got
+        if hidden_fault(got.get("trace")):
+            hidden.append(c["id"])
         diffs = compare(c, got, tol)
         g = per_group.setdefault(c["group"], [0, 0])
         g[1] += 1
@@ -93,7 +101,7 @@ def corpus_run(ev, cases, fixtures, tol) -> dict[str, Any]:
     return {"per_group": per_group, "pass": total_ok, "total": len(cases), "fails": fails,
             "k3_fixture_rows": [k3_ok, k3_n], "unit_cases": [unit_ok, unit_n], "error_masked": masked,
             "error_without_catalogue_code": no_code, "constraint_results_without_trace": trace_missing,
-            "results": results}
+            "hidden_internal_faults": hidden, "results": results}
 
 
 # ------------------------------------------------------------------------------------------------ C3 fuzz
@@ -128,7 +136,8 @@ def fuzz(evs: dict[str, Any], n: int, fixtures: dict, seed: int = 20261206) -> d
     rng = random.Random(seed)
     b = {"x.v@self": {"qty": {"value": 1, "unit": "V"}}, "x.m@self": "SPWM", "__structure__": fixtures["F-2L"],
          "__scope__": "sys/inverter[1]", "__contexts__": {"OP-01": {}, "OP-02": {}}}
-    out = {k: {"escapes": 0, "escape_examples": [], "E_without_code": 0, "typecheck_escapes": 0} for k in evs}
+    out = {k: {"escapes": 0, "escape_examples": [], "E_without_code": 0, "typecheck_escapes": 0,
+               "hidden_internal_faults": 0} for k in evs}
     agree = 0
     for _ in range(n):
         a = random_ast(rng, rng.randint(1, 5))
@@ -139,6 +148,8 @@ def fuzz(evs: dict[str, Any], n: int, fixtures: dict, seed: int = 20261206) -> d
                 truths[k] = (r.truth, json.dumps(r.value, sort_keys=True, default=repr))
                 if r.truth is not None and r.truth.value == "E" and r.error_code not in CATALOGUE:
                     out[k]["E_without_code"] += 1
+                if hidden_fault(r.trace):
+                    out[k]["hidden_internal_faults"] += 1
             except Exception as e:  # noqa: BLE001 - an escape is what we count
                 out[k]["escapes"] += 1
                 if len(out[k]["escape_examples"]) < 3:
@@ -379,11 +390,14 @@ def main(argv: list[str] | None = None) -> int:
                          "v6_total": sum(1 for c in cases if c["id"].endswith("-V6"))},
             "C3_error_channel": {"error_masked_as_fail_or_unknown": cr["error_masked"],
                                  "corpus_E_without_catalogue_code": cr["error_without_catalogue_code"],
+                                 "corpus_hidden_internal_faults": cr["hidden_internal_faults"],
                                  "fuzz": fzc},
             "C4_determinism": det,
             "C5_performance": pf,
             "C6_sandbox": {**sb, "sandbox_group": cr["per_group"].get("sandbox")},
             "G7_explanation_trace": {"constraint_results_without_trace": cr["constraint_results_without_trace"]},
+            "per_case_results": {cid: {k: v for k, v in got.items() if k != "trace"}
+                                 for cid, got in cr["results"].items()},          # PR-GD01-012
         }
     report["fuzz"] = {"n": fz["n"], "seed": fz["seed"], "a_b_identical_results": fz["a_b_identical_results"]}
     report["C7_maintenance"] = maintenance()

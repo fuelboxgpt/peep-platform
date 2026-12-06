@@ -132,5 +132,6 @@ def test_sha256sums_match_and_the_generator_is_reproducible(tmp_path):
 def test_oracle_imports_nothing_from_peep_or_the_candidates():
     """S1 §4.8 oracle independence: no PEEP code, no candidate, no unit library."""
     src = (CORPUS / "build_corpus.py").read_text(encoding="utf-8")
-    for banned in ("import peep", "from peep", "spikes.gd01.engine", "pint", "celpy", "import cel"):
+    for banned in ("import peep", "from peep", "spikes.gd01.engine", "spikes.gd01.common", "spikes.gd01.harness",
+                   "from .", "pint", "celpy", "import cel"):
         assert banned not in src, banned

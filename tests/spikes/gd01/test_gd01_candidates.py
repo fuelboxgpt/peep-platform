@@ -59,6 +59,7 @@ def test_cpu_time_limit_gives_error_resource_limit(candidate):
 def test_fuzz_never_escapes(candidate):
     out = measure.fuzz({"x": candidate}, 500, FIXTURES, seed=7)["per_candidate"]["x"]
     assert out["escapes"] == 0 and out["typecheck_escapes"] == 0 and out["E_without_code"] == 0, out
+    assert out["hidden_internal_faults"] == 0, out             # catch-alls must not hide faults (PR-GD01-006)
 
 
 @pytest.mark.parametrize("name", ["A", "B"])
@@ -104,6 +105,7 @@ def test_results_file_holds_every_criterion_for_both_candidates():
         for key in ("C1_k3_conformance", "C2_units", "C3_error_channel", "C4_determinism", "C5_performance",
                     "C6_sandbox", "gates"):
             assert key in c, (name, key)
+        assert set(c["per_case_results"]) == {k["id"] for k in CASES}       # PR-GD01-012
     assert "C7_maintenance" in r and "b_native_k3_gap" in r
     assert r["corpus_sha256sums"] == (ROOT / "spikes" / "gd01" / "corpus" / "SHA256SUMS").read_text(encoding="utf-8")
 
