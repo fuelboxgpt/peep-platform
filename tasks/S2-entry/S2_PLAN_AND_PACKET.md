@@ -43,6 +43,7 @@ by question card.
 | OD-LIB-1 | Function and port-type vocabulary governance | No | **Deferred** to reuse library work (S5) |
 | OI-041 | Organisational role mapping for gates | No (single user holds all roles, V.4) | **Deferred** to multi-user mode |
 | DR-015 | Fidelity levels L0–L6 | No; needed by S2-METH | **Deferred** to S2-METH start (stays PROPOSED) |
+| DR-035 | Applicability criteria C1–C9 in K3 (reuse library) | No | **Deferred** to reuse library work (stays PROPOSED; owner card, review r2) |
 | DR-036 | Reuse recommendation rules 1–7 | No | **Deferred** to reuse library work (stays PROPOSED) |
 
 ## 3. Scope of this packet (tasks 1–3)
@@ -53,7 +54,7 @@ by question card.
 | FastAPI app `src/peep/api` calling only module services/ports (never tables), one DB transaction per request, tenant from the local identity | Multi-user, roles beyond the single local user, cloud deployment (V: later) |
 | OpenAPI 3.1 file generated from the app and checked in; a contract test that the served schema equals the file | Changing S1 service behaviour (any change found necessary is reported to you first) |
 | Error responses per N.7; every refusal carries its catalogue code | Public internet exposure (never: 127.0.0.1 only) |
-| Local identity (V.4 LOCAL_SINGLE_USER) with the credential of DR-051: install key saved in the Windows profile (DPAPI, CurrentUser), launcher opens a one-time login link, the API exchanges it for an HttpOnly SameSite=Strict session cookie; N.2/N.3 OIDC applies to the OIDC mode only (RC-081); optional passkey (WebAuthn) in UI-01 | Password login (not chosen in OD-TEN-2) |
+| Local identity (V.4 LOCAL_SINGLE_USER) with the credential of DR-051: install key saved in the Windows profile (DPAPI, CurrentUser), launcher opens a one-time login link, the API exchanges it for an HttpOnly SameSite=Strict session cookie; the server side keeps only a hash of the install key, delivered to the container as a Docker secret or read-only mounted file written at install (a DPAPI blob cannot be decrypted inside the Linux container; the DPAPI copy stays on the Windows side for the launcher; a NEW item if this goes beyond V.5); N.2/N.3 OIDC applies to the OIDC mode only (RC-081); optional passkey (WebAuthn) in UI-01 | Password login (not chosen in OD-TEN-2) |
 | `docker-compose.yml` `app` service; install guide; PT scripts | Your PC itself: PT-01…PT-09 are run by you, with my checklist |
 | UI-01 pages listed in §2 row 3 | Envelope grid editing beyond a simple table (later UI task) |
 
@@ -63,7 +64,7 @@ by question card.
 2. API tests go through HTTP (FastAPI test client) against PostgreSQL: create project → product → variant → draft → instantiate 2L → bind → parameters → submit → WORKING freeze → lockfile verify, and the F.11 counts (10/56/5+12/50/8) read back through the API.
 3. One negative test per route class (validation error, not found, wrong state, frozen write, cross-tenant id) with the catalogue error code in the N.7 error response.
 4. `contracts/openapi/peep-api.v1.json` equals the served schema (contract test).
-5. API and UI listen on 127.0.0.1 only (bind-address check: config test and a check from the container network). PT-09 (V.6: port scan from another device on the LAN) stays the owner's check on his PC.
+5. Every port published by the local `docker-compose.yml` is bound to 127.0.0.1 on the host, or not published at all — API/UI (V.6: 127.0.0.1:8080), PostgreSQL (V.5: database port bound to 127.0.0.1) and any other service; per V.5 the local stack uses the filesystem adapter, so MinIO is dropped or left unpublished. Inside its container the app listens on 0.0.0.0. Checks: a config test that parses `docker-compose.yml` and fails on any publish not bound to 127.0.0.1; a connection to the host's non-loopback address is refused. PT-09 (V.6: port scan from another device on the LAN) stays the owner's check on his PC.
 6. Local credential (DR-051): a request with no valid session is refused with catalogue code `FORBIDDEN` (the catalogue has no separate unauthenticated code; adding one would be a NEW item); the one-time login link works once, expires, and is refused on reuse; the install key is compared in constant time and never logged or returned; the session cookie is HttpOnly and SameSite=Strict; tests for each path. The Windows launcher and DPAPI protection are documented and proved only by the owner's PT checks (no claim of a Windows test). Passkey: UI-01, off by default.
 7. UI-01: each page in §2 row 3 works against the API; end-to-end browser test (Playwright, headless in CI) for the main flow in criterion 2; no data invented in the UI (UNKNOWN shown as UNKNOWN).
 8. Install guide followed on a clean machine image in CI as far as possible (Linux runner: `docker compose up`, health endpoints, the F.11 structure counts through the API); Windows-only steps listed for you. PT-03 ("one calculation through the API") can complete only after S2-RUN; it is listed as pending, not passed.
