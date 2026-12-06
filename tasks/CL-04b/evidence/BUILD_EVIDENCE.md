@@ -24,3 +24,18 @@ No layout code was changed. The defect went away because T.12 gained its two mis
 
 - The DOCX was not opened in Microsoft Word.
 - Only p. 188 was inspected visually. The other pages were checked by text extraction only.
+
+## Round 2 rebuild (PR-CL04B-010)
+
+The register rows changed in round 2 (RC-063, RC-068, RC-069, and RC-062/080/081 from the main merge), so the build was repeated.
+
+| Check | Result |
+|---|---|
+| Built from | `task/CL-04b` at `0ffaac5` (copy of `docs/architecture` in `/tmp/build04b`), exit code 0; PDF SHA-256 first 16 hex `e5acc337bbe3b922` (not stored) |
+| PDF page count | 234 |
+| Pages with fewer than 25 words | None |
+| T.12 | Heading and all rows on p. 189, no break inside the table |
+| Images in raw / post / LibreOffice DOCX | 34 / 34 / 34 |
+| "Error! Reference" markers | 0 |
+
+The fix stays incidental and fragile, as stated above. Not performed: no visual page inspection in round 2 (text checks only); no Word.
