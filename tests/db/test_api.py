@@ -388,3 +388,40 @@ def test_identity_bootstrap_is_idempotent_and_refuses_rebinding(database):
         with pytest.raises(PortError) as e:
             bootstrap(c, other)
         assert e.value.code == "FORBIDDEN"
+
+
+# ------------------------------------------------------------------ criterion 11: N.2 conventions (positive + negative)
+def test_base_path_is_api_v1(stack):
+    s = stack
+    assert s.client.get("/api/v1/projects").status_code == 200
+    problem(s.client.get("/projects"), 404, "RESOURCE_NOT_FOUND")
+    problem(s.client.get("/api/v2/projects"), 404, "RESOURCE_NOT_FOUND")
+
+
+def test_quantities_are_value_and_unit(stack):
+    s = stack
+    _, rev = draft(s)
+    structure(s, rev)
+    s.call("POST", f"/revisions/{rev}/contexts", 201, json={"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"})
+    # {value, unit}: a compatible unit is accepted (kV for a voltage), a missing or foreign unit is refused
+    s.call("PUT", f"/revisions/{rev}/parameters", 200,
+           json={"values": [dict(V_LL, value={"form": "SCALAR", "value": 0.415, "unit": "kV"})]})
+    no_unit = dict(V_LL, value={"form": "SCALAR", "value": 415})
+    problem(s.client.put(f"/api/v1/revisions/{rev}/parameters", json={"values": [no_unit]}), 422,
+            "UNIT_DIMENSION_MISMATCH")                     # never auto-cast, never a default unit
+    problem(s.client.put(f"/api/v1/revisions/{rev}/parameters",
+                         json={"values": [dict(V_LL, value={"form": "SCALAR", "value": 415, "unit": "V", "x": 1})]}),
+            422, "REQ_SCHEMA_INVALID")
+
+
+def test_unknown_value_is_written_without_a_value(stack):
+    s = stack
+    _, rev = draft(s)
+    structure(s, rev)
+    s.call("POST", f"/revisions/{rev}/contexts", 201, json={"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"})
+    unknown = {k: v for k, v in V_LL.items() if k != "value"} | {"status": "UNKNOWN",
+                                                                 "missing_data_reason": "FIXTURE: not specified yet"}
+    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [unknown]})
+    problem(s.client.put(f"/api/v1/revisions/{rev}/parameters",
+                         json={"values": [{k: v for k, v in unknown.items() if k != "missing_data_reason"}]}),
+            422, "STATUS_NOT_PERMITTED")                   # UNKNOWN is never defaulted: it needs its reason
