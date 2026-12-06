@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task | CL-04b (CL-04 part 2: DCP-001 §7 D-07 and the rest of D-16, plus residuals deferred to CL-04b by earlier tasks) |
-| Packet status | PROPOSED (author draft, 2026-12-06) |
+| Packet status | APPROVED (owner, 2026-12-06, question card, see DECISIONS.md) |
 | Branch | `task/CL-04b` from `main` at `0fb19d2` (the PR #16 merge). Not stacked: S1 is merged and no task branch is open under review |
 | Author / pre-reviewer / reviewer / approver | Claude / independent Claude agent (step 6a) / Codex once per stage (owner decision of 2026-12-05) / Owner |
 | Sources | DCP-001 §7 D-07 and D-16, §8 (errata convention, RC-055…057); `tasks/CL-11b/DECISIONS.md` (N-40), `RESULT_r1.md` (N-30…N-38), `RESULT_r2.md` (N-40, N-43); `tasks/CL-11c/RESULT_r1.md` and `DECISIONS.md` (N-44…N-59, N-47); `tasks/CL-07/RESULT_r1.md` (N-06, CL-07-004); `tasks/CL-03-06/RESULT_r1.md` ("Appendix A corrections and the p.187 layout fix (CL-04b)"), `RESPONSE_r2.md` (M_data line 72 residual); `tasks/CL-01-02/RESULT_r1.md` (CL-CL0102-006, open question on Rev 3.1 consolidation); `docs/architecture/registers/register_data.py` (RECON); `docs/architecture/src/F_topology.md`, `M_data.md`, `S_roadmap.md` §S.1, `V_tenancy_deployment.md` §V.12; DR-016, DR-019, DR-046, DR-047 |
@@ -200,3 +200,15 @@ After the work (not blocking): the owner records the new D-07 and D-16 states in
   - RESULT and self-check: about 0.2 day.
 - Q-4 b would add several days and should be a separate task.
 - Q-1 c removes about 0.3 day here and creates a follow-up task.
+
+## Revision 0.2 (2026-12-06, after the owner's answers)
+
+The packet text above is otherwise unchanged from the approved draft (`c796de1`). The owner's answers (`DECISIONS.md`) change it as follows:
+
+- **Q-1/Q-2 (EWO access).** IN-13, IN-14 and IN-15 are now available, read-only, at `/home/claude/engineering-workflow-orchestrator`. WP4A is quoted from the PDF with page and section; no PDF is committed. Rows are no longer marked "WP4A wording not verified" (AC-02).
+- **Q-3 (departures + refinements).** Scope is W-01…W-09 and C-01…C-09; C-09 is excluded with a reason. Checking the full D-07 list (disagreement register, consolidated assessment, Claude review F-07, AIB Appendix A §A.5) added rows W-10…W-18. The sheet has a D-07 coverage table. C-01 and C-02 are partly absorbed by W-12 and W-10 but are kept as rows.
+- **Q-4 (correction rows only).** R-06 is done by erratum RC-065; `M_data.md` is untouched.
+- **Q-5 (in place).** R-04 rows are corrected in place, the reason noting "corrected in CL-04b, lineage C-01/V-03". The same defect class was swept: RC-040 (cites the non-existent v2.3 §16), RC-028 and RC-031 (cite F.10 instead of F.8).
+- **Q-6 (approve exact values).** W-07 is recorded as APPROVED in RC-028, RC-031 and erratum RC-067. The approval is pinned by a test of the Consequence column, because the RECON Status column is the source statement's status, not the owner's.
+- **Numbering.** New register rows start at RC-063 (RC-062 is taken on `task/S2-entry`), so the numbers may need renumbering at merge.
+- **Deliverables 1–4.** Delivered as `docs/decisions/CS-001_WP4A_Change_Sheet.md`, `tests/db/test_wp4a_change_sheet.py`, `tests/contracts/test_wp4a_change_sheet_rules.py` (rules that need no database) and `tests/contracts/test_wp4a_change_sheet_index.py`.

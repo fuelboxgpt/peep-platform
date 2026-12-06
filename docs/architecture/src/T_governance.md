@@ -318,3 +318,5 @@ Reviews 1–7 were run on this revision. The results are recorded as found, incl
 | CP | 29-Nov-2026 | Architecture | Closure pack OD-01/03/05/14 (source) |
 | S1 0.2 | 29-Nov-2026 | Architecture | S1 readiness specification (source) |
 | 3.0 | 29-Nov-2026 | Chief Architect (draft) | Complete reconstruction; this document |
+| 3.1-delta (draft) | 05-Dec-2026 | Claude (task CL-01-02) | Part U (reuse library) and Part V (tenancy, identity, Windows-local-to-cloud deployment) |
+| Register corrections (draft) | 06-Dec-2026 | Claude (task CL-04b) | Appendix A rows RC-003, 006, 028, 029, 030, 031, 033, 035, 040, 046 corrected in place; errata RC-063…RC-068; WP4A change sheet CS-001 |
