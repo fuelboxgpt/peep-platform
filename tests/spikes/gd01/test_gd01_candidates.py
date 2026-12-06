@@ -106,3 +106,15 @@ def test_results_file_holds_every_criterion_for_both_candidates():
             assert key in c, (name, key)
     assert "C7_maintenance" in r and "b_native_k3_gap" in r
     assert r["corpus_sha256sums"] == (ROOT / "spikes" / "gd01" / "corpus" / "SHA256SUMS").read_text(encoding="utf-8")
+
+
+def test_every_constraint_result_renders_an_explanation_trace(candidate):
+    """CP Rev 1.1 §2.6 G7: every result renders a trace (operands, values, governing context)."""
+    for case in CASES:
+        if case["kind"] != "constraint" or case["id"] == "TC-12-V4":
+            continue
+        got = run_case(candidate, case, FIXTURES)
+        if got["state"] != "REJECTED":
+            assert got["trace"], case["id"]
+            if "governing" in case["expect"]:
+                assert any(t.startswith("governing=") for t in got["trace"]), case["id"]

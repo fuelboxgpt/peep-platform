@@ -375,8 +375,19 @@ def _structure(bindings: Mapping[str, Any]) -> Any:
     return s if isinstance(s, dict) else None
 
 
-def select(name: str, filt: Any, bindings: Mapping[str, Any]) -> Any:
-    """objects / children / port / net on the FIXTURE model (corpus README)."""
+def select(name: str, filt: Any, bindings: Mapping[str, Any], trace: list[str]) -> Any:
+    """objects / children / port / net on the FIXTURE model (corpus README), recorded in the trace (G7)."""
+    v = _select(name, filt, bindings)
+    shown = f"{len(v.paths)} member(s)" if isinstance(v, ObjSet) else show(v)
+    trace.append(f"{name}({json_filter(filt)}) = {shown}")
+    return v
+
+
+def json_filter(filt: Any) -> str:
+    return ", ".join(f"{k}={v}" for k, v in sorted(filt.items())) if isinstance(filt, dict) else ""
+
+
+def _select(name: str, filt: Any, bindings: Mapping[str, Any]) -> Any:
     s = _structure(bindings)
     scope = bindings.get("__scope__", "")
     if s is None:
@@ -459,7 +470,13 @@ def assigned_type(bindings: Mapping[str, Any], path: str, trace: list[str]) -> A
     return lookup(bindings, f"assigned_type@{path}", None, trace)
 
 
-def barrier(filt: Any, bindings: Mapping[str, Any]) -> Any:
+def barrier(filt: Any, bindings: Mapping[str, Any], trace: list[str]) -> Any:
+    v = _barrier(filt, bindings)
+    trace.append(f"path_crosses_barrier({json_filter(filt)}) = {show(v)}")
+    return v
+
+
+def _barrier(filt: Any, bindings: Mapping[str, Any]) -> Any:
     s = _structure(bindings)
     if s is None or not isinstance(filt, dict):
         return Err("EXPR_TYPE_ERROR", "path_crosses_barrier needs a structure and a from/to filter")

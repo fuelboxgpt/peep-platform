@@ -119,9 +119,9 @@ class _Run:
         if not isinstance(args, list):
             return S.Err("EXPR_TYPE_ERROR", f"{name}: args must be a list")
         if name in ("objects", "children", "port", "net"):
-            return S.select(name, filt, self.b)
+            return S.select(name, filt, self.b, self.trace)
         if name == "path_crosses_barrier":
-            return S.barrier(filt, self.b)
+            return S.barrier(filt, self.b, self.trace)
         if name == "assigned_type":
             path = env.get(args[0]["var"]) if args and isinstance(args[0], dict) and "var" in args[0] \
                 else self.b.get("__scope__", "")

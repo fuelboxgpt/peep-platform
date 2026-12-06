@@ -39,10 +39,17 @@ CATALOGUE |= {"OUT_OF_MODEL_RANGE"}       # AIB §12.3 status name passed throug
 PERF_TARGET = 100_000                     # S.4 MM-06.05 row 17 (Rev 3.0 text, PROPOSED): a target, not a gate
 
 
-def candidates() -> dict[str, Any]:
-    from ..engine_a.evaluator import EvaluatorA
+def candidate(name: str) -> Any:
+    """Import only the requested candidate, so A runs where the optional CEL extra is not installed."""
+    if name == "A":
+        from ..engine_a.evaluator import EvaluatorA
+        return EvaluatorA()
     from ..engine_b.evaluator import EvaluatorB
-    return {"A": EvaluatorA(), "B": EvaluatorB()}
+    return EvaluatorB()
+
+
+def candidates() -> dict[str, Any]:
+    return {"A": candidate("A"), "B": candidate("B")}
 
 
 # ------------------------------------------------------------------------------------------------ C1, C2, C3 corpus
@@ -150,7 +157,7 @@ def fuzz(evs: dict[str, Any], n: int, fixtures: dict, seed: int = 20261206) -> d
 # ------------------------------------------------------------------------------------------------ C4 determinism
 def determinism_child(name: str, permute: bool) -> str:
     cases, fixtures, _tol = load_corpus()
-    ev = candidates()[name]
+    ev = candidate(name)
     if permute:
         for c in cases:
             c["bindings"] = dict(reversed(list(c.get("bindings", {}).items())))
@@ -218,7 +225,7 @@ def perf(ev, cases, fixtures, quick: bool) -> dict[str, Any]:
 # ------------------------------------------------------------------------------------------------ C6 sandbox
 def sandbox_child(name: str) -> str:
     cases, fixtures, _tol = load_corpus()
-    ev = candidates()[name]
+    ev = candidate(name)
     for c in cases:                                   # warm-up: lazy imports and unit registry outside the hook
         if c["id"] != "TC-12-V4":
             run_case(ev, c, fixtures)
