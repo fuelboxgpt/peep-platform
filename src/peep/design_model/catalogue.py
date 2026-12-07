@@ -10,7 +10,9 @@ those expressions compare it against. Those values are what the package names; t
 allowed values (the expressions decide applicability, the options themselves have no declared value set in S1).
 
 System-root candidates: COMPOSITE object types that are neither the root of a topology nor the child of any slot
-(GC-02: ``sys.product_root``). Runs as ``peep_wp4a``, which owns the knowledge tables; row-level security limits the
+(GC-02: ``sys.product_root``). No package declares root types yet, so this rule is PEEP's inference; owner accepted it
+until packages mark root types (2026-12-08, PR-UI01B-008). A package visible both as a tenant copy and as a SYSTEM copy
+is listed once, from the tenant copy, which is the one instantiation uses (N-30). Runs as ``peep_wp4a``, which owns the knowledge tables; row-level security limits the
 rows to the tenant's own and SYSTEM packages.
 """
 
@@ -132,9 +134,13 @@ class TopologyCatalogueImpl:
                 "FROM wp4a.topology_revision tr JOIN wp4a.topology_variant v ON v.id = tr.variant_id "
                 "JOIN wp4a.topology_definition d ON d.id = v.definition_id JOIN wp4a.object_type o ON o.id = tr.root_object_type_id "
                 "JOIN wp2.package_version p ON p.id = tr.package_version_id WHERE tr.state = 'PUBLISHED' "
-                "ORDER BY d.key, v.variant_key, tr.semver").fetchall()
-            out = []
+                "ORDER BY d.key, v.variant_key, tr.semver, (tr.tenant_id IS NULL)").fetchall()
+            out, seen = [], set()
             for r in rows:
+                ref = f"{r[0]}/{r[1]}@{r[2]}"
+                if ref in seen:            # a tenant copy and a SYSTEM copy: the tenant's first, as instantiation (N-30)
+                    continue
+                seen.add(ref)
                 k = Knowledge()
                 k.load_types(c, {r[9]})
                 out.append(TopologyInfo(f"{r[0]}/{r[1]}@{r[2]}", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8],
@@ -150,9 +156,12 @@ class TopologyCatalogueImpl:
                 "JOIN wp2.package_version p ON p.id = o.package_version_id WHERE o.kind = 'COMPOSITE' "
                 "AND NOT EXISTS (SELECT 1 FROM wp4a.topology_revision tr WHERE tr.root_object_type_id = o.id) "
                 "AND NOT EXISTS (SELECT 1 FROM wp4a.slot_def s WHERE s.child_type_id = o.id) "
-                "ORDER BY o.key, p.version").fetchall()
-            out = []
+                "ORDER BY o.key, p.package_id, p.version, (o.tenant_id IS NULL)").fetchall()
+            out, seen = [], set()
             for r in rows:
+                if (r[1], r[2], r[3]) in seen:      # tenant copy first, as create_system_root resolves it
+                    continue
+                seen.add((r[1], r[2], r[3]))
                 k = Knowledge()
                 k.load_types(c, {r[0]})
                 out.append(RootTypeInfo(r[1], f"{r[2]}@{r[3]}", r[4], is_fixture(r[4]), self._domains(c, k)))

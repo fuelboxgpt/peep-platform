@@ -66,12 +66,14 @@ export function Parameters({ rev, w, version }: { rev: Revision; w: Writer; vers
           </table>
         )
       )}
-      {editable && current && <EntryForm rev={rev} w={w} context={current} version={version} />}
+      {editable && current && <EntryForm rev={rev} w={w} context={current} version={version}
+        contextType={ctxs.data?.find((c) => c.key === current)?.context_type ?? ""} existing={params.data ?? []} />}
     </div>
   );
 }
 
-function EntryForm({ rev, w, context, version }: { rev: Revision; w: Writer; context: string; version: number }) {
+function EntryForm({ rev, w, context, contextType, version, existing }: { rev: Revision; w: Writer; context: string;
+  contextType: string; version: number; existing: Parameter[] }) {
   const defs = useLoad(() => getAll<Definition>("/parameter-definitions"), "definitions");
   const els = useLoad(() => getAll<Element>(`/revisions/${rev.revision_id}/elements`), `pel:${rev.revision_id}:${version}`);
   const [elId, setElId] = useState("");
@@ -91,14 +93,19 @@ function EntryForm({ rev, w, context, version }: { rev: Revision; w: Writer; con
     .sort((a, b) => (a.path ?? "").localeCompare(b.path ?? "")), [els.data]);
   const el = elements.find((e) => e.id === elId);
   // a definition applies when its bindable kind and the element's type (object/port type key or net domain) match
+  // ...and the definition allows the context's type (DESIGN_WIDE, OPERATING_POINT, …); the API refuses the others
   const valid = useMemo(() => (defs.data ?? []).filter((d) => el && d.bindable_kind === el.kind && d.applies_to.includes(el.type_key ?? "")
-    && d.contexts.length > 0), [defs.data, el]);
+    && d.contexts.includes(contextType)), [defs.data, el, contextType]);
   const def = valid.find((d) => d.key + "@" + d.package_version === defKey);
   const statuses = def ? (ENTERABLE[def.behaviour] ?? []) : [];
   const forms = def ? def.value_forms.filter((f) => ["SCALAR", "INTERVAL", "BOOLEAN", "ENUM"].includes(f)) : [];
   const theForm = form || forms[0] || "";
   const theUnit = unit ?? def?.unit ?? "";
   const unknown = status === "UNKNOWN";
+  const needsOverride = !unknown && def?.configurability === "NOT_SETTABLE";   // service rule N-13: a value needs a reason
+  // a value already stored for this element, parameter and context keeps its lock stage (shown, not silently reset)
+  const prior = existing.find((p) => p.path === el?.path && def && p.definition === def.key && p.context === context);
+  const lockStage = prior?.lock_stage ?? "NONE";
 
   function value(): Record<string, unknown> | null {
     if (unknown) return null;
@@ -114,15 +121,15 @@ function EntryForm({ rev, w, context, version }: { rev: Revision; w: Writer; con
     if (!def || !el?.path) return;
     if (!unknown && theForm === "SCALAR" && (num.trim() === "" || Number.isNaN(Number(num))))
       return setLocal(new Error("Enter a number, or choose status UNKNOWN."));
-    if (!unknown && theForm === "INTERVAL" && (Number.isNaN(Number(lo)) || Number.isNaN(Number(hi)) || lo === "" || hi === ""))
+    if (!unknown && theForm === "INTERVAL" && (lo.trim() === "" || hi.trim() === "" || Number.isNaN(Number(lo)) || Number.isNaN(Number(hi))))
       return setLocal(new Error("Enter both ends of the interval."));
     const item = {
       path: el.path, definition: `${def.key}@${def.package_version}`, context, behaviour: def.behaviour,
-      configurability: def.configurability, lock_stage: "NONE", status,
+      configurability: def.configurability, lock_stage: lockStage, status,
       provenance: { kind: "USER_ENTRY", ref: source.trim() || null },
       ...(value() ? { value: value() } : {}),
       ...(unknown ? { missing_data_reason: reason.trim() } : {}),
-      ...(def.behaviour === "DERIVED" && !unknown ? { override_reason: reason.trim() } : {}),
+      ...(needsOverride ? { override_reason: reason.trim() } : {}),
     };
     void w.run("Parameter", (ifMatch) => send("PUT", `/revisions/${rev.revision_id}/parameters`, { ifMatch, body: { values: [item] } }))
       .then((r) => { if (r) { setNum(""); setLo(""); setHi(""); setText(""); setSource(""); setReason(""); } });
@@ -190,13 +197,17 @@ function EntryForm({ rev, w, context, version }: { rev: Revision; w: Writer; con
               <input required value={source} onChange={(e) => setSource(e.target.value)} /></label>
           )}
           {status === "ASSUMED" && (
-            <label className="stack"><span className="small muted">Note (optional)</span>
+            <label className="stack"><span className="small muted">Basis of the assumption (optional; saved as the value's source
+              reference)</span>
               <input value={source} onChange={(e) => setSource(e.target.value)} /></label>
           )}
-          {(unknown || (def.behaviour === "DERIVED" && status === "ASSUMED")) && (
-            <label className="stack"><span className="small muted">{unknown ? "Why the value is not known yet (needed)" : "Why a derived value is assumed (needed)"}</span>
+          {(unknown || needsOverride) && (
+            <label className="stack"><span className="small muted">{unknown ? "Why the value is not known yet (needed)"
+              : "This parameter is not normally set by hand: why you set it (needed)"}</span>
               <input required value={reason} onChange={(e) => setReason(e.target.value)} /></label>
           )}
+          <p className="small muted">Recorded as entered by you (provenance USER_ENTRY), lock stage {lockStage}
+            {prior ? " (kept from the stored value)" : ""}.</p>
           <button type="submit" disabled={w.busy || !status}>Save value</button>
         </>
       )}

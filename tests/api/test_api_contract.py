@@ -43,6 +43,7 @@ ROUTE_MAP = {
     ("GET", "/api/v1/revisions/{revision_id}/parameters"): "NEW N-114 (UI-01b), APPROVED owner 2026-12-08",
     ("GET", "/api/v1/topologies"): "NEW N-120 (UI-01b), APPROVED owner 2026-12-08",
     ("GET", "/api/v1/parameter-definitions"): "NEW N-121 (UI-01b), APPROVED owner 2026-12-08",
+    ("GET", "/api/v1/revisions/{revision_id}/stages"): "NEW N-122 (UI-01b), APPROVED owner 2026-12-08",
     ("POST", "/api/v1/variants/{variant_id}/revisions"): "N.2 Create draft",
     ("POST", "/api/v1/revisions/{revision_id}:submit"): "N.2 Lifecycle",
     ("POST", "/api/v1/revisions/{revision_id}:return"): "N.2 Lifecycle",

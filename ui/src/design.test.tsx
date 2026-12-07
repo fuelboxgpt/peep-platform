@@ -99,6 +99,39 @@ describe("design screens", () => {
     expect(showValue({ form: "SCALAR", value: null })).toBeNull();
   });
 
+  it("the entry form offers only definitions the context type allows (PR-UI01B-003)", async () => {
+    const def = (key: string, contexts: string[]) => ({ key, package_id: "params.core", package_version: "1.0.0", bindable_kind: "PORT_INSTANCE",
+      applies_to: ["AC_3PH_3W"], quantity_identity: key, unit: "V", value_forms: ["SCALAR"], enum_values: null, contexts,
+      behaviour: "INPUT", configurability: "ENTERED", source: null });
+    serve({
+      [`/revisions/${RID}/contexts`]: [200, page([{ id: RID, key: "DESIGN_WIDE", context_type: "DESIGN_WIDE", legacy_key: null, envelope_key: null, variables: {} }])],
+      [`/revisions/${RID}/parameters?context=DESIGN_WIDE`]: [200, page([])],
+      "/parameter-definitions": [200, page([def("port.ac_3ph.v_ll_rms", ["DESIGN_WIDE", "OPERATING_POINT"]), def("port.ac_3ph.pf", ["OPERATING_POINT"])])],
+      [`/revisions/${RID}/elements`]: [200, page([el("PORT_INSTANCE", "sys/inverter[1]:AC_OUT", "AC_3PH_3W")])],
+    });
+    render(<Parameters rev={rev()} w={{ busy: false, error: null, notice: null, clear: () => {}, run: async () => undefined }} version={4} />);
+    const element = await screen.findByLabelText("Element");
+    await waitFor(() => expect(element.querySelectorAll("option").length).toBe(2));
+    fireEvent.change(element, { target: { value: "sys/inverter[1]:AC_OUT" } });
+    const options = Array.from((await screen.findByLabelText("Parameter")).querySelectorAll("option")).map((o) => o.textContent);
+    expect(options.some((t) => t?.startsWith("port.ac_3ph.v_ll_rms"))).toBe(true);
+    expect(options.some((t) => t?.startsWith("port.ac_3ph.pf"))).toBe(false);
+  });
+
+  it("stage counts are shown as recorded (N-122)", async () => {
+    serve({
+      [`/revisions/${RID}/elements`]: [200, page([el("DESIGN_OBJECT", "sys", "sys.product_root")])],
+      [`/revisions/${RID}/stages`]: [200, page([{ revision: RID, stage_path: "sys/inverter[1]", topology_revision: "inv.vsi2l/3w@1.2.0",
+        outcome: "INSTANTIATED", structure_hash: "x", instantiated_structure_hash: null, findings: [],
+        counts: { design_objects: 10, virtual_terminals: 56, power_nets: 5, gate_nets: 12, net_memberships: 50, terminals_in_no_net: 6, ports: 8 } }])],
+      "/topologies": [200, { ...page([]), system_root_types: [] }],
+    });
+    render(<Structure rev={rev({ state: "FROZEN" })} w={{ busy: false, error: null, notice: null, clear: () => {}, run: async () => undefined }} version={4} />);
+    const table = await screen.findByRole("table", { name: "Stage counts" });
+    const cells = Array.from(table.querySelectorAll("td.num")).map((c) => c.textContent);
+    expect(cells).toEqual(["10", "56", "5", "12", "50", "6", "8"]);
+  });
+
   it("a refused freeze is shown as a result with the failed checks, not as an error", async () => {
     serve({ [`POST /revisions/${RID}:freeze`]: [409, { code: "FREEZE_POLICY_UNMET", status: 409, detail: "freeze refused: P3: stale",
       details: { failed: ["P3"], freeze_evaluation_id: RID } }] });

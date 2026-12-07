@@ -69,3 +69,4 @@ button.danger { background: var(--bad); border-color: var(--bad); }
 .chip { display: inline-block; font-size: 0.75rem; padding: 0 6px; margin: 2px 4px 0 0; border: 1px solid var(--line); border-radius: 4px; background: #f3f5f8; }
 .chip.net { background: #eef6ee; }
 pre.json { max-height: 420px; overflow: auto; background: #f3f5f8; border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 0.8rem; }
+table.counts { margin: 10px 0; } table.counts caption { text-align: left; padding: 4px 0; }

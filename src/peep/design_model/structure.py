@@ -904,6 +904,20 @@ class StructureServiceImpl:
                 {"r": revision, "k": kinds}).fetchall()
         return [ElementInfo(EntityKind(r[0]), r[1], r[2], r[3], r[4], r[5]) for r in rows]
 
+    def list_stages(self, ctx: CallContext, revision: DesignRevisionId) -> list[StageInstance]:
+        """The revision's stages as recorded when each was instantiated (NEW N-122, task UI-01b): outcome, hashes and the
+        F.11 counts at instantiation, sorted by stage path. The records are copied with the revision (create_draft with a
+        parent). Timeout: 5 s. Errors: REVISION_NOT_FOUND."""
+        ctx.with_budget(5).check("list_stages")
+        with self._uow() as c:
+            with as_module(c, "peep_wp2"):
+                if revision_state(c, revision) is None:
+                    raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+            rows = c.execute("SELECT result FROM wp4a.structure_operation WHERE design_revision_id = %s",
+                             (revision,)).fetchall()
+        stages = [_stage_from_json(r[0]) for r in rows]
+        return sorted(stages, key=lambda s: (s.stage_path, s.topology_revision.text))
+
     def electrical_location(self, ctx: CallContext, bindable: BindableRef) -> list[EntityRef]:
         """Nets at a bindable's location: a net itself; the nets of a port's or an object's terminals."""
         with self._uow() as c:

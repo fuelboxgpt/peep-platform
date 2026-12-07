@@ -75,6 +75,12 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
   await bind.getByRole("button", { name: "Connect" }).click();
   await done(page, "Binding");
   await expect(page.locator(".tree")).toContainText("sys/inverter[1]/leg[C]/S_lo");
+  // F.11 counts of the inverter stage on the structure page (N-122): 10 objects, 56 terminals, 5 + 12 nets, 50, 6, 8
+  const inverterRow = page.getByRole("table", { name: "Stage counts" }).getByRole("row").filter({ hasText: "sys/inverter[1]" });
+  for (const [k, v] of [["design_objects", "10"], ["virtual_terminals", "56"], ["power_nets", "5"], ["gate_nets", "12"],
+    ["net_memberships", "50"], ["terminals_in_no_net", "6"], ["ports", "8"]]) {
+    await expect(inverterRow.locator(`td[data-count="${k}"]`)).toHaveText(v as string);
+  }
 
   await page.getByRole("button", { name: "Create the DESIGN_WIDE context" }).click();
   await done(page, "DESIGN_WIDE context");
@@ -82,16 +88,16 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
   await entry.getByLabel("Element").selectOption({ label: "sys/inverter[1]:AC_OUT (AC_3PH_3W)" });
   await pick(entry.getByLabel("Parameter"), "port.ac_3ph.v_ll_rms");
   await entry.getByLabel("Status").selectOption("SPECIFIED");
-  await entry.getByLabel("Value").fill("415");
-  await expect(entry.getByLabel("Unit")).toHaveValue("V");                        // the definition's unit
+  await entry.getByLabel("Value", { exact: true }).fill("415");
+  await expect(entry.getByLabel("Unit", { exact: true })).toHaveValue("V");                        // the definition's unit
   await entry.getByLabel(/Source/).fill("FIXTURE: S1 worksheet");
   await entry.getByRole("button", { name: "Save value" }).click();
   await done(page, "Parameter");
   await entry.getByLabel("Element").selectOption({ label: "sys/inverter[1] (inv.vsi2l.stage)" });
   await pick(entry.getByLabel("Parameter"), "inv.vsi2l.stage.f_sw");
   await entry.getByLabel("Status").selectOption("ASSUMED");
-  await entry.getByLabel("Value").fill("20");
-  await entry.getByLabel("Unit").fill("kHz");
+  await entry.getByLabel("Value", { exact: true }).fill("20");
+  await entry.getByLabel("Unit", { exact: true }).fill("kHz");
   await entry.getByRole("button", { name: "Save value" }).click();
   await done(page, "Parameter");
   const grid = page.locator("#parameters table");

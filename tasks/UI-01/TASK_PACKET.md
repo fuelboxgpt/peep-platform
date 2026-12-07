@@ -1,4 +1,4 @@
-# UI-01 — First web UI for the PE designer (task packet, rev 0.3)
+# UI-01 — First web UI for the PE designer (task packet, rev 0.3.1)
 
 | Field | Value |
 |---|---|
@@ -7,7 +7,7 @@
 | Needs | CL-07b (PR #21, merged), PKG-01 (PR #23, merged) |
 | Author | Claude |
 | Review | Independent Claude review per branch (one reviewer at a time); Codex at the S2 stage review |
-| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written. Rev 0.2.1: §2 rows name the N-items per branch and move the UI's own 409 handling to UI-01b, confirmed by the owner on 2026-12-08 (`DECISIONS.md`, PR-UI01A-003). Rev 0.3 (owner, 2026-12-08, `DECISIONS.md`): N-119, N-120, N-121 added and APPROVED; passkey deferred (DR-052), N-118 withdrawn |
+| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written. Rev 0.2.1: §2 rows name the N-items per branch and move the UI's own 409 handling to UI-01b, confirmed by the owner on 2026-12-08 (`DECISIONS.md`, PR-UI01A-003). Rev 0.3 (owner, 2026-12-08, `DECISIONS.md`): N-119, N-120, N-121 added and APPROVED; passkey deferred (DR-052), N-118 withdrawn. Rev 0.3.1 (owner, 2026-12-08 ~03:00 IST, `DECISIONS.md`): N-122 added and APPROVED; inferred system-root types accepted; DESIGN_WIDE-only context creation accepted for UI-01b (operating points with UI-02) |
 
 ## 1. What the owner gets
 
@@ -46,6 +46,7 @@ UI-01b is built.
 | ~~N-118~~ | ~~Passkey (WebAuthn) routes~~ — **withdrawn, rev 0.3**: passkey deferred to the named-address step (DR-052, owner 2026-12-08) | — | — |
 | N-119 | `GET /revisions/{id}/elements` list items carry `path`, `type_key`, `topology` (stage roots), `merged_into` (nets) | Structure tree | WP4A |
 | N-120 | `GET /api/v1/topologies`: published topology revisions with root type, index domains (package defaults) and the `config.*` options their applicability reads (with the literals named there); plus `system_root_types` | Add-stage and system-root forms, package content only | WP4A |
+| N-122 | `GET /api/v1/revisions/{id}/stages`: the revision's stages as recorded at instantiation, with the F.11 counts | Stage counts on the structure page (§4 criterion 2) | WP4A |
 | N-121 | `GET /api/v1/parameter-definitions`: definitions of the loaded packages (applies to, unit, value forms, contexts, behaviour, configurability) | Parameter grid offers only valid entries | WP3 |
 
 Stated non-additions: no `Idempotency-Key` on more routes (OQ-2 waits for S2-RUN jobs); no envelope generator (S3);

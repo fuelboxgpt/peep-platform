@@ -25,8 +25,8 @@ Mechanism (details NEW, PROPOSED — RESULT CL-07b):
   again"); FORBIDDEN (403) when the request is not allowed at all (not a loopback Host, a foreign Origin). Owner answer
   to OQ-8, 2026-12-07 (tasks/CL-07b/DECISIONS.md).
 
-The passkey of OD-TEN-2 is UI-01 scope; it plugs in as a further check in ``authenticate``. N.2/N.3 OIDC bearer tokens
-apply to the OIDC mode only (RC-081).
+The optional passkey of OD-TEN-2 is deferred to the named-address step (DR-052, OI-061); it would plug in as a further
+check in ``authenticate``. N.2/N.3 OIDC bearer tokens apply to the OIDC mode only (RC-081).
 """
 
 from __future__ import annotations

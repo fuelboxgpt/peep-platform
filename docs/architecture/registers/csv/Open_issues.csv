@@ -22,3 +22,4 @@ OI-034,Thermal terminals on clamp/switch (S1 Q-08),WP4A owner,GC,"CLOSED by GC-0
 OI-041,Organisational role mapping for gates,Product owner,Multi-user mode (owner deferral 2026-12-06; Rev 3.0 planned S2 entry),"OPEN; DEFERRED to multi-user mode (owner, 2026-12-06, tasks/S2-entry/DECISIONS.md): single-user mode has one user in all roles (V.4)"
 OI-050,MinIO AGPL licence review,Legal,S5,OPEN
 OI-060,20-field specs for non-critical micro-modules,Module owners,Each phase entry (EC-1),OPEN
+OI-061,Optional passkey of OD-TEN-2 at the named-address step,Security owner,Named-address step (HTTPS / multi-user),"OPEN; DEFERRED by DR-052 (owner, 2026-12-08, tasks/UI-01/DECISIONS.md): browsers refuse WebAuthn on 127.0.0.1"

@@ -93,7 +93,7 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | OD-LIB-3 | Roles for block owner, independent reviewer, organisation approver | Map to A.3 roles; new roles | — | Map to A.3; name a library owner | Owner | Role list | S5 entry | OPEN |
 | OD-LIB-4 | Public library operation | Hosted curator; federated signed-archive exchange; none | Reach vs governance cost | Defer until after first organisation use | Owner | Usage evidence | S9 | OPEN |
 | OD-TEN-1 | Container runtime on the owner's PC | Docker Desktop (licence check); Podman Desktop; Rancher Desktop | Licence terms vs familiarity | Decide after PT-01…09; prefer Podman Desktop if Docker Desktop terms do not fit | Owner | PT-01…09 results; licence terms | S0 | APPROVED (owner, 2026-12-06, tasks/S2-entry/DECISIONS.md): Docker Desktop, used free under Docker Personal (company under 250 staff and under US$10M revenue); PT-01…09 still to run on the owner's PC |
-| OD-TEN-2 | Local UI authentication | Windows user binding only; plus passkey; plus password | Convenience vs protection | Windows binding + optional passkey | Security owner | — | S1 | APPROVED (owner, 2026-12-06, tasks/S2-entry/DECISIONS.md): Windows user binding plus optional passkey; credential: install key in the Windows profile plus launcher one-time link (DR-051) |
+| OD-TEN-2 | Local UI authentication | Windows user binding only; plus passkey; plus password | Convenience vs protection | Windows binding + optional passkey | Security owner | — | S1 | APPROVED (owner, 2026-12-06, tasks/S2-entry/DECISIONS.md): Windows user binding plus optional passkey; credential: install key in the Windows profile plus launcher one-time link (DR-051). Passkey deferred to the named-address step (DR-052, owner 2026-12-08; tracked as OI-061) |
 | OD-TEN-3 | Export archive format | peep-export/0.1; database-native dump | Portability and verification vs effort | peep-export/0.1 | Platform architect | Round-trip test T-TEN-05 | Before first cloud step | OPEN |
 | OD-TEN-4 | Self-approval in single-user mode | SELF_APPROVED rule (V.4); no self-approval | Usability alone vs gate integrity | V.4 rule | Owner | — | S1 | APPROVED (owner, 2026-12-05: V.4 rule) |
 | OD13-03 | Identity provider | Organisation IdP vs Keycloak | — | Organisation IdP | Security owner | IT policy | S1 | TBD |
@@ -128,6 +128,7 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | OI-041 | Organisational role mapping for gates | Product owner | Multi-user mode (owner deferral 2026-12-06; Rev 3.0 planned S2 entry) | OPEN; DEFERRED to multi-user mode (owner, 2026-12-06, tasks/S2-entry/DECISIONS.md): single-user mode has one user in all roles (V.4) |
 | OI-050 | MinIO AGPL licence review | Legal | S5 | OPEN |
 | OI-060 | 20-field specs for non-critical micro-modules | Module owners | Each phase entry (EC-1) | OPEN |
+| OI-061 | Optional passkey of OD-TEN-2 at the named-address step | Security owner | Named-address step (HTTPS / multi-user) | OPEN; DEFERRED by DR-052 (owner, 2026-12-08, tasks/UI-01/DECISIONS.md): browsers refuse WebAuthn on 127.0.0.1 |
 
 ## T.4 Assumptions
 

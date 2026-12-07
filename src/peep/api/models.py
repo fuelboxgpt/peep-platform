@@ -196,6 +196,11 @@ class StageOut(BaseModel):
     findings: list[FindingOut]
 
 
+class StagePage(BaseModel):
+    items: list[StageOut]
+    next_cursor: str | None
+
+
 class BindingIn(Strict):
     port_a: UUID
     port_b: UUID

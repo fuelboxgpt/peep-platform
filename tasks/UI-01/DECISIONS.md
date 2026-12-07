@@ -39,3 +39,13 @@ N-119, N-120 and N-121: APPROVED (owner, 2026-12-08).
 | Passkeys work only on a named address (localhost), not on 127.0.0.1: defer, or move PEEP to localhost now? | **"Defer the passkey (Recommended)"** — "UI-01b without the passkey; build it when PEEP gets a proper named address (HTTPS / multi-user step). Windows user + install key stay the lock." |
 
 Recorded as DR-052 (amends DR-051 item 3). N-118 is withdrawn from UI-01b.
+
+## 2026-12-08 (about 03:00 IST) — question card after the UI-01b independent review, round 1
+
+| Question | Answer |
+|---|---|
+| N-122: read-only list of the design's stages with their counts (F.11), shown on the structure page and checked in the browser test (PR-UI01B-001) | **"Approve N-122 (Recommended)"** — "Read-only stage list with counts; shown on the page and tested" |
+| System-root types inferred in the topology list (COMPOSITE, not a topology root, not a slot child) until packages declare them (PR-UI01B-008) | **"Accept the rule (Recommended)"** — "Keep it, documented as inferred; revisit when packages declare root types" |
+| The page creates only the DESIGN_WIDE context in UI-01b (PR-UI01B-012) | **"Accept for UI-01b (Recommended)"** — "Envelope / operating-point screens with the S2 run work (UI-02)" |
+
+N-122: APPROVED (owner, 2026-12-08).

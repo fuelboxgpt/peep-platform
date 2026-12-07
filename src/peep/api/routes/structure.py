@@ -18,6 +18,7 @@ from peep.api.models import (
     FindingOut,
     StageIn,
     StageOut,
+    StagePage,
     SystemRootIn,
     ValidationOut,
 )
@@ -53,6 +54,15 @@ def instantiate(revision_id: UUID, body: StageIn, s: RevisionWriteDep, response:
         r = _svc(s).instantiate(s.ctx, DesignRevisionId(revision_id), body.stage_path, body.topology, body.configuration,
                                 idempotency_key)
     return StageOut.model_validate(stage_to_json(r))
+
+
+@router.get("/revisions/{revision_id}/stages", response_model=StagePage,
+            summary="List the revision's stages as recorded at instantiation, with the F.11 counts (NEW N-122, APPROVED "
+            "owner 2026-12-08)")
+def list_stages(revision_id: UUID, p: PageDep, s: SessionDep) -> StagePage:
+    rows = _svc(s).list_stages(s.ctx, DesignRevisionId(revision_id))
+    items, nxt = paginate(rows, lambda x: (x.stage_path, x.topology_revision.text), p)
+    return StagePage(items=[StageOut.model_validate(stage_to_json(x)) for x in items], next_cursor=nxt)
 
 
 @router.post("/revisions/{revision_id}/port-bindings", status_code=201, response_model=EntityOut,

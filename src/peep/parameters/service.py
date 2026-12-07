@@ -612,5 +612,11 @@ class ParameterReadsImpl:
                 "SELECT d.key, pv.package_id, pv.version, d.bindable_kind, d.applies_to, d.quantity_identity, d.unit, "
                 "d.value_forms, d.enum_values, d.contexts, d.behaviour, d.configurability, d.content->>'source' "
                 "FROM wp3.parameter_definition_version d JOIN wp2.package_version pv ON pv.id = d.package_version_id "
-                "ORDER BY d.key, pv.version, d.id").fetchall()
-        return [DefinitionInfo(*r) for r in rows]
+                "ORDER BY d.key, pv.package_id, pv.version, (d.tenant_id IS NULL), d.id").fetchall()
+        out, seen = [], set()
+        for r in rows:                     # tenant copy before a SYSTEM copy of the same package (N-30): listed once
+            if (r[0], r[1], r[2]) in seen:
+                continue
+            seen.add((r[0], r[1], r[2]))
+            out.append(DefinitionInfo(*r))
+        return out

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { getAll, get, newKey, send, type Element, type Finding, type Revision, type TopologyPage } from "../api";
+import { getAll, get, newKey, send, type Element, type Finding, type Revision, type StageRecord, type Topology, type TopologyPage } from "../api";
 import { ErrorBox, FixtureBadge, useLoad } from "../common";
 import type { Writer } from "./writer";
 
@@ -8,8 +8,11 @@ const STAGE_PORT = /^sys\/[A-Za-z][A-Za-z0-9_]*\[[A-Za-z0-9_-]+\]:[A-Za-z][A-Za-
 /** Builds and shows the design structure: system root, stages from the loaded topologies, port bindings, structure check. */
 export function Structure({ rev, w, version }: { rev: Revision; w: Writer; version: number }) {
   const els = useLoad(() => getAll<Element>(`/revisions/${rev.revision_id}/elements`), `els:${rev.revision_id}:${version}`);
-  const cat = useLoad(() => get<TopologyPage>("/topologies?limit=200"), "topologies");
-  const [findings, setFindings] = useState<Finding[] | null>(null);
+  const cat = useLoad(loadCatalogue, "topologies");
+  const stages = useLoad(() => getAll<StageRecord>(`/revisions/${rev.revision_id}/stages`), `stages:${rev.revision_id}:${version}`);
+  // a check result belongs to the version it produced; any later edit makes it stale, so it is no longer shown
+  const [checked, setChecked] = useState<{ findings: Finding[]; version: number } | null>(null);
+  const findings = checked && checked.version === version ? checked.findings : null;
   const editable = rev.state === "DRAFT";
   const list = els.data ?? [];
   const hasRoot = list.some((e) => e.kind === "DESIGN_OBJECT" && e.path === "sys");
@@ -17,13 +20,14 @@ export function Structure({ rev, w, version }: { rev: Revision; w: Writer; versi
   async function check() {
     const r = await w.run("Structure check", (ifMatch) =>
       send<{ findings: Finding[] }>("POST", `/revisions/${rev.revision_id}/structure:validate`, { ifMatch }));
-    if (r) setFindings(r.body.findings);
+    const v = r?.etag ? Number(/^"rev-(\d+)"$/.exec(r.etag)?.[1]) : NaN;
+    if (r && Number.isFinite(v)) setChecked({ findings: r.body.findings, version: v });
   }
 
   return (
     <div className="card" id="structure">
       <h3>Structure</h3>
-      <ErrorBox error={els.error ?? cat.error} />
+      <ErrorBox error={els.error ?? cat.error ?? stages.error} />
       {editable && cat.data && !hasRoot && <RootForm cat={cat.data} rev={rev} w={w} />}
       {editable && cat.data && hasRoot && <StageForm cat={cat.data} rev={rev} w={w} />}
       {editable && hasRoot && <BindForm rev={rev} w={w} elements={list} />}
@@ -42,8 +46,45 @@ export function Structure({ rev, w, version }: { rev: Revision; w: Writer; versi
           </div>
         )
       )}
+      {stages.data && stages.data.length > 0 && <StageCounts stages={stages.data} />}
       <Tree elements={list} loading={els.loading && !els.data} />
     </div>
+  );
+}
+
+/** Every topology page (N-120 is cursor-paged); the system-root types come with the first page. */
+async function loadCatalogue(): Promise<TopologyPage> {
+  const items: Topology[] = [];
+  let first: TopologyPage | null = null;
+  let cursor: string | null = null;
+  for (let i = 0; i < 100; i++) {
+    const page: TopologyPage = await get<TopologyPage>("/topologies?limit=200" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
+    first = first ?? page;
+    items.push(...page.items);
+    if (!page.next_cursor) return { ...first, items, next_cursor: null };
+    cursor = page.next_cursor;
+  }
+  throw new Error("too many pages");
+}
+
+const COUNT_LABELS: [string, string][] = [["design_objects", "Objects"], ["virtual_terminals", "Terminals"], ["power_nets", "Power nets"],
+  ["gate_nets", "Gate nets"], ["net_memberships", "Net connections"], ["terminals_in_no_net", "Terminals in no net"], ["ports", "Ports"]];
+
+/** Each stage as recorded when it was added (N-122): the F.11 counts, for comparison with the worksheet. */
+function StageCounts({ stages }: { stages: StageRecord[] }) {
+  return (
+    <table className="list counts" aria-label="Stage counts">
+      <caption className="small muted">Stages as recorded when they were added</caption>
+      <thead><tr><th>Stage</th><th>Topology</th>{COUNT_LABELS.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead>
+      <tbody>
+        {stages.map((st) => (
+          <tr key={st.stage_path}>
+            <td><code>{st.stage_path}</code></td><td className="small">{st.topology_revision}</td>
+            {COUNT_LABELS.map(([k]) => <td key={k} className="num" data-count={k}>{st.counts[k] ?? "—"}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -87,7 +128,7 @@ function StageForm({ cat, rev, w }: { cat: TopologyPage; rev: Revision; w: Write
     const configuration: Record<string, unknown> = {};
     for (const d of t.index_domains) {
       const vals = domainText(d.key, d.default_values).split(",").map((s) => s.trim()).filter(Boolean);
-      if (vals.length) configuration[d.key] = vals;          // empty: not given; the API refuses rather than guessing
+      configuration[d.key] = vals;                            // the field is required, so what was shown is what is sent
     }
     for (const o of t.config_options) {
       const v = (options[o.name] ?? "").trim();
@@ -118,7 +159,8 @@ function StageForm({ cat, rev, w }: { cat: TopologyPage; rev: Revision; w: Write
       {t.index_domains.map((d) => (
         <label className="stack" key={d.key}><span className="small muted">{d.key} values (comma separated)
           {d.default_values ? " — package default shown" : " — the package gives no default: enter them"}</span>
-          <input value={domainText(d.key, d.default_values)} onChange={(e) => setDomains({ ...domains, [d.key]: e.target.value })} /></label>
+          <input required pattern=".*[A-Za-z0-9].*" value={domainText(d.key, d.default_values)}
+            onChange={(e) => setDomains({ ...domains, [d.key]: e.target.value })} /></label>
       ))}
       {t.config_options.map((o) => (
         <label className="stack" key={o.name}><span className="small muted">Option {o.name}

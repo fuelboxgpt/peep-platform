@@ -67,8 +67,8 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
         new design from it on the variant page.</p>}
       {rev.state === "REJECTED" && <p>Rejected. It can no longer change; start a new design on the variant page.</p>}
       {freeze && (
-        <div className="result ok" role="status">
-          <strong>Freeze passed.</strong>
+        <div className={"result " + (freeze.passed ? "ok" : "bad")} role="status">
+          <strong>{freeze.passed ? "Freeze passed." : "Freeze not passed."}</strong>
           <ul>{freeze.preconditions.map((p) => (
             <li key={p.precondition}>{p.precondition}: {p.passed ? "passed" : "not passed (reported, not blocking)"}
               {p.findings.length > 0 && <span className="small muted"> — {p.findings.join("; ")}</span>}</li>

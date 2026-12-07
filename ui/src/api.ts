@@ -115,6 +115,8 @@ export type Topology = { ref: string; key: string; variant: string; revision: st
   label: string; fixture: boolean; index_domains: IndexDomain[]; config_options: { name: string; values_named: string[] }[] };
 export type RootType = { key: string; package_ref: string; label: string; fixture: boolean; index_domains: IndexDomain[] };
 export type TopologyPage = Page<Topology> & { system_root_types: RootType[] };
+export type StageRecord = { revision: string; stage_path: string; topology_revision: string; outcome: string; structure_hash: string;
+  instantiated_structure_hash: string | null; counts: Record<string, number>; findings: Finding[] };
 export type Finding = { code: string; severity: string; element_path: string | null; message: string };
 export type FreezeResult = { revision_id: string; freeze_class: string; passed: boolean;
   preconditions: { precondition: string; passed: boolean; findings: string[] }[]; content_hash: string | null; lockfile_hash: string | null };

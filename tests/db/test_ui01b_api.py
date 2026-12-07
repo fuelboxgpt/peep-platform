@@ -7,6 +7,7 @@ import json
 import uuid
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from .api_support import Stack, problem
@@ -25,7 +26,7 @@ def stack(database):
 def all_items(s: Stack, path: str, **params) -> list[dict]:
     out, cursor = [], None
     while True:
-        q = {"limit": 7, **params, **({"cursor": cursor} if cursor else {})}
+        q = {"limit": 7, **params, **({"cursor": cursor} if cursor else {})}   # params may override the page size
         page = s.call("GET", path, 200, params=q)
         out += page["items"]
         cursor = page["next_cursor"]
@@ -153,3 +154,57 @@ def test_reads_change_no_version(stack):
                  "/topologies", "/parameter-definitions"):
         s.call("GET", path, 200)
     assert s.call("GET", f"/revisions/{rev}", 200)["version"] == before
+
+
+# ------------------------------------------------------------------ N-122 stages with their F.11 counts
+def test_stage_list_with_f11_counts(stack):
+    s = stack
+    var, rev = draft(s)
+    assert s.call("GET", f"/revisions/{rev}/stages", 200)["items"] == []
+    structure(s, rev)
+    stages = all_items(s, f"/revisions/{rev}/stages")
+    assert [x["stage_path"] for x in stages] == ["sys/dclink[1]", "sys/inverter[1]"]
+    inv = stages[1]
+    assert inv["topology_revision"] == "inv.vsi2l/3w@1.2.0" and inv["outcome"] == "INSTANTIATED"
+    assert inv["counts"] == ORACLE["counts"]                       # 10/56/5+12/50/6/8 (F.11), as recorded at instantiation
+    # a design started from a frozen one carries its stage records (copied with the revision)
+    s.call("POST", f"/revisions/{rev}/contexts", 201, json={"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"})
+    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [V_LL, F_SW]})
+    s.call("POST", f"/revisions/{rev}/structure:validate", 200)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    s.call("POST", f"/revisions/{rev}:freeze", 200, headers={"Idempotency-Key": uuid.uuid4().hex}, json={"freeze_class": "WORKING"})
+    child = s.call("POST", f"/variants/{var}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    assert [x["counts"] for x in all_items(s, f"/revisions/{child}/stages")] == [x["counts"] for x in stages]
+
+
+def test_stage_list_of_another_tenant_is_not_found(database):
+    a, b = Stack(database, "A" + uuid.uuid4().hex[:4]), Stack(database, "B" + uuid.uuid4().hex[:4], publish=False)
+    _, rev = draft(a)
+    problem(b.client.get(f"/api/v1/revisions/{rev}/stages"), 404, "REVISION_NOT_FOUND")
+
+
+# ------------------------------------------------------------------ PR-UI01B-002: tenant copy and SYSTEM copy listed once
+def test_tenant_and_system_copies_are_listed_once_and_page_fully(stack, database):
+    from peep.db.session import release_unit_of_work
+    from peep.knowledge.loader import load_file, publish_package
+    from peep.shared.errors import PortError
+
+    from .api_support import FIX, PACKAGES
+    s = stack
+    with psycopg.connect(database, autocommit=True) as c:          # SYSTEM copies of the same packages (if not yet there)
+        for p in PACKAGES:
+            try:
+                with release_unit_of_work(c) as u:
+                    publish_package(u, load_file(FIX / f"{p}.json"), publisher=s.identity.user_id, tenant_id=None, system=True)
+            except PortError as e:
+                assert e.code == "PACKAGE_IMMUTABLE", e                    # already published as SYSTEM by another test
+    refs = [t["ref"] for t in all_items(s, "/topologies")]           # pages of 7 (all_items) and of 1
+    assert len(refs) == len(set(refs)) and refs.count("inv.vsi2l/3w@1.2.0") == 1
+    one = all_items(s, "/topologies", limit=1)
+    assert [t["ref"] for t in one] == refs
+    defs = all_items(s, "/parameter-definitions", limit=1)
+    keys = [(d["key"], d["package_id"], d["package_version"]) for d in defs]
+    assert len(keys) == len(set(keys)) and keys == [(d["key"], d["package_id"], d["package_version"])
+                                                    for d in all_items(s, "/parameter-definitions")]
+    roots = s.call("GET", "/topologies", 200, params={"limit": 200})["system_root_types"]
+    assert [(r["key"], r["package_ref"]) for r in roots].count(("sys.product_root", "sys.roots@1.0.0")) == 1
