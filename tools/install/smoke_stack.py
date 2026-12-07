@@ -1,7 +1,7 @@
 """Smoke test of a running local stack through HTTP (DEP-01; packet criterion 8, run in CI on a Linux runner).
 
 Standard library only. Checks: health 200; a request without a session is refused with UNAUTHENTICATED (N.7 problem
-document); a wrong key gets no ticket; the launcher's steps (POST the key for a ticket, open the one-time link) sign in; the session reads the local user; a
+document); a wrong key gets no ticket; the launcher's steps (POST the key for a ticket, open the one-time link) sign in; the link lands on the web UI page; the session reads the local user; a
 project is created; the shipped knowledge packages are loaded and flagged FIXTURE (PKG-01); the link cannot be used twice. Reads the plain install key from secrets/install_key (client side;
 the stack itself holds only secrets/install_key_hash).
 """
@@ -45,7 +45,12 @@ def main() -> int:
     assert call(opener, "POST", "/session:ticket", {"install_key": "wrong-" + key}, expect=401)["code"] == "UNAUTHENTICATED"
     t = call(opener, "POST", "/session:ticket", {"install_key": key}, expect=201)     # what the launcher does
     link = t["login_url"].removeprefix("/api/v1")
-    me = call(opener, "GET", link)                      # follows the 303 to /session with the new cookie
+    page = opener.open(urllib.request.Request(BASE + link), timeout=30)   # 303 to the web UI page (N-117) with the cookie
+    html = page.read().decode()
+    assert page.status == 200 and page.geturl().rstrip("/") == BASE.removesuffix("/api/v1") and "<title>PEEP</title>" in html, html[:200]
+    assert "script-src 'self'" in page.headers["Content-Security-Policy"], page.headers
+    print("ok   GET /api/v1/session:login?ticket=<redacted> -> 303 -> / (web UI page)")
+    me = call(opener, "GET", "/session")
     print(f"     signed in as {me['display_name']} ({me['auth_mode']})")
     p = call(opener, "POST", "/projects", {"project_code": f"SMOKE-{secrets.token_hex(3)}", "name": "FIXTURE smoke"}, expect=201)
     assert any(x["project_id"] == p["project_id"] for x in call(opener, "GET", "/projects")["items"])

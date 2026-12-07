@@ -1,4 +1,4 @@
-# UI-01 — First web UI for the PE designer (task packet, rev 0.2)
+# UI-01 — First web UI for the PE designer (task packet, rev 0.2.1)
 
 | Field | Value |
 |---|---|
@@ -7,7 +7,7 @@
 | Needs | CL-07b (PR #21, merged), PKG-01 (PR #23, merged) |
 | Author | Claude |
 | Review | Independent Claude review per branch (one reviewer at a time); Codex at the S2 stage review |
-| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written |
+| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written. Rev 0.2.1: §2 rows name the N-items per branch and move the UI's own 409 handling to UI-01b, confirmed by the owner on 2026-12-08 (`DECISIONS.md`, PR-UI01A-003) |
 
 ## 1. What the owner gets
 
@@ -26,8 +26,8 @@ electronics designer can, without any command line:
 
 | Branch | Delivers | Size |
 |---|---|---|
-| **UI-01a** Foundation and workspace | Front-end project (`ui/`: React + TypeScript + Vite), built into the app image and served by the API; sign-in state and sign-out; projects / products / variants / revisions pages; the read routes below; edit check (revision version + `ETag`/`If-Match`); packages banner and FIXTURE badge; CI: UI lint, type check, unit tests, Playwright smoke | about 1–1.5 days + review |
-| **UI-01b** Engineering pages | Structure builder and tree, contexts and parameter grid, lifecycle buttons, freeze with P1–P6, lockfile view and verify, optional passkey (off by default); Playwright end-to-end test of the full S2 criterion-2 flow | about 1.5–2 days + review |
+| **UI-01a** Foundation and workspace | Front-end project (`ui/`: React + TypeScript + Vite), built into the app image and served by the API; sign-in state and sign-out; projects / products / variants / revisions pages; N-111, N-112, N-115, N-116, N-117; packages banner and FIXTURE badge; CI: UI lint, type check, unit tests, Playwright smoke | about 1–1.5 days + review |
+| **UI-01b** Engineering pages | Structure builder and tree, contexts and parameter grid (N-113, N-114), lifecycle buttons, freeze with P1–P6, lockfile view and verify, optional passkey (N-118, off by default); the UI's own conflict handling (409 → message and reload); Playwright end-to-end test of the full S2 criterion-2 flow | about 1.5–2 days + review |
 
 Reason: two smaller reviews find more per round, and you can open and try the workspace pages after UI-01a while
 UI-01b is built.

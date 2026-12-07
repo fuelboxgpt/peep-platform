@@ -18,7 +18,7 @@ from peep.knowledge.catalogue import PackageCatalogueImpl
 router = APIRouter(tags=["system"])
 log = logging.getLogger("peep.api")
 #: Where a successful login lands. UI-01 serves "/" and changes this to it.
-AFTER_LOGIN = "/api/v1/session"
+AFTER_LOGIN = "/"                    # the web UI (N-117); it reads /api/v1/session itself
 
 
 @router.get("/health", response_model=HealthOut, summary="Liveness and readiness (NEW N-101); no session needed",

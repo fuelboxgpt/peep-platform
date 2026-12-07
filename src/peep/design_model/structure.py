@@ -27,7 +27,7 @@ from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, Port
 from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, StagePort, ValidationReport
 from peep.design_model.validation import run_checks
 from peep.revision.audit import audits_frozen_writes
-from peep.revision.state_port import require_draft
+from peep.revision.state_port import claim_edit, require_draft
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -317,9 +317,19 @@ class StructureServiceImpl:
                   "VALUES (%s,%s,%s,true,'CONTENT',%s)", (self.tenant, rid, kind.value, revision))
 
     @staticmethod
-    def _revision_state(c, revision: UUID) -> str:
+    def _revision_state(c, revision: UUID, ctx: CallContext | None) -> str:
+        """DRAFT check, then the N-115 edit check (version raised; If-Match compared). ``ctx`` None: state check only
+        (an idempotent replay must find its stored result before the version is compared, see ``instantiate``)."""
         with as_module(c, "peep_wp2"):                          # WP2 owns the revision state (PR-S1-104)
-            return require_draft(c, revision)
+            state = require_draft(c, revision)
+            if ctx is not None:
+                claim_edit(c, revision, ctx.expected_version)
+            return state
+
+    @staticmethod
+    def _claim(c, revision: UUID, ctx: CallContext) -> None:
+        with as_module(c, "peep_wp2"):
+            claim_edit(c, revision, ctx.expected_version)
 
     def _replay_only(self, op: str) -> None:
         """The ``_pinned_*`` arguments exist for the verification replay inside a rolled-back scratch revision only."""
@@ -380,7 +390,7 @@ class StructureServiceImpl:
         ctx.with_budget(10).check("create_system_root")
         pkg, _, ver = package_ref.partition("@")
         with self._uow() as c:
-            self._revision_state(c, revision)
+            self._revision_state(c, revision, ctx)
             if _pinned_object_type_id is not None:          # verification replay: exactly the pinned knowledge (PR-S1-008)
                 self._replay_only("create_system_root")
                 row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
@@ -447,13 +457,14 @@ class StructureServiceImpl:
             raise PortError("PATH_SYNTAX", f"{stage_slot_path} is not a stage slot path sys/<slot>[<index>]")
         request_hash = sha256_hex({"stage": stage_slot_path, "topology": topology.text, "configuration": configuration})
         with self._uow() as c:
-            self._revision_state(c, revision)
+            self._revision_state(c, revision, None)
             prior = c.execute("SELECT request_hash, result FROM wp4a.structure_operation WHERE design_revision_id = %s "
                               "AND idempotency_key = %s", (revision, idempotency_key)).fetchone()
             if prior:
                 if prior[0] != request_hash:
                     raise PortError("IDEMPOTENCY_KEY_REUSED", f"key {idempotency_key} was used for another request")
-                return _stage_from_json(prior[1])
+                return _stage_from_json(prior[1])       # replay: no edit, version unchanged, If-Match not compared
+            self._claim(c, revision, ctx)
             if _pinned_topology_revision_id is not None:
                 self._replay_only("instantiate")
                 m = _TOPOREF.match(topology.text)
@@ -570,7 +581,7 @@ class StructureServiceImpl:
         if a.revision != revision or b.revision != revision or a.id == b.id:
             raise PortError("PORT_TYPE_INCOMPATIBLE", "a binding links two different ports of the same revision")
         with self._uow() as c:
-            self._revision_state(c, revision)
+            self._revision_state(c, revision, ctx)
             rows = {r[0]: r for r in c.execute(
                 "SELECT p.id, p.port_type_id, p.path, pt.key, pt.members, d.power_flow, o.path FROM wp4a.port_instance p "
                 "JOIN wp4a.port_type pt ON pt.id = p.port_type_id JOIN wp4a.port_def d ON d.id = p.port_def_id "
@@ -780,7 +791,7 @@ class StructureServiceImpl:
     def validate_structure(self, ctx: CallContext, revision: DesignRevisionId) -> ValidationReport:
         ctx.with_budget(60).check("validate_structure")
         with self._uow() as c:
-            self._revision_state(c, revision)
+            self._revision_state(c, revision, ctx)
             findings = run_checks(c, revision, "sys")
             self._replace_findings(c, revision, "sys", findings)
         return ValidationReport(revision, tuple(findings))
@@ -790,7 +801,7 @@ class StructureServiceImpl:
                               reason: str) -> EntityRef:
         ctx.with_budget(10).check("declare_not_connected")
         with self._uow() as c:
-            self._revision_state(c, revision)
+            self._revision_state(c, revision, ctx)
             obj, tdef, tidx, otype = self._terminal(c, revision, terminal_path_)
             did = uuid.uuid4()
             self._register(c, EntityKind.TERMINAL_NC_DECLARATION, did, revision)

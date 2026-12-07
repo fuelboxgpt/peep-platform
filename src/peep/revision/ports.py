@@ -30,6 +30,34 @@ class FreezeClass(str, Enum):
 
 
 @dataclass(frozen=True)
+class PinnedPackage:
+    package_id: str
+    version: str
+    label: str
+    fixture: bool             # the package's own label says it holds FIXTURE test data (PKG-01)
+
+
+@dataclass(frozen=True)
+class RevisionInfo:
+    """Read model of one design revision (NEW N-111 / N-112, task UI-01a)."""
+
+    revision_id: DesignRevisionId
+    variant_id: VariantId
+    parent_revision_id: DesignRevisionId | None
+    state: RevisionState
+    freeze_class: FreezeClass | None
+    version: int              # N-115 edit-check version; the API sends it as ETag "rev-<version>"
+    created_at: Any
+    created_by: Any
+    frozen_at: Any
+    rejected_at: Any
+    content_hash: str | None
+    lockfile_hash: str | None
+    packages: tuple[PinnedPackage, ...]   # lockfile section A pins
+    fixture: bool             # N-116: true when any pinned package is FIXTURE-labelled
+
+
+@dataclass(frozen=True)
 class PreconditionResult:
     precondition: str        # P1…P9 (S1 §4.9)
     passed: bool

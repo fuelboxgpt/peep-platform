@@ -7,9 +7,9 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, Response
 
-from peep.api.deps import PageDep, Session, SessionDep, paginate
+from peep.api.deps import PageDep, RevisionWriteDep, Session, SessionDep, edited, paginate
 from peep.api.models import (
     BindingIn,
     ElementOut,
@@ -39,31 +39,37 @@ def _entity(r: EntityRef) -> EntityOut:
 
 @router.post("/revisions/{revision_id}/system-root", status_code=201, response_model=EntityOut,
              summary="Create the system root object 'sys' (NEW N-98)")
-def create_system_root(revision_id: UUID, body: SystemRootIn, s: SessionDep) -> EntityOut:
-    return _entity(_svc(s).create_system_root(s.ctx, DesignRevisionId(revision_id), body.root_type_key, body.package_ref))
+def create_system_root(revision_id: UUID, body: SystemRootIn, s: RevisionWriteDep, response: Response) -> EntityOut:
+    with edited(response, revision_id):
+        r = _svc(s).create_system_root(s.ctx, DesignRevisionId(revision_id), body.root_type_key, body.package_ref)
+    return _entity(r)
 
 
 @router.post("/revisions/{revision_id}/stages", status_code=201, response_model=StageOut,
              summary="Instantiate a stage (N.2); Idempotency-Key required")
-def instantiate(revision_id: UUID, body: StageIn, s: SessionDep,
+def instantiate(revision_id: UUID, body: StageIn, s: RevisionWriteDep, response: Response,
                 idempotency_key: IdemKey) -> StageOut:
-    r = _svc(s).instantiate(s.ctx, DesignRevisionId(revision_id), body.stage_path, body.topology, body.configuration,
-                            idempotency_key)
+    with edited(response, revision_id):
+        r = _svc(s).instantiate(s.ctx, DesignRevisionId(revision_id), body.stage_path, body.topology, body.configuration,
+                                idempotency_key)
     return StageOut.model_validate(stage_to_json(r))
 
 
 @router.post("/revisions/{revision_id}/port-bindings", status_code=201, response_model=EntityOut,
              summary="Bind two ports (N.2)")
-def bind_ports(revision_id: UUID, body: BindingIn, s: SessionDep) -> EntityOut:
+def bind_ports(revision_id: UUID, body: BindingIn, s: RevisionWriteDep, response: Response) -> EntityOut:
     rev = DesignRevisionId(revision_id)
-    return _entity(_svc(s).bind_ports(s.ctx, rev, EntityRef(body.port_a, EntityKind.PORT_INSTANCE, rev),
-                                      EntityRef(body.port_b, EntityKind.PORT_INSTANCE, rev)))
+    with edited(response, revision_id):
+        r = _svc(s).bind_ports(s.ctx, rev, EntityRef(body.port_a, EntityKind.PORT_INSTANCE, rev),
+                               EntityRef(body.port_b, EntityKind.PORT_INSTANCE, rev))
+    return _entity(r)
 
 
 @router.post("/revisions/{revision_id}/structure:validate", response_model=ValidationOut,
              summary="Run CV-01…CV-12 and PORT_UNBOUND; store the system report (NEW N-99)")
-def validate(revision_id: UUID, s: SessionDep) -> ValidationOut:
-    r = _svc(s).validate_structure(s.ctx, DesignRevisionId(revision_id))
+def validate(revision_id: UUID, s: RevisionWriteDep, response: Response) -> ValidationOut:
+    with edited(response, revision_id):
+        r = _svc(s).validate_structure(s.ctx, DesignRevisionId(revision_id))
     return ValidationOut(revision_id=r.revision, findings=[FindingOut(code=f.code, severity=f.severity,
                                                                       element_path=f.element_path, message=f.message)
                                                            for f in r.findings])

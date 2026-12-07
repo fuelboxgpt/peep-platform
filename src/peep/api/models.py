@@ -79,6 +79,36 @@ class RevisionStateOut(BaseModel):
     state: str
 
 
+class PinnedPackageOut(BaseModel):
+    package_id: str
+    version: str
+    label: str
+    fixture: bool
+
+
+class RevisionOut(BaseModel):
+    revision_id: UUID
+    variant_id: UUID
+    parent_revision_id: UUID | None
+    state: str
+    freeze_class: str | None
+    version: int = Field(description="Edit-check version (NEW N-115); send it back as If-Match: \"rev-<version>\"")
+    etag: str = Field(description="The same version in ETag form, e.g. \"rev-3\"")
+    created_at: datetime
+    created_by: UUID
+    frozen_at: datetime | None
+    rejected_at: datetime | None
+    content_hash: str | None
+    lockfile_hash: str | None
+    fixture: bool = Field(description="True when any package pinned by this revision is FIXTURE-labelled (NEW N-116)")
+    packages: list[PinnedPackageOut] = Field(description="Packages pinned in lockfile section A")
+
+
+class RevisionPage(BaseModel):
+    items: list[RevisionOut]
+    next_cursor: str | None
+
+
 class ReturnIn(Strict):
     comments: str = Field(min_length=1)
 
