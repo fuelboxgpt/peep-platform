@@ -39,7 +39,8 @@ def main() -> int:
     key = (ROOT / "secrets" / "install_key").read_text(encoding="utf-8").strip()
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    assert call(opener, "GET", "/health")["status"] == "ok"
+    health = call(opener, "GET", "/health")
+    assert health["status"] == "ok" and health["packages_complete"] is True, health
     assert call(opener, "GET", "/projects", expect=401)["code"] == "UNAUTHENTICATED"
     assert call(opener, "POST", "/session:ticket", {"install_key": "wrong-" + key}, expect=401)["code"] == "UNAUTHENTICATED"
     t = call(opener, "POST", "/session:ticket", {"install_key": key}, expect=201)     # what the launcher does
@@ -48,8 +49,9 @@ def main() -> int:
     print(f"     signed in as {me['display_name']} ({me['auth_mode']})")
     p = call(opener, "POST", "/projects", {"project_code": f"SMOKE-{secrets.token_hex(3)}", "name": "FIXTURE smoke"}, expect=201)
     assert any(x["project_id"] == p["project_id"] for x in call(opener, "GET", "/projects")["items"])
-    pkgs = call(opener, "GET", "/packages")["items"]           # PKG-01: the install step published the shipped packages
-    assert len(pkgs) == 6 and all(x["fixture"] for x in pkgs), pkgs
+    page = call(opener, "GET", "/packages?limit=200")         # PKG-01: the install step published the shipped packages
+    pkgs = [x for x in page["items"] if x["scope"] == "TENANT"]
+    assert page["shipped_complete"] is True and len(pkgs) == 6 and all(x["fixture"] for x in pkgs), page
     print(f"     {len(pkgs)} knowledge packages loaded, all marked FIXTURE")
     fresh = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     assert call(fresh, "GET", link, expect=401)["code"] == "UNAUTHENTICATED"

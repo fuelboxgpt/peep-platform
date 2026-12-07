@@ -320,6 +320,18 @@
             "title": "Identity Installed",
             "type": "boolean"
           },
+          "packages_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "False when a shipped knowledge package is not loaded (details in GET /packages); null when the database cannot be read (PKG-01)",
+            "title": "Packages Complete"
+          },
           "status": {
             "enum": [
               "ok",
@@ -413,11 +425,25 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "shipped_complete": {
+            "description": "False when a package shipped with PEEP is not loaded (owner decision 'Start, but show a warning', PKG-01)",
+            "title": "Shipped Complete",
+            "type": "boolean"
+          },
+          "shipped_problems": {
+            "items": {
+              "$ref": "#/components/schemas/ShippedProblemOut"
+            },
+            "title": "Shipped Problems",
+            "type": "array"
           }
         },
         "required": [
           "items",
-          "next_cursor"
+          "next_cursor",
+          "shipped_complete",
+          "shipped_problems"
         ],
         "title": "PackagePage",
         "type": "object"
@@ -930,6 +956,41 @@
           "auth_mode"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "ShippedProblemOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          }
+        },
+        "required": [
+          "file",
+          "package",
+          "code",
+          "message"
+        ],
+        "title": "ShippedProblemOut",
         "type": "object"
       },
       "StageIn": {
@@ -1517,7 +1578,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "List the knowledge packages this install can use, with their FIXTURE flag (NEW N-110)",
+        "summary": "List the knowledge packages this install can use, with their FIXTURE flag and whether the shipped set is complete (NEW N-110, APPROVED owner 2026-12-07)",
         "tags": [
           "packages"
         ]

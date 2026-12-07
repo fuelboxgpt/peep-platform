@@ -34,7 +34,7 @@ ROUTE_MAP = {
     ("GET", "/api/v1/products/{product_id}"): "NEW N-97",
     ("GET", "/api/v1/products/{product_id}/variants"): "NEW N-97",
     ("GET", "/api/v1/variants/{variant_id}"): "NEW N-97",
-    ("GET", "/api/v1/packages"): "NEW N-110 (PKG-01)",
+    ("GET", "/api/v1/packages"): "NEW N-110 (PKG-01), APPROVED owner 2026-12-07",
     ("POST", "/api/v1/variants/{variant_id}/revisions"): "N.2 Create draft",
     ("POST", "/api/v1/revisions/{revision_id}:submit"): "N.2 Lifecycle",
     ("POST", "/api/v1/revisions/{revision_id}:return"): "N.2 Lifecycle",

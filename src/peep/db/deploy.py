@@ -6,7 +6,8 @@
 2. ``ALTER ROLE peep_app LOGIN PASSWORD …`` (0001: "LOGIN is set by deployment");
 3. the local identity bootstrap (``peep.identity.local.bootstrap``) through the ``peep_app`` login;
 4. the packages shipped with PEEP (``peep.knowledge.shipped``; task PKG-01, owner decision "Install step loads them"):
-   new versions are published, versions already published are left alone; a refused package is reported on the log.
+   new versions are published, versions already published are left alone; a package that cannot be loaded is
+   reported on the log and the API still starts (owner decision "Start, but show a warning").
 """
 
 from __future__ import annotations
@@ -19,8 +20,7 @@ import psycopg
 from psycopg import sql
 
 from peep.identity.local import LocalIdentityConfig, bootstrap
-from peep.knowledge.shipped import publish_shipped
-from peep.shared.errors import PortError
+from peep.knowledge.shipped import SHIPPED_DIR, ShippedProblem, line, publish_shipped
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -76,16 +76,22 @@ def prepare(admin_dsn: str, app_password: str, identity: LocalIdentityConfig, ap
         load_shipped(conn, identity)
 
 
-def load_shipped(conn: psycopg.Connection, identity: LocalIdentityConfig) -> bool:
-    """Publish the shipped packages and print one line per package. A refused package (for example PACKAGE_IMMUTABLE:
-    changed content under an old version) is reported on the log and does not stop the API from starting; the packages
-    published before it stay, nothing after it is loaded. Returns False when a package was refused."""
+def load_shipped(conn: psycopg.Connection, identity: LocalIdentityConfig, directory: Path | None = None) -> bool:
+    """Publish the shipped packages and print one line per package as it is decided. Owner decision "Start, but show a
+    warning" (tasks/PKG-01/DECISIONS.md): any package that cannot be loaded, for any reason, is printed as
+    ``packages: NOT LOADED …`` and the API still starts; ``/health`` and ``GET /packages`` then report the shipped set
+    as incomplete. Returns False when something was not loaded."""
+    def report(item) -> None:
+        bad = isinstance(item, ShippedProblem)
+        print(f"packages: {line(item)}", file=sys.stderr if bad else sys.stdout, flush=True)
+
     try:
-        for r in publish_shipped(conn, tenant_id=identity.tenant_id, publisher=identity.user_id):
-            print(f"packages: {r.action} {r.package}@{r.version}{' (contains FIXTURE content)' if r.fixture else ''}",
-                  flush=True)
-    except PortError as e:
-        print(f"packages: NOT LOADED — {e.code}: {e.message}. The API starts with the packages loaded so far; "
-              "fix the package files and run: python -m peep.knowledge.shipped", file=sys.stderr, flush=True)
+        run = publish_shipped(conn, tenant_id=identity.tenant_id, publisher=identity.user_id,
+                              directory=directory or SHIPPED_DIR, report=report)
+    except Exception as e:  # noqa: BLE001 — owner rule "Start, but show a warning": report any failure and start
+        print(f"packages: NOT LOADED — {type(e).__name__}: {e}", file=sys.stderr, flush=True)
         return False
-    return True
+    if not run.complete:
+        print(f"packages: INCOMPLETE — {len(run.problems)} shipped package(s) not loaded; the API starts with the "
+              "others. Fix the package files, then run: python -m peep.knowledge.shipped", file=sys.stderr, flush=True)
+    return run.complete

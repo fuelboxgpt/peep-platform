@@ -53,7 +53,8 @@ docker compose ps          # db and app "healthy" within about 2 minutes (PT-02)
 
 On first start the `app` container runs the forward-only migrations, enables the `peep_app` database login and creates
 the local tenant, organisation and user. It then loads the knowledge packages shipped with PEEP (task PKG-01); the log
-(`docker compose logs app`) lists each one as `PUBLISHED` on first start and `ALREADY_PUBLISHED` on later starts.
+(`docker compose logs app`) lists each one as `PUBLISHED` on first start and `ALREADY_PUBLISHED` on later starts
+(see §5 if one cannot be loaded).
 
 **The shipped packages contain FIXTURE content.** They are the six S1 packages (port types, switching cells, inverter
 topologies, system root, DC link, parameter definitions). Each says in its own label which parts are FIXTURE — test data
@@ -88,10 +89,15 @@ page on another origin tried to change data (owner answer OQ-8, tasks/CL-07b/DEC
 * Stop: `docker compose stop`. Start again: `docker compose up -d`.
 * Upgrade: `git pull`, then `docker compose up -d --build` (migrations run and new package versions are loaded on start;
   the automatic pre-upgrade backup of V.6 is not built yet — take a manual backup first).
-* Reload the shipped packages without restarting: `docker compose exec app python -m peep.knowledge.shipped`. Packages
-  already loaded are left as they are. If a shipped package changed but kept its version number, the command stops with
-  `PACKAGE_IMMUTABLE` and loads nothing more: published packages never change, so a changed package needs a new version.
-  At start-up the same refusal is written to the log as `packages: NOT LOADED …` and the API still starts.
+* Reload the shipped packages without restarting: `docker compose exec app python -m peep.knowledge.shipped`. It prints
+  one line per package; packages already loaded are left as they are.
+* **If a shipped package cannot be loaded** (a damaged file, or a package that changed but kept its version number —
+  published packages never change, so a changed package needs a new version), PEEP still starts with the packages that
+  did load (owner decision "Start, but show a warning", tasks/PKG-01/DECISIONS.md). Packages that depend on the failed
+  one are not loaded either. You see it in three places: the log (`packages: NOT LOADED …` and `packages: INCOMPLETE …`),
+  `/api/v1/health` (`"packages_complete": false`; the status stays `ok`) and `GET /api/v1/packages`
+  (`"shipped_complete": false` and a `shipped_problems` list naming each package and why). The web UI (UI-01) shows a
+  warning banner. The reload command ends with exit code 1 while anything is missing.
 * Manual backup: `docker compose exec db pg_dump -U peep -d peep -Fc -f /tmp/peep.dump` then
   `docker compose cp db:/tmp/peep.dump .\peep.dump`. (Scripted backup/restore for PT-05 is not built yet.)
 

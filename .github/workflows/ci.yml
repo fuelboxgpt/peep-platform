@@ -47,6 +47,11 @@ jobs:
       - run: python tools/install/new_env.py --user "ci\\runner" --container-readable
       - run: docker compose up -d --build --wait db app
       - run: python tools/install/smoke_stack.py
+      # PKG-01: the documented reload command, run in the container; every shipped package is already published
+      - run: |
+          set -o pipefail
+          docker compose exec -T app python -m peep.knowledge.shipped | tee /tmp/reload.txt
+          test "$(grep -c '^ALREADY_PUBLISHED' /tmp/reload.txt)" = 6
       - run: bash tools/install/check_bind_addresses.sh
       - if: failure()
         run: docker compose logs

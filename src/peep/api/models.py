@@ -271,6 +271,8 @@ class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     database: bool
     identity_installed: bool
+    packages_complete: bool | None = Field(None, description="False when a shipped knowledge package is not loaded "
+                                           "(details in GET /packages); null when the database cannot be read (PKG-01)")
 
 
 class ProblemOut(BaseModel):
@@ -302,6 +304,16 @@ class PackageOut(BaseModel):
     published_at: datetime
 
 
+class ShippedProblemOut(BaseModel):
+    file: str
+    package: str | None
+    code: str
+    message: str
+
+
 class PackagePage(BaseModel):
     items: list[PackageOut]
     next_cursor: str | None
+    shipped_complete: bool = Field(description="False when a package shipped with PEEP is not loaded (owner decision "
+                                   "'Start, but show a warning', PKG-01)")
+    shipped_problems: list[ShippedProblemOut]
