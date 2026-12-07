@@ -6,9 +6,9 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
-from peep.api.deps import Session, SessionDep
+from peep.api.deps import RevisionWriteDep, Session, edited
 from peep.api.models import (
     ContextIn,
     ContextsOut,
@@ -67,22 +67,25 @@ def _write(item: ParameterItemIn, i: int) -> ParameterWrite:
 
 @router.post("/revisions/{revision_id}/contexts", status_code=201, response_model=EntityOut,
              summary="Create an operating context, e.g. DESIGN_WIDE (NEW N-100)")
-def create_context(revision_id: UUID, body: ContextIn, s: SessionDep) -> EntityOut:
-    r = _svc(s).create_context(s.ctx, DesignRevisionId(revision_id), body.context_type, body.key, body.variables)
+def create_context(revision_id: UUID, body: ContextIn, s: RevisionWriteDep, response: Response) -> EntityOut:
+    with edited(response, revision_id):
+        r = _svc(s).create_context(s.ctx, DesignRevisionId(revision_id), body.context_type, body.key, body.variables)
     return EntityOut(id=r.id, kind=r.kind.value, revision_id=r.revision)
 
 
 @router.post("/revisions/{revision_id}/envelopes", status_code=201, response_model=ContextsOut,
              summary="Create an operating envelope with its named operating points (N.2)")
-def create_envelope(revision_id: UUID, body: EnvelopeIn, s: SessionDep) -> ContextsOut:
-    refs = _svc(s).create_envelope(s.ctx, DesignRevisionId(revision_id), body.key, body.variables, body.named_points)
+def create_envelope(revision_id: UUID, body: EnvelopeIn, s: RevisionWriteDep, response: Response) -> ContextsOut:
+    with edited(response, revision_id):
+        refs = _svc(s).create_envelope(s.ctx, DesignRevisionId(revision_id), body.key, body.variables, body.named_points)
     return ContextsOut(contexts=[EntityOut(id=r.id, kind=r.kind.value, revision_id=r.revision) for r in refs])
 
 
 @router.put("/revisions/{revision_id}/parameters", response_model=ParametersOut,
             summary="Batch upsert of parameter values by (path, definition, context), one transaction (N.2)")
-def put_parameters(revision_id: UUID, body: ParametersIn, s: SessionDep) -> ParametersOut:
-    items = [_write(x, i) for i, x in enumerate(body.values)]
-    refs = _svc(s).set_parameters(s.ctx, DesignRevisionId(revision_id), items)
+def put_parameters(revision_id: UUID, body: ParametersIn, s: RevisionWriteDep, response: Response) -> ParametersOut:
+    with edited(response, revision_id):
+        items = [_write(x, i) for i, x in enumerate(body.values)]
+        refs = _svc(s).set_parameters(s.ctx, DesignRevisionId(revision_id), items)
     return ParametersOut(written=[WrittenOut(instance_id=r.id, path=x.path, definition=x.definition, context=x.context)
                                   for r, x in zip(refs, body.values, strict=True)])

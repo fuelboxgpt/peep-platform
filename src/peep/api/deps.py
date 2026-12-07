@@ -9,15 +9,18 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import re
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from typing import Annotated, Any, TypeVar
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Header, Query, Request, Response
 
 from peep.identity.local import Principal
+from peep.revision.state_port import capture_versions
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
@@ -104,7 +107,47 @@ def jsonable(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
 
 
+# ------------------------------------------------------------------ N.2 edit check (NEW N-115, task UI-01a)
+_ETAG = re.compile(r'^"rev-([1-9][0-9]{0,17})"$')
+
+
+def etag(version: int) -> str:
+    """ETag of a revision version, in the N.2 example form ``"rev-13"``."""
+    return f'"rev-{version}"'
+
+
+def if_match(value: Annotated[str | None, Header(
+        alias="If-Match", description='The revision ETag last read, e.g. "rev-12" (N.2). A stale value is 409 '
+        'REVISION_CONFLICT; absent or * means no check (NEW N-115).')] = None) -> int | None:
+    if value is None or value.strip() == "*":
+        return None
+    m = _ETAG.match(value.strip())
+    if not m:
+        raise PortError("REQ_SCHEMA_INVALID", 'If-Match must be one revision ETag such as "rev-12"',
+                        details={"field": "If-Match"})
+    return int(m.group(1))
+
+
+def revision_write(s: Annotated[Session, Depends(session)],
+                   expected: Annotated[int | None, Depends(if_match)]) -> Session:
+    """The session of a revision write: the CallContext carries the If-Match version, checked inside the service's
+    own transaction (``peep.revision.state_port.claim_edit``)."""
+    return replace(s, ctx=replace(s.ctx, expected_version=expected))
+
+
+@contextmanager
+def edited(response: Response, revision: UUID) -> Iterator[None]:
+    """Run a revision write and send the version it produced as ``ETag``. Nothing is set when the call fails or did not
+    edit (an idempotent replay)."""
+    with capture_versions() as claimed:
+        yield
+        version = claimed.get(revision)
+    if version is not None:
+        response.headers["ETag"] = etag(version)
+
+
 HostDep = Annotated[None, Depends(check_host)]
 PrincipalDep = Annotated[Principal, Depends(principal)]
 SessionDep = Annotated[Session, Depends(session)]
 PageDep = Annotated[PageParams, Depends(page_params)]
+RevisionWriteDep = Annotated[Session, Depends(revision_write)]

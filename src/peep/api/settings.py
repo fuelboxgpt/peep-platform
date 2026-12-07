@@ -40,6 +40,9 @@ def check_bind_host(host: str, in_container: bool) -> str:
                         "0.0.0.0 only inside the app container (PEEP_CONTAINER=1) behind a 127.0.0.1 publication")
 
 
+DEFAULT_UI_DIR = Path(__file__).resolve().parents[3] / "ui" / "dist"     # repository checkout; the image sets PEEP_UI_DIR
+
+
 @dataclass(frozen=True)
 class Settings:
     database_dsn: str
@@ -49,6 +52,7 @@ class Settings:
     bind_host: str = "127.0.0.1"
     bind_port: int = 8080
     in_container: bool = False
+    ui_dir: Path = field(default=DEFAULT_UI_DIR)            # built web UI (N-117); missing: a "not built" page
 
     def __post_init__(self) -> None:
         check_bind_host(self.bind_host, self.in_container)
@@ -80,4 +84,5 @@ class Settings:
                    session_ttl_s=int(float(env.get("PEEP_SESSION_HOURS", "12")) * 3600),
                    bind_host=env.get("PEEP_BIND_HOST", "127.0.0.1").strip() or "127.0.0.1",
                    bind_port=int(env.get("PEEP_BIND_PORT", "8080")),
-                   in_container=env.get("PEEP_CONTAINER", "") == "1")
+                   in_container=env.get("PEEP_CONTAINER", "") == "1",
+                   ui_dir=Path(env.get("PEEP_UI_DIR", "").strip() or DEFAULT_UI_DIR))

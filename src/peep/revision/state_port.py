@@ -6,9 +6,15 @@ WP2 owns ``wp2.design_revision``. WP3 and WP4A call these functions inside their
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from uuid import UUID
 
 from peep.shared.errors import PortError
+
+# Versions raised by claim_edit in the current request, revision -> version (read by the API for the ETag header).
+_CLAIMED: ContextVar[dict[UUID, int] | None] = ContextVar("peep_claimed_versions", default=None)
 
 
 def revision_state(c, revision: UUID) -> str | None:
@@ -27,3 +33,40 @@ def require_draft(c, revision: UUID) -> str:
     if state != "DRAFT":
         raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {state}")
     return state
+
+
+def claim_edit(c, revision: UUID, expected: int | None) -> int:
+    """N-115 edit check: raise the revision's version once per transaction and return it.
+
+    ``expected`` is the version the caller last read (``If-Match``); None skips the check. A stale value is
+    REVISION_CONFLICT (N.2, 409). The row is locked, so two writers on one revision are serialised and the second one
+    sees the first one's version. Several edits inside one transaction raise the version once (``version_tx``), and the
+    check compares against the version the transaction started from. Call it inside the writing transaction, as
+    ``peep_wp2``, after the state check.
+    """
+    row = c.execute("SELECT version, version_tx IS NOT DISTINCT FROM pg_current_xact_id() FROM wp2.design_revision "
+                    "WHERE id = %s FOR UPDATE", (revision,)).fetchone()
+    if row is None:
+        raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+    version, mine = row
+    base = version - 1 if mine else version
+    if expected is not None and expected != base:
+        raise PortError("REVISION_CONFLICT", f"revision {revision} is at version {base}, the request expected {expected}",
+                        details={"current_version": base, "expected_version": expected})
+    if not mine:
+        version = c.execute("UPDATE wp2.design_revision SET version = version + 1, version_tx = pg_current_xact_id() "
+                            "WHERE id = %s RETURNING version", (revision,)).fetchone()[0]
+    claimed = _CLAIMED.get()
+    if claimed is not None:
+        claimed[revision] = version
+    return version
+
+
+@contextmanager
+def capture_versions() -> Iterator[dict[UUID, int]]:
+    """Collect the versions raised by claim_edit inside the block (same thread and context)."""
+    token = _CLAIMED.set({})
+    try:
+        yield _CLAIMED.get()
+    finally:
+        _CLAIMED.reset(token)

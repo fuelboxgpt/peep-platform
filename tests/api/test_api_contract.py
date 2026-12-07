@@ -35,6 +35,10 @@ ROUTE_MAP = {
     ("GET", "/api/v1/products/{product_id}/variants"): "NEW N-97",
     ("GET", "/api/v1/variants/{variant_id}"): "NEW N-97",
     ("GET", "/api/v1/packages"): "NEW N-110 (PKG-01), APPROVED owner 2026-12-07",
+    ("GET", "/api/v1/variants/{variant_id}/revisions"): "NEW N-111 (UI-01a), APPROVED owner 2026-12-08",
+    ("GET", "/api/v1/revisions/{revision_id}"): "NEW N-112 / N-116 (UI-01a), APPROVED owner 2026-12-08",
+    ("GET", "/"): "NEW N-117 web UI (UI-01a), APPROVED owner 2026-12-08",
+    ("GET", "/assets/{name}"): "NEW N-117 web UI files (UI-01a), APPROVED owner 2026-12-08",
     ("POST", "/api/v1/variants/{variant_id}/revisions"): "N.2 Create draft",
     ("POST", "/api/v1/revisions/{revision_id}:submit"): "N.2 Lifecycle",
     ("POST", "/api/v1/revisions/{revision_id}:return"): "N.2 Lifecycle",
@@ -80,7 +84,7 @@ def served_routes(application) -> set[tuple[str, str]]:
             else:
                 for m in getattr(r, "methods", None) or {"ANY"}:
                     if m not in ("HEAD", "OPTIONS"):
-                        out.add((m, prefix + r.path))
+                        out.add((m, re.sub(r":\w+}", "}", prefix + r.path)))   # "{x:path}" is "{x}" in the schema
     walk(application.routes)
     return out
 
@@ -94,7 +98,8 @@ def test_every_route_maps_to_n2_or_a_new_item():
 
 
 #: Routes that need no session (the sign-in steps and the health probe); every other route must refuse without one.
-OPEN_ROUTES = {("GET", "/api/v1/health"), ("POST", "/api/v1/session:ticket"), ("GET", "/api/v1/session:login")}
+OPEN_ROUTES = {("GET", "/api/v1/health"), ("POST", "/api/v1/session:ticket"), ("GET", "/api/v1/session:login"),
+               ("GET", "/"), ("GET", "/assets/{name}")}   # the UI files hold no data (N-117); every value comes from /api/v1
 
 
 @pytest.mark.parametrize("cookie", [None, "forged-session-id"])

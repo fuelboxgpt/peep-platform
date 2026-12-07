@@ -26,8 +26,8 @@ electronics designer can, without any command line:
 
 | Branch | Delivers | Size |
 |---|---|---|
-| **UI-01a** Foundation and workspace | Front-end project (`ui/`: React + TypeScript + Vite), built into the app image and served by the API; sign-in state and sign-out; projects / products / variants / revisions pages; the read routes below; edit check (revision version + `ETag`/`If-Match`); packages banner and FIXTURE badge; CI: UI lint, type check, unit tests, Playwright smoke | about 1–1.5 days + review |
-| **UI-01b** Engineering pages | Structure builder and tree, contexts and parameter grid, lifecycle buttons, freeze with P1–P6, lockfile view and verify, optional passkey (off by default); Playwright end-to-end test of the full S2 criterion-2 flow | about 1.5–2 days + review |
+| **UI-01a** Foundation and workspace | Front-end project (`ui/`: React + TypeScript + Vite), built into the app image and served by the API; sign-in state and sign-out; projects / products / variants / revisions pages; N-111, N-112, N-115, N-116, N-117; packages banner and FIXTURE badge; CI: UI lint, type check, unit tests, Playwright smoke | about 1–1.5 days + review |
+| **UI-01b** Engineering pages | Structure builder and tree, contexts and parameter grid (N-113, N-114), lifecycle buttons, freeze with P1–P6, lockfile view and verify, optional passkey (N-118, off by default); the UI's own conflict handling (409 → message and reload); Playwright end-to-end test of the full S2 criterion-2 flow | about 1.5–2 days + review |
 
 Reason: two smaller reviews find more per round, and you can open and try the workspace pages after UI-01a while
 UI-01b is built.

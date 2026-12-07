@@ -86,9 +86,10 @@ class ParameterServiceImpl:
                                                    "RECORD" if kind == EntityKind.PARAMETER_PROPOSAL else "CONTENT", revision))
 
     @staticmethod
-    def _editable(c, revision: UUID) -> None:
+    def _editable(c, revision: UUID, ctx: CallContext) -> None:
         with as_module(c, "peep_wp2"):                          # WP2 owns the revision state (PR-S1-104)
             wp2.require_draft(c, revision)
+            wp2.claim_edit(c, revision, ctx.expected_version)   # N-115 edit check
 
     @staticmethod
     def _human(ctx: CallContext, what: str) -> None:
@@ -218,7 +219,7 @@ class ParameterServiceImpl:
         if not _KEY.match(key):
             raise PortError("CONTEXT_UNDEFINED", f"bad context key {key!r}")
         with self._uow() as c:
-            self._editable(c, revision)
+            self._editable(c, revision, ctx)
             vars_ = self._check_variables(c, variables)
             cid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
@@ -234,7 +235,7 @@ class ParameterServiceImpl:
         ctx.with_budget(30).check("create_envelope")
         self._human(ctx, "create envelopes")
         with self._uow() as c:
-            self._editable(c, revision)
+            self._editable(c, revision, ctx)
             env_vars = self._check_variables(c, variables)
             eid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_ENVELOPE, eid, revision)       # R-08 (CX-CL-11d-D-001)
@@ -260,7 +261,7 @@ class ParameterServiceImpl:
         ctx.check("set_parameter")
         self._human(ctx, "write parameter values")
         with self._uow() as c:
-            self._editable(c, revision)
+            self._editable(c, revision, ctx)
             return self._write(c, revision, bindable, definition_version, context, attributes, value, override_reason,
                                provenance_extra=None)
 
@@ -277,7 +278,7 @@ class ParameterServiceImpl:
             raise PortError("REQ_SCHEMA_INVALID", "a parameter batch needs at least one value")
         out: list[EntityRef] = []
         with self._uow() as c:
-            self._editable(c, revision)
+            self._editable(c, revision, ctx)
             for i, w in enumerate(items):
                 try:
                     out.append(self._write(c, revision, w.bindable, w.definition_version, w.context, w.attributes, w.value,
@@ -429,7 +430,7 @@ class ParameterServiceImpl:
             if not r:
                 raise PortError("PROPOSAL_NOT_FOUND", f"proposal {proposal.id} not found")
             revision = r[0]
-            self._editable(c, revision)
+            self._editable(c, revision, ctx)
             attrs = ParameterAttributes(behaviour=r[13], configurability=r[14], lock_stage="NONE",
                                         epistemic_status=epistemic_status, provenance="ADOPTED_PROPOSAL", source_ref=source_ref)
             override = f"adopted proposal: {r[12]}" if r[14] == "NOT_SETTABLE" else None

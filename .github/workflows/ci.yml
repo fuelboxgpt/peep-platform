@@ -36,6 +36,24 @@ jobs:
           ruff check spikes
           pytest -q tests/spikes/gd01
           python -m spikes.gd01.harness.measure --quick --out /tmp/gd01_quick.json
+  ui:
+    # UI-01a (packet §4 criterion 7): lint, type check, unit tests and the production build of the web UI
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
   stack:
     # DEP-01 (packet criterion 8): the install steps on a clean Linux runner, as far as they apply off Windows.
     runs-on: ubuntu-latest
@@ -53,6 +71,21 @@ jobs:
           docker compose exec -T app python -m peep.knowledge.shipped | tee /tmp/reload.txt
           test "$(grep -c '^ALREADY_PUBLISHED' /tmp/reload.txt)" = 6
       - run: bash tools/install/check_bind_addresses.sh
+      # UI-01a: the browser test against the running container (page served by the API, N-117)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+        working-directory: ui
+      - run: npx playwright test
+        working-directory: ui
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: ui/test-results
       - if: failure()
         run: docker compose logs
       - if: always()

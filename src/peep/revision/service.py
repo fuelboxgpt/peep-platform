@@ -21,6 +21,7 @@ from psycopg.types.json import Jsonb
 from peep.db.copying import copy_table
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
+from peep.knowledge.shipped import is_fixture
 from peep.parameters import revision_port as wp3_port
 from peep.revision import content as content_mod
 from peep.revision import lockfile
@@ -28,10 +29,13 @@ from peep.revision.audit import record_rejected_frozen_write  # noqa: F401  (re-
 from peep.revision.ports import (
     FreezeClass,
     FreezeEvaluation,
+    PinnedPackage,
     PreconditionResult,
+    RevisionInfo,
     RevisionState,
     VerificationReport,
 )
+from peep.revision.state_port import claim_edit
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 from peep.shared.ids import DesignRevisionId, VariantId
@@ -95,6 +99,40 @@ class RevisionServiceImpl:
     def _expect(state: str, allowed: str, op: str) -> None:
         if state != allowed:
             raise PortError("ILLEGAL_TRANSITION", f"{op} needs a {allowed} revision (state {state})")
+
+    # ------------------------------------------------------------------ reads (NEW N-111, N-112; UI-01a)
+    _INFO = ("SELECT r.id, r.variant_id, r.parent_revision_id, r.state, r.freeze_class, r.version, r.created_at, "
+             "r.created_by, r.frozen_at, r.rejected_at, r.content_hash, r.lockfile_hash FROM wp2.design_revision r ")
+
+    def _info(self, c, row: tuple) -> RevisionInfo:
+        pins = c.execute("SELECT p.package_id, p.version, coalesce(p.content->>'label', '') FROM wp2.lockfile_package_pin l "
+                         "JOIN wp2.package_version p ON p.id = l.package_version_id WHERE l.design_revision_id = %s "
+                         "ORDER BY p.package_id, p.version", (row[0],)).fetchall()
+        packages = tuple(PinnedPackage(x[0], x[1], x[2], is_fixture(x[2])) for x in pins)
+        return RevisionInfo(DesignRevisionId(row[0]), VariantId(row[1]), DesignRevisionId(row[2]) if row[2] else None,
+                            RevisionState(row[3]), FreezeClass(row[4]) if row[4] else None, row[5], row[6], row[7], row[8],
+                            row[9], row[10].strip() if row[10] else None, row[11].strip() if row[11] else None, packages,
+                            any(x.fixture for x in packages))
+
+    def get_revision(self, ctx: CallContext, revision: DesignRevisionId) -> RevisionInfo:
+        """One revision with its state, edit-check version, pinned packages and FIXTURE flag (N-112, N-116).
+
+        Timeout: 5 s. Errors: REVISION_NOT_FOUND (also for another tenant's revision: row-level security).
+        """
+        ctx.with_budget(5).check("get_revision")
+        with self._uow() as c:
+            row = c.execute(self._INFO + "WHERE r.id = %s", (revision,)).fetchone()
+            if not row:
+                raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+            return self._info(c, row)
+
+    def list_revisions(self, ctx: CallContext, variant: VariantId) -> list[RevisionInfo]:
+        """The variant's revisions, newest first by creation time, ties by id (N-111). An unknown variant gives an empty
+        list here; the API checks the variant through the workspace port first. Timeout: 5 s."""
+        ctx.with_budget(5).check("list_revisions")
+        with self._uow() as c:
+            rows = c.execute(self._INFO + "WHERE r.variant_id = %s ORDER BY r.created_at DESC, r.id", (variant,)).fetchall()
+            return [self._info(c, r) for r in rows]
 
     # ------------------------------------------------------------------ R-01 create_draft and R-06 copy
     def create_draft(self, ctx: CallContext, variant: VariantId, parent: DesignRevisionId | None = None) -> DesignRevisionId:
@@ -181,6 +219,7 @@ class RevisionServiceImpl:
             state, author = self._lock(c, revision)[:2]
             self._expect(state, "DRAFT", "submit")
             self._gc06(ctx, author, None)
+            claim_edit(c, revision, ctx.expected_version)         # N-115
             doc = lockfile.write_header(c, self.tenant, revision)
             self._transition(c, ctx, revision, "DRAFT", "IN_REVIEW")
             c.execute("UPDATE wp2.design_revision SET state = 'IN_REVIEW' WHERE id = %s", (revision,))
@@ -193,6 +232,7 @@ class RevisionServiceImpl:
         self._note(comments, "return_to_draft", "comments")
         with self._uow() as c:
             self._expect(self._lock(c, revision)[0], "IN_REVIEW", "return_to_draft")
+            claim_edit(c, revision, ctx.expected_version)         # N-115
             self._transition(c, ctx, revision, "IN_REVIEW", "DRAFT", comments)
             c.execute("UPDATE wp2.design_revision SET state = 'DRAFT' WHERE id = %s", (revision,))
             c.execute("DELETE FROM wp2.lockfile WHERE design_revision_id = %s", (revision,))
@@ -204,6 +244,7 @@ class RevisionServiceImpl:
         self._note(reason, "reject", "reason")
         with self._uow() as c:
             self._expect(self._lock(c, revision)[0], "IN_REVIEW", "reject")
+            claim_edit(c, revision, ctx.expected_version)         # N-115
             self._transition(c, ctx, revision, "IN_REVIEW", "REJECTED", reason)    # before the state change (N-77)
             c.execute("UPDATE wp2.design_revision SET state = 'REJECTED', rejected_at = now() WHERE id = %s", (revision,))
             self._audit(c, ctx, "REJECT", revision)
@@ -232,6 +273,7 @@ class RevisionServiceImpl:
                 refusal = self._refusal(prior[0], [(p, True) for p in stored.preconditions], blocking_of=self._blocking(c, prior[0]))
             else:
                 self._expect(state, "IN_REVIEW", "request_freeze")
+                claim_edit(c, revision, ctx.expected_version)     # N-115; a replay above returns without a version check
                 eid, refusal = self._evaluate_and_store(c, ctx, revision, freeze_class, idempotency_key)
                 result = self._stored_evaluation(c, eid)
         if refusal:                         # the evaluation is stored either way (I-1); a replay raises the same refusal

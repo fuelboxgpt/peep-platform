@@ -69,10 +69,15 @@ Double-click **PEEP** on the desktop. The launcher decrypts the DPAPI-protected 
 `POST http://127.0.0.1:8080/api/v1/session:ticket` (the API compares its salted hash, in constant time, with the stored
 hash), receives a one-time ticket (valid once, for 120 seconds) and opens
 `http://127.0.0.1:8080/api/v1/session:login?ticket=...` in your browser. The API answers with a session cookie
-(HttpOnly, SameSite=Strict, sent only to 127.0.0.1) and shows the signed-in user at `/api/v1/session`.
-Until UI-01 delivers the web UI there is no browsable documentation page: the built-in docs page is switched off
-because it loads scripts from the internet (PR-CL07B-001). The API description is the file
+(HttpOnly, SameSite=Strict, sent only to 127.0.0.1) and opens the **PEEP web page** at `http://127.0.0.1:8080/`
+(UI-01a). There you create projects, products, variants and designs; every design shows its state, its version number
+(it changes with every edit, so a second browser tab cannot silently overwrite the first one) and a red **FIXTURE**
+badge when it is built on the shipped test packages. If you open the page without signing in it says so and asks you
+to use the PEEP shortcut. Structure, parameters and freeze screens follow in UI-01b. The web page is served by the same
+`app` container on the same address; nothing else is published. The API's built-in docs page stays switched off
+because it loads scripts from the internet (PR-CL07B-001); the API description is the file
 `contracts/openapi/peep-api.v1.json` in the repository (also served, after sign-in, at `/api/v1/openapi.json`).
+This guide has no screenshots of the Windows steps: they are proved only by your PT checks.
 
 Sessions end after 12 hours (`PEEP_SESSION_HOURS` in `.env`) and when the `app` container restarts; double-click PEEP
 again. Without a valid session every API request is refused with `401 UNAUTHENTICATED` ("sign in again");
@@ -96,8 +101,8 @@ page on another origin tried to change data (owner answer OQ-8, tasks/CL-07b/DEC
   did load (owner decision "Start, but show a warning", tasks/PKG-01/DECISIONS.md). Packages that depend on the failed
   one are not loaded either. You see it in three places: the log (`packages: NOT LOADED …` and `packages: INCOMPLETE …`),
   `/api/v1/health` (`"packages_complete": false`; the status stays `ok`) and `GET /api/v1/packages`
-  (`"shipped_complete": false` and a `shipped_problems` list naming each package and why). The web UI (UI-01) shows a
-  warning banner. The reload command ends with exit code 1 while anything is missing.
+  (`"shipped_complete": false` and a `shipped_problems` list naming each package and why). The web page shows a yellow
+  "Knowledge packages incomplete" banner listing them. The reload command ends with exit code 1 while anything is missing.
 * Manual backup: `docker compose exec db pg_dump -U peep -d peep -Fc -f /tmp/peep.dump` then
   `docker compose cp db:/tmp/peep.dump .\peep.dump`. (Scripted backup/restore for PT-05 is not built yet.)
 
@@ -126,7 +131,7 @@ Nothing below has been executed on the owner's PC. A PT check passes only when y
 | Test | Procedure | Pass criterion (V.6) | Script / help | Status |
 |---|---|---|---|---|
 | PT-01 Install | From a clean user account: sections 1–3 of this guide, timing your hands-on time; then double-click PEEP | Running stack in ≤ 60 min, written steps only | this guide; `install.ps1`. The proof that the key hash reaches the container is that the launcher signs in; the symptom if not is in section 4 | Not run (owner) |
-| PT-02 Health | `docker compose ps`; open `http://127.0.0.1:8080/api/v1/health`; double-click PEEP and see your user at `/api/v1/session` | All services healthy within 2 min of start | compose healthchecks; CI runs `tools/install/smoke_stack.py` on Linux | Not run on Windows |
+| PT-02 Health | `docker compose ps`; open `http://127.0.0.1:8080/api/v1/health`; double-click PEEP: the PEEP web page opens with your user name at the top right | All services healthy within 2 min of start | compose healthchecks; CI runs `tools/install/smoke_stack.py` on Linux | Not run on Windows |
 | PT-03 Function | Golden-vector suite and one calculation through the API | All checks pass; identical to CI | Completes only after S2-RUN (no calculation route before S2-EVAL/S2-RUN). Until then: the F.11 structure counts through the API (CI test `tests/db/test_api.py`) | Blocked until S2-RUN |
 | PT-04 Persistence | Restart the PC; `docker compose up -d`; launcher; check that your projects are still listed (`/api/v1/projects`) | Data intact; no manual repair | — | Not run (owner) |
 | PT-05 Backup / restore | Back up, delete volumes, restore | Database and objects restored; hashes and freeze signatures verify | Not scriptable yet (no backup script; freeze signatures are S3+) | Not built |

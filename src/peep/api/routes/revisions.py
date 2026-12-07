@@ -1,26 +1,32 @@
 """MOD-14 revision routes. N.2: ``POST /variants/{id}/revisions``; ``POST /revisions/{id}:submit``, ``:return``,
 ``:reject``, ``:freeze``; ``GET /revisions/{id}/lockfile``; ``POST /revisions/{id}/lockfile:verify``.
-Colon action routes exactly as N.2 (owner decision Q-2, tasks/S2-entry/DECISIONS.md)."""
+Colon action routes exactly as N.2 (owner decision Q-2, tasks/S2-entry/DECISIONS.md).
+NEW (task UI-01a, APPROVED owner 2026-12-08, tasks/UI-01/DECISIONS.md): ``GET /variants/{id}/revisions`` (N-111),
+``GET /revisions/{id}`` (N-112, with the FIXTURE flag N-116). Every revision write takes ``If-Match`` and answers with
+``ETag`` (N.2 concurrency, N-115)."""
 
 from __future__ import annotations
 
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Response
 
-from peep.api.deps import Session, SessionDep, jsonable
+from peep.api.deps import PageDep, RevisionWriteDep, Session, SessionDep, edited, etag, jsonable, paginate
 from peep.api.models import (
     DraftIn,
     FreezeIn,
     FreezeOut,
+    PinnedPackageOut,
     PreconditionOut,
     RejectIn,
     ReturnIn,
+    RevisionOut,
+    RevisionPage,
     RevisionStateOut,
     VerificationOut,
 )
-from peep.revision.ports import FreezeClass
+from peep.revision.ports import FreezeClass, RevisionInfo
 from peep.revision.service import RevisionServiceImpl
 from peep.shared.ids import DesignRevisionId, VariantId
 from peep.workspace.service import WorkspaceServiceImpl
@@ -31,6 +37,34 @@ router = APIRouter(tags=["revisions"])
 
 def _svc(s: Session) -> RevisionServiceImpl:
     return RevisionServiceImpl(s.conn, s.tenant)
+
+
+def _out(r: RevisionInfo) -> RevisionOut:
+    return RevisionOut(revision_id=r.revision_id, variant_id=r.variant_id, parent_revision_id=r.parent_revision_id,
+                       state=r.state.value, freeze_class=r.freeze_class.value if r.freeze_class else None,
+                       version=r.version, etag=etag(r.version), created_at=r.created_at, created_by=r.created_by,
+                       frozen_at=r.frozen_at, rejected_at=r.rejected_at, content_hash=r.content_hash,
+                       lockfile_hash=r.lockfile_hash, fixture=r.fixture,
+                       packages=[PinnedPackageOut(**x.__dict__) for x in r.packages])
+
+
+@router.get("/variants/{variant_id}/revisions", response_model=RevisionPage,
+            summary="List a variant's design revisions, newest first (NEW N-111, APPROVED owner 2026-12-08)")
+def list_revisions(variant_id: UUID, p: PageDep, s: SessionDep) -> RevisionPage:
+    WorkspaceServiceImpl(s.conn, s.tenant).get_variant(s.ctx, variant_id)      # unknown variant: RESOURCE_NOT_FOUND
+    rows = _svc(s).list_revisions(s.ctx, VariantId(variant_id))
+    # cursor key: (creation time counted down in microseconds, id): the newest-first order pages stably
+    items, nxt = paginate(rows, lambda r: (f"{10**17 - int(r.created_at.timestamp() * 1_000_000):018d}", str(r.revision_id)), p)
+    return RevisionPage(items=[_out(r) for r in items], next_cursor=nxt)
+
+
+@router.get("/revisions/{revision_id}", response_model=RevisionOut,
+            summary="Read a design revision: state, edit-check version (also as ETag), pinned packages and the FIXTURE "
+            "flag (NEW N-112, N-116, APPROVED owner 2026-12-08)")
+def get_revision(revision_id: UUID, s: SessionDep, response: Response) -> RevisionOut:
+    r = _svc(s).get_revision(s.ctx, DesignRevisionId(revision_id))
+    response.headers["ETag"] = etag(r.version)
+    return _out(r)
 
 
 @router.post("/variants/{variant_id}/revisions", status_code=201, response_model=RevisionStateOut,
@@ -45,27 +79,32 @@ def create_draft(variant_id: UUID, s: SessionDep, body: DraftIn | None = None) -
 
 
 @router.post("/revisions/{revision_id}:submit", response_model=RevisionStateOut, summary="DRAFT to IN_REVIEW (N.2)")
-def submit(revision_id: UUID, s: SessionDep) -> RevisionStateOut:
-    return RevisionStateOut(revision_id=revision_id, state=_svc(s).submit(s.ctx, DesignRevisionId(revision_id)).value)
+def submit(revision_id: UUID, s: RevisionWriteDep, response: Response) -> RevisionStateOut:
+    with edited(response, revision_id):
+        st = _svc(s).submit(s.ctx, DesignRevisionId(revision_id))
+    return RevisionStateOut(revision_id=revision_id, state=st.value)
 
 
 @router.post("/revisions/{revision_id}:return", response_model=RevisionStateOut, summary="IN_REVIEW to DRAFT (N.2)")
-def return_to_draft(revision_id: UUID, body: ReturnIn, s: SessionDep) -> RevisionStateOut:
-    st = _svc(s).return_to_draft(s.ctx, DesignRevisionId(revision_id), body.comments)
+def return_to_draft(revision_id: UUID, body: ReturnIn, s: RevisionWriteDep, response: Response) -> RevisionStateOut:
+    with edited(response, revision_id):
+        st = _svc(s).return_to_draft(s.ctx, DesignRevisionId(revision_id), body.comments)
     return RevisionStateOut(revision_id=revision_id, state=st.value)
 
 
 @router.post("/revisions/{revision_id}:reject", response_model=RevisionStateOut, summary="IN_REVIEW to REJECTED (N.2)")
-def reject(revision_id: UUID, body: RejectIn, s: SessionDep) -> RevisionStateOut:
-    return RevisionStateOut(revision_id=revision_id,
-                            state=_svc(s).reject(s.ctx, DesignRevisionId(revision_id), body.reason).value)
+def reject(revision_id: UUID, body: RejectIn, s: RevisionWriteDep, response: Response) -> RevisionStateOut:
+    with edited(response, revision_id):
+        st = _svc(s).reject(s.ctx, DesignRevisionId(revision_id), body.reason)
+    return RevisionStateOut(revision_id=revision_id, state=st.value)
 
 
 @router.post("/revisions/{revision_id}:freeze", response_model=FreezeOut,
              summary="Request a WORKING or RELEASE freeze (N.2); Idempotency-Key required")
-def freeze(revision_id: UUID, body: FreezeIn, s: SessionDep,
+def freeze(revision_id: UUID, body: FreezeIn, s: RevisionWriteDep, response: Response,
            idempotency_key: IdemKey) -> FreezeOut:
-    ev = _svc(s).request_freeze(s.ctx, DesignRevisionId(revision_id), FreezeClass(body.freeze_class), idempotency_key)
+    with edited(response, revision_id):
+        ev = _svc(s).request_freeze(s.ctx, DesignRevisionId(revision_id), FreezeClass(body.freeze_class), idempotency_key)
     return FreezeOut(revision_id=ev.revision, freeze_class=ev.freeze_class.value, passed=ev.passed,
                      preconditions=[PreconditionOut(precondition=p.precondition, passed=p.passed, findings=list(p.findings))
                                     for p in ev.preconditions],

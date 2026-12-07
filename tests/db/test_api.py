@@ -316,7 +316,7 @@ def test_one_time_link_sets_a_strict_httponly_host_only_session_cookie(stack):
     assert t.status_code == 201 and t.json()["expires_in"] == TICKET_TTL_S
     assert s.key not in t.text                            # the key is never returned
     r = s.client.get(t.json()["login_url"], follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/api/v1/session"
+    assert r.status_code == 303 and r.headers["location"] == "/"
     cookie = r.headers["set-cookie"]
     low = cookie.lower()
     assert cookie.startswith(f"{SESSION_COOKIE}=") and "httponly" in low and "samesite=strict" in low and "path=/" in low

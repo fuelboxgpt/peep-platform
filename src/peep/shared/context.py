@@ -52,6 +52,7 @@ class CallContext:
     causation_id: UUID | None = None
     deadline: float | None = None                 # absolute time.monotonic() value
     cancel: CancellationToken = field(default_factory=CancellationToken)
+    expected_version: int | None = None           # N-115: revision version from If-Match; None = no check
 
     def child(self, causation_id: UUID) -> CallContext:
         """Context for a nested port call: same actor, correlation, deadline and token."""
