@@ -11,7 +11,7 @@ from peep.db import deploy
 from peep.db.session import unit_of_work
 from peep.knowledge import shipped
 from peep.knowledge.loader import publish_package
-from peep.knowledge.shipped import SHIPPED_DIR, publish_shipped, read_directory
+from peep.knowledge.shipped import SHIPPED_DIR, is_fixture, publish_shipped, read_directory
 
 from .api_support import APP_PASSWORD, PACKAGES, Stack
 
@@ -213,3 +213,63 @@ def test_an_already_published_dependant_of_a_refused_package_is_not_reported_as_
     assert [(p.package, p.code) for p in run.problems] == [("vocab.porttypes@1.1.0", "PACKAGE_IMMUTABLE")]
     assert {f"{r.package}@{r.version}" for r in run.results} == set(SHIPPED) - {"vocab.porttypes@1.1.0"}
     assert {r.action for r in run.results} == {"ALREADY_PUBLISHED"}
+
+
+def test_api_lists_the_packages_with_their_fixture_flag(database):
+    s = Stack(database, "pkg-api", publish=False)
+    empty = s.call("GET", "/packages?limit=200", 200)
+    assert _own(empty["items"]) == [] and empty["shipped_complete"] is False
+    assert {p["code"] for p in empty["shipped_problems"]} == {"NOT_LOADED"}
+    _publish(s)
+    body = s.call("GET", "/packages?limit=200", 200)
+    assert body["shipped_complete"] is True and body["shipped_problems"] == []
+    own = _own(body["items"])
+    assert [f"{x['package_id']}@{x['version']}" for x in own] == SHIPPED
+    for x in own:
+        content = CONTENT[f"{x['package_id']}@{x['version']}"]
+        assert x["label"] == content["label"] and x["fixture"] is is_fixture(content["label"])
+        assert x["scope"] == "TENANT" and len(x["content_hash"]) == 64
+    assert all(x["fixture"] for x in own)                     # every S1 package says FIXTURE in its label
+    paged, cursor = [], None                                   # pages of 2 give the same list in the same order
+    while True:
+        page = s.call("GET", "/packages?limit=2" + (f"&cursor={cursor}" if cursor else ""), 200)
+        paged += page["items"]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert [x["package_version_id"] for x in paged] == [x["package_version_id"] for x in body["items"]]
+
+
+def test_another_tenant_does_not_see_the_packages(database):
+    a = Stack(database, "pkg-a", publish=False)
+    _publish(a)
+    b = Stack(database, "pkg-b", publish=False)
+    assert _own(b.call("GET", "/packages?limit=200", 200)["items"]) == []
+
+
+
+def _old_vocab_and_bad_copy(s: Stack, d, kind: str) -> None:
+    """An older copy of vocab.porttypes@1.1.0 is published; the shipped copy is duplicated or not canonical."""
+    old = dict(CONTENT["vocab.porttypes@1.1.0"], label="(older copy)")
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+        publish_package(u, old, publisher=s.identity.user_id, tenant_id=s.tenant)
+    f = d / "vocab.porttypes@1.1.0.json"
+    if kind == "duplicate":
+        shutil.copy(f, d / "vocab.porttypes@1.1.0-copy@x.json")
+    else:
+        f.write_text(f.read_text(encoding="utf-8").rstrip()[:-1] + ', "x": 9007199254740993}', encoding="utf-8")
+
+
+def test_dependants_of_a_rejected_file_are_not_published_against_an_older_copy(database, tmp_path):
+    for kind, code in (("duplicate", "DUPLICATE_VERSION"), ("noncanonical", "FILE_UNREADABLE")):
+        s = Stack(database, f"pkg-rej-{kind}", publish=False)
+        d = tmp_path / kind
+        d.mkdir()
+        _copy_shipped(d)
+        _old_vocab_and_bad_copy(s, d, kind)
+        run = _publish(s, d)
+        dependants = _dependants("vocab.porttypes@1.1.0")
+        codes = {p.package: p.code for p in run.problems}
+        assert codes.pop("vocab.porttypes@1.1.0") == code
+        assert codes == {x: "DEPENDENCY_NOT_LOADED" for x in dependants}, kind
+        assert _published(s) == set(SHIPPED) - dependants, kind     # the older vocab copy and the independents only

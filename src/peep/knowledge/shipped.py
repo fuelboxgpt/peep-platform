@@ -158,31 +158,30 @@ def publish_shipped(conn: psycopg.Connection, *, tenant_id: uuid.UUID, publisher
     packages, unreadable = read_directory(directory)
     for p in unreadable:
         note(p)
+    # a rejected file with a known id@version counts as failed, so its dependants are never published against an
+    # older copy of it that may already be in the database (PR-PKG01-017)
+    failed: set[str] = {p.package for p in unreadable if p.package}
     try:
         ordered = _ordered(packages)
     except (PortError, KeyError, TypeError) as e:                   # a cycle, or a malformed ``requires`` entry
         note(ShippedProblem("", None, "DEPENDENCY_ORDER", e.message if isinstance(e, PortError) else
                             f"malformed 'requires': {type(e).__name__}: {e}"))
         return run
-    failed: set[str] = set()
     for name, pkg in ordered:
         ref = _ref(pkg)
         missing = [f"{r['package_id']}@{r['version']}" for r in pkg.get("requires") or []
                    if f"{r['package_id']}@{r['version']}" in failed]
-        if missing:
-            with unit_of_work(conn, "peep_wp2", tenant_id) as u:
-                stored = _published_hash(u, tenant_id, pkg)
-            if stored == sha256_hex(pkg):                    # already published with this content: nothing to do
-                note(ShippedResult(pkg["package"], pkg["version"], "ALREADY_PUBLISHED", is_fixture(pkg.get("label"))))
-                continue
-            failed.add(ref)
-            note(ShippedProblem(name, ref, "DEPENDENCY_NOT_LOADED",
-                                f"not checked or published: requires {', '.join(missing)}, which was not loaded"))
-            continue
         try:
             with unit_of_work(conn, "peep_wp2", tenant_id) as u:
                 stored = _published_hash(u, tenant_id, pkg)
-                if stored is None:
+                if missing:
+                    if stored != sha256_hex(pkg):
+                        failed.add(ref)
+                        note(ShippedProblem(name, ref, "DEPENDENCY_NOT_LOADED", f"not checked or published: requires "
+                                                                                 f"{', '.join(missing)}, which was not loaded"))
+                        continue
+                    action = "ALREADY_PUBLISHED"     # already published with this content: nothing to do (015)
+                elif stored is None:
                     publish_package(u, pkg, publisher=publisher, tenant_id=tenant_id)
                     action = "PUBLISHED"
                 elif stored == sha256_hex(pkg):                     # the content_hash rule of publish_package

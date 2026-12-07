@@ -4,7 +4,7 @@
 |---|---|
 | Branch | `task/PKG-01` (round 2 `8b99746`) |
 | Review | `PREREVIEW_claude_r2.md`: REWORK (small) — 004 partly closed; new 012–014 MINOR, 015–016 OBSERVATION |
-| Tests (`pytest -q`, local PostgreSQL 16) | **1807 passed** (+6 DB, +3 no-database tests) |
+| Tests (`pytest -q`, local PostgreSQL 16) | 1807 passed at `43e8796` (*corrected in round 4:* net +3 DB tests — 5 new, 2 removed by mistake — and +3 no-database tests; see `RESULT_r4.md`) |
 | CI | cited in the PR description once green (this file is committed with the code it describes) |
 
 ## What was done
@@ -23,7 +23,7 @@
 1. Requirements: unchanged packet rev 0.2; the owner rule is applied to the two further failure types.
 2. Claims: each row checked against the diff and the test names above; the coverage wording no longer says "every".
 3. Real paths: the new tests go through `load_shipped`, `publish_shipped`, the API (`GET /packages`, `/health`) and
-   PostgreSQL. 012 fails on round-2 code (500 from `GET /packages`); 013 fails (one file published, run complete);
+   PostgreSQL. 012 fails on round-2 code (*corrected in round 4:* the test fails there because `shipped_complete` stays true — the round-2 catalogue did not see the test's directory; the 500 itself was shown by the reviewer's direct probe); 013 fails (one file published, run complete);
    015 fails (dependants reported missing); 016 fails (empty directory reported complete).
 4. Owner decisions: "Start, but show a warning" — start, load the others, list and health say incomplete.
 5. Sweep: every `sha256_hex` call on shipped content now runs on content already accepted by `read_directory`; every
