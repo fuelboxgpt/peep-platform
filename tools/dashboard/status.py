@@ -50,6 +50,16 @@ TARGET = {
     "S8": (22, 28, "27 Dec–2 Jan"), "S9": (25, 30, "30 Dec–4 Jan"),
 }
 
+# Actual dates (day numbers as in TARGET; end inclusive). Source: merge times of the pull requests (IST).
+# phase -> (actual_start_day, actual_end_day or None while running, forecast_end_day or None = keep the plan, text)
+# S0: first merge PR #1 5 Dec, last S0 item GD-01 (PR #19) 7 Dec 00:36. S1: first merge PR #6 5 Dec; exit review accepted
+# (PR #17) 6 Dec; last S1 item CL-04b (PR #20) 7 Dec. S2: S2-entry (PR #18) merged 6 Dec. Phases not started: forecast = plan.
+ACTUAL = {
+    "S0": (0, 2, None, "5–7 Dec (1 day early)"),
+    "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
+    "S2": (1, None, None, "started 6 Dec (4 days early); end forecast kept at the plan, 16 Dec"),
+}
+
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
 BLOCKERS = [
     ("Device loss and thermal calibration data (OD-13)", "S3", "Methods G-01…G-12 implemented and checked against the 36 worksheet golden vectors",
@@ -101,17 +111,17 @@ TASKS = [
      "245-case corpus incl. the 94 S1 vectors; both engines pass all gates; your decision: PEEP evaluator (DR-050)", 14),
     ("CL-07b", "REST API and local Docker stack", "S2", "S2 build", "MERGED", 5, "#21", 1704, "S2-entry", "Your PT checks on Windows (install guide)",
      "REST API (N.2 routes), install key + launcher sign-in, 401 when not signed in, OpenAPI, Docker app on 127.0.0.1, install guide (PowerShell not tested on Windows)", 15),
-    ("PKG-01", "Load knowledge packages at install", "S2", "S2 build", "IN_REVIEW", 4, "#23", 1812, "CL-07b", "Your merge (PR #23)",
+    ("PKG-01", "Load knowledge packages at install", "S2", "S2 build", "MERGED", 5, "#23", 1812, "CL-07b", "",
      "Install loads the 6 shipped packages (all FIXTURE-labelled); reload command; GET /packages with FIXTURE flag (N-110 approved); start with a warning when a package cannot load (your rule); 5 independent review rounds", 16),
     ("FV-01", "Fixed internal values in paths (D-09 enforcement)", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "Before S4",
      "Packages declare canonical index values; display names become labels only (your decision, 7 Dec)", 19),
     ("LC-01", "Dispositions for capabilities weakened since v2.3", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "With CL-08",
      "Cybersecurity, standards, segmentation, ER-001…012, BOM phase move: keep / defer / drop for your decision; closes D-16", 20),
-    ("UI-01", "Web UI: projects, designs, structure and parameters", "S2", "UI", "PLANNED", 0, "", None, "CL-07b, PKG-01", "",
-     "Working web UI over the API (your decision of 5 Dec); extended in each later phase", 16),
-    ("CL-08", "Product cybersecurity and standards placeholders", "S1", "Architecture", "PLANNED", 0, "", None, "", "",
+    ("UI-01", "Web UI: projects, designs, structure and parameters", "S2", "S2 build", "PLAN", 0, "", None, "CL-07b, PKG-01", "Your approval of the task plan",
+     "Task plan written (tasks/UI-01/TASK_PACKET.md): React + TypeScript UI served by the API on 127.0.0.1, read routes and edit check it needs, packages-incomplete banner, FIXTURE flag on designs, optional passkey (off)", 17),
+    ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
-    ("CL-09", "Requirement traceability and dependency register", "S1", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
+    ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
      "Requirement-level traceability (D-20), external dependency register (D-21)", 18),
 ]
 
@@ -138,7 +148,8 @@ DECISIONS = [
     ("CL07B-OWNER", "API answers: N-97…N-109 approved; 401 UNAUTHENTICATED; edit check and extra reads in UI-01; packages loaded at install (follow-up)", "CL-07b", "APPROVED", "—", "DONE", 5),
     ("MERGE-20-21", "PR #20 (CL-04b) and PR #21 (API) merged", "7 Dec", "APPROVED", "—", "DONE", 2),
     ("PKG01-OWNER", "Package loading: start now; load them marked FIXTURE; start with a warning on failure; N-110 approved", "PKG-01", "APPROVED", "—", "DONE", 4),
-    ("UI-01-PLAN", "Approve the web UI task plan (UI-01)", "7 Dec", "PENDING", "UI-01 start", "NEXT", 1),
+    ("UI-01-PLAN", "Approve the web UI task plan (UI-01)", "7 Dec", "PENDING", "UI-01 start", "NOW", 1),
+    ("MERGE-23", "PR #23 (PKG-01 package loading) merged", "7 Dec", "APPROVED", "—", "DONE", 1),
     ("OD-LIB-1", "Function and port-type vocabulary governance: deferred to library work", "CL-01-02", "DEFERRED", "S5 entry", "LATER", 1),
     ("OD-TEN-1", "Container runtime on your PC: Docker Desktop", "CL-01-02", "APPROVED", "—", "DONE", 1),
     ("OD-TEN-2", "Local UI sign-in: Windows user + optional passkey", "CL-01-02", "APPROVED", "—", "DONE", 1),
@@ -174,7 +185,7 @@ GRAPH = [
     ("GA", "GA Gate", "gate", "DONE", "CL-03-06", "S1"),
     ("GB", "GB Gate", "gate", "DONE", "CL-03-06", "S1"),
     ("CL-04b", "CL-04b WP4A change sheet", "task", "DONE", "CL-03-06", "S1"),
-    ("CL-08", "CL-08 Cybersecurity", "task", "PLANNED", "", "S1"),
+    ("CL-08", "CL-08 Cybersecurity (follow-up, moved from S1)", "task", "PLANNED", "", "S2"),
     ("CL-11a", "CL-11a DB baseline", "task", "DONE", "CL-07, GA", "S1"),
     ("CL-11b", "CL-11b Topology knowledge", "task", "DONE", "CL-11a", "S1"),
     ("CL-11c", "CL-11c Structure", "task", "DONE", "CL-11b", "S1"),
@@ -182,7 +193,7 @@ GRAPH = [
     ("CL-11e", "CL-11e Lifecycle + freeze", "task", "DONE", "CL-11c, CL-11d", "S1"),
     ("GC-07", "GC-07 dcl.2w structure (approved)", "decision", "DONE", "", "S1"),
     ("GC", "GC Gate", "gate", "DONE", "GC-07", "S1"),
-    ("CL-09", "CL-09 Traceability", "task", "PLANNED", "CL-04b", "S1"),
+    ("CL-09", "CL-09 Traceability (follow-up, moved from S1)", "task", "PLANNED", "CL-04b", "S2"),
     ("S1-R", "S1-R Fixes from the independent S1 review", "task", "DONE", "CL-11e, GC", "S1"),
     ("S1REV", "S1-REVIEW Codex stage review of all S1 (accepted)", "task", "DONE", "S1-R", "S1"),
     ("S1X", "S1 exit", "milestone", "DONE", "S1REV", "S1"),
@@ -193,10 +204,10 @@ GRAPH = [
     ("OD-TEN-2", "OD-TEN-2 UI sign-in: Windows user + passkey (approved)", "decision", "DONE", "", "S2"),
     ("OD-TEN-4", "OD-TEN-4 Self-approval rule (approved)", "decision", "DONE", "", "S2"),
     ("S2-ENTRY", "S2-ENTRY Setup decisions and S2 plan", "task", "DONE", "S1X, OD-TEN-1, OD-TEN-2", "S2"),
-    ("S2", "S2 start", "milestone", "PLANNED", "S2-ENTRY, GD", "S2"),
+    ("S2", "S2 start", "milestone", "DONE", "S2-ENTRY, GD", "S2"),
     ("CL-07b", "CL-07b REST API and local stack", "task", "DONE", "S2-ENTRY", "S2"),
-    ("PKG-01", "PKG-01 Packages loaded at install", "task", "IN_REVIEW", "CL-07b", "S2"),
-    ("UI-01", "UI-01 Web UI", "task", "PLANNED", "CL-07b, PKG-01, OD-TEN-1, OD-TEN-2", "S2"),
+    ("PKG-01", "PKG-01 Packages loaded at install", "task", "DONE", "CL-07b", "S2"),
+    ("UI-01", "UI-01 Web UI (plan waiting for you)", "task", "ACTIVE", "CL-07b, PKG-01, OD-TEN-1, OD-TEN-2", "S2"),
     ("S2-EVAL", "S2-EVAL Full constraint evaluator", "task", "PLANNED", "S2, GD", "S2"),
     ("S2-METH", "S2-METH Method dc.min_voltage_2l, lockfile C", "task", "PLANNED", "S2-EVAL", "S2"),
     ("S2-RUN", "S2-RUN Calculation run, evidence, assessment", "task", "PLANNED", "S2-METH", "S2"),
@@ -303,6 +314,28 @@ REVIEWS = [
 ]
 
 
+def progress(phase, status):
+    """Percent complete of a phase: 100 when DONE; otherwise the share of the phase's tasks in GRAPH that its exit
+    milestone (Sx exit) needs, directly or through other items, that are DONE. Follow-ups outside that chain do not count."""
+    if status == "DONE":
+        return 100, None, None
+    deps = {r[0]: [d.strip() for d in r[4].split(",") if d.strip()] for r in GRAPH}
+    rows = {r[0]: r for r in GRAPH}
+    exit_id = phase + "X"
+    if exit_id not in rows:
+        return 0, 0, 0
+    seen, stack = set(), list(deps[exit_id])
+    while stack:
+        n = stack.pop()
+        if n in seen or n not in rows:
+            continue
+        seen.add(n)
+        stack.extend(deps[n])
+    work = [rows[n] for n in seen if rows[n][2] == "task" and rows[n][5] == phase]
+    done = sum(1 for r in work if r[3] == "DONE")
+    return (round(100 * done / len(work)) if work else 0), done, len(work)
+
+
 def write(out, name, cols, rows, extra_meta=()):
     data = {"rows": [dict(zip(cols, r, strict=True)) for r in rows],
             "meta": [{"label": "status.py", "value": ME, "type": "code", "lang": "python"}, *extra_meta]}
@@ -312,9 +345,16 @@ def write(out, name, cols, rows, extra_meta=()):
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     out.mkdir(parents=True, exist_ok=True)
-    phase_rows = [(p[0], p[1], p[2], *TARGET[p[0]], *p[5:]) for p in PHASES]
-    write(out, "phases.json", ["phase", "name", "original_window", "start_day", "end_day", "target", "depends_on", "exit_gate", "status", "scope", "order"],
-          phase_rows, [{"label": "Plan start", "value": PLAN_START}, {"label": "Basis", "value": "Targets: owner's 30-day goal. original_window: Part S plan of record, which assumed a team of 4–6"}])
+    phase_rows = []
+    for p in PHASES:
+        a_start, a_end, f_end, a_text = ACTUAL.get(p[0], (None, None, None, ""))
+        pct, done, total = progress(p[0], p[7])
+        forecast = a_end if a_end is not None else (f_end if f_end is not None else TARGET[p[0]][1])
+        phase_rows.append((p[0], p[1], p[2], *TARGET[p[0]], a_start, a_end, forecast, a_text or "not started", pct, done, total, *p[5:]))
+    write(out, "phases.json", ["phase", "name", "original_window", "start_day", "end_day", "target", "actual_start_day", "actual_end_day",
+                               "forecast_end_day", "actual", "pct", "done_items", "total_items", "depends_on", "exit_gate", "status", "scope", "order"],
+          phase_rows, [{"label": "Plan start", "value": PLAN_START},
+                       {"label": "Basis", "value": "start_day/end_day/target: plan (owner's 30-day goal). actual_*: merge dates. forecast_end_day: actual end, else the plan end. pct: progress(). original_window: Part S plan of record, which assumed a team of 4–6"}])
     write(out, "tasks.json", ["task", "title", "phase", "track", "state", "step", "prs", "tests", "depends_on", "waiting_on", "scope", "order"],
           TASKS, [{"label": "Steps", "value": " → ".join(STEPS)}])
     write(out, "gates.json", ["gate", "needed_before", "items", "approved", "total", "status", "open_items"], GATES)
