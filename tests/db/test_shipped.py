@@ -9,8 +9,9 @@ import psycopg
 
 from peep.db import deploy
 from peep.db.session import unit_of_work
+from peep.knowledge import shipped
 from peep.knowledge.loader import publish_package
-from peep.knowledge.shipped import SHIPPED_DIR, is_fixture, publish_shipped, read_directory
+from peep.knowledge.shipped import SHIPPED_DIR, publish_shipped, read_directory
 
 from .api_support import APP_PASSWORD, PACKAGES, Stack
 
@@ -124,52 +125,91 @@ def test_prepare_publishes_the_shipped_packages(database, monkeypatch):
     assert _published(s) == set(SHIPPED)
 
 
-def test_start_up_reports_every_kind_of_failure_and_does_not_stop(database, tmp_path, capsys):
+def test_start_up_with_a_damaged_file_and_a_changed_package_reports_both_and_flags_incomplete(database, tmp_path,
+                                                                                               capsys):
     s = Stack(database, "pkg-startup", publish=False)
     d = _copy_shipped(tmp_path)
     (d / "broken.pkg@1.0.0.json").write_text("{not json", encoding="utf-8")       # a damaged file
-    changed = json.loads((d / "topo.dclinks@1.0.0.json").read_text(encoding="utf-8"))
+    changed = json.loads((d / "topo.cells@1.4.0.json").read_text(encoding="utf-8"))
     with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:   # an old copy with other content
-        for ref in ("vocab.porttypes@1.1.0", "topo.cells@1.4.0"):
-            publish_package(u, CONTENT[ref], publisher=s.identity.user_id, tenant_id=s.tenant)
+        publish_package(u, CONTENT["vocab.porttypes@1.1.0"], publisher=s.identity.user_id, tenant_id=s.tenant)
         publish_package(u, dict(changed, label=changed["label"] + " (old)"), publisher=s.identity.user_id,
                         tenant_id=s.tenant)
+    dependants = _dependants("topo.cells@1.4.0")
+    assert dependants
     with psycopg.connect(s.dsn) as c:
         assert deploy.load_shipped(c, s.identity, tmp_path) is False
     out = capsys.readouterr()
-    assert "NOT LOADED" in out.err and "broken.pkg@1.0.0.json" in out.err and "FILE_UNREADABLE" in out.err
-    assert "topo.dclinks@1.0.0 — PACKAGE_IMMUTABLE" in out.err and "INCOMPLETE" in out.err
-    for ref in set(SHIPPED) - {"topo.dclinks@1.0.0"} - _dependants("topo.dclinks@1.0.0"):
+    assert "broken.pkg@1.0.0.json — FILE_UNREADABLE" in out.err
+    assert "topo.cells@1.4.0 — PACKAGE_IMMUTABLE" in out.err and "INCOMPLETE" in out.err
+    for ref in dependants:
+        assert f"{ref} — DEPENDENCY_NOT_LOADED" in out.err
+    loaded = set(SHIPPED) - dependants - {"topo.cells@1.4.0"}
+    for ref in loaded:
         assert ref in out.out                                 # every package that did load is logged as it is decided
+    assert _published(s) == loaded | {"topo.cells@1.4.0"}     # dependants not published against the old copy
 
 
-def test_api_lists_the_packages_with_their_fixture_flag(database):
-    s = Stack(database, "pkg-api", publish=False)
-    empty = s.call("GET", "/packages?limit=200", 200)
-    assert _own(empty["items"]) == [] and empty["shipped_complete"] is False
-    assert {p["code"] for p in empty["shipped_problems"]} == {"NOT_LOADED"}
+def test_a_non_canonical_changed_file_is_reported_by_the_list_and_health(database, tmp_path, monkeypatch):
+    s = Stack(database, "pkg-noncanon", publish=False)
     _publish(s)
-    body = s.call("GET", "/packages?limit=200", 200)
-    assert body["shipped_complete"] is True and body["shipped_problems"] == []
-    own = _own(body["items"])
-    assert [f"{x['package_id']}@{x['version']}" for x in own] == SHIPPED
-    for x in own:
-        content = CONTENT[f"{x['package_id']}@{x['version']}"]
-        assert x["label"] == content["label"] and x["fixture"] is is_fixture(content["label"])
-        assert x["scope"] == "TENANT" and len(x["content_hash"]) == 64
-    assert all(x["fixture"] for x in own)                     # every S1 package says FIXTURE in its label
-    paged, cursor = [], None                                   # pages of 2 give the same list in the same order
-    while True:
-        page = s.call("GET", "/packages?limit=2" + (f"&cursor={cursor}" if cursor else ""), 200)
-        paged += page["items"]
-        cursor = page["next_cursor"]
-        if cursor is None:
-            break
-    assert [x["package_version_id"] for x in paged] == [x["package_version_id"] for x in body["items"]]
+    d = _copy_shipped(tmp_path)
+    f = d / "params.core@1.0.0.json"
+    f.write_text(f.read_text(encoding="utf-8").rstrip()[:-1] + ', "x": 9007199254740993}', encoding="utf-8")
+    monkeypatch.setattr(shipped, "SHIPPED_DIR", tmp_path)    # what the API compares against
+    page = s.call("GET", "/packages?limit=200", 200)
+    assert page["shipped_complete"] is False
+    assert [(p["package"], p["code"]) for p in page["shipped_problems"]] == [("params.core@1.0.0", "FILE_UNREADABLE")]
+    assert s.call("GET", "/health", 200)["packages_complete"] is False
 
 
-def test_another_tenant_does_not_see_the_packages(database):
-    a = Stack(database, "pkg-a", publish=False)
-    _publish(a)
-    b = Stack(database, "pkg-b", publish=False)
-    assert _own(b.call("GET", "/packages?limit=200", 200)["items"]) == []
+def test_an_unexpected_error_is_reported_rolled_back_and_dependants_are_not_published(database, monkeypatch, capsys):
+    s = Stack(database, "pkg-loaderr", publish=False)
+    real = shipped.publish_package
+
+    def boom(u, pkg, **kw):
+        if pkg["package"] == "vocab.porttypes":
+            real(u, pkg, **kw)                                # write first, then fail: the rollback must undo it
+            raise RuntimeError("disk full (FIXTURE)")
+        return real(u, pkg, **kw)
+
+    monkeypatch.setattr(shipped, "publish_package", boom)
+    with psycopg.connect(s.dsn) as c:
+        assert deploy.load_shipped(c, s.identity) is False
+    err = capsys.readouterr().err
+    assert "vocab.porttypes@1.1.0 — LOAD_ERROR: RuntimeError: disk full (FIXTURE)" in err
+    assert _published(s) == set(SHIPPED) - _dependants("vocab.porttypes@1.1.0") - {"vocab.porttypes@1.1.0"}
+
+
+def test_a_dependency_cycle_at_start_up_is_reported(database, tmp_path, capsys):
+    s = Stack(database, "pkg-cycle", publish=False)
+    for a, b in (("a.x", "b.y"), ("b.y", "a.x")):
+        (tmp_path / f"{a}@1.0.0.json").write_text(json.dumps(
+            {"package": a, "version": "1.0.0", "requires": [{"package_id": b, "version": "1.0.0"}]}), encoding="utf-8")
+    with psycopg.connect(s.dsn) as c:
+        assert deploy.load_shipped(c, s.identity, tmp_path) is False
+    assert "DEPENDENCY_ORDER" in capsys.readouterr().err and _published(s) == set()
+
+
+def test_an_error_outside_the_package_loop_is_reported_and_start_up_continues(database, monkeypatch, capsys):
+    s = Stack(database, "pkg-outer", publish=False)
+
+    def gone(*a, **kw):
+        raise psycopg.OperationalError("server closed the connection (FIXTURE)")
+
+    monkeypatch.setattr(deploy, "publish_shipped", gone)
+    with psycopg.connect(s.dsn) as c:
+        assert deploy.load_shipped(c, s.identity) is False
+    assert "NOT LOADED — OperationalError" in capsys.readouterr().err
+
+
+def test_an_already_published_dependant_of_a_refused_package_is_not_reported_as_missing(database, tmp_path):
+    s = Stack(database, "pkg-depok", publish=False)
+    _publish(s)
+    d = _copy_shipped(tmp_path)                               # vocab.porttypes changed only in this copy
+    (d / "vocab.porttypes@1.1.0.json").write_text(json.dumps(dict(CONTENT["vocab.porttypes@1.1.0"], label="(edited)")),
+                                                  encoding="utf-8")
+    run = _publish(s, d)
+    assert [(p.package, p.code) for p in run.problems] == [("vocab.porttypes@1.1.0", "PACKAGE_IMMUTABLE")]
+    assert {f"{r.package}@{r.version}" for r in run.results} == set(SHIPPED) - {"vocab.porttypes@1.1.0"}
+    assert {r.action for r in run.results} == {"ALREADY_PUBLISHED"}

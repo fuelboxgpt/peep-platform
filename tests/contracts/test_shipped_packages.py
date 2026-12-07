@@ -48,3 +48,23 @@ def test_fixture_flag_follows_the_label_in_any_letter_case():
     assert is_fixture("units fixture where not stated")              # the safe direction for a lower-case label
     assert not is_fixture("SRC WP4A §17.1")
     assert not is_fixture(None) and not is_fixture("")
+
+
+def test_non_canonical_content_is_reported_as_unreadable(tmp_path):
+    (tmp_path / "big.num@1.0.0.json").write_text('{"package": "big.num", "version": "1.0.0", "x": 9007199254740993}',
+                                                 encoding="utf-8")
+    good, problems = read_directory(tmp_path)
+    assert good == [] and [(p.package, p.code) for p in problems] == [("big.num@1.0.0", "FILE_UNREADABLE")]
+
+
+def test_duplicate_versions_are_reported_and_none_is_used(tmp_path):
+    for name, label in (("a.x@1.0.0.json", "one"), ("a.x@1.0.0-copy@x.json", "two")):
+        (tmp_path / name).write_text(json.dumps({"package": "a.x", "version": "1.0.0", "label": label}), encoding="utf-8")
+    good, problems = read_directory(tmp_path)
+    assert good == [] and {p.code for p in problems} == {"DUPLICATE_VERSION"} and len(problems) == 2
+
+
+def test_a_missing_or_empty_directory_is_a_problem(tmp_path):
+    for d in (tmp_path, tmp_path / "absent"):
+        good, problems = read_directory(d)
+        assert good == [] and [p.code for p in problems] == ["NO_SHIPPED_PACKAGES"]

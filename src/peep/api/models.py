@@ -272,7 +272,7 @@ class HealthOut(BaseModel):
     database: bool
     identity_installed: bool
     packages_complete: bool | None = Field(None, description="False when a shipped knowledge package is not loaded "
-                                           "(details in GET /packages); null when the database cannot be read (PKG-01)")
+                                           "(details in GET /packages); null when the database or the local identity cannot be read (PKG-01)")
 
 
 class ProblemOut(BaseModel):

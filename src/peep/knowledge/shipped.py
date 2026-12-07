@@ -14,7 +14,7 @@ Rules (published packages are immutable, S1 R-03): a package version already pub
 left alone (ALREADY_PUBLISHED); the same version with different content is refused (PACKAGE_IMMUTABLE) — a changed
 package needs a new version. Packages are published in dependency order (``requires``); a package whose dependency was
 not loaded in this run is not published either (DEPENDENCY_NOT_LOADED), so it is never published against older content.
-A file that cannot be read is reported (FILE_UNREADABLE). Every problem is returned; none stops the other packages.
+Files that cannot be used are reported (``read_directory``). Every problem is returned; none stops the other packages.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ class ShippedResult:
 class ShippedProblem:
     file: str            # file name in the shipped directory
     package: str | None  # "id@version" when the file could be read
-    code: str            # FILE_UNREADABLE | DEPENDENCY_ORDER | DEPENDENCY_NOT_LOADED | NOT_LOADED | a PortError code
+    code: str            # NO_SHIPPED_PACKAGES | FILE_UNREADABLE | DUPLICATE_VERSION | DEPENDENCY_ORDER | DEPENDENCY_NOT_LOADED | NOT_LOADED | a PortError code
     message: str
 
 
@@ -78,9 +78,17 @@ def _message(e: PortError) -> str:
 
 
 def read_directory(directory: Path) -> tuple[list[tuple[str, dict[str, Any]]], list[ShippedProblem]]:
-    """Every ``*@*.json`` file as (file name, package); unreadable files and files without package/version are problems."""
-    good, problems = [], []
-    for f in sorted(Path(directory).glob("*@*.json")):
+    """Every ``*@*.json`` file as (file name, package). Reported as problems, never raised: a missing or empty directory
+    (NO_SHIPPED_PACKAGES), a file that cannot be read or has no package/version strings, or whose content is not
+    canonical JSON so it cannot be hashed (FILE_UNREADABLE), and two files with the same id@version (DUPLICATE_VERSION:
+    none of them is used)."""
+    files = sorted(Path(directory).glob("*@*.json")) if Path(directory).is_dir() else []
+    if not files:
+        return [], [ShippedProblem(str(directory), None, "NO_SHIPPED_PACKAGES",
+                                   "the shipped package directory is missing or holds no package files")]
+    good: list[tuple[str, dict[str, Any]]] = []
+    problems: list[ShippedProblem] = []
+    for f in files:
         try:
             pkg = load_file(f)
         except (OSError, ValueError) as e:
@@ -89,8 +97,23 @@ def read_directory(directory: Path) -> tuple[list[tuple[str, dict[str, Any]]], l
         if not isinstance(pkg, dict) or not isinstance(pkg.get("package"), str) or not isinstance(pkg.get("version"), str):
             problems.append(ShippedProblem(f.name, None, "FILE_UNREADABLE", "no 'package' and 'version' strings"))
             continue
+        try:
+            sha256_hex(pkg)                              # the content hash every later step compares (canonical JSON)
+        except ValueError as e:
+            problems.append(ShippedProblem(f.name, _ref(pkg), "FILE_UNREADABLE",
+                                           f"content cannot be hashed: {type(e).__name__}: {e}"))
+            continue
         good.append((f.name, pkg))
-    return good, problems
+    names: dict[str, list[str]] = {}
+    for name, pkg in good:
+        names.setdefault(_ref(pkg), []).append(name)
+    dup = {ref for ref, n in names.items() if len(n) > 1}
+    for name, pkg in good:
+        if _ref(pkg) in dup:
+            problems.append(ShippedProblem(name, _ref(pkg), "DUPLICATE_VERSION",
+                                           f"{_ref(pkg)} is shipped in {len(names[_ref(pkg)])} files "
+                                           f"({', '.join(names[_ref(pkg)])}); none of them is loaded"))
+    return [(n, p) for n, p in good if _ref(p) not in dup], problems
 
 
 def _ordered(packages: list[tuple[str, dict[str, Any]]]) -> list[tuple[str, dict[str, Any]]]:
@@ -147,8 +170,14 @@ def publish_shipped(conn: psycopg.Connection, *, tenant_id: uuid.UUID, publisher
         missing = [f"{r['package_id']}@{r['version']}" for r in pkg.get("requires") or []
                    if f"{r['package_id']}@{r['version']}" in failed]
         if missing:
+            with unit_of_work(conn, "peep_wp2", tenant_id) as u:
+                stored = _published_hash(u, tenant_id, pkg)
+            if stored == sha256_hex(pkg):                    # already published with this content: nothing to do
+                note(ShippedResult(pkg["package"], pkg["version"], "ALREADY_PUBLISHED", is_fixture(pkg.get("label"))))
+                continue
             failed.add(ref)
-            note(ShippedProblem(name, ref, "DEPENDENCY_NOT_LOADED", f"requires {', '.join(missing)}, which was not loaded"))
+            note(ShippedProblem(name, ref, "DEPENDENCY_NOT_LOADED",
+                                f"not checked or published: requires {', '.join(missing)}, which was not loaded"))
             continue
         try:
             with unit_of_work(conn, "peep_wp2", tenant_id) as u:

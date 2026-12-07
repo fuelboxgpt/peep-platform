@@ -52,8 +52,9 @@
 4. **Owner decisions word for word.** "Start, but show a warning" — start with what loaded; health check and package list
    say incomplete (`packages_complete`, `shipped_complete`); UI banner in UI-01. N-110 recorded APPROVED in DECISIONS,
    route map and OpenAPI summary. FIXTURE: each package keeps its label; nothing in any package file was changed.
-5. **Sweep per defect class.** Absolute `tests.` imports: none left. Failures that escape the start-up rule: every
-   exception type in the load path is now caught and reported (listed under 004). Other callers of the old
+5. **Sweep per defect class.** Absolute `tests.` imports: none left. Failures that escape the start-up rule: the load path
+   catches and reports the types listed under 004. *Corrected in round 3:* this did not hold for the status path or for
+   duplicate files (PR-PKG01-012, -013); see `RESULT_r3.md`. Other callers of the old
    `publish_shipped` list return / `is_fixture(dict)`: only `deploy.py`, `catalogue.py` and tests — all updated.
 
 ## NEW item

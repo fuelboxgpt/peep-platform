@@ -17,7 +17,8 @@ from uuid import UUID
 import psycopg
 
 from peep.db.session import unit_of_work
-from peep.knowledge.shipped import SHIPPED_DIR, ShippedProblem, is_fixture, shipped_status
+from peep.knowledge import shipped
+from peep.knowledge.shipped import ShippedProblem, is_fixture
 from peep.shared.context import CallContext
 
 
@@ -35,7 +36,7 @@ class PackageSummary:
 
 
 class PackageCatalogueImpl:
-    def __init__(self, conn: psycopg.Connection, tenant_id: UUID, shipped_dir: Path = SHIPPED_DIR):
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID, shipped_dir: Path | None = None):
         self.conn = conn
         self.tenant = tenant_id
         self.shipped_dir = shipped_dir
@@ -53,4 +54,4 @@ class PackageCatalogueImpl:
         """Shipped packages not loaded for this tenant (empty: complete). Timeout: 5 s. No CallContext: also used by
         the health probe, which runs without a session."""
         with unit_of_work(self.conn, "peep_wp2", self.tenant) as c:
-            return shipped_status(c, self.tenant, self.shipped_dir)
+            return shipped.shipped_status(c, self.tenant, self.shipped_dir or shipped.SHIPPED_DIR)
