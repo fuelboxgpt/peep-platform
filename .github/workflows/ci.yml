@@ -77,10 +77,13 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      - run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      # the runner's installed Google Chrome (Playwright cannot install its own Chromium on this runner image)
+      - run: npm ci --no-audit --no-fund && google-chrome --version
         working-directory: ui
       - run: npx playwright test
         working-directory: ui
+        env:
+          PEEP_E2E_CHANNEL: chrome
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
