@@ -1,4 +1,4 @@
-# UI-01 — First web UI for the PE designer (task packet, rev 0.1)
+# UI-01 — First web UI for the PE designer (task packet, rev 0.2)
 
 | Field | Value |
 |---|---|
@@ -7,7 +7,7 @@
 | Needs | CL-07b (PR #21, merged), PKG-01 (PR #23, merged) |
 | Author | Claude |
 | Review | Independent Claude review per branch (one reviewer at a time); Codex at the S2 stage review |
-| Status | **PROPOSED — waiting for the owner's approval.** No code is written until the owner approves. |
+| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written |
 
 ## 1. What the owner gets
 
@@ -32,7 +32,7 @@ electronics designer can, without any command line:
 Reason: two smaller reviews find more per round, and you can open and try the workspace pages after UI-01a while
 UI-01b is built.
 
-## 3. API additions (each needs your OK; numbers continue after N-110)
+## 3. API additions (APPROVED by the owner 2026-12-08; numbers continue after N-110)
 
 | Item | Route / change | Why | Owner module |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-08 01:10 IST, at the commit that writes this line (S0 and S1 done; PKG-01 merged as PR #23; dashboard shows planned vs actual with % done; UI-01 task plan written and waiting for the owner's approval).
+Last updated: 2026-12-08 01:10 IST, at the commit that writes this line (S0 and S1 done; PKG-01 merged as PR #23; dashboard shows planned vs actual with % done; UI-01 plan APPROVED 8 Dec: two pieces, same address, N-111…N-118; next: build UI-01a).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -53,7 +53,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **UI-01** task plan `tasks/UI-01/TASK_PACKET.md` (rev 0.1, PROPOSED): owner answers Q-1 split UI-01a/UI-01b, Q-2 serving, Q-3 N-111…N-118; then build: React + TypeScript web UI for the PE designer (OD-12), passkey off by default, plus the API reads it needs and ETag/If-Match edit check (owner, 7 Dec), the "packages incomplete" warning banner and the design-level FIXTURE flag (PKG-01 owner answers).
+1. **UI-01** plan `tasks/UI-01/TASK_PACKET.md` rev 0.2 APPROVED (owner, 8 Dec, `tasks/UI-01/DECISIONS.md`): build **UI-01a** on `task/UI-01a` (stacked on `task/status-sync-8dec`), then UI-01b. Scope: React + TypeScript web UI for the PE designer (OD-12), passkey off by default, plus the API reads it needs and ETag/If-Match edit check (owner, 7 Dec), the "packages incomplete" warning banner and the design-level FIXTURE flag (PKG-01 owner answers).
 3. **S2-EVAL**: production evaluator from GD-01 candidate A; role-union selector (TC-04), GD01-N-01…N-14 conventions, governing-context field, division-by-zero code, margin definitions, speed work — each to the owner as a proposal. DR-015 fidelity levels before S2-METH.
 4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
 5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
