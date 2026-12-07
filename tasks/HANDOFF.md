@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-07, at the commit that writes this line (S0 and S1 done; gate GD passed; S2-entry, GD-01, CL-04b, CL-07b merged as PRs #18–#21; next: package loading at install, then the first web UI).
+Last updated: 2026-12-07 night, at the commit that writes this line (S0 and S1 done; gate GD passed; PRs #18–#22 merged; PKG-01 open as PR #23 for the owner's merge; next: the UI-01 task plan for approval).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
