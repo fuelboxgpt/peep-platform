@@ -1,0 +1,400 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [],
+    "call": "exec"
+   },
+   "bindings": {},
+   "expect": {
+    "code": "EXPR_UNKNOWN_FUNCTION",
+    "truth": "E"
+   },
+   "id": "ER-N2-unknown-function-eval",
+   "invalid_input": true,
+   "kind": "expr",
+   "label": "SRC",
+   "note": "also rejected at type-check (TC-N2)",
+   "source": "CP Rev 1.1 §2.9 p.9 OD01-N2"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "ER-N4-and",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "CP Rev 1.1 §2.9 p.9 OD01-N4"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "ER-N4-or",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "CP Rev 1.1 §2.9 p.9 OD01-N4"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "m.out"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "ge"
+   },
+   "bindings": {
+    "m.out@self": {
+     "status": "SOLVER_NOT_CONVERGED"
+    }
+   },
+   "expect": {
+    "code": "SOLVER_NOT_CONVERGED",
+    "truth": "E"
+   },
+   "id": "ER-N5-not-converged",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "CP Rev 1.1 §2.9 p.9 OD01-N5"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "m.out"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "ge"
+   },
+   "bindings": {
+    "m.out@self": {
+     "status": "MODEL_NOT_APPLICABLE"
+    }
+   },
+   "expect": {
+    "code": "MODEL_NOT_APPLICABLE",
+    "truth": "E"
+   },
+   "id": "ER-model-not-applicable",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "AIB Rev 1.1 §12.3 p.37 (ERROR)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "m.out"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "ge"
+   },
+   "bindings": {
+    "m.out@self": {
+     "status": "OUT_OF_MODEL_RANGE"
+    }
+   },
+   "expect": {
+    "code": "OUT_OF_MODEL_RANGE",
+    "truth": "E"
+   },
+   "id": "ER-out-of-model-range",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "AIB Rev 1.1 §12.3 p.37 (ERROR); closes gap G-6"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "qty": {
+         "unit": "V",
+         "value": 1
+        }
+       },
+       {
+        "num": 0
+       }
+      ],
+      "op": "div"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "ER-div-zero",
+   "kind": "expr",
+   "label": "SRC",
+   "note": "error code not fixed by the sources (gap G-5)",
+   "source": "CP Rev 1.1 §2.6 pp.6-8 V4 'division by zero'; AIB §12.5 (5)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.mode"
+     },
+     {
+      "num": 1
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {
+    "x.mode@self": "SPWM"
+   },
+   "expect": {
+    "code": "EXPR_TYPE_ERROR",
+    "truth": "E"
+   },
+   "id": "ER-runtime-type",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "AIB Rev 1.1 §12.3 p.37 (ERROR)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.v"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 1
+      }
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {
+    "x.v@self": {
+     "qty": {
+      "unit": "A",
+      "value": 1
+     }
+    }
+   },
+   "expect": {
+    "code": "EXPR_DIMENSION_ERROR",
+    "truth": "E"
+   },
+   "id": "ER-runtime-dimension",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "AIB Rev 1.1 §12.3 p.37 (ERROR) ('dimension error at run time'); CP §2.6 TC-11 V4"
+  },
+  {
+   "ast": {
+    "args": [
+     "a",
+     "b"
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "ER-malformed-raw",
+   "invalid_input": true,
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "totality: malformed input gives ERROR, never an exception",
+   "source": "S1 Rev 0.2 §4.8 p.53 G5; S.4 MM-06.05 row 14"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "not"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "ER-malformed-arity",
+   "invalid_input": true,
+   "kind": "expr",
+   "label": "DERIVED",
+   "source": "S1 Rev 0.2 §4.8 p.53 G5"
+  },
+  {
+   "ast": null,
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "ER-malformed-none",
+   "invalid_input": true,
+   "kind": "expr",
+   "label": "DERIVED",
+   "source": "S1 Rev 0.2 §4.8 p.53 G5"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.y"
+     },
+     {
+      "enum": "A"
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "UK-missing",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "AIB §12.3 UNKNOWN; WP4A §16.5"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.y"
+     },
+     {
+      "enum": "A"
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {
+    "x.y@self": {
+     "unknown": true
+    }
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "UK-explicit",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "AIB §12.3 UNKNOWN"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "bind": "self",
+        "param": "x.v"
+       },
+       {
+        "qty": {
+         "unit": "V",
+         "value": 1
+        }
+       }
+      ],
+      "op": "add"
+     },
+     {
+      "qty": {
+       "unit": "V",
+       "value": 0
+      }
+     }
+    ],
+    "op": "gt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "UK-arith",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "arithmetic over an UNKNOWN operand is UNKNOWN",
+   "source": "AIB §12.3 UNKNOWN"
+  }
+ ],
+ "group": "errors",
+ "title": "error channel and UNKNOWN",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}

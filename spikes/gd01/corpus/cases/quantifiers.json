@@ -1,0 +1,814 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CLAMP_PATH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "QF-forall-empty",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CLAMP_PATH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "QF-exists-empty",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": true
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "QF-forall-undetermined",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation' (TC-06 V3)",
+   "structure": "F-2L-undetermined"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": true
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "QF-exists-undetermined",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L-undetermined"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     }
+    ],
+    "call": "count"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "QF-count-undefined-role",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation' (TC-06 V4)",
+   "structure": "F-2L-undefined-role"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     }
+    ],
+    "call": "count"
+   },
+   "bindings": {},
+   "expect": {
+    "unit": "1",
+    "value": 6
+   },
+   "id": "QF-count",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": true
+   },
+   "expect": {
+    "truth": "T"
+   },
+   "id": "QF-forall-fold-TTTTTT",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "forall is an AND fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": true
+   },
+   "expect": {
+    "truth": "F"
+   },
+   "id": "QF-forall-fold-TTFTTT",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "forall is an AND fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": true
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "QF-forall-fold-TTUTTT",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "forall is an AND fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": true
+   },
+   "expect": {
+    "truth": "F"
+   },
+   "id": "QF-forall-fold-TFUTTT",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "forall is an AND fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": {
+     "status": "MODEL_NOT_APPLICABLE"
+    },
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": true
+   },
+   "expect": {
+    "truth": "E"
+   },
+   "id": "QF-forall-fold-TFTETT",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "forall is an AND fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "forall"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": {
+     "status": "MODEL_NOT_APPLICABLE"
+    }
+   },
+   "expect": {
+    "truth": "E"
+   },
+   "id": "QF-forall-fold-UTTTTE",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "forall is an AND fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": false
+   },
+   "expect": {
+    "truth": "F"
+   },
+   "id": "QF-exists-fold-FFFFFF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "exists is an OR fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": false
+   },
+   "expect": {
+    "truth": "T"
+   },
+   "id": "QF-exists-fold-FFTFFF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "exists is an OR fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": false
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "QF-exists-fold-FFUFFF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "exists is an OR fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": true,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": false
+   },
+   "expect": {
+    "truth": "T"
+   },
+   "id": "QF-exists-fold-FTUFFF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "exists is an OR fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "objects",
+      "filter": {
+       "role": "CONTROLLED_SWITCH",
+       "within": "stage"
+      }
+     },
+     {
+      "lambda": {
+       "body": {
+        "args": [
+         {
+          "bind": {
+           "var": "s"
+          },
+          "param": "pos.flag"
+         },
+         {
+          "bool": true
+         }
+        ],
+        "op": "eq"
+       },
+       "var": "s"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {
+    "pos.flag@sys/inverter[1]/leg[1]/S_hi": true,
+    "pos.flag@sys/inverter[1]/leg[1]/S_lo": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[2]/S_lo": {
+     "status": "MODEL_NOT_APPLICABLE"
+    },
+    "pos.flag@sys/inverter[1]/leg[3]/S_hi": false,
+    "pos.flag@sys/inverter[1]/leg[3]/S_lo": false
+   },
+   "expect": {
+    "truth": "E"
+   },
+   "id": "QF-exists-fold-TFFEFF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "exists is an OR fold of the K3 table; E absorbs, so an F or T element does not stop the scan for E",
+   "source": "S1 Rev 0.2 §4.8 p.53 'Quantifiers and aggregation'",
+   "structure": "F-2L"
+  }
+ ],
+ "group": "quantifiers",
+ "title": "forall / exists / count",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}

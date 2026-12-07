@@ -1,0 +1,300 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 750
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 560
+        }
+       }
+      }
+     },
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 800
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 400
+        }
+       }
+      }
+     }
+    ],
+    "op": "subset_of"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "IV-subset-T",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'An interval with an unknown endpoint gives U; lo > hi gives E (TC-01)'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 850
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 560
+        }
+       }
+      }
+     },
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 800
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 400
+        }
+       }
+      }
+     }
+    ],
+    "op": "subset_of"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "IV-subset-F",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'An interval with an unknown endpoint gives U; lo > hi gives E (TC-01)'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "interval": {
+       "hi": {
+        "bind": "self",
+        "param": "x.v_hi"
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 560
+        }
+       }
+      }
+     },
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 800
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 400
+        }
+       }
+      }
+     }
+    ],
+    "op": "subset_of"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "IV-unknown-endpoint",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'An interval with an unknown endpoint gives U; lo > hi gives E (TC-01)'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 600
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 900
+        }
+       }
+      }
+     },
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 800
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 400
+        }
+       }
+      }
+     }
+    ],
+    "op": "subset_of"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "IV-lo-gt-hi",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 'An interval with an unknown endpoint gives U; lo > hi gives E (TC-01)'"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 800
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "kV",
+         "value": 0.6
+        }
+       }
+      }
+     },
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "kV",
+         "value": 0.8
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 500
+        }
+       }
+      }
+     }
+    ],
+    "op": "subset_of"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "IV-mixed-units",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "S1 Rev 0.2 §4.8 p.53 'An interval with an unknown endpoint gives U; lo > hi gives E (TC-01)'; contracts example tc01_subset.json (kV/V)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.iv"
+     },
+     {
+      "interval": {
+       "hi": {
+        "qty": {
+         "unit": "V",
+         "value": 800
+        }
+       },
+       "lo": {
+        "qty": {
+         "unit": "V",
+         "value": 400
+        }
+       }
+      }
+     }
+    ],
+    "op": "subset_of"
+   },
+   "bindings": {
+    "x.iv": {
+     "interval": {
+      "hi": {
+       "unknown": true
+      },
+      "lo": {
+       "qty": {
+        "unit": "V",
+        "value": 560
+       }
+      }
+     }
+    }
+   },
+   "expect": {
+    "truth": "U"
+   },
+   "id": "IV-param-interval-U",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "interval-valued binding with an unknown endpoint",
+   "source": "S1 Rev 0.2 §4.8 p.53 'An interval with an unknown endpoint gives U; lo > hi gives E (TC-01)'"
+  }
+ ],
+ "group": "interval",
+ "title": "intervals",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}

@@ -1,0 +1,1618 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     }
+    ],
+    "op": "not"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-NOT-T",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     }
+    ],
+    "op": "not"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-NOT-F",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "not"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-NOT-U",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "not"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-NOT-E",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-and-TT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-BIN-and-TF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-and-TU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-and-TE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-BIN-and-FT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-BIN-and-FF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-BIN-and-FU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-and-FE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-and-UT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-BIN-and-UF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-and-UU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-and-UE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-and-ET",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-and-EF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-and-EU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-and-EE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-or-TT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-or-TF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-or-TU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-or-TE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-or-FT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-BIN-or-FF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-or-FU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-or-FE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-or-UT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-or-UF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-or-UU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-or-UE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-or-ET",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-or-EF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-or-EU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-or-EE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-implies-TT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-BIN-implies-TF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-implies-TU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-implies-TE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-implies-FT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-implies-FF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-implies-FU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-implies-FE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-BIN-implies-UT",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-implies-UF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-BIN-implies-UU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-implies-UE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-implies-ET",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-implies-EF",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-implies-EU",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "implies"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-BIN-implies-EE",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bool": true
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-NARY-and-TTU",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": false
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "K3-NARY-and-UFT",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-NARY-and-FUE",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": true
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "and"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-NARY-and-ETF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": false
+     },
+     {
+      "bool": false
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-NARY-or-FFU",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "bool": true
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "K3-NARY-or-UTF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     },
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-NARY-or-TUE",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": false
+     },
+     {
+      "bool": true
+     }
+    ],
+    "op": "or"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-NARY-or-EFT",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "n-ary and/or = fold of the binary table; any argument order",
+   "source": "S1 Rev 0.2 §4.8 p.53 truth table"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.unbound"
+     },
+     {
+      "num": 1
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-CMP-lt-U",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "a comparison with an UNKNOWN operand cannot be decided",
+   "source": "S1 Rev 0.2 §4.8 p.53"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.unbound"
+     },
+     {
+      "enum": "A"
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-CMP-eq-U-enum",
+   "kind": "expr",
+   "label": "DERIVED",
+   "source": "S1 Rev 0.2 §4.8 p.53"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bool": true
+     },
+     {
+      "bind": "self",
+      "param": "logic.unbound"
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "K3-CMP-eq-bool-TU",
+   "kind": "expr",
+   "label": "DERIVED",
+   "source": "S1 Rev 0.2 §4.8 p.53"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [
+       {
+        "num": 1
+       }
+      ],
+      "op": "not"
+     },
+     {
+      "bool": false
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-CMP-eq-bool-EF",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "E absorbs (G5)",
+   "source": "S1 Rev 0.2 §4.8 p.53"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "enum": "A"
+     },
+     {
+      "enum": "B"
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {},
+   "expect": {
+    "code": "EXPR_TYPE_ERROR",
+    "truth": "E"
+   },
+   "id": "K3-CMP-lt-enum",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "order is not defined on enums: a run-time type fault is ERROR (AIB §12.3)",
+   "source": "S1 Rev 0.2 §4.8 p.53"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "bind": "self",
+      "param": "x.unbound"
+     },
+     {
+      "args": [
+       {
+        "enum": "A"
+       }
+      ],
+      "op": "neg"
+     }
+    ],
+    "op": "lt"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "K3-CMP-lt-UE",
+   "kind": "expr",
+   "label": "DERIVED",
+   "note": "E absorbs U",
+   "source": "S1 Rev 0.2 §4.8 p.53"
+  }
+ ],
+ "group": "k3",
+ "title": "K3 truth tables, n-ary folds and comparisons",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}
