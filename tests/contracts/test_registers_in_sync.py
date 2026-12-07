@@ -152,6 +152,9 @@ OWNER_CHOICES = [
     ("RECON", "RC-062", 8, "OD-TEN-1 Docker Desktop and OD-TEN-2 Windows user binding plus optional passkey APPROVED"),
     ("RECON", "RC-080", 8, "TypeScript + React APPROVED"),
     ("RECON", "RC-081", 8, "OIDC applies to the OIDC mode only"),
+    ("RECON", "RC-031", 8, "APPROVED (owner, 2026-12-06, tasks/CL-04b/DECISIONS.md, Q-6)"),  # CL-04b Q-6
+    ("RECON", "RC-063", 8, "Corrected mapping APPROVED (owner, 2026-12-06, tasks/CL-04b/DECISIONS.md, OQ-4"),  # CL-04b
+    ("RECON", "RC-069", 8, "DR-002 decision and status unchanged (APPROVED)"),  # CL-04b OQ-3
     ("ADR", "DR-050", 2, "PEEP's own evaluator"),                       # GD-01 decision 1, 2026-12-07
     ("OPEN", "OD-01", 8, "OD-01b APPROVED (owner, 2026-12-07"),
     ("OPEN", "OD-01", 8, "PEEP's own evaluator"),
