@@ -1,0 +1,287 @@
+{
+ "cases": [
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "children",
+      "filter": {
+       "role": "CONTROLLED_SWITCH"
+      }
+     }
+    ],
+    "call": "count"
+   },
+   "bindings": {},
+   "expect": {
+    "unit": "1",
+    "value": 2
+   },
+   "id": "ST-children",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "scope": "sys/inverter[1]/leg[1]",
+   "source": "CP Rev 1.1 §2.6 fixed function list; WP4A §11.1 (relative references)",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "port",
+      "filter": {
+       "name": "DC_IN"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "ST-port-exists",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "scope": "sys/inverter[1]",
+   "source": "CP Rev 1.1 §2.6 fixed function list; WP4A §11.1 (relative references)",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "port",
+      "filter": {
+       "name": "DC_BUS_3W"
+      }
+     }
+    ],
+    "call": "exists"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "F"
+   },
+   "id": "ST-port-missing",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "scope": "sys/inverter[1]",
+   "source": "CP Rev 1.1 §2.6 fixed function list; WP4A §11.1 (relative references)",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "net",
+      "filter": {
+       "name": "MID[2]"
+      }
+     }
+    ],
+    "call": "count"
+   },
+   "bindings": {},
+   "expect": {
+    "unit": "1",
+    "value": 1
+   },
+   "id": "ST-net",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "scope": "sys/inverter[1]",
+   "source": "CP Rev 1.1 §2.6 fixed function list; WP4A §11.1 (relative references)",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "assigned_type"
+     },
+     {
+      "enum": "SIC_MOSFET"
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {
+    "assigned_type@sys/inverter[1]/leg[1]/S_hi": "SIC_MOSFET"
+   },
+   "expect": {
+    "truth": "T"
+   },
+   "id": "ST-assigned-type",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "scope": "sys/inverter[1]/leg[1]/S_hi",
+   "source": "CP Rev 1.1 §2.6 fixed function list; WP4A §11.1 (relative references)",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "args": [],
+      "call": "assigned_type"
+     },
+     {
+      "enum": "SIC_MOSFET"
+     }
+    ],
+    "op": "eq"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "U"
+   },
+   "id": "ST-assigned-type-U",
+   "kind": "expr",
+   "label": "SRC",
+   "scope": "sys/inverter[1]/leg[1]/S_hi",
+   "source": "CP Rev 1.1 §2.6 fixed function list; WP4A §11.1 (relative references)",
+   "structure": "F-2L"
+  },
+  {
+   "ast": {
+    "args": [],
+    "call": "path_crosses_barrier",
+    "filter": {
+     "from": "BAT",
+     "to": "DC"
+    }
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "T"
+   },
+   "id": "ST-barrier",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "scope": "sys/bat_if[1]",
+   "source": "CP Rev 1.1 §2.6 fixed function list; WP4A §11.1 (relative references)",
+   "structure": "F-ISO-dab"
+  },
+  {
+   "ast": {
+    "args": [],
+    "call": "path_crosses_barrier",
+    "filter": {
+     "from": "BAT",
+     "to": "DC"
+    }
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "ST-barrier-inconsistent",
+   "kind": "expr",
+   "label": "SRC",
+   "scope": "sys/bat_if[1]",
+   "source": "CP Rev 1.1 §2.6 pp.6-8 TC-10 V4",
+   "structure": "F-ISO-inconsistent"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "enum": "SVPWM"
+     }
+    ],
+    "call": "k_mod"
+   },
+   "bindings": {},
+   "expect": {
+    "unit": "1",
+    "value": 0.7071067811865475
+   },
+   "id": "ST-k_mod-SVPWM",
+   "kind": "expr",
+   "label": "DERIVED",
+   "source": "Rev 3.0 F.8 RC-031 (PROPOSED exact form)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "enum": "SPWM"
+     }
+    ],
+    "call": "k_mod"
+   },
+   "bindings": {},
+   "expect": {
+    "unit": "1",
+    "value": 0.6123724356957945
+   },
+   "id": "ST-k_mod-SPWM",
+   "kind": "expr",
+   "label": "DERIVED",
+   "source": "Rev 3.0 F.8 RC-031 (PROPOSED exact form)"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "enum": "PWM_X"
+     }
+    ],
+    "call": "k_mod"
+   },
+   "bindings": {},
+   "expect": {
+    "truth": "E"
+   },
+   "id": "ST-k_mod-unknown-enum",
+   "kind": "expr",
+   "label": "SRC",
+   "source": "CP Rev 1.1 §2.6 pp.6-8 TC-05 V4"
+  },
+  {
+   "ast": {
+    "args": [
+     {
+      "enum": "OUT"
+     },
+     {
+      "bind": "self",
+      "param": "x.set"
+     }
+    ],
+    "op": "in"
+   },
+   "bindings": {
+    "x.set@self": [
+     "OUT"
+    ]
+   },
+   "expect": {
+    "truth": "T"
+   },
+   "id": "ST-in",
+   "kind": "expr",
+   "label": "FIXTURE",
+   "source": "CP Rev 1.1 §2.6 pp.6-8 TC-09 enum set membership"
+  }
+ ],
+ "group": "structure",
+ "title": "structural functions on the FIXTURE model (owner Q4)",
+ "tolerance": {
+  "abs_d": {
+   "1": 1e-12,
+   "A": 1e-09,
+   "Hz": 1e-06,
+   "V": 1e-09,
+   "s": 1e-15
+  },
+  "label": "FIXTURE. S1 §4.8 'Tolerance': pass when |x - x_ref| <= max(1e-9*|x_ref|, abs_d), abs_d declared per dimension here, before any candidate ran. Values are in the declared unit of each case.",
+  "rel": 1e-09
+ }
+}

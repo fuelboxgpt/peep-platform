@@ -26,6 +26,16 @@ jobs:
       - run: ruff check src tests migrations tools
       - run: python -m peep.api.openapi --check
       - run: pytest -q
+      # GD-01 spike (owner answer Q5): install the optional CEL extra and run the spike tests and the quick
+      # measurement; a missing engine fails here instead of skipping. Production dependencies are unchanged.
+      - name: GD-01 spike tests (optional extra spike-gd01)
+        env:
+          PEEP_REQUIRE_SPIKE: "1"
+        run: |
+          pip install -e ".[dev,spike-gd01]"
+          ruff check spikes
+          pytest -q tests/spikes/gd01
+          python -m spikes.gd01.harness.measure --quick --out /tmp/gd01_quick.json
   stack:
     # DEP-01 (packet criterion 8): the install steps on a clean Linux runner, as far as they apply off Windows.
     runs-on: ubuntu-latest

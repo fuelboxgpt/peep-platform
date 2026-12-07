@@ -1,0 +1,2445 @@
+{
+ "C7_maintenance": {
+  "add_one_function_touch_points": {
+   "A": [
+    "common/semantics.py (operation)",
+    "common/typecheck.py (type rule)",
+    "engine_a/evaluator.py (dispatch branch)"
+   ],
+   "B": [
+    "common/semantics.py (operation)",
+    "common/typecheck.py (type rule)",
+    "engine_b/evaluator.py (compiler branch)",
+    "engine_b/evaluator.py (extension registration)"
+   ],
+   "note": "counted from the code structure; not measured by a timed change"
+  },
+  "b_extension_functions": [
+   "p_",
+   "p_agg",
+   "p_and",
+   "p_arith",
+   "p_assigned",
+   "p_barrier",
+   "p_cmp",
+   "p_count",
+   "p_ctxs",
+   "p_fold",
+   "p_get",
+   "p_getv",
+   "p_implies",
+   "p_in",
+   "p_iv",
+   "p_kmod",
+   "p_math",
+   "p_members",
+   "p_nonempty",
+   "p_not",
+   "p_or",
+   "p_sel",
+   "p_subset"
+  ],
+  "lockfile_E": {
+   "A": "PEEP evaluator version",
+   "B": "PEEP extension version + CEL library version (CP \u00a72.4)"
+  },
+  "sloc_engine_a": {
+   "evaluator.py": 133
+  },
+  "sloc_engine_b": {
+   "evaluator.py": 286
+  },
+  "sloc_shared_semantics_and_typecheck": {
+   "semantics.py": 414,
+   "typecheck.py": 184
+  },
+  "sloc_total_A": 731,
+  "sloc_total_B": 884,
+  "third_party_A": [],
+  "third_party_B": [
+   {
+    "license": "Apache-2.0",
+    "name": "common-expression-language",
+    "version": "0.10.0"
+   },
+   {
+    "license": "MIT",
+    "name": "typer",
+    "version": "0.29.3"
+   },
+   {
+    "license": "MIT",
+    "name": "pydantic",
+    "version": "2.13.5"
+   },
+   {
+    "license": "MIT",
+    "name": "annotated-types",
+    "version": "0.8.0"
+   },
+   {
+    "license": "MIT",
+    "name": "pydantic_core",
+    "version": "2.46.5"
+   },
+   {
+    "license": "PSF-2.0",
+    "name": "typing_extensions",
+    "version": "4.16.0"
+   },
+   {
+    "license": "MIT",
+    "name": "typing-inspection",
+    "version": "0.4.4"
+   },
+   {
+    "license": "ISC License",
+    "name": "shellingham",
+    "version": "1.5.4"
+   },
+   {
+    "license": "MIT",
+    "name": "rich",
+    "version": "15.0.0"
+   },
+   {
+    "license": "MIT License",
+    "name": "markdown-it-py",
+    "version": "4.2.0"
+   },
+   {
+    "license": "MIT License",
+    "name": "mdurl",
+    "version": "0.1.2"
+   },
+   {
+    "license": "BSD-2-Clause",
+    "name": "Pygments",
+    "version": "2.21.0"
+   },
+   {
+    "license": "MIT",
+    "name": "annotated-doc",
+    "version": "0.0.7"
+   },
+   {
+    "license": "BSD License",
+    "name": "colorama",
+    "version": "0.4.6"
+   },
+   {
+    "license": "BSD License",
+    "name": "prompt_toolkit",
+    "version": "3.0.53"
+   },
+   {
+    "license": "MIT License",
+    "name": "wcwidth",
+    "version": "0.9.6"
+   }
+  ]
+ },
+ "b_native_k3_gap": {
+  "engine": "common-expression-language",
+  "mismatches": [
+   {
+    "a": "T",
+    "b": "E",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "or"
+   },
+   {
+    "a": "F",
+    "b": "E",
+    "fixture": "E",
+    "native_cel": "F",
+    "op": "and"
+   },
+   {
+    "a": "F",
+    "b": "E",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "implies"
+   },
+   {
+    "a": "E",
+    "b": "T",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "or"
+   },
+   {
+    "a": "E",
+    "b": "T",
+    "fixture": "E",
+    "native_cel": "T",
+    "op": "implies"
+   },
+   {
+    "a": "E",
+    "b": "F",
+    "fixture": "E",
+    "native_cel": "F",
+    "op": "and"
+   }
+  ],
+  "rows_checked": 30,
+  "rows_not_representable": 22
+ },
+ "candidates": {
+  "A": {
+   "C1_k3_conformance": {
+    "corpus_pass": [
+     245,
+     245
+    ],
+    "fails": [],
+    "k3_fixture_rows": [
+     52,
+     52
+    ],
+    "per_group": {
+     "aggregation": [
+      9,
+      9
+     ],
+     "errors": [
+      15,
+      15
+     ],
+     "interlocks": [
+      14,
+      14
+     ],
+     "interval": [
+      6,
+      6
+     ],
+     "k3": [
+      66,
+      66
+     ],
+     "quantifiers": [
+      17,
+      17
+     ],
+     "result_mapping": [
+      3,
+      3
+     ],
+     "sandbox": [
+      5,
+      5
+     ],
+     "structure": [
+      12,
+      12
+     ],
+     "tc_vectors": [
+      83,
+      83
+     ],
+     "typecheck": [
+      6,
+      6
+     ],
+     "units": [
+      9,
+      9
+     ]
+    }
+   },
+   "C2_units": {
+    "unit_and_dimension_cases": [
+     35,
+     35
+    ],
+    "v6_rejected_at_typecheck": 12,
+    "v6_total": 12
+   },
+   "C3_error_channel": {
+    "corpus_E_without_catalogue_code": [],
+    "corpus_hidden_internal_faults": [],
+    "error_masked_as_fail_or_unknown": 0,
+    "fuzz": {
+     "E_without_code": 0,
+     "escape_examples": [],
+     "escapes": 0,
+     "hidden_internal_faults": 0,
+     "typecheck_escapes": 0
+    }
+   },
+   "C4_determinism": {
+    "identical": true,
+    "note": "TC-12-V4 (CPU-time limit) excluded: its trace length depends on machine speed; its result state is checked in C6",
+    "runs": [
+     {
+      "PYTHONHASHSEED": "1",
+      "hashes": [
+       "f5ab908004addc2b3edb4b8fb27b080d1e0e9f719bbd308e341d8f41d053b4ef",
+       "f5ab908004addc2b3edb4b8fb27b080d1e0e9f719bbd308e341d8f41d053b4ef",
+       "f5ab908004addc2b3edb4b8fb27b080d1e0e9f719bbd308e341d8f41d053b4ef"
+      ],
+      "permuted_bindings": false,
+      "stderr": ""
+     },
+     {
+      "PYTHONHASHSEED": "2",
+      "hashes": [
+       "f5ab908004addc2b3edb4b8fb27b080d1e0e9f719bbd308e341d8f41d053b4ef",
+       "f5ab908004addc2b3edb4b8fb27b080d1e0e9f719bbd308e341d8f41d053b4ef",
+       "f5ab908004addc2b3edb4b8fb27b080d1e0e9f719bbd308e341d8f41d053b4ef"
+      ],
+      "permuted_bindings": true,
+      "stderr": ""
+     }
+    ]
+   },
+   "C5_performance": {
+    "evals_per_run": 3000,
+    "median_evals_per_s": 40633,
+    "meets_target": false,
+    "per_expression": {
+     "IL-NPC-P": {
+      "evals_per_s": 55878,
+      "first_call_s": 5.4e-05
+     },
+     "TC-01-V1": {
+      "evals_per_s": 82953,
+      "first_call_s": 4.2e-05
+     },
+     "TC-02-V1": {
+      "evals_per_s": 25706,
+      "first_call_s": 6.7e-05
+     },
+     "TC-03-V1": {
+      "evals_per_s": 40633,
+      "first_call_s": 3.6e-05
+     },
+     "TC-04-V1": {
+      "evals_per_s": 21053,
+      "first_call_s": 5.3e-05
+     },
+     "TC-05-V1": {
+      "evals_per_s": 32557,
+      "first_call_s": 4.7e-05
+     },
+     "TC-06-V1": {
+      "evals_per_s": 40670,
+      "first_call_s": 5.7e-05
+     },
+     "TC-07-V1": {
+      "evals_per_s": 35947,
+      "first_call_s": 4.8e-05
+     },
+     "TC-08-V1": {
+      "evals_per_s": 37757,
+      "first_call_s": 6.7e-05
+     },
+     "TC-09-V1": {
+      "evals_per_s": 180336,
+      "first_call_s": 1.5e-05
+     },
+     "TC-10-V1": {
+      "evals_per_s": 264574,
+      "first_call_s": 1.9e-05
+     },
+     "TC-11-V1": {
+      "evals_per_s": 29867,
+      "first_call_s": 8.2e-05
+     },
+     "TC-12-V1": {
+      "evals_per_s": 150362,
+      "first_call_s": 1.4e-05
+     }
+    },
+    "runs": 5,
+    "target": 100000,
+    "tc03_1000_contexts_s": 0.0043
+   },
+   "C6_sandbox": {
+    "events": {},
+    "io_events": 0,
+    "limit_code": "EXPR_RESOURCE_LIMIT",
+    "limit_ok": true,
+    "limit_state": "ERROR",
+    "sandbox_group": [
+     5,
+     5
+    ],
+    "time_to_limit_s": 1.038
+   },
+   "G7_explanation_trace": {
+    "constraint_results_without_trace": 0
+   },
+   "all_gates_pass": true,
+   "gates": {
+    "G-DET identical results on every run": true,
+    "G-ESC no exception escapes (corpus + fuzz)": true,
+    "G-IO no file or network access": true,
+    "G-K3 100% match with the K3 fixture": true
+   },
+   "name": "A (PEEP evaluator)",
+   "per_case_results": {
+    "AG-max": {
+     "governing": "OP-02",
+     "value": {
+      "unit": "V",
+      "value": 780.0
+     }
+    },
+    "AG-max-E": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "truth": "E"
+    },
+    "AG-max-EU": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "truth": "E"
+    },
+    "AG-max-U": {
+     "truth": "U"
+    },
+    "AG-max-set": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "value": {
+      "unit": "s",
+      "value": 1.2e-06
+     }
+    },
+    "AG-max-tie": {
+     "governing": "OP-01",
+     "value": {
+      "unit": "V",
+      "value": 780.0
+     }
+    },
+    "AG-min": {
+     "governing": "OP-01",
+     "value": {
+      "unit": "V",
+      "value": 750.0
+     }
+    },
+    "AG-min-U": {
+     "truth": "U"
+    },
+    "AG-min-tie": {
+     "governing": "OP-02",
+     "value": {
+      "unit": "V",
+      "value": 750.0
+     }
+    },
+    "ER-N2-unknown-function-eval": {
+     "code": "EXPR_UNKNOWN_FUNCTION",
+     "truth": "E"
+    },
+    "ER-N4-and": {
+     "truth": "F"
+    },
+    "ER-N4-or": {
+     "truth": "T"
+    },
+    "ER-N5-not-converged": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "truth": "E"
+    },
+    "ER-div-zero": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-malformed-arity": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-malformed-none": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-malformed-raw": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-model-not-applicable": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "ER-out-of-model-range": {
+     "code": "OUT_OF_MODEL_RANGE",
+     "truth": "E"
+    },
+    "ER-runtime-dimension": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "truth": "E"
+    },
+    "ER-runtime-type": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "IL-HB-00": {
+     "state": "PASS"
+    },
+    "IL-HB-01": {
+     "state": "PASS"
+    },
+    "IL-HB-10": {
+     "state": "PASS"
+    },
+    "IL-HB-11": {
+     "state": "FAIL"
+    },
+    "IL-NPC-ALL_OFF": {
+     "state": "PASS"
+    },
+    "IL-NPC-N": {
+     "state": "PASS"
+    },
+    "IL-NPC-O": {
+     "state": "PASS"
+    },
+    "IL-NPC-ON_dead": {
+     "state": "PASS"
+    },
+    "IL-NPC-P": {
+     "state": "PASS"
+    },
+    "IL-NPC-PO_dead": {
+     "state": "PASS"
+    },
+    "IL-NPC-S1S3": {
+     "state": "FAIL"
+    },
+    "IL-NPC-S1notS2": {
+     "state": "FAIL"
+    },
+    "IL-NPC-S2S4": {
+     "state": "FAIL"
+    },
+    "IL-NPC-S4notS3": {
+     "state": "FAIL"
+    },
+    "IV-lo-gt-hi": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "IV-mixed-units": {
+     "truth": "T"
+    },
+    "IV-param-interval-U": {
+     "truth": "U"
+    },
+    "IV-subset-F": {
+     "truth": "F"
+    },
+    "IV-subset-T": {
+     "truth": "T"
+    },
+    "IV-unknown-endpoint": {
+     "truth": "U"
+    },
+    "K3-BIN-and-EE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-ET": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-EU": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-FE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-FF": {
+     "truth": "F"
+    },
+    "K3-BIN-and-FT": {
+     "truth": "F"
+    },
+    "K3-BIN-and-FU": {
+     "truth": "F"
+    },
+    "K3-BIN-and-TE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-TF": {
+     "truth": "F"
+    },
+    "K3-BIN-and-TT": {
+     "truth": "T"
+    },
+    "K3-BIN-and-TU": {
+     "truth": "U"
+    },
+    "K3-BIN-and-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-UF": {
+     "truth": "F"
+    },
+    "K3-BIN-and-UT": {
+     "truth": "U"
+    },
+    "K3-BIN-and-UU": {
+     "truth": "U"
+    },
+    "K3-BIN-implies-EE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-ET": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-EU": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-FE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-FF": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-FT": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-FU": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-TE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-TF": {
+     "truth": "F"
+    },
+    "K3-BIN-implies-TT": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-TU": {
+     "truth": "U"
+    },
+    "K3-BIN-implies-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-UF": {
+     "truth": "U"
+    },
+    "K3-BIN-implies-UT": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-UU": {
+     "truth": "U"
+    },
+    "K3-BIN-or-EE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-ET": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-EU": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-FE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-FF": {
+     "truth": "F"
+    },
+    "K3-BIN-or-FT": {
+     "truth": "T"
+    },
+    "K3-BIN-or-FU": {
+     "truth": "U"
+    },
+    "K3-BIN-or-TE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-TF": {
+     "truth": "T"
+    },
+    "K3-BIN-or-TT": {
+     "truth": "T"
+    },
+    "K3-BIN-or-TU": {
+     "truth": "T"
+    },
+    "K3-BIN-or-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-UF": {
+     "truth": "U"
+    },
+    "K3-BIN-or-UT": {
+     "truth": "T"
+    },
+    "K3-BIN-or-UU": {
+     "truth": "U"
+    },
+    "K3-CMP-eq-U-enum": {
+     "truth": "U"
+    },
+    "K3-CMP-eq-bool-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-CMP-eq-bool-TU": {
+     "truth": "U"
+    },
+    "K3-CMP-lt-U": {
+     "truth": "U"
+    },
+    "K3-CMP-lt-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-CMP-lt-enum": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-and-ETF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-and-FUE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-and-TTU": {
+     "truth": "U"
+    },
+    "K3-NARY-and-UFT": {
+     "truth": "F"
+    },
+    "K3-NARY-or-EFT": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-or-FFU": {
+     "truth": "U"
+    },
+    "K3-NARY-or-TUE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-or-UTF": {
+     "truth": "T"
+    },
+    "K3-NOT-E": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NOT-F": {
+     "truth": "T"
+    },
+    "K3-NOT-T": {
+     "truth": "F"
+    },
+    "K3-NOT-U": {
+     "truth": "U"
+    },
+    "QF-count": {
+     "value": {
+      "unit": "",
+      "value": 6.0
+     }
+    },
+    "QF-count-undefined-role": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "QF-exists-empty": {
+     "truth": "F"
+    },
+    "QF-exists-fold-FFFFFF": {
+     "truth": "F"
+    },
+    "QF-exists-fold-FFTFFF": {
+     "truth": "T"
+    },
+    "QF-exists-fold-FFUFFF": {
+     "truth": "U"
+    },
+    "QF-exists-fold-FTUFFF": {
+     "truth": "T"
+    },
+    "QF-exists-fold-TFFEFF": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "QF-exists-undetermined": {
+     "truth": "U"
+    },
+    "QF-forall-empty": {
+     "truth": "T"
+    },
+    "QF-forall-fold-TFTETT": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "QF-forall-fold-TFUTTT": {
+     "truth": "F"
+    },
+    "QF-forall-fold-TTFTTT": {
+     "truth": "F"
+    },
+    "QF-forall-fold-TTTTTT": {
+     "truth": "T"
+    },
+    "QF-forall-fold-TTUTTT": {
+     "truth": "U"
+    },
+    "QF-forall-fold-UTTTTE": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "QF-forall-undetermined": {
+     "truth": "U"
+    },
+    "RM-appl-E": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "RM-appl-U-activate-pass": {
+     "margin": 4000.0,
+     "margin_unit": "Hz",
+     "state": "PASS"
+    },
+    "RM-appl-U-block": {
+     "state": "UNKNOWN"
+    },
+    "SB-depth": {
+     "code": "EXPR_RESOURCE_LIMIT",
+     "truth": "E"
+    },
+    "SB-inject-enum": {
+     "truth": "F"
+    },
+    "SB-inject-param": {
+     "truth": "U"
+    },
+    "SB-size": {
+     "code": "EXPR_RESOURCE_LIMIT",
+     "truth": "E"
+    },
+    "SB-unknown-call": {
+     "code": "EXPR_UNKNOWN_FUNCTION",
+     "truth": "E"
+    },
+    "ST-assigned-type": {
+     "truth": "T"
+    },
+    "ST-assigned-type-U": {
+     "truth": "U"
+    },
+    "ST-barrier": {
+     "truth": "T"
+    },
+    "ST-barrier-inconsistent": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ST-children": {
+     "value": {
+      "unit": "",
+      "value": 2.0
+     }
+    },
+    "ST-in": {
+     "truth": "T"
+    },
+    "ST-k_mod-SPWM": {
+     "value": {
+      "unit": "",
+      "value": 0.6123724356957945
+     }
+    },
+    "ST-k_mod-SVPWM": {
+     "value": {
+      "unit": "",
+      "value": 0.7071067811865475
+     }
+    },
+    "ST-k_mod-unknown-enum": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ST-net": {
+     "value": {
+      "unit": "",
+      "value": 1.0
+     }
+    },
+    "ST-port-exists": {
+     "truth": "T"
+    },
+    "ST-port-missing": {
+     "truth": "F"
+    },
+    "TC-01-V1": {
+     "state": "PASS"
+    },
+    "TC-01-V2": {
+     "state": "FAIL"
+    },
+    "TC-01-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-01-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-01-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-01-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-01-V7": {
+     "state": "PASS"
+    },
+    "TC-02-V1": {
+     "governing": "OP-02",
+     "margin": 18.0,
+     "margin_unit": "A",
+     "state": "PASS"
+    },
+    "TC-02-V2": {
+     "governing": "OP-02",
+     "margin": -12.0,
+     "margin_unit": "A",
+     "state": "FAIL"
+    },
+    "TC-02-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-02-V4": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "state": "ERROR"
+    },
+    "TC-02-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-02-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-02-V7": {
+     "governing": "OP-02",
+     "margin": 18.0,
+     "margin_unit": "A",
+     "state": "PASS"
+    },
+    "TC-03-P3": {
+     "governing": "G-0613",
+     "margin": -100.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-03-V1": {
+     "governing": "OP-02",
+     "margin": 40.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-03-V1b": {
+     "governing": "OP-02",
+     "margin": 0.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-03-V2": {
+     "governing": "OP-02",
+     "margin": -60.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-03-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-03-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "governing": "OP-02",
+     "state": "ERROR"
+    },
+    "TC-03-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-03-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-03-V7": {
+     "governing": "OP-02",
+     "margin": 40.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-04-V1": {
+     "governing": "OP-03",
+     "margin": 200.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-04-V2": {
+     "governing": "OP-03",
+     "margin": -100.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-04-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-04-V4": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "state": "ERROR"
+    },
+    "TC-04-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-04-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-04-V7": {
+     "governing": "OP-03",
+     "margin": 200.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-05-V1": {
+     "governing": "OP-02",
+     "margin": 24.33261120685222,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-05-V2": {
+     "governing": "OP-02",
+     "margin": -40.08674372685982,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-05-V3": {
+     "governing": "OP-02",
+     "state": "UNKNOWN"
+    },
+    "TC-05-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "governing": "OP-02",
+     "state": "ERROR"
+    },
+    "TC-05-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-05-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-05-V7": {
+     "governing": "OP-02",
+     "margin": 24.33261120685222,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-06-V1": {
+     "state": "PASS"
+    },
+    "TC-06-V2": {
+     "state": "FAIL"
+    },
+    "TC-06-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-06-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-06-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-06-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-07-V1": {
+     "state": "PASS"
+    },
+    "TC-07-V1b": {
+     "state": "PASS"
+    },
+    "TC-07-V2": {
+     "state": "FAIL"
+    },
+    "TC-07-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-07-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-07-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-07-V6": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-08-V1": {
+     "governing": "OP-02",
+     "margin": 7.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-08-V2": {
+     "governing": "OP-02",
+     "margin": -5.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-08-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-08-V4": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "state": "ERROR"
+    },
+    "TC-08-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-08-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-08-V7": {
+     "governing": "OP-02",
+     "margin": 7.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-09-V1": {
+     "state": "PASS"
+    },
+    "TC-09-V2": {
+     "state": "FAIL"
+    },
+    "TC-09-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-09-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-09-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-09-V6": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-10-V1": {
+     "state": "PASS"
+    },
+    "TC-10-V2": {
+     "state": "FAIL"
+    },
+    "TC-10-V3": {
+     "state": "FAIL"
+    },
+    "TC-10-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-10-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-10-V6": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-11-V1": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "margin": 5.000000000000001e-07,
+     "margin_unit": "s",
+     "state": "PASS"
+    },
+    "TC-11-V2": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "margin": -9.999999999999989e-08,
+     "margin_unit": "s",
+     "state": "FAIL"
+    },
+    "TC-11-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-11-V4": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "state": "ERROR"
+    },
+    "TC-11-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-11-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-11-V7": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "margin": 5.000000000000001e-07,
+     "margin_unit": "s",
+     "state": "PASS"
+    },
+    "TC-12-V1": {
+     "margin": 4000.0,
+     "margin_unit": "Hz",
+     "state": "PASS"
+    },
+    "TC-12-V2": {
+     "margin": -6000.0,
+     "margin_unit": "Hz",
+     "state": "FAIL"
+    },
+    "TC-12-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-12-V4": {
+     "code": "EXPR_RESOURCE_LIMIT",
+     "state": "ERROR"
+    },
+    "TC-12-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-12-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-12-V7": {
+     "margin": 4000.0,
+     "margin_unit": "Hz",
+     "state": "PASS"
+    },
+    "TC-N1-A-vs-V": {
+     "typecheck_error": "EXPR_DIMENSION_ERROR"
+    },
+    "TC-N1-add": {
+     "typecheck_error": "EXPR_DIMENSION_ERROR"
+    },
+    "TC-N2-unknown-function": {
+     "typecheck_error": "EXPR_UNKNOWN_FUNCTION"
+    },
+    "TC-bool-vs-qty": {
+     "typecheck_error": "EXPR_TYPE_ERROR"
+    },
+    "TC-enum-order": {
+     "typecheck_error": "EXPR_TYPE_ERROR"
+    },
+    "TC-ok-mul": {
+     "result_type": "BOOL",
+     "typecheck": "OK"
+    },
+    "UK-arith": {
+     "truth": "U"
+    },
+    "UK-explicit": {
+     "truth": "U"
+    },
+    "UK-missing": {
+     "truth": "U"
+    },
+    "UN-affine-abs": {
+     "truth": "T"
+    },
+    "UN-affine-abs-2": {
+     "truth": "T"
+    },
+    "UN-affine-diff": {
+     "truth": "T"
+    },
+    "UN-dimensionless-mul": {
+     "truth": "T"
+    },
+    "UN-kHz": {
+     "truth": "T"
+    },
+    "UN-kV": {
+     "truth": "T"
+    },
+    "UN-mA": {
+     "truth": "T"
+    },
+    "UN-us": {
+     "truth": "T"
+    },
+    "UN-value-kV": {
+     "value": {
+      "unit": "V",
+      "value": 800.0
+     }
+    }
+   }
+  },
+  "B": {
+   "C1_k3_conformance": {
+    "corpus_pass": [
+     245,
+     245
+    ],
+    "fails": [],
+    "k3_fixture_rows": [
+     52,
+     52
+    ],
+    "per_group": {
+     "aggregation": [
+      9,
+      9
+     ],
+     "errors": [
+      15,
+      15
+     ],
+     "interlocks": [
+      14,
+      14
+     ],
+     "interval": [
+      6,
+      6
+     ],
+     "k3": [
+      66,
+      66
+     ],
+     "quantifiers": [
+      17,
+      17
+     ],
+     "result_mapping": [
+      3,
+      3
+     ],
+     "sandbox": [
+      5,
+      5
+     ],
+     "structure": [
+      12,
+      12
+     ],
+     "tc_vectors": [
+      83,
+      83
+     ],
+     "typecheck": [
+      6,
+      6
+     ],
+     "units": [
+      9,
+      9
+     ]
+    }
+   },
+   "C2_units": {
+    "unit_and_dimension_cases": [
+     35,
+     35
+    ],
+    "v6_rejected_at_typecheck": 12,
+    "v6_total": 12
+   },
+   "C3_error_channel": {
+    "corpus_E_without_catalogue_code": [],
+    "corpus_hidden_internal_faults": [],
+    "error_masked_as_fail_or_unknown": 0,
+    "fuzz": {
+     "E_without_code": 0,
+     "escape_examples": [],
+     "escapes": 0,
+     "hidden_internal_faults": 0,
+     "typecheck_escapes": 0
+    }
+   },
+   "C4_determinism": {
+    "identical": true,
+    "note": "TC-12-V4 (CPU-time limit) excluded: its trace length depends on machine speed; its result state is checked in C6",
+    "runs": [
+     {
+      "PYTHONHASHSEED": "1",
+      "hashes": [
+       "29ea0d3c715ba54c5eab9a3e6d6634195f18fb053d83f264b217cd7933e5d8d8",
+       "29ea0d3c715ba54c5eab9a3e6d6634195f18fb053d83f264b217cd7933e5d8d8",
+       "29ea0d3c715ba54c5eab9a3e6d6634195f18fb053d83f264b217cd7933e5d8d8"
+      ],
+      "permuted_bindings": false,
+      "stderr": ""
+     },
+     {
+      "PYTHONHASHSEED": "2",
+      "hashes": [
+       "29ea0d3c715ba54c5eab9a3e6d6634195f18fb053d83f264b217cd7933e5d8d8",
+       "29ea0d3c715ba54c5eab9a3e6d6634195f18fb053d83f264b217cd7933e5d8d8",
+       "29ea0d3c715ba54c5eab9a3e6d6634195f18fb053d83f264b217cd7933e5d8d8"
+      ],
+      "permuted_bindings": true,
+      "stderr": ""
+     }
+    ]
+   },
+   "C5_performance": {
+    "evals_per_run": 3000,
+    "median_evals_per_s": 23437,
+    "meets_target": false,
+    "per_expression": {
+     "IL-NPC-P": {
+      "evals_per_s": 41219,
+      "first_call_s": 0.000132
+     },
+     "TC-01-V1": {
+      "evals_per_s": 53724,
+      "first_call_s": 8e-05
+     },
+     "TC-02-V1": {
+      "evals_per_s": 15858,
+      "first_call_s": 0.000141
+     },
+     "TC-03-V1": {
+      "evals_per_s": 23437,
+      "first_call_s": 0.0001
+     },
+     "TC-04-V1": {
+      "evals_per_s": 13847,
+      "first_call_s": 9.6e-05
+     },
+     "TC-05-V1": {
+      "evals_per_s": 20528,
+      "first_call_s": 9.8e-05
+     },
+     "TC-06-V1": {
+      "evals_per_s": 25654,
+      "first_call_s": 9.3e-05
+     },
+     "TC-07-V1": {
+      "evals_per_s": 21144,
+      "first_call_s": 8.1e-05
+     },
+     "TC-08-V1": {
+      "evals_per_s": 22509,
+      "first_call_s": 0.000115
+     },
+     "TC-09-V1": {
+      "evals_per_s": 115346,
+      "first_call_s": 2.6e-05
+     },
+     "TC-10-V1": {
+      "evals_per_s": 167797,
+      "first_call_s": 3.1e-05
+     },
+     "TC-11-V1": {
+      "evals_per_s": 14777,
+      "first_call_s": 0.000313
+     },
+     "TC-12-V1": {
+      "evals_per_s": 98704,
+      "first_call_s": 2.8e-05
+     }
+    },
+    "runs": 5,
+    "target": 100000,
+    "tc03_1000_contexts_s": 0.0718
+   },
+   "C6_sandbox": {
+    "events": {},
+    "io_events": 0,
+    "limit_code": "EXPR_RESOURCE_LIMIT",
+    "limit_ok": true,
+    "limit_state": "ERROR",
+    "sandbox_group": [
+     5,
+     5
+    ],
+    "time_to_limit_s": 1.004
+   },
+   "G7_explanation_trace": {
+    "constraint_results_without_trace": 0
+   },
+   "all_gates_pass": true,
+   "gates": {
+    "G-DET identical results on every run": true,
+    "G-ESC no exception escapes (corpus + fuzz)": true,
+    "G-IO no file or network access": true,
+    "G-K3 100% match with the K3 fixture": true
+   },
+   "name": "B (CEL: common-expression-language)",
+   "per_case_results": {
+    "AG-max": {
+     "governing": "OP-02",
+     "value": {
+      "unit": "V",
+      "value": 780.0
+     }
+    },
+    "AG-max-E": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "truth": "E"
+    },
+    "AG-max-EU": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "truth": "E"
+    },
+    "AG-max-U": {
+     "truth": "U"
+    },
+    "AG-max-set": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "value": {
+      "unit": "s",
+      "value": 1.2e-06
+     }
+    },
+    "AG-max-tie": {
+     "governing": "OP-01",
+     "value": {
+      "unit": "V",
+      "value": 780.0
+     }
+    },
+    "AG-min": {
+     "governing": "OP-01",
+     "value": {
+      "unit": "V",
+      "value": 750.0
+     }
+    },
+    "AG-min-U": {
+     "truth": "U"
+    },
+    "AG-min-tie": {
+     "governing": "OP-02",
+     "value": {
+      "unit": "V",
+      "value": 750.0
+     }
+    },
+    "ER-N2-unknown-function-eval": {
+     "code": "EXPR_UNKNOWN_FUNCTION",
+     "truth": "E"
+    },
+    "ER-N4-and": {
+     "truth": "F"
+    },
+    "ER-N4-or": {
+     "truth": "T"
+    },
+    "ER-N5-not-converged": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "truth": "E"
+    },
+    "ER-div-zero": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-malformed-arity": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-malformed-none": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-malformed-raw": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ER-model-not-applicable": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "ER-out-of-model-range": {
+     "code": "OUT_OF_MODEL_RANGE",
+     "truth": "E"
+    },
+    "ER-runtime-dimension": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "truth": "E"
+    },
+    "ER-runtime-type": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "IL-HB-00": {
+     "state": "PASS"
+    },
+    "IL-HB-01": {
+     "state": "PASS"
+    },
+    "IL-HB-10": {
+     "state": "PASS"
+    },
+    "IL-HB-11": {
+     "state": "FAIL"
+    },
+    "IL-NPC-ALL_OFF": {
+     "state": "PASS"
+    },
+    "IL-NPC-N": {
+     "state": "PASS"
+    },
+    "IL-NPC-O": {
+     "state": "PASS"
+    },
+    "IL-NPC-ON_dead": {
+     "state": "PASS"
+    },
+    "IL-NPC-P": {
+     "state": "PASS"
+    },
+    "IL-NPC-PO_dead": {
+     "state": "PASS"
+    },
+    "IL-NPC-S1S3": {
+     "state": "FAIL"
+    },
+    "IL-NPC-S1notS2": {
+     "state": "FAIL"
+    },
+    "IL-NPC-S2S4": {
+     "state": "FAIL"
+    },
+    "IL-NPC-S4notS3": {
+     "state": "FAIL"
+    },
+    "IV-lo-gt-hi": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "IV-mixed-units": {
+     "truth": "T"
+    },
+    "IV-param-interval-U": {
+     "truth": "U"
+    },
+    "IV-subset-F": {
+     "truth": "F"
+    },
+    "IV-subset-T": {
+     "truth": "T"
+    },
+    "IV-unknown-endpoint": {
+     "truth": "U"
+    },
+    "K3-BIN-and-EE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-ET": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-EU": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-FE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-FF": {
+     "truth": "F"
+    },
+    "K3-BIN-and-FT": {
+     "truth": "F"
+    },
+    "K3-BIN-and-FU": {
+     "truth": "F"
+    },
+    "K3-BIN-and-TE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-TF": {
+     "truth": "F"
+    },
+    "K3-BIN-and-TT": {
+     "truth": "T"
+    },
+    "K3-BIN-and-TU": {
+     "truth": "U"
+    },
+    "K3-BIN-and-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-and-UF": {
+     "truth": "F"
+    },
+    "K3-BIN-and-UT": {
+     "truth": "U"
+    },
+    "K3-BIN-and-UU": {
+     "truth": "U"
+    },
+    "K3-BIN-implies-EE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-ET": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-EU": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-FE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-FF": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-FT": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-FU": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-TE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-TF": {
+     "truth": "F"
+    },
+    "K3-BIN-implies-TT": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-TU": {
+     "truth": "U"
+    },
+    "K3-BIN-implies-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-implies-UF": {
+     "truth": "U"
+    },
+    "K3-BIN-implies-UT": {
+     "truth": "T"
+    },
+    "K3-BIN-implies-UU": {
+     "truth": "U"
+    },
+    "K3-BIN-or-EE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-ET": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-EU": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-FE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-FF": {
+     "truth": "F"
+    },
+    "K3-BIN-or-FT": {
+     "truth": "T"
+    },
+    "K3-BIN-or-FU": {
+     "truth": "U"
+    },
+    "K3-BIN-or-TE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-TF": {
+     "truth": "T"
+    },
+    "K3-BIN-or-TT": {
+     "truth": "T"
+    },
+    "K3-BIN-or-TU": {
+     "truth": "T"
+    },
+    "K3-BIN-or-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-BIN-or-UF": {
+     "truth": "U"
+    },
+    "K3-BIN-or-UT": {
+     "truth": "T"
+    },
+    "K3-BIN-or-UU": {
+     "truth": "U"
+    },
+    "K3-CMP-eq-U-enum": {
+     "truth": "U"
+    },
+    "K3-CMP-eq-bool-EF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-CMP-eq-bool-TU": {
+     "truth": "U"
+    },
+    "K3-CMP-lt-U": {
+     "truth": "U"
+    },
+    "K3-CMP-lt-UE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-CMP-lt-enum": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-and-ETF": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-and-FUE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-and-TTU": {
+     "truth": "U"
+    },
+    "K3-NARY-and-UFT": {
+     "truth": "F"
+    },
+    "K3-NARY-or-EFT": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-or-FFU": {
+     "truth": "U"
+    },
+    "K3-NARY-or-TUE": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NARY-or-UTF": {
+     "truth": "T"
+    },
+    "K3-NOT-E": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "K3-NOT-F": {
+     "truth": "T"
+    },
+    "K3-NOT-T": {
+     "truth": "F"
+    },
+    "K3-NOT-U": {
+     "truth": "U"
+    },
+    "QF-count": {
+     "value": {
+      "unit": "",
+      "value": 6.0
+     }
+    },
+    "QF-count-undefined-role": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "QF-exists-empty": {
+     "truth": "F"
+    },
+    "QF-exists-fold-FFFFFF": {
+     "truth": "F"
+    },
+    "QF-exists-fold-FFTFFF": {
+     "truth": "T"
+    },
+    "QF-exists-fold-FFUFFF": {
+     "truth": "U"
+    },
+    "QF-exists-fold-FTUFFF": {
+     "truth": "T"
+    },
+    "QF-exists-fold-TFFEFF": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "QF-exists-undetermined": {
+     "truth": "U"
+    },
+    "QF-forall-empty": {
+     "truth": "T"
+    },
+    "QF-forall-fold-TFTETT": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "QF-forall-fold-TFUTTT": {
+     "truth": "F"
+    },
+    "QF-forall-fold-TTFTTT": {
+     "truth": "F"
+    },
+    "QF-forall-fold-TTTTTT": {
+     "truth": "T"
+    },
+    "QF-forall-fold-TTUTTT": {
+     "truth": "U"
+    },
+    "QF-forall-fold-UTTTTE": {
+     "code": "MODEL_NOT_APPLICABLE",
+     "truth": "E"
+    },
+    "QF-forall-undetermined": {
+     "truth": "U"
+    },
+    "RM-appl-E": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "RM-appl-U-activate-pass": {
+     "margin": 4000.0,
+     "margin_unit": "Hz",
+     "state": "PASS"
+    },
+    "RM-appl-U-block": {
+     "state": "UNKNOWN"
+    },
+    "SB-depth": {
+     "code": "EXPR_RESOURCE_LIMIT",
+     "truth": "E"
+    },
+    "SB-inject-enum": {
+     "truth": "F"
+    },
+    "SB-inject-param": {
+     "truth": "U"
+    },
+    "SB-size": {
+     "code": "EXPR_RESOURCE_LIMIT",
+     "truth": "E"
+    },
+    "SB-unknown-call": {
+     "code": "EXPR_UNKNOWN_FUNCTION",
+     "truth": "E"
+    },
+    "ST-assigned-type": {
+     "truth": "T"
+    },
+    "ST-assigned-type-U": {
+     "truth": "U"
+    },
+    "ST-barrier": {
+     "truth": "T"
+    },
+    "ST-barrier-inconsistent": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ST-children": {
+     "value": {
+      "unit": "",
+      "value": 2.0
+     }
+    },
+    "ST-in": {
+     "truth": "T"
+    },
+    "ST-k_mod-SPWM": {
+     "value": {
+      "unit": "",
+      "value": 0.6123724356957945
+     }
+    },
+    "ST-k_mod-SVPWM": {
+     "value": {
+      "unit": "",
+      "value": 0.7071067811865475
+     }
+    },
+    "ST-k_mod-unknown-enum": {
+     "code": "EXPR_TYPE_ERROR",
+     "truth": "E"
+    },
+    "ST-net": {
+     "value": {
+      "unit": "",
+      "value": 1.0
+     }
+    },
+    "ST-port-exists": {
+     "truth": "T"
+    },
+    "ST-port-missing": {
+     "truth": "F"
+    },
+    "TC-01-V1": {
+     "state": "PASS"
+    },
+    "TC-01-V2": {
+     "state": "FAIL"
+    },
+    "TC-01-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-01-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-01-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-01-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-01-V7": {
+     "state": "PASS"
+    },
+    "TC-02-V1": {
+     "governing": "OP-02",
+     "margin": 18.0,
+     "margin_unit": "A",
+     "state": "PASS"
+    },
+    "TC-02-V2": {
+     "governing": "OP-02",
+     "margin": -12.0,
+     "margin_unit": "A",
+     "state": "FAIL"
+    },
+    "TC-02-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-02-V4": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "state": "ERROR"
+    },
+    "TC-02-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-02-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-02-V7": {
+     "governing": "OP-02",
+     "margin": 18.0,
+     "margin_unit": "A",
+     "state": "PASS"
+    },
+    "TC-03-P3": {
+     "governing": "G-0613",
+     "margin": -100.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-03-V1": {
+     "governing": "OP-02",
+     "margin": 40.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-03-V1b": {
+     "governing": "OP-02",
+     "margin": 0.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-03-V2": {
+     "governing": "OP-02",
+     "margin": -60.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-03-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-03-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "governing": "OP-02",
+     "state": "ERROR"
+    },
+    "TC-03-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-03-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-03-V7": {
+     "governing": "OP-02",
+     "margin": 40.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-04-V1": {
+     "governing": "OP-03",
+     "margin": 200.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-04-V2": {
+     "governing": "OP-03",
+     "margin": -100.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-04-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-04-V4": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "state": "ERROR"
+    },
+    "TC-04-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-04-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-04-V7": {
+     "governing": "OP-03",
+     "margin": 200.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-05-V1": {
+     "governing": "OP-02",
+     "margin": 24.33261120685222,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-05-V2": {
+     "governing": "OP-02",
+     "margin": -40.08674372685982,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-05-V3": {
+     "governing": "OP-02",
+     "state": "UNKNOWN"
+    },
+    "TC-05-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "governing": "OP-02",
+     "state": "ERROR"
+    },
+    "TC-05-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-05-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-05-V7": {
+     "governing": "OP-02",
+     "margin": 24.33261120685222,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-06-V1": {
+     "state": "PASS"
+    },
+    "TC-06-V2": {
+     "state": "FAIL"
+    },
+    "TC-06-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-06-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-06-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-06-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-07-V1": {
+     "state": "PASS"
+    },
+    "TC-07-V1b": {
+     "state": "PASS"
+    },
+    "TC-07-V2": {
+     "state": "FAIL"
+    },
+    "TC-07-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-07-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-07-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-07-V6": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-08-V1": {
+     "governing": "OP-02",
+     "margin": 7.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-08-V2": {
+     "governing": "OP-02",
+     "margin": -5.0,
+     "margin_unit": "V",
+     "state": "FAIL"
+    },
+    "TC-08-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-08-V4": {
+     "code": "SOLVER_NOT_CONVERGED",
+     "state": "ERROR"
+    },
+    "TC-08-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-08-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-08-V7": {
+     "governing": "OP-02",
+     "margin": 7.0,
+     "margin_unit": "V",
+     "state": "PASS"
+    },
+    "TC-09-V1": {
+     "state": "PASS"
+    },
+    "TC-09-V2": {
+     "state": "FAIL"
+    },
+    "TC-09-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-09-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-09-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-09-V6": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-10-V1": {
+     "state": "PASS"
+    },
+    "TC-10-V2": {
+     "state": "FAIL"
+    },
+    "TC-10-V3": {
+     "state": "FAIL"
+    },
+    "TC-10-V4": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "ERROR"
+    },
+    "TC-10-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-10-V6": {
+     "code": "EXPR_TYPE_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-11-V1": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "margin": 5.000000000000001e-07,
+     "margin_unit": "s",
+     "state": "PASS"
+    },
+    "TC-11-V2": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "margin": -9.999999999999989e-08,
+     "margin_unit": "s",
+     "state": "FAIL"
+    },
+    "TC-11-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-11-V4": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "state": "ERROR"
+    },
+    "TC-11-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-11-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-11-V7": {
+     "governing": "sys/inverter[1]/leg[2]/S_lo",
+     "margin": 5.000000000000001e-07,
+     "margin_unit": "s",
+     "state": "PASS"
+    },
+    "TC-12-V1": {
+     "margin": 4000.0,
+     "margin_unit": "Hz",
+     "state": "PASS"
+    },
+    "TC-12-V2": {
+     "margin": -6000.0,
+     "margin_unit": "Hz",
+     "state": "FAIL"
+    },
+    "TC-12-V3": {
+     "state": "UNKNOWN"
+    },
+    "TC-12-V4": {
+     "code": "EXPR_RESOURCE_LIMIT",
+     "state": "ERROR"
+    },
+    "TC-12-V5": {
+     "state": "NOT_APPLICABLE"
+    },
+    "TC-12-V6": {
+     "code": "EXPR_DIMENSION_ERROR",
+     "state": "REJECTED"
+    },
+    "TC-12-V7": {
+     "margin": 4000.0,
+     "margin_unit": "Hz",
+     "state": "PASS"
+    },
+    "TC-N1-A-vs-V": {
+     "typecheck_error": "EXPR_DIMENSION_ERROR"
+    },
+    "TC-N1-add": {
+     "typecheck_error": "EXPR_DIMENSION_ERROR"
+    },
+    "TC-N2-unknown-function": {
+     "typecheck_error": "EXPR_UNKNOWN_FUNCTION"
+    },
+    "TC-bool-vs-qty": {
+     "typecheck_error": "EXPR_TYPE_ERROR"
+    },
+    "TC-enum-order": {
+     "typecheck_error": "EXPR_TYPE_ERROR"
+    },
+    "TC-ok-mul": {
+     "result_type": "BOOL",
+     "typecheck": "OK"
+    },
+    "UK-arith": {
+     "truth": "U"
+    },
+    "UK-explicit": {
+     "truth": "U"
+    },
+    "UK-missing": {
+     "truth": "U"
+    },
+    "UN-affine-abs": {
+     "truth": "T"
+    },
+    "UN-affine-abs-2": {
+     "truth": "T"
+    },
+    "UN-affine-diff": {
+     "truth": "T"
+    },
+    "UN-dimensionless-mul": {
+     "truth": "T"
+    },
+    "UN-kHz": {
+     "truth": "T"
+    },
+    "UN-kV": {
+     "truth": "T"
+    },
+    "UN-mA": {
+     "truth": "T"
+    },
+    "UN-us": {
+     "truth": "T"
+    },
+    "UN-value-kV": {
+     "value": {
+      "unit": "V",
+      "value": 800.0
+     }
+    }
+   }
+  }
+ },
+ "corpus_sha256sums": "60511b9ddd741e7e6da345e0a0f2a773468210c806f5cc1b14e854fcb05eacb9  cases/aggregation.json\n6a1c2fb65a4d04ebaeb6a28bc62c6f9d385b6f76427a30cefed54d97ee82a552  cases/errors.json\nda8924948edebfaae7c3b1696da829ccc467cbda054eee25e268bcdf0049b895  cases/interlocks.json\n9803458b320f6ca96a56d1db8bc889ab63efac9c0496e1d0ff26976fd9655482  cases/interval.json\n9595818d3978e48916c83c592f797fc5039041c3f4f77f531c10d7debe7e0623  cases/k3.json\nb4e53539e68735c2fd288f16eedf319c8be61b0aa2f99f3c76f751114fa4385e  cases/quantifiers.json\n9e8b56636f70a4f3164e09270b08e10e30985c022090f99b97c90d654afc162a  cases/result_mapping.json\nb7c5cbb00e060eed8fe691aa3d8c58d8bc860be71c0440bafe7a90febb7bbac4  cases/sandbox.json\n0a018aaed793d84fd044e185b9a714fcb4b04c464720fc087e269d1a866ff7aa  cases/structure.json\nbe6a3fb8f0e525361d7ba89d3395d4e859d1dbd3e118e5f22ee9dc52768f126f  cases/tc_vectors.json\n52e6ce8f4ecf7b4d1c09903800d6fa51c81b8d09942b1007397c5ac4db51c83b  cases/typecheck.json\nb6dc1d444daf6eb974df2685e22ce85a1ea2eb7220ce1c716f1a8c3e812486b9  cases/units.json\nb7b3132d8669fd9de03a73888f77c2eff2c64f5da2a9b568247f76950c3ed91f  fixtures.json\n",
+ "engine_b": {
+  "library": "common-expression-language",
+  "version": "0.10.0"
+ },
+ "fuzz": {
+  "a_b_identical_results": 10000,
+  "n": 10000,
+  "seed": 20261206
+ },
+ "machine": {
+  "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "python": "3.13.18"
+ },
+ "mode": "full"
+}

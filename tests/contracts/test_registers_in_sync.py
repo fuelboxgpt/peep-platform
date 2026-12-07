@@ -100,6 +100,7 @@ OWNER_RECORD = [
     ("ADR", "DR-019", 4, 7, "APPROVED", ["GC", "GB"]), # GC-03; "Rev 3.0 planned GB" kept as history
     ("ADR", "DR-046", 4, 7, "APPROVED", ["GA", "GD"]), # §6: OD-01a GA; OD-01b, OD-01c GD
     ("OPEN", "OD-01", 8, 7, "SPLIT", ["GA", "GD", "GA"]),
+    ("ADR", "DR-050", 4, 7, "APPROVED", ["GD"]),       # OD-01b, owner 2026-12-07 (tasks/GD-01/DECISIONS.md)
     ("OPEN", "OD-05", 8, 7, "PROPOSED", ["S5 entry", "GB"]),  # owner: defer to S5, stays PROPOSED
     ("OPEN", "OI-031", 8, 7, "CLOSED", ["GC"]),        # GC-02
     ("OPEN", "OI-032", 8, 7, "CLOSED", ["GC"]),        # GC-04
@@ -151,6 +152,10 @@ OWNER_CHOICES = [
     ("RECON", "RC-062", 8, "OD-TEN-1 Docker Desktop and OD-TEN-2 Windows user binding plus optional passkey APPROVED"),
     ("RECON", "RC-080", 8, "TypeScript + React APPROVED"),
     ("RECON", "RC-081", 8, "OIDC applies to the OIDC mode only"),
+    ("ADR", "DR-050", 2, "PEEP's own evaluator"),                       # GD-01 decision 1, 2026-12-07
+    ("OPEN", "OD-01", 8, "OD-01b APPROVED (owner, 2026-12-07"),
+    ("OPEN", "OD-01", 8, "PEEP's own evaluator"),
+    ("RECON", "RC-071", 8, "Yes, my rule replaces them"),              # GD-01 decision 2, 2026-12-07
 ]
 
 

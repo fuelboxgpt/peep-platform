@@ -1,0 +1,3086 @@
+{
+ "F-2L": {
+  "defined_roles": [
+   "PHASE_LEG",
+   "CONTROLLED_SWITCH",
+   "REVERSE_DIODE",
+   "CLAMP_PATH",
+   "FILLER"
+  ],
+  "label": "FIXTURE: instantiated inv.vsi2l/3w shape (3 legs, half-bridge cells); CP §2.6 F-2L",
+  "nets": [
+   "sys/inverter[1]#P",
+   "sys/inverter[1]#N",
+   "sys/inverter[1]#MID[1]",
+   "sys/inverter[1]#MID[2]",
+   "sys/inverter[1]#MID[3]"
+  ],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[1]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[2]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[3]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [
+   "sys/inverter[1]:DC_IN",
+   "sys/inverter[1]:AC_OUT"
+  ],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": []
+ },
+ "F-2L-diodes": {
+  "defined_roles": [
+   "PHASE_LEG",
+   "CONTROLLED_SWITCH",
+   "REVERSE_DIODE",
+   "CLAMP_PATH",
+   "FILLER"
+  ],
+  "label": "FIXTURE: instantiated inv.vsi2l/3w shape (3 legs, half-bridge cells); CP §2.6 F-2L",
+  "nets": [
+   "sys/inverter[1]#P",
+   "sys/inverter[1]#N",
+   "sys/inverter[1]#MID[1]",
+   "sys/inverter[1]#MID[2]",
+   "sys/inverter[1]#MID[3]"
+  ],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[1]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/D_hi",
+    "role": "REVERSE_DIODE",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/D_lo",
+    "role": "REVERSE_DIODE",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[2]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/D_hi",
+    "role": "REVERSE_DIODE",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/D_lo",
+    "role": "REVERSE_DIODE",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[3]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/D_hi",
+    "role": "REVERSE_DIODE",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/D_lo",
+    "role": "REVERSE_DIODE",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [
+   "sys/inverter[1]:DC_IN",
+   "sys/inverter[1]:AC_OUT"
+  ],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": []
+ },
+ "F-2L-missing-Slo": {
+  "defined_roles": [
+   "PHASE_LEG",
+   "CONTROLLED_SWITCH",
+   "REVERSE_DIODE",
+   "CLAMP_PATH",
+   "FILLER"
+  ],
+  "label": "FIXTURE: instantiated inv.vsi2l/3w shape (3 legs, half-bridge cells); CP §2.6 F-2L",
+  "nets": [
+   "sys/inverter[1]#P",
+   "sys/inverter[1]#N",
+   "sys/inverter[1]#MID[1]",
+   "sys/inverter[1]#MID[2]",
+   "sys/inverter[1]#MID[3]"
+  ],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[1]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[2]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[3]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [
+   "sys/inverter[1]:DC_IN",
+   "sys/inverter[1]:AC_OUT"
+  ],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": []
+ },
+ "F-2L-noswitch": {
+  "defined_roles": [
+   "PHASE_LEG",
+   "CONTROLLED_SWITCH",
+   "REVERSE_DIODE",
+   "CLAMP_PATH",
+   "FILLER"
+  ],
+  "label": "FIXTURE: a stage without controlled switches",
+  "nets": [
+   "sys/inverter[1]#P",
+   "sys/inverter[1]#N",
+   "sys/inverter[1]#MID[1]",
+   "sys/inverter[1]#MID[2]",
+   "sys/inverter[1]#MID[3]"
+  ],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[1]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[2]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[3]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [
+   "sys/inverter[1]:DC_IN",
+   "sys/inverter[1]:AC_OUT"
+  ],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": []
+ },
+ "F-2L-undefined-role": {
+  "defined_roles": [
+   "PHASE_LEG"
+  ],
+  "label": "FIXTURE: F-2L whose role vocabulary lacks CONTROLLED_SWITCH (count over an undefined role)",
+  "nets": [
+   "sys/inverter[1]#P",
+   "sys/inverter[1]#N",
+   "sys/inverter[1]#MID[1]",
+   "sys/inverter[1]#MID[2]",
+   "sys/inverter[1]#MID[3]"
+  ],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[1]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[2]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[3]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [
+   "sys/inverter[1]:DC_IN",
+   "sys/inverter[1]:AC_OUT"
+  ],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": []
+ },
+ "F-2L-undetermined": {
+  "defined_roles": [
+   "PHASE_LEG",
+   "CONTROLLED_SWITCH",
+   "REVERSE_DIODE",
+   "CLAMP_PATH",
+   "FILLER"
+  ],
+  "label": "FIXTURE: F-2L with an unresolved index domain for the switch slots (STRUCTURE_UNDETERMINED)",
+  "nets": [
+   "sys/inverter[1]#P",
+   "sys/inverter[1]#N",
+   "sys/inverter[1]#MID[1]",
+   "sys/inverter[1]#MID[2]",
+   "sys/inverter[1]#MID[3]"
+  ],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[1]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[2]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[3]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_hi",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S_lo",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [
+   "sys/inverter[1]:DC_IN",
+   "sys/inverter[1]:AC_OUT"
+  ],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": [
+   "CONTROLLED_SWITCH"
+  ]
+ },
+ "F-FILLER-400": {
+  "defined_roles": [
+   "FILLER"
+  ],
+  "label": "FIXTURE: 400 filler objects for the CPU-time limit test (S1 §4.8 TC-12 V4)",
+  "nets": [],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[0]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[1]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[2]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[3]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[4]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[5]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[6]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[7]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[8]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[9]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[10]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[11]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[12]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[13]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[14]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[15]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[16]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[17]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[18]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[19]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[20]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[21]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[22]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[23]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[24]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[25]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[26]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[27]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[28]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[29]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[30]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[31]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[32]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[33]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[34]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[35]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[36]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[37]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[38]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[39]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[40]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[41]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[42]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[43]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[44]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[45]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[46]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[47]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[48]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[49]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[50]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[51]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[52]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[53]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[54]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[55]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[56]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[57]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[58]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[59]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[60]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[61]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[62]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[63]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[64]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[65]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[66]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[67]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[68]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[69]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[70]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[71]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[72]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[73]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[74]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[75]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[76]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[77]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[78]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[79]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[80]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[81]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[82]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[83]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[84]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[85]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[86]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[87]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[88]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[89]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[90]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[91]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[92]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[93]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[94]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[95]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[96]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[97]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[98]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[99]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[100]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[101]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[102]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[103]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[104]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[105]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[106]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[107]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[108]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[109]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[110]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[111]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[112]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[113]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[114]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[115]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[116]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[117]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[118]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[119]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[120]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[121]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[122]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[123]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[124]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[125]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[126]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[127]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[128]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[129]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[130]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[131]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[132]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[133]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[134]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[135]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[136]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[137]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[138]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[139]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[140]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[141]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[142]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[143]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[144]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[145]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[146]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[147]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[148]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[149]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[150]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[151]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[152]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[153]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[154]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[155]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[156]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[157]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[158]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[159]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[160]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[161]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[162]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[163]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[164]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[165]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[166]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[167]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[168]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[169]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[170]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[171]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[172]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[173]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[174]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[175]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[176]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[177]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[178]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[179]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[180]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[181]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[182]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[183]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[184]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[185]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[186]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[187]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[188]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[189]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[190]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[191]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[192]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[193]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[194]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[195]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[196]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[197]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[198]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[199]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[200]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[201]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[202]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[203]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[204]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[205]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[206]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[207]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[208]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[209]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[210]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[211]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[212]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[213]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[214]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[215]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[216]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[217]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[218]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[219]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[220]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[221]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[222]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[223]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[224]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[225]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[226]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[227]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[228]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[229]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[230]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[231]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[232]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[233]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[234]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[235]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[236]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[237]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[238]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[239]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[240]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[241]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[242]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[243]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[244]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[245]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[246]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[247]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[248]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[249]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[250]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[251]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[252]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[253]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[254]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[255]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[256]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[257]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[258]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[259]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[260]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[261]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[262]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[263]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[264]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[265]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[266]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[267]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[268]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[269]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[270]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[271]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[272]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[273]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[274]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[275]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[276]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[277]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[278]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[279]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[280]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[281]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[282]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[283]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[284]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[285]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[286]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[287]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[288]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[289]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[290]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[291]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[292]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[293]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[294]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[295]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[296]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[297]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[298]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[299]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[300]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[301]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[302]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[303]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[304]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[305]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[306]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[307]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[308]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[309]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[310]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[311]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[312]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[313]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[314]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[315]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[316]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[317]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[318]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[319]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[320]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[321]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[322]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[323]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[324]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[325]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[326]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[327]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[328]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[329]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[330]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[331]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[332]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[333]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[334]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[335]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[336]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[337]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[338]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[339]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[340]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[341]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[342]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[343]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[344]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[345]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[346]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[347]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[348]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[349]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[350]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[351]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[352]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[353]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[354]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[355]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[356]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[357]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[358]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[359]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[360]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[361]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[362]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[363]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[364]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[365]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[366]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[367]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[368]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[369]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[370]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[371]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[372]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[373]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[374]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[375]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[376]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[377]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[378]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[379]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[380]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[381]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[382]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[383]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[384]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[385]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[386]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[387]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[388]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[389]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[390]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[391]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[392]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[393]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[394]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[395]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[396]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[397]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[398]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/f[399]",
+    "role": "FILLER",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": []
+ },
+ "F-ISO-dab": {
+  "defined_roles": [
+   "CONTROLLED_SWITCH"
+  ],
+  "label": "FIXTURE: battery interface variant (CP §2.6 F-ISO); BAT->DC crosses barrier = True",
+  "nets": [],
+  "objects": [],
+  "paths": {
+   "BAT->DC": true
+  },
+  "ports": [
+   "sys/bat_if[1]:BAT",
+   "sys/bat_if[1]:DC"
+  ],
+  "stage": "sys/bat_if[1]",
+  "undetermined_roles": []
+ },
+ "F-ISO-inconsistent": {
+  "defined_roles": [
+   "CONTROLLED_SWITCH"
+  ],
+  "label": "FIXTURE: battery interface variant (CP §2.6 F-ISO); BAT->DC crosses barrier = INCONSISTENT",
+  "nets": [],
+  "objects": [],
+  "paths": {
+   "BAT->DC": "INCONSISTENT"
+  },
+  "ports": [
+   "sys/bat_if[1]:BAT",
+   "sys/bat_if[1]:DC"
+  ],
+  "stage": "sys/bat_if[1]",
+  "undetermined_roles": []
+ },
+ "F-ISO-nibd": {
+  "defined_roles": [
+   "CONTROLLED_SWITCH"
+  ],
+  "label": "FIXTURE: battery interface variant (CP §2.6 F-ISO); BAT->DC crosses barrier = False",
+  "nets": [],
+  "objects": [],
+  "paths": {
+   "BAT->DC": false
+  },
+  "ports": [
+   "sys/bat_if[1]:BAT",
+   "sys/bat_if[1]:DC"
+  ],
+  "stage": "sys/bat_if[1]",
+  "undetermined_roles": []
+ },
+ "F-NPC": {
+  "defined_roles": [
+   "PHASE_LEG",
+   "CONTROLLED_SWITCH",
+   "CLAMP_PATH"
+  ],
+  "label": "FIXTURE: instantiated inv.npc3l/diode_clamped shape (test.* namespace per S1 §4.8 'Fixture packaging'); CP §2.6 F-NPC",
+  "nets": [
+   "sys/inverter[1]#P",
+   "sys/inverter[1]#NP",
+   "sys/inverter[1]#N"
+  ],
+  "objects": [
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[1]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S1",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S2",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S3",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/S4",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/Dc1",
+    "role": "CLAMP_PATH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[1]",
+    "path": "sys/inverter[1]/leg[1]/Dc2",
+    "role": "CLAMP_PATH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[2]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S1",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S2",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S3",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/S4",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/Dc1",
+    "role": "CLAMP_PATH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[2]",
+    "path": "sys/inverter[1]/leg[2]/Dc2",
+    "role": "CLAMP_PATH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]",
+    "path": "sys/inverter[1]/leg[3]",
+    "role": "PHASE_LEG",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S1",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S2",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S3",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/S4",
+    "role": "CONTROLLED_SWITCH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/Dc1",
+    "role": "CLAMP_PATH",
+    "stage": "sys/inverter[1]"
+   },
+   {
+    "parent": "sys/inverter[1]/leg[3]",
+    "path": "sys/inverter[1]/leg[3]/Dc2",
+    "role": "CLAMP_PATH",
+    "stage": "sys/inverter[1]"
+   }
+  ],
+  "paths": {},
+  "ports": [
+   "sys/inverter[1]:DC_IN",
+   "sys/inverter[1]:AC_OUT"
+  ],
+  "stage": "sys/inverter[1]",
+  "undetermined_roles": []
+ }
+}
