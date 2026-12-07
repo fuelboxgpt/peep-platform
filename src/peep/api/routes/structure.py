@@ -76,7 +76,7 @@ def validate(revision_id: UUID, s: RevisionWriteDep, response: Response) -> Vali
 
 
 @router.get("/revisions/{revision_id}/elements", response_model=ElementPage,
-            summary="Resolve a path, or list the bindables (N.2)")
+            summary="Resolve a path, or list the bindables with their path and type (N.2; fields NEW N-119)")
 def elements(revision_id: UUID, p: PageDep, s: SessionDep,
              path: Annotated[str | None, Query(min_length=1)] = None,
              kind: Annotated[str | None, Query(pattern="^(DESIGN_OBJECT|PORT_INSTANCE|NET_INSTANCE)$")] = None) -> ElementPage:
@@ -85,5 +85,6 @@ def elements(revision_id: UUID, p: PageDep, s: SessionDep,
         r = _svc(s).resolve_path(s.ctx, rev, path)
         item = ElementOut(path=r, kind="TERMINAL") if isinstance(r, str) else ElementOut(path=path, kind=r.kind.value, id=r.id)
         return ElementPage(items=[item], next_cursor=None)
-    items, nxt = paginate(_svc(s).list_bindables(s.ctx, rev, kind), lambda b: (b.kind.value, str(b.id)), p)
-    return ElementPage(items=[ElementOut(kind=b.kind.value, id=b.id) for b in items], next_cursor=nxt)
+    items, nxt = paginate(_svc(s).list_elements(s.ctx, rev, kind), lambda b: (b.kind.value, str(b.id)), p)
+    return ElementPage(items=[ElementOut(kind=b.kind.value, id=b.id, path=b.path, type_key=b.type_key, topology=b.topology,
+                                         merged_into=b.merged_into) for b in items], next_cursor=nxt)

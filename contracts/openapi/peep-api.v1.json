@@ -22,6 +22,28 @@
         "title": "BindingIn",
         "type": "object"
       },
+      "ConfigOptionOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "values_named": {
+            "description": "Literals the package's applicability expressions compare this option against; not a complete list of allowed values",
+            "items": {
+              "type": "string"
+            },
+            "title": "Values Named",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "values_named"
+        ],
+        "title": "ConfigOptionOut",
+        "type": "object"
+      },
       "ContextIn": {
         "additionalProperties": false,
         "properties": {
@@ -48,6 +70,89 @@
         "title": "ContextIn",
         "type": "object"
       },
+      "ContextOut": {
+        "properties": {
+          "context_type": {
+            "title": "Context Type",
+            "type": "string"
+          },
+          "envelope_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Envelope Key"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "legacy_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Key"
+          },
+          "variables": {
+            "additionalProperties": true,
+            "description": "Operating variables; an undefined one is the string \"UNKNOWN\"",
+            "title": "Variables",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "context_type",
+          "legacy_key",
+          "envelope_key",
+          "variables"
+        ],
+        "title": "ContextOut",
+        "type": "object"
+      },
+      "ContextPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContextOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ContextPage",
+        "type": "object"
+      },
       "ContextsOut": {
         "properties": {
           "contexts": {
@@ -62,6 +167,133 @@
           "contexts"
         ],
         "title": "ContextsOut",
+        "type": "object"
+      },
+      "DefinitionOut": {
+        "properties": {
+          "applies_to": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Applies To",
+            "type": "array"
+          },
+          "behaviour": {
+            "title": "Behaviour",
+            "type": "string"
+          },
+          "bindable_kind": {
+            "title": "Bindable Kind",
+            "type": "string"
+          },
+          "configurability": {
+            "title": "Configurability",
+            "type": "string"
+          },
+          "contexts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Contexts",
+            "type": "array"
+          },
+          "enum_values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enum Values"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "package_version": {
+            "title": "Package Version",
+            "type": "string"
+          },
+          "quantity_identity": {
+            "title": "Quantity Identity",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value_forms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Value Forms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "package_id",
+          "package_version",
+          "bindable_kind",
+          "applies_to",
+          "quantity_identity",
+          "unit",
+          "value_forms",
+          "enum_values",
+          "contexts",
+          "behaviour",
+          "configurability",
+          "source"
+        ],
+        "title": "DefinitionOut",
+        "type": "object"
+      },
+      "DefinitionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DefinitionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DefinitionPage",
         "type": "object"
       },
       "DraftIn": {
@@ -101,6 +333,19 @@
             "title": "Kind",
             "type": "string"
           },
+          "merged_into": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nets merged by a binding: the net they now belong to (N-119)",
+            "title": "Merged Into"
+          },
           "path": {
             "anyOf": [
               {
@@ -111,6 +356,30 @@
               }
             ],
             "title": "Path"
+          },
+          "topology": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stage roots: the topology reference they were instantiated from (N-119)",
+            "title": "Topology"
+          },
+          "type_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Object type key, port type key or net domain (N-119)",
+            "title": "Type Key"
           }
         },
         "required": [
@@ -349,6 +618,35 @@
         "title": "HealthOut",
         "type": "object"
       },
+      "IndexDomainOut": {
+        "properties": {
+          "default_values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The package's default values; null: none given",
+            "title": "Default Values"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "default_values"
+        ],
+        "title": "IndexDomainOut",
+        "type": "object"
+      },
       "PackageOut": {
         "properties": {
           "content_hash": {
@@ -540,6 +838,166 @@
           "provenance"
         ],
         "title": "ParameterItemIn",
+        "type": "object"
+      },
+      "ParameterOut": {
+        "properties": {
+          "behaviour": {
+            "title": "Behaviour",
+            "type": "string"
+          },
+          "bindable_kind": {
+            "title": "Bindable Kind",
+            "type": "string"
+          },
+          "configurability": {
+            "title": "Configurability",
+            "type": "string"
+          },
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "definition_version": {
+            "title": "Definition Version",
+            "type": "string"
+          },
+          "fixed_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Level"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lock_stage": {
+            "title": "Lock Stage",
+            "type": "string"
+          },
+          "missing_data_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Data Reason"
+          },
+          "override_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Reason"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Element path; null only if it cannot be read",
+            "title": "Path"
+          },
+          "provenance": {
+            "title": "Provenance",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the status is UNKNOWN (never 0)"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "bindable_kind",
+          "definition",
+          "definition_version",
+          "context",
+          "behaviour",
+          "configurability",
+          "lock_stage",
+          "status",
+          "provenance",
+          "source_ref",
+          "fixed_level",
+          "missing_data_reason",
+          "override_reason",
+          "value"
+        ],
+        "title": "ParameterOut",
+        "type": "object"
+      },
+      "ParameterPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ParameterOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ParameterPage",
         "type": "object"
       },
       "ParametersIn": {
@@ -1117,6 +1575,42 @@
         "title": "RevisionStateOut",
         "type": "object"
       },
+      "RootTypeOut": {
+        "properties": {
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "index_domains": {
+            "items": {
+              "$ref": "#/components/schemas/IndexDomainOut"
+            },
+            "title": "Index Domains",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "package_ref": {
+            "title": "Package Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "package_ref",
+          "label",
+          "fixture",
+          "index_domains"
+        ],
+        "title": "RootTypeOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "auth_mode": {
@@ -1370,6 +1864,139 @@
         "title": "TicketOut",
         "type": "object"
       },
+      "TopologyOut": {
+        "properties": {
+          "config_options": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigOptionOut"
+            },
+            "title": "Config Options",
+            "type": "array"
+          },
+          "conversion_function": {
+            "title": "Conversion Function",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "index_domains": {
+            "items": {
+              "$ref": "#/components/schemas/IndexDomainOut"
+            },
+            "title": "Index Domains",
+            "type": "array"
+          },
+          "isolation": {
+            "title": "Isolation",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level Count"
+          },
+          "package_ref": {
+            "title": "Package Ref",
+            "type": "string"
+          },
+          "power_flow_capability": {
+            "title": "Power Flow Capability",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "root_type": {
+            "title": "Root Type",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "key",
+          "variant",
+          "revision",
+          "conversion_function",
+          "family",
+          "level_count",
+          "isolation",
+          "power_flow_capability",
+          "root_type",
+          "package_ref",
+          "label",
+          "fixture",
+          "index_domains",
+          "config_options"
+        ],
+        "title": "TopologyOut",
+        "type": "object"
+      },
+      "TopologyPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TopologyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "system_root_types": {
+            "description": "Object types that can be a system root: COMPOSITE types that are neither a topology root nor a slot child (GC-02)",
+            "items": {
+              "$ref": "#/components/schemas/RootTypeOut"
+            },
+            "title": "System Root Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "system_root_types"
+        ],
+        "title": "TopologyPage",
+        "type": "object"
+      },
       "ValidationOut": {
         "properties": {
           "findings": {
@@ -1461,6 +2088,69 @@
           "form"
         ],
         "title": "ValueIn",
+        "type": "object"
+      },
+      "ValueOut": {
+        "properties": {
+          "form": {
+            "title": "Form",
+            "type": "string"
+          },
+          "hi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hi"
+          },
+          "lo": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lo"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "form"
+        ],
+        "title": "ValueOut",
         "type": "object"
       },
       "VariantIn": {
@@ -1819,6 +2509,80 @@
         "summary": "List the knowledge packages this install can use, with their FIXTURE flag and whether the shipped set is complete (NEW N-110, APPROVED owner 2026-12-07)",
         "tags": [
           "packages"
+        ]
+      }
+    },
+    "/api/v1/parameter-definitions": {
+      "get": {
+        "operationId": "list_definitions_api_v1_parameter_definitions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinitionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the parameter definitions of the loaded packages (NEW N-121, APPROVED owner 2026-12-08)",
+        "tags": [
+          "parameters"
         ]
       }
     },
@@ -2402,6 +3166,88 @@
       }
     },
     "/api/v1/revisions/{revision_id}/contexts": {
+      "get": {
+        "operationId": "list_contexts_api_v1_revisions__revision_id__contexts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the revision's operating contexts, DESIGN_WIDE first (NEW N-113, APPROVED owner 2026-12-08)",
+        "tags": [
+          "parameters"
+        ]
+      },
       "post": {
         "operationId": "create_context_api_v1_revisions__revision_id__contexts_post",
         "parameters": [
@@ -2596,7 +3442,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "Resolve a path, or list the bindables (N.2)",
+        "summary": "Resolve a path, or list the bindables with their path and type (N.2; fields NEW N-119)",
         "tags": [
           "structure"
         ]
@@ -2798,6 +3644,107 @@
       }
     },
     "/api/v1/revisions/{revision_id}/parameters": {
+      "get": {
+        "operationId": "list_parameters_api_v1_revisions__revision_id__parameters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Context key, e.g. DESIGN_WIDE",
+            "in": "query",
+            "name": "context",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Context key, e.g. DESIGN_WIDE",
+              "title": "Context"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParameterPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the revision's parameter values, optionally of one context (NEW N-114, APPROVED owner 2026-12-08)",
+        "tags": [
+          "parameters"
+        ]
+      },
       "put": {
         "operationId": "put_parameters_api_v1_revisions__revision_id__parameters_put",
         "parameters": [
@@ -3721,6 +4668,80 @@
         "summary": "Launcher: exchange the install key for a one-time login ticket (NEW N-102)",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/topologies": {
+      "get": {
+        "operationId": "list_topologies_api_v1_topologies_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopologyPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the topologies of the loaded packages with the options each needs, and the system-root types (NEW N-120, APPROVED owner 2026-12-08)",
+        "tags": [
+          "catalogue"
         ]
       }
     },

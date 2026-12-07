@@ -71,7 +71,7 @@ test("workspace flow, FIXTURE badge, edit check, sign out", async ({ page }) => 
 
   await page.getByRole("button", { name: "Reload" }).click();
   await expect(page.getByText(/built on knowledge packages that contain/)).toBeVisible();
-  await expect(page.getByText("topo.dclinks")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "topo.dclinks" })).toBeVisible();
   await expect(page.locator("dd").filter({ hasText: /^3 / })).toBeVisible();          // version 3 after two edits
 
   await page.getByRole("link", { name: "Knowledge packages" }).click();

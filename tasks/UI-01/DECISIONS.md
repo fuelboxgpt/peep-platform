@@ -21,3 +21,21 @@ first on branch `task/UI-01a`; UI-01b follows after UI-01a is merged.
 
 Consequences: freeze compares If-Match and raises the version only when it passes; If-Match stays optional (no new
 error code); TASK_PACKET.md §2 as edited on `task/UI-01a` is confirmed by the owner (rev 0.2.1).
+
+## 2026-12-08 (about 02:20 IST) — question card at the start of UI-01b (three NEW read-only items)
+
+| Question | Answer |
+|---|---|
+| N-119: each item of the element list (`GET /revisions/{id}/elements`) also carries its path and type (fields added, nothing removed) | **"Approve N-119 (Recommended)"** — "Add path and type to each element in the list" |
+| N-120: read-only list of the topologies in the loaded packages with the options each needs, from the packages' own content only (UNKNOWN where a package defines nothing) | **"Approve N-120 (Recommended)"** — "New read-only topology list from the loaded packages" |
+| N-121: read-only list of the parameter definitions from the loaded packages (name, where it applies, unit, value forms, contexts, behaviour) | **"Approve N-121 (Recommended)"** — "New read-only list of parameter definitions" |
+
+N-119, N-120 and N-121: APPROVED (owner, 2026-12-08).
+
+## 2026-12-08 (about 02:35 IST) — question card during UI-01b (passkey)
+
+| Question | Answer |
+|---|---|
+| Passkeys work only on a named address (localhost), not on 127.0.0.1: defer, or move PEEP to localhost now? | **"Defer the passkey (Recommended)"** — "UI-01b without the passkey; build it when PEEP gets a proper named address (HTTPS / multi-user step). Windows user + install key stay the lock." |
+
+Recorded as DR-052 (amends DR-051 item 3). N-118 is withdrawn from UI-01b.

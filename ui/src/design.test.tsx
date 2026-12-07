@@ -1,0 +1,112 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Element, Revision } from "./api";
+import { Lifecycle } from "./design/Lifecycle";
+import { Parameters, showValue } from "./design/Parameters";
+import { Structure, Tree } from "./design/Structure";
+import { CONFLICT_NOTICE, useWriter } from "./design/writer";
+
+const RID = "11111111-1111-4111-8111-111111111111";
+type Call = { url: string; init: RequestInit };
+let calls: Call[] = [];
+
+type Hit = [number, unknown, Record<string, string>?];
+function serve(routes: Record<string, Hit | ((init: RequestInit) => Hit)>) {
+  calls = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+    calls.push({ url, init });
+    const path = url.replace("/api/v1", "").replace(/[?&]limit=200/, "");
+    const hit = routes[`${init.method ?? "GET"} ${path}`] ?? routes[path];
+    if (!hit) return new Response(JSON.stringify({ code: "RESOURCE_NOT_FOUND", status: 404 }), { status: 404 });
+    const [status, body, headers] = typeof hit === "function" ? hit(init) : hit;
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...(headers ?? {}) } });
+  }));
+}
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const rev = (over: Partial<Revision> = {}): Revision => ({ revision_id: RID, variant_id: RID, parent_revision_id: null, state: "DRAFT",
+  freeze_class: null, version: 4, etag: '"rev-4"', created_at: "2026-12-08T01:00:00Z", created_by: RID, frozen_at: null, rejected_at: null,
+  content_hash: null, lockfile_hash: null, fixture: true, packages: [], ...over });
+const el = (kind: Element["kind"], path: string, type_key: string, extra: Partial<Element> = {}): Element =>
+  ({ kind, id: path, path, type_key, topology: null, merged_into: null, ...extra });
+const page = (items: unknown[]) => ({ items, next_cursor: null });
+
+function WriterProbe({ reload }: { reload: () => void }) {
+  const w = useWriter('"rev-4"', reload);
+  return <div><button onClick={() => w.run("Edit", async (ifMatch) => {
+    const r = await fetch("/api/v1/x", { method: "POST", headers: { "If-Match": ifMatch } });
+    if (!r.ok) { const { toError } = await import("./api"); throw await toError(r); }
+    return r;
+  })}>go</button><span>{w.notice}</span></div>;
+}
+
+describe("design screens", () => {
+  it("a 409 REVISION_CONFLICT tells the user and reloads; the call carried If-Match", async () => {
+    serve({ "POST /x": [409, { code: "REVISION_CONFLICT", status: 409 }] });
+    const reload = vi.fn();
+    render(<WriterProbe reload={reload} />);
+    fireEvent.click(screen.getByText("go"));
+    expect(await screen.findByText(CONFLICT_NOTICE)).toBeTruthy();
+    expect(reload).toHaveBeenCalled();
+    expect((calls[0]!.init.headers as Record<string, string>)["If-Match"]).toBe('"rev-4"');
+  });
+
+  it("tree shows objects by path with their ports, nets and counts (merged nets counted apart)", () => {
+    render(<Tree loading={false} elements={[
+      el("DESIGN_OBJECT", "sys", "sys.product_root"),
+      el("DESIGN_OBJECT", "sys/inverter[1]", "inv.vsi2l.stage", { topology: "inv.vsi2l/3w@1.2.0" }),
+      el("PORT_INSTANCE", "sys/inverter[1]:AC_OUT", "AC_3PH_3W"),
+      el("NET_INSTANCE", "sys/inverter[1]#P", "POWER"),
+      el("NET_INSTANCE", "sys/dclink[1]#P", "POWER", { merged_into: "sys/inverter[1]#P" }),
+    ]} />);
+    expect(screen.getByText("2 objects, 1 ports, 1 nets (+1 merged by bindings)")).toBeTruthy();
+    expect(screen.getByText("AC_OUT")).toBeTruthy();
+    expect(screen.getByText(/inv\.vsi2l\/3w@1\.2\.0/)).toBeTruthy();
+  });
+
+  it("add-stage form sends the package defaults and leaves an undecided option out (nothing invented)", async () => {
+    serve({
+      [`/revisions/${RID}/elements`]: [200, page([el("DESIGN_OBJECT", "sys", "sys.product_root")])],
+      "/topologies": [200, { ...page([{ ref: "inv.vsi2l/3w@1.2.0", key: "inv.vsi2l", variant: "3w", revision: "1.2.0", conversion_function: "DC_AC",
+        family: "VSI", level_count: 2, isolation: "NONE", power_flow_capability: "BI", root_type: "inv.vsi2l.stage", package_ref: "topo.inverters@2.3.0",
+        label: "FIXTURE", fixture: true, index_domains: [{ key: "PHASE", default_values: ["A", "B", "C"] }],
+        config_options: [{ name: "reverse_path_impl", values_named: ["DISCRETE"] }] }]), system_root_types: [] }],
+      [`POST /revisions/${RID}/stages`]: [201, {}, { ETag: '"rev-5"' }],
+    });
+    const w = { busy: false, error: null, notice: null, clear: () => {}, run: async <T,>(_: string, call: (m: string) => Promise<T>) => call('"rev-4"') };
+    render(<Structure rev={rev()} w={w} version={4} />);
+    fireEvent.change(await screen.findByPlaceholderText("e.g. inverter"), { target: { value: "inverter" } });
+    fireEvent.click(screen.getByText("Add stage"));
+    await waitFor(() => expect(calls.some((c) => c.init.method === "POST")).toBe(true));
+    const post = calls.find((c) => c.init.method === "POST")!;
+    expect(JSON.parse(post.init.body as string)).toEqual({ stage_path: "sys/inverter[1]", topology: "inv.vsi2l/3w@1.2.0",
+      configuration: { PHASE: ["A", "B", "C"] } });
+    expect((post.init.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
+  });
+
+  it("parameter grid shows UNKNOWN for a value that is not known, never a number", async () => {
+    serve({
+      [`/revisions/${RID}/contexts`]: [200, page([{ id: RID, key: "DESIGN_WIDE", context_type: "DESIGN_WIDE", legacy_key: null, envelope_key: null, variables: {} }])],
+      [`/revisions/${RID}/parameters?context=DESIGN_WIDE`]: [200, page([{ id: RID, path: "sys/inverter[1]", bindable_kind: "DESIGN_OBJECT",
+        definition: "inv.vsi2l.stage.f_sw", definition_version: "1.0.0", context: "DESIGN_WIDE", behaviour: "DESIGN_VARIABLE",
+        configurability: "ENTERED", lock_stage: "NONE", status: "UNKNOWN", provenance: "USER_ENTRY", source_ref: null, fixed_level: null,
+        missing_data_reason: "not decided", override_reason: null, value: null }])],
+    });
+    render(<Parameters rev={rev({ state: "IN_REVIEW" })} w={{ busy: false, error: null, notice: null, clear: () => {}, run: async () => undefined }} version={4} />);
+    expect(await screen.findByText("inv.vsi2l.stage.f_sw")).toBeTruthy();
+    expect(screen.getAllByText("UNKNOWN").length).toBeGreaterThanOrEqual(2);       // value cell and status cell
+    expect(showValue({ form: "SCALAR", value: 415, unit: "V" })).toBe("415 V");
+    expect(showValue({ form: "SCALAR", value: null })).toBeNull();
+  });
+
+  it("a refused freeze is shown as a result with the failed checks, not as an error", async () => {
+    serve({ [`POST /revisions/${RID}:freeze`]: [409, { code: "FREEZE_POLICY_UNMET", status: 409, detail: "freeze refused: P3: stale",
+      details: { failed: ["P3"], freeze_evaluation_id: RID } }] });
+    const w = { busy: false, error: null, notice: null, clear: () => {}, run: async <T,>(_: string, call: (m: string) => Promise<T>) => call('"rev-4"') };
+    render(<Lifecycle rev={rev({ state: "IN_REVIEW" })} w={w} />);
+    fireEvent.click(screen.getByText("Freeze (WORKING)"));
+    expect(await screen.findByText("Freeze refused.")).toBeTruthy();
+    expect(screen.getByText(/Failed: P3/)).toBeTruthy();
+    expect((calls[0]!.init.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
+  });
+});

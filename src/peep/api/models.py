@@ -210,6 +210,10 @@ class ElementOut(BaseModel):
     path: str | None = None
     kind: str                                    # DESIGN_OBJECT | PORT_INSTANCE | NET_INSTANCE | TERMINAL
     id: UUID | None = None                       # terminals are virtual: no id (I-2)
+    # NEW N-119 (APPROVED owner 2026-12-08): filled in the list form of GET /elements (without ?path=)
+    type_key: str | None = Field(None, description="Object type key, port type key or net domain (N-119)")
+    topology: str | None = Field(None, description="Stage roots: the topology reference they were instantiated from (N-119)")
+    merged_into: UUID | None = Field(None, description="Nets merged by a binding: the net they now belong to (N-119)")
 
 
 class ElementPage(BaseModel):
@@ -347,3 +351,115 @@ class PackagePage(BaseModel):
     shipped_complete: bool = Field(description="False when a package shipped with PEEP is not loaded (owner decision "
                                    "'Start, but show a warning', PKG-01)")
     shipped_problems: list[ShippedProblemOut]
+
+
+# ------------------------------------------------------------------ web UI reads (task UI-01b; NEW N-113, N-114, N-120, N-121)
+class ContextOut(BaseModel):
+    id: UUID
+    key: str
+    context_type: str
+    legacy_key: str | None
+    envelope_key: str | None
+    variables: dict[str, Any] = Field(description="Operating variables; an undefined one is the string \"UNKNOWN\"")
+
+
+class ContextPage(BaseModel):
+    items: list[ContextOut]
+    next_cursor: str | None
+
+
+class ValueOut(BaseModel):
+    form: str
+    value: float | bool | str | None = None
+    lo: float | None = None
+    hi: float | None = None
+    unit: str | None = None
+
+
+class ParameterOut(BaseModel):
+    id: UUID
+    path: str | None = Field(description="Element path; null only if it cannot be read")
+    bindable_kind: str
+    definition: str
+    definition_version: str
+    context: str
+    behaviour: str
+    configurability: str
+    lock_stage: str
+    status: str
+    provenance: str
+    source_ref: str | None
+    fixed_level: str | None
+    missing_data_reason: str | None
+    override_reason: str | None
+    value: ValueOut | None = Field(description="Null when the status is UNKNOWN (never 0)")
+
+
+class ParameterPage(BaseModel):
+    items: list[ParameterOut]
+    next_cursor: str | None
+
+
+class DefinitionOut(BaseModel):
+    key: str
+    package_id: str
+    package_version: str
+    bindable_kind: str
+    applies_to: list[str]
+    quantity_identity: str
+    unit: str
+    value_forms: list[str]
+    enum_values: list[str] | None
+    contexts: list[str]
+    behaviour: str
+    configurability: str
+    source: str | None
+
+
+class DefinitionPage(BaseModel):
+    items: list[DefinitionOut]
+    next_cursor: str | None
+
+
+class IndexDomainOut(BaseModel):
+    key: str
+    default_values: list[str] | None = Field(description="The package's default values; null: none given")
+
+
+class ConfigOptionOut(BaseModel):
+    name: str
+    values_named: list[str] = Field(description="Literals the package's applicability expressions compare this option "
+                                    "against; not a complete list of allowed values")
+
+
+class TopologyOut(BaseModel):
+    ref: str
+    key: str
+    variant: str
+    revision: str
+    conversion_function: str
+    family: str
+    level_count: int | None
+    isolation: str
+    power_flow_capability: str
+    root_type: str
+    package_ref: str
+    label: str
+    fixture: bool
+    index_domains: list[IndexDomainOut]
+    config_options: list[ConfigOptionOut]
+
+
+class RootTypeOut(BaseModel):
+    key: str
+    package_ref: str
+    label: str
+    fixture: bool
+    index_domains: list[IndexDomainOut]
+
+
+class TopologyPage(BaseModel):
+    items: list[TopologyOut]
+    next_cursor: str | None
+    system_root_types: list[RootTypeOut] = Field(description="Object types that can be a system root: COMPOSITE types "
+                                                 "that are neither a topology root nor a slot child (GC-02)")

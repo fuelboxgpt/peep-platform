@@ -50,3 +50,22 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margi
 dt { color: var(--muted); }
 dd { margin: 0; }
 .banner.note { background: #eef1f5; border: 1px solid var(--line); }
+.sub { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; display: grid; gap: 8px; max-width: 720px; }
+.sub h4 { margin: 0; font-size: 0.95rem; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.row .stack { flex: 1 1 200px; }
+.stack { display: grid; gap: 4px; }
+.narrow { flex: 0 0 110px !important; }
+.narrow-label { max-width: 320px; margin: 8px 0; }
+select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+button.danger { background: var(--bad); border-color: var(--bad); }
+.result { border-radius: 6px; padding: 8px 12px; margin: 10px 0; }
+.result.ok { background: #e8f5e9; border: 1px solid #b7dfba; }
+.result.bad { background: #fdecea; border: 1px solid #f3b8b3; }
+.tree ul { list-style: none; padding: 0; margin: 4px 0; }
+.tree li { padding: 3px 0; }
+.tree li.d1 { margin-left: 18px; } .tree li.d2 { margin-left: 36px; } .tree li.d3 { margin-left: 54px; } .tree li.d4 { margin-left: 72px; }
+.tree li.d5 { margin-left: 90px; } .tree li.d6 { margin-left: 108px; } .tree li.d7 { margin-left: 126px; } .tree li.d8 { margin-left: 144px; }
+.chip { display: inline-block; font-size: 0.75rem; padding: 0 6px; margin: 2px 4px 0 0; border: 1px solid var(--line); border-radius: 4px; background: #f3f5f8; }
+.chip.net { background: #eef6ee; }
+pre.json { max-height: 420px; overflow: auto; background: #f3f5f8; border: 1px solid var(--line); border-radius: 6px; padding: 10px; font-size: 0.8rem; }

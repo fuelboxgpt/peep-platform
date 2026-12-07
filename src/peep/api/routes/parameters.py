@@ -1,27 +1,37 @@
 """MOD-05 parameter routes. N.2: ``PUT /revisions/{id}/parameters`` (batch upsert by (path, definition, context)),
 ``POST /revisions/{id}/envelopes``. NEW: ``POST /revisions/{id}/contexts`` (N-100; the DESIGN_WIDE context, GB-03).
-``POST /envelopes/{id}:generate`` is not served: S1 has no generator (owner question, RESULT CL-07b)."""
+``POST /envelopes/{id}:generate`` is not served: S1 has no generator (owner question, RESULT CL-07b).
+NEW reads for the web UI (task UI-01b, APPROVED owner 2026-12-08): ``GET /revisions/{id}/contexts`` (N-113),
+``GET /revisions/{id}/parameters`` (N-114), ``GET /parameter-definitions`` (N-121)."""
 
 from __future__ import annotations
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 
-from peep.api.deps import RevisionWriteDep, Session, edited
+from peep.api.deps import PageDep, RevisionWriteDep, Session, SessionDep, edited, paginate
 from peep.api.models import (
     ContextIn,
+    ContextOut,
+    ContextPage,
     ContextsOut,
+    DefinitionOut,
+    DefinitionPage,
     EntityOut,
     EnvelopeIn,
     ParameterItemIn,
+    ParameterOut,
+    ParameterPage,
     ParametersIn,
     ParametersOut,
     ValueIn,
+    ValueOut,
     WrittenOut,
 )
 from peep.design_model.ports import ParameterAttributes, ParameterValue, ParameterWrite
-from peep.parameters.service import ParameterServiceImpl
+from peep.parameters.service import ParameterReadsImpl, ParameterRow, ParameterServiceImpl
 from peep.shared.errors import PortError
 from peep.shared.ids import DesignRevisionId
 
@@ -89,3 +99,52 @@ def put_parameters(revision_id: UUID, body: ParametersIn, s: RevisionWriteDep, r
         refs = _svc(s).set_parameters(s.ctx, DesignRevisionId(revision_id), items)
     return ParametersOut(written=[WrittenOut(instance_id=r.id, path=x.path, definition=x.definition, context=x.context)
                                   for r, x in zip(refs, body.values, strict=True)])
+
+
+def _reads(s: Session) -> ParameterReadsImpl:
+    return ParameterReadsImpl(s.conn, s.tenant)
+
+
+@router.get("/revisions/{revision_id}/contexts", response_model=ContextPage,
+            summary="List the revision's operating contexts, DESIGN_WIDE first (NEW N-113, APPROVED owner 2026-12-08)")
+def list_contexts(revision_id: UUID, p: PageDep, s: SessionDep) -> ContextPage:
+    rows = _reads(s).list_contexts(s.ctx, DesignRevisionId(revision_id))
+    items, nxt = paginate(rows, lambda x: ("0" if x.context_type == "DESIGN_WIDE" else "1", x.key, str(x.id)), p)
+    return ContextPage(items=[ContextOut(**x.__dict__) for x in items], next_cursor=nxt)
+
+
+def _param(r: ParameterRow) -> ParameterOut:
+    a, v = r.attributes, r.value
+    val = None
+    if v is not None:
+        if v.value_form == "INTERVAL":
+            val = ValueOut(form="INTERVAL", lo=v.lo, hi=v.hi, unit=v.unit)
+        elif v.value_form == "BOOLEAN":
+            val = ValueOut(form="BOOLEAN", value=v.bool_val)
+        elif v.value_form == "ENUM":
+            val = ValueOut(form="ENUM", value=v.enum_val)
+        else:
+            val = ValueOut(form=v.value_form, value=v.num, unit=v.unit)
+    return ParameterOut(id=r.id, path=r.element_path, bindable_kind=r.bindable_kind, definition=r.definition,
+                        definition_version=r.definition_version, context=r.context_key, behaviour=a.behaviour,
+                        configurability=a.configurability, lock_stage=a.lock_stage, status=a.epistemic_status,
+                        provenance=a.provenance, source_ref=a.source_ref, fixed_level=a.fixed_level,
+                        missing_data_reason=a.missing_data_reason, override_reason=r.override_reason, value=val)
+
+
+@router.get("/revisions/{revision_id}/parameters", response_model=ParameterPage,
+            summary="List the revision's parameter values, optionally of one context (NEW N-114, APPROVED owner 2026-12-08)")
+def list_parameters(revision_id: UUID, p: PageDep, s: SessionDep,
+                    context: Annotated[str | None, Query(min_length=1, description="Context key, e.g. DESIGN_WIDE")] = None
+                    ) -> ParameterPage:
+    rows = _reads(s).list_parameters(s.ctx, DesignRevisionId(revision_id), context)
+    items, nxt = paginate(rows, lambda x: (x.element_path or "", x.definition, x.context_key, str(x.id)), p)
+    return ParameterPage(items=[_param(x) for x in items], next_cursor=nxt)
+
+
+@router.get("/parameter-definitions", response_model=DefinitionPage,
+            summary="List the parameter definitions of the loaded packages (NEW N-121, APPROVED owner 2026-12-08)")
+def list_definitions(p: PageDep, s: SessionDep) -> DefinitionPage:
+    rows = _reads(s).list_definitions(s.ctx)
+    items, nxt = paginate(rows, lambda x: (x.key, x.package_id, x.package_version), p)
+    return DefinitionPage(items=[DefinitionOut(**x.__dict__) for x in items], next_cursor=nxt)

@@ -1,5 +1,10 @@
 import { get, type Product, type Revision, type Variant } from "../api";
 import { Crumbs, ErrorBox, FixtureBadge, StateBadge, useLoad, Value, when } from "../common";
+import { Lifecycle } from "../design/Lifecycle";
+import { Lockfile } from "../design/Lockfile";
+import { Parameters } from "../design/Parameters";
+import { Structure } from "../design/Structure";
+import { useWriter } from "../design/writer";
 import { href } from "../route";
 
 export function RevisionPage({ id }: { id: string }) {
@@ -9,6 +14,7 @@ export function RevisionPage({ id }: { id: string }) {
   const pid = variant.data?.product_id;
   const product = useLoad(() => (pid ? get<Product>(`/products/${pid}`) : Promise.resolve(null)), "product-of:" + (pid ?? ""));
   const r = rev.data;
+  const w = useWriter(r?.etag ?? null, rev.reload);
   return (
     <section>
       <Crumbs>
@@ -60,9 +66,14 @@ export function RevisionPage({ id }: { id: string }) {
               )}
             </div>
           </div>
-          <div className="card muted">
-            Structure, parameters, submit and freeze for this design come in the next part of the web UI (UI-01b).
-          </div>
+          {w.notice && <div className="banner note" role="status">{w.notice}</div>}
+          <ErrorBox error={w.error} />
+          {r.state === "IN_REVIEW" && <div className="banner note" role="note">In review: the design cannot change. Freeze it, or
+            return it to draft to make changes.</div>}
+          <Structure rev={r} w={w} version={r.version} />
+          <Parameters rev={r} w={w} version={r.version} />
+          <Lifecycle rev={r} w={w} />
+          <Lockfile rev={r} />
           <button className="secondary" onClick={rev.reload}>Reload</button>
         </>
       )}
