@@ -12,9 +12,9 @@
 | PR-PKG01-018 deleted tests | `test_api_lists_the_packages_with_their_fixture_flag` and `test_another_tenant_does_not_see_the_packages` restored unchanged from `8b99746` (they were cut by an over-wide edit of the test file in round 3). RESULT_r3 counts corrected in place | both pass |
 | PR-PKG01-019 wording | RESULT_r3 self-check point 3 corrected in place | — |
 | PR-PKG01-020 unguarded read | The dependency-missing branch now reads inside the per-package `try` / unit of work, so a database error there is a `LOAD_ERROR` for that package, not an escape | code review; covered by the same path as `test_an_unexpected_error_…` |
-| PR-PKG01-004 | Closed with 017: every failure type found follows the owner rule, and none publishes against older content | above |
+| PR-PKG01-004 | ~~Closed with 017~~ *Corrected in round 5:* not closed here — a file whose content cannot be read was still not marked failed (PR-PKG01-021); see `RESULT_r5.md` | above |
 
 Self-check (round 4): (1) packet unchanged; (2) every row checked against `git diff 43e8796..HEAD`; (3) the 017 test was run
-against the round-3 code and fails there; (4) owner rule unchanged; (5) sweep — every path that rejects a package (read
+against the round-3 code and fails there; (4) owner rule unchanged; (5) sweep — *corrected in round 5: this was wrong for files whose content cannot be read (PR-PKG01-021)* — every path that rejects a package (read
 step, ordering, per-package refusal, unexpected error, failed dependency) now marks it failed before any dependant is
 considered; the test file was compared with `8b99746` to confirm no other test was lost (15 DB tests, all present).

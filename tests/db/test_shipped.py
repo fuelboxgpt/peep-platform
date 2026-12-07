@@ -140,7 +140,7 @@ def test_start_up_with_a_damaged_file_and_a_changed_package_reports_both_and_fla
     with psycopg.connect(s.dsn) as c:
         assert deploy.load_shipped(c, s.identity, tmp_path) is False
     out = capsys.readouterr()
-    assert "broken.pkg@1.0.0.json — FILE_UNREADABLE" in out.err
+    assert "broken.pkg@1.0.0 — FILE_UNREADABLE" in out.err             # named from its file name
     assert "topo.cells@1.4.0 — PACKAGE_IMMUTABLE" in out.err and "INCOMPLETE" in out.err
     for ref in dependants:
         assert f"{ref} — DEPENDENCY_NOT_LOADED" in out.err
@@ -273,3 +273,38 @@ def test_dependants_of_a_rejected_file_are_not_published_against_an_older_copy(d
         assert codes.pop("vocab.porttypes@1.1.0") == code
         assert codes == {x: "DEPENDENCY_NOT_LOADED" for x in dependants}, kind
         assert _published(s) == set(SHIPPED) - dependants, kind     # the older vocab copy and the independents only
+
+
+def test_dependants_of_an_unreadable_file_are_not_published_against_an_older_copy(database, tmp_path):
+    damage = {"notjson": "{not json", "nopackage": json.dumps({"version": "1.1.0"}), "notobject": "[1]",
+              "badversion": json.dumps({"package": "vocab.porttypes", "version": 11})}
+    dependants = _dependants("vocab.porttypes@1.1.0")
+    for kind, text in damage.items():
+        s = Stack(database, f"pkg-unread-{kind}", publish=False)
+        with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+            publish_package(u, dict(CONTENT["vocab.porttypes@1.1.0"], label="(older copy)"),
+                            publisher=s.identity.user_id, tenant_id=s.tenant)
+        d = tmp_path / kind
+        d.mkdir()
+        _copy_shipped(d)
+        (d / "vocab.porttypes@1.1.0.json").write_text(text, encoding="utf-8")
+        run = _publish(s, d)
+        codes = {p.package: p.code for p in run.problems}
+        assert codes.pop("vocab.porttypes@1.1.0") == "FILE_UNREADABLE", kind      # named from the file name
+        assert codes == {x: "DEPENDENCY_NOT_LOADED" for x in dependants}, kind
+        assert _published(s) == set(SHIPPED) - dependants, kind
+
+
+def test_a_damaged_file_with_an_unreadable_name_withholds_packages_with_unresolved_requirements(database, tmp_path):
+    s = Stack(database, "pkg-unread-name", publish=False)
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+        publish_package(u, dict(CONTENT["vocab.porttypes@1.1.0"], label="(older copy)"),
+                        publisher=s.identity.user_id, tenant_id=s.tenant)
+    _copy_shipped(tmp_path)
+    (tmp_path / "vocab.porttypes@1.1.0.json").unlink()
+    (tmp_path / "Vocab Copy@latest.json").write_text("{not json", encoding="utf-8")   # name gives no id@version
+    run = _publish(s, tmp_path)
+    dependants = _dependants("vocab.porttypes@1.1.0")
+    assert {p.package: p.code for p in run.problems} == {None: "FILE_UNREADABLE",
+                                                         **{x: "DEPENDENCY_NOT_LOADED" for x in dependants}}
+    assert _published(s) == set(SHIPPED) - dependants

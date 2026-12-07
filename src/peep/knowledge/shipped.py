@@ -19,6 +19,7 @@ Files that cannot be used are reported (``read_directory``). Every problem is re
 
 from __future__ import annotations
 
+import re
 import sys
 import uuid
 from collections.abc import Callable
@@ -34,6 +35,8 @@ from peep.shared.canonical import sha256_hex
 from peep.shared.errors import PortError
 
 ROOT = Path(__file__).resolve().parents[3]
+#: id@version as written in a shipped file name (package id and SemVer patterns of wp2.package_version)
+FILE_REF = re.compile(r"^([a-z][a-z0-9_]*(?:\.[a-z0-9_*]+)*)@((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$")
 SHIPPED_DIR = ROOT / "packages" / "fixtures"     # the S1 packages (partly FIXTURE, labelled per package)
 
 
@@ -77,6 +80,12 @@ def _message(e: PortError) -> str:
     return f"{e.message}: {problems}" if problems else e.message
 
 
+def _name_ref(f: Path) -> str | None:
+    """The id@version a file name claims (``vocab.porttypes@1.1.0.json``), used when its content cannot be read."""
+    m = FILE_REF.match(f.name.removesuffix(".json"))
+    return f"{m.group(1)}@{m.group(2)}" if m else None
+
+
 def read_directory(directory: Path) -> tuple[list[tuple[str, dict[str, Any]]], list[ShippedProblem]]:
     """Every ``*@*.json`` file as (file name, package). Reported as problems, never raised: a missing or empty directory
     (NO_SHIPPED_PACKAGES), a file that cannot be read or has no package/version strings, or whose content is not
@@ -92,10 +101,10 @@ def read_directory(directory: Path) -> tuple[list[tuple[str, dict[str, Any]]], l
         try:
             pkg = load_file(f)
         except (OSError, ValueError) as e:
-            problems.append(ShippedProblem(f.name, None, "FILE_UNREADABLE", f"{type(e).__name__}: {e}"))
+            problems.append(ShippedProblem(f.name, _name_ref(f), "FILE_UNREADABLE", f"{type(e).__name__}: {e}"))
             continue
         if not isinstance(pkg, dict) or not isinstance(pkg.get("package"), str) or not isinstance(pkg.get("version"), str):
-            problems.append(ShippedProblem(f.name, None, "FILE_UNREADABLE", "no 'package' and 'version' strings"))
+            problems.append(ShippedProblem(f.name, _name_ref(f), "FILE_UNREADABLE", "no 'package' and 'version' strings"))
             continue
         try:
             sha256_hex(pkg)                              # the content hash every later step compares (canonical JSON)
@@ -161,6 +170,10 @@ def publish_shipped(conn: psycopg.Connection, *, tenant_id: uuid.UUID, publisher
     # a rejected file with a known id@version counts as failed, so its dependants are never published against an
     # older copy of it that may already be in the database (PR-PKG01-017)
     failed: set[str] = {p.package for p in unreadable if p.package}
+    # a damaged file whose name gives no id@version could be any package: then a package that requires something not
+    # among the readable shipped files is withheld, since that requirement may be the damaged one (PR-PKG01-021)
+    unidentified = any(p.package is None and p.code == "FILE_UNREADABLE" for p in unreadable)
+    readable = {_ref(p) for _, p in packages}
     try:
         ordered = _ordered(packages)
     except (PortError, KeyError, TypeError) as e:                   # a cycle, or a malformed ``requires`` entry
@@ -169,8 +182,8 @@ def publish_shipped(conn: psycopg.Connection, *, tenant_id: uuid.UUID, publisher
         return run
     for name, pkg in ordered:
         ref = _ref(pkg)
-        missing = [f"{r['package_id']}@{r['version']}" for r in pkg.get("requires") or []
-                   if f"{r['package_id']}@{r['version']}" in failed]
+        reqs = [f"{r['package_id']}@{r['version']}" for r in pkg.get("requires") or []]
+        missing = [r for r in reqs if r in failed or (unidentified and r not in readable)]
         try:
             with unit_of_work(conn, "peep_wp2", tenant_id) as u:
                 stored = _published_hash(u, tenant_id, pkg)
