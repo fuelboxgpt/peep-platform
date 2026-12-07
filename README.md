@@ -25,8 +25,11 @@ PEEP holds the engineering model of a power-electronics product (topology, param
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest -q                        # golden-vector checks
+python tools/install/new_env.py --user "$USER"   # once: .env and secrets/ (git-ignored)
 docker compose up -d db          # PostgreSQL for S1 work
 ```
+
+Local stack with the API on Windows (Docker Desktop): `docs/install/WINDOWS_DOCKER_DESKTOP.md`.
 
 ## Plan (one-month prototype)
 

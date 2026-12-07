@@ -161,6 +161,19 @@ class ParameterAttributes:
     missing_data_reason: str | None = None
 
 
+@dataclass(frozen=True)
+class ParameterWrite:
+    """One item of a batch upsert (NEW, CL-07b: N.2 ``PUT /revisions/{id}/parameters``). ``bindable`` is a canonical
+    path or a ``BindableRef``; ``context`` a context key or a ``ContextRef``."""
+
+    bindable: BindableRef | str
+    definition_version: str
+    context: ContextRef | str
+    attributes: ParameterAttributes
+    value: ParameterValue | None
+    override_reason: str | None = None
+
+
 class ParameterService(Protocol):
     """WP3 (S1 §7.2)."""
 
@@ -173,6 +186,18 @@ class ParameterService(Protocol):
         Errors: UNIT_DIMENSION_MISMATCH, CONFIGURABILITY_VIOLATION, STATUS_NOT_PERMITTED,
         DUPLICATE_QUANTITY_BINDING, BINDABLE_TYPE_MISMATCH, LOCK_STAGE_PASSED, LEGACY_KEY_NOT_IDENTITY,
         REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...
+
+    def set_parameters(self, ctx: CallContext, revision: DesignRevisionId,
+                       items: Sequence[ParameterWrite]) -> Sequence[EntityRef]:
+        """Batch upsert (NEW, CL-07b; N.2 ``PUT /revisions/{id}/parameters``): every item as ``set_parameter``, all in
+        one transaction. Nothing is written when any item fails; the error's ``details["index"]`` names the item.
+
+        Timeout: 10 s plus 1 s per item.
+        Errors: REQ_SCHEMA_INVALID, UNIT_DIMENSION_MISMATCH, CONFIGURABILITY_VIOLATION, STATUS_NOT_PERMITTED,
+        DUPLICATE_QUANTITY_BINDING, BINDABLE_TYPE_MISMATCH, LOCK_STAGE_PASSED, LEGACY_KEY_NOT_IDENTITY,
+        REVISION_NOT_EDITABLE, REVISION_FROZEN, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
