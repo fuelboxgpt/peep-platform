@@ -4,11 +4,14 @@
 
 1. ``alembic upgrade head`` (forward-only migrations);
 2. ``ALTER ROLE peep_app LOGIN PASSWORD …`` (0001: "LOGIN is set by deployment");
-3. the local identity bootstrap (``peep.identity.local.bootstrap``) through the ``peep_app`` login.
+3. the local identity bootstrap (``peep.identity.local.bootstrap``) through the ``peep_app`` login;
+4. the packages shipped with PEEP (``peep.knowledge.shipped``; task PKG-01, owner decision "Install step loads them"):
+   new versions are published, versions already published are left alone; a refused package is reported on the log.
 """
 
 from __future__ import annotations
 
+import sys
 import time
 from pathlib import Path
 
@@ -16,6 +19,8 @@ import psycopg
 from psycopg import sql
 
 from peep.identity.local import LocalIdentityConfig, bootstrap
+from peep.knowledge.shipped import publish_shipped
+from peep.shared.errors import PortError
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -68,3 +73,19 @@ def prepare(admin_dsn: str, app_password: str, identity: LocalIdentityConfig, ap
     enable_app_login(admin_dsn, app_password)
     with psycopg.connect(app_dsn) as conn:
         bootstrap(conn, identity)
+        load_shipped(conn, identity)
+
+
+def load_shipped(conn: psycopg.Connection, identity: LocalIdentityConfig) -> bool:
+    """Publish the shipped packages and print one line per package. A refused package (for example PACKAGE_IMMUTABLE:
+    changed content under an old version) is reported on the log and does not stop the API from starting; the packages
+    published before it stay, nothing after it is loaded. Returns False when a package was refused."""
+    try:
+        for r in publish_shipped(conn, tenant_id=identity.tenant_id, publisher=identity.user_id):
+            print(f"packages: {r.action} {r.package}@{r.version}{' (contains FIXTURE content)' if r.fixture else ''}",
+                  flush=True)
+    except PortError as e:
+        print(f"packages: NOT LOADED — {e.code}: {e.message}. The API starts with the packages loaded so far; "
+              "fix the package files and run: python -m peep.knowledge.shipped", file=sys.stderr, flush=True)
+        return False
+    return True

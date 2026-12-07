@@ -5,6 +5,7 @@ Field names follow the port DTOs and the N.2 examples. Quantities are ``{"value"
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -286,3 +287,21 @@ class ProblemOut(BaseModel):
     user_message: str
     element_path: str | None = None
     details: dict[str, Any] | None = None
+
+
+# ------------------------------------------------------------------ knowledge packages (MOD-04; NEW N-110, PKG-01)
+class PackageOut(BaseModel):
+    package_version_id: UUID
+    package_id: str
+    version: str
+    package_type: str
+    scope: str
+    content_hash: str
+    label: str = Field(description="The package's own label, as published")
+    fixture: bool = Field(description="True when the label says that (part of) the content is FIXTURE test data")
+    published_at: datetime
+
+
+class PackagePage(BaseModel):
+    items: list[PackageOut]
+    next_cursor: str | None

@@ -52,7 +52,14 @@ docker compose ps          # db and app "healthy" within about 2 minutes (PT-02)
 ```
 
 On first start the `app` container runs the forward-only migrations, enables the `peep_app` database login and creates
-the local tenant, organisation and user. Every published port is bound to **127.0.0.1** on the host: app 8080 and
+the local tenant, organisation and user. It then loads the knowledge packages shipped with PEEP (task PKG-01); the log
+(`docker compose logs app`) lists each one as `PUBLISHED` on first start and `ALREADY_PUBLISHED` on later starts.
+
+**The shipped packages contain FIXTURE content.** They are the six S1 packages (port types, switching cells, inverter
+topologies, system root, DC link, parameter definitions). Each says in its own label which parts are FIXTURE — test data
+not taken from a source (for example the DC link structure and some units). Designs built on them are therefore not
+sourced engineering data. `GET /api/v1/packages` (after sign-in) lists the loaded packages with `"fixture": true` and the
+label text. Every published port is bound to **127.0.0.1** on the host: app 8080 and
 db 5432. Inside its container the app listens on 0.0.0.0; Docker forwards only from the host's 127.0.0.1.
 
 ## 4. Open PEEP
@@ -79,8 +86,12 @@ page on another origin tried to change data (owner answer OQ-8, tasks/CL-07b/DEC
 ## 5. Stop, upgrade, back up
 
 * Stop: `docker compose stop`. Start again: `docker compose up -d`.
-* Upgrade: `git pull`, then `docker compose up -d --build` (migrations run on start; the automatic pre-upgrade backup of
-  V.6 is not built yet — take a manual backup first).
+* Upgrade: `git pull`, then `docker compose up -d --build` (migrations run and new package versions are loaded on start;
+  the automatic pre-upgrade backup of V.6 is not built yet — take a manual backup first).
+* Reload the shipped packages without restarting: `docker compose exec app python -m peep.knowledge.shipped`. Packages
+  already loaded are left as they are. If a shipped package changed but kept its version number, the command stops with
+  `PACKAGE_IMMUTABLE` and loads nothing more: published packages never change, so a changed package needs a new version.
+  At start-up the same refusal is written to the log as `packages: NOT LOADED …` and the API still starts.
 * Manual backup: `docker compose exec db pg_dump -U peep -d peep -Fc -f /tmp/peep.dump` then
   `docker compose cp db:/tmp/peep.dump .\peep.dump`. (Scripted backup/restore for PT-05 is not built yet.)
 
