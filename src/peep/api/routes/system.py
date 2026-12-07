@@ -1,4 +1,4 @@
-"""Health and local session routes (NEW: N-101 health, N-102 session; DEP-01 and the owner decision "Install key +
+"""Health and local session routes (NEW: N-101 health, with the shipped-package flag of PKG-01; N-102 session; DEP-01 and the owner decision "Install key +
 launcher", tasks/S2-entry/DECISIONS.md)."""
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from peep.api.deps import HostDep, PrincipalDep
 from peep.api.identity import SESSION_COOKIE, TICKET_TTL_S
 from peep.api.models import HealthOut, SessionOut, TicketIn, TicketOut
 from peep.identity.local import check_installed
+from peep.knowledge.catalogue import PackageCatalogueImpl
 
 router = APIRouter(tags=["system"])
 log = logging.getLogger("peep.api")
@@ -23,17 +24,22 @@ AFTER_LOGIN = "/api/v1/session"
 @router.get("/health", response_model=HealthOut, summary="Liveness and readiness (NEW N-101); no session needed",
             responses={503: {"model": HealthOut}})
 def health(request: Request, _: HostDep) -> JSONResponse:
-    db, installed = False, False
+    db, installed, complete = False, False, None
     try:
         conn = request.app.state.connect()
         try:
-            state = check_installed(conn, request.app.state.settings.identity)
+            identity = request.app.state.settings.identity
+            state = check_installed(conn, identity)
             db, installed = True, all(state.values())
+            if installed:
+                complete = not PackageCatalogueImpl(conn, identity.tenant_id).shipped_problems()
         finally:
             conn.close()
     except Exception:
-        log.warning("health probe: database or identity check failed", exc_info=True)
-    body = HealthOut(status="ok" if db and installed else "degraded", database=db, identity_installed=installed)
+        log.warning("health probe: database, identity or package check failed", exc_info=True)
+    # incomplete shipped packages do not make the stack unhealthy: owner decision "Start, but show a warning" (PKG-01)
+    body = HealthOut(status="ok" if db and installed else "degraded", database=db, identity_installed=installed,
+                     packages_complete=complete)
     return JSONResponse(body.model_dump(), status_code=200 if body.status == "ok" else 503)
 
 

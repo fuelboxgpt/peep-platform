@@ -2,7 +2,7 @@
 
 Standard library only. Checks: health 200; a request without a session is refused with UNAUTHENTICATED (N.7 problem
 document); a wrong key gets no ticket; the launcher's steps (POST the key for a ticket, open the one-time link) sign in; the session reads the local user; a
-project is created; the link cannot be used twice. Reads the plain install key from secrets/install_key (client side;
+project is created; the shipped knowledge packages are loaded and flagged FIXTURE (PKG-01); the link cannot be used twice. Reads the plain install key from secrets/install_key (client side;
 the stack itself holds only secrets/install_key_hash).
 """
 
@@ -39,7 +39,8 @@ def main() -> int:
     key = (ROOT / "secrets" / "install_key").read_text(encoding="utf-8").strip()
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    assert call(opener, "GET", "/health")["status"] == "ok"
+    health = call(opener, "GET", "/health")
+    assert health["status"] == "ok" and health["packages_complete"] is True, health
     assert call(opener, "GET", "/projects", expect=401)["code"] == "UNAUTHENTICATED"
     assert call(opener, "POST", "/session:ticket", {"install_key": "wrong-" + key}, expect=401)["code"] == "UNAUTHENTICATED"
     t = call(opener, "POST", "/session:ticket", {"install_key": key}, expect=201)     # what the launcher does
@@ -48,6 +49,10 @@ def main() -> int:
     print(f"     signed in as {me['display_name']} ({me['auth_mode']})")
     p = call(opener, "POST", "/projects", {"project_code": f"SMOKE-{secrets.token_hex(3)}", "name": "FIXTURE smoke"}, expect=201)
     assert any(x["project_id"] == p["project_id"] for x in call(opener, "GET", "/projects")["items"])
+    page = call(opener, "GET", "/packages?limit=200")         # PKG-01: the install step published the shipped packages
+    pkgs = [x for x in page["items"] if x["scope"] == "TENANT"]
+    assert page["shipped_complete"] is True and len(pkgs) == 6 and all(x["fixture"] for x in pkgs), page
+    print(f"     {len(pkgs)} knowledge packages loaded, all marked FIXTURE")
     fresh = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     assert call(fresh, "GET", link, expect=401)["code"] == "UNAUTHENTICATED"
     print("smoke: PASS")

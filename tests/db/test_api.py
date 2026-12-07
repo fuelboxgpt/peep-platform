@@ -376,7 +376,8 @@ def test_non_loopback_host_header_is_refused(stack):
 def test_health_needs_no_session_and_reports_the_identity(stack):
     s = stack
     s.client.cookies.clear()
-    assert s.call("GET", "/health", 200) == {"status": "ok", "database": True, "identity_installed": True}
+    assert s.call("GET", "/health", 200) == {"status": "ok", "database": True, "identity_installed": True,
+                                            "packages_complete": True}
 
 
 def test_identity_bootstrap_is_idempotent_and_refuses_rebinding(database):

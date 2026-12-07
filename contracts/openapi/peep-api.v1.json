@@ -320,6 +320,18 @@
             "title": "Identity Installed",
             "type": "boolean"
           },
+          "packages_complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "False when a shipped knowledge package is not loaded (details in GET /packages); null when the database or the local identity cannot be read (PKG-01)",
+            "title": "Packages Complete"
+          },
           "status": {
             "enum": [
               "ok",
@@ -335,6 +347,105 @@
           "identity_installed"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "PackageOut": {
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "fixture": {
+            "description": "True when the label says that (part of) the content is FIXTURE test data",
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "label": {
+            "description": "The package's own label, as published",
+            "title": "Label",
+            "type": "string"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "package_type": {
+            "title": "Package Type",
+            "type": "string"
+          },
+          "package_version_id": {
+            "format": "uuid",
+            "title": "Package Version Id",
+            "type": "string"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package_version_id",
+          "package_id",
+          "version",
+          "package_type",
+          "scope",
+          "content_hash",
+          "label",
+          "fixture",
+          "published_at"
+        ],
+        "title": "PackageOut",
+        "type": "object"
+      },
+      "PackagePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PackageOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "shipped_complete": {
+            "description": "False when a package shipped with PEEP is not loaded (owner decision 'Start, but show a warning', PKG-01)",
+            "title": "Shipped Complete",
+            "type": "boolean"
+          },
+          "shipped_problems": {
+            "items": {
+              "$ref": "#/components/schemas/ShippedProblemOut"
+            },
+            "title": "Shipped Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "shipped_complete",
+          "shipped_problems"
+        ],
+        "title": "PackagePage",
         "type": "object"
       },
       "ParameterItemIn": {
@@ -845,6 +956,41 @@
           "auth_mode"
         ],
         "title": "SessionOut",
+        "type": "object"
+      },
+      "ShippedProblemOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Package"
+          }
+        },
+        "required": [
+          "file",
+          "package",
+          "code",
+          "message"
+        ],
+        "title": "ShippedProblemOut",
         "type": "object"
       },
       "StageIn": {
@@ -1361,6 +1507,80 @@
         "summary": "This API's OpenAPI 3.1 schema (FastAPI built-in, now behind Host + session; PR-CL07B-001)",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/packages": {
+      "get": {
+        "operationId": "list_packages_api_v1_packages_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the knowledge packages this install can use, with their FIXTURE flag and whether the shipped set is complete (NEW N-110, APPROVED owner 2026-12-07)",
+        "tags": [
+          "packages"
         ]
       }
     },

@@ -8,6 +8,7 @@ secrets
 docs
 worksheets
 tests
-packages
+packages/*
+!packages/fixtures
 tasks
 tools
