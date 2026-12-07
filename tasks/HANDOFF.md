@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-07 night, at the commit that writes this line (S0 and S1 done; gate GD passed; PRs #18–#22 merged; PKG-01 open as PR #23 for the owner's merge; next: the UI-01 task plan for approval).
+Last updated: 2026-12-08 01:10 IST, at the commit that writes this line (S0 and S1 done; PKG-01 merged as PR #23; dashboard shows planned vs actual with % done; UI-01 plan APPROVED 8 Dec: two pieces, same address, N-111…N-118; next: build UI-01a).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -37,14 +37,15 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-07 night)
+## 4. Current state (2026-12-08 early morning)
 
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **PKG-01** (#23, branch `task/PKG-01`): install loads the six shipped packages (all labelled FIXTURE), reload command `python -m peep.knowledge.shipped`, `GET /api/v1/packages` with FIXTURE flag (**N-110 APPROVED**), owner rule **"Start, but show a warning"** (`/health.packages_complete`, `shipped_complete`/`shipped_problems`); 5 independent review rounds, last ACCEPT_WITH_OBSERVATIONS (PR-PKG01-022 left for the owner/OD-LIB-1). Waiting for the owner's merge |
+| Open PR | `task/status-sync-8dec`: dashboard planned vs actual (actual dates, % done, forecast), PKG-01 marked merged, CL-08/CL-09 moved from the closed S1 to S2 follow-ups, UI-01 task plan `tasks/UI-01/TASK_PACKET.md` (records only, no code) |
+| PKG-01 | **Merged** (PR #23, 7 Dec 22:52 IST); main CI green; 1,812 tests |
 | Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
-| Tests | 1,812 on the PKG-01 branch; ~1,700 on main (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
+| Tests | 1,812 on main (PKG-01 merged) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
 | Owner checks pending | PT-01…PT-09 on his Windows PC with `docs/install/WINDOWS_DOCKER_DESKTOP.md` (PowerShell scripts not yet tested on Windows; PT-03 waits for S2-RUN) |
 | EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only: source PDFs (WP4A, S1 Rev 0.2, CP, AIB, v2.3) in `projects/PEEP/source/`; lineage comparison and disagreement register in `audit/consolidated/` |
 | Dashboard | Refreshed after every finished task (owner, 7 Dec: no scheduled refresh) from `tools/dashboard/status.py` |
@@ -52,8 +53,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **PKG-01**: built and reviewed; owner merges PR #23.
-2. **UI-01** (task plan to the owner for approval first): React + TypeScript web UI for the PE designer (OD-12), passkey off by default, plus the API reads it needs and ETag/If-Match edit check (owner, 7 Dec), the "packages incomplete" warning banner and the design-level FIXTURE flag (PKG-01 owner answers).
+1. **UI-01** plan `tasks/UI-01/TASK_PACKET.md` rev 0.2 APPROVED (owner, 8 Dec, `tasks/UI-01/DECISIONS.md`): build **UI-01a** on `task/UI-01a` (stacked on `task/status-sync-8dec`), then UI-01b. Scope: React + TypeScript web UI for the PE designer (OD-12), passkey off by default, plus the API reads it needs and ETag/If-Match edit check (owner, 7 Dec), the "packages incomplete" warning banner and the design-level FIXTURE flag (PKG-01 owner answers).
 3. **S2-EVAL**: production evaluator from GD-01 candidate A; role-union selector (TC-04), GD01-N-01…N-14 conventions, governing-context field, division-by-zero code, margin definitions, speed work — each to the owner as a proposal. DR-015 fidelity levels before S2-METH.
 4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
 5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
