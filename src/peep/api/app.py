@@ -78,7 +78,7 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
     for r in (system.router, workspace.router, packages.router, revisions.router, structure.router,
               parameters.router):
         app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
-    app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # last: its catch-all path must not shadow the API
+    app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # only / and /assets/{name}; cannot shadow /api/v1
     return app
 
 

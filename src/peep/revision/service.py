@@ -10,6 +10,7 @@ Requirement IDs refer to tasks/CL-11e/TASK_PACKET.md and tasks/S1/DECISIONS.md.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import uuid
 from typing import Any
@@ -273,7 +274,9 @@ class RevisionServiceImpl:
                 refusal = self._refusal(prior[0], [(p, True) for p in stored.preconditions], blocking_of=self._blocking(c, prior[0]))
             else:
                 self._expect(state, "IN_REVIEW", "request_freeze")
-                claim_edit(c, revision, ctx.expected_version)     # N-115; a replay above returns without a version check
+                # N-115: compare only here; the version rises below only if the freeze passes (owner answer 2026-12-08).
+                # A replay above returns without a version check.
+                claim_edit(c, revision, ctx.expected_version, raise_version=False)
                 eid, refusal = self._evaluate_and_store(c, ctx, revision, freeze_class, idempotency_key)
                 result = self._stored_evaluation(c, eid)
         if refusal:                         # the evaluation is stored either way (I-1); a replay raises the same refusal
@@ -298,6 +301,7 @@ class RevisionServiceImpl:
                       "passed, blocking, findings) VALUES (%s,%s,%s,%s,%s,%s,%s)",
                       (self.tenant, revision, eid, ch.precondition, ch.passed, blocking, Jsonb(list(ch.findings))))
         if passed:
+            claim_edit(c, revision, None)                 # before the state change: TR-4 freezes the row once FROZEN
             self._transition(c, ctx, revision, "IN_REVIEW", "FROZEN")
             c.execute("UPDATE wp2.design_revision SET state = 'FROZEN', freeze_class = %s, frozen_at = now(), "
                       "lockfile_hash = %s, content_hash = %s WHERE id = %s", (freeze_class.value, lf_hash, c_hash, revision))
@@ -507,6 +511,7 @@ class RevisionServiceImpl:
             conn.execute("INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by) VALUES (%s,%s,%s,%s)",
                          (self.tenant, scratch_rev, scratch_var, ctx.actor.id))
             svc = StructureServiceImpl(conn, self.tenant, scratch=True)
+            ctx = dataclasses.replace(ctx, expected_version=None)   # the replay's own scratch revision: no If-Match (PR-UI01A-008)
             key, pkg_ref, type_id = plan["sys"]
             try:
                 svc.create_system_root(ctx, scratch_rev, key, pkg_ref, _pinned_object_type_id=type_id)

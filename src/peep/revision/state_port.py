@@ -35,8 +35,11 @@ def require_draft(c, revision: UUID) -> str:
     return state
 
 
-def claim_edit(c, revision: UUID, expected: int | None) -> int:
+def claim_edit(c, revision: UUID, expected: int | None, *, raise_version: bool = True) -> int:
     """N-115 edit check: raise the revision's version once per transaction and return it.
+
+    ``raise_version=False`` only compares (and locks the row): used by a freeze request, which raises the version only
+    when the freeze passes (owner answer, tasks/UI-01/DECISIONS.md, 2026-12-08: a refused freeze changes nothing).
 
     ``expected`` is the version the caller last read (``If-Match``); None skips the check. A stale value is
     REVISION_CONFLICT (N.2, 409). The row is locked, so two writers on one revision are serialised and the second one
@@ -53,6 +56,8 @@ def claim_edit(c, revision: UUID, expected: int | None) -> int:
     if expected is not None and expected != base:
         raise PortError("REVISION_CONFLICT", f"revision {revision} is at version {base}, the request expected {expected}",
                         details={"current_version": base, "expected_version": expected})
+    if not raise_version:
+        return base
     if not mine:
         version = c.execute("UPDATE wp2.design_revision SET version = version + 1, version_tx = pg_current_xact_id() "
                             "WHERE id = %s RETURNING version", (revision,)).fetchone()[0]

@@ -51,6 +51,32 @@ describe("pages", () => {
     expect(await screen.findByText("Start a new design")).toBeTruthy();
     expect(screen.getByText(`New design from ${RID.slice(0, 8)}`)).toBeTruthy();
   });
+  it("a design pinning packages that are not FIXTURE is not called 'no packages pinned yet'", async () => {
+    serve({ [`/variants/${VID}`]: [200, { variant_id: VID, product_id: PID, variant_code: "V1" }],
+      [`/variants/${VID}/revisions`]: [200, { items: [revision({ fixture: false,
+        packages: [{ package_id: "topo.x", version: "1.0.0", label: "sourced", fixture: false }] })], next_cursor: null }] });
+    render(<VariantPage id={VID} />);
+    expect(await screen.findByText("1 package")).toBeTruthy();
+    expect(screen.queryByText("no packages pinned yet")).toBeNull();
+    expect(screen.queryByText("FIXTURE")).toBeNull();
+  });
+  it("app says when the package state cannot be read, instead of hiding it", async () => {
+    serve({ "/session": [200, { user_id: PID, tenant_id: PID, organisation_id: PID, display_name: "u", auth_mode: "LOCAL_SINGLE_USER" }],
+      "/health": [503, { status: "degraded", database: false, identity_installed: false, packages_complete: null }],
+      "/projects": [200, { items: [], next_cursor: null }] });
+    render(<App />);
+    expect(await screen.findByText(/could not be read right now/)).toBeTruthy();
+  });
+  it("app shows a failed sign-out instead of failing silently", async () => {
+    serve({ "/session": [200, { user_id: PID, tenant_id: PID, organisation_id: PID, display_name: "u", auth_mode: "LOCAL_SINGLE_USER" }],
+      "/health": [200, { status: "ok", database: true, identity_installed: true, packages_complete: true }],
+      "/packages": [200, { items: [], next_cursor: null, shipped_complete: true, shipped_problems: [] }],
+      "/projects": [200, { items: [], next_cursor: null }],
+      "/session:logout": [403, { code: "FORBIDDEN", status: 403, user_message: "refused" }] });
+    render(<App />);
+    (await screen.findByText("Sign out")).click();
+    expect(await screen.findByText("Sign-out failed.")).toBeTruthy();
+  });
   it("app asks for the PEEP shortcut when not signed in", async () => {
     serve({ "/session": [401, { code: "UNAUTHENTICATED", status: 401 }] });
     render(<App />);

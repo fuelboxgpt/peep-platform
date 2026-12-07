@@ -12,6 +12,7 @@ import { href, useRoute } from "./route";
 export function App() {
   const session = useLoad(() => get<SessionInfo>("/session"), "session");
   const [signedOut, setSignedOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<Error | null>(null);
   if (signedOut) return <Shell><SignIn text="You are signed out." /></Shell>;
   if (session.loading && !session.data) return <Shell><p className="muted">Loading…</p></Shell>;
   if (session.error instanceof ApiError && session.error.code === "UNAUTHENTICATED")
@@ -19,7 +20,16 @@ export function App() {
   if (session.error) return <Shell><ErrorBox error={session.error} /></Shell>;
   const user = session.data as SessionInfo;
   return (
-    <Shell user={user} onSignOut={async () => { await send("POST", "/session:logout"); setSignedOut(true); }}>
+    <Shell user={user} onSignOut={async () => {
+      setSignOutError(null);
+      try {
+        await send("POST", "/session:logout");
+        setSignedOut(true);
+      } catch (e) {
+        setSignOutError(e as Error);                 // still signed in: say so instead of failing silently
+      }
+    }}>
+      {signOutError && <div className="card"><strong>Sign-out failed.</strong> You are still signed in. <ErrorBox error={signOutError} /></div>}
       <PackagesBanner />
       <Routes />
     </Shell>
@@ -60,6 +70,10 @@ export function PackagesBanner() {
   const health = useLoad(() => get<Health>("/health"), "health");
   const pkgs = useLoad(() => get<PackagePage>("/packages?limit=200"), "packages-banner");
   const incomplete = health.data?.packages_complete === false || pkgs.data?.shipped_complete === false;
+  // "unknown" is not "complete": a failed health check or a null answer gets a neutral note (PR-UI01A-012)
+  const unknown = !incomplete && !health.loading && !pkgs.loading && pkgs.data?.shipped_complete !== true
+    && (health.error !== null || health.data?.packages_complete == null);
+  if (unknown) return <div className="banner note" role="status">The state of the knowledge packages could not be read right now.</div>;
   if (!incomplete) return null;
   return (
     <div className="banner warn" role="alert">

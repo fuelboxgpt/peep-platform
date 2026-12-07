@@ -49,3 +49,4 @@ button:disabled { opacity: 0.6; cursor: default; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
 dt { color: var(--muted); }
 dd { margin: 0; }
+.banner.note { background: #eef1f5; border: 1px solid var(--line); }

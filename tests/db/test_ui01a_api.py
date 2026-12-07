@@ -204,3 +204,29 @@ def test_state_errors_come_before_the_version_check(stack):
 def test_sign_in_lands_on_the_web_ui(stack):
     r = stack.login()
     assert r.headers["location"] == "/"
+
+
+def test_refused_freeze_checks_but_does_not_raise_the_version(stack):
+    # owner answer 2026-12-08 (tasks/UI-01/DECISIONS.md): a refused freeze changes nothing, so other tabs stay current
+    s = stack
+    _, rev = draft(s)
+    structure(s, rev, bind=False)                         # no binding, no structure check: P3 fails
+    v = rev_of(s, rev)["version"]
+    s.call("POST", f"/revisions/{rev}:submit", 200, headers=im(v))
+    v += 1
+    problem(s.client.post(f"/api/v1/revisions/{rev}:freeze", headers={**key(), **im(v - 1)},
+                          json={"freeze_class": "WORKING"}), 409, "REVISION_CONFLICT")       # still compared
+    refused = s.client.post(f"/api/v1/revisions/{rev}:freeze", headers={**key(), **im(v)}, json={"freeze_class": "WORKING"})
+    problem(refused, 409, "FREEZE_POLICY_UNMET")
+    assert "etag" not in refused.headers and rev_of(s, rev)["version"] == v
+    r = s.client.post(f"/api/v1/revisions/{rev}:return", headers=im(v), json={"comments": "FIXTURE: fix P3"})
+    assert r.status_code == 200 and r.headers["etag"] == f'"rev-{v + 1}"'     # the same tab carries on without a reload
+
+
+def test_failed_write_with_current_if_match_leaves_the_version(stack):
+    s = stack
+    _, rev = draft(s)
+    v = rev_of(s, rev)["version"]
+    problem(s.client.post(f"/api/v1/revisions/{rev}/system-root", headers=im(v),
+                          json={"root_type_key": "sys.no_such_root", "package_ref": "sys.roots@1.0.0"}), 404, "PATH_NOT_FOUND")
+    assert rev_of(s, rev)["version"] == v                 # the whole transaction rolled back, the version with it

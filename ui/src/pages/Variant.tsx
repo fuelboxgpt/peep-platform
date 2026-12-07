@@ -52,7 +52,11 @@ export function VariantPage({ id }: { id: string }) {
                 <td><StateBadge state={r.state} />{r.freeze_class && <span className="muted small"> {r.freeze_class}</span>}</td>
                 <td className="num">{r.version}</td>
                 <td>{when(r.created_at)}</td>
-                <td>{r.fixture ? <FixtureBadge /> : <span className="muted small">no packages pinned yet</span>}</td>
+                <td>
+                  {r.packages.length === 0 ? <span className="muted small">no packages pinned yet</span>
+                    : <span className="small">{r.packages.length} package{r.packages.length === 1 ? "" : "s"}</span>}
+                  {r.fixture && <> <FixtureBadge /></>}
+                </td>
               </tr>
             ))}
           </tbody>

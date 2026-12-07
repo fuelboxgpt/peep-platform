@@ -1,4 +1,4 @@
-# UI-01 — First web UI for the PE designer (task packet, rev 0.2)
+# UI-01 — First web UI for the PE designer (task packet, rev 0.2.1)
 
 | Field | Value |
 |---|---|
@@ -7,7 +7,7 @@
 | Needs | CL-07b (PR #21, merged), PKG-01 (PR #23, merged) |
 | Author | Claude |
 | Review | Independent Claude review per branch (one reviewer at a time); Codex at the S2 stage review |
-| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written |
+| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written. Rev 0.2.1: §2 rows name the N-items per branch and move the UI's own 409 handling to UI-01b, confirmed by the owner on 2026-12-08 (`DECISIONS.md`, PR-UI01A-003) |
 
 ## 1. What the owner gets
 

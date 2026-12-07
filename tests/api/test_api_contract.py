@@ -84,7 +84,8 @@ def served_routes(application) -> set[tuple[str, str]]:
             else:
                 for m in getattr(r, "methods", None) or {"ANY"}:
                     if m not in ("HEAD", "OPTIONS"):
-                        out.add((m, re.sub(r":\w+}", "}", prefix + r.path)))   # "{x:path}" is "{x}" in the schema
+                        # a converter ("{x:path}") is written "{x}" in the schema; kept so such a route cannot slip past
+                        out.add((m, re.sub(r":\w+}", "}", prefix + r.path)))
     walk(application.routes)
     return out
 

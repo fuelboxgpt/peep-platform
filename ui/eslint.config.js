@@ -12,8 +12,11 @@ export default tseslint.config(
     plugins: { "react-hooks": reactHooks },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      // values from the API are shown as text only (no raw HTML)
-      "no-restricted-properties": ["error", { object: "element", property: "innerHTML" }],
+      // values from the API are shown as text only: no raw HTML anywhere (PR-UI01A-004; probe test src/lint.test.ts)
+      "no-restricted-syntax": ["error",
+        { selector: "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]", message: "Show API values as text only (no raw HTML)." },
+        { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: "Show API values as text only (no raw HTML)." },
+        { selector: "CallExpression[callee.property.name='write'][callee.object.name='document']", message: "No document.write." }],
     },
   },
 );
