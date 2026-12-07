@@ -128,7 +128,7 @@ DR-016 is retitled "Neutral JSON AST as interchange form (engine open)" (reconci
 | D-04 | OP-008 "full load" vs "rated load" | Product-owner question S1 Q-14; gate GF (battery increment) | — | Deferred to GF (owner: product owner) |
 | D-05 | Legacy key register (text selectors vs registry IDs) | Registry IDs canonical; text selectors only as legacy aliases (CP §6) | Approve with GF | Deferred to GF (register schema only, S5) |
 | D-06 | Backup time vs battery autonomy | Keep two quantities (`system.backup_duration`, `battery.autonomy`), as CP §4.5 states; AIB row A-18 superseded | Approve now | Closed (the AIB text erratum is recorded, not edited) |
-| D-07 | Stale WP4A rules vs AIB | WP4A change sheet listing each superseded rule, with a regression test per rule | Task CL-04b | Open (scheduled) |
+| D-07 | Stale WP4A rules vs AIB | WP4A change sheet listing each superseded rule, with a regression test per rule | Task CL-04b | Closed except W-16 (display names in paths; closes with the fixed-values task) and proposals P-01/P-02 (owner, 2026-12-07, `tasks/CL-04b/DECISIONS.md`; merged PR #20) |
 | D-08 | Switching-transition sample (P→N) vs rule | Express the sample as P → Z → N, with the dead-time step mapped to state Z; add a package-validation regression test in S1 | Approve now; test in S1 | Closed when the S1 test exists |
 | D-09 | Display alias in a path (`leg[U]`) | Paths use canonical indices only; display labels are a separate attribute and never appear in paths (AIB-D04) | Approve now | Closed |
 | D-10 | OD-01 owner and gate | Architecture owner accountable, WP5 delivers, gate GD | §6 | Closed |
@@ -137,7 +137,7 @@ DR-016 is retitled "Neutral JSON AST as interchange form (engine open)" (reconci
 | D-13 | 8 vs 18 modules | Mapping table, GA-09 | GA-09 | Closed |
 | D-14 | First-release scope | First release = S1–S5 plus the reuse-library prototype (OD-A); S6–S9 domains stay roadmap placeholders with entry gates | Approve now | Closed |
 | D-15 | Effort-estimate attribution | The lineage audit located the 15–20 person-year figure in REV p. 47 (agreed finding AG-08); the citation stands | Lineage comparison Rev 0.1 | Closed |
-| D-16 | v2.3 → Rev 3.0 lineage | Lineage comparison Rev 0.1 done; the Appendix A corrections (RC-003, 006, 029, 030, 033, 035, 046) and the S.1 mapping corrections remain | Task CL-04b | Partly closed |
+| D-16 | v2.3 → Rev 3.0 lineage | Lineage comparison Rev 0.1 done; the Appendix A corrections (RC-003, 006, 029, 030, 033, 035, 046) and the S.1 mapping corrections remain | Task CL-04b | Partly closed: corrections and S.1 mapping done in CL-04b (PR #20); closes when the lost-capabilities follow-up is decided (owner, 2026-12-07, `tasks/CL-04b/DECISIONS.md`) |
 | D-17 | Machine-readable contracts absent | Three draft domain schemas exist (CL-01); S0/S1 contracts in task CL-07 | CL-07 | Open (scheduled) |
 | D-18 | Reference-product requirements | Owner to supply or defer with impact | — | Open (owner) |
 | D-19 | Model calibration data | Owner to identify a product with measured data (OD-13) | — | Open (owner) |

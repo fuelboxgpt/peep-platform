@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-06, at the commit that writes this line (S2-entry reviews r1+r2 answered, ready for the owner's merge; CL-04b built and under independent review; GD-01 and CL-07b being built).
+Last updated: 2026-12-07, at the commit that writes this line (S0 and S1 done; gate GD passed; S2-entry, GD-01, CL-04b, CL-07b merged as PRs #18–#21; next: package loading at install, then the first web UI).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -37,29 +37,25 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-06 evening)
+## 4. Current state (2026-12-07 evening)
 
 | Item | State |
 |---|---|
-| main | PR #17 (Codex S1 review r2, ACCEPT) merged 18:45 IST on top of 0fb19d2. **S1 stage checkpoint passed.** |
-| `task/S2-entry` (from main) | OD-TEN-1/2, DR-051 (React, N.2 routes, passkey in UI-01, install key + launcher), errata RC-062/080/081; OD-12 PE designer; OD-LIB-1, DR-015, DR-035, DR-036, OI-041 deferred; dashboard generator; S2 plan rev 0.2 APPROVED. Independent review r1 REWORK → r2 ACCEPT_WITH_OBSERVATIONS → fixes (RESULT_r2). **Ready for the owner's merge (first in order)** |
-| `task/CL-04b` (from main) | Built (ef5ccbf, CI green, 824 tests): WP4A change sheet CS-001 (W-01…W-19, C-01…C-08) with tests, D-16 corrections, errata RC-063…068, p.187 build checked. Independent review running. Owner answered its OQ-1…4 (canonical path values later; follow-up task for lost capabilities; DR-002 correction note; RC-063 approved; D-07/D-16 close on merge) — to be recorded on its branch after the review |
-| `task/GD-01` (from main) | Packet APPROVED: K3 must match exactly, must-pass gates then compare, CEL screening of 3 libraries, spikes/gd01 on main with CI, structural functions included, winner seeds S2. Work agent running (port 5547, RC-070+, DR-050) |
-| `task/CL-07b` (stacked on S2-entry) | REST API + workspace service + install key/launcher sign-in (server keeps only a hash, Docker secret/mounted file) + N.2 conventions + OpenAPI + DEP-01 (all compose ports on 127.0.0.1, MinIO dropped/unpublished) + install guide + PT checklist. Work agent running (port 5548). UI-01 (React + TS, passkey off by default, PE designer) follows |
-| EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only (clone `/home/claude/engineering-workflow-orchestrator`): source PDFs WP4A, S1 Rev 0.2, CP in `projects/PEEP/source/baseline/`; lineage comparison and disagreement register in `audit/consolidated/` |
-| Dashboard | Refreshed 15:15 (S1 done, S2 started, new reviews/decisions); page card "task in progress" now matches any "* build" track |
-| Owner decisions today | OD-05 defer to S5; next work = all four; OD-TEN-1/2; CL-04b and GD-01 packets + answers; S2 packet + React/N.2 routes/passkey; install key + launcher; OD-12 PE designer; OD-LIB-1, DR-015, DR-036, OI-041 deferred |
-| Tests | 777 on S2-entry; CI needs `openpyxl` (dev extra) |
-| Usage limit | Agents stop when the 5-hour limit hits; resume each with SendMessage (work is saved in its /tmp clone); restart its PostgreSQL cluster |
+| main | 67eaa02 — S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21) |
+| Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
+| Tests | ~1,700 on main (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
+| Owner checks pending | PT-01…PT-09 on his Windows PC with `docs/install/WINDOWS_DOCKER_DESKTOP.md` (PowerShell scripts not yet tested on Windows; PT-03 waits for S2-RUN) |
+| EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only: source PDFs (WP4A, S1 Rev 0.2, CP, AIB, v2.3) in `projects/PEEP/source/`; lineage comparison and disagreement register in `audit/consolidated/` |
+| Dashboard | Refreshed after every finished task (owner, 7 Dec: no scheduled refresh) from `tools/dashboard/status.py` |
+| Usage limit | Agents stop at the 5-hour limit; resume each with SendMessage (work saved in its /tmp clone; restart its PostgreSQL). Run one reviewer at a time |
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. (Done) PR #17 merged.
-2. S2-entry review → fixes → PR → owner merge (before CL-07b's PR, which is stacked on it).
-3. As each agent reports: run an independent Claude review (fresh agent, own clone + own DB port), fix, PR, owner merge. Order of merges: S2-entry, then CL-04b / GD-01 / CL-07b as ready (renumber RC/DR rows at merge if they clash).
-4. GD-01 result → owner decides OD-01b (gate GD) → S2-EVAL.
-5. UI-01 after CL-07b merge. Owner runs PT-01…PT-09 on his PC with the install guide.
-6. Keep `tools/dashboard/status.py` current; rerun, upload JSON, set `datasets/<id>.source.url`.
+1. **PKG-01** (owner decision 7 Dec): installer publishes the shipped topology packages; CLI reload after updates. Small; before UI-01.
+2. **UI-01**: React + TypeScript web UI for the PE designer (OD-12), passkey off by default, plus the API reads it needs and ETag/If-Match edit check (owner, 7 Dec).
+3. **S2-EVAL**: production evaluator from GD-01 candidate A; role-union selector (TC-04), GD01-N-01…N-14 conventions, governing-context field, division-by-zero code, margin definitions, speed work — each to the owner as a proposal. DR-015 fidelity levels before S2-METH.
+4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
+5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
 
 ## 6. Process per build task
 
