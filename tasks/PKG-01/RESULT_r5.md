@@ -16,3 +16,11 @@ Self-check (round 5): (1) packet unchanged; (2) rows checked against `git diff 9
 against the round-4 code and fail there; (4) owner rule unchanged; (5) sweep — every `ShippedProblem` that `read_directory`
 creates now carries an id@version (from content or file name) or sets the "unidentified" guard; the start-up log line for a
 damaged file now names the package from its file name (test updated).
+
+## Round-5 re-check (`PREREVIEW_claude_r5.md`)
+
+Verdict **ACCEPT_WITH_OBSERVATIONS**: 021 and 004 VERIFIED_CLOSED; CI run 47874926774 success (test 1545 passed + 267
+spike tests skipped then 785 passed; stack smoke PASS, reload six `ALREADY_PUBLISHED`). PR-PKG01-022 (OBSERVATION, a
+damaged file with a valid but wrong file name) is not changed in this task: it behaves like the designed case "a
+requirement not shipped in the directory", and the reviewer does not require it. It is listed in the PR for the owner;
+a stricter rule (file name must match content) can be added with the library work (OD-LIB-1).
