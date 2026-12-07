@@ -1,6 +1,6 @@
 {
-  "catalogue_version": "0.3.4-draft",
-  "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04).",
+  "catalogue_version": "0.3.6-draft",
+  "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04). Codes with source 'CL-07b \u2026' were added by CL-07b (REST API) and approved by the owner on 2026-12-07.",
   "retryable_values": {
     "no": "never retried",
     "yes": "retry with backoff (N.6)",
@@ -573,6 +573,18 @@
       "user_message": "Method binding {binding_key} needs an engineer selection"
     },
     {
+      "code": "METHOD_NOT_ALLOWED",
+      "http_status": 405,
+      "retryable": "no",
+      "meaning": "HTTP method not served on this path",
+      "owner": "MOD-18",
+      "source": "CL-07b (NEW, APPROVED owner 2026-12-07, N-105)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{method} is not allowed on {path}"
+    },
+    {
       "code": "MODEL_NOT_APPLICABLE",
       "http_status": 422,
       "retryable": "no",
@@ -741,6 +753,30 @@
       "user_message": "The request does not match the contract: {details}"
     },
     {
+      "code": "RESOURCE_EXISTS",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "A resource with this code already exists (workspace codes are unique per parent)",
+      "owner": "MOD-02",
+      "source": "CL-07b (NEW, APPROVED owner 2026-12-07, N-105)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "A {kind} with this code already exists"
+    },
+    {
+      "code": "RESOURCE_NOT_FOUND",
+      "http_status": 404,
+      "retryable": "no",
+      "meaning": "Workspace resource or API route not found, or not visible to the tenant",
+      "owner": "MOD-02",
+      "source": "CL-07b (NEW, APPROVED owner 2026-12-07, N-105)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{kind} {id} not found"
+    },
+    {
       "code": "REVISION_CONFLICT",
       "http_status": 409,
       "retryable": "after_reload",
@@ -907,6 +943,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "{operation} needs a non-blank {field}"
+    },
+    {
+      "code": "UNAUTHENTICATED",
+      "http_status": 401,
+      "retryable": "no",
+      "meaning": "No valid local session, sign-in ticket or install key (sign in again)",
+      "owner": "MOD-01",
+      "source": "CL-07b r2 (NEW, APPROVED owner 2026-12-07, OQ-8)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Not signed in: open PEEP with the launcher again"
     },
     {
       "code": "UNIT_DIMENSION_MISMATCH",

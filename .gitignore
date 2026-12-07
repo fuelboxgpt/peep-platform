@@ -12,3 +12,4 @@ worksheets/change_impact.json
 docs/architecture/build/*.docx
 docs/architecture/build/*.pdf
 docs/architecture/build/thumbs/
+secrets/

@@ -18,9 +18,9 @@ from uuid import UUID
 
 import psycopg
 
-from peep.db.session import as_module, unit_of_work
+from peep.db.session import as_module, to_port_error, unit_of_work
 from peep.design_model import element_port as wp4a
-from peep.design_model.ports import ParameterAttributes, ParameterValue
+from peep.design_model.ports import ParameterAttributes, ParameterValue, ParameterWrite
 from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES
 from peep.parameters.units import same_dimension
 from peep.revision import state_port as wp2
@@ -263,6 +263,34 @@ class ParameterServiceImpl:
             self._editable(c, revision)
             return self._write(c, revision, bindable, definition_version, context, attributes, value, override_reason,
                                provenance_extra=None)
+
+    @audits_frozen_writes()
+    def set_parameters(self, ctx: CallContext, revision: DesignRevisionId,
+                       items: Sequence[ParameterWrite]) -> list[EntityRef]:
+        """Batch upsert in one transaction (NEW, CL-07b; N.2 ``PUT /revisions/{id}/parameters``). Each item follows
+        exactly the rules of ``set_parameter`` (same ``_write``); the first failing item rolls the whole batch back and its
+        error carries ``details["index"]``."""
+        ctx = ctx.with_budget(10 + len(items))
+        ctx.check("set_parameters")
+        self._human(ctx, "write parameter values")
+        if not items:
+            raise PortError("REQ_SCHEMA_INVALID", "a parameter batch needs at least one value")
+        out: list[EntityRef] = []
+        with self._uow() as c:
+            self._editable(c, revision)
+            for i, w in enumerate(items):
+                try:
+                    out.append(self._write(c, revision, w.bindable, w.definition_version, w.context, w.attributes, w.value,
+                                           w.override_reason, provenance_extra=None))
+                except PortError as e:
+                    e.details = {**e.details, "index": i}
+                    raise
+                except psycopg.errors.RaiseException as e:          # trigger errors: same code, with the item index
+                    pe = to_port_error(e)
+                    pe.details = {**pe.details, "index": i}
+                    raise pe from e
+                ctx.check("set_parameters")
+        return out
 
     def _write(self, c, revision, bindable, definition_version, context, a: ParameterAttributes, value, override_reason,
                provenance_extra) -> EntityRef:

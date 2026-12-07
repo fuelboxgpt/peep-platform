@@ -21,7 +21,7 @@ from .conftest import CONTRACTS, ROOT, load
 
 CATALOGUE = load(CONTRACTS / "errors" / "error_codes.json")
 CODES = {c["code"]: c for c in CATALOGUE["codes"]}
-PORT_FILES = [ROOT / "src/peep" / m / "ports.py" for m in ("knowledge", "revision", "design_model", "analysis")]
+PORT_FILES = [ROOT / "src/peep" / m / "ports.py" for m in ("knowledge", "revision", "design_model", "analysis", "workspace")]
 
 
 def test_catalogue_entries_are_complete_and_unique():
