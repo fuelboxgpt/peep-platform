@@ -27,6 +27,7 @@ from peep.design_model import revision_port as wp4a_port
 from peep.knowledge.shipped import is_fixture
 from peep.parameters import revision_port as wp3_port
 from peep.revision import content as content_mod
+from peep.revision import evidence as wp2_evidence
 from peep.revision import lockfile
 from peep.revision.audit import record_rejected_frozen_write  # noqa: F401  (re-exported, TR-5)
 from peep.revision.ports import (
@@ -34,6 +35,7 @@ from peep.revision.ports import (
     FreezeEvaluation,
     PinnedPackage,
     PreconditionResult,
+    ReplayReport,
     RevisionInfo,
     RevisionState,
     VerificationReport,
@@ -303,6 +305,17 @@ class RevisionServiceImpl:
             raise refusal
         return result
 
+    def release_check(self, ctx: CallContext, revision: DesignRevisionId) -> tuple[bool, list[PreconditionResult]]:
+        """RELEASE conditions P1–P9 of an IN_REVIEW revision, evaluated exactly as a RELEASE freeze would but without
+        the approver check, without freezing and without storing anything (S2REL-N-10). In single-user mode a RELEASE
+        freeze waits for a second person (GC-06, OD-TEN-4 / V.4); this shows the owner what it would check."""
+        ctx = ctx.with_budget(120)
+        ctx.check("release_check")
+        with self._uow() as c:
+            self._expect(self._lock(c, revision, "SHARE")[0], "IN_REVIEW", "release_check")
+            checks, _ = self._evaluate(c, ctx, revision, FreezeClass.RELEASE)
+        return all(ch.passed for ch, _ in checks), [ch for ch, _ in checks]
+
     def _evaluate_and_store(self, c, ctx: CallContext, revision: UUID, freeze_class: FreezeClass,
                             idempotency_key: str) -> tuple[UUID, PortError | None]:
         checks, lf_hash = self._evaluate(c, ctx, revision, freeze_class)
@@ -362,9 +375,15 @@ class RevisionServiceImpl:
 
     def _evaluate(self, c, ctx: CallContext, revision: UUID, freeze_class: FreezeClass
                   ) -> tuple[list[tuple[PreconditionResult, bool]], str | None]:
-        """S1 §4.9: P1–P5 blocking and P6 reported for WORKING; RELEASE adds P7–P9 (not defined in S1, N-78)."""
+        """AIB Rev 1.1 §6.3: WORKING — P1–P5 blocking, P6 and P7 reported; RELEASE — P1–P9 blocking (S2-REL, DR-062).
+
+        P1 for RELEASE also needs section E (DR-062 item 1) and PUBLISHED methods (DR-056, S2M-N-05). P8 and P9 cannot
+        pass in S2: no waiver model, no WP10 verification plan (S2REL-N-06)."""
+        release = freeze_class == FreezeClass.RELEASE
         p1, lf_hash = self._p1(c, revision)
         p1 = self._p1_plan(c, revision, p1)
+        if release:
+            p1 = self._p1_release(c, revision, p1)
         ctx.check("request_freeze")
         out = [(p1, True), (self._p2(c, revision), True)]
         with as_module(c, "peep_wp4a"):
@@ -377,17 +396,83 @@ class RevisionServiceImpl:
         out.append((PreconditionResult("P4", not p4, tuple(p4)), True))
         with as_module(c, "peep_wp5"):                               # S2-RUN-b: the freeze names the latest run
             run = wp5_runs.latest_run(c, revision)
+            p7 = self._p7(c, revision, run)
+            soft = wp5_runs.soft_failures(c, run.id) if run else []
         run_line = run.line() if run else "RUN: no calculation run for this revision"
         out.append((PreconditionResult("P5", True, tuple(p5 + open_findings + [run_line])), True))
         # P6: unconnected required terminals (CV-02) and, by GC-08, unbound required ports (PORT_UNBOUND, N-90);
         # reported for a WORKING freeze, blocking for RELEASE
         p6 = [f"{f[0]} {f[2]}" for f in fresh_sys if f[0] in ("CV-02", "PORT_UNBOUND")]
-        out.append((PreconditionResult("P6", not p6, tuple(p6)), freeze_class != FreezeClass.WORKING))
-        if freeze_class == FreezeClass.RELEASE:
-            for p in ("P7", "P8", "P9"):
-                out.append((PreconditionResult(p, False, (f"{p} is not defined in S1 (RELEASE freeze arrives with S3+; N-78)",)),
-                            True))
+        out.append((PreconditionResult("P6", not p6, tuple(p6)), release))
+        out.append((p7, release))                                    # P7 reported for WORKING (N-02), blocking for RELEASE
+        if release:
+            out.append((self._p8(run, soft), True))
+            out.append((self._p9(c, run), True))
         return out, lf_hash
+
+    @staticmethod
+    def _p1_release(c, revision: UUID, p1: PreconditionResult) -> PreconditionResult:
+        """RELEASE adds to P1: section E present (DR-062 item 1) and every resolved method PUBLISHED (DR-056)."""
+        from peep.revision import runtime
+        f: list[str] = []
+        if runtime.stored(c, revision) is None:
+            f.append("lockfile section E (runtime pins) is missing: the revision was submitted before DR-062; return it "
+                     "to draft and submit again")
+        with as_module(c, "peep_wp5"):
+            f += wp5_port.unpublished_methods(c, revision)
+        if not f:
+            return p1
+        return PreconditionResult("P1", False, tuple(p1.findings) + tuple(f))
+
+    @staticmethod
+    def _p7(c, revision: UUID, run) -> PreconditionResult:
+        """No required calculation result is stale (AIB §6.3 P7): the latest run exists, its inputs and plan are the
+        revision's (S2-RUN-b), and its runtime equals section E when E is present (Rev 3.0 E; S2REL-N-04, -05). Call as
+        ``peep_wp5``."""
+        from peep.revision import runtime
+        if run is None:
+            return PreconditionResult("P7", False, ("no calculation run for this revision: its results do not exist",))
+        f = [] if run.current else wp5_runs.stale_list(c, revision, run.id)
+        with as_module(c, "peep_wp2"):
+            pinned = runtime.stored(c, revision)
+        if pinned is not None:
+            manifest = dict(wp5_runs.run_manifests(c, revision)).get(run.id, {})
+            f += [f"STALE: run {run.id} ran on a different runtime than section E: {d}"
+                  for d in runtime.run_runtime_differences(manifest, pinned)]
+        if f:
+            return PreconditionResult("P7", False, tuple(f))
+        return PreconditionResult("P7", True, (f"run {run.id} is current",))
+
+    @staticmethod
+    def _p8(run, soft: list[str]) -> PreconditionResult:
+        """Assessment FEASIBLE and not stale; SOFT failures need approved waivers (AIB §6.3 P8). No waiver model exists
+        in S2, so any SOFT failure blocks (S2REL-N-06)."""
+        f: list[str] = []
+        if run is None:
+            f.append("no assessment: no calculation run")
+        else:
+            if run.assessment != "FEASIBLE":
+                f.append(f"assessment is {run.assessment or 'missing'} (run {run.id}), not FEASIBLE")
+            if not run.current:
+                f.append(f"assessment of run {run.id} is stale")
+            f += [f"{x}: needs an approved waiver; waivers are not available yet (later stage)" for x in soft]
+        if f:
+            return PreconditionResult("P8", False, tuple(f))
+        return PreconditionResult("P8", True, (f"assessment FEASIBLE and current (run {run.id})",))
+
+    @staticmethod
+    def _p9(c, run) -> PreconditionResult:
+        """Required verification evidence present per the applicable WP10 plan (AIB §6.3 P9). No verification plan
+        model exists before the verification stage, so P9 cannot pass in S2; the evidence present is listed
+        (S2REL-N-06)."""
+        f = [("no verification plan model yet (WP10 verification plans come in a later stage): the required "
+              "verification evidence cannot be determined, so a RELEASE freeze cannot pass P9 in S2")]
+        if run is not None:
+            ev = wp2_evidence.evidence_of(c, run.id)
+            if ev is not None:
+                f.append(f"evidence present: {ev.evidence_type} {ev.id} of run {run.id}, fidelity {ev.fidelity}, "
+                         f"status {ev.status}")
+        return PreconditionResult("P9", False, tuple(f))
 
     def _p1(self, c, revision: UUID) -> tuple[PreconditionResult, str | None]:
         f: list[str] = []
@@ -395,8 +480,10 @@ class RevisionServiceImpl:
         if doc is None:
             return PreconditionResult("P1", False, ("lockfile header missing (submit generates it)",)), None
         stored = doc["header"]["lockfile_hash"]
-        if lockfile.lockfile_hash(doc["header"], {k: doc[k] for k in ("A", "B", "C", "D")}) != stored:
+        if lockfile.lockfile_hash(doc["header"], lockfile.body(doc)) != stored:
             f.append("lockfile_hash differs from a recomputation of the stored sections")
+        if ("E" in doc) != (doc["header"]["lockfile_schema"] == "peep-lockfile/0.2"):     # DR-062: E exactly in 0.2
+            f.append(f"section E is {'present' if 'E' in doc else 'absent'} in a {doc['header']['lockfile_schema']} lockfile")
         if not doc["A"]:
             f.append("section A is empty")
         pinned_ids = set()
@@ -497,7 +584,7 @@ class RevisionServiceImpl:
             doc = lockfile.stored_document(c, revision)
             if doc is None:
                 raise PortError("LOCKFILE_INTEGRITY_FAILURE", f"revision {revision} has no lockfile header")
-            recomputed = lockfile.lockfile_hash(doc["header"], {k: doc[k] for k in ("A", "B", "C", "D")})
+            recomputed = lockfile.lockfile_hash(doc["header"], lockfile.body(doc))
             lf_ok = recomputed == doc["header"]["lockfile_hash"] and (row[0] is None or row[0].strip() == recomputed)
             if not lf_ok:
                 mism.append("lockfile_hash differs from a recomputation")
@@ -511,6 +598,12 @@ class RevisionServiceImpl:
                 if package_hashes(content, required)[0] != pin_h.strip():
                     pkg_ok = False
                     mism.append(f"package {pkg_id}@{ver}: content_hash differs from a recomputation")
+            pins = {bk: (mv, h) for bk, mv, h in c.execute(
+                "SELECT binding_key, method_version_id, method_hash FROM wp2.lockfile_method_pin "
+                "WHERE design_revision_id = %s", (revision,)).fetchall()}
+            with as_module(c, "peep_wp5"):                        # section C: method hashes and resolutions (PR-S2REL-001)
+                method_find = wp5_port.method_pin_findings(c, revision, pins)
+            mism.extend(method_find)
             p2 = self._p2(c, revision)
             struct_ok = not doc["B"] or p2.passed
             if not struct_ok:
@@ -535,7 +628,127 @@ class RevisionServiceImpl:
             if got != b["instantiated_structure_hash"]:
                 struct_ok = False
                 mism.append(f"{b['stage_path']}: re-instantiation gives instantiated_structure_hash {got}")
-        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok)
+        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok, not method_find)
+
+    # ------------------------------------------------------------------ S2-REL replay with integrity verification
+    _REPLAY = ("SELECT id, design_revision_id, outcome, lockfile_hash, integrity, runtime, runs, created_at "
+               "FROM wp2.replay_report ")
+
+    @staticmethod
+    def _replay_info(r: tuple) -> ReplayReport:
+        return ReplayReport(r[0], DesignRevisionId(r[1]), r[2], r[3] and r[3].strip(), r[4], r[5], tuple(r[6]), r[7])
+
+    def get_replay(self, ctx: CallContext, report: UUID) -> ReplayReport:
+        ctx.with_budget(5).check("get_replay")
+        with self._uow() as c:
+            r = c.execute(self._REPLAY + "WHERE id = %s", (report,)).fetchone()
+        if r is None:
+            raise PortError("RESOURCE_NOT_FOUND", f"replay report {report} not found")
+        return self._replay_info(r)
+
+    def list_replays(self, ctx: CallContext, revision: DesignRevisionId) -> list[ReplayReport]:
+        ctx.with_budget(5).check("list_replays")
+        with self._uow() as c:
+            return [self._replay_info(r) for r in c.execute(
+                self._REPLAY + "WHERE design_revision_id = %s ORDER BY created_at DESC, id", (revision,)).fetchall()]
+
+    def replay(self, ctx: CallContext, revision: DesignRevisionId) -> ReplayReport:
+        """AIB Rev 1.1 §7.2: verify every pin before the replay (item 3), then re-run every calculation run of the
+        frozen revision with the pinned versions and compare the outputs (item 4; S1 T2-13…T2-16). DR-058 allows replay
+        on a FROZEN revision; this replay writes no run rows, only its report (S2REL-N-09; the difference from Rev 3.0's
+        ``calculation_run.replay_of`` and N I-12 is RC-083). DR-062 item 2: on a runtime that differs from section E
+        the replay still runs and lists every difference."""
+        from peep.revision import runtime
+
+        ctx = ctx.with_budget(300)
+        ctx.check("replay")
+        with self._uow() as c:
+            row = self._lock(c, revision, "SHARE")
+            if row[0] not in ("FROZEN", "SUPERSEDED"):
+                raise PortError("ILLEGAL_TRANSITION", f"replay needs a FROZEN or SUPERSEDED revision (state {row[0]})")
+            q = c.execute("SELECT code, created_at FROM wp2.replay_quarantine WHERE design_revision_id = %s "
+                          "ORDER BY created_at LIMIT 1", (revision,)).fetchone()
+        if q:
+            raise PortError("LOCKFILE_INTEGRITY_FAILURE", f"revision {revision} is quarantined for replay since "
+                            f"{q[1].isoformat()} ({q[0]}); replay refused",
+                            details={"revision": str(revision), "quarantined": q[0]})
+        lf_hash = row[3] and row[3].strip()
+        try:
+            ver = self.verify_lockfile(ctx, revision)
+        except PortError as e:                  # e.g. the header row is gone: same quarantine path (PR-S2REL-002)
+            if e.code not in ("LOCKFILE_INTEGRITY_FAILURE", "STRUCTURE_HASH_MISMATCH"):
+                raise
+            ver = None
+            # the verification stopped: the failed part is false, the parts it never reached are null (PR-S2REL-015)
+            integrity = {"lockfile_hash_ok": None, "package_hashes_ok": None, "structure_hashes_ok": None,
+                         "content_hash_ok": None, "method_hashes_ok": None, "mismatches": [f"{e.code}: {e}"],
+                         "stopped": e.code}
+            integrity["structure_hashes_ok" if e.code == "STRUCTURE_HASH_MISMATCH" else "lockfile_hash_ok"] = False
+        if ver is not None:
+            integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
+                         "structure_hashes_ok": ver.structure_hashes_ok, "content_hash_ok": ver.content_hash_ok,
+                         "method_hashes_ok": ver.method_hashes_ok, "mismatches": list(ver.mismatches)}
+        with self._uow() as c:
+            pinned = runtime.stored(c, revision)
+        now = runtime.current()
+        diffs, info = runtime.compare(pinned, now) if pinned else ([], [])
+        rt = {"pinned": pinned, "now": now, "differences": diffs, "information": info,
+              "note": None if pinned else "no runtime pins (frozen before OD-06)"}
+        ok = all(integrity[k] for k in ("lockfile_hash_ok", "package_hashes_ok", "structure_hashes_ok", "content_hash_ok",
+                                        "method_hashes_ok"))
+        if not ok:
+            # the structure finding is the more specific one (S1 T2-15: an altered structure hash is STRUCTURE_HASH_MISMATCH)
+            code = "STRUCTURE_HASH_MISMATCH" if integrity["structure_hashes_ok"] is False else "LOCKFILE_INTEGRITY_FAILURE"
+            with self._uow() as c:
+                rid = self._store_replay(c, ctx, revision, "INTEGRITY_FAILURE", lf_hash, integrity, rt, [])
+                c.execute("INSERT INTO wp2.replay_quarantine (tenant_id, design_revision_id, replay_report_id, code, "
+                          "mismatches) VALUES (%s,%s,%s,%s,%s)",
+                          (self.tenant, revision, rid, code, Jsonb(integrity["mismatches"])))
+                self._audit(c, ctx, f"SECURITY:{code}", revision, before=lf_hash)
+            raise PortError(code, f"revision {revision} failed integrity verification; quarantined for replay: "
+                            + "; ".join(integrity["mismatches"][:3]),
+                            details={"revision": str(revision), "replay_report_id": str(rid),
+                                     "mismatches": integrity["mismatches"]})
+        ctx.check("replay")
+        with self._uow() as c:
+            named = c.execute("SELECT run_id FROM wp2.freeze_evaluation WHERE design_revision_id = %s AND passed",
+                              (revision,)).fetchone()
+            runs = []
+            # the re-runs happen in a savepoint that is rolled back (packet §3; PR-S2REL-011): nothing of them survives
+            with c.transaction(force_rollback=True), as_module(c, "peep_wp5"):
+                for run_id, manifest in wp5_runs.run_manifests(c, revision):
+                    ctx.check("replay")
+                    rep = wp5_runs.replay_run(c, revision, run_id)
+                    rep["runtime_differences"] = runtime.run_runtime_differences(manifest, now, "now")
+                    rep["named_by_freeze"] = bool(named and named[0] == run_id)
+                    runs.append(rep)
+            outcome = self._replay_outcome([r["result"] for r in runs])
+            rid = self._store_replay(c, ctx, revision, outcome, lf_hash, integrity, rt, runs)
+            r = c.execute(self._REPLAY + "WHERE id = %s", (rid,)).fetchone()
+        return self._replay_info(r)
+
+    @staticmethod
+    def _replay_outcome(results: list[str]) -> str:
+        """Every run counts (AIB §7.2 item 4): a run that could not be compared (PLAN_NOT_IN_FROZEN_CONTENT,
+        NO_STORED_OUTPUT) makes an otherwise reproduced replay PARTLY_REPLAYED, never plain REPRODUCED (PR-S2REL-003)."""
+        if not results:
+            return "NOTHING_TO_REPLAY"
+        if "NOT_REPRODUCED" in results:
+            return "NOT_REPRODUCED"
+        if any(r in ("PLAN_NOT_IN_FROZEN_CONTENT", "NO_STORED_OUTPUT") for r in results):
+            return "PARTLY_REPLAYED"
+        return "REPRODUCED_WITHIN_TOLERANCE" if "REPRODUCED_WITHIN_TOLERANCE" in results else "REPRODUCED"
+
+    def _store_replay(self, c, ctx: CallContext, revision: UUID, outcome: str, lf_hash: str | None,
+                      integrity: dict[str, Any], rt: dict[str, Any], runs: list[dict[str, Any]]) -> UUID:
+        rid = uuid.uuid4()
+        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,'REPLAY_REPORT',true,'RECORD',%s)", (self.tenant, rid, revision))
+        c.execute("INSERT INTO wp2.replay_report (tenant_id, id, design_revision_id, outcome, lockfile_hash, integrity, "
+                  "runtime, runs, actor_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (self.tenant, rid, revision, outcome, lf_hash, Jsonb(integrity), Jsonb(rt), Jsonb(runs), ctx.actor.id))
+        self._audit(c, ctx, f"REPLAY:{outcome}", revision, before=lf_hash)
+        return rid
 
     def _replay_hashes(self, ctx: CallContext, revision: UUID, product: UUID) -> dict[str, str | None]:
         """Re-instantiate every stage from its pinned topology revision and re-apply every binding in a scratch revision,

@@ -73,3 +73,41 @@ def resolutions(c, revision: UUID) -> dict[str, UUID]:
     return {f"{sp}::{key}": mid for sp, key, mid in c.execute(
         "SELECT r.stage_path, r.analysis_key, m.id FROM wp5.analysis_request r JOIN wp5.method_resolution m "
         "ON m.analysis_request_id = r.id WHERE r.design_revision_id = %s", (revision,)).fetchall()}
+
+
+def unpublished_methods(c, revision: UUID) -> list[str]:
+    """Resolved methods that are not PUBLISHED: DRAFT methods serve WORKING freezes, a RELEASE needs PUBLISHED
+    (S2M-N-05, DR-056; checked by WP2's RELEASE P1, S2-REL)."""
+    return [f"{sp}::{key}: method {mk}@{mv} is {st}; a RELEASE freeze needs PUBLISHED methods (DR-056)"
+            for sp, key, mk, mv, st in c.execute(
+                "SELECT r.stage_path, r.analysis_key, v.method_key, v.semver, v.status FROM wp5.analysis_request r "
+                "JOIN wp5.method_resolution m ON m.analysis_request_id = r.id JOIN wp5.method_version v "
+                "ON v.id = m.method_version_id WHERE r.design_revision_id = %s AND v.status <> 'PUBLISHED' "
+                "ORDER BY r.stage_path, r.analysis_key", (revision,)).fetchall()]
+
+
+def method_pin_findings(c, revision: UUID, pins: dict[str, tuple[UUID, str]]) -> list[str]:
+    """Verification of lockfile section C before a replay (AIB §7.2 item 3 "method … hashes"; PR-S2REL-001).
+
+    ``pins``: binding key -> (method version id, pinned method_hash) from WP2's section C. Every pinned method's stored
+    manifest must still give the pinned hash and its registered hash, and the plan's resolutions must name exactly the
+    pinned method versions (the replay runs the methods the resolutions name)."""
+    from peep.analysis.methods.catalogue import method_hash
+    out: list[str] = []
+    rows = {r[0]: r[1:] for r in c.execute(
+        "SELECT id, method_key, semver, method_hash, manifest FROM wp5.method_version WHERE id = ANY(%s)",
+        ([mv for mv, _ in pins.values()],)).fetchall()}
+    for bk, (mv, pin_h) in sorted(pins.items()):
+        if mv not in rows:
+            out.append(f"method {bk}: the pinned method version does not exist")
+            continue
+        key, ver, reg_h, manifest = rows[mv]
+        h = method_hash(manifest)
+        if h != pin_h.strip() or h != reg_h.strip():
+            out.append(f"method {bk} ({key}@{ver}): the stored manifest no longer gives the pinned method_hash")
+    used = {f"{sp}::{k}": mv for sp, k, mv in c.execute(
+        "SELECT r.stage_path, r.analysis_key, m.method_version_id FROM wp5.analysis_request r JOIN wp5.method_resolution m "
+        "ON m.analysis_request_id = r.id WHERE r.design_revision_id = %s", (revision,)).fetchall()}
+    if used != {bk: mv for bk, (mv, _) in pins.items()}:
+        out.append("the plan's method resolutions differ from lockfile section C")
+    return out

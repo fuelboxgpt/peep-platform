@@ -140,12 +140,33 @@ class FreezeOut(BaseModel):
     run_current: bool | None = None
 
 
+class ReleaseCheckOut(BaseModel):
+    """RELEASE conditions P1–P9 evaluated without freezing and without storing (NEW, S2-REL S2REL-N-10)."""
+    revision_id: UUID
+    passed: bool
+    preconditions: list[PreconditionOut]
+
+
+class ReplayOut(BaseModel):
+    """A stored replay of a frozen revision (NEW, S2-REL; S1 I-9 ReplayReport; DR-062)."""
+    id: UUID
+    revision_id: UUID
+    outcome: str = Field(description="REPRODUCED / REPRODUCED_WITHIN_TOLERANCE / NOT_REPRODUCED / PARTLY_REPLAYED / "
+                                     "NOTHING_TO_REPLAY / INTEGRITY_FAILURE")
+    lockfile_hash: str | None
+    integrity: dict[str, Any]
+    runtime: dict[str, Any] = Field(description="pinned section E (or null), the running software, every difference")
+    runs: list[dict[str, Any]]
+    created_at: datetime
+
+
 class VerificationOut(BaseModel):
     revision_id: UUID
     lockfile_hash_ok: bool
     package_hashes_ok: bool
     structure_hashes_ok: bool
     content_hash_ok: bool
+    method_hashes_ok: bool = Field(True, description="section C method hashes and resolutions (NEW, S2-REL)")
     mismatches: list[str]
 
 

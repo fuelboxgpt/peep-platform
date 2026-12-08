@@ -121,7 +121,7 @@ def test_full_flow_project_to_working_freeze_and_lockfile_verify(stack):
     lf = s.call("GET", f"/revisions/{rev}/lockfile", 200)
     assert {"header", "A", "B", "C", "D"} <= set(lf)
     ev = s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})
-    assert ev["passed"] and [p["precondition"] for p in ev["preconditions"]] == ["P1", "P2", "P3", "P4", "P5", "P6"]
+    assert ev["passed"] and [p["precondition"] for p in ev["preconditions"]] == ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]
     assert ev["lockfile_hash"] == lf["header"]["lockfile_hash"] and ev["content_hash"]
     v = s.call("POST", f"/revisions/{rev}/lockfile:verify", 200)
     assert v["lockfile_hash_ok"] and v["package_hashes_ok"] and v["structure_hashes_ok"] and v["content_hash_ok"], v

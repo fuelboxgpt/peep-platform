@@ -7,7 +7,9 @@ lockfile_hash (SRC Rev 1.1 §7.2): SHA-256 over canonical JSON of all sections e
 fields other than the hash are part of the hashed text. Section C follows GC-01 (APPROVED): exactly the method
 resolutions of the analysis plan, empty while the plan is empty; the plan is the engineer's explicit list (DR-055
 item 3) and WP5 pins its resolutions through ``pin_method`` / ``unpin_method``. D is empty without component
-assignments. E is absent until OD-06.
+assignments. Section E (runtime pins, OD-06 APPROVED by DR-062) is written with the header at submit by
+``peep.revision.runtime``; a lockfile with E is ``peep-lockfile/0.2``. Lockfiles generated before DR-062 are
+``peep-lockfile/0.1`` without E and keep their hash: the hash covers E only when E is present.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from uuid import UUID
 from peep import __version__
 from peep.shared.canonical import sha256_hex
 
-LOCKFILE_SCHEMA = "peep-lockfile/0.1"
+LOCKFILE_SCHEMA = "peep-lockfile/0.2"          # with section E (DR-062); 0.1 = before DR-062, no E
 GENERATOR_VERSION = f"peep {__version__}"
 
 
@@ -151,24 +153,33 @@ def sections(c, revision: UUID) -> dict[str, Any]:
 
 
 def lockfile_hash(header: dict[str, Any], body: dict[str, Any]) -> str:
-    """SHA-256 of canonical JSON of the header (without lockfile_hash) and sections A–D (E absent; C since S2-METH)."""
+    """SHA-256 of canonical JSON of the header (without lockfile_hash) and the sections in ``body`` (A–D, and E when the
+    lockfile has one; C since S2-METH)."""
     head = {k: v for k, v in header.items() if k != "lockfile_hash"}
     return sha256_hex({"header": head, **body})
 
 
+def body(doc: dict[str, Any]) -> dict[str, Any]:
+    """The hashed sections of a lockfile document: A–D, plus E when present (DR-062)."""
+    return {k: doc[k] for k in ("A", "B", "C", "D", "E") if k in doc}
+
+
 def write_header(c, tenant: UUID, revision: UUID) -> dict[str, Any]:
-    """(Re)generate the header of a DRAFT revision: refresh section A, compute and store lockfile_hash."""
+    """(Re)generate the header of a DRAFT revision: refresh section A, pin the runtime (section E, DR-062), compute and
+    store lockfile_hash."""
+    from peep.revision import runtime
     pin_referenced_packages(c, tenant, revision)
-    c.execute("DELETE FROM wp2.lockfile WHERE design_revision_id = %s", (revision,))
+    c.execute("DELETE FROM wp2.lockfile WHERE design_revision_id = %s", (revision,))      # cascades to section E
     generated_at = c.execute("SELECT date_trunc('microseconds', clock_timestamp())").fetchone()[0]
     header = {"lockfile_schema": LOCKFILE_SCHEMA, "design_revision_id": str(revision), "generated_at": _iso(generated_at),
               "generator_version": GENERATOR_VERSION}
-    body = sections(c, revision)
-    header["lockfile_hash"] = lockfile_hash(header, body)
+    secs = {**sections(c, revision), "E": runtime.current()}
+    header["lockfile_hash"] = lockfile_hash(header, secs)
     c.execute("INSERT INTO wp2.lockfile (tenant_id, design_revision_id, lockfile_schema, generated_at, generator_version, "
               "lockfile_hash) VALUES (%s,%s,%s,%s,%s,%s)",
               (tenant, revision, LOCKFILE_SCHEMA, generated_at, GENERATOR_VERSION, header["lockfile_hash"]))
-    return {"header": header, **body}
+    runtime.write(c, tenant, revision, secs["E"])                     # the hashed E is the stored E
+    return {"header": header, **secs}
 
 
 def stored_document(c, revision: UUID) -> dict[str, Any] | None:
@@ -177,6 +188,11 @@ def stored_document(c, revision: UUID) -> dict[str, Any] | None:
                     "WHERE design_revision_id = %s", (revision,)).fetchone()
     if not row:
         return None
+    from peep.revision import runtime
     header = {"lockfile_schema": row[0], "design_revision_id": str(revision), "generated_at": _iso(row[1]),
               "generator_version": row[2], "lockfile_hash": row[3].strip()}
-    return {"header": header, **sections(c, revision)}
+    doc = {"header": header, **sections(c, revision)}
+    e = runtime.stored(c, revision)
+    if e is not None:
+        doc["E"] = e
+    return doc

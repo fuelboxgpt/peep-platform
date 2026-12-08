@@ -3,6 +3,9 @@
 ``POST /revisions/{id}/runs`` (Idempotency-Key required; 201 for a new run, 200 when the key's run exists),
 ``GET /runs/{id}``, ``GET /runs/{id}/results``, ``GET /runs/{id}/evidence``. A run is a RECORD: it does not change the
 revision's content or version, so it takes no If-Match (S2RB-N-10).
+NEW (task S2-REL, S2REL-N-11): ``GET /revisions/{id}/switching`` — interlock and transition checks of the revision's
+switching cells through the production evaluator (S1 T2-23); ``sequence`` (repeatable, e.g. ``P,Z,N``) adds sequence
+checks.
 """
 
 from __future__ import annotations
@@ -11,9 +14,10 @@ import json
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Response
+from fastapi import APIRouter, Header, Query, Response
 
 from peep.analysis.runs import RunInfo, RunServiceImpl
+from peep.analysis.switching import SwitchingServiceImpl
 from peep.api.deps import Session, SessionDep
 from peep.api.models import ConstraintResultOut, EvidenceOut, RunOut, RunOutputOut, RunResultsOut
 
@@ -62,3 +66,12 @@ def get_evidence(run_id: UUID, s: SessionDep) -> EvidenceOut:
     return EvidenceOut(id=ev.id, run_id=run_id, evidence_type=ev.evidence_type, fidelity=ev.fidelity, status=ev.status,
                        artifact_id=ev.artifact_id, sha256=ev.sha256, size_bytes=ev.size_bytes, media_type=ev.media_type,
                        document=json.loads(content))
+
+
+@router.get("/revisions/{revision_id}/switching", tags=["analysis"],
+            summary="Interlock and transition checks of the revision's switching cells (NEW, S2-REL; S1 T2-23)")
+def switching_checks(revision_id: UUID, s: SessionDep,
+                     sequence: Annotated[list[str] | None, Query(description="states, comma-separated, e.g. P,Z,N",
+                                                                  max_length=10)] = None) -> list[dict]:
+    seqs = [[x.strip() for x in q.split(",") if x.strip()] for q in (sequence or [])]
+    return SwitchingServiceImpl(s.conn, s.tenant).check_revision(s.ctx, revision_id, seqs)

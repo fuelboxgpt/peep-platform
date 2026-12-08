@@ -19,7 +19,7 @@ H = "c" * 64
 
 
 def insert_freeze_evaluation(conn, world, label, rev=None):
-    """A complete, passing WORKING evaluation (registry row, subtype row and P1–P6 checks)."""
+    """A complete, passing WORKING evaluation (registry row, subtype row and P1–P7 checks; P7 since S2-REL)."""
     return world.store_evaluation(label, rev or world.t[label]["rev"])
 
 
@@ -530,11 +530,12 @@ def test_r17_complete_working_and_release_evaluations_commit(world):
 
 
 @pytest.mark.parametrize("klass,kwargs", [
-    ("WORKING", {"omit": ["P3"]}), ("WORKING", {"omit": ["P6"]}), ("WORKING", {"extra": ["P7"]}),
+    ("WORKING", {"omit": ["P3"]}), ("WORKING", {"omit": ["P6"]}), ("WORKING", {"omit": ["P7"]}),
+    ("WORKING", {"extra": ["P8"]}), ("WORKING", {"flags": {"P7": True}}),
     ("RELEASE", {"omit": ["P7"]}), ("RELEASE", {"omit": ["P9"]}),
     ("WORKING", {"flags": {"P6": True}}), ("WORKING", {"flags": {"P2": False}}), ("RELEASE", {"flags": {"P6": False}}),
     ("WORKING", {"failed": ["P4"], "passed": True}), ("WORKING", {"passed": False}),
-    ("WORKING", {"omit": ["P1", "P2", "P3", "P4", "P5", "P6"]}),
+    ("WORKING", {"omit": ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]}),
 ])
 def test_r17_incomplete_or_inconsistent_evaluation_rejected_at_commit(world, klass, kwargs):
     with pytest.raises(PortError) as exc:
@@ -544,6 +545,10 @@ def test_r17_incomplete_or_inconsistent_evaluation_rejected_at_commit(world, kla
 
 def test_r17_non_blocking_p6_failure_still_passes(world):
     world.store_evaluation("T1", world.t["T1"]["rev"], "WORKING", failed=["P6"])   # P6 reported, not blocking
+
+
+def test_r17_non_blocking_p7_failure_still_passes(world):
+    world.store_evaluation("T1", world.t["T1"]["rev"], "WORKING", failed=["P7"])   # P7 reported for WORKING (S2-REL)
 
 
 def test_r17_check_names_and_duplicates(conn, world):

@@ -35,6 +35,9 @@ from peep.shared.ids import BindableRef, DesignRevisionId, EntityKind, EntityRef
 from peep.shared.paths import ElementClass, PathSyntaxError
 from peep.shared.paths import parse as parse_path
 
+#: Version of the instantiation engine (MM-05.01/05.02), pinned in lockfile section E (DR-062; S2REL-N-02). Raise it
+#: whenever instantiation or binding can produce a different structure from the same knowledge.
+INSTANTIATION_ENGINE_VERSION = "1.0.0"
 _TOPOREF = re.compile(r"^([a-z][a-z0-9_.]*)/([a-z0-9_]+)@(\d+\.\d+\.\d+)$")
 _STAGE = re.compile(r"^(sys)/([A-Za-z][A-Za-z0-9_]{0,63})\[([A-Za-z0-9_-]+)\]$")
 _VAR = re.compile(r"^[a-z][a-z0-9_]*$")

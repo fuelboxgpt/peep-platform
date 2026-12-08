@@ -7,6 +7,7 @@ Every operation takes a ``CallContext`` (``peep.shared.context``) and documents 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from typing import Any, Protocol
 from uuid import UUID
@@ -87,6 +88,26 @@ class VerificationReport:
     structure_hashes_ok: bool
     mismatches: tuple[str, ...] = ()
     content_hash_ok: bool = True        # NEW (PR-S1-007, N-94): a frozen revision's stored content still hashes to content_hash
+    method_hashes_ok: bool = True       # NEW (S2-REL, PR-S2REL-001): section C method hashes and resolutions (AIB §7.2 item 3)
+
+
+@dataclass(frozen=True)
+class ReplayReport:
+    """One replay of a frozen revision (S1 I-9 ``replay(rev) → ReplayReport``; AIB §7.2 items 3–4; S2-REL, DR-062).
+
+    ``outcome``: REPRODUCED (every run gave its stored output hash), REPRODUCED_WITHIN_TOLERANCE, NOT_REPRODUCED,
+    PARTLY_REPLAYED (the compared runs reproduced, but a run could not be compared), NOTHING_TO_REPLAY (no calculation
+    run) or INTEGRITY_FAILURE (verification failed; the revision is quarantined for
+    replay and no run was re-run). ``runtime``: the pinned section E (or none), the running software and every
+    difference (DR-062 item 2). ``runs``: one entry per stored run with its result and differences."""
+    id: UUID
+    revision: DesignRevisionId
+    outcome: str
+    lockfile_hash: str | None
+    integrity: dict[str, Any]
+    runtime: dict[str, Any]
+    runs: tuple[dict[str, Any], ...]
+    created_at: datetime
 
 
 class RevisionService(Protocol):
@@ -119,11 +140,19 @@ class RevisionService(Protocol):
 
     def request_freeze(self, ctx: CallContext, revision: DesignRevisionId, freeze_class: FreezeClass,
                        idempotency_key: str) -> FreezeEvaluation:
-        """Evaluate P1…P5 (WORKING) or P1…P9 (RELEASE); the evaluation is stored either way.
+        """Evaluate P1…P7 (WORKING: P1–P5 blocking, P6–P7 reported) or P1…P9 (RELEASE, all blocking; S2-REL); the
+        evaluation is stored either way.
 
         Timeout: 120 s (re-instantiation for hash checks).
         Errors: FREEZE_POLICY_UNMET, STRUCTURE_HASH_MISMATCH, ILLEGAL_TRANSITION,
         APPROVAL_POLICY_VIOLATION, IDEMPOTENCY_KEY_REUSED, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...
+
+    def release_check(self, ctx: CallContext, revision: DesignRevisionId) -> tuple[bool, list[PreconditionResult]]:
+        """S2-REL: P1–P9 of an IN_REVIEW revision as a RELEASE freeze would evaluate them; nothing is stored.
+        Timeout: 120 s.
+        Errors: ILLEGAL_TRANSITION, REVISION_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
@@ -138,6 +167,27 @@ class RevisionService(Protocol):
 
         Timeout: 120 s.
         Errors: LOCKFILE_INTEGRITY_FAILURE, STRUCTURE_HASH_MISMATCH, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...
+
+    def replay(self, ctx: CallContext, revision: DesignRevisionId) -> ReplayReport:
+        """S2-REL: verify the frozen revision's integrity, then re-run every calculation run with the pinned methods and
+        compare the outputs; the report is stored. An integrity failure quarantines the revision for replay, writes a
+        security audit event, stores the report and then raises. Timeout: 300 s.
+        Errors: LOCKFILE_INTEGRITY_FAILURE (also for a quarantined revision), STRUCTURE_HASH_MISMATCH,
+        ILLEGAL_TRANSITION (the revision is not frozen), REVISION_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...
+
+    def get_replay(self, ctx: CallContext, report: UUID) -> ReplayReport:
+        """A stored replay report. Timeout: 5 s.
+        Errors: RESOURCE_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...
+
+    def list_replays(self, ctx: CallContext, revision: DesignRevisionId) -> list[ReplayReport]:
+        """The revision's replay reports, newest first. Timeout: 5 s.
+        Errors: DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 

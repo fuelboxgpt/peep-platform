@@ -171,3 +171,15 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
             "memberships": srt(memberships), "net_aliases": srt(aliases), "port_bindings": srt(bindings),
             "binding_endpoints": srt(endpoints), "nc_declarations": srt(nc), "structure_findings": srt(findings),
             "structure_operations": srt(operations)}
+
+
+def switching_cells(c, revision: UUID) -> list[dict[str, Any]]:
+    """Switching cell types instantiated in the revision: type key, package@version, authored content (switching
+    states, transitions, interlocks) and the object paths, for WP5's interlock and transition checks (S2-REL, T2-23)."""
+    return [{"type": key, "package": f"{pkg}@{ver}", "content": content, "objects": list(paths)}
+            for key, pkg, ver, content, paths in c.execute(
+                "SELECT t.key, p.package_id, p.version, t.content, array_agg(o.path ORDER BY o.path) "
+                "FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+                "JOIN wp2.package_version p ON p.id = t.package_version_id "
+                "WHERE o.design_revision_id = %s AND t.is_switching_cell GROUP BY t.key, p.package_id, p.version, t.content "
+                "ORDER BY t.key, p.package_id, p.version", (revision,)).fetchall()]

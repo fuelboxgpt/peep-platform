@@ -1,10 +1,30 @@
 import { useState } from "react";
-import { ApiError, newKey, send, type FreezeResult, type Revision } from "../api";
+import { ApiError, get, newKey, PRECONDITION_LABEL, send, type FreezeResult, type Precondition, type ReleaseCheck,
+  type Revision } from "../api";
+import { ErrorBox } from "../common";
 import type { Writer } from "./writer";
 
-/** Submit, return, reject and WORKING freeze, as the state allows (OD-03 lifecycle; GC-06: you freeze your own design). */
+/** One freeze condition with its plain name and findings. */
+export function Conditions({ items, blocking }: { items: Precondition[]; blocking: (p: string) => boolean }) {
+  return (
+    <ul className="conditions">{items.map((p) => (
+      <li key={p.precondition}>
+        <strong>{p.precondition}</strong> {PRECONDITION_LABEL[p.precondition] ?? ""}:{" "}
+        {p.passed ? "met" : blocking(p.precondition) ? "NOT met" : "not met (reported, not blocking)"}
+        {p.findings.length > 0 && <ul>{p.findings.map((f, i) => <li key={i} className="small muted">{f}</li>)}</ul>}
+      </li>
+    ))}</ul>
+  );
+}
+
+const WORKING_REPORTED = new Set(["P6", "P7"]);
+
+/** Submit, return, reject and WORKING freeze, as the state allows (OD-03 lifecycle; GC-06: you freeze your own design).
+ * The RELEASE check shows P1–P9 without freezing: a RELEASE freeze needs a second person (GC-06; OD-TEN-4 / V.4). */
 export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
   const [note, setNote] = useState("");
+  const [release, setRelease] = useState<ReleaseCheck | null>(null);
+  const [releaseError, setReleaseError] = useState<Error | null>(null);
   const [freeze, setFreeze] = useState<FreezeResult | null>(null);
   const [refusal, setRefusal] = useState<{ failed: string[]; message: string } | null>(null);
   const base = `/revisions/${rev.revision_id}`;
@@ -28,6 +48,12 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
     });
   }
 
+  async function checkRelease() {
+    setRelease(null);
+    setReleaseError(null);
+    try { setRelease(await get<ReleaseCheck>(`${base}/release-check`)); } catch (e) { setReleaseError(e as Error); }
+  }
+
   return (
     <div className="card" id="lifecycle">
       <h3>Review and freeze</h3>
@@ -42,10 +68,11 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
       )}
       {rev.state === "IN_REVIEW" && (
         <>
-          <p className="muted small">Freeze checks P1–P6 and, if they pass, freezes the design as WORKING. A refused freeze is
-            recorded and changes nothing.</p>
+          <p className="muted small">Freeze checks P1–P7 and, if P1–P5 pass, freezes the design as WORKING (P6 and P7 are
+            reported). A refused freeze is recorded and changes nothing.</p>
           <div className="actions">
             <button disabled={w.busy} onClick={doFreeze}>Freeze (WORKING)</button>
+            <button className="secondary" disabled={w.busy} onClick={checkRelease}>Check RELEASE conditions</button>
           </div>
           <label className="stack">
             <span className="small muted">Comments (needed to return or reject)</span>
@@ -69,10 +96,16 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
       {freeze && (
         <div className={"result " + (freeze.passed ? "ok" : "bad")} role="status">
           <strong>{freeze.passed ? "Freeze passed." : "Freeze not passed."}</strong>
-          <ul>{freeze.preconditions.map((p) => (
-            <li key={p.precondition}>{p.precondition}: {p.passed ? "passed" : "not passed (reported, not blocking)"}
-              {p.findings.length > 0 && <span className="small muted"> — {p.findings.join("; ")}</span>}</li>
-          ))}</ul>
+          <Conditions items={freeze.preconditions} blocking={(p) => freeze.freeze_class !== "WORKING" || !WORKING_REPORTED.has(p)} />
+        </div>
+      )}
+      <ErrorBox error={releaseError} />
+      {release && (
+        <div className={"result " + (release.passed ? "ok" : "bad")} role="status" aria-label="RELEASE conditions">
+          <strong>{release.passed ? "All RELEASE conditions are met." : "RELEASE conditions not met."}</strong>
+          <p className="small">Nothing was frozen or stored. A RELEASE freeze needs a second person to approve it (the approver
+            cannot be the author); with one local user it waits until a second reviewer exists.</p>
+          <Conditions items={release.preconditions} blocking={() => true} />
         </div>
       )}
       {refusal && (

@@ -38,6 +38,7 @@ export function Lockfile({ rev }: { rev: Revision }) {
             <li>Package hashes: {ok(ver.package_hashes_ok)}</li>
             <li>Structure hashes (rebuilt from the pinned packages): {ok(ver.structure_hashes_ok)}</li>
             <li>Content hash: {ok(ver.content_hash_ok)}</li>
+            <li>Method hashes: {ok(ver.method_hashes_ok)}</li>
           </ul>
           {ver.mismatches.length > 0 && <ul>{ver.mismatches.map((m, i) => <li key={i} className="small">{m}</li>)}</ul>}
         </div>

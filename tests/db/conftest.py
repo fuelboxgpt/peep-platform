@@ -133,8 +133,8 @@ class World:
         build incomplete or inconsistent ones for negative tests.
         """
         t = self.t[label]
-        n = 6 if freeze_class == "WORKING" else 9
-        expected = {f"P{i}": not (freeze_class == "WORKING" and i == 6) for i in range(1, n + 1)}
+        n = 7 if freeze_class == "WORKING" else 9          # WORKING reports P6 and P7 (S2-REL, migration 0013)
+        expected = {f"P{i}": not (freeze_class == "WORKING" and i in (6, 7)) for i in range(1, n + 1)}
         rows = {p: b for p, b in expected.items() if p not in omit}
         rows.update({p: True for p in extra})
         rows.update(flags or {})

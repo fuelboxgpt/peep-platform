@@ -120,7 +120,7 @@ Every micro-module (MM-xx.yy) is specified with these 20 fields before its phase
 
 | Field | Specification |
 |---|---|
-| Scope | Lockfile E (OD-06); migration of the legacy WP3 catalogue and WP13 enums (CP §4); performance benchmarks B-01…B-05; backup/restore drill; security hardening (Q.2–Q.5) |
+| Scope | Replay test across a runtime upgrade (lockfile E itself built in S2-REL, DR-062); migration of the legacy WP3 catalogue and WP13 enums (CP §4); performance benchmarks B-01…B-05; backup/restore drill; security hardening (Q.2–Q.5) |
 | Tests | Migration tests from the WP13 starter schema; benchmark report; restore drill report |
 | Exit gate | NFR-004…NFR-007 measured and met |
 

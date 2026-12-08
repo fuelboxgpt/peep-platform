@@ -2150,6 +2150,101 @@
         "title": "RejectIn",
         "type": "object"
       },
+      "ReleaseCheckOut": {
+        "description": "RELEASE conditions P1–P9 evaluated without freezing and without storing (NEW, S2-REL S2REL-N-10).",
+        "properties": {
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "preconditions": {
+            "items": {
+              "$ref": "#/components/schemas/PreconditionOut"
+            },
+            "title": "Preconditions",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_id",
+          "passed",
+          "preconditions"
+        ],
+        "title": "ReleaseCheckOut",
+        "type": "object"
+      },
+      "ReplayOut": {
+        "description": "A stored replay of a frozen revision (NEW, S2-REL; S1 I-9 ReplayReport; DR-062).",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "integrity": {
+            "additionalProperties": true,
+            "title": "Integrity",
+            "type": "object"
+          },
+          "lockfile_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lockfile Hash"
+          },
+          "outcome": {
+            "description": "REPRODUCED / REPRODUCED_WITHIN_TOLERANCE / NOT_REPRODUCED / PARTLY_REPLAYED / NOTHING_TO_REPLAY / INTEGRITY_FAILURE",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "runtime": {
+            "additionalProperties": true,
+            "description": "pinned section E (or null), the running software, every difference",
+            "title": "Runtime",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "outcome",
+          "lockfile_hash",
+          "integrity",
+          "runtime",
+          "runs",
+          "created_at"
+        ],
+        "title": "ReplayOut",
+        "type": "object"
+      },
       "RequirementIn": {
         "additionalProperties": false,
         "description": "Fields of a requirement (FR-REQ-002 subset; S2-RUN-a). On PUT the key comes from the path.",
@@ -3672,6 +3767,12 @@
             "title": "Lockfile Hash Ok",
             "type": "boolean"
           },
+          "method_hashes_ok": {
+            "default": true,
+            "description": "section C method hashes and resolutions (NEW, S2-REL)",
+            "title": "Method Hashes Ok",
+            "type": "boolean"
+          },
           "mismatches": {
             "items": {
               "type": "string"
@@ -4622,6 +4723,61 @@
         "summary": "Read a project (NEW N-97)",
         "tags": [
           "workspace"
+        ]
+      }
+    },
+    "/api/v1/replays/{report_id}": {
+      "get": {
+        "operationId": "get_replay_api_v1_replays__report_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "One replay report (NEW, S2-REL)",
+        "tags": [
+          "revisions"
         ]
       }
     },
@@ -5914,6 +6070,120 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/release-check": {
+      "get": {
+        "operationId": "release_check_api_v1_revisions__revision_id__release_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "RELEASE conditions P1–P9 of a revision in review, without freezing (NEW, S2-REL)",
+        "tags": [
+          "revisions"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/replays": {
+      "get": {
+        "operationId": "list_replays_api_v1_revisions__revision_id__replays_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReplayOut"
+                  },
+                  "title": "Response List Replays Api V1 Revisions  Revision Id  Replays Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Replay reports of a revision, newest first (NEW, S2-REL)",
+        "tags": [
+          "revisions"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/requirements": {
       "get": {
         "operationId": "list_requirements_api_v1_revisions__revision_id__requirements_get",
@@ -6620,6 +6890,89 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/switching": {
+      "get": {
+        "operationId": "switching_checks_api_v1_revisions__revision_id__switching_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "states, comma-separated, e.g. P,Z,N",
+            "in": "query",
+            "name": "sequence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "states, comma-separated, e.g. P,Z,N",
+              "title": "Sequence"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Switching Checks Api V1 Revisions  Revision Id  Switching Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Interlock and transition checks of the revision's switching cells (NEW, S2-REL; S1 T2-23)",
+        "tags": [
+          "runs",
+          "analysis"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/system-root": {
       "post": {
         "operationId": "create_system_root_api_v1_revisions__revision_id__system_root_post",
@@ -6874,6 +7227,61 @@
           }
         },
         "summary": "IN_REVIEW to REJECTED (N.2)",
+        "tags": [
+          "revisions"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}:replay": {
+      "post": {
+        "operationId": "replay_api_v1_revisions__revision_id__replay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Verify a frozen revision and replay its calculation runs (NEW, S2-REL; S1 I-9)",
         "tags": [
           "revisions"
         ]
