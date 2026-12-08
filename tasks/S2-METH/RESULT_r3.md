@@ -20,3 +20,7 @@ Also: `tests/db/test_ui01b_api.py::test_element_list_of_unknown_revision_is_not_
 | ID | What | Proposal |
 |---|---|---|
 | S2M-N-19 | TENANT and SYSTEM copies of one method version with different content | Neither is used (not listed, not resolvable) until one is removed or a new version is published |
+
+CI after the count fix showed a second step failing: the browser test (`ui/e2e/workspace.spec.ts`) expected one
+`topo.inverters` row on the packages page; there are two now (2.3.0 and 2.4.0). It now expects both and the method
+package. CI on 877aae9: all jobs green (test, ui, stack incl. Playwright).
