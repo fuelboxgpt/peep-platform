@@ -123,7 +123,7 @@ TASKS = [
      "Structure builder and tree with stage counts, DESIGN_WIDE parameter grid, submit/return/reject/freeze with P1–P6, lockfile show/verify, conflict message; reads N-113, N-114, N-119…N-122; passkey deferred (DR-052)", 18),
     ("S2-EVAL", "Production rule evaluator (from the GD-01 winner)", "S2", "S2 build", "MERGED", 5, "#27", 1970, "GD, UI-01", "",
      "Compiled engine behind I-6; margins and governing context (DR-053); role-union selector, TC-04 on clamps; EXPR_ARITHMETIC_ERROR; 245-case corpus, fuzz 10,000; median 105,758 checks/s with prepared bindings; 3 independent review rounds, ACCEPT; S2E-N-01…11 approved (DR-054)", 19),
-    ("S2-METH", "First method package: dc.min_voltage_2l, resolution, lockfile C, TC-05", "S2", "S2 build", "IN_REVIEW", 0, "", None, "S2-EVAL", "",
+    ("S2-METH", "First method package: dc.min_voltage_2l, resolution, lockfile C, TC-05", "S2", "S2 build", "IN_REVIEW", 1, "#28", 2098, "S2-EVAL", "Independent review",
      "Method package format (D.3.1), fidelity L0–L6 (DR-015), methods.modulation@1.0.0, topo.inverters@2.4.0 + TC-05, params.core@1.1.0, analysis plan chosen per design, resolution pinned in lockfile C, API only (DR-055)", 20),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
