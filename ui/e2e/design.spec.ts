@@ -38,6 +38,7 @@ async function newDesign(page: Page): Promise<string> {
 
 /** Select the option whose text starts with `prefix` (labels carry extra description after the reference). */
 async function pick(select: Locator, prefix: string) {
+  await expect(select.locator("option").filter({ hasText: prefix }).first()).toBeAttached();     // the list may still be loading
   const texts = await select.locator("option").allTextContents();
   const i = texts.findIndex((t) => t.trim().startsWith(prefix));
   expect(i, `option starting with ${prefix} in ${JSON.stringify(texts)}`).toBeGreaterThanOrEqual(0);
@@ -142,4 +143,263 @@ test("a second tab with an old copy gets the conflict message and the latest ver
   await other.getByRole("button", { name: "Add system root" }).click();             // still holds version 1
   await expect(other.getByText(/changed in another tab or window/)).toBeVisible();
   await expect(other.getByRole("form", { name: "Add a stage" })).toBeVisible();     // reloaded: the root now exists
+});
+
+/** Enter one value in the selected context with the entry form of the Parameters panel. */
+async function enter(page: Page, o: { context?: string; element: string; parameter: string; status: string; value: string; unit?: string;
+  source?: string; choose?: boolean }) {
+  if (o.context) await page.locator("#parameters").getByLabel("Context").selectOption(o.context);
+  const entry = page.getByRole("form", { name: "Enter a parameter value" });
+  await entry.getByLabel("Element").selectOption({ label: o.element });
+  await pick(entry.getByLabel("Parameter"), o.parameter);
+  await entry.getByLabel("Status").selectOption(o.status);
+  if (o.choose) await entry.getByLabel(/^Value/).selectOption(o.value);
+  else await entry.getByLabel("Value", { exact: true }).fill(o.value);
+  if (o.unit !== undefined) await entry.getByLabel("Unit", { exact: true }).fill(o.unit);
+  if (o.source) await entry.getByLabel(/Source/).fill(o.source);
+  await entry.getByRole("button", { name: "Save value" }).click();
+  await done(page, "Parameter");
+}
+
+// UI-02 (finding PR-S2ST-011): the S2 chain through the page, against the real API. FIXTURE data only: the values are
+// those of the API test of the same chain (tests/db/test_s2runb_api.py: 415 V required, SVPWM, headroom 0.05, lowest
+// DC voltage 700 V and 650 V at two operating points); rule TC-05 and method dc.min_voltage_2l come from the shipped
+// FIXTURE packages. The page shows what PEEP calculated; this test asserts no number of its own except those entered.
+test("S2 chain through the page: requirement, allocation, plan, operating points, run, evidence, freeze, replay", async ({ page }) => {
+  test.setTimeout(180_000);                                     // one long flow: about 120 page actions
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(String(e)));
+  await signIn(page);
+  await newDesign(page);
+  const chain = page.getByRole("navigation", { name: "Design chain" });
+  const step = (name: string) => chain.getByRole("button", { name: new RegExp(`^\\d\\. ${name}:`) });
+  await expect(step("Requirements")).toHaveAccessibleName(/missing/);
+  await expect(step("Run")).toHaveAccessibleName(/missing/);
+
+  // structure: the 2-level inverter (topology revision 1.3.0 offers the DC-link analysis and rule TC-05) and a DC link
+  await page.getByRole("form", { name: "Add the system root" }).getByRole("button", { name: "Add system root" }).click();
+  await done(page, "System root");
+  const stage = page.getByRole("form", { name: "Add a stage" });
+  await pick(stage.getByLabel("Topology"), "inv.vsi2l/3w@1.3.0");
+  await stage.getByLabel("Stage name (slot)").fill("inverter");
+  await stage.getByLabel(/Option reverse_path_impl/).fill("CO_PACKED_DIODE");
+  await stage.getByRole("button", { name: "Add stage" }).click();
+  await done(page, "Stage");
+  await pick(stage.getByLabel("Topology"), "dcl/2w@1.0.0");
+  await stage.getByLabel("Stage name (slot)").fill("dclink");
+  await stage.getByRole("button", { name: "Add stage" }).click();
+  await done(page, "Stage");
+  const bind = page.getByRole("form", { name: "Bind two ports" });
+  await bind.getByLabel("First port").selectOption({ label: "sys/dclink[1]:DC_2W (DC_BUS_2W)" });
+  await bind.getByLabel("Second port").selectOption({ label: "sys/inverter[1]:DC_IN (DC_BUS_2W)" });
+  await bind.getByRole("button", { name: "Connect" }).click();
+  await done(page, "Binding");
+
+  // 1. requirements: create with a value, create one UNKNOWN (never a default), edit, delete
+  await step("Requirements").click();
+  await page.getByRole("button", { name: "New requirement" }).click();
+  let form = page.getByRole("form", { name: "New requirement" });
+  await form.getByLabel(/Short reference/).fill("REQ-AC-01");
+  await form.getByLabel(/What is required/).fill("FIXTURE: deliver the line-to-line RMS voltage at the AC output");
+  await form.getByLabel(/Source/).fill("FIXTURE customer spec §3.1");
+  await form.getByLabel("How it will be checked").selectOption("ANALYSIS");
+  await form.getByLabel("The value must be").selectOption("MIN");
+  await form.getByRole("button", { name: "Create requirement" }).click();                 // no value entered: refused by the page
+  await expect(form.getByRole("alert")).toContainText("Enter a number, or mark the value as not known yet.");
+  await form.getByLabel("Value", { exact: true }).fill("400");
+  await form.getByLabel("Unit", { exact: true }).fill("V");
+  await form.getByRole("button", { name: "Create requirement" }).click();
+  await done(page, "Requirement created");
+  const reqs = page.getByRole("table", { name: "Requirements" });
+  await expect(reqs).toContainText("at least 400 V");
+  await page.getByRole("button", { name: "New requirement" }).click();
+  form = page.getByRole("form", { name: "New requirement" });
+  await form.getByLabel(/Short reference/).fill("REQ-TMP-02");
+  await form.getByLabel(/What is required/).fill("FIXTURE: a requirement whose value is not known yet");
+  await form.getByLabel(/Source/).fill("FIXTURE");
+  await form.getByLabel("How it will be checked").selectOption("TEST");
+  await form.getByLabel("The value must be").selectOption("MAX");
+  await form.getByLabel(/The value is not known yet/).check();
+  await form.getByLabel(/Why the value is not known yet/).fill("FIXTURE: waiting for the customer");
+  await form.getByRole("button", { name: "Create requirement" }).click();
+  await done(page, "Requirement created");
+  const tmp = reqs.getByRole("row").filter({ hasText: "REQ-TMP-02" });
+  await expect(tmp).toContainText("UNKNOWN");
+  await expect(tmp).toContainText("waiting for the customer");
+  await page.getByRole("button", { name: "Edit REQ-AC-01" }).click();
+  form = page.getByRole("form", { name: "Edit requirement REQ-AC-01" });
+  await expect(form.getByLabel("Value", { exact: true })).toHaveValue("400");
+  await form.getByLabel("Value", { exact: true }).fill("415");
+  await form.getByRole("button", { name: "Save requirement" }).click();
+  await done(page, "Requirement saved");
+  await expect(reqs).toContainText("at least 415 V");
+  await page.getByRole("button", { name: "Delete REQ-TMP-02" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
+  await done(page, "Requirement deleted");
+  await expect(reqs).not.toContainText("REQ-TMP-02");
+  await expect(step("Requirements")).toHaveAccessibleName(/done, 1 requirement/);
+
+  // 2. allocation: DIRECT into rule TC-05; the same allocation again is refused by PEEP and the refusal is shown
+  await step("Allocations").click();
+  const alloc = page.getByRole("form", { name: "Allocate a requirement" });
+  const allocate = async () => {
+    await pick(alloc.getByLabel(/^Requirement/), "REQ-AC-01");
+    await alloc.getByLabel("How it is used").selectOption("DIRECT");
+    await alloc.getByLabel(/^Stage/).selectOption("sys/inverter[1]");
+    await alloc.getByLabel(/Rule of the stage's topology/).fill("TC-05");
+    await pick(alloc.getByLabel("Where the requirement applies"), "port AC_OUT");
+    await pick(alloc.getByLabel("Rule input the requirement gives"), "port.ac_3ph.v_ll_rms_required");
+    await alloc.getByRole("button", { name: "Allocate" }).click();
+  };
+  await allocate();
+  await done(page, "Allocation");
+  await expect(page.getByRole("table", { name: "Allocations" })).toContainText("input of rule TC-05");
+  await allocate();
+  await expect(alloc.getByRole("alert")).toContainText("RESOURCE_EXISTS");
+  await expect(step("Allocations")).toHaveAccessibleName(/done, 1 allocation/);
+
+  // 3. analysis plan: add the analysis the topology offers and let PEEP resolve its method
+  await step("Analysis plan").click();
+  const plan = page.getByRole("table", { name: "Analysis plan" });
+  await plan.getByRole("button", { name: "Add to the plan: DC_LINK_MIN_VOLTAGE at sys/inverter[1]" }).click();
+  await done(page, "Analysis added to the plan");
+  await expect(step("Analysis plan")).toHaveAccessibleName(/needs attention, 1 analysis, 1 not resolved/);
+  await plan.getByRole("button", { name: /Resolve the method: DC_LINK_MIN_VOLTAGE/ }).click();
+  await done(page, "Method resolved");
+  const row = plan.getByRole("row").filter({ hasText: "DC_LINK_MIN_VOLTAGE" });
+  await expect(row).toContainText("dc.min_voltage_2l@1.0.0");
+  await expect(row).toContainText("fixed by the topology");
+  await expect(row).toContainText("Fidelity L1");
+  await expect(row).toContainText("DRAFT");
+  await expect(row).toContainText("FIXTURE");
+  await expect(step("Analysis plan")).toHaveAccessibleName(/done/);
+
+  // ...and a DERIVED allocation through that method: its result becomes the limit for the lowest DC voltage
+  await step("Allocations").click();
+  await pick(alloc.getByLabel(/^Requirement/), "REQ-AC-01");
+  await alloc.getByLabel(/^How it is used/).selectOption("DERIVED");
+  await alloc.getByLabel(/^Stage/).selectOption("sys/inverter[1]");
+  await pick(alloc.getByLabel(/^Analysis whose method/), "DC_LINK_MIN_VOLTAGE");
+  await pick(alloc.getByLabel(/^Method input the requirement gives/), "port.ac_3ph.v_ll_rms_required");
+  await pick(alloc.getByLabel("Where the checked quantity is"), "port DC_IN");
+  await pick(alloc.getByLabel(/^Quantity that is checked/), "port.dc_bus.v_dc_lo");
+  await alloc.getByLabel(/^The checked quantity must be/).selectOption("GE");
+  await alloc.getByLabel(/^If it does not hold/).selectOption("HARD");
+  await alloc.getByRole("button", { name: "Allocate" }).click();
+  await done(page, "Allocation");
+  await expect(page.getByRole("table", { name: "Allocations" })).toContainText("must be at least that limit (HARD)");
+  await expect(step("Allocations")).toHaveAccessibleName(/done, 2 allocations/);
+
+  // 4. operating points and the values per point; design-wide inputs of the method
+  await step("Operating points").click();
+  await page.getByRole("button", { name: "Create the DESIGN_WIDE context" }).click();
+  await done(page, "DESIGN_WIDE context");
+  const env = page.getByRole("form", { name: "New operating points" });
+  await env.getByLabel("Envelope name").fill("ENV-RUN");
+  await env.getByLabel(/Operating point names/).fill("OP1, OP2");
+  await env.getByRole("button", { name: "Create operating points" }).click();
+  await done(page, "Operating points");
+  await expect(page.getByRole("table", { name: "Operating points" })).toContainText("ENV-RUN/OP2");
+  await expect(step("Operating points")).toHaveAccessibleName(/done, 2 operating points/);
+  await enter(page, { context: "DESIGN_WIDE", element: "sys/inverter[1]:AC_OUT (AC_3PH_3W)", parameter: "port.ac_3ph.v_ll_rms", status: "SPECIFIED",
+    value: "415", source: "FIXTURE: S1 worksheet" });
+  await enter(page, { element: "sys/inverter[1] (inv.vsi2l.stage)", parameter: "inv.vsi2l.stage.f_sw", status: "ASSUMED", value: "20", unit: "kHz" });
+  await enter(page, { element: "sys/inverter[1] (inv.vsi2l.stage)", parameter: "inv.vsi2l.stage.modulation", status: "SPECIFIED", value: "SVPWM",
+    choose: true, source: "FIXTURE S2-RUN-b" });
+  await enter(page, { element: "sys/inverter[1] (inv.vsi2l.stage)", parameter: "inv.vsi2l.stage.headroom", status: "SPECIFIED", value: "0.05",
+    source: "FIXTURE S2-RUN-b" });
+  await enter(page, { context: "ENV-RUN/OP1", element: "sys/inverter[1]:DC_IN (DC_BUS_2W)", parameter: "port.dc_bus.v_dc_lo", status: "SPECIFIED",
+    value: "700", source: "FIXTURE S2-RUN-b" });
+  const perPoint = page.getByRole("table", { name: "Values per operating point" });
+  await expect(perPoint).toContainText("700 V");
+  await expect(perPoint).toContainText("not entered");                                   // OP2 has no value yet: not assumed
+
+  // 5. run with one operating value missing: the result is INCOMPLETE and the missing value is UNKNOWN, never a number
+  await step("Run").click();
+  await page.getByRole("button", { name: "Start a calculation run" }).click();
+  const assessment = page.getByRole("status", { name: "Assessment" });
+  await expect(assessment).toContainText("Assessment: INCOMPLETE");
+  await expect(assessment).toContainText("UNKNOWN");
+  await expect(page.getByRole("status", { name: "Is the run current?" })).toContainText("Design unchanged since this run");
+  await expect(step("Run")).toHaveAccessibleName(/INCOMPLETE/);
+
+  // enter the missing value: the page says the shown run belongs to the earlier version; run again
+  await step("Operating points").click();
+  await enter(page, { context: "ENV-RUN/OP2", element: "sys/inverter[1]:DC_IN (DC_BUS_2W)", parameter: "port.dc_bus.v_dc_lo", status: "SPECIFIED",
+    value: "650", source: "FIXTURE S2-RUN-b" });
+  await page.getByRole("tab", { name: /Structure/ }).click();
+  await page.getByRole("button", { name: "Check the structure" }).click();
+  await done(page, "Structure check");
+  await step("Run").click();
+  await expect(page.getByRole("status", { name: "Is the run current?" })).toContainText("The design was edited after this run");
+  await page.getByRole("button", { name: "Run again" }).click();
+  await expect(assessment).toContainText("Assessment: FEASIBLE");
+  await expect(page.getByRole("status", { name: "Is the run current?" })).toContainText("Design unchanged since this run");
+  const outputs = page.getByRole("table", { name: "Method outputs" });
+  for (const op of ["ENV-RUN/OP1", "ENV-RUN/OP2"]) {
+    const r = outputs.getByRole("row").filter({ hasText: op });
+    await expect(r).toContainText("v_dc_min");
+    await expect(r).toContainText(/\d+(\.\d+)? V/);                                     // PEEP's number with its unit
+    await expect(r).toContainText("OK");
+    await expect(r).toContainText("dc.min_voltage_2l@1.0.0");
+  }
+  const rule = page.getByRole("table", { name: "Rule results" }).getByRole("row").filter({ hasText: "TC-05" });
+  await expect(rule).toContainText("PASS");
+  await expect(rule).toContainText("governing: ENV-RUN/OP2");
+  await expect(rule).toContainText(/\d+(\.\d+)? V/);                                     // the margin, with its unit
+  await expect(rule).toContainText("requirement REQ-AC-01");
+  const derived = page.getByRole("table", { name: "Rule results" }).getByRole("row").filter({ hasText: "dc_link_min_voltage" });
+  await expect(derived).toHaveCount(2);                                                  // the DERIVED rule, once per operating point
+  for (const op of ["ENV-RUN/OP1", "ENV-RUN/OP2"]) {
+    await expect(derived.filter({ hasText: op })).toContainText("PASS");
+    await expect(derived.filter({ hasText: op })).toContainText("result of method dc.min_voltage_2l@1.0.0");
+  }
+  await expect(step("Run")).toHaveAccessibleName(/done, Completed, FEASIBLE/);
+
+  // 6. evidence: metadata, the document, download
+  await page.getByRole("button", { name: "Show the evidence of this run" }).click();
+  const ev = page.locator("#evidence");
+  await expect(ev.getByLabel("Evidence", { exact: true })).toContainText("CALCULATION");
+  await expect(ev.getByLabel("Evidence", { exact: true })).toContainText(/[0-9a-f]{64}/);
+  await expect(ev.getByLabel("Evidence", { exact: true })).toContainText(/\d+ bytes/);
+  await ev.getByRole("button", { name: "View the document" }).click();
+  await expect(ev.getByLabel("Evidence document")).toContainText('"output_hash"');
+  const download = page.waitForEvent("download");
+  await ev.getByRole("button", { name: "Download the document" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^peep-evidence-[0-9a-f-]{36}\.json$/);
+  await expect(step("Evidence")).toHaveAccessibleName(/done/);
+
+  // 7. submit; PEEP's own check P7 now says the run is current; RELEASE check P1–P9; WORKING freeze names the run
+  await step("Freeze and release check").click();
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await done(page, "Submit");
+  await step("Run").click();
+  await expect(page.getByRole("status", { name: "Is the run current?" })).toContainText("Current: PEEP check P7");
+  await step("Freeze and release check").click();
+  await page.getByRole("button", { name: "Check RELEASE conditions" }).click();
+  const release = page.getByRole("status", { name: "RELEASE conditions" });
+  for (const p of ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"]) await expect(release).toContainText(new RegExp(`${p} .*: (met|NOT met)`));
+  await expect(release).toContainText("P7 No stale calculation results: met");
+  await page.getByRole("button", { name: "Freeze (WORKING)" }).click();
+  await expect(page.getByText("Freeze passed.")).toBeVisible();
+  await expect(page.getByLabel("Run at the freeze")).toContainText("current");
+  await expect(step("Freeze and release check")).toHaveAccessibleName(/done, frozen \(WORKING\)/);
+  await expect(step("Replay")).toHaveAccessibleName(/missing, not replayed yet/);
+
+  // 8. replay: reproduced; the replayed run links back to the run screen
+  await page.getByRole("button", { name: "Replay and verify" }).click();
+  await expect(page.getByRole("status", { name: "Replay report" })).toContainText("Reproduced: every calculation gave exactly its stored result.");
+  await expect(step("Replay")).toHaveAccessibleName(/done, 1 replay, latest REPRODUCED/);
+  const replayed = page.getByRole("table", { name: "Replayed runs" });
+  await expect(replayed.getByRole("row")).toHaveCount(3);                                 // header + the two runs of this design
+  await replayed.getByRole("row").filter({ hasText: "named by the freeze" }).getByRole("button", { name: /^Open run / }).click();
+  await expect(page.getByRole("status", { name: "Assessment" })).toContainText("Assessment: FEASIBLE");
+  await expect(page.getByRole("status", { name: "Is the run current?" })).toContainText("Current at the freeze");
+  await expect(page.getByRole("button", { name: "Run again" })).toBeDisabled();           // a frozen design takes no new run
+
+  // after a reload the page still finds the run (kept in this browser) and every step of the chain is done
+  await page.reload();
+  for (const name of ["Requirements", "Allocations", "Analysis plan", "Operating points", "Run", "Evidence", "Freeze and release check", "Replay"])
+    await expect(step(name)).toHaveAccessibleName(/: done/);
+  expect(problems).toEqual([]);
 });
