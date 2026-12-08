@@ -121,8 +121,8 @@ TASKS = [
      "Web page at 127.0.0.1:8080 (React + TypeScript, served by the API); projects → designs pages; design list/read (N-111, N-112); version + If-Match edit check (N-115); FIXTURE flag (N-116); packages banner; 2 independent review rounds, ACCEPT_WITH_OBSERVATIONS", 17),
     ("UI-01b", "Web UI part 2: structure, parameters, freeze, lockfile", "S2", "S2 build", "MERGED", 5, "#26", 1590, "UI-01a", "",
      "Structure builder and tree with stage counts, DESIGN_WIDE parameter grid, submit/return/reject/freeze with P1–P6, lockfile show/verify, conflict message; reads N-113, N-114, N-119…N-122; passkey deferred (DR-052)", 18),
-    ("S2-EVAL", "Production rule evaluator (from the GD-01 winner)", "S2", "S2 build", "IN_REVIEW", 1, "#27", 1941, "GD, UI-01", "Independent review",
-     "Compiled engine behind I-6; margins and governing context (DR-053); role-union selector, TC-04 on clamps; EXPR_ARITHMETIC_ERROR; 245-case corpus, fuzz 10,000; median 111,615 checks/s with prepared bindings", 19),
+    ("S2-EVAL", "Production rule evaluator (from the GD-01 winner)", "S2", "S2 build", "IN_REVIEW", 4, "#27", 1970, "GD, UI-01", "Your merge (PR #27)",
+     "Compiled engine behind I-6; margins and governing context (DR-053); role-union selector, TC-04 on clamps; EXPR_ARITHMETIC_ERROR; 245-case corpus, fuzz 10,000; median 105,758 checks/s with prepared bindings; 3 independent review rounds, ACCEPT; S2E-N-01…11 approved (DR-054)", 19),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -158,6 +158,8 @@ DECISIONS = [
     ("MERGE-26", "PR #26 (UI-01b web UI part 2) merged", "8 Dec", "APPROVED", "—", "DONE", 1),
     ("UI01B-OWNER", "UI-01b answers: N-119…N-122 approved; passkey deferred (DR-052, OI-062); inferred root types accepted; DESIGN_WIDE-only for now", "UI-01b", "APPROVED", "—", "DONE", 7),
     ("S2EVAL-PLAN", "S2-EVAL plan approved; conventions GD01-N-01…N-14; EXPR_ARITHMETIC_ERROR; governing_context field; margin definitions (DR-053)", "S2-EVAL", "APPROVED", "—", "DONE", 4),
+    ("S2EVAL-OWNER", "S2-EVAL answers: k_v = 0 gives FAIL in the WP4A form; governing context rule (branch tracking with S2-RUN); lockfile E with OD-06; S2E-N-02…10 approved (DR-054)", "S2-EVAL", "APPROVED", "—", "DONE", 11),
+    ("MERGE-27", "Merge PR #27 (S2-EVAL production rule evaluator)", "8 Dec", "PENDING", "S2-METH start", "NOW", 1),
     ("MERGE-23", "PR #23 (PKG-01 package loading) merged", "7 Dec", "APPROVED", "—", "DONE", 1),
     ("OD-LIB-1", "Function and port-type vocabulary governance: deferred to library work", "CL-01-02", "DEFERRED", "S5 entry", "LATER", 1),
     ("OD-TEN-1", "Container runtime on your PC: Docker Desktop", "CL-01-02", "APPROVED", "—", "DONE", 1),
@@ -327,6 +329,9 @@ REVIEWS = [
     ("UI-01b", "Claude review r2", "Independent Claude", 0, 1, 0, 2, "REWORK_REQUIRED", 46),
     ("UI-01b", "Claude review r3", "Independent Claude", 0, 0, 1, 4, "ACCEPT_WITH_OBSERVATIONS", 47),
     ("UI-01b", "Claude review r4", "Independent Claude", 0, 0, 0, 2, "ACCEPT_WITH_OBSERVATIONS", 48),
+    ("S2-EVAL", "Claude review r1", "Independent Claude", 0, 4, 8, 6, "ACCEPT_WITH_CHANGES", 49),
+    ("S2-EVAL", "Claude review r2", "Independent Claude", 0, 0, 4, 1, "ACCEPT_WITH_CHANGES", 50),
+    ("S2-EVAL", "Claude review r3", "Independent Claude", 0, 0, 0, 1, "ACCEPT", 51),
 ]
 
 

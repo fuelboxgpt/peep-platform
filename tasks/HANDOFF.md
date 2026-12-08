@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-08 ~12:10 IST, at the commit that writes this line (UI-01b merged as #26; S2-EVAL plan approved (DR-053), built, open as PR #27, independent review r3 running).
+Last updated: 2026-12-08 ~12:10 IST, at the commit that writes this line (UI-01b merged as #26; S2-EVAL plan approved (DR-053), built, open as PR #27, 3 review rounds, r3 ACCEPT; owner answered S2E-N-01…11 (DR-054); waiting for the owner's merge of PR #27).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -42,7 +42,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **S2-EVAL** (#27, branch `task/S2-EVAL`): production evaluator `src/peep/analysis/evaluator/` (compiled engine behind I-6, constraint layer with margins and `governing_context`, role-union selector, `EXPR_ARITHMETIC_ERROR`, `OUT_OF_MODEL_RANGE`, `evaluation_result.schema.json`); 368 evaluator tests; median 105,758 checks/s with prepared bindings (SPEED_r2). NEW items S2E-N-01…06 in `tasks/S2-EVAL/RESULT_r1.md` (incl. S2E-N-04: WP4A form turns TC-03-V4 from ERROR into FAIL). Reviews r1, r2 ACCEPT_WITH_CHANGES (all MAJOR closed in r2); r3 running |
+| Open PR | **S2-EVAL** (#27, branch `task/S2-EVAL`): production evaluator `src/peep/analysis/evaluator/` (compiled engine behind I-6, constraint layer with margins and `governing_context`, role-union selector, `EXPR_ARITHMETIC_ERROR`, `OUT_OF_MODEL_RANGE`, `evaluation_result.schema.json`); 368 evaluator tests; median 105,758 checks/s with prepared bindings (SPEED_r2). NEW items S2E-N-01…06 in `tasks/S2-EVAL/RESULT_r1.md` (incl. S2E-N-04: WP4A form turns TC-03-V4 from ERROR into FAIL). Reviews r1, r2 ACCEPT_WITH_CHANGES, **r3 ACCEPT**; owner answers S2E-N-01…11 recorded (DR-054). Waiting for the owner's merge |
 | UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
 | Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
