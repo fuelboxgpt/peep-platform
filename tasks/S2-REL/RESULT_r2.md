@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Review answered | `REVIEW_claude_S2REL_r1.md` (REWORK_REQUIRED: 0 BLOCKER, 1 MAJOR, 6 MINOR, 5 OBS) |
-| Tests | 2,276 passed + 267 skipped locally; 8 new tests for the findings; UI 30 unit tests; ruff clean; OpenAPI regenerated |
+| Tests | 2,277 passed + 267 skipped locally (after round 2); 9 new tests for the findings; UI 30 unit tests; ruff clean; OpenAPI regenerated |
 
 ## 1. Findings and fixes
 
@@ -31,3 +31,11 @@
 | S2REL-N-15 (new) | Verification checks section C method hashes and resolutions (AIB §7.2 item 3); flag `method_hashes_ok` added to the verification report (API field, default true for compatibility) |
 
 All other proposals S2REL-N-01…07, -10…14 stand as in `RESULT_r1.md` §4.
+
+## 3. Round 2 (`REVIEW_claude_S2REL_r2.md`: ACCEPT; 1 MINOR, 2 OBS) — all fixed before the owner card
+
+| ID | Fix | Test |
+|---|---|---|
+| PR-S2REL-013 | A FAILED run without stored evidence whose inputs differ from the frozen content is NO_STORED_OUTPUT (outcome PARTLY_REPLAYED), no longer NOT_REPRODUCED | `test_a_failed_run_before_an_input_change_is_not_compared` |
+| PR-S2REL-014 | PARTLY_REPLAYED wording: "at least one calculation could not be compared; every calculation that was compared reproduced" | — |
+| PR-S2REL-015 | When the verification stops with an error, the failed part is false and the parts not reached are null ("not checked") in the report and the screen; the code choice reads only a false structure flag | `test_a_missing_lockfile_header_quarantines_and_audits` (null flags) |

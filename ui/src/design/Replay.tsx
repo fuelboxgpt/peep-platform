@@ -6,7 +6,7 @@ const OUTCOME: Record<string, string> = {
   REPRODUCED: "Reproduced: every calculation gave exactly its stored result.",
   REPRODUCED_WITHIN_TOLERANCE: "Reproduced within the methods' declared tolerances.",
   NOT_REPRODUCED: "NOT reproduced: at least one calculation gave a different result.",
-  PARTLY_REPLAYED: "Partly replayed: the compared calculations reproduced, but at least one could not be compared (see the table).",
+  PARTLY_REPLAYED: "Partly replayed: at least one calculation could not be compared (see the table); every calculation that was compared reproduced.",
   NOTHING_TO_REPLAY: "Nothing to replay: this design has no calculation run from its frozen content.",
   INTEGRITY_FAILURE: "Integrity check FAILED: the design is quarantined for replay.",
 };
@@ -47,7 +47,7 @@ export function Replay({ rev }: { rev: Revision }) {
       throw e;
     }
   }
-  const ok = (b: boolean) => (b ? "matches" : "DIFFERS");
+  const ok = (b: boolean | null) => (b === null ? "not checked (verification stopped)" : b ? "matches" : "DIFFERS");
   return (
     <div className="card" id="replay">
       <h3>Replay</h3>

@@ -407,7 +407,8 @@ def test_a_missing_lockfile_header_quarantines_and_audits(stack, database):
         conn.execute("ALTER TABLE wp2.lockfile_runtime_pin ENABLE TRIGGER USER")
         conn.execute("ALTER TABLE wp2.lockfile ENABLE TRIGGER USER")
     p = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
-    assert p["details"]["replay_report_id"]
+    integrity = s.call("GET", f"/replays/{p['details']['replay_report_id']}", 200)["integrity"]
+    assert integrity["lockfile_hash_ok"] is False and integrity["package_hashes_ok"] is None    # not checked (PR-S2REL-015)
     with psycopg.connect(database) as conn:
         assert conn.execute("SELECT count(*) FROM wp2.replay_quarantine WHERE design_revision_id = %s",
                             (rev,)).fetchone() == (1,)
@@ -506,3 +507,21 @@ def test_the_release_check_stores_nothing(stack, database):
     before = counts()
     s.call("GET", f"/revisions/{rev}/release-check", 200)
     assert counts() == before
+
+
+def test_a_failed_run_before_an_input_change_is_not_compared(stack, monkeypatch):
+    """PR-S2REL-013: a FAILED run stored no evidence; after an input change it cannot be re-run and is listed."""
+    s = stack
+    _, rev = setup(s)
+    from peep.analysis import runs
+    with monkeypatch.context() as m:
+        m.setattr(runs, "verify_kernel", lambda impl: "kernel file changed (FIXTURE tamper)")
+        failed = run(s, rev)
+    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [
+        param(STAGE, "inv.vsi2l.stage.headroom", "DESIGN_WIDE", v(0.1, ""))]})
+    good = run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    by = {r["run_id"]: r["result"] for r in rp["runs"]}
+    assert rp["outcome"] == "PARTLY_REPLAYED" and by == {failed["id"]: "NO_STORED_OUTPUT", good["id"]: "REPRODUCED"}

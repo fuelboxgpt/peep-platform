@@ -586,6 +586,11 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     report["inputs_from"] = "frozen content"
     if sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}) != in_hash:
         doc = _run_inputs_document(c, art)
+        if doc is None and status == "FAILED":       # a FAILED run stored no evidence: nothing to compare (PR-S2REL-013)
+            report.update(result="NO_STORED_OUTPUT", inputs_from="none")
+            report["differences"].append("the stored run FAILED and stored no inputs; the frozen inputs differ from its "
+                                         "snapshot, so it cannot be re-run")
+            return report
         if doc is None or sha256_hex(doc) != in_hash:
             report.update(result="NOT_REPRODUCED", inputs_from="none")
             report["differences"].append("the run's input snapshot is neither the frozen content nor stored in its evidence")

@@ -678,11 +678,16 @@ class RevisionServiceImpl:
         except PortError as e:                  # e.g. the header row is gone: same quarantine path (PR-S2REL-002)
             if e.code not in ("LOCKFILE_INTEGRITY_FAILURE", "STRUCTURE_HASH_MISMATCH"):
                 raise
-            ver = VerificationReport(revision, False, False, e.code != "STRUCTURE_HASH_MISMATCH", (f"{e.code}: {e}",),
-                                     False, False)
-        integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
-                     "structure_hashes_ok": ver.structure_hashes_ok, "content_hash_ok": ver.content_hash_ok,
-                     "method_hashes_ok": ver.method_hashes_ok, "mismatches": list(ver.mismatches)}
+            ver = None
+            # the verification stopped: the failed part is false, the parts it never reached are null (PR-S2REL-015)
+            integrity = {"lockfile_hash_ok": None, "package_hashes_ok": None, "structure_hashes_ok": None,
+                         "content_hash_ok": None, "method_hashes_ok": None, "mismatches": [f"{e.code}: {e}"],
+                         "stopped": e.code}
+            integrity["structure_hashes_ok" if e.code == "STRUCTURE_HASH_MISMATCH" else "lockfile_hash_ok"] = False
+        if ver is not None:
+            integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
+                         "structure_hashes_ok": ver.structure_hashes_ok, "content_hash_ok": ver.content_hash_ok,
+                         "method_hashes_ok": ver.method_hashes_ok, "mismatches": list(ver.mismatches)}
         with self._uow() as c:
             pinned = runtime.stored(c, revision)
         now = runtime.current()
@@ -693,17 +698,17 @@ class RevisionServiceImpl:
                                         "method_hashes_ok"))
         if not ok:
             # the structure finding is the more specific one (S1 T2-15: an altered structure hash is STRUCTURE_HASH_MISMATCH)
-            code = "STRUCTURE_HASH_MISMATCH" if not integrity["structure_hashes_ok"] else "LOCKFILE_INTEGRITY_FAILURE"
+            code = "STRUCTURE_HASH_MISMATCH" if integrity["structure_hashes_ok"] is False else "LOCKFILE_INTEGRITY_FAILURE"
             with self._uow() as c:
                 rid = self._store_replay(c, ctx, revision, "INTEGRITY_FAILURE", lf_hash, integrity, rt, [])
                 c.execute("INSERT INTO wp2.replay_quarantine (tenant_id, design_revision_id, replay_report_id, code, "
                           "mismatches) VALUES (%s,%s,%s,%s,%s)",
-                          (self.tenant, revision, rid, code, Jsonb(list(ver.mismatches))))
+                          (self.tenant, revision, rid, code, Jsonb(integrity["mismatches"])))
                 self._audit(c, ctx, f"SECURITY:{code}", revision, before=lf_hash)
             raise PortError(code, f"revision {revision} failed integrity verification; quarantined for replay: "
-                            + "; ".join(ver.mismatches[:3]),
+                            + "; ".join(integrity["mismatches"][:3]),
                             details={"revision": str(revision), "replay_report_id": str(rid),
-                                     "mismatches": list(ver.mismatches)})
+                                     "mismatches": integrity["mismatches"]})
         ctx.check("replay")
         with self._uow() as c:
             named = c.execute("SELECT run_id FROM wp2.freeze_evaluation WHERE design_revision_id = %s AND passed",
