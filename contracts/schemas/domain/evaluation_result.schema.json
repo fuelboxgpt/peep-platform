@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://peep.local/schemas/domain/evaluation_result/0.1.0-draft",
+  "$id": "https://peep.local/contracts/schemas/domain/evaluation_result.schema.json",
   "title": "PEEP evaluation result (DRAFT 0.1.0)",
   "description": "I-6 results of the production evaluator (S2-EVAL; DR-050, DR-053). 'evaluation': one expression (peep.analysis.ports.Evaluation). 'constraint': one rule check (S1 Rev 0.2 §4.8 result mapping; margins DR-053 item 4). governing_context: RC-072, DR-053 item 3. Field set NEW (S2-EVAL).",
   "oneOf": [

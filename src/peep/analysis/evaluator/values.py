@@ -122,13 +122,21 @@ def worst(*vals: Any) -> Any:
 # ------------------------------------------------------------------------------------------------ units
 @cache
 def unit_info(unit: str) -> tuple[float, float, tuple[tuple[str, float], ...], str]:
-    """(scale, offset, dimension, SI unit string): si = value * scale + offset (offset only for affine units)."""
+    """(scale, offset, dimension, SI unit string): si = value * scale + offset (offset only for affine units).
+
+    Only linear units (multiplicative or affine, e.g. V, kV, degC) are accepted. A logarithmic unit (dB, dBm) is not
+    linear, so no scale/offset describes it; it is refused with UnitError instead of being converted wrongly
+    (S2E-N-07, found in review PR-S2EVAL-002).
+    """
     u = parse_unit(unit)
     reg = registry()
     q0 = reg.Quantity(0.0, u).to_base_units()
     q1 = reg.Quantity(1.0, u).to_base_units()
+    q2 = reg.Quantity(2.0, u).to_base_units()
     offset = float(q0.magnitude)
     scale = float(q1.magnitude) - offset
+    if not math.isclose(float(q2.magnitude) - offset, 2 * scale, rel_tol=1e-12, abs_tol=0.0) or scale == 0:
+        raise UnitError(f"unit {unit!r} is not linear (logarithmic units are not supported in expressions)")
     dim = tuple(sorted((str(k), float(v)) for k, v in u.dimensionality.items()))
     return scale, offset, dim, str(q1.units) if dim else ""
 
@@ -139,7 +147,7 @@ def qty(value: Any, unit: Any) -> Any:
     try:
         scale, offset, dim, _ = unit_info(unit)
     except UnitError:
-        return Err(TYPE, f"unknown unit {unit!r}")
+        return Err(TYPE, f"unit {unit!r} not accepted (unknown or not linear)")
     if not math.isfinite(value):
         return Err(TYPE, "non-finite quantity")
     return Qty(float(value) * scale + offset, dim)
@@ -169,15 +177,19 @@ def si_unit(dim: tuple[tuple[str, float], ...]) -> str:
     return "*".join(f"{base.get(d, d)}**{e:g}" for d, e in dim)
 
 
-def to_unit(value_si: float, dim: tuple[tuple[str, float], ...], unit: str) -> float | None:
-    """A quantity in SI expressed in ``unit``; None when the unit does not have the quantity's dimension."""
+def to_unit(value_si: float, dim: tuple[tuple[str, float], ...], unit: str, *, difference: bool = False) -> float | None:
+    """A quantity in SI expressed in ``unit``; None when the unit does not have the quantity's dimension.
+
+    ``difference``: the value is a difference of two quantities (a margin), so an affine unit's offset does not apply
+    (125 degC vs 150 degC is a 25 degC margin, not -248.15 degC; PR-S2EVAL-002).
+    """
     try:
         scale, offset, udim, _ = unit_info(unit if unit != "1" else "dimensionless")
     except UnitError:
         return None
     if udim != dim or scale == 0:
         return None
-    return (value_si - offset) / scale
+    return value_si / scale if difference else (value_si - offset) / scale
 
 
 @cache
@@ -208,8 +220,8 @@ def from_binding(raw: Any) -> Any:
             return UNK
         if "status" in raw:
             s = raw["status"]
-            code = s if s in STATUS_CODES else raw.get("code", TYPE)
-            return Err(code if isinstance(code, str) else TYPE, f"upstream status {s}")
+            # only catalogued upstream statuses pass through; any other status is a binding fault (PR-S2EVAL-010)
+            return Err(s if s in STATUS_CODES else TYPE, f"upstream status {s}")
         if "qty" in raw and isinstance(raw["qty"], dict):
             return qty(raw["qty"].get("value"), raw["qty"].get("unit"))
         if "interval" in raw and isinstance(raw["interval"], dict):
@@ -231,9 +243,9 @@ class Bindings:
     def __init__(self, raw: Mapping[str, Any], _cache: dict | None = None, _self: Any = None, _scope: Any = None):
         self.raw = raw
         c = raw.get("__contexts__")
-        self.contexts: Mapping[str, Mapping[str, Any]] = c if isinstance(c, dict) else {}
+        self.contexts: Mapping[str, Mapping[str, Any]] = c if isinstance(c, Mapping) else {}
         s = raw.get("__structure__")
-        self.structure: dict | None = s if isinstance(s, dict) else None
+        self.structure: Mapping | None = s if isinstance(s, Mapping) else None
         sc = raw.get("__scope__", "") if _scope is None else _scope
         self.scope: str = sc if isinstance(sc, str) else ""
         sp = raw.get("__self__") if _self is None else _self
@@ -254,7 +266,7 @@ class Bindings:
             raw: Any = _MISSING
             if ctx is not None:
                 layer = self.contexts.get(ctx.key)
-                if isinstance(layer, dict) and key in layer:
+                if isinstance(layer, Mapping) and key in layer:
                     raw = layer[key]
             if raw is _MISSING:
                 raw = self.raw.get(key, _MISSING)
@@ -558,7 +570,7 @@ def _barrier(filt: Any, b: Bindings) -> Any:
     if s is None or not isinstance(filt, dict):
         return Err(TYPE, "path_crosses_barrier needs a structure and a from/to filter")
     paths = s.get("paths", {})
-    v = paths.get(f"{filt.get('from')}->{filt.get('to')}") if isinstance(paths, dict) else "inconsistent"
+    v = paths.get(f"{filt.get('from')}->{filt.get('to')}") if isinstance(paths, Mapping) else "inconsistent"
     if v is True:
         return T
     if v is False:
@@ -591,8 +603,8 @@ def to_evaluation(v: Any, trace: list[str], governing: str | None = None) -> Eva
     tr = tuple(trace)
     if isinstance(v, Truth):
         return Evaluation(truth=v, value=None, error_code=None, trace=tr, governing_context=governing)
-    if v is UNK:
-        return Evaluation(truth=Truth.U, value=None, error_code=None, trace=tr, governing_context=governing)
+    if v is UNK:      # nothing was decided, so no context decided it (PR-S2EVAL-015)
+        return Evaluation(truth=Truth.U, value=None, error_code=None, trace=tr)
     if isinstance(v, Err):
         return Evaluation(truth=Truth.E, value=None, error_code=v.code, trace=(*tr, v.msg))
     if isinstance(v, Qty):

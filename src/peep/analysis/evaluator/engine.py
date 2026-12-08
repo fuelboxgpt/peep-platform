@@ -31,13 +31,14 @@ Fn = Callable[["_Run", "V.Ctx | None", dict], Any]
 
 
 class _Run:
-    __slots__ = ("b", "budget", "governing", "self_path", "trace")
+    __slots__ = ("b", "budget", "governing", "obj_depth", "self_path", "trace")
 
     def __init__(self, b: V.Bindings, trace: list[str]):
         self.b = b
         self.trace = trace
         self.budget = V.Budget()
         self.governing: str | None = None
+        self.obj_depth = 0                 # > 0 inside a lambda over objects (forall/exists/object max_over)
         self.self_path = b.self_path
 
 
@@ -169,7 +170,7 @@ _LOGIC = {"and": V.k3_and, "or": V.k3_or}
 
 def _op(n: dict) -> Fn:
     op, args = n.get("op"), n.get("args")
-    if op not in V.OPS:
+    if not isinstance(op, str) or op not in V.OPS:
         return _err("EXPR_UNKNOWN_FUNCTION", f"operator {op!r} is not in the fixed list")
     if not isinstance(args, list) or not V.arity_ok(op, len(args)):
         return _err(V.TYPE, f"{op}: wrong number of arguments")
@@ -227,13 +228,17 @@ def _lambda(node: Any, as_ctx: bool) -> Callable[[_Run, Any, dict, tuple[str, ..
         return over_ctx
 
     def over_obj(run, cx, env, items):
-        return [body(run, cx, {**env, var: p}) for p in items]
+        run.obj_depth += 1
+        try:
+            return [body(run, cx, {**env, var: p}) for p in items]
+        finally:
+            run.obj_depth -= 1
     return over_obj
 
 
 def _call(n: dict) -> Fn:
     name, args, filt = n.get("call"), n.get("args", []), n.get("filter")
-    if name not in V.FUNCTIONS:
+    if not isinstance(name, str) or name not in V.FUNCTIONS:
         return _err("EXPR_UNKNOWN_FUNCTION", f"function {name!r} is not in the fixed list")
     if not isinstance(args, list):
         return _err(V.TYPE, f"{name}: args must be a list")
@@ -319,7 +324,10 @@ def _agg(name: str, args: list) -> Fn:
             v, g = V.aggregate(name, keys, lam(run, cx, env, keys))
             if g is not None:
                 run.trace.append(f"governing_context={g} ({name})")
-                if run.governing is None:           # the first envelope aggregation decides (S2E-N-01)
+                # the field: the first envelope aggregation outside any lambda over objects (S2E-N-01). Inside a
+                # per-object lambda each object has its own governing context, so none is "the" one; those stay in
+                # the trace, and check_scope reports one per scope object (PR-S2EVAL-004)
+                if run.governing is None and run.obj_depth == 0:
                     run.governing = g
             return v
         return f_env

@@ -1,0 +1,1 @@
+A role-union names at least one role (minItems 1)

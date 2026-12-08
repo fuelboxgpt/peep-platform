@@ -127,7 +127,7 @@ def check_constraint(ev: Evaluator, definition: Mapping[str, Any], signature: Ma
     unit = None
     if margin_ast is not None and state in ("PASS", "FAIL"):
         unit = d["units"]
-        margin, note = _in_unit(ev.evaluate(None, margin_ast, bindings, context_key), unit)
+        margin, note = _in_unit(ev.evaluate(None, margin_ast, bindings, context_key), unit, difference=True)
         if note:
             trace.append(f"margin not reported: {note}")
             unit = None
@@ -143,13 +143,13 @@ def check_constraint(ev: Evaluator, definition: Mapping[str, Any], signature: Ma
                             scope_object, tuple(trace))
 
 
-def _in_unit(e, unit: str) -> tuple[float | None, str | None]:
+def _in_unit(e, unit: str, *, difference: bool = False) -> tuple[float | None, str | None]:
     if e.truth == Truth.E:
         return None, f"ERROR({e.error_code})"
     if not isinstance(e.value, dict) or "value" not in e.value:
         return None, "not a quantity"
     dim = V.unit_info(e.value["unit"] or "dimensionless")[2]
-    x = V.to_unit(e.value["value"], dim, unit)
+    x = V.to_unit(e.value["value"], dim, unit, difference=difference)
     return (None, f"unit {unit!r} does not fit") if x is None else (x, None)
 
 

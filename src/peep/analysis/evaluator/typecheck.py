@@ -39,7 +39,7 @@ def _dim_of_unit(unit: str):
     try:
         return unit_info(unit)[2]
     except UnitError as e:
-        raise _err("EXPR_TYPE_ERROR", f"unknown unit {unit!r}") from e
+        raise _err("EXPR_TYPE_ERROR", f"unit {unit!r} not accepted: {e}") from e
 
 
 def _sig_type(spec: str):
@@ -114,7 +114,7 @@ def _check(n: Any, sig: Mapping[str, str], env: dict[str, tuple]) -> tuple:
         return env[n["var"]]
     if "op" in n:
         op, args = n["op"], n.get("args")
-        if op not in OPS:
+        if not isinstance(op, str) or op not in OPS:
             raise _err("EXPR_UNKNOWN_FUNCTION", f"operator {op!r} is not in the fixed list")
         if not isinstance(args, list) or not arity_ok(op, len(args)):
             raise _err("EXPR_TYPE_ERROR", f"{op}: wrong number of arguments")
@@ -171,7 +171,7 @@ def _lambda(node: Any, sig, env, var_type) -> tuple:
 
 def _call(n: dict, sig, env) -> tuple:
     name, args = n["call"], n.get("args", [])
-    if name not in FUNCTIONS:
+    if not isinstance(name, str) or name not in FUNCTIONS:
         raise _err("EXPR_UNKNOWN_FUNCTION", f"function {name!r} is not in the fixed list")
     if not isinstance(args, list):
         raise _err("EXPR_TYPE_ERROR", f"{name}: args must be a list")

@@ -468,9 +468,15 @@ if mode == "hash":
     res = {c["id"]: corpus.run(ev, c, fx) for c in cases if c["id"] != "TC-12-V4"}
     print(sha256_hex(json.loads(json.dumps(res, default=repr))))
 else:
+    from tests.analysis.evaluator import test_evaluator as T
+    def extra():
+        T.test_fuzz_10000_asts_never_escape_and_every_error_is_catalogued()
+        T.test_tc04_on_switches_and_clamps_via_scope()
+        T.test_scope_selector_unknown_or_error_or_empty()
     for c in cases:
         if c["id"] != "TC-12-V4":
             corpus.run(ev, c, fx)
+    extra()                                           # warm-up: lazy imports and unit parsing outside the hook
     events = {}
     watched = ("open", "socket.", "subprocess.", "os.system", "os.exec", "os.spawn", "import", "urllib.", "ctypes.",
                "os.remove", "shutil.")
@@ -481,6 +487,7 @@ else:
     for c in cases:
         if c["id"] != "TC-12-V4":
             corpus.run(ev, c, fx)
+    extra()                                           # fuzz 10,000 and check_scope under the hook too
     snap = dict(events)
     t = time.perf_counter()
     got = corpus.run(ev, next(c for c in cases if c["id"] == "TC-12-V4"), fx)
@@ -491,7 +498,7 @@ else:
 
 def _child(mode: str, seed: str) -> str:
     out = subprocess.run([sys.executable, "-c", CHILD, str(ROOT), mode], capture_output=True, text=True, cwd=ROOT,
-                         env={"PYTHONHASHSEED": seed, "PATH": "/usr/bin:/bin"}, check=True, timeout=300)
+                         env={"PYTHONHASHSEED": seed, "PATH": "/usr/bin:/bin"}, check=True, timeout=600)
     return out.stdout.strip().splitlines()[-1]
 
 
@@ -500,6 +507,7 @@ def test_identical_results_across_hash_seeds():
 
 
 def test_no_file_or_network_access_and_cpu_limit_holds():
+    """Audit hook over the corpus, the 10,000-AST fuzz and check_scope; then TC-12-V4 hits the CPU limit."""
     r = json.loads(_child("sandbox", "0"))
     assert r["events"] == {}, r
     assert (r["state"], r["code"]) == ("ERROR", "EXPR_RESOURCE_LIMIT") and r["s"] <= 1.5, r
@@ -517,3 +525,97 @@ def test_k_mod_values_gd01_n10():
     for m, v in (("SPWM", math.sqrt(3) / (2 * math.sqrt(2))), ("SVPWM", 1 / math.sqrt(2)),
                  ("SPWM_3H", 1 / math.sqrt(2))):
         assert EV.evaluate(None, {"call": "k_mod", "args": [{"enum": m}]}, {}).value["value"] == pytest.approx(v)
+
+
+# --------------------------------------------------------------------------------------------- review r1 fixes
+def test_k3_quantifier_and_result_mapping_rows_of_the_fixture():
+    qf, rm = K3["quantifiers"], K3["result_mapping"]
+    two_l = {"__structure__": FIXTURES["F-2L"], "__scope__": "sys/inverter[1]"}
+    none = {"call": "objects", "args": [], "filter": {"role": "CLAMP_PATH", "within": "stage"}}
+    body = {"lambda": {"var": "s", "body": {"bool": False}}}
+    assert EV.evaluate(None, {"call": "forall", "args": [none, body]}, two_l).truth == Truth(qf["forall_empty_known"])
+    assert EV.evaluate(None, {"call": "exists", "args": [none, body]}, two_l).truth == Truth(qf["exists_empty_known"])
+    und = {"__structure__": FIXTURES["F-2L-undetermined"], "__scope__": "sys/inverter[1]"}
+    sw = {"call": "objects", "args": [], "filter": {"role": "CONTROLLED_SWITCH", "within": "stage"}}
+    assert EV.evaluate(None, {"call": "exists", "args": [sw]}, und).truth == Truth(qf["membership_undetermined"])
+    bad = {"__structure__": FIXTURES["F-2L-undefined-role"], "__scope__": "sys/inverter[1]"}
+    assert EV.evaluate(None, {"call": "count", "args": [sw]}, bad).truth == Truth(qf["count_over_undefined_role"])
+    base = {"key": "R", "predicate": {"bool": True}}
+    states = {
+        "applicability_F": check_constraint(EV, dict(base, applicability={"bool": False}), {}, {}).state,
+        "applicability_U_on_unknown_BLOCK": check_constraint(EV, dict(base, applicability=p("u")), {"u": "BOOL"},
+                                                             {}).state,
+        "expression_T": check_constraint(EV, base, {}, {}).state,
+        "expression_F": check_constraint(EV, {"key": "R", "predicate": {"bool": False}}, {}, {}).state,
+        "expression_U": check_constraint(EV, {"key": "R", "predicate": p("u")}, {"u": "BOOL"}, {}).state,
+        "expression_E": check_constraint(EV, {"key": "R", "predicate": {"op": "ge", "args": [
+            {"op": "div", "args": [q(1), q(0)]}, {"num": 0}]}}, {}, {}).state,
+        "margin_zero": check_constraint(EV, _rule("GE"), SIG, _b(800, 800)).state,
+    }
+    for k, v in states.items():
+        assert v == rm[k], k
+    act = check_constraint(EV, dict(base, applicability=p("u"), on_unknown="ACTIVATE"), {"u": "BOOL"}, {})
+    assert rm["applicability_U_on_unknown_ACTIVATE"] == "EVALUATE" and act.state == "PASS"
+
+
+def test_margin_in_affine_units_is_a_difference():
+    sig = {"tj": "degC", "tj_max": "degC"}
+    d = {"key": "TJ", "comparator": "LE", "lhs": p("tj"), "rhs": p("tj_max"), "units": "degC"}
+    r = check_constraint(EV, d, sig, {"tj@self": q(125, "degC"), "tj_max@self": q(150, "degC")})
+    assert (r.state, r.margin, r.margin_unit) == ("PASS", pytest.approx(25), "degC")
+    r = check_constraint(EV, dict(d, units="degF"), sig, {"tj@self": q(125, "degC"), "tj_max@self": q(150, "degC")})
+    assert r.margin == pytest.approx(45)
+    r = check_constraint(EV, dict(d, units="K"), sig, {"tj@self": q(125, "degC"), "tj_max@self": q(150, "degC")})
+    assert r.margin == pytest.approx(25)
+
+
+def test_logarithmic_units_are_refused_not_converted():
+    r = EV.evaluate(None, {"op": "ge", "args": [q(3, "dB"), q(0, "dB")]}, {})
+    assert (r.truth, r.error_code) == (Truth.E, "EXPR_TYPE_ERROR")
+    with pytest.raises(PortError) as e:
+        EV.typecheck(None, {"op": "ge", "args": [p("g"), q(0, "dB")]}, {"g": "dB"})
+    assert e.value.code == "EXPR_TYPE_ERROR" and "not linear" in e.value.message
+
+
+def test_read_only_mapping_context_layers_are_read():
+    from types import MappingProxyType
+    ctxs = MappingProxyType({"OP-01": MappingProxyType({"v@s": q(900)}), "OP-02": MappingProxyType({"v@s": q(800)})})
+    r = EV.evaluate(None, _over("max_over"), MappingProxyType({"v@s": q(500), "__contexts__": ctxs}))
+    assert r.value["value"] == 900 and r.governing_context == "OP-01"
+
+
+def test_governing_context_not_taken_from_inside_a_per_object_lambda():
+    b = {"__structure__": FIXTURES["F-2L"], "__scope__": "sys/inverter[1]",
+         "__contexts__": {"OP-01": {}, "OP-02": {}}}
+    sw = {"call": "objects", "args": [], "filter": {"role": "CONTROLLED_SWITCH", "within": "stage"}}
+    paths = EV.evaluate(None, sw, b).value
+    for i, path in enumerate(paths):           # each switch has its worst case in a different context
+        b["__contexts__"]["OP-01"][f"i@{path}"] = q(10 if i else 30, "A")
+        b["__contexts__"]["OP-02"][f"i@{path}"] = q(20, "A")
+    rule = {"call": "forall", "args": [sw, {"lambda": {"var": "s", "body": {"op": "le", "args": [
+        {"call": "max_over", "args": [{"lambda": {"var": "ctx", "body": {"param": "i", "bind": {"var": "s"}}}}]},
+        q(25, "A")]}}}]}
+    r = EV.evaluate(None, rule, b)
+    assert r.truth == Truth.F and r.governing_context is None
+    assert "governing_context=OP-01 (max_over)" in r.trace and "governing_context=OP-02 (max_over)" in r.trace
+
+
+def test_unhashable_operator_or_function_name_is_an_error_value():
+    for node in ({"op": ["and"], "args": []}, {"call": {"x": 1}, "args": []}):
+        r = EV.evaluate(None, node, {})
+        assert (r.truth, r.error_code) == (Truth.E, "EXPR_UNKNOWN_FUNCTION")
+        assert compile_ast(node).fn is not None
+        with pytest.raises(PortError) as e:
+            EV.typecheck(None, node, {})
+        assert e.value.code == "EXPR_UNKNOWN_FUNCTION"
+
+
+def test_upstream_status_outside_the_catalogue_is_a_binding_fault():
+    r = EV.evaluate(None, p("x"), {"x@self": {"status": "WHATEVER", "code": "MADE_UP"}})
+    assert (r.truth, r.error_code) == (Truth.E, "EXPR_TYPE_ERROR")
+
+
+def test_unknown_result_has_no_governing_context():
+    env = {"__contexts__": {"OP-01": {"v@s": q(1)}, "OP-02": {}}}
+    r = EV.evaluate(None, {"op": "ge", "args": [_over("max_over"), q(0)]}, env)
+    assert r.truth == Truth.U and r.governing_context is None

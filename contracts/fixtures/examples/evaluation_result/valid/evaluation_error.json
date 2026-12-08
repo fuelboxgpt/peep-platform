@@ -1,0 +1,7 @@
+{
+  "truth": "E",
+  "value": null,
+  "error_code": "EXPR_ARITHMETIC_ERROR",
+  "trace": ["division by zero"],
+  "governing_context": null
+}

@@ -1,0 +1,4 @@
+{
+  "call": "count",
+  "args": [{"call": "objects", "args": [], "filter": {"role": ["CONTROLLED_SWITCH", "CLAMP_PATH"], "within": "stage"}}]
+}

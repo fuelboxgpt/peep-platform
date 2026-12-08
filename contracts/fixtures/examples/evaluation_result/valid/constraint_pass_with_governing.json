@@ -1,0 +1,8 @@
+{
+  "state": "PASS",
+  "margin": 100.0,
+  "margin_unit": "V",
+  "governing_context": "OP-03",
+  "scope_object": "sys/inverter[1]/leg[1]/Dc1",
+  "trace": ["pos.switch.v_block_rated@sys/inverter[1]/leg[1]/Dc1 = 1200 V", "governing_context=OP-03 (max_over)"]
+}
