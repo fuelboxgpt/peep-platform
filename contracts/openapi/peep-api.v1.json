@@ -1783,7 +1783,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/StageOut"
+              "$ref": "#/components/schemas/StageRecordOut"
             },
             "title": "Items",
             "type": "array"
@@ -1831,6 +1831,70 @@
           "members"
         ],
         "title": "StagePortOut",
+        "type": "object"
+      },
+      "StageRecordOut": {
+        "description": "One recorded stage instantiation (N-122). ``counts`` is null when the stage was not built (UNDETERMINED): the\ncounts of a structure that does not exist are not 0, they are absent (PR-UI01B-013).",
+        "properties": {
+          "counts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counts"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "instantiated_structure_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instantiated Structure Hash"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "stage_path": {
+            "title": "Stage Path",
+            "type": "string"
+          },
+          "structure_hash": {
+            "title": "Structure Hash",
+            "type": "string"
+          },
+          "topology_revision": {
+            "title": "Topology Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage_path",
+          "topology_revision",
+          "outcome",
+          "structure_hash",
+          "instantiated_structure_hash",
+          "counts",
+          "findings"
+        ],
+        "title": "StageRecordOut",
         "type": "object"
       },
       "SystemRootIn": {
@@ -4016,7 +4080,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "List the revision's stages as recorded at instantiation, with the F.11 counts (NEW N-122, APPROVED owner 2026-12-08)",
+        "summary": "List every recorded stage instantiation with its outcome and, when built, the F.11 counts (NEW N-122, APPROVED owner 2026-12-08)",
         "tags": [
           "structure"
         ]

@@ -74,7 +74,7 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
   await bind.getByLabel("Second port").selectOption({ label: "sys/inverter[1]:DC_IN (DC_BUS_2W)" });
   await bind.getByRole("button", { name: "Connect" }).click();
   await done(page, "Binding");
-  await expect(page.locator(".tree")).toContainText("sys/inverter[1]/leg[C]/S_lo");
+  await expect(page.locator('.tree [title="sys/inverter[1]/leg[C]/S_lo"]')).toBeAttached();   // leg[C] starts collapsed
   // F.11 counts of the inverter stage on the structure page (N-122): 10 objects, 56 terminals, 5 + 12 nets, 50, 6, 8
   const inverterRow = page.getByRole("table", { name: "Stage counts" }).getByRole("row").filter({ hasText: "sys/inverter[1]" });
   for (const [k, v] of [["design_objects", "10"], ["virtual_terminals", "56"], ["power_nets", "5"], ["gate_nets", "12"],
@@ -82,6 +82,7 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
     await expect(inverterRow.locator(`td[data-count="${k}"]`)).toHaveText(v as string);
   }
 
+  await page.getByRole("tab", { name: /Parameters/ }).click();
   await page.getByRole("button", { name: "Create the DESIGN_WIDE context" }).click();
   await done(page, "DESIGN_WIDE context");
   const entry = page.getByRole("form", { name: "Enter a parameter value" });
@@ -104,15 +105,19 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
   await expect(grid).toContainText("415 V");
   await expect(grid).toContainText("20 kHz");
 
+  await page.getByRole("tab", { name: /Structure/ }).click();
   await page.getByRole("button", { name: "Check the structure" }).click();
   await done(page, "Structure check");
+  await expect(page.getByText(/^Structure check: (no findings|\d+ findings?)/)).toBeVisible();   // result tied to its version (PR-UI01B-015)
+  await page.getByRole("tab", { name: /Review and freeze/ }).click();
   await page.getByRole("button", { name: "Submit for review" }).click();
   await done(page, "Submit");
   await expect(page.getByText("In review: the design cannot change.")).toBeVisible();
   await page.getByRole("button", { name: "Freeze (WORKING)" }).click();
   await expect(page.getByText("Freeze passed.")).toBeVisible();
-  await expect(page.locator("h1")).toContainText("FROZEN");
+  await expect(page.getByRole("group", { name: "Design" })).toContainText("FROZEN");
 
+  await page.getByRole("tab", { name: /Lockfile/ }).click();
   await page.getByRole("button", { name: "Verify lockfile" }).click();
   await expect(page.getByText("Lockfile verified.")).toBeVisible();
   await page.getByRole("button", { name: "Show lockfile" }).click();

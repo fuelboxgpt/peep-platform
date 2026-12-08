@@ -19,6 +19,7 @@ from peep.api.models import (
     StageIn,
     StageOut,
     StagePage,
+    StageRecordOut,
     SystemRootIn,
     ValidationOut,
 )
@@ -57,12 +58,20 @@ def instantiate(revision_id: UUID, body: StageIn, s: RevisionWriteDep, response:
 
 
 @router.get("/revisions/{revision_id}/stages", response_model=StagePage,
-            summary="List the revision's stages as recorded at instantiation, with the F.11 counts (NEW N-122, APPROVED "
-            "owner 2026-12-08)")
+            summary="List every recorded stage instantiation with its outcome and, when built, the F.11 counts "
+            "(NEW N-122, APPROVED owner 2026-12-08)")
 def list_stages(revision_id: UUID, p: PageDep, s: SessionDep) -> StagePage:
     rows = _svc(s).list_stages(s.ctx, DesignRevisionId(revision_id))
-    items, nxt = paginate(rows, lambda x: (x.stage_path, x.topology_revision.text), p)
-    return StagePage(items=[StageOut.model_validate(stage_to_json(x)) for x in items], next_cursor=nxt)
+    # unique key: one record per instantiate call (stage path, outcome order, idempotency key)
+    items, nxt = paginate(rows, lambda x: (x[1].stage_path, "0" if x[1].outcome.value == "INSTANTIATED" else "1", x[0]), p)
+    out = []
+    for _, st in items:
+        body = stage_to_json(st)
+        built = st.outcome.value == "INSTANTIATED"
+        out.append(StageRecordOut(stage_path=st.stage_path, topology_revision=st.topology_revision.text, outcome=st.outcome.value,
+                                  structure_hash=body["structure_hash"], instantiated_structure_hash=body["instantiated_structure_hash"],
+                                  counts=st.counts if built else None, findings=body["findings"]))
+    return StagePage(items=out, next_cursor=nxt)
 
 
 @router.post("/revisions/{revision_id}/port-bindings", status_code=201, response_model=EntityOut,

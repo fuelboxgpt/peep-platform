@@ -43,7 +43,7 @@ export function VariantPage({ id }: { id: string }) {
       <ErrorBox error={revisions.error} />
       {revisions.data && revisions.data.length === 0 && <p className="muted">No designs yet.</p>}
       {revisions.data && revisions.data.length > 0 && (
-        <table className="list">
+        <div className="hscroll"><table className="list">
           <thead><tr><th>Design</th><th>State</th><th>Version</th><th>Created</th><th>Data</th></tr></thead>
           <tbody>
             {revisions.data.map((r) => (
@@ -60,7 +60,7 @@ export function VariantPage({ id }: { id: string }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       {variant.data && revisions.data && (
         <div className="card actions">

@@ -70,21 +70,28 @@ async function loadCatalogue(): Promise<TopologyPage> {
 const COUNT_LABELS: [string, string][] = [["design_objects", "Objects"], ["virtual_terminals", "Terminals"], ["power_nets", "Power nets"],
   ["gate_nets", "Gate nets"], ["net_memberships", "Net connections"], ["terminals_in_no_net", "Terminals in no net"], ["ports", "Ports"]];
 
-/** Each stage as recorded when it was added (N-122): the F.11 counts, for comparison with the worksheet. */
+/** Each recorded stage instantiation (N-122). A stage that was not built (an option was undecided) is shown as such,
+ *  with no numbers: counts of a structure that does not exist are absent, not 0 (PR-UI01B-013). */
 function StageCounts({ stages }: { stages: StageRecord[] }) {
   return (
-    <table className="list counts" aria-label="Stage counts">
+    <div className="hscroll"><table className="list counts" aria-label="Stage counts">
       <caption className="small muted">Stages as recorded when they were added</caption>
-      <thead><tr><th>Stage</th><th>Topology</th>{COUNT_LABELS.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead>
+      <thead><tr><th>Stage</th><th>Topology</th><th>Result</th>{COUNT_LABELS.map(([, l]) => <th key={l} className="num">{l}</th>)}</tr></thead>
       <tbody>
-        {stages.map((st) => (
-          <tr key={st.stage_path}>
-            <td><code>{st.stage_path}</code></td><td className="small">{st.topology_revision}</td>
-            {COUNT_LABELS.map(([k]) => <td key={k} className="num" data-count={k}>{st.counts[k] ?? "—"}</td>)}
-          </tr>
-        ))}
+        {stages.map((st, i) => {
+          const built = st.outcome === "INSTANTIATED" && st.counts;
+          return (
+            <tr key={`${st.stage_path}:${st.outcome}:${i}`} className={built ? "" : "not-built"}>
+              <td><code>{st.stage_path}</code></td><td className="small">{st.topology_revision}</td>
+              <td className="small">{built ? "built" : "not built"}
+                {!built && st.findings.length > 0 && <div className="small">{st.findings.map((f) => f.code).join(", ")}</div>}</td>
+              {COUNT_LABELS.map(([k]) => <td key={k} className="num" data-count={built ? k : undefined}>
+                {built ? (st.counts as Record<string, number>)[k] ?? "—" : "—"}</td>)}
+            </tr>
+          );
+        })}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -204,36 +211,50 @@ function BindForm({ rev, w, elements }: { rev: Revision; w: Writer; elements: El
   );
 }
 
-/** Objects as a tree by path; each object's ports under it; nets listed per owner. */
+/** Objects as a collapsible tree by path; each object's ports and nets as chips under it. */
 export function Tree({ elements, loading }: { elements: Element[]; loading: boolean }) {
   if (loading) return <p className="muted">Loading the structure…</p>;
-  const objects = elements.filter((e) => e.kind === "DESIGN_OBJECT").sort((x, y) => (x.path ?? "").localeCompare(y.path ?? ""));
-  if (objects.length === 0) return <p className="muted">No structure yet.</p>;
+  const objects = elements.filter((e) => e.kind === "DESIGN_OBJECT" && e.path).sort((x, y) => (x.path as string).localeCompare(y.path as string));
+  if (objects.length === 0) return <p className="muted">No structure yet. Start by adding the system root.</p>;
   const ports = elements.filter((e) => e.kind === "PORT_INSTANCE");
   const nets = elements.filter((e) => e.kind === "NET_INSTANCE");
   const live = nets.filter((n) => !n.merged_into);
-  const depth = (p: string) => p.split("/").length - 1;
+  const paths = new Set(objects.map((o) => o.path as string));
+  const parentOf = (p: string) => { const i = p.lastIndexOf("/"); return i > 0 ? p.slice(0, i) : null; };
+  const kids = new Map<string, Element[]>();
+  for (const o of objects) {
+    const par = parentOf(o.path as string);
+    const key = par && paths.has(par) ? par : "";
+    kids.set(key, [...(kids.get(key) ?? []), o]);
+  }
+  const node = (o: Element, depth: number): React.ReactNode => {
+    const path = o.path as string;
+    const byPath = (a: Element, b: Element) => (a.path ?? "").localeCompare(b.path ?? "");
+    const own = ports.filter((p) => p.path?.startsWith(path + ":")).sort(byPath);
+    const ownNets = live.filter((n) => n.path?.startsWith(path + "#")).sort(byPath);
+    const children = kids.get(path) ?? [];
+    const head = (<><code>{path.split("/").pop()}</code><span className="type">{o.type_key}{o.topology ? `, ${o.topology}` : ""}</span></>);
+    const chips = (own.length > 0 || ownNets.length > 0) && (
+      <div className="chips">
+        {own.map((p) => <span key={p.id} className="chip" title={`${p.path} (${p.type_key})`}>{p.path?.split(":")[1]}</span>)}
+        {ownNets.map((n) => <span key={n.id} className="chip net" title={`${n.path} (${n.type_key})`}>{n.path?.split("#")[1]}</span>)}
+      </div>
+    );
+    if (children.length === 0) return <div key={o.id} className="leaf" title={path}>{head}{chips}</div>;
+    return (
+      <details key={o.id} open={depth < 2} title={path}>
+        <summary>{head}</summary>
+        {chips}
+        {children.map((c) => node(c, depth + 1))}
+      </details>
+    );
+  };
   return (
-    <div className="tree">
+    <div className="tree" aria-label="Structure tree">
       <p className="small muted">{objects.length} objects, {ports.length} ports, {live.length} nets
-        {nets.length > live.length ? ` (+${nets.length - live.length} merged by bindings)` : ""}</p>
-      <ul>
-        {objects.map((o) => {
-          const own = ports.filter((p) => p.path?.startsWith(o.path + ":"));
-          const ownNets = live.filter((n) => n.path?.startsWith(o.path + "#"));
-          return (
-            <li key={o.id} className={"d" + Math.min(depth(o.path ?? ""), 8)}>
-              <code>{o.path}</code> <span className="small muted">{o.type_key}{o.topology ? ` · ${o.topology}` : ""}</span>
-              {(own.length > 0 || ownNets.length > 0) && (
-                <div className="small">
-                  {own.map((p) => <span key={p.id} className="chip" title={p.type_key ?? ""}>{p.path?.split(":")[1]}</span>)}
-                  {ownNets.map((n) => <span key={n.id} className="chip net" title={n.type_key ?? ""}>{n.path?.split("#")[1]}</span>)}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+        {nets.length > live.length ? ` (+${nets.length - live.length} merged by bindings)` : ""}. Solid chips are ports, dashed
+        chips are nets.</p>
+      {(kids.get("") ?? []).map((o) => node(o, 0))}
     </div>
   );
 }

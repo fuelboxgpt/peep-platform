@@ -59,7 +59,8 @@ describe("design screens", () => {
       el("NET_INSTANCE", "sys/inverter[1]#P", "POWER"),
       el("NET_INSTANCE", "sys/dclink[1]#P", "POWER", { merged_into: "sys/inverter[1]#P" }),
     ]} />);
-    expect(screen.getByText("2 objects, 1 ports, 1 nets (+1 merged by bindings)")).toBeTruthy();
+    expect(screen.getByText(/^2 objects, 1 ports, 1 nets \(\+1 merged by bindings\)/)).toBeTruthy();
+    expect(screen.getByText("inverter[1]")).toBeTruthy();                       // shown under its parent, by last segment
     expect(screen.getByText("AC_OUT")).toBeTruthy();
     expect(screen.getByText(/inv\.vsi2l\/3w@1\.2\.0/)).toBeTruthy();
   });
@@ -130,6 +131,21 @@ describe("design screens", () => {
     const table = await screen.findByRole("table", { name: "Stage counts" });
     const cells = Array.from(table.querySelectorAll("td.num")).map((c) => c.textContent);
     expect(cells).toEqual(["10", "56", "5", "12", "50", "6", "8"]);
+  });
+
+  it("a stage that was not built shows no counts, never 0 (PR-UI01B-013)", async () => {
+    serve({
+      [`/revisions/${RID}/elements`]: [200, page([el("DESIGN_OBJECT", "sys", "sys.product_root")])],
+      [`/revisions/${RID}/stages`]: [200, page([{ stage_path: "sys/inverter[1]", topology_revision: "inv.vsi2l/3w@1.2.0",
+        outcome: "UNDETERMINED", structure_hash: "x", instantiated_structure_hash: null, counts: null,
+        findings: [{ code: "APPLICABILITY_UNDETERMINED", severity: "ERROR", element_path: null, message: "option not decided" }] }])],
+      "/topologies": [200, { ...page([]), system_root_types: [] }],
+    });
+    render(<Structure rev={rev({ state: "FROZEN" })} w={{ busy: false, error: null, notice: null, clear: () => {}, run: async () => undefined }} version={4} />);
+    const table = await screen.findByRole("table", { name: "Stage counts" });
+    expect(table.textContent).toContain("not built");
+    expect(table.textContent).toContain("APPLICABILITY_UNDETERMINED");
+    expect(Array.from(table.querySelectorAll("td.num")).map((c) => c.textContent)).toEqual(Array(7).fill("—"));
   });
 
   it("a refused freeze is shown as a result with the failed checks, not as an error", async () => {

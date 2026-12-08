@@ -196,8 +196,21 @@ class StageOut(BaseModel):
     findings: list[FindingOut]
 
 
+class StageRecordOut(BaseModel):
+    """One recorded stage instantiation (N-122). ``counts`` is null when the stage was not built (UNDETERMINED): the
+    counts of a structure that does not exist are not 0, they are absent (PR-UI01B-013)."""
+
+    stage_path: str
+    topology_revision: str
+    outcome: str
+    structure_hash: str
+    instantiated_structure_hash: str | None
+    counts: dict[str, int] | None
+    findings: list[FindingOut]
+
+
 class StagePage(BaseModel):
-    items: list[StageOut]
+    items: list[StageRecordOut]
     next_cursor: str | None
 
 

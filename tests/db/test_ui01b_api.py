@@ -208,3 +208,19 @@ def test_tenant_and_system_copies_are_listed_once_and_page_fully(stack, database
                                                     for d in all_items(s, "/parameter-definitions")]
     roots = s.call("GET", "/topologies", 200, params={"limit": 200})["system_root_types"]
     assert [(r["key"], r["package_ref"]) for r in roots].count(("sys.product_root", "sys.roots@1.0.0")) == 1
+
+
+def test_undetermined_attempt_is_listed_as_not_built_without_counts(stack):
+    # PR-UI01B-013: an attempt with an undecided option builds nothing (S1 §4.2); its counts are absent, not 0
+    s = stack
+    _, rev = draft(s)
+    s.call("POST", f"/revisions/{rev}/system-root", 201, json={"root_type_key": "sys.product_root", "package_ref": "sys.roots@1.0.0"})
+    body = {"stage_path": "sys/inverter[1]", "topology": "inv.vsi2l/3w@1.2.0", "configuration": {"PHASE": ["A", "B", "C"]}}
+    first = s.call("POST", f"/revisions/{rev}/stages", 201, headers={"Idempotency-Key": uuid.uuid4().hex}, json=body)
+    assert first["outcome"] == "UNDETERMINED"
+    body["configuration"]["reverse_path_impl"] = "CO_PACKED_DIODE"
+    s.call("POST", f"/revisions/{rev}/stages", 201, headers={"Idempotency-Key": uuid.uuid4().hex}, json=body)
+    rows = all_items(s, f"/revisions/{rev}/stages")
+    assert [(r["stage_path"], r["outcome"]) for r in rows] == [("sys/inverter[1]", "INSTANTIATED"), ("sys/inverter[1]", "UNDETERMINED")]
+    assert rows[0]["counts"] == ORACLE["counts"] and rows[1]["counts"] is None and rows[1]["findings"]
+    assert all_items(s, f"/revisions/{rev}/stages", limit=1) == rows             # unique cursor key: nothing dropped

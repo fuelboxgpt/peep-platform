@@ -50,7 +50,7 @@ export function Parameters({ rev, w, version }: { rev: Revision; w: Writer; vers
       )}
       {current && params.data && (
         params.data.length === 0 ? <p className="muted small">No values in {current} yet.</p> : (
-          <table className="list">
+          <div className="hscroll"><table className="list">
             <thead><tr><th>Element</th><th>Parameter</th><th>Value</th><th>Status</th><th>Source / reason</th></tr></thead>
             <tbody>
               {params.data.map((p) => (
@@ -59,11 +59,12 @@ export function Parameters({ rev, w, version }: { rev: Revision; w: Writer; vers
                   <td>{p.definition}<div className="small muted">{p.behaviour}</div></td>
                   <td><Value v={showValue(p.value)} /></td>
                   <td>{p.status}</td>
-                  <td className="small">{p.source_ref ?? p.missing_data_reason ?? p.override_reason ?? p.provenance}</td>
+                  <td className="small">{p.source_ref ?? p.missing_data_reason ?? p.override_reason
+                    ?? <span className="muted">none given ({p.provenance})</span>}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )
       )}
       {editable && current && <EntryForm rev={rev} w={w} context={current} version={version}
@@ -104,7 +105,8 @@ function EntryForm({ rev, w, context, contextType, version, existing }: { rev: R
   const unknown = status === "UNKNOWN";
   const needsOverride = !unknown && def?.configurability === "NOT_SETTABLE";   // service rule N-13: a value needs a reason
   // a value already stored for this element, parameter and context keeps its lock stage (shown, not silently reset)
-  const prior = existing.find((p) => p.path === el?.path && def && p.definition === def.key && p.context === context);
+  const prior = existing.find((p) => p.path === el?.path && def && p.definition === def.key
+    && p.definition_version === def.package_version && p.context === context);
   const lockStage = prior?.lock_stage ?? "NONE";
 
   function value(): Record<string, unknown> | null {
