@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Reviewer | ChatGPT / Codex (model and date) |
+| Reviewer | ~~ChatGPT / Codex (model and date)~~ Independent Claude agent, no part in the authoring (task review, or stage review per DR-061), and date |
 | Reviewed branch / commit | |
 | Inputs read | list every file actually read |
 | Outcome | ACCEPT / ACCEPT_WITH_OBSERVATIONS / REWORK_REQUIRED / HUMAN_DECISION_REQUIRED / INCONCLUSIVE (EWO design §8.3) |
