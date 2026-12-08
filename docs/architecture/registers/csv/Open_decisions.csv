@@ -4,7 +4,7 @@ OD-02,Unit and quantity library,(a) Pint at boundary; (b) own library; (c) unyt,
 OD-03,Lifecycle enum confirmation,CP §3 mapping,—,Adopt CP mapping,WP2 owner,Review,GA,"APPROVED (owner, 2026-12-05, DCP-001)"
 OD-04,Value-level revision_state,(a) none (revision-level only); (b) per-value states,(b) duplicates revision lifecycle,(a),WP3 owner,S1 tests,GB,"APPROVED (owner, 2026-12-05, DCP-001)"
 OD-05,Legacy WP3 key mapping,CP §4 register,—,Adopt CP register,WP3 owner,Migration test,S5 entry (owner deferral 2026-12-06; Rev 3.0 planned GB),"PROPOSED; DEFERRED to S5 (owner, 2026-12-06, tasks/S1-CX/DECISIONS.md): S1–S4 import no v2.3 data"
-OD-06,Runtime pins (lockfile E),(a) container digest; (b) package list,(a) exact; (b) readable,(a) + package list,WP2 owner,Replay test across upgrade,S5,TBD
+OD-06,Runtime pins (lockfile E),(a) container digest; (b) package list,(a) exact; (b) readable,(a) + package list,WP2 owner,Replay test across upgrade,S2-REL (moved from S5 by DR-062),"APPROVED (owner, 2026-12-09, tasks/S2-REL/DECISIONS.md): option A — package/version list pinned (evaluator, unit library, instantiation engine, planner, Python, numeric packages); container digest recorded as information only; DR-062"
 OD-07,Project-local topology variants,(a) forbid; (b) allow as project-scoped packages,(b) flexibility vs governance,(b) with publication pipeline,WP4A owner,Use cases,S4,TBD
 OD-08,Parallel devices,(a) multiplicity on assignment; (b) explicit objects,(a) compact; (b) per-device asymmetry,(a) with optional expansion,WP4A owner,Current-sharing method need,S3,TBD
 OD-09,Multi-winding magnetics,(a) winding sub-objects; (b) port groups,—,(a),WP4A owner,Transformer use case,S4,TBD

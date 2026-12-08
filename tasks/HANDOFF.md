@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-09 ~01:20 IST, at the commit that writes this line (S2-RUN-b merged as #30; Codex dropped, stage reviews by an independent Claude agent (DR-061); next: S2-REL in a new chat).
+Last updated: 2026-12-09 ~02:00 IST, at the commit that writes this line (S2-REL started on branch `task/S2-REL`: OD-06 decided, DR-062 — pin software versions now, replay on newer software runs and reports, one PR).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -39,14 +39,14 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-08 ~12:10 IST)
+## 4. Current state (2026-12-09 ~02:00 IST)
 
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **#31 status + review change** (branch `status/s2-run-b-merged`: dashboard S2-RUN-b merged, DR-061 Claude stage reviews, handoff) — waiting for the owner's merge. **S2-RUN-b merged** (#30, DR-060). **S2-RUN-a merged** (#29, DR-059). **S2-RUN** approved as two PRs (DR-057): **a** requirements + allocations (DIRECT/DERIVED → constraint instances), **b** calculation run, results, assessment, evidence (in the database). Run results stay in the run record (no write-back, S1 Q-18 open). Runs allowed in DRAFT and IN_REVIEW (DR-058) |
+| Open PR | none yet. **S2-REL in progress** on branch `task/S2-REL` (one PR, DR-062): lockfile section E (runtime pins), RELEASE freeze P7–P9, interlock and transition checks (T2-23), replay with integrity verification + quarantine (P-25, N-03, N-04, N-10), N-02, API + screens, XS2 end-to-end test, OI-067. Packet `tasks/S2-REL/TASK_PACKET.md`, answers `tasks/S2-REL/DECISIONS.md`. Earlier: #31 status merged; S2-RUN-b (#30, DR-060); S2-RUN-a (#29, DR-059); S2-RUN two PRs (DR-057); runs in DRAFT and IN_REVIEW (DR-058) |
 | S2-METH | **Merged** (PR #28): method package format, frozen kernels, `dc.min_voltage_2l`, analysis plan + resolution, section C, DR-055/056; open items OI-065, OI-066 (S2-RUN) |
-| Checkpoint GE | 3 of 4: Q-12, Q-13, Q-17 decided (DR-058); OD-06 runtime pins at S2-REL start. The GE card should have come with S2-METH; it came with the S2-RUN plan |
+| Checkpoint GE | 4 of 4 decided: Q-12, Q-13, Q-17 (DR-058, 8 Dec); OD-06 (DR-062, 9 Dec: option A, section E built in S2-REL; container digest information only; replay on a different runtime runs and reports). Gate passes at S2 exit |
 | S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
 | UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
@@ -59,7 +59,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **S2-REL** (new chat): OD-06 runtime pins decision first (owner card), plan → build → independent review → owner card → merge. Then **S2-REVIEW**: whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067: check DR-057's DIRECT/DERIVED meanings against AIB §11 when the EWO repo can be read (attaching it was refused in this session).
+1. **S2-REL** (started 9 Dec, OD-06 and plan approved, DR-062, one PR): build → self-check → independent review → owner card → merge. Then **S2-REVIEW**: whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067 (DIRECT/DERIVED vs AIB §11) is inside S2-REL: the EWO repo attached read-only on 9 Dec (source PDFs in `projects/PEEP/source/baseline/`).
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
 3. DR-015 fidelity levels before S2-METH.
 4. Then S2-REL (gate GE), Claude S2 stage review at the end (DR-061).

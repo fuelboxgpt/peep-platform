@@ -141,7 +141,7 @@ GATES = [
     ("GB", "S1 parameter work", "Unit library, value state, DESIGN_WIDE, reverse-path option", 4, 4, "PASSED", ""),
     ("GC", "S1 exit", "Lockfile C, sys root, net identity, GATE ports, TH_CASE, freeze roles, dcl.2w oracle, unbound ports, analysis plan", 9, 9, "PASSED", "S1 stage review accepted by Codex, 6 Dec"),
     ("GD", "S2 evaluator", "OD-01c comparison plan, OD-01b engine (OD-01a belongs to GA)", 2, 2, "PASSED", "Passed 7 Dec: PEEP evaluator (DR-050)"),
-    ("GE", "S2 exit", "Source of v_dc, method package ID, writes during IN_REVIEW, runtime pins", 3, 4, "OPEN", "Q-12, Q-13, Q-17 decided 8 Dec (DR-058); OD-06 at S2-REL start"),
+    ("GE", "S2 exit", "Source of v_dc, method package ID, writes during IN_REVIEW, runtime pins", 4, 4, "OPEN", "All four decided: Q-12, Q-13, Q-17 on 8 Dec (DR-058); OD-06 on 9 Dec (DR-062, pin versions now). Passes at S2 exit"),
     ("GF", "Battery increment / S5", "OD-05 register, Q-14…Q-16, CP §6 change note, release-record typing", 0, 4, "NOT_PREPARED", "Prepared before S5 (OD-05 deferred to S5 on 6 Dec)"),
 ]
 
@@ -172,6 +172,7 @@ DECISIONS = [
     ("S2RUN-PLAN", "S2-RUN plan: two PRs; DIRECT/DERIVED meanings; results stay in the run; evidence in the database (DR-057)", "S2-RUN", "APPROVED", "—", "DONE", 4),
     ("S2RUNA-OWNER", "S2-RUN-a answers: ownership kept as built (WP2/WP5, MOD-03 mismatch recorded); requirement fields, allocation rules, records and checks approved (DR-059)", "S2-RUN", "APPROVED", "—", "DONE", 13),
     ("S2RUNB-OWNER", "S2-RUN-b answers: run ownership kept as built (WP5 runs, WP2 evidence; S1/packet mismatches recorded); run rules, verdict and freeze link approved; S2 gaps accepted (DR-060)", "S2-RUN", "APPROVED", "—", "DONE", 12),
+    ("OD-06", "Runtime pins (lockfile E): pin software versions now, container ID as information; replay on newer software runs and reports; S2-REL as one PR (DR-062)", "S2-REL", "APPROVED", "—", "DONE", 3),
     ("GE-ANSWERS", "Checkpoint GE: Q-12 v_dc entered now, method in S3; Q-13 closed; Q-17 runs allowed in review; OD-06 at S2-REL (DR-058)", "S2-RUN", "APPROVED", "—", "DONE", 4),
     ("MERGE-23", "PR #23 (PKG-01 package loading) merged", "7 Dec", "APPROVED", "—", "DONE", 1),
     ("OD-LIB-1", "Function and port-type vocabulary governance: deferred to library work", "CL-01-02", "DEFERRED", "S5 entry", "LATER", 1),
