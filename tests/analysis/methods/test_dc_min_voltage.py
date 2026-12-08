@@ -66,6 +66,9 @@ def test_every_kernel_file_imports_only_the_standard_library(tmp_path):
     bad = tmp_path / "k.py"
     bad.write_text("import math\nfrom peep.shared import canonical\nfrom . import base\nimport numpy\n")
     assert foreign_imports(bad) == ["peep.shared", ".", "numpy"]
+    dyn = tmp_path / "d.py"
+    dyn.write_text("import importlib\nm = importlib.import_module('peep.x')\nexec('1')\n")
+    assert set(foreign_imports(dyn)) >= {"importlib", "exec"}
 
 
 def test_frozen_kernels_match_every_shipped_manifest():

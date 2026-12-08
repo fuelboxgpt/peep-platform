@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 STATUS_OK = "OK"
+_DYNAMIC = frozenset({"importlib", "__import__", "exec", "eval", "compile"})
 ENTRY = re.compile(r"^peep\.analysis\.methods\.kernels\.[a-z][a-z0-9_]*:compute$")
 
 
@@ -62,6 +63,10 @@ def foreign_imports(path: Path) -> list[str]:
         elif isinstance(node, ast.ImportFrom) and (
                 node.level or (node.module or "").split(".")[0] not in sys.stdlib_module_names):
             bad.append("." * node.level + (node.module or ""))
+        elif isinstance(node, ast.Name) and node.id in _DYNAMIC:        # dynamic loading (review PR-S2METH-016)
+            bad.append(node.id)
+        elif isinstance(node, ast.alias) and node.name.split(".")[0] in _DYNAMIC:
+            bad.append(node.name)
     return bad
 
 

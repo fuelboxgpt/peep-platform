@@ -24,3 +24,10 @@ Also: `tests/db/test_ui01b_api.py::test_element_list_of_unknown_revision_is_not_
 CI after the count fix showed a second step failing: the browser test (`ui/e2e/workspace.spec.ts`) expected one
 `topo.inverters` row on the packages page; there are two now (2.3.0 and 2.4.0). It now expects both and the method
 package. CI on 877aae9: all jobs green (test, ui, stack incl. Playwright).
+
+## Addendum after REVIEW_claude_S2METH_r3 (ACCEPT)
+
+| ID | Sev. | Disposition | Change |
+|---|---|---|---|
+| PR-S2METH-016 | NOTE | **Fixed** | Kernel files may not use dynamic loading either: `importlib`, `__import__`, `exec`, `eval`, `compile` are refused by the same check (test added) |
+| PR-S2METH-017 | NOTE | **Fixed** | The isolation test also asserts that tenant A sees its own topology 1.3.0 |
