@@ -1,13 +1,17 @@
 """Value model and semantics of the production evaluator (MOD-06, I-6), from the GD-01 spike (DR-050).
 
-Grown from ``spikes/gd01/common/semantics.py`` (engine A, owner 2026-12-07). Changes against the spike, all approved
-in DR-053 (owner 2026-12-08):
+Grown from ``spikes/gd01/common/semantics.py`` (engine A, owner 2026-12-07). Changes against the spike approved in
+DR-053 (owner 2026-12-08):
 
 - division by zero, a selector over an undefined role and a path search on an inconsistent structure give
   ``EXPR_ARITHMETIC_ERROR`` (G-5, OQ-5) instead of the generic type error;
 - a selector may name several roles (role-union, GD-01 decision 3): ``{"role": ["CONTROLLED_SWITCH", "CLAMP_PATH"]}``;
 - ``OUT_OF_MODEL_RANGE`` is a catalogued upstream status (GD01-N-13);
 - envelope aggregation reports the governing context as a value, not only as trace text (RC-072).
+
+Further changes found while building and in review, proposed to the owner (``tasks/S2-EVAL/RESULT_r2.md``):
+non-finite numbers, malformed binds, context layers and status values are ERROR, not silent (S2E-N-08); logarithmic
+units are refused (S2E-N-07); margins convert as differences.
 
 Contents: the value model (truth T/F, UNKNOWN, ERROR with a catalogue code, quantity in SI with a dimension, enum,
 enum set, interval, object set); strong Kleene logic with ERROR absorbing (S1 Rev 0.2 §4.8,
@@ -221,7 +225,7 @@ def from_binding(raw: Any) -> Any:
         if "status" in raw:
             s = raw["status"]
             # only catalogued upstream statuses pass through; any other status is a binding fault (PR-S2EVAL-010)
-            return Err(s if s in STATUS_CODES else TYPE, f"upstream status {s}")
+            return Err(s if isinstance(s, str) and s in STATUS_CODES else TYPE, f"upstream status {s!r}")
         if "qty" in raw and isinstance(raw["qty"], dict):
             return qty(raw["qty"].get("value"), raw["qty"].get("unit"))
         if "interval" in raw and isinstance(raw["interval"], dict):
@@ -264,13 +268,19 @@ class Bindings:
         hit = self._cache.get(ck)
         if hit is None:
             raw: Any = _MISSING
+            bad_layer = False
             if ctx is not None:
                 layer = self.contexts.get(ctx.key)
-                if isinstance(layer, Mapping) and key in layer:
+                if layer is not None and not isinstance(layer, Mapping):
+                    bad_layer = True                     # never fall back silently (PR-S2EVAL-021)
+                elif layer is not None and key in layer:
                     raw = layer[key]
-            if raw is _MISSING:
-                raw = self.raw.get(key, _MISSING)
-            v = UNK if raw is _MISSING else from_binding(raw)
+            if bad_layer:
+                v: Any = Err(TYPE, f"context layer {ctx.key!r} is not a mapping")
+            else:
+                if raw is _MISSING:
+                    raw = self.raw.get(key, _MISSING)
+                v = UNK if raw is _MISSING else from_binding(raw)
             hit = (v, f"{key}{'' if ctx is None else '[' + ctx.key + ']'} = {show(v)}")
             self._cache[ck] = hit
         trace.append(hit[1])

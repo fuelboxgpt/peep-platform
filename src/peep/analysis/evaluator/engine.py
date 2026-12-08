@@ -3,7 +3,7 @@
 From GD-01 candidate A (``spikes/gd01/engine_a``, DR-050). The spike walked the AST on every evaluation; here the AST
 is compiled once into a tree of Python closures (``compile_ast``), and each evaluation converts every binding value at
 most once (``values.Bindings``) — the two speed steps DR-050 names. Semantics are unchanged against the spike except
-for the DR-053 items listed in ``values``. The engine is total: ``evaluate`` never raises; every fault is ERROR with a
+for the DR-053 items and the proposed items listed in ``values`` and ``tasks/S2-EVAL/RESULT_r2.md``. The engine is total: ``evaluate`` never raises; every fault is ERROR with a
 catalogue code (MM-06.05 row 14). It never reads files, the network or the clock other than the CPU budget.
 
 Binding keys (GD01-N-01): ``<parameter>@<element>``. Inside a lambda over objects the bound object's path is used.
@@ -38,7 +38,7 @@ class _Run:
         self.trace = trace
         self.budget = V.Budget()
         self.governing: str | None = None
-        self.obj_depth = 0                 # > 0 inside a lambda over objects (forall/exists/object max_over)
+        self.obj_depth = 0                 # > 0 inside any lambda (over objects or over contexts)
         self.self_path = b.self_path
 
 
@@ -224,7 +224,11 @@ def _lambda(node: Any, as_ctx: bool) -> Callable[[_Run, Any, dict, tuple[str, ..
     var, body = node["lambda"].get("var"), _c(node["lambda"].get("body"))
     if as_ctx:
         def over_ctx(run, cx, env, items):
-            return [body(run, V.Ctx(k), env) for k in items]
+            run.obj_depth += 1
+            try:
+                return [body(run, V.Ctx(k), env) for k in items]
+            finally:
+                run.obj_depth -= 1
         return over_ctx
 
     def over_obj(run, cx, env, items):
@@ -324,9 +328,10 @@ def _agg(name: str, args: list) -> Fn:
             v, g = V.aggregate(name, keys, lam(run, cx, env, keys))
             if g is not None:
                 run.trace.append(f"governing_context={g} ({name})")
-                # the field: the first envelope aggregation outside any lambda over objects (S2E-N-01). Inside a
-                # per-object lambda each object has its own governing context, so none is "the" one; those stay in
-                # the trace, and check_scope reports one per scope object (PR-S2EVAL-004)
+                # the field: the first envelope aggregation outside every lambda (S2E-N-01). Inside a per-object or
+                # per-context lambda there is no single governing context; those stay in the trace, and check_scope
+                # reports one per scope object (PR-S2EVAL-004, -022). Known limit (S2E-N-01): a top-level aggregation
+                # in a logic branch that did not decide the result (or(T, …)) is still reported.
                 if run.governing is None and run.obj_depth == 0:
                     run.governing = g
             return v

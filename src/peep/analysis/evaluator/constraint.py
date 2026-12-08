@@ -133,14 +133,21 @@ def check_constraint(ev: Evaluator, definition: Mapping[str, Any], signature: Ma
             unit = None
         md = d.get("margin_definition")
         if margin is not None and isinstance(md, dict) and md.get("form") == "RELATIVE_TO_LIMIT":
-            limit, note = _in_unit(ev.evaluate(None, limit_ast, bindings, context_key), unit)
-            if limit is None or limit == 0:
-                trace.append(f"relative margin not reported: {note or 'limit is zero'}")
+            # in SI (absolute scale, e.g. kelvin), so the ratio does not depend on the declared unit's zero
+            # (PR-S2EVAL-020; S2E-N-09)
+            m_si = _si(ev.evaluate(None, margin_ast, bindings, context_key))
+            l_si = _si(ev.evaluate(None, limit_ast, bindings, context_key))
+            if m_si is None or l_si is None or l_si == 0:
+                trace.append("relative margin not reported: " + ("limit is zero" if l_si == 0 else "no value"))
             else:
-                rel = margin / abs(limit)
+                rel = m_si / abs(l_si)
     governing = r.governing_context if state in ("PASS", "FAIL") else None
     return ConstraintResult(state, None, margin, unit if margin is not None else None, rel, governing,
                             scope_object, tuple(trace))
+
+
+def _si(e) -> float | None:
+    return e.value["value"] if e.truth is None and isinstance(e.value, dict) and "value" in e.value else None
 
 
 def _in_unit(e, unit: str, *, difference: bool = False) -> tuple[float | None, str | None]:

@@ -488,9 +488,9 @@ else:
         if c["id"] != "TC-12-V4":
             corpus.run(ev, c, fx)
     extra()                                           # fuzz 10,000 and check_scope under the hook too
-    snap = dict(events)
     t = time.perf_counter()
     got = corpus.run(ev, next(c for c in cases if c["id"] == "TC-12-V4"), fx)
+    snap = dict(events)                               # after TC-12-V4 too (PR-S2EVAL-024)
     print(json.dumps({"events": snap, "state": got.get("state"), "code": got.get("code"),
                       "s": time.perf_counter() - t}))
 """
@@ -619,3 +619,54 @@ def test_unknown_result_has_no_governing_context():
     env = {"__contexts__": {"OP-01": {"v@s": q(1)}, "OP-02": {}}}
     r = EV.evaluate(None, {"op": "ge", "args": [_over("max_over"), q(0)]}, env)
     assert r.truth == Truth.U and r.governing_context is None
+
+
+# --------------------------------------------------------------------------------------------- review r2 fixes
+def test_relative_margin_does_not_depend_on_the_declared_units_zero():
+    sig = {"tj": "degC", "tj_max": "degC"}
+    d = {"key": "TJ", "comparator": "LE", "lhs": p("tj"), "rhs": p("tj_max"),
+         "margin_definition": {"form": "RELATIVE_TO_LIMIT", "safe_sign": "POSITIVE"}}
+    b = {"tj@self": q(125, "degC"), "tj_max@self": q(150, "degC")}
+    rels = {u: check_constraint(EV, dict(d, units=u), sig, b).relative_margin for u in ("degC", "degF", "K")}
+    assert rels["degC"] == pytest.approx(25 / 423.15) == rels["degF"] == rels["K"]
+
+
+def test_context_layer_that_is_not_a_mapping_is_an_error_not_a_fallback():
+    b = {"v@s": q(500), "__contexts__": {"OP-01": [("v@s", 900)], "OP-02": {"v@s": q(800)}}}
+    r = EV.evaluate(None, _over("max_over"), b)
+    assert (r.truth, r.error_code) == (Truth.E, "EXPR_TYPE_ERROR")
+
+
+def test_governing_context_not_taken_from_an_aggregation_nested_in_an_envelope_lambda():
+    env = {"__contexts__": {"OP1": {"v@s": q(9)}, "OP2": {"v@s": q(1)}}}
+    inner = _over("max_over")
+    outer = {"call": "max_over", "args": [{"lambda": {"var": "ctx", "body": {"op": "add", "args": [p("v", "s"),
+                                                                                                    inner]}}}]}
+    r = EV.evaluate(None, outer, env)
+    assert r.governing_context == "OP1" and r.value["value"] == 18
+
+
+@pytest.mark.parametrize("ast,bindings,code", [
+    ({"op": "ge", "args": [p("x"), {"num": 0}]}, {"x@self": float("inf")}, "EXPR_TYPE_ERROR"),           # (a)
+    ({"op": "ge", "args": [{"num": float("nan")}, {"num": 0}]}, {}, "EXPR_TYPE_ERROR"),                  # (a)
+    ({"call": "max", "args": []}, {}, "EXPR_TYPE_ERROR"),                                                # (b)
+    ({"call": "max_over", "args": [{"lambda": {"var": "ctx", "body": p("v", "s")}}]},
+     {"__contexts__": {"A": {"v@s": q(1)}, "B": {"v@s": q(1, "A")}}}, "EXPR_DIMENSION_ERROR"),           # (c)
+    (p("x", 7), {}, "EXPR_TYPE_ERROR"),                                                                  # (d)
+    ({"call": "path_crosses_barrier", "args": [], "filter": {"from": "A", "to": "B"}},
+     {"__structure__": {"paths": ["A->B"]}}, "EXPR_ARITHMETIC_ERROR"),                                   # (e)
+])
+def test_s2e_n08_behaviour_changes_against_the_spike(ast, bindings, code):
+    r = EV.evaluate(None, ast, bindings)
+    assert (r.truth, r.error_code) == (Truth.E, code)
+
+
+def test_s2e_n08_f_trace_labels():
+    r = EV.evaluate(None, _over("max_over"), ENV)
+    assert "governing_context=OP-02 (max_over)" in r.trace and not any(t.startswith("governing=") for t in r.trace)
+
+
+def test_unhashable_status_is_a_binding_fault_not_an_internal_fault():
+    r = EV.evaluate(None, p("x"), {"x@self": {"status": ["SOLVER_NOT_CONVERGED"]}})
+    assert (r.truth, r.error_code) == (Truth.E, "EXPR_TYPE_ERROR")
+    assert not any("internal fault" in t for t in r.trace)
