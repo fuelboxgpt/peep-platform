@@ -18,6 +18,8 @@ from peep.api.models import (
     FindingOut,
     StageIn,
     StageOut,
+    StagePage,
+    StageRecordOut,
     SystemRootIn,
     ValidationOut,
 )
@@ -55,6 +57,23 @@ def instantiate(revision_id: UUID, body: StageIn, s: RevisionWriteDep, response:
     return StageOut.model_validate(stage_to_json(r))
 
 
+@router.get("/revisions/{revision_id}/stages", response_model=StagePage,
+            summary="List every recorded stage instantiation with its outcome and, when built, the F.11 counts "
+            "(NEW N-122, APPROVED owner 2026-12-08)")
+def list_stages(revision_id: UUID, p: PageDep, s: SessionDep) -> StagePage:
+    rows = _svc(s).list_stages(s.ctx, DesignRevisionId(revision_id))
+    # unique key: one record per instantiate call (stage path, outcome order, idempotency key)
+    items, nxt = paginate(rows, lambda x: (x[1].stage_path, "0" if x[1].outcome.value == "INSTANTIATED" else "1", x[0]), p)
+    out = []
+    for _, st in items:
+        body = stage_to_json(st)
+        built = st.outcome.value == "INSTANTIATED"
+        out.append(StageRecordOut(stage_path=st.stage_path, topology_revision=st.topology_revision.text, outcome=st.outcome.value,
+                                  structure_hash=body["structure_hash"], instantiated_structure_hash=body["instantiated_structure_hash"],
+                                  counts=st.counts if built else None, findings=body["findings"]))
+    return StagePage(items=out, next_cursor=nxt)
+
+
 @router.post("/revisions/{revision_id}/port-bindings", status_code=201, response_model=EntityOut,
              summary="Bind two ports (N.2)")
 def bind_ports(revision_id: UUID, body: BindingIn, s: RevisionWriteDep, response: Response) -> EntityOut:
@@ -76,7 +95,7 @@ def validate(revision_id: UUID, s: RevisionWriteDep, response: Response) -> Vali
 
 
 @router.get("/revisions/{revision_id}/elements", response_model=ElementPage,
-            summary="Resolve a path, or list the bindables (N.2)")
+            summary="Resolve a path, or list the bindables with their path and type (N.2; fields NEW N-119)")
 def elements(revision_id: UUID, p: PageDep, s: SessionDep,
              path: Annotated[str | None, Query(min_length=1)] = None,
              kind: Annotated[str | None, Query(pattern="^(DESIGN_OBJECT|PORT_INSTANCE|NET_INSTANCE)$")] = None) -> ElementPage:
@@ -85,5 +104,6 @@ def elements(revision_id: UUID, p: PageDep, s: SessionDep,
         r = _svc(s).resolve_path(s.ctx, rev, path)
         item = ElementOut(path=r, kind="TERMINAL") if isinstance(r, str) else ElementOut(path=path, kind=r.kind.value, id=r.id)
         return ElementPage(items=[item], next_cursor=None)
-    items, nxt = paginate(_svc(s).list_bindables(s.ctx, rev, kind), lambda b: (b.kind.value, str(b.id)), p)
-    return ElementPage(items=[ElementOut(kind=b.kind.value, id=b.id) for b in items], next_cursor=nxt)
+    items, nxt = paginate(_svc(s).list_elements(s.ctx, rev, kind), lambda b: (b.kind.value, str(b.id)), p)
+    return ElementPage(items=[ElementOut(kind=b.kind.value, id=b.id, path=b.path, type_key=b.type_key, topology=b.topology,
+                                         merged_into=b.merged_into) for b in items], next_cursor=nxt)

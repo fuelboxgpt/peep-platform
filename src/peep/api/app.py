@@ -18,7 +18,7 @@ from peep.api import errors
 from peep.api.deps import correlation_id
 from peep.api.identity import LocalIdentity, is_loopback_host
 from peep.api.models import ProblemOut
-from peep.api.routes import packages, parameters, revisions, structure, system, ui, workspace
+from peep.api.routes import catalogue, packages, parameters, revisions, structure, system, ui, workspace
 from peep.api.settings import Settings
 from peep.shared.errors import PortError
 
@@ -75,7 +75,7 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
     app.add_exception_handler(RequestValidationError, errors.on_validation_error)
     app.add_exception_handler(StarletteHTTPException, errors.on_http_error)
     app.add_exception_handler(Exception, errors.on_unexpected)
-    for r in (system.router, workspace.router, packages.router, revisions.router, structure.router,
+    for r in (system.router, workspace.router, packages.router, catalogue.router, revisions.router, structure.router,
               parameters.router):
         app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
     app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # only / and /assets/{name}; cannot shadow /api/v1

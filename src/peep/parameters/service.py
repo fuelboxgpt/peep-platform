@@ -499,3 +499,124 @@ def recheck_quantity_overlaps(c, revision: UUID, nets: list[UUID]) -> None:
                 if b1 != b2 and k1 != k2 and l1 & l2 & touched:
                     raise PortError("DUPLICATE_QUANTITY_BINDING",
                                     f"{qi} would be bound twice at the merged net ({k1} and {k2}); binding refused")
+
+
+# ---------------------------------------------------------------------- read models for the web UI (task UI-01b)
+@dataclass(frozen=True)
+class ContextInfo:
+    """One operating context of a revision (NEW N-113)."""
+
+    id: UUID
+    key: str
+    context_type: str
+    legacy_key: str | None
+    envelope_key: str | None
+    variables: dict[str, Any]          # undefined operating variables are the string "UNKNOWN" (S1 §4.5), never filled in
+
+
+@dataclass(frozen=True)
+class ParameterRow:
+    """One parameter value of a revision in one context (NEW N-114). ``value`` is None when UNKNOWN (never 0)."""
+
+    id: UUID
+    element_path: str | None           # None only if the element's path cannot be read (reported, not guessed)
+    bindable_kind: str
+    definition: str                    # definition key
+    definition_version: str            # package version that defines it
+    context_key: str
+    attributes: ParameterAttributes
+    value: ParameterValue | None
+    override_reason: str | None
+
+
+@dataclass(frozen=True)
+class DefinitionInfo:
+    """One published parameter definition the tenant can use (NEW N-121)."""
+
+    key: str
+    package_id: str
+    package_version: str
+    bindable_kind: str
+    applies_to: list[str]
+    quantity_identity: str
+    unit: str
+    value_forms: list[str]
+    enum_values: list[str] | None
+    contexts: list[str]
+    behaviour: str
+    configurability: str
+    source: str | None                 # the definition's own source text, as published
+
+
+class ParameterReadsImpl:
+    """Read-only WP3 queries for the web UI (N-113, N-114, N-121). Runs as ``peep_wp3``; WP2 (revision state) and WP4A
+    (element paths) are read through their ports, never their tables (CLAUDE.md, migration 0007)."""
+
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
+        self.conn = conn
+        self.tenant = tenant_id
+
+    def _uow(self):
+        return unit_of_work(self.conn, "peep_wp3", self.tenant)
+
+    @staticmethod
+    def _revision(c, revision: UUID) -> None:
+        with as_module(c, "peep_wp2"):
+            if wp2.revision_state(c, revision) is None:
+                raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+
+    def list_contexts(self, ctx: CallContext, revision: DesignRevisionId) -> list[ContextInfo]:
+        """The revision's operating contexts, DESIGN_WIDE first, then by key. Timeout: 5 s. Errors: REVISION_NOT_FOUND."""
+        ctx.with_budget(5).check("list_contexts")
+        with self._uow() as c:
+            self._revision(c, revision)
+            rows = c.execute("SELECT o.id, o.key, o.context_type, o.legacy_key, e.key, o.variables FROM wp3.operating_context o "
+                             "LEFT JOIN wp3.operating_envelope e ON e.id = o.envelope_id WHERE o.design_revision_id = %s "
+                             "ORDER BY (o.context_type <> 'DESIGN_WIDE'), o.key", (revision,)).fetchall()
+        return [ContextInfo(*r) for r in rows]
+
+    def list_parameters(self, ctx: CallContext, revision: DesignRevisionId, context_key: str | None = None) -> list[ParameterRow]:
+        """Parameter values of the revision, optionally of one context (by its key), sorted by element path, definition
+        and context. Timeout: 10 s. Errors: REVISION_NOT_FOUND, CONTEXT_UNDEFINED, LEGACY_KEY_NOT_IDENTITY."""
+        ctx.with_budget(10).check("list_parameters")
+        with self._uow() as c:
+            self._revision(c, revision)
+            where, args = "p.design_revision_id = %s", [revision]
+            if context_key is not None:
+                cid, _, _ = ParameterServiceImpl._context(c, revision, context_key)
+                where, args = where + " AND p.context_id = %s", [revision, cid]
+            rows = c.execute(
+                "SELECT p.id, p.bindable_id, p.bindable_kind, d.key, pv.version, o.key, p.behaviour, p.configurability, "
+                "p.lock_stage, p.epistemic_status, p.provenance, p.fixed_level, p.source_ref, p.missing_data_reason, "
+                "p.value_form, p.num, p.lo, p.hi, p.bool_val, p.enum_val, p.unit, p.override_reason "
+                "FROM wp3.parameter_instance p JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
+                "JOIN wp2.package_version pv ON pv.id = d.package_version_id "
+                "JOIN wp3.operating_context o ON o.id = p.context_id WHERE " + where, args).fetchall()
+            with as_module(c, "peep_wp4a"):
+                paths = wp4a.element_paths(c, revision)
+        fl = (lambda x: None if x is None else float(x))
+        out = []
+        for r in rows:
+            attrs = ParameterAttributes(r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13])
+            value = None if r[9] == "UNKNOWN" else ParameterValue(r[14], fl(r[15]), fl(r[16]), fl(r[17]), r[18], r[19], r[20])
+            out.append(ParameterRow(r[0], paths.get(r[1]), r[2], r[3], r[4], r[5], attrs, value, r[21]))
+        out.sort(key=lambda x: (x.element_path or "", x.definition, x.context_key, str(x.id)))
+        return out
+
+    def list_definitions(self, ctx: CallContext) -> list[DefinitionInfo]:
+        """Every parameter definition visible to the tenant (its own and SYSTEM), sorted by key and package version.
+        Timeout: 5 s."""
+        ctx.with_budget(5).check("list_definitions")
+        with self._uow() as c:
+            rows = c.execute(
+                "SELECT d.key, pv.package_id, pv.version, d.bindable_kind, d.applies_to, d.quantity_identity, d.unit, "
+                "d.value_forms, d.enum_values, d.contexts, d.behaviour, d.configurability, d.content->>'source' "
+                "FROM wp3.parameter_definition_version d JOIN wp2.package_version pv ON pv.id = d.package_version_id "
+                "ORDER BY d.key, pv.package_id, pv.version, (d.tenant_id IS NULL), d.id").fetchall()
+        out, seen = [], set()
+        for r in rows:                     # tenant copy before a SYSTEM copy of the same package (N-30): listed once
+            if (r[0], r[1], r[2]) in seen:
+                continue
+            seen.add((r[0], r[1], r[2]))
+            out.append(DefinitionInfo(*r))
+        return out

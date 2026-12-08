@@ -14,14 +14,14 @@ export function ProjectPage({ id }: { id: string }) {
       <ErrorBox error={products.error} />
       {products.data && products.data.length === 0 && <p className="muted">No products in this project yet.</p>}
       {products.data && products.data.length > 0 && (
-        <table className="list">
+        <div className="hscroll"><table className="list">
           <thead><tr><th>Code</th><th>Name</th></tr></thead>
           <tbody>
             {products.data.map((p) => (
               <tr key={p.product_id}><td><a href={href.product(p.product_id)}>{p.product_code}</a></td><td>{p.name}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       {project.data && (
         <CreateForm title="New product" onDone={products.reload}

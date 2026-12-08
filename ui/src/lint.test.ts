@@ -14,6 +14,8 @@ describe("lint rule: API values as text only", () => {
     expect(await probe("export function f(d: HTMLElement, s: string) { d.insertAdjacentHTML('beforeend', s); }")).toHaveLength(1);
     expect(await probe("export const X = (p: { s: string }) => <div dangerouslySetInnerHTML={{ __html: p.s }} />;")).toHaveLength(1);
     expect(await probe("export function f(s: string) { document.write(s); }")).toHaveLength(1);
+    expect(await probe("export function f(s: string) { document.writeln(s); }")).toHaveLength(1);           // PR-UI01A-014
+    expect(await probe('export function f(d: HTMLElement, s: string) { d["innerHTML"] = s; }')).toHaveLength(1);
   });
   it("accepts text", async () => {
     expect(await probe("export function f(d: HTMLElement, s: string) { d.textContent = s; }")).toHaveLength(0);

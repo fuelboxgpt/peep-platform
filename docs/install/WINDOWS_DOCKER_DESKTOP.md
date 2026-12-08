@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT (task CL-07b + DEP-01). **Not yet followed on Windows**: written and checked in a Linux workspace and in CI (Linux runner). The owner runs it as PT-01. |
+| Status | DRAFT (task CL-07b + DEP-01). Followed by the owner on his Windows PC on 2026-12-08: **PT-01 (install) and PT-02 (health) passed** (app log: six packages published, server up). PT-03…PT-09 still open. |
 | Sources | V.4 (LOCAL_SINGLE_USER), V.5, V.6 (layout, PT-01…PT-09); OD-TEN-1 Docker Desktop and OD-TEN-2 / "Install key + launcher" (tasks/S2-entry/DECISIONS.md) |
-| Stack | `db` (PostgreSQL 16) and `app` (API; the web UI arrives with UI-01). No MinIO: V.5 gives the local stack the filesystem object-store adapter (DR-042, PROPOSED; not built yet). `worker-calc` of V.6 does not exist yet. |
+| Stack | `db` (PostgreSQL 16) and `app` (API and the web page, UI-01). No MinIO: V.5 gives the local stack the filesystem object-store adapter (DR-042, PROPOSED; not built yet). `worker-calc` of V.6 does not exist yet. |
 
 ## 0. Licence check (owner)
 
@@ -72,8 +72,10 @@ hash), receives a one-time ticket (valid once, for 120 seconds) and opens
 (HttpOnly, SameSite=Strict, sent only to 127.0.0.1) and opens the **PEEP web page** at `http://127.0.0.1:8080/`
 (UI-01a). There you create projects, products, variants and designs; every design shows its state, its version number
 (it changes with every edit, so a second browser tab cannot silently overwrite the first one) and a red **FIXTURE**
-badge when it is built on the shipped test packages. If you open the page without signing in it says so and asks you
-to use the PEEP shortcut. Structure, parameters and freeze screens follow in UI-01b. The web page is served by the same
+badge when it is built on the shipped test packages. On a design page you build the structure (system root, stages
+from the loaded topologies, port connections, structure check), enter parameter values per operating context, submit,
+freeze (WORKING, with the P1–P6 result) and show or verify the lockfile (UI-01b). If you open the page without signing
+in it says so and asks you to use the PEEP shortcut. The web page is served by the same
 `app` container on the same address; nothing else is published. The API's built-in docs page stays switched off
 because it loads scripts from the internet (PR-CL07B-001); the API description is the file
 `contracts/openapi/peep-api.v1.json` in the repository (also served, after sign-in, at `/api/v1/openapi.json`).
@@ -118,7 +120,9 @@ page on another origin tried to change data (owner answer OQ-8, tasks/CL-07b/DEC
   back into the key, so reading the hash file does not let anyone sign in. The DPAPI copy stays on the Windows side
   for the launcher.
 * Any process running as your Windows account can decrypt the DPAPI copy (that is what CurrentUser scope means), and an
-  administrator of the PC can act as your account. The optional passkey (UI-01) is the extra lock against that.
+  administrator of the PC can act as your account. The optional passkey was meant as an extra lock against that; it is
+  deferred to the step that gives PEEP a named address (DR-052, owner 2026-12-08), because browsers refuse passkeys on
+  127.0.0.1.
 * The one-time link (with its ticket) appears in the browser history; it cannot be used again and expires after 120
   seconds. The app does not write an access log, so tickets do not reach the logs.
 * The scripts in `tools\install\windows\` were **not run on Windows** by the author.

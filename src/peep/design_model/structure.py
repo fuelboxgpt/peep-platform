@@ -27,7 +27,7 @@ from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, Port
 from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, StagePort, ValidationReport
 from peep.design_model.validation import run_checks
 from peep.revision.audit import audits_frozen_writes
-from peep.revision.state_port import claim_edit, require_draft
+from peep.revision.state_port import claim_edit, require_draft, revision_state
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -41,6 +41,18 @@ _VAR = re.compile(r"^[a-z][a-z0-9_]*$")
 
 TermKey = tuple[UUID, UUID, str]          # (design object id, terminal definition id, terminal index)
 
+
+
+@dataclass(frozen=True)
+class ElementInfo:
+    """Read model of one bindable element with its path and type (NEW N-119)."""
+
+    kind: EntityKind
+    id: UUID
+    path: str
+    type_key: str                      # object type key, port type key, or net domain kind
+    topology: str | None               # stage roots only: the topology reference they were instantiated from
+    merged_into: UUID | None           # nets merged by a binding: the net they now belong to
 
 @dataclass
 class Obj:
@@ -867,6 +879,46 @@ class StructureServiceImpl:
                              "ORDER BY kind, id", (revision, [kind] if kind else ["DESIGN_OBJECT", "PORT_INSTANCE",
                                                                                   "NET_INSTANCE"])).fetchall()
         return [BindableRef(r[0], EntityKind(r[1]), revision) for r in rows]
+
+    def list_elements(self, ctx: CallContext, revision: DesignRevisionId, kind: str | None = None) -> list[ElementInfo]:
+        """Every design object, port and net of the revision with its path and type (NEW N-119, task UI-01b): object
+        type key (and the topology reference of a stage root), port type key, net domain. A net that a binding merged
+        keeps its own path and names the net it was merged into. Same order as ``list_bindables`` (kind, id).
+        Timeout: 10 s. Errors: REVISION_NOT_FOUND."""
+        ctx.with_budget(10).check("list_elements")
+        kinds = [kind] if kind else ["DESIGN_OBJECT", "PORT_INSTANCE", "NET_INSTANCE"]
+        with self._uow() as c:
+            with as_module(c, "peep_wp2"):
+                if revision_state(c, revision) is None:
+                    raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+            rows = c.execute(
+                "SELECT 'DESIGN_OBJECT', o.id, o.path, t.key, d.key || '/' || v.variant_key || '@' || tr.semver, NULL::uuid "
+                "FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+                "LEFT JOIN wp4a.topology_revision tr ON tr.id = o.topology_revision_id "
+                "LEFT JOIN wp4a.topology_variant v ON v.id = tr.variant_id LEFT JOIN wp4a.topology_definition d ON d.id = v.definition_id "
+                "WHERE o.design_revision_id = %(r)s AND 'DESIGN_OBJECT' = ANY(%(k)s) "
+                "UNION ALL SELECT 'PORT_INSTANCE', p.id, p.path, pt.key, NULL, NULL FROM wp4a.port_instance p "
+                "JOIN wp4a.port_type pt ON pt.id = p.port_type_id WHERE p.design_revision_id = %(r)s AND 'PORT_INSTANCE' = ANY(%(k)s) "
+                "UNION ALL SELECT 'NET_INSTANCE', n.id, n.net_path, n.domain_kind, NULL, n.merged_into FROM wp4a.net_instance n "
+                "WHERE n.design_revision_id = %(r)s AND 'NET_INSTANCE' = ANY(%(k)s) ORDER BY 1, 2",
+                {"r": revision, "k": kinds}).fetchall()
+        return [ElementInfo(EntityKind(r[0]), r[1], r[2], r[3], r[4], r[5]) for r in rows]
+
+    def list_stages(self, ctx: CallContext, revision: DesignRevisionId) -> list[tuple[str, StageInstance]]:
+        """Every recorded stage instantiation of the revision (NEW N-122, task UI-01b), as ``(idempotency key, record)``,
+        sorted by stage path, then INSTANTIATED before UNDETERMINED, then key. One record per instantiate call: an
+        UNDETERMINED attempt (no structure built, S1 §4.2) is listed as such, and a later successful call at the same
+        path is a second record (PR-UI01B-013). The records are copied with the revision (create_draft with a parent).
+        Timeout: 5 s. Errors: REVISION_NOT_FOUND."""
+        ctx.with_budget(5).check("list_stages")
+        with self._uow() as c:
+            with as_module(c, "peep_wp2"):
+                if revision_state(c, revision) is None:
+                    raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+            rows = c.execute("SELECT idempotency_key, result FROM wp4a.structure_operation WHERE design_revision_id = %s",
+                             (revision,)).fetchall()
+        out = [(r[0], _stage_from_json(r[1])) for r in rows]
+        return sorted(out, key=lambda x: (x[1].stage_path, x[1].outcome != InstantiationOutcome.INSTANTIATED, x[0]))
 
     def electrical_location(self, ctx: CallContext, bindable: BindableRef) -> list[EntityRef]:
         """Nets at a bindable's location: a net itself; the nets of a port's or an object's terminals."""

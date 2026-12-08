@@ -37,20 +37,26 @@ export function App() {
 }
 
 function Shell({ children, user, onSignOut }: { children: React.ReactNode; user?: SessionInfo; onSignOut?: () => void }) {
+  const r = useRoute();
+  const inPackages = r.page === "packages";
+  // "page" only on the list page itself; inside a project, product, variant or design the rail shows the section
+  const projectsCurrent = r.page === "projects" ? "page" : inPackages ? undefined : "location";
   return (
     <div className="app">
-      <header className="top">
+      <nav className="rail" aria-label="Main">
         <a className="brand" href={href.projects()}>PEEP</a>
-        <span className="muted">Power Electronics Engineering Platform</span>
+        <div className="brand-sub">Power Electronics Engineering Platform</div>
         {user && (
-          <nav className="topnav">
-            <a href={href.projects()}>Projects</a>
-            <a href={href.packages()}>Knowledge packages</a>
-            <span className="user" title={user.auth_mode}>{user.display_name}</span>
-            <button className="link" onClick={onSignOut}>Sign out</button>
-          </nav>
+          <>
+            <a className="nav" href={href.projects()} aria-current={projectsCurrent}>Projects</a>
+            <a className="nav" href={href.packages()} aria-current={inPackages ? "page" : undefined}>Knowledge packages</a>
+            <div className="who">
+              <div title={user.auth_mode}>{user.display_name}</div>
+              <button className="link" onClick={onSignOut}>Sign out</button>
+            </div>
+          </>
         )}
-      </header>
+      </nav>
       <main>{children}</main>
     </div>
   );

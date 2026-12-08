@@ -1,4 +1,4 @@
-# UI-01 — First web UI for the PE designer (task packet, rev 0.2.1)
+# UI-01 — First web UI for the PE designer (task packet, rev 0.3.1)
 
 | Field | Value |
 |---|---|
@@ -7,7 +7,7 @@
 | Needs | CL-07b (PR #21, merged), PKG-01 (PR #23, merged) |
 | Author | Claude |
 | Review | Independent Claude review per branch (one reviewer at a time); Codex at the S2 stage review |
-| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written. Rev 0.2.1: §2 rows name the N-items per branch and move the UI's own 409 handling to UI-01b, confirmed by the owner on 2026-12-08 (`DECISIONS.md`, PR-UI01A-003) |
+| Status | **APPROVED** by the owner's question card of 2026-12-08 (`DECISIONS.md`): two pieces UI-01a then UI-01b; UI served by the API on 127.0.0.1:8080; N-111…N-118 approved as written. Rev 0.2.1: §2 rows name the N-items per branch and move the UI's own 409 handling to UI-01b, confirmed by the owner on 2026-12-08 (`DECISIONS.md`, PR-UI01A-003). Rev 0.3 (owner, 2026-12-08, `DECISIONS.md`): N-119, N-120, N-121 added and APPROVED; passkey deferred (DR-052), N-118 withdrawn. Rev 0.3.1 (owner, 2026-12-08 ~03:00 IST, `DECISIONS.md`): N-122 added and APPROVED; inferred system-root types accepted; DESIGN_WIDE-only context creation accepted for UI-01b (operating points with UI-02) |
 
 ## 1. What the owner gets
 
@@ -27,7 +27,7 @@ electronics designer can, without any command line:
 | Branch | Delivers | Size |
 |---|---|---|
 | **UI-01a** Foundation and workspace | Front-end project (`ui/`: React + TypeScript + Vite), built into the app image and served by the API; sign-in state and sign-out; projects / products / variants / revisions pages; N-111, N-112, N-115, N-116, N-117; packages banner and FIXTURE badge; CI: UI lint, type check, unit tests, Playwright smoke | about 1–1.5 days + review |
-| **UI-01b** Engineering pages | Structure builder and tree, contexts and parameter grid (N-113, N-114), lifecycle buttons, freeze with P1–P6, lockfile view and verify, optional passkey (N-118, off by default); the UI's own conflict handling (409 → message and reload); Playwright end-to-end test of the full S2 criterion-2 flow | about 1.5–2 days + review |
+| **UI-01b** Engineering pages | Structure builder and tree, contexts and parameter grid (N-113, N-114), structure tree (N-119), topology and parameter-definition choices (N-120, N-121), lifecycle buttons, freeze with P1–P6, lockfile view and verify; the UI's own conflict handling (409 → message and reload); Playwright end-to-end test of the full S2 criterion-2 flow | about 1.5–2 days + review |
 
 Reason: two smaller reviews find more per round, and you can open and try the workspace pages after UI-01a while
 UI-01b is built.
@@ -43,7 +43,11 @@ UI-01b is built.
 | N-115 | Revision `version` (migration 0009, bumped by every content write in the same transaction); every revision write route takes `If-Match` and returns `ETag`; stale → 409 `REVISION_CONFLICT` (N.2) | Your answer to OQ-1: two browser tabs must not overwrite each other | WP2 revision (port gains an expected-version argument) |
 | N-116 | Design-level FIXTURE flag: `true` when any package pinned by the revision's lockfile is FIXTURE-labelled; shown on the page, never hidden | Your PKG-01 answer | WP2 reads WP4 package labels through the knowledge port |
 | N-117 | The API serves the built UI at `/` (static files, `Content-Security-Policy: default-src 'self'`, no inline script); API stays under `/api/v1` | Same address, same session cookie (SameSite=Strict), no extra port | API |
-| N-118 | Passkey (WebAuthn): `POST /api/v1/session/passkey:register-options`, `:register`, `:assert-options`, `:assert`; setting `PEEP_PASSKEY_REQUIRED=0` by default | DR-051 item 3 (UI-01b) | identity |
+| ~~N-118~~ | ~~Passkey (WebAuthn) routes~~ — **withdrawn, rev 0.3**: passkey deferred to the named-address step (DR-052, owner 2026-12-08) | — | — |
+| N-119 | `GET /revisions/{id}/elements` list items carry `path`, `type_key`, `topology` (stage roots), `merged_into` (nets) | Structure tree | WP4A |
+| N-120 | `GET /api/v1/topologies`: published topology revisions with root type, index domains (package defaults) and the `config.*` options their applicability reads (with the literals named there); plus `system_root_types` | Add-stage and system-root forms, package content only | WP4A |
+| N-122 | `GET /api/v1/revisions/{id}/stages`: the revision's stages as recorded at instantiation, with the F.11 counts | Stage counts on the structure page (§4 criterion 2) | WP4A |
+| N-121 | `GET /api/v1/parameter-definitions`: definitions of the loaded packages (applies to, unit, value forms, contexts, behaviour, configurability) | Parameter grid offers only valid entries | WP3 |
 
 Stated non-additions: no `Idempotency-Key` on more routes (OQ-2 waits for S2-RUN jobs); no envelope generator (S3);
 no multi-user (OI-041).
@@ -61,8 +65,8 @@ no multi-user (OI-041).
    revision whose lockfile pins a FIXTURE package.
 5. Each new route listed in `ROUTE_MAP` and the OpenAPI file (`--check` passes); routes call ports only (sweep test).
 6. Security: UI served only on 127.0.0.1 (existing bind check); CSP header present; no token in URLs except the
-   one-time login ticket; session cookie unchanged (HttpOnly, SameSite=Strict); passkey off by default and, when on,
-   required after the launcher sign-in.
+   one-time login ticket; session cookie unchanged (HttpOnly, SameSite=Strict). The passkey part of this criterion is deferred with the
+   passkey (DR-052, rev 0.3).
 7. `PEEP_REQUIRE_DB=1 pytest -q`, ruff, UI lint, `tsc --noEmit`, UI unit tests and Playwright pass in CI.
 8. Install guide updated (screenshots not claimed for Windows; PT checks stay yours).
 

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { RevisionPage } from "./pages/Revision";
@@ -32,17 +32,22 @@ describe("pages", () => {
     serve({ [`/revisions/${RID}`]: [200, revision()], [`/variants/${VID}`]: [200, { variant_id: VID, product_id: PID, variant_code: "V1" }],
       [`/products/${PID}`]: [200, { product_id: PID, project_id: PID, product_code: "INV", name: "FIXTURE" }] });
     render(<RevisionPage id={RID} />);
-    expect(await screen.findByText(/built on knowledge packages that contain/)).toBeTruthy();
-    expect(screen.getAllByText("FIXTURE").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("topo.inverters")).toBeTruthy();
-    expect(screen.getByText("7")).toBeTruthy();
+    expect(await screen.findByText(/Built on knowledge packages that contain FIXTURE/)).toBeTruthy();
+    expect(screen.getAllByText("FIXTURE").length).toBeGreaterThanOrEqual(1);         // the title block badge
+    expect(screen.getByText("7")).toBeTruthy();                                        // version in the title block
+    fireEvent.click(screen.getByRole("tab", { name: /Lockfile/ }));
+    expect(await screen.findByText("topo.inverters")).toBeTruthy();
+    const row = screen.getByText("topo.inverters").closest("tr") as HTMLElement;
+    expect(row.textContent).toContain("FIXTURE");                                      // the package's own badge (PR-UI01B-018)
+    expect(screen.getByTitle("FIXTURE topology (test data)")).toBeTruthy();            // full label kept as the tooltip
   });
   it("a frozen revision without a stored hash shows UNKNOWN, not a made-up value", async () => {
     serve({ [`/revisions/${RID}`]: [200, revision({ state: "FROZEN", freeze_class: "WORKING", frozen_at: "2026-12-08T02:00:00Z",
       fixture: false, packages: [] })] });
     render(<RevisionPage id={RID} />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Review and freeze/ }));
     expect((await screen.findAllByText("UNKNOWN")).length).toBe(2);
-    expect(screen.queryByText(/built on knowledge packages that contain/)).toBeNull();
+    expect(screen.queryByText(/Built on knowledge packages that contain/)).toBeNull();
   });
   it("variant page lists designs and offers a new design only when no draft is open", async () => {
     serve({ [`/variants/${VID}`]: [200, { variant_id: VID, product_id: PID, variant_code: "V1" }],

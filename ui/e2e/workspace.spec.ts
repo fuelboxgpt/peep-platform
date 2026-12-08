@@ -50,7 +50,7 @@ test("workspace flow, FIXTURE badge, edit check, sign out", async ({ page }) => 
   await expect(page).toHaveURL(/#\/revisions\/[0-9a-f-]{36}$/);
   const rid = page.url().split("/").pop() as string;
   await expect(page.getByText("DRAFT").first()).toBeVisible();
-  await expect(page.getByText("None yet. Packages are pinned when the structure is built.")).toBeVisible();
+  await expect(page.locator(".titleblock")).toContainText("none pinned");
 
   // build a little structure through the API with the browser's own session (the structure pages come in UI-01b)
   const r1 = await page.request.get(`/api/v1/revisions/${rid}`);
@@ -70,9 +70,10 @@ test("workspace flow, FIXTURE badge, edit check, sign out", async ({ page }) => 
   expect((await stale.json()).code).toBe("REVISION_CONFLICT");
 
   await page.getByRole("button", { name: "Reload" }).click();
-  await expect(page.getByText(/built on knowledge packages that contain/)).toBeVisible();
-  await expect(page.getByText("topo.dclinks")).toBeVisible();
-  await expect(page.locator("dd").filter({ hasText: /^3 / })).toBeVisible();          // version 3 after two edits
+  await expect(page.getByText(/Built on knowledge packages that contain FIXTURE/)).toBeVisible();
+  await page.getByRole("tab", { name: /Lockfile/ }).click();
+  await expect(page.getByRole("cell", { name: "topo.dclinks" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Design" }).getByTitle(/Changes with every edit/)).toHaveText("3");  // version 3 after two edits
 
   await page.getByRole("link", { name: "Knowledge packages" }).click();
   await expect(page.getByText("topo.inverters")).toBeVisible();

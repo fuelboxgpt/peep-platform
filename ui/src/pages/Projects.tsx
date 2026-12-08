@@ -10,14 +10,14 @@ export function ProjectsPage() {
       <ErrorBox error={list.error} />
       {list.data && list.data.length === 0 && <p className="muted">No projects yet. Create the first one below.</p>}
       {list.data && list.data.length > 0 && (
-        <table className="list">
+        <div className="hscroll"><table className="list">
           <thead><tr><th>Code</th><th>Name</th></tr></thead>
           <tbody>
             {list.data.map((p) => (
               <tr key={p.project_id}><td><a href={href.project(p.project_id)}>{p.project_code}</a></td><td>{p.name}</td></tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       <CreateForm title="New project" onDone={list.reload}
         fields={[{ name: "project_code", label: "Project code", hint: "e.g. P-2026-01" }, { name: "name", label: "Name" }]}
