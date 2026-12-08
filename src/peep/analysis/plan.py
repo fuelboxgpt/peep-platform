@@ -272,10 +272,16 @@ def _methods(c) -> list[MethodInfo]:
         "v.method_hash, v.manifest, p.content, (v.tenant_id IS NULL) FROM wp5.method_version v "
         "JOIN wp2.package_version p ON p.id = v.package_version_id "
         "ORDER BY v.method_key, v.semver, (v.tenant_id IS NULL)").fetchall()
+    # The same key@version as a TENANT and a SYSTEM row with different content (possible when the SYSTEM package is
+    # published after the tenant's, whose rows the SYSTEM publisher cannot see) is a conflict: neither is used, so a
+    # tenant method never silently hides a SYSTEM one (review PR-S2METH-013; S2M-N-19).
+    hashes: dict[tuple[str, str], set[str]] = {}
+    for r in rows:
+        hashes.setdefault((r[0], r[1]), set()).add(r[8].strip())
     seen: set[tuple[str, str]] = set()
     out = []
     for mk, mv, st, kind, fid, ot, pkg, pver, mh, manifest, content, _system in rows:
-        if (mk, mv) in seen:
+        if (mk, mv) in seen or len(hashes[(mk, mv)]) > 1:
             continue
         seen.add((mk, mv))
         out.append(MethodInfo(mk, mv, st, kind, fid, ot, pkg, pver, mh.strip(), is_fixture(content.get("label")), manifest))

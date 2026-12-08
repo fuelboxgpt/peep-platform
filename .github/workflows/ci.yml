@@ -69,7 +69,7 @@ jobs:
       - run: |
           set -o pipefail
           docker compose exec -T app python -m peep.knowledge.shipped | tee /tmp/reload.txt
-          test "$(grep -c '^ALREADY_PUBLISHED' /tmp/reload.txt)" = 6
+          test "$(grep -c '^ALREADY_PUBLISHED' /tmp/reload.txt)" = "$(ls packages/fixtures/*@*.json | wc -l)"
       - run: bash tools/install/check_bind_addresses.sh
       # UI-01a: the browser test against the running container (page served by the API, N-117)
       - uses: actions/setup-node@v4

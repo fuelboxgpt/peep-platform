@@ -12,10 +12,12 @@ through.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib
 import importlib.util
 import re
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -50,12 +52,28 @@ def source_sha256(entry: str) -> str:
     return hashlib.sha256(_file(entry).read_bytes()).hexdigest()
 
 
+def foreign_imports(path: Path) -> list[str]:
+    """Imports of a kernel file that are not standard-library modules (relative imports included): a kernel may import
+    only the standard library, so its file hash covers everything that runs (review PR-S2METH-014)."""
+    bad = []
+    for node in ast.walk(ast.parse(path.read_bytes())):
+        if isinstance(node, ast.Import):
+            bad += [a.name for a in node.names if a.name.split(".")[0] not in sys.stdlib_module_names]
+        elif isinstance(node, ast.ImportFrom) and (
+                node.level or (node.module or "").split(".")[0] not in sys.stdlib_module_names):
+            bad.append("." * node.level + (node.module or ""))
+    return bad
+
+
 def verify_kernel(implementation: Mapping[str, str]) -> str | None:
-    """None when the manifest's kernel exists and its file has the pinned hash; otherwise the problem."""
+    """None when the manifest's kernel exists, imports only the standard library and has the pinned hash."""
     try:
         actual = source_sha256(implementation["entry"])
-    except (KernelError, OSError, ImportError, ValueError) as e:
+        bad = foreign_imports(_file(implementation["entry"]))
+    except (KernelError, OSError, ImportError, ValueError, SyntaxError) as e:
         return str(e)
+    if bad:
+        return f"kernel file of {implementation['entry']} imports non-standard-library modules {bad}"
     if actual != implementation["source_sha256"]:
         return f"kernel file of {implementation['entry']} changed (sha256 {actual}, pinned {implementation['source_sha256']})"
     return None

@@ -59,6 +59,15 @@ def test_status_per_context_never_defaults_unknown():
     assert r.outputs["v_dc_min"] == (None,) * 8
 
 
+def test_every_kernel_file_imports_only_the_standard_library(tmp_path):
+    from peep.analysis.methods.base import foreign_imports
+    kernels = ROOT / "src" / "peep" / "analysis" / "methods" / "kernels"
+    assert all(foreign_imports(f) == [] for f in kernels.glob("*.py"))
+    bad = tmp_path / "k.py"
+    bad.write_text("import math\nfrom peep.shared import canonical\nfrom . import base\nimport numpy\n")
+    assert foreign_imports(bad) == ["peep.shared", ".", "numpy"]
+
+
 def test_frozen_kernels_match_every_shipped_manifest():
     """A shipped kernel file must never change: a change is a new method version in a new file (PR-S2METH-001)."""
     for f in sorted(FIX.glob("methods.*@*.json")):

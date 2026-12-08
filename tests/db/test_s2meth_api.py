@@ -253,39 +253,48 @@ def _resolved(s: Stack) -> tuple[str, str]:
     return var, rev
 
 
-@pytest.mark.parametrize("role", ["peep_wp2", "peep_wp3", "peep_wp4a", "peep_ai"])
-def test_only_wp5_reads_and_writes_its_plan_tables(stack, sql, role):
+def _denied(sql, role, tenant, statement) -> None:
+    """The statement must fail with a permission error, nothing else (review PR-S2METH-015)."""
     import psycopg
 
     from peep.shared.errors import PortError
+    with pytest.raises((psycopg.errors.InsufficientPrivilege, PortError)) as e:
+        sql(role, tenant, statement, fetch=statement.startswith("SELECT"))
+    text = str(e.value).lower()
+    assert isinstance(e.value, psycopg.errors.InsufficientPrivilege) or "permission denied" in text, text
+
+
+@pytest.mark.parametrize("role", ["peep_wp2", "peep_wp3", "peep_wp4a", "peep_ai"])
+def test_only_wp5_reads_and_writes_its_plan_tables(stack, sql, role):
     _resolved(stack)
     for table in ("wp5.analysis_request", "wp5.method_resolution"):
-        with pytest.raises((psycopg.errors.InsufficientPrivilege, PortError)):
-            sql(role, stack.tenant, f"SELECT count(*) FROM {table}", fetch=True)
+        _denied(sql, role, stack.tenant, f"SELECT count(*) FROM {table}")
+        _denied(sql, role, stack.tenant, f"DELETE FROM {table}")
+    _denied(sql, role, stack.tenant, "INSERT INTO wp5.analysis_request (tenant_id, id, design_revision_id, stage_path, "
+                                     "analysis_key) VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'x', 'X')")
     assert sql("peep_wp5", stack.tenant, "SELECT count(*) FROM wp5.method_resolution", fetch=True)[0][0] == 1
 
 
 @pytest.mark.parametrize("role", ["peep_wp3", "peep_wp4a", "peep_wp5", "peep_ai"])
 def test_only_wp2_reads_and_writes_section_c(stack, sql, role):
-    import psycopg
-
-    from peep.shared.errors import PortError
     _resolved(stack)
-    with pytest.raises((psycopg.errors.InsufficientPrivilege, PortError)):
-        sql(role, stack.tenant, "SELECT count(*) FROM wp2.lockfile_method_pin", fetch=True)
+    _denied(sql, role, stack.tenant, "SELECT count(*) FROM wp2.lockfile_method_pin")
+    _denied(sql, role, stack.tenant, "DELETE FROM wp2.lockfile_method_pin")
+    _denied(sql, role, stack.tenant, "UPDATE wp2.lockfile_method_pin SET resolution_mode = 'ENGINEER_SELECTED'")
     assert sql("peep_wp2", stack.tenant, "SELECT count(*) FROM wp2.lockfile_method_pin", fetch=True)[0][0] == 1
 
 
-def test_lockfile_hash_follows_section_c(stack):
+def test_lockfile_hash_covers_section_c(stack):
+    """Same header, C filled vs C emptied: the hash must differ (review PR-S2METH-012: generated_at alone differs
+    between two submits, so comparing two submits would pass even if C were not hashed)."""
+    from peep.revision.lockfile import lockfile_hash
     s = stack
     _, rev = _resolved(s)
     s.call("POST", f"/revisions/{rev}:submit", 200)
-    with_pin = s.call("GET", f"/revisions/{rev}/lockfile", 200)["header"]["lockfile_hash"]
-    s.call("POST", f"/revisions/{rev}:return", 200, json={"comments": "drop the analysis"})
-    plan(s, rev)
-    s.call("POST", f"/revisions/{rev}:submit", 200)
-    without = s.call("GET", f"/revisions/{rev}/lockfile", 200)
-    assert without["C"] == [] and without["header"]["lockfile_hash"] != with_pin
+    doc = s.call("GET", f"/revisions/{rev}/lockfile", 200)
+    header, body = doc["header"], {k: doc[k] for k in ("A", "B", "C", "D")}
+    assert body["C"] and lockfile_hash(header, body) == header["lockfile_hash"]
+    assert lockfile_hash(header, {**body, "C": []}) != header["lockfile_hash"]
 
 
 def test_resolving_again_replaces_the_resolution_and_pin(stack):
@@ -351,3 +360,37 @@ def test_a_bad_candidate_range_is_refused_at_load():
     topo = copy.deepcopy(load_file(FIX / "topo.inverters@2.4.0.json"))
     topo["topologies"][0]["method_bindings"][-1]["candidates"][0]["version"] = "1.0"
     assert any("is not a version range" in msg for _, msg in semantic_errors(topo, {}))
+
+
+def test_a_tenant_and_a_system_method_with_different_content_are_both_withheld(stack, database):
+    """Order the publication-time check cannot see (TENANT first, SYSTEM later, review PR-S2METH-013): neither copy is
+    offered, so the tenant's method never silently hides the SYSTEM one (S2M-N-19)."""
+    import copy
+
+    import psycopg
+
+    from peep.db.session import release_unit_of_work, unit_of_work
+    from peep.knowledge.loader import load_file, publish_package
+    from peep.shared.errors import PortError
+
+    from .api_support import FIX
+    s = stack
+    base = load_file(FIX / "methods.modulation@1.0.0.json")
+    tenant_pkg, system_pkg = copy.deepcopy(base), copy.deepcopy(base)
+    for pkg, name, note in ((tenant_pkg, "test.conflict_tenant", "tenant copy"), (system_pkg, "test.conflict_system", "system copy")):
+        pkg["package"], pkg["label"] = name, f"FIXTURE test package ({note}, S2-METH PR-S2METH-013)"
+        pkg["methods"][0]["method"] = "test.x_first"
+        pkg["methods"][0]["assumptions"] = [f"FIXTURE {note}"]
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+        publish_package(u, tenant_pkg, publisher=s.identity.user_id, tenant_id=s.tenant)
+    with psycopg.connect(database, autocommit=True) as c:
+        try:
+            with release_unit_of_work(c) as u:
+                publish_package(u, load_file(FIX / "params.core@1.1.0.json"), publisher=s.identity.user_id,
+                                tenant_id=None, system=True)
+        except PortError as e:
+            assert e.code == "PACKAGE_IMMUTABLE", e                       # already SYSTEM from another test
+        with release_unit_of_work(c) as u:
+            publish_package(u, system_pkg, publisher=s.identity.user_id, tenant_id=None, system=True)
+    listed = [m["method"] for m in s.call("GET", "/methods", 200, params={"limit": 200})["items"]]
+    assert "test.x_first" not in listed and "dc.min_voltage_2l" in listed

@@ -74,7 +74,9 @@ def test_element_list_of_unknown_revision_is_not_found(database):
     # B published no packages: A's tenant packages are invisible to it (other tests may publish SYSTEM packages,
     # which every tenant sees, so the lists need not be empty)
     assert "inv.vsi2l/3w@1.2.0" not in {t["ref"] for t in all_items(b, "/topologies")}
-    assert not [d for d in all_items(b, "/parameter-definitions") if d["package_id"] == "params.core"]
+    # B sees exactly what another tenant without packages sees (only SYSTEM copies, published by other tests)
+    c = Stack(database, "C" + uuid.uuid4().hex[:4], publish=False)
+    assert all_items(b, "/parameter-definitions") == all_items(c, "/parameter-definitions")
 
 
 # ------------------------------------------------------------------ N-113 contexts, N-114 parameter values
