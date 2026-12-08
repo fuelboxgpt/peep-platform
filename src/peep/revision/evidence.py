@@ -10,6 +10,7 @@ bytes and refuses a mismatch with ARTIFACT_HASH_MISMATCH (packet acceptance 5).
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -17,6 +18,7 @@ from uuid import UUID
 
 from psycopg.types.json import Jsonb
 
+from peep.shared.canonical import sha256_hex
 from peep.shared.errors import PortError
 
 MEDIA_JSON = "application/json"
@@ -75,12 +77,40 @@ def record_evidence(c, tenant: UUID, revision: UUID, run_id: UUID, fidelity: str
 
 
 def record_assessment(c, tenant: UUID, revision: UUID, run_id: UUID, assessment: str, counts: dict[str, Any],
-                      reasons: list[str]) -> UUID:
+                      reasons: list[str], coverage: dict[str, Any] | None = None) -> UUID:
+    """``coverage``: what the verdict covers (PR-S2ST-002): the scope and the HARD topology rules not evaluated."""
     aid = uuid.uuid4()
     _register(c, tenant, "ASSESSMENT_RECORD", aid, revision)
-    c.execute("INSERT INTO wp2.assessment_record (tenant_id, id, design_revision_id, run_id, assessment, counts, reasons) "
-              "VALUES (%s,%s,%s,%s,%s,%s,%s)", (tenant, aid, revision, run_id, assessment, Jsonb(counts), Jsonb(reasons)))
+    c.execute("INSERT INTO wp2.assessment_record (tenant_id, id, design_revision_id, run_id, assessment, counts, reasons, "
+              "coverage) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+              (tenant, aid, revision, run_id, assessment, Jsonb(counts), Jsonb(reasons),
+               None if coverage is None else Jsonb(coverage)))
     return aid
+
+
+#: columns of one evidence link, in the order ``record_links`` takes and ``links_of`` returns them
+LINK_FIELDS = ("target_kind", "result_id", "binding_key", "output", "definition", "element_path", "element_kind",
+               "context_key", "governing_context_key")
+
+
+def record_links(c, tenant: UUID, revision: UUID, evidence_id: UUID, links: list[dict[str, Any]]) -> int:
+    """What the evidence supports (S1 T2-11 "links to the result, element path and context"; P-24): one row per
+    stored rule result or method output of the producing run, in the order given. RECORD rows."""
+    for n, k in enumerate(links):
+        c.execute("INSERT INTO wp2.evidence_link (tenant_id, evidence_id, design_revision_id, link_no, target_kind, "
+                  "result_id, result_kind, binding_key, output, definition, element_path, element_kind, context_key, "
+                  "governing_context_key) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (tenant, evidence_id, revision, n, k["target_kind"], k.get("result_id"),
+                   "CONSTRAINT_RESULT" if k.get("result_id") else None, k.get("binding_key"), k.get("output"),
+                   k.get("definition"), k["element_path"], k["element_kind"], k.get("context_key"),
+                   k.get("governing_context_key")))
+    return len(links)
+
+
+def links_of(c, evidence_id: UUID) -> list[dict[str, Any]]:
+    return [dict(zip(LINK_FIELDS, r, strict=True)) for r in c.execute(
+        f"SELECT {', '.join(LINK_FIELDS)} FROM wp2.evidence_link WHERE evidence_id = %s ORDER BY link_no",
+        (evidence_id,)).fetchall()]
 
 
 def evidence_of(c, run_id: UUID) -> EvidenceInfo | None:
@@ -90,6 +120,36 @@ def evidence_of(c, run_id: UUID) -> EvidenceInfo | None:
     return None if r is None else EvidenceInfo(r[0], r[1], r[2], r[3], r[4], r[5].strip(), r[6], r[7])
 
 
-def assessment_of(c, run_id: UUID) -> tuple[str, dict[str, Any], list[str]] | None:
-    r = c.execute("SELECT assessment, counts, reasons FROM wp2.assessment_record WHERE run_id = %s", (run_id,)).fetchone()
-    return None if r is None else (r[0], r[1], r[2])
+def assessment_of(c, run_id: UUID) -> tuple[str, dict[str, Any], list[str], dict[str, Any] | None] | None:
+    """(assessment, counts, reasons, coverage) of the run; coverage is None for a record stored before 0014."""
+    r = c.execute("SELECT assessment, counts, reasons, coverage FROM wp2.assessment_record WHERE run_id = %s",
+                  (run_id,)).fetchone()
+    return None if r is None else (r[0], r[1], r[2], r[3])
+
+
+def verified_run_document(c, run_id: UUID, artifact_id: UUID | None, output_hash: str,
+                          input_hash: str, plan_hash: str) -> tuple[dict[str, Any] | None, list[str]]:
+    """(the run's evidence document, integrity findings) for a replay (PR-S2ST-004): the evidence row names the run's
+    artefact, the artefact's bytes give its sha256, and the document's own hashes and its recomputed output hash are
+    the run's. Any finding means the stored evidence is not what the run produced."""
+    ev = evidence_of(c, run_id)
+    if artifact_id is None or ev is None:
+        return None, [f"run {run_id}: the evidence reference or the artefact of a completed run is missing"]
+    out: list[str] = []
+    if ev.artifact_id != artifact_id:
+        out.append(f"run {run_id}: its evidence names artefact {ev.artifact_id}, the run names {artifact_id}")
+    try:
+        content, _, _ = read_artifact(c, artifact_id)
+    except PortError as e:
+        return None, out + [f"run {run_id}: {e.code}: {e.message}"]
+    try:
+        doc = json.loads(content)
+        claimed = (doc["output_hash"], doc["input_snapshot_hash"], doc["plan_hash"])
+        recomputed = sha256_hex(doc["outputs"])
+    except (ValueError, KeyError, TypeError) as e:
+        return None, out + [f"run {run_id}: the evidence artefact is not a run document ({type(e).__name__})"]
+    if claimed != (output_hash, input_hash, plan_hash):
+        out.append(f"run {run_id}: the evidence artefact carries other hashes than the run record")
+    if recomputed != output_hash:
+        out.append(f"run {run_id}: the outputs in the evidence artefact do not give the run's output_hash")
+    return doc, out

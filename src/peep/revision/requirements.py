@@ -183,7 +183,12 @@ class RequirementServiceImpl:
             sets = ", ".join(f"{k} = %s" for k in FIELDS if k != "key")
             c.execute(f"UPDATE req.requirement SET {sets} WHERE id = %s",
                       (*[d[k] for k in FIELDS if k != "key"], cur.id))
-            return self._one(c, revision, key)
+            new = self._one(c, revision, key)
+            # a value allocated to an input obeys that input's validity range (PR-S2ST-003): WP5's port decides
+            from peep.analysis import allocations as wp5_alloc
+            with as_module(c, "peep_wp5"):
+                wp5_alloc.check_requirement_ranges(c, revision, new)
+            return new
 
     def delete(self, ctx: CallContext, revision: UUID, key: str) -> int:
         """Delete the requirement and, through WP5's port, its allocations and constraint instances; returns how many

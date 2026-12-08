@@ -1017,6 +1017,98 @@
         "title": "EnvelopeIn",
         "type": "object"
       },
+      "EvidenceLinkOut": {
+        "properties": {
+          "binding_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Key"
+          },
+          "context_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: one result over the envelope",
+            "title": "Context Key"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
+          "element_kind": {
+            "title": "Element Kind",
+            "type": "string"
+          },
+          "element_path": {
+            "title": "Element Path",
+            "type": "string"
+          },
+          "governing_context_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Governing Context Key"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output"
+          },
+          "result_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Id"
+          },
+          "target_kind": {
+            "description": "CONSTRAINT_RESULT or METHOD_OUTPUT",
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_kind",
+          "element_path",
+          "element_kind"
+        ],
+        "title": "EvidenceLinkOut",
+        "type": "object"
+      },
       "EvidenceOut": {
         "properties": {
           "artifact_id": {
@@ -1042,6 +1134,14 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "links": {
+            "description": "What the evidence supports: each stored rule result and method output with its design element path and operating context (NEW, S2-ST, PROPOSED; S1 T2-11 / P-24). Empty for evidence stored before migration 0014",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceLinkOut"
+            },
+            "title": "Links",
+            "type": "array"
           },
           "media_type": {
             "title": "Media Type",
@@ -1421,6 +1521,58 @@
           "next_cursor"
         ],
         "title": "MethodPage",
+        "type": "object"
+      },
+      "MilestoneIn": {
+        "additionalProperties": false,
+        "description": "A lock-stage milestone of the design (NEW, S2-ST; S1 §7.2 I-1 record_milestone; AIB §8.2).",
+        "properties": {
+          "lock_stage": {
+            "enum": [
+              "PRODUCT_CONFIGURATION",
+              "REQUIREMENTS_BASELINE",
+              "ARCHITECTURE_SELECTION",
+              "DESIGN_FREEZE"
+            ],
+            "title": "Lock Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lock_stage"
+        ],
+        "title": "MilestoneIn",
+        "type": "object"
+      },
+      "MilestoneOut": {
+        "properties": {
+          "lock_stage": {
+            "title": "Lock Stage",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by": {
+            "format": "uuid",
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_id",
+          "lock_stage",
+          "recorded_by",
+          "recorded_at"
+        ],
+        "title": "MilestoneOut",
         "type": "object"
       },
       "PackageOut": {
@@ -2861,6 +3013,19 @@
               }
             ],
             "title": "Assessment"
+          },
+          "assessment_coverage": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the verdict covers (NEW, S2-ST, PROPOSED): scope ALLOCATED_RULES_ONLY and the HARD rules of the pinned topologies that no allocation instantiated, so they were not evaluated. Null for a FAILED run and for a run stored before migration 0014",
+            "title": "Assessment Coverage"
           },
           "assessment_reasons": {
             "items": {
@@ -5798,6 +5963,150 @@
           }
         },
         "summary": "Verify the lockfile by recomputation and re-instantiation (N.2)",
+        "tags": [
+          "revisions"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/milestones": {
+      "get": {
+        "operationId": "list_milestones_api_v1_revisions__revision_id__milestones_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MilestoneOut"
+                  },
+                  "title": "Response List Milestones Api V1 Revisions  Revision Id  Milestones Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "The lock-stage milestones recorded on a revision (NEW, S2-ST)",
+        "tags": [
+          "revisions"
+        ]
+      },
+      "post": {
+        "operationId": "record_milestone_api_v1_revisions__revision_id__milestones_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MilestoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MilestoneOut"
+                  },
+                  "title": "Response Record Milestone Api V1 Revisions  Revision Id  Milestones Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Record a lock-stage milestone on a draft; values locked at or before it then refuse changes (NEW, S2-ST; S1 I-1 record_milestone, N-14)",
         "tags": [
           "revisions"
         ]

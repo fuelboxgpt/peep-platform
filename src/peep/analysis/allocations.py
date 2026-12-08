@@ -39,7 +39,8 @@ from uuid import UUID
 import psycopg
 
 from peep.db.session import as_module, unit_of_work
-from peep.parameters.units import UnitError, same_dimension
+from peep.parameters.definitions import range_violation, show_range
+from peep.parameters.units import UnitError, convert, same_dimension
 from peep.revision import lockfile as wp2_lockfile
 from peep.revision import requirements as wp2_req
 from peep.revision import state_port as wp2
@@ -236,6 +237,7 @@ class _Def:
     applies_to: list[str]
     package_version_id: UUID
     value_forms: tuple[str, ...] = ()
+    validity: dict[str, Any] | None = None       # declared validity range in ``unit`` (S2-ST; OI-063)
 
 
 def _definition(c, revision: UUID, key: str) -> _Def:
@@ -243,28 +245,60 @@ def _definition(c, revision: UUID, key: str) -> _Def:
     (PR-S2RUNA-005); if none is pinned yet, as WP3 picks it (own tenant before SYSTEM, then the highest version)."""
     with as_module(c, "peep_wp2"):
         pinned = wp2_lockfile.pinned_package_ids(c, revision)
-    rows = c.execute("SELECT d.unit, d.bindable_kind, d.applies_to, p.version, d.tenant_id IS NULL, p.id, d.value_forms "
+    rows = c.execute("SELECT d.unit, d.bindable_kind, d.applies_to, p.version, d.tenant_id IS NULL, p.id, d.value_forms, "
+                     "d.content->'validity' "
                      "FROM wp3.parameter_definition_version d JOIN wp2.package_version p ON p.id = d.package_version_id "
                      "WHERE d.key = %s", (key,)).fetchall()
     if not rows:
         raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {key} is not visible")
     rows.sort(key=lambda r: (r[5] not in pinned, r[4], [-int(x) for x in r[3].split(".")]))
-    unit, kind, applies, _, _, pv, forms = rows[0]
-    return _Def(key, unit or "", kind, list(applies or []), pv, tuple(forms or ()))
+    unit, kind, applies, _, _, pv, forms, validity = rows[0]
+    return _Def(key, unit or "", kind, list(applies or []), pv, tuple(forms or ()), validity or None)
+
+
+def range_finding(d: _Def, value: float, unit: str | None) -> str | None:
+    """Text of a validity-range violation of ``value`` for definition ``d``, or None (PR-S2ST-003; OI-063). A unit of
+    another dimension is not this check's finding (UNIT_DIMENSION_MISMATCH and the type check report it)."""
+    if not d.validity:
+        return None
+    try:
+        bad = range_violation(convert(float(value), unit, d.unit), d.validity)
+    except (UnitError, TypeError, ValueError):
+        return None
+    if bad is None:
+        return None
+    return f"{d.key} = {float(value):g} {unit or ''}".rstrip() + f" is outside its declared validity range ({show_range(d.validity, d.unit)})"
+
+
+def _requirement_range(d: _Def, req: wp2_req.Requirement) -> None:
+    """A requirement value allocated to an input obeys the input's validity range (PR-S2ST-003)."""
+    if req.unknown or req.value is None:
+        return
+    bad = range_finding(d, req.value, req.unit)
+    if bad:
+        raise PortError("PARAM_RANGE_VIOLATION", f"requirement {req.key}: {bad}",
+                        details={"definition": d.key, "requirement": req.key, "value": req.value,
+                                 "unit": req.unit or "", "range": f"range ({show_range(d.validity, d.unit)})",
+                                 "validity": d.validity, "validity_unit": d.unit})
+
+
+def stage_ports(c, tr: UUID) -> tuple[str, dict[str, str]]:
+    """(root object type key, port name -> port type key) of a topology revision's stage object."""
+    root, root_key = c.execute("SELECT o.id, o.key FROM wp4a.topology_revision r JOIN wp4a.object_type o "
+                               "ON o.id = r.root_object_type_id WHERE r.id = %s", (tr,)).fetchone()
+    return root_key, dict(c.execute("SELECT d.name, t.key FROM wp4a.port_def d JOIN wp4a.port_type t "
+                                    "ON t.id = d.port_type_id WHERE d.object_type_id = %s", (root,)).fetchall())
 
 
 def _check_bind(c, tr: UUID, d: _Def, bind: str) -> None:
     """The bind must reach a port of the stage's root object (or the root itself) to which the definition applies:
     bindable kind and ``applies_to`` (object type for ``self``, port type for ``self:PORT``) (PR-S2RUNA-004)."""
-    root, root_key = c.execute("SELECT o.id, o.key FROM wp4a.topology_revision r JOIN wp4a.object_type o "
-                               "ON o.id = r.root_object_type_id WHERE r.id = %s", (tr,)).fetchone()
+    root_key, ports = stage_ports(c, tr)
     if bind == "self":
         if d.bindable_kind != "DESIGN_OBJECT" or root_key not in d.applies_to:
             raise PortError("ALLOCATION_TARGET_INVALID", f"{d.key} does not apply to the stage object {root_key}",
                             details={"definition": d.key, "bind": bind})
         return
-    ports = dict(c.execute("SELECT d.name, t.key FROM wp4a.port_def d JOIN wp4a.port_type t ON t.id = d.port_type_id "
-                           "WHERE d.object_type_id = %s", (root,)).fetchall())
     name = bind.split(":", 1)[1]
     if name not in ports:
         raise PortError("ALLOCATION_TARGET_INVALID", f"the stage object {root_key} has no port {name}",
@@ -303,6 +337,7 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
     d_in = _definition(c, revision, spec.input_definition)
     if req.unit is not None:                                  # known or UNKNOWN: a given unit is checked (PR-S2RUNA-002)
         _dims(req.unit, d_in.unit, spec.input_definition)
+    _requirement_range(d_in, req)
     source = {"requirement": req.key}
     if spec.kind == "DIRECT":
         (rules,), = c.execute("SELECT constraints FROM wp4a.topology_revision WHERE id = %s", (tr,)).fetchall()
@@ -439,6 +474,19 @@ def remove_for_requirement(c, revision: UUID, requirement_id: UUID) -> int:
     """Delete the allocations of one requirement (their constraint instances cascade). Call as ``peep_wp5``."""
     return len(c.execute("DELETE FROM req.requirement_allocation WHERE design_revision_id = %s AND requirement_id = %s "
                          "RETURNING id", (revision, requirement_id)).fetchall())
+
+
+def check_requirement_ranges(c, revision: UUID, req: wp2_req.Requirement) -> None:
+    """PARAM_RANGE_VIOLATION when the requirement's (new) value is outside the validity range of an input it is
+    allocated to: WP2 calls this before it stores a changed requirement (PR-S2ST-003). Call as ``peep_wp5``."""
+    for (idef,) in c.execute("SELECT DISTINCT input_definition FROM req.requirement_allocation "
+                             "WHERE design_revision_id = %s AND requirement_id = %s ORDER BY 1",
+                             (revision, req.id)).fetchall():
+        try:
+            d = _definition(c, revision, idef)
+        except PortError:
+            continue                                   # the allocation finding reports a missing definition
+        _requirement_range(d, req)
 
 
 def serialise(c, revision: UUID) -> list[dict[str, Any]]:

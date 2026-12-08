@@ -89,6 +89,25 @@ def open_findings(c, revision: UUID) -> list[str]:
         (revision,)).fetchall()]
 
 
+#: AIB Rev 1.1 §6.2: "INCOMPLETE … a structural finding (CV-02, STRUCTURE_UNDETERMINED)". PORT_UNBOUND (GC-08) is
+#: not named there: it stays a P6 freeze finding only (PR-S2ST-002).
+ASSESSMENT_CODES = ("CV-02", "STRUCTURE_UNDETERMINED")
+
+
+def assessment_findings(c, revision: UUID) -> list[str]:
+    """The open structural findings that make an engineering assessment INCOMPLETE (AIB §6.2), as text lines in
+    code-point order: CV-02 and STRUCTURE_UNDETERMINED from a fresh run of every structural check, and the
+    STRUCTURE_UNDETERMINED findings stored when a stage could not be instantiated. Computed from the structure, so a
+    frozen revision always gives the same lines. Call as ``peep_wp4a`` (WP5's run and plan)."""
+    from peep.design_model.validation import run_checks
+    out = {(x.code, x.element_path or "", x.message) for x in run_checks(c, revision, "sys")
+           if x.code in ASSESSMENT_CODES}
+    out |= {(code, path or "", msg) for code, path, msg in c.execute(
+        "SELECT code, element_path, message FROM wp4a.structure_finding WHERE design_revision_id = %s "
+        "AND code = 'STRUCTURE_UNDETERMINED' AND run_scope NOT LIKE 'bind:%%'", (revision,)).fetchall()}
+    return [f"{code} {path}: {msg}" for code, path, msg in sorted(out)]
+
+
 def replay_plan(c, revision: UUID) -> dict[str, Any] | None:
     """What a re-instantiation needs, from the pinned knowledge ids (PR-S1-008); None without a system root."""
     from peep.parameters.configuration import stage_configurations

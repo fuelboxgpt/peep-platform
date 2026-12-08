@@ -29,6 +29,7 @@ from peep.parameters import revision_port as wp3_port
 from peep.revision import content as content_mod
 from peep.revision import evidence as wp2_evidence
 from peep.revision import lockfile
+from peep.revision import milestones as milestones_mod
 from peep.revision.audit import record_rejected_frozen_write  # noqa: F401  (re-exported, TR-5)
 from peep.revision.ports import (
     FreezeClass,
@@ -58,7 +59,11 @@ def _freeze_assessment(run) -> tuple[str, str]:
         return "UNKNOWN", f"latest run {run.id} is stale (inputs or plan changed since the run)"
     if run.assessment is None:
         return "UNKNOWN", f"latest run {run.id} {run.status} without an assessment"
-    return _FREEZE_ASSESSMENT[run.assessment], f"run {run.id} assessment {run.assessment} (current)"
+    basis = f"run {run.id} assessment {run.assessment} (current)"
+    rules = (run.coverage or {}).get("unevaluated_hard_rules") or []
+    if rules:                                    # PR-S2ST-002: the freeze result says what the verdict covers
+        basis += "; covers allocated rules only, not evaluated: " + ", ".join(rules)
+    return _FREEZE_ASSESSMENT[run.assessment], basis
 
 #: WP2's own revision-scoped content tables copied by create_draft(parent=…) (S1 §6.3); WP3 and WP4A copy theirs.
 WP2_COPY_TABLES: tuple[tuple[str, str], ...] = (
@@ -273,6 +278,43 @@ class RevisionServiceImpl:
             self._audit(c, ctx, "REJECT", revision)
         return RevisionState.REJECTED
 
+    # ------------------------------------------------------------------ N-14 lock-stage milestones (S2-ST)
+    def record_milestone(self, ctx: CallContext, revision: DesignRevisionId, lock_stage: str) -> None:
+        """S1 §7.2 I-1 ``record_milestone(rev, lock_stage)``: precondition DRAFT; effect "Milestone row; values locked
+        at or before it need a change request"; error LOCK_STAGE_PASSED. Here LOCK_STAGE_PASSED means the milestone, or
+        a later one, is already recorded on this revision (a milestone is passed once). An AI actor cannot record one."""
+        ctx.with_budget(10).check("record_milestone")
+        if lock_stage not in milestones_mod.ORDER:
+            raise PortError("REQ_SCHEMA_INVALID", f"lock_stage must be one of {list(milestones_mod.ORDER)}")
+        if ctx.actor.kind.value == "AI":
+            raise PortError("STATUS_NOT_PERMITTED", "an AI actor cannot record a milestone")
+        with self._uow() as c:
+            state = self._lock(c, revision)[0]
+            if state in ("FROZEN", "SUPERSEDED"):
+                raise PortError("REVISION_FROZEN", f"revision {revision} is {state}")
+            if state != "DRAFT":
+                raise PortError("REVISION_NOT_EDITABLE", f"a milestone is recorded on a DRAFT (state {state})")
+            done = milestones_mod.passed(c, revision)
+            if milestones_mod.locked(lock_stage, done):
+                raise PortError("LOCK_STAGE_PASSED", f"milestone {done} is already recorded on revision {revision}; "
+                                f"{lock_stage} is at or before it",
+                                details={"definition": f"milestone {lock_stage}", "lock_stage": done, "milestone": done})
+            claim_edit(c, revision, ctx.expected_version)         # N-115: it changes what may be edited
+            c.execute("INSERT INTO wp2.revision_milestone (tenant_id, design_revision_id, lock_stage, actor_id) "
+                      "VALUES (%s,%s,%s,%s)", (self.tenant, revision, lock_stage, ctx.actor.id))
+            self._audit(c, ctx, f"MILESTONE:{lock_stage}", revision)
+
+    def list_milestones(self, ctx: CallContext, revision: DesignRevisionId) -> list[tuple[str, UUID, Any]]:
+        """(lock stage, actor, recorded at) of every milestone of the revision, in AIB §8.2 order.
+        Errors: REVISION_NOT_FOUND."""
+        ctx.with_budget(5).check("list_milestones")
+        with self._uow() as c:
+            if not c.execute("SELECT 1 FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone():
+                raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+            rows = c.execute("SELECT lock_stage, actor_id, recorded_at FROM wp2.revision_milestone "
+                             "WHERE design_revision_id = %s", (revision,)).fetchall()
+        return sorted((tuple(r) for r in rows), key=lambda r: milestones_mod.ORDER.index(r[0]))
+
     # ------------------------------------------------------------------ R-05 freeze
     def request_freeze(self, ctx: CallContext, revision: DesignRevisionId, freeze_class: FreezeClass,
                        idempotency_key: str) -> FreezeEvaluation:
@@ -399,7 +441,10 @@ class RevisionServiceImpl:
             p7 = self._p7(c, revision, run)
             soft = wp5_runs.soft_failures(c, run.id) if run else []
         run_line = run.line() if run else "RUN: no calculation run for this revision"
-        out.append((PreconditionResult("P5", True, tuple(p5 + open_findings + [run_line])), True))
+        # what the verdict covers is said on every freeze result (PR-S2ST-002, D-2 option b)
+        cov_line = wp5_runs.coverage_line(run.coverage) if run else None
+        out.append((PreconditionResult("P5", True, tuple(p5 + open_findings + [run_line]
+                                                         + ([cov_line] if cov_line else []))), True))
         # P6: unconnected required terminals (CV-02) and, by GC-08, unbound required ports (PORT_UNBOUND, N-90);
         # reported for a WORKING freeze, blocking for RELEASE
         p6 = [f"{f[0]} {f[2]}" for f in fresh_sys if f[0] in ("CV-02", "PORT_UNBOUND")]
@@ -456,9 +501,10 @@ class RevisionServiceImpl:
             if not run.current:
                 f.append(f"assessment of run {run.id} is stale")
             f += [f"{x}: needs an approved waiver; waivers are not available yet (later stage)" for x in soft]
+        cov = wp5_runs.coverage_line(run.coverage) if run else None
         if f:
-            return PreconditionResult("P8", False, tuple(f))
-        return PreconditionResult("P8", True, (f"assessment FEASIBLE and current (run {run.id})",))
+            return PreconditionResult("P8", False, tuple(f) + ((cov,) if cov else ()))
+        return PreconditionResult("P8", True, (f"assessment FEASIBLE and current (run {run.id})",) + ((cov,) if cov else ()))
 
     @staticmethod
     def _p9(c, run) -> PreconditionResult:
@@ -649,6 +695,9 @@ class RevisionServiceImpl:
     def list_replays(self, ctx: CallContext, revision: DesignRevisionId) -> list[ReplayReport]:
         ctx.with_budget(5).check("list_replays")
         with self._uow() as c:
+            # a missing or another tenant's revision is REVISION_NOT_FOUND, as on every revision route (PR-S2ST-009)
+            if not c.execute("SELECT 1 FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone():
+                raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
             return [self._replay_info(r) for r in c.execute(
                 self._REPLAY + "WHERE design_revision_id = %s ORDER BY created_at DESC, id", (revision,)).fetchall()]
 
@@ -681,13 +730,14 @@ class RevisionServiceImpl:
             ver = None
             # the verification stopped: the failed part is false, the parts it never reached are null (PR-S2REL-015)
             integrity = {"lockfile_hash_ok": None, "package_hashes_ok": None, "structure_hashes_ok": None,
-                         "content_hash_ok": None, "method_hashes_ok": None, "mismatches": [f"{e.code}: {e}"],
-                         "stopped": e.code}
+                         "content_hash_ok": None, "method_hashes_ok": None, "stored_results_ok": None,
+                         "mismatches": [f"{e.code}: {e}"], "stopped": e.code}
             integrity["structure_hashes_ok" if e.code == "STRUCTURE_HASH_MISMATCH" else "lockfile_hash_ok"] = False
         if ver is not None:
             integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
                          "structure_hashes_ok": ver.structure_hashes_ok, "content_hash_ok": ver.content_hash_ok,
-                         "method_hashes_ok": ver.method_hashes_ok, "mismatches": list(ver.mismatches)}
+                         "method_hashes_ok": ver.method_hashes_ok, "stored_results_ok": None,
+                         "mismatches": list(ver.mismatches)}
         with self._uow() as c:
             pinned = runtime.stored(c, revision)
         now = runtime.current()
@@ -700,15 +750,8 @@ class RevisionServiceImpl:
             # the structure finding is the more specific one (S1 T2-15: an altered structure hash is STRUCTURE_HASH_MISMATCH)
             code = "STRUCTURE_HASH_MISMATCH" if integrity["structure_hashes_ok"] is False else "LOCKFILE_INTEGRITY_FAILURE"
             with self._uow() as c:
-                rid = self._store_replay(c, ctx, revision, "INTEGRITY_FAILURE", lf_hash, integrity, rt, [])
-                c.execute("INSERT INTO wp2.replay_quarantine (tenant_id, design_revision_id, replay_report_id, code, "
-                          "mismatches) VALUES (%s,%s,%s,%s,%s)",
-                          (self.tenant, revision, rid, code, Jsonb(integrity["mismatches"])))
-                self._audit(c, ctx, f"SECURITY:{code}", revision, before=lf_hash)
-            raise PortError(code, f"revision {revision} failed integrity verification; quarantined for replay: "
-                            + "; ".join(integrity["mismatches"][:3]),
-                            details={"revision": str(revision), "replay_report_id": str(rid),
-                                     "mismatches": integrity["mismatches"]})
+                raise_it = self._quarantine(c, ctx, revision, code, lf_hash, integrity, rt, [])
+            raise raise_it
         ctx.check("replay")
         with self._uow() as c:
             named = c.execute("SELECT run_id FROM wp2.freeze_evaluation WHERE design_revision_id = %s AND passed",
@@ -722,10 +765,35 @@ class RevisionServiceImpl:
                     rep["runtime_differences"] = runtime.run_runtime_differences(manifest, now, "now")
                     rep["named_by_freeze"] = bool(named and named[0] == run_id)
                     runs.append(rep)
-            outcome = self._replay_outcome([r["result"] for r in runs])
-            rid = self._store_replay(c, ctx, revision, outcome, lf_hash, integrity, rt, runs)
-            r = c.execute(self._REPLAY + "WHERE id = %s", (rid,)).fetchone()
+            # stored results or evidence that do not give their run's output hash are an integrity failure of the
+            # frozen revision: same quarantine and security audit event as a lockfile mismatch (PR-S2ST-004)
+            bad = [d for r in runs if r["result"] == "INTEGRITY_FAILURE" for d in r["differences"]]
+            integrity["stored_results_ok"] = not bad
+            raise_it = None
+            if bad:
+                integrity["mismatches"] = list(integrity["mismatches"]) + bad
+                raise_it = self._quarantine(c, ctx, revision, "LOCKFILE_INTEGRITY_FAILURE", lf_hash, integrity, rt, runs)
+            else:
+                outcome = self._replay_outcome([r["result"] for r in runs])
+                rid = self._store_replay(c, ctx, revision, outcome, lf_hash, integrity, rt, runs)
+                r = c.execute(self._REPLAY + "WHERE id = %s", (rid,)).fetchone()
+        if raise_it is not None:
+            raise raise_it
         return self._replay_info(r)
+
+    def _quarantine(self, c, ctx: CallContext, revision: UUID, code: str, lf_hash: str | None,
+                    integrity: dict[str, Any], rt: dict[str, Any], runs: list[dict[str, Any]]) -> PortError:
+        """Store the INTEGRITY_FAILURE report, quarantine the revision for replay and write the security audit event
+        (AIB §7.2 item 3; S1 T2-14, T2-15). Returns the error to raise after the transaction has committed."""
+        rid = self._store_replay(c, ctx, revision, "INTEGRITY_FAILURE", lf_hash, integrity, rt, runs)
+        c.execute("INSERT INTO wp2.replay_quarantine (tenant_id, design_revision_id, replay_report_id, code, "
+                  "mismatches) VALUES (%s,%s,%s,%s,%s)",
+                  (self.tenant, revision, rid, code, Jsonb(integrity["mismatches"])))
+        self._audit(c, ctx, f"SECURITY:{code}", revision, before=lf_hash)
+        return PortError(code, f"revision {revision} failed integrity verification; quarantined for replay: "
+                         + "; ".join(integrity["mismatches"][:3]),
+                         details={"revision": str(revision), "replay_report_id": str(rid),
+                                  "mismatches": integrity["mismatches"]})
 
     @staticmethod
     def _replay_outcome(results: list[str]) -> str:
