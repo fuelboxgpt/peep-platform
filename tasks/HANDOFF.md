@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-08 ~14:30 IST, at the commit that writes this line (S2-METH built, open as PR #28, independent review r1 running).
+Last updated: 2026-12-08 ~15:40 IST, at the commit that writes this line (S2-METH: 3 review rounds, r3 ACCEPT, CI green, owner answered S2M-N-01…19 (DR-056); waiting for the owner's merge of PR #28).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -42,12 +42,12 @@ The dashboard "Reviews" table lists every round and its verdict.
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **S2-METH** (#28, branch `task/S2-METH`): fidelity L0–L6, method package format, `dc.min_voltage_2l` kernel, `methods.modulation@1.0.0` + `topo.inverters@2.4.0` (TC-05) + `params.core@1.1.0`, migration 0010 (wp5, section C), analysis plan + D.11.1 resolution, freeze P1 check, API (`/methods`, `/revisions/{id}/analyses`, `…/analyses:resolve`); 2098 tests; NEW items S2M-N-01…12 in `tasks/S2-METH/RESULT_r1.md`. Review r1 running |
+| Open PR | **S2-METH** (#28, branch `task/S2-METH`): fidelity L0–L6, method package format, `dc.min_voltage_2l` kernel, `methods.modulation@1.0.0` + `topo.inverters@2.4.0` (TC-05) + `params.core@1.1.0`, migration 0010 (wp5, section C), analysis plan + D.11.1 resolution, freeze P1 check, API (`/methods`, `/revisions/{id}/analyses`, `…/analyses:resolve`); 2098 tests; frozen kernel files (one stdlib-only file per method version, re-checked at freeze); reviews r1, r2 ACCEPT_WITH_CHANGES, **r3 ACCEPT**; owner answers S2M-N-01…19 recorded (DR-056); open items OI-065, OI-066 (S2-RUN). Waiting for the owner's merge |
 | S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
 | UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
 | Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
-| Tests | 2,098 passed + 267 skipped (spike engine B) on the S2-METH branch; UI: 16 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
+| Tests | 2,127 passed + 267 skipped (spike engine B) on the S2-METH branch; UI: 16 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
 | Owner checks | **PT-01 (install) and PT-02 (health) PASSED** on the owner's Windows PC, 2026-12-08 (app log: six packages published, server up). PT-03…PT-09 still open (PT-03 waits for S2-RUN) |
 | EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only: source PDFs (WP4A, S1 Rev 0.2, CP, AIB, v2.3) in `projects/PEEP/source/`; lineage comparison and disagreement register in `audit/consolidated/` |
 | Dashboard | Refreshed after every finished task (owner, 7 Dec: no scheduled refresh) from `tools/dashboard/status.py` |
@@ -55,7 +55,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **S2-METH**: review loop on PR #28 until ACCEPT → owner card for S2M-N-01…12 → owner merge. Then **S2-RUN** (requirements and allocations, one CalculationRun, evidence). Shipped set is now 9 packages (tests, smoke test and install guide updated).
+1. **S2-METH**: owner merges PR #28. Then **S2-RUN** (requirements and allocations, one CalculationRun, evidence). Shipped set is now 9 packages (tests, smoke test and install guide updated).
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
 3. DR-015 fidelity levels before S2-METH.
 4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
