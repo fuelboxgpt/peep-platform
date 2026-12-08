@@ -1,12 +1,13 @@
-"""WP2 lockfile: pins (sections A and B, CL-11c), header and lockfile_hash (CL-11e) — S1 §4.6, §6.4.
+"""WP2 lockfile: pins (sections A and B, CL-11c; C, S2-METH), header and lockfile_hash (CL-11e) — S1 §4.6, §6.4.
 
 WP2 owns the lockfile tables. Other modules call these functions (WP2's in-process port) inside their own
 transaction after switching to ``peep_wp2``; they never write the tables themselves.
 
 lockfile_hash (SRC Rev 1.1 §7.2): SHA-256 over canonical JSON of all sections except the hash itself. The header
 fields other than the hash are part of the hashed text. Section C follows GC-01 (APPROVED): exactly the method
-bindings the analysis plan requires, empty while the plan is empty (S1 has no analysis plan). D is empty without
-component assignments. E is absent until OD-06.
+resolutions of the analysis plan, empty while the plan is empty; the plan is the engineer's explicit list (DR-055
+item 3) and WP5 pins its resolutions through ``pin_method`` / ``unpin_method``. D is empty without component
+assignments. E is absent until OD-06.
 """
 
 from __future__ import annotations
@@ -44,6 +45,37 @@ def pin_topology(c, tenant: UUID, revision: UUID, stage_object_id: UUID, stage_p
               "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
               (tenant, revision, stage_object_id, stage_path, topology_revision_id, package_version_id, structure_hash,
                instantiated_structure_hash))
+
+
+def topology_pins(c, revision: UUID) -> list[tuple[str, UUID]]:
+    """Section B as (stage path, topology revision id), for WP5's analysis plan (S2-METH)."""
+    return [(r[0], r[1]) for r in c.execute(
+        "SELECT stage_path, topology_revision_id FROM wp2.lockfile_topology_pin WHERE design_revision_id = %s "
+        "ORDER BY stage_path", (revision,)).fetchall()]
+
+
+def pin_method(c, tenant: UUID, revision: UUID, method_resolution_id: UUID, binding_key: str, method_version_id: UUID,
+               package_version_id: UUID, method_hash: str, resolution_mode: str) -> None:
+    """Section C: one entry per resolved analysis of the plan; the method package (and its closure) goes into A first."""
+    pin_packages(c, tenant, revision, package_version_id)
+    c.execute("DELETE FROM wp2.lockfile_method_pin WHERE design_revision_id = %s AND binding_key = %s",
+              (revision, binding_key))
+    c.execute("INSERT INTO wp2.lockfile_method_pin (tenant_id, design_revision_id, method_resolution_id, binding_key, "
+              "method_version_id, package_version_id, method_hash, resolution_mode) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+              (tenant, revision, method_resolution_id, binding_key, method_version_id, package_version_id, method_hash,
+               resolution_mode))
+
+
+def unpin_method(c, revision: UUID, binding_key: str) -> None:
+    c.execute("DELETE FROM wp2.lockfile_method_pin WHERE design_revision_id = %s AND binding_key = %s",
+              (revision, binding_key))
+
+
+def method_pins(c, revision: UUID) -> dict[str, UUID]:
+    """binding key -> method resolution id of every section C pin (for WP2's freeze check)."""
+    return {r[0]: r[1] for r in c.execute(
+        "SELECT binding_key, method_resolution_id FROM wp2.lockfile_method_pin WHERE design_revision_id = %s",
+        (revision,)).fetchall()}
 
 
 def update_instantiated_hash(c, revision: UUID, stage_path: str, instantiated_structure_hash: str) -> None:
@@ -102,11 +134,18 @@ def sections(c, revision: UUID) -> dict[str, Any]:
             "JOIN wp4a.topology_revision r ON r.id = t.topology_revision_id JOIN wp4a.topology_variant v ON v.id = r.variant_id "
             "JOIN wp4a.topology_definition d ON d.id = v.definition_id WHERE t.design_revision_id = %s ORDER BY t.stage_path",
             (revision,)).fetchall()]
-    return {"A": a, "B": b, "C": [], "D": []}
+    c_ = [{"binding_key": bk, "method": f"{mk}@{mv}", "method_hash": mh.strip(),
+           "method_package": {"package_id": pkg, "semver": ver}, "resolution_mode": mode}
+          for bk, mk, mv, mh, pkg, ver, mode in c.execute(
+            "SELECT m.binding_key, v.method_key, v.semver, m.method_hash, p.package_id, p.version, m.resolution_mode "
+            "FROM wp2.lockfile_method_pin m JOIN wp5.method_version v ON v.id = m.method_version_id "
+            "JOIN wp2.package_version p ON p.id = m.package_version_id WHERE m.design_revision_id = %s "
+            "ORDER BY m.binding_key", (revision,)).fetchall()]
+    return {"A": a, "B": b, "C": c_, "D": []}
 
 
 def lockfile_hash(header: dict[str, Any], body: dict[str, Any]) -> str:
-    """SHA-256 of canonical JSON of the header (without lockfile_hash) and sections A–D (E absent)."""
+    """SHA-256 of canonical JSON of the header (without lockfile_hash) and sections A–D (E absent; C since S2-METH)."""
     head = {k: v for k, v in header.items() if k != "lockfile_hash"}
     return sha256_hex({"header": head, **body})
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from peep.analysis import revision_port as wp5_port
 from peep.db.session import as_module
 from peep.design_model import revision_port as wp4a_port
 from peep.parameters import revision_port as wp3_port
@@ -30,8 +31,15 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
         structure = wp4a_port.serialise(c, revision)
     with as_module(c, "peep_wp3"):
         parameters = wp3_port.serialise(c, revision)
+    with as_module(c, "peep_wp5"):
+        plan = wp5_port.serialise(c, revision)
     body = lockfile.sections(c, revision)
-    return {**structure, **parameters, "lockfile_package_pins": body["A"], "lockfile_topology_pins": body["B"]}
+    out = {**structure, **parameters, "lockfile_package_pins": body["A"], "lockfile_topology_pins": body["B"]}
+    # WP5's plan and section C only when there is a plan, so content hashes of revisions without one keep the value
+    # they had before S2-METH (S2M-N-06)
+    if plan["analysis_plan"]:
+        out.update(plan, lockfile_method_pins=body["C"])
+    return out
 
 
 def content_hash(c, revision: UUID, lockfile_hash: str) -> str:

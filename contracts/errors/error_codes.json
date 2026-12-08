@@ -1,5 +1,5 @@
 {
-  "catalogue_version": "0.3.7-draft",
+  "catalogue_version": "0.3.8-draft",
   "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04). Codes with source 'CL-07b \u2026' were added by CL-07b (REST API) and approved by the owner on 2026-12-07.",
   "retryable_values": {
     "no": "never retried",
@@ -1003,6 +1003,30 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "{definition} does not take this value"
+    },
+    {
+      "code": "INVALID_INPUT",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Per-context method status: an input value is not a valid number (NaN or infinite) or has the wrong form; no value computed",
+      "owner": "WP5",
+      "source": "Rev 3.0 Part G G-01 item 10; S2-METH",
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "ERROR",
+      "user_message": "Input {input} is not a valid value in context {context_key}"
+    },
+    {
+      "code": "UNKNOWN_INPUT",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Per-context method status: a required input is UNKNOWN; it is never defaulted and no value is computed",
+      "owner": "WP5",
+      "source": "Rev 3.0 Part G G-01 item 10; D.11.3 status propagation; S2-METH",
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "WARNING",
+      "user_message": "Input {input} is unknown in context {context_key}"
     }
   ],
   "surface_values": {

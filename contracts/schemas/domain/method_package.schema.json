@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/method_package.schema.json",
+  "title": "Method package file (DRAFT 0.1.0, task S2-METH)",
+  "description": "METHOD knowledge package (Part D D.3: one versioned package holding one or more method manifests, each with its own version). Subset of the D.3.1 manifest needed by S2-METH; field set NEW (S2-METH, DR-055). Solver, uncertainty, component-curve and wheel-signature fields come with the tasks that need them. Projected into wp5.method_version by the package loader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["package", "version", "package_type", "change_class", "methods"],
+  "properties": {
+    "package": {"$ref": "../common/ids.schema.json#/$defs/package_id"},
+    "version": {"$ref": "../common/ids.schema.json#/$defs/semver"},
+    "package_type": {"const": "METHOD"},
+    "change_class": {"enum": ["PATCH", "MINOR", "MAJOR"]},
+    "label": {"type": "string"},
+    "description": {"type": "string"},
+    "requires": {
+      "type": "array",
+      "items": {"type": "object", "additionalProperties": false, "required": ["package_id", "version"],
+                "properties": {"package_id": {"$ref": "../common/ids.schema.json#/$defs/package_id"},
+                               "version": {"$ref": "../common/ids.schema.json#/$defs/semver"}}},
+      "description": "PARAMETER packages whose definitions the inputs and outputs name"
+    },
+    "methods": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/method"}}
+  },
+  "$defs": {
+    "method_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"},
+    "bind": {
+      "type": "string",
+      "pattern": "^(self|parent|port:[A-Z][A-Z0-9_]*|net:[a-z][a-z0-9_]*)$",
+      "description": "Binding relative to the object the method is applied to (D.3.2; no global keys, C-4)"
+    },
+    "io": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "form"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "definition": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$", "description": "Parameter definition key (from a required PARAMETER package)"},
+        "bind": {"$ref": "#/$defs/bind"},
+        "form": {"enum": ["SCALAR", "ENUM"]},
+        "unit": {"type": "string", "description": "Unit the kernel works in (Pint syntax; '' = dimensionless); checked against the definition at load (D.4)"},
+        "required": {"type": "boolean", "default": true},
+        "enum_values": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
+        "behaviour": {"enum": ["DERIVED"]}
+      }
+    },
+    "vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "inputs", "expect"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "inputs": {"type": "object", "additionalProperties": {"type": ["number", "string", "null"]}},
+        "expect": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "outputs": {"type": "object", "additionalProperties": {"type": "number"}},
+            "status": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}
+          },
+          "minProperties": 1
+        },
+        "tolerance_abs": {"type": "number", "minimum": 0},
+        "source": {"type": "string"}
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "version", "status", "kind", "fidelity", "applies_to", "axis", "inputs", "outputs",
+                   "dimensional_signature", "assumptions", "numerical_policy", "errors", "test_vectors", "implementation", "sources"],
+      "properties": {
+        "method": {"$ref": "#/$defs/method_key"},
+        "version": {"$ref": "../common/ids.schema.json#/$defs/semver"},
+        "status": {"enum": ["DRAFT", "PUBLISHED", "DEPRECATED", "RETIRED"], "description": "Lifecycle (D.3.1); only the owner moves a method to PUBLISHED (DR-055)"},
+        "kind": {"enum": ["SCALAR_EQUATION", "EQUATION_SYSTEM", "ITERATIVE_PROCEDURE", "WAVEFORM", "COUPLED", "OPTIMISATION",
+                          "LOOKUP", "ODE", "SIMULATION", "EMPIRICAL", "SURROGATE"], "description": "D.2 taxonomy"},
+        "fidelity": {"$ref": "../common/ids.schema.json#/$defs/fidelity"},
+        "applies_to": {
+          "type": "object", "additionalProperties": false, "required": ["object_type"],
+          "properties": {"object_type": {"type": "string", "minLength": 1},
+                         "roles": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}}
+        },
+        "axis": {"const": "context", "description": "Vectorised over operating contexts (D.2)"},
+        "inputs": {"type": "array", "items": {"$ref": "#/$defs/io"}},
+        "outputs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/io"}},
+        "dimensional_signature": {"type": "string", "minLength": 1},
+        "applicability": {"$ref": "expression_ast.schema.json"},
+        "assumptions": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "validity_domain": {
+          "type": "object",
+          "additionalProperties": {"type": "object", "additionalProperties": false,
+                                   "properties": {"min": {"type": "number"}, "max": {"type": "number"},
+                                                  "min_exclusive": {"type": "boolean"}}}
+        },
+        "numerical_policy": {
+          "type": "object", "additionalProperties": false, "required": ["dtype", "reproducibility_class", "tolerance"],
+          "properties": {"dtype": {"const": "float64"},
+                         "reproducibility_class": {"enum": ["DETERMINISTIC", "DETERMINISTIC_PLATFORM", "STOCHASTIC"]},
+                         "tolerance": {"type": "object", "additionalProperties": false, "required": ["rel", "abs"],
+                                       "properties": {"rel": {"type": "number", "minimum": 0}, "abs": {"type": "number", "minimum": 0}}}}
+        },
+        "errors": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+                   "description": "Catalogue codes the method can report per context"},
+        "test_vectors": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/vector"}},
+        "implementation": {
+          "type": "object", "additionalProperties": false, "required": ["entry", "source_sha256"],
+          "properties": {"entry": {"type": "string", "pattern": "^peep\\.analysis\\.methods\\.kernels\\.[a-z][a-z0-9_]*:compute$",
+                                   "description": "Frozen in-repo kernel file (standard library only, never edited; a change is a new method version)"},
+                         "source_sha256": {"$ref": "../common/ids.schema.json#/$defs/sha256",
+                                           "description": "SHA-256 of the frozen kernel file's bytes; re-checked at load, at freeze and before a run (D.3.2 'wheel hash' until methods ship as wheels)"}}
+        },
+        "sources": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+      }
+    }
+  }
+}

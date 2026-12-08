@@ -16,7 +16,7 @@ def _pkg(ref: str, *requires: str, label: str = "") -> tuple[str, dict]:
 
 def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     good, problems = read_directory(SHIPPED_DIR)
-    assert len(good) == 6 and problems == []
+    assert len(good) == 9 and problems == []          # S2-METH added params.core 1.1.0, topo.inverters 2.4.0, methods.modulation
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:
         assert p.get("label"), p["package"]

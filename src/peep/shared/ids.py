@@ -36,6 +36,7 @@ class EntityKind(str, Enum):
     PARAMETER_INSTANCE = "PARAMETER_INSTANCE"
     CONSTRAINT_INSTANCE = "CONSTRAINT_INSTANCE"
     METHOD_RESOLUTION = "METHOD_RESOLUTION"
+    ANALYSIS_REQUEST = "ANALYSIS_REQUEST"          # NEW (S2-METH, DR-055 item 3): one analysis of the plan
     REQUIREMENT_ALLOCATION = "REQUIREMENT_ALLOCATION"
     REQUIREMENT_REVISION = "REQUIREMENT_REVISION"
     PARAMETER_PROPOSAL = "PARAMETER_PROPOSAL"
@@ -58,6 +59,7 @@ KIND_INFO: dict[EntityKind, tuple[str, MutabilityClass]] = {
     EntityKind.PARAMETER_INSTANCE: ("WP3", MutabilityClass.CONTENT),
     EntityKind.CONSTRAINT_INSTANCE: ("WP5", MutabilityClass.CONTENT),
     EntityKind.METHOD_RESOLUTION: ("WP5", MutabilityClass.CONTENT),
+    EntityKind.ANALYSIS_REQUEST: ("WP5", MutabilityClass.CONTENT),
     EntityKind.REQUIREMENT_ALLOCATION: ("WP5", MutabilityClass.CONTENT),
     EntityKind.REQUIREMENT_REVISION: ("WP2", MutabilityClass.CONTENT),
     EntityKind.PARAMETER_PROPOSAL: ("WP3", MutabilityClass.RECORD),

@@ -74,7 +74,10 @@ def test_element_list_of_unknown_revision_is_not_found(database):
     # B published no packages: A's tenant packages are invisible to it (other tests may publish SYSTEM packages,
     # which every tenant sees, so the lists need not be empty)
     assert "inv.vsi2l/3w@1.2.0" not in {t["ref"] for t in all_items(b, "/topologies")}
-    assert not [d for d in all_items(b, "/parameter-definitions") if d["package_id"] == "params.core"]
+    assert "inv.vsi2l/3w@1.3.0" in {t["ref"] for t in all_items(a, "/topologies")}   # A sees its own (PR-S2METH-017)
+    # B sees exactly what another tenant without packages sees (only SYSTEM copies, published by other tests)
+    c = Stack(database, "C" + uuid.uuid4().hex[:4], publish=False)
+    assert all_items(b, "/parameter-definitions") == all_items(c, "/parameter-definitions")
 
 
 # ------------------------------------------------------------------ N-113 contexts, N-114 parameter values
@@ -136,7 +139,8 @@ def test_a_topology_from_the_list_instantiates_as_listed(stack):
 
 def test_parameter_definitions_from_the_loaded_packages(stack):
     s = stack
-    defs = [d for d in all_items(s, "/parameter-definitions") if d["package_id"] == "params.core"]
+    defs = [d for d in all_items(s, "/parameter-definitions")
+            if d["package_id"] == "params.core" and d["package_version"] == "1.0.0"]   # 1.1.0 is shipped too (S2-METH)
     fix = json.loads((ROOT / "packages" / "fixtures" / "params.core@1.0.0.json").read_text())["definitions"]
     assert sorted(d["key"] for d in defs) == sorted(d["key"] for d in fix)
     v = next(d for d in defs if d["key"] == "port.ac_3ph.v_ll_rms")

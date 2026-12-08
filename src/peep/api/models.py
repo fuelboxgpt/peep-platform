@@ -481,3 +481,71 @@ class TopologyPage(BaseModel):
     next_cursor: str | None
     system_root_types: list[RootTypeOut] = Field(description="Object types that can be a system root: COMPOSITE types "
                                                  "that are neither a topology root nor a slot child (GC-02)")
+
+
+# ------------------------------------------------------------------ S2-METH methods and analysis plan (DR-055)
+class MethodOut(BaseModel):
+    method: str
+    version: str
+    status: str
+    kind: str
+    fidelity: str
+    object_type: str
+    package_id: str
+    package_version: str
+    method_hash: str
+    fixture: bool
+    inputs: list[dict]
+    outputs: list[dict]
+    assumptions: list[str]
+    sources: list[str]
+
+
+class MethodPage(BaseModel):
+    items: list[MethodOut]
+    next_cursor: str | None
+
+
+class ResolutionOut(BaseModel):
+    method: str
+    resolution_mode: str
+    candidate_set_hash: str
+    selected_by: UUID | None
+
+
+class AnalysisOut(BaseModel):
+    stage_path: str
+    topology: str
+    analysis: str
+    binding_key: str
+    required: bool
+    candidates: list[dict]
+    requested: bool
+    resolution: ResolutionOut | None
+
+
+class AnalysisPage(BaseModel):
+    items: list[AnalysisOut]
+    next_cursor: str | None
+
+
+class AnalysisItemIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stage_path: str
+    analysis: str
+
+
+class AnalysesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    analyses: list[AnalysisItemIn]
+
+
+class AnalysesOut(BaseModel):
+    items: list[AnalysisOut]
+
+
+class ResolveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stage_path: str
+    analysis: str
+    method: str | None = None

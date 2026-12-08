@@ -1,0 +1,1 @@
+Inputs bind relative to the object (self, parent, port:NAME, net:name); global keys are not allowed (C-4)

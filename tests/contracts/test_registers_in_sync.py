@@ -111,7 +111,7 @@ OWNER_RECORD = [
     ("OPEN", "OD-12", 8, 7, "APPROVED", ["S2 entry"]),  # S2-entry card: PE designer
     ("OPEN", "OD-LIB-1", 8, 7, "OPEN", ["S5 entry", "S2 entry"]),  # deferred to library work
     ("OPEN", "OI-041", 8, 7, "OPEN", ["S2 entry"]),    # deferred to multi-user mode; "planned S2 entry" kept as history
-    ("ADR", "DR-015", 4, 7, "PROPOSED", ["S2 entry"]),  # deferred to S2-METH start; "planned S2 entry" kept as history
+    ("ADR", "DR-015", 4, 7, "APPROVED", ["S2 entry"]),  # approved at S2-METH start (2026-12-08); "planned S2 entry" kept as history
     ("ADR", "DR-035", 4, 7, "PROPOSED", ["S5 entry", "S2 entry"]),
     ("ADR", "DR-036", 4, 7, "PROPOSED", ["S5 entry", "S2 entry"]),
     ("ADR", "DR-051", 4, 7, "APPROVED", ["S2 entry"]),

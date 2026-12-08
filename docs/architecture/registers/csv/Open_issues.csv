@@ -25,3 +25,5 @@ OI-060,20-field specs for non-critical micro-modules,Module owners,Each phase en
 OI-062,Optional passkey of OD-TEN-2 at the named-address step,Security owner,Named-address step (HTTPS / multi-user),"OPEN; DEFERRED by DR-052 (owner, 2026-12-08, tasks/UI-01/DECISIONS.md): browsers refuse WebAuthn on 127.0.0.1"
 OI-063,Range check for the derating factor k_v (0 < k_v ≤ 1) before rules run,WP3 owner,S2-METH,OPEN
 OI-064,Deciding-branch tracking for the governing context,WP5 owner,S2-RUN,OPEN
+OI-065,Port names in method input binds checked against the stage,WP5 owner,S2-RUN,OPEN
+OI-066,OUT_OF_MODEL_RANGE inputs keep their value,WP5 owner,S2-RUN,OPEN

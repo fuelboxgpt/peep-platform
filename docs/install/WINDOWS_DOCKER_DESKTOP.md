@@ -56,8 +56,9 @@ the local tenant, organisation and user. It then loads the knowledge packages sh
 (`docker compose logs app`) lists each one as `PUBLISHED` on first start and `ALREADY_PUBLISHED` on later starts
 (see §5 if one cannot be loaded).
 
-**The shipped packages contain FIXTURE content.** They are the six S1 packages (port types, switching cells, inverter
-topologies, system root, DC link, parameter definitions). Each says in its own label which parts are FIXTURE — test data
+**The shipped packages contain FIXTURE content.** They are nine packages: the six S1 packages (port types, switching cells, inverter
+topologies, system root, DC link, parameter definitions) and, since S2-METH, inverter topologies 2.4.0, parameter
+definitions 1.1.0 and the first method package (methods.modulation). Each says in its own label which parts are FIXTURE — test data
 not taken from a source (for example the DC link structure and some units). Designs built on them are therefore not
 sourced engineering data. `GET /api/v1/packages` (after sign-in) lists the loaded packages with `"fixture": true` and the
 label text. Every published port is bound to **127.0.0.1** on the host: app 8080 and
