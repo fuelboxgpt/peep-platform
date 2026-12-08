@@ -13,7 +13,7 @@ DR-011,Mutability classes,CONTENT immutable after DRAFT; RECORD append-only,Soft
 DR-012,Variant defaults by base-revision copy,Variant defaults realised by copying the base revision,Inheritance chain at read time,PROPOSED,WP3 owner,E.11,GB
 DR-013,K3 + error logic,TRUE/FALSE/UNKNOWN plus ERROR channel,Boolean with defaults,PROPOSED,WP5 owner,AIB §12,GC
 DR-014,Solver groups,"Tarjan SCC; fixed point with relaxation, Broyden fallback; per-context status",Global Newton; manual iteration,PROPOSED,WP5 owner,Part D,S3 entry
-DR-015,Fidelity levels L0–L6,Every method and result carries fidelity,None,"APPROVED (owner, 2026-12-08, tasks/S2-METH/DECISIONS.md Q-1; deferred to S2-METH by the owner on 2026-12-06)",WP5 owner,Part D,S2-METH
+DR-015,Fidelity levels L0–L6,Every method and result carries fidelity,None,"APPROVED (owner, 2026-12-08, tasks/S2-METH/DECISIONS.md Q-1); earlier DEFERRED to the first method package task S2-METH (owner, 2026-12-06, tasks/S2-entry/DECISIONS.md)",WP5 owner,Part D,S2-METH start (owner deferral 2026-12-06; Rev 3.0 planned S2 entry)
 DR-016,"Neutral JSON AST as interchange form (engine open; see DR-046, RC-056)",One evaluator (OD-01),Python expressions; SQL; WP4A syntax,"APPROVED (owner, 2026-12-05, DCP-001)",WP5 owner,CP §2.6,GA
 DR-017,Lifecycle mapping,DRAFT/IN_REVIEW/FROZEN/REJECTED + release records (OD-03),Single combined state,"APPROVED (owner, 2026-12-05, DCP-001)",WP2 owner,CP §3,GA
 DR-018,Evaluator v0 in S1,WP5 delivers applicability subset in S1 (D-1 option A),Second evaluator; move instantiation to S2,"APPROVED (owner, 2026-12-05, DCP-001)",Architecture owner,S1 §9.2,GA

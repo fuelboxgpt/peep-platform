@@ -136,7 +136,8 @@ def test_a_topology_from_the_list_instantiates_as_listed(stack):
 
 def test_parameter_definitions_from_the_loaded_packages(stack):
     s = stack
-    defs = [d for d in all_items(s, "/parameter-definitions") if d["package_id"] == "params.core"]
+    defs = [d for d in all_items(s, "/parameter-definitions")
+            if d["package_id"] == "params.core" and d["package_version"] == "1.0.0"]   # 1.1.0 is shipped too (S2-METH)
     fix = json.loads((ROOT / "packages" / "fixtures" / "params.core@1.0.0.json").read_text())["definitions"]
     assert sorted(d["key"] for d in defs) == sorted(d["key"] for d in fix)
     v = next(d for d in defs if d["key"] == "port.ac_3ph.v_ll_rms")

@@ -29,6 +29,9 @@ ROOT = Path(__file__).resolve().parents[3]
 SCHEMAS = ROOT / "contracts" / "schemas"
 PACKAGE_SCHEMA_ID = "https://peep.local/contracts/schemas/domain/topology_package.schema.json"
 PARAMETER_SCHEMA_ID = "https://peep.local/contracts/schemas/domain/parameter_package.schema.json"   # CL-11d
+METHOD_SCHEMA_ID = "https://peep.local/contracts/schemas/domain/method_package.schema.json"         # S2-METH
+_SCHEMA_BY_TYPE = {"PARAMETER": PARAMETER_SCHEMA_ID, "METHOD": METHOD_SCHEMA_ID}
+_PROJECTING_ROLE = {"PARAMETER": "peep_wp3", "METHOD": "peep_wp5"}     # owners of the projected tables
 NON_STRUCTURAL = ("parameters", "description", "label")
 _IDX = r"(?:\[(\*|[a-z]|[A-Za-z0-9_-]+)\])?"
 _TERMREF = re.compile(rf"^(?:(self)|([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX})\.([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX}$")
@@ -54,7 +57,8 @@ def _path(parts) -> str:
 
 
 def schema_errors(pkg: dict[str, Any]) -> list[tuple[str, str]]:
-    schema_id = PARAMETER_SCHEMA_ID if isinstance(pkg, dict) and pkg.get("package_type") == "PARAMETER" else PACKAGE_SCHEMA_ID
+    ptype = pkg.get("package_type") if isinstance(pkg, dict) else None
+    schema_id = _SCHEMA_BY_TYPE.get(ptype, PACKAGE_SCHEMA_ID)
     return [(_path(e.absolute_path), e.message) for e in _validator(schema_id).iter_errors(pkg)]
 
 
@@ -88,6 +92,9 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
     if pkg.get("package_type") == "PARAMETER":
         from peep.parameters.definitions import semantic_errors as parameter_errors
         return parameter_errors(pkg)
+    if pkg.get("package_type") == "METHOD":                          # WP5 checks its own knowledge (S2-METH)
+        from peep.analysis.methods.catalogue import semantic_errors as method_errors
+        return method_errors(pkg, required)
     errs: list[tuple[str, str]] = []
 
     def err(path, msg):
@@ -555,11 +562,15 @@ def publish_package(conn: psycopg.Connection, pkg: dict[str, Any], *, publisher:
         conn.execute("INSERT INTO wp2.package_dependency (package_version_id, resolved_package_version_id) VALUES (%s,%s)",
                      (pv, rid))
     origin_ids = {**required_ids, f"{pkg['package']}@{pkg['version']}": pv}
-    role("peep_wp3" if pkg["package_type"] == "PARAMETER" else "peep_wp4a")
+    role(_PROJECTING_ROLE.get(pkg["package_type"], "peep_wp4a"))
     try:
         if pkg["package_type"] == "PARAMETER":                      # WP3 owns its definition tables (CL-11d)
             from peep.parameters.definitions import project as project_definitions
             project_definitions(conn, pkg, pv)
+            revisions = {}
+        elif pkg["package_type"] == "METHOD":                       # WP5 owns wp5.method_version (S2-METH)
+            from peep.analysis.methods.catalogue import project as project_methods
+            project_methods(conn, pkg, pv)
             revisions = {}
         else:
             revisions = _project(conn, pkg, pv, idx, origin_ids, tops, scope_tenant)
