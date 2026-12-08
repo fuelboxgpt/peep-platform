@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ME = Path(__file__).read_text(encoding="utf-8")
-STEPS = ["Build", "Independent pre-review", "Rework", "Codex review", "Owner merge"]
+STEPS = ["Build", "Independent review", "Rework", "Your decisions", "Your merge"]
 PLAN_START = "2026-12-05"  # day 0 of the 30-day plan (owner target: everything within one month)
 M = 4.345  # weeks per month
 
@@ -121,8 +121,10 @@ TASKS = [
      "Web page at 127.0.0.1:8080 (React + TypeScript, served by the API); projects → designs pages; design list/read (N-111, N-112); version + If-Match edit check (N-115); FIXTURE flag (N-116); packages banner; 2 independent review rounds, ACCEPT_WITH_OBSERVATIONS", 17),
     ("UI-01b", "Web UI part 2: structure, parameters, freeze, lockfile", "S2", "S2 build", "MERGED", 5, "#26", 1590, "UI-01a", "",
      "Structure builder and tree with stage counts, DESIGN_WIDE parameter grid, submit/return/reject/freeze with P1–P6, lockfile show/verify, conflict message; reads N-113, N-114, N-119…N-122; passkey deferred (DR-052)", 18),
-    ("S2-EVAL", "Production rule evaluator (from the GD-01 winner)", "S2", "S2 build", "IN_REVIEW", 4, "#27", 1970, "GD, UI-01", "Your merge (PR #27)",
+    ("S2-EVAL", "Production rule evaluator (from the GD-01 winner)", "S2", "S2 build", "MERGED", 5, "#27", 1970, "GD, UI-01", "",
      "Compiled engine behind I-6; margins and governing context (DR-053); role-union selector, TC-04 on clamps; EXPR_ARITHMETIC_ERROR; 245-case corpus, fuzz 10,000; median 105,758 checks/s with prepared bindings; 3 independent review rounds, ACCEPT; S2E-N-01…11 approved (DR-054)", 19),
+    ("S2-METH", "First method package: dc.min_voltage_2l, resolution, lockfile C, TC-05", "S2", "S2 build", "IN_REVIEW", 0, "", None, "S2-EVAL", "",
+     "Method package format (D.3.1), fidelity L0–L6 (DR-015), methods.modulation@1.0.0, topo.inverters@2.4.0 + TC-05, params.core@1.1.0, analysis plan chosen per design, resolution pinned in lockfile C, API only (DR-055)", 20),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -159,7 +161,8 @@ DECISIONS = [
     ("UI01B-OWNER", "UI-01b answers: N-119…N-122 approved; passkey deferred (DR-052, OI-062); inferred root types accepted; DESIGN_WIDE-only for now", "UI-01b", "APPROVED", "—", "DONE", 7),
     ("S2EVAL-PLAN", "S2-EVAL plan approved; conventions GD01-N-01…N-14; EXPR_ARITHMETIC_ERROR; governing_context field; margin definitions (DR-053)", "S2-EVAL", "APPROVED", "—", "DONE", 4),
     ("S2EVAL-OWNER", "S2-EVAL answers: k_v = 0 gives FAIL in the WP4A form; governing context rule (branch tracking with S2-RUN); lockfile E with OD-06; S2E-N-02…10 approved (DR-054)", "S2-EVAL", "APPROVED", "—", "DONE", 11),
-    ("MERGE-27", "Merge PR #27 (S2-EVAL production rule evaluator)", "8 Dec", "PENDING", "S2-METH start", "NOW", 1),
+    ("MERGE-27", "PR #27 (S2-EVAL production rule evaluator) merged", "8 Dec", "APPROVED", "—", "DONE", 1),
+    ("S2METH-PLAN", "S2-METH plan approved; fidelity levels L0–L6 (DR-015); ship method, topology 2.4.0 and parameter 1.1.0 packages; engineer picks the analyses; API only (DR-055)", "S2-METH", "APPROVED", "—", "DONE", 4),
     ("MERGE-23", "PR #23 (PKG-01 package loading) merged", "7 Dec", "APPROVED", "—", "DONE", 1),
     ("OD-LIB-1", "Function and port-type vocabulary governance: deferred to library work", "CL-01-02", "DEFERRED", "S5 entry", "LATER", 1),
     ("OD-TEN-1", "Container runtime on your PC: Docker Desktop", "CL-01-02", "APPROVED", "—", "DONE", 1),
@@ -220,8 +223,8 @@ GRAPH = [
     ("PKG-01", "PKG-01 Packages loaded at install", "task", "DONE", "CL-07b", "S2"),
     ("UI-01a", "UI-01a Web UI part 1", "task", "DONE", "CL-07b, PKG-01, OD-TEN-1, OD-TEN-2", "S2"),
     ("UI-01", "UI-01b Web UI part 2", "task", "DONE", "UI-01a", "S2"),
-    ("S2-EVAL", "S2-EVAL Full constraint evaluator", "task", "ACTIVE", "S2, GD", "S2"),
-    ("S2-METH", "S2-METH Method dc.min_voltage_2l, lockfile C", "task", "PLANNED", "S2-EVAL", "S2"),
+    ("S2-EVAL", "S2-EVAL Full constraint evaluator", "task", "DONE", "S2, GD", "S2"),
+    ("S2-METH", "S2-METH Method dc.min_voltage_2l, lockfile C", "task", "ACTIVE", "S2-EVAL", "S2"),
     ("S2-RUN", "S2-RUN Calculation run, evidence, assessment", "task", "PLANNED", "S2-METH", "S2"),
     ("S2-REL", "S2-REL RELEASE freeze and replay check", "task", "PLANNED", "S2-RUN, OD-TEN-4", "S2"),
     ("GE", "GE Gate (S2 exit decisions)", "gate", "PLANNED", "S2-RUN", "S2"),
