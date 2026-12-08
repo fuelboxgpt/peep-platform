@@ -3,6 +3,7 @@ import { get, type Product, type Revision, type Variant } from "../api";
 import { Crumbs, ErrorBox, FixtureBadge, StateBadge, useLoad, Value, when } from "../common";
 import { Lifecycle } from "../design/Lifecycle";
 import { Lockfile } from "../design/Lockfile";
+import { Replay } from "../design/Replay";
 import { Parameters } from "../design/Parameters";
 import { Structure } from "../design/Structure";
 import { useWriter } from "../design/writer";
@@ -96,6 +97,7 @@ export function RevisionPage({ id }: { id: string }) {
             {(
               <>
                 <Lifecycle rev={r} w={w} />
+                <Replay rev={r} />
                 <div className="card">
                   <h3>Revision record</h3>
                   <dl>

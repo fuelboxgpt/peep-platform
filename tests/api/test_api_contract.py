@@ -45,6 +45,7 @@ ROUTE_MAP = {
     ("POST", "/api/v1/revisions/{revision_id}:replay"): "packet S2-REL (DR-062; S1 I-9 replay)",
     ("GET", "/api/v1/revisions/{revision_id}/replays"): "packet S2-REL (DR-062)",
     ("GET", "/api/v1/replays/{report_id}"): "packet S2-REL (DR-062)",
+    ("GET", "/api/v1/revisions/{revision_id}/switching"): "packet S2-REL (S1 T2-23 interlock and transition checks)",
     ("POST", "/api/v1/projects"): "N.2 Workspace",
     ("POST", "/api/v1/products"): "N.2 Workspace",
     ("POST", "/api/v1/products/{product_id}/variants"): "N.2 Workspace",

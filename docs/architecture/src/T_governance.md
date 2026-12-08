@@ -143,7 +143,7 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | OI-064 | Deciding-branch tracking for the governing context | WP5 owner | S2-RUN | OPEN |
 | OI-065 | Port names in method input binds checked against the stage | WP5 owner | S2-RUN | OPEN |
 | OI-066 | OUT_OF_MODEL_RANGE inputs keep their value | WP5 owner | S2-RUN | OPEN |
-| OI-067 | Check the DIRECT/DERIVED allocation meanings of DR-057 against AIB §11 | Architecture owner | S2 stage review | OPEN |
+| OI-067 | Check the DIRECT/DERIVED allocation meanings of DR-057 against AIB §11 | Architecture owner | S2 stage review | OPEN — checked in S2-REL: DERIVED matches AIB §11.2; DIRECT differs in mechanism (RC-082); owner answer pending (S2REL-N-12) |
 
 ## T.4 Assumptions
 

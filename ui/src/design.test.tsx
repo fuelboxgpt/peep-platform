@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Element, Revision } from "./api";
 import { Lifecycle } from "./design/Lifecycle";
 import { Parameters, showValue } from "./design/Parameters";
+import { Replay } from "./design/Replay";
 import { Structure, Tree } from "./design/Structure";
 import { CONFLICT_NOTICE, useWriter } from "./design/writer";
 
@@ -157,6 +158,62 @@ describe("design screens", () => {
     expect(await screen.findByText("Freeze refused.")).toBeTruthy();
     expect(screen.getByText(/Failed: P3/)).toBeTruthy();
     expect((calls[0]!.init.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
+  });
+});
+
+describe("S2-REL screens", () => {
+  const w = { busy: false, error: null, notice: null, clear: () => {}, run: async <T,>(_: string, call: (m: string) => Promise<T>) => call('"rev-4"') };
+  const cond = (p: string, passed: boolean, findings: string[] = []) => ({ precondition: p, passed, findings });
+
+  it("the RELEASE check lists P1–P9 with plain names and says a second person must approve", async () => {
+    serve({ [`GET /revisions/${RID}/release-check`]: [200, { revision_id: RID, passed: false, preconditions: [
+      cond("P1", false, ["sys/inverter[1]::DC_LINK_MIN_VOLTAGE: method dc.min_voltage_2l@1.0.0 is DRAFT"]),
+      cond("P7", true, ["run R is current"]), cond("P9", false, ["no verification plan model yet"])] }] });
+    render(<Lifecycle rev={rev({ state: "IN_REVIEW" })} w={w} />);
+    fireEvent.click(screen.getByText("Check RELEASE conditions"));
+    const box = await screen.findByRole("status", { name: "RELEASE conditions" });
+    expect(box.textContent).toContain("RELEASE conditions not met.");
+    expect(box.textContent).toContain("needs a second person");
+    expect(box.textContent).toContain("P7 No stale calculation results: met");
+    expect(box.textContent).toContain("P9 Verification evidence for the verification plan: NOT met");
+    expect(box.textContent).toContain("is DRAFT");
+  });
+
+  it("a WORKING freeze shows P6 and P7 as reported, not blocking", async () => {
+    serve({ [`POST /revisions/${RID}:freeze`]: [200, { revision_id: RID, freeze_class: "WORKING", passed: true, content_hash: "c",
+      lockfile_hash: "l", preconditions: [cond("P1", true), cond("P7", false, ["STALE: input x changed since run R"])] }, { ETag: '"rev-5"' }] });
+    render(<Lifecycle rev={rev({ state: "IN_REVIEW" })} w={w} />);
+    fireEvent.click(screen.getByText("Freeze (WORKING)"));
+    expect((await screen.findByText("Freeze passed.")).parentElement!.textContent)
+      .toContain("P7 No stale calculation results: not met (reported, not blocking)");
+  });
+
+  it("replay shows the outcome, the integrity lines, software differences and each run", async () => {
+    serve({ [`POST /revisions/${RID}:replay`]: [201, { id: RID, revision_id: RID, outcome: "REPRODUCED", lockfile_hash: "l",
+      integrity: { lockfile_hash_ok: true, package_hashes_ok: true, structure_hashes_ok: true, content_hash_ok: true, mismatches: [] },
+      runtime: { pinned: {}, now: {}, differences: ["python: pinned 3.13.1, now 3.13.2"], information: [], note: null },
+      runs: [{ run_id: "22222222-2222-4222-8222-222222222222", idempotency_key: "k", result: "REPRODUCED", inputs_from: "frozen content",
+        stored_output_hash: "h", replay_output_hash: "h", differences: [] }], created_at: "2026-12-09T01:00:00Z" }] });
+    render(<Replay rev={rev({ state: "FROZEN", freeze_class: "WORKING" })} />);
+    fireEvent.click(screen.getByText("Replay and verify"));
+    const box = await screen.findByRole("status", { name: "Replay report" });
+    expect(box.textContent).toContain("Reproduced: every calculation gave exactly its stored result.");
+    expect(box.textContent).toContain("differs from the pinned versions (1)");
+    expect(box.textContent).toContain("python: pinned 3.13.1, now 3.13.2");
+    expect(screen.getByRole("table", { name: "Replayed runs" }).textContent).toContain("same result");
+  });
+
+  it("a refused replay (integrity failure) is a result with the quarantine notice", async () => {
+    serve({ [`POST /revisions/${RID}:replay`]: [409, { code: "LOCKFILE_INTEGRITY_FAILURE", status: 409,
+      detail: "revision failed integrity verification; quarantined for replay: package x differs" }] });
+    render(<Replay rev={rev({ state: "FROZEN", freeze_class: "WORKING" })} />);
+    fireEvent.click(screen.getByText("Replay and verify"));
+    expect((await screen.findByRole("alert")).textContent).toContain("quarantined for replay");
+  });
+
+  it("replay is offered only for a frozen design", () => {
+    render(<Replay rev={rev({ state: "DRAFT" })} />);
+    expect(screen.queryByText("Replay and verify")).toBeNull();
   });
 });
 

@@ -6884,6 +6884,89 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/switching": {
+      "get": {
+        "operationId": "switching_checks_api_v1_revisions__revision_id__switching_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "states, comma-separated, e.g. P,Z,N",
+            "in": "query",
+            "name": "sequence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 10,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "states, comma-separated, e.g. P,Z,N",
+              "title": "Sequence"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Switching Checks Api V1 Revisions  Revision Id  Switching Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Interlock and transition checks of the revision's switching cells (NEW, S2-REL; S1 T2-23)",
+        "tags": [
+          "runs",
+          "analysis"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/system-root": {
       "post": {
         "operationId": "create_system_root_api_v1_revisions__revision_id__system_root_post",

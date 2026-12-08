@@ -114,9 +114,13 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
   await page.getByRole("button", { name: "Submit for review" }).click();
   await done(page, "Submit");
   await expect(page.getByText("In review: the design cannot change.")).toBeVisible();
+  await page.getByRole("button", { name: "Check RELEASE conditions" }).click();                  // S2-REL: nothing stored
+  await expect(page.getByRole("status", { name: "RELEASE conditions" })).toContainText("P9 Verification evidence");
   await page.getByRole("button", { name: "Freeze (WORKING)" }).click();
   await expect(page.getByText("Freeze passed.")).toBeVisible();
   await expect(page.getByRole("group", { name: "Design" })).toContainText("FROZEN");
+  await page.getByRole("button", { name: "Replay and verify" }).click();                         // S2-REL replay
+  await expect(page.getByRole("status", { name: "Replay report" })).toContainText("Nothing to replay");
 
   await page.getByRole("tab", { name: /Lockfile/ }).click();
   await page.getByRole("button", { name: "Verify lockfile" }).click();
