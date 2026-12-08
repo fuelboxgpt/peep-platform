@@ -119,7 +119,7 @@ TASKS = [
      "Cybersecurity, standards, segmentation, ER-001…012, BOM phase move: keep / defer / drop for your decision; closes D-16", 20),
     ("UI-01a", "Web UI part 1: page, sign-in, projects to designs, packages banner, FIXTURE badge", "S2", "S2 build", "MERGED", 5, "#25", 1568, "CL-07b, PKG-01", "",
      "Web page at 127.0.0.1:8080 (React + TypeScript, served by the API); projects → designs pages; design list/read (N-111, N-112); version + If-Match edit check (N-115); FIXTURE flag (N-116); packages banner; 2 independent review rounds, ACCEPT_WITH_OBSERVATIONS", 17),
-    ("UI-01b", "Web UI part 2: structure, parameters, freeze, lockfile", "S2", "S2 build", "IN_REVIEW", 2, "", 1589, "UI-01a", "",
+    ("UI-01b", "Web UI part 2: structure, parameters, freeze, lockfile", "S2", "S2 build", "IN_REVIEW", 4, "#26", 1590, "UI-01a", "Your merge (PR #26)",
      "Structure builder and tree with stage counts, DESIGN_WIDE parameter grid, submit/return/reject/freeze with P1–P6, lockfile show/verify, conflict message; reads N-113, N-114, N-119…N-122; passkey deferred (DR-052)", 18),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
@@ -153,6 +153,7 @@ DECISIONS = [
     ("UI-01-PLAN", "Web UI plan: two pieces, served on the same address, N-111…N-118 approved", "UI-01", "APPROVED", "—", "DONE", 3),
     ("UI01A-OWNER", "UI-01a review answers: refused freeze does not raise the version; If-Match optional for now; plan edit confirmed (rev 0.2.1)", "UI-01a", "APPROVED", "—", "DONE", 3),
     ("MERGE-25", "PR #25 (UI-01a web UI part 1) merged", "8 Dec", "APPROVED", "—", "DONE", 1),
+    ("MERGE-26", "Merge PR #26 (UI-01b web UI part 2)", "8 Dec", "PENDING", "S2-EVAL start", "NOW", 1),
     ("UI01B-OWNER", "UI-01b answers: N-119…N-122 approved; passkey deferred (DR-052, OI-061); inferred root types accepted; DESIGN_WIDE-only for now", "UI-01b", "APPROVED", "—", "DONE", 7),
     ("MERGE-23", "PR #23 (PKG-01 package loading) merged", "7 Dec", "APPROVED", "—", "DONE", 1),
     ("OD-LIB-1", "Function and port-type vocabulary governance: deferred to library work", "CL-01-02", "DEFERRED", "S5 entry", "LATER", 1),
@@ -213,7 +214,7 @@ GRAPH = [
     ("CL-07b", "CL-07b REST API and local stack", "task", "DONE", "S2-ENTRY", "S2"),
     ("PKG-01", "PKG-01 Packages loaded at install", "task", "DONE", "CL-07b", "S2"),
     ("UI-01a", "UI-01a Web UI part 1", "task", "DONE", "CL-07b, PKG-01, OD-TEN-1, OD-TEN-2", "S2"),
-    ("UI-01", "UI-01b Web UI part 2 (in review)", "task", "ACTIVE", "UI-01a", "S2"),
+    ("UI-01", "UI-01b Web UI part 2 (waiting for your merge)", "task", "ACTIVE", "UI-01a", "S2"),
     ("S2-EVAL", "S2-EVAL Full constraint evaluator", "task", "PLANNED", "S2, GD", "S2"),
     ("S2-METH", "S2-METH Method dc.min_voltage_2l, lockfile C", "task", "PLANNED", "S2-EVAL", "S2"),
     ("S2-RUN", "S2-RUN Calculation run, evidence, assessment", "task", "PLANNED", "S2-METH", "S2"),
@@ -320,6 +321,9 @@ REVIEWS = [
     ("UI-01a", "Pre-review r1", "Independent Claude", 0, 0, 6, 6, "ACCEPT_WITH_OBSERVATIONS", 43),
     ("UI-01a", "Claude review r2", "Independent Claude", 0, 0, 0, 2, "ACCEPT_WITH_OBSERVATIONS", 44),
     ("UI-01b", "Pre-review r1", "Independent Claude", 0, 1, 6, 5, "REWORK_REQUIRED", 45),
+    ("UI-01b", "Claude review r2", "Independent Claude", 0, 1, 0, 2, "REWORK_REQUIRED", 46),
+    ("UI-01b", "Claude review r3", "Independent Claude", 0, 0, 1, 4, "ACCEPT_WITH_OBSERVATIONS", 47),
+    ("UI-01b", "Claude review r4", "Independent Claude", 0, 0, 0, 2, "ACCEPT_WITH_OBSERVATIONS", 48),
 ]
 
 
