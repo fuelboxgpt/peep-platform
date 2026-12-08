@@ -289,7 +289,10 @@ def _candidates(methods: list[MethodInfo], candidates: Sequence[dict[str, str]],
     picked: dict[tuple[str, str], MethodInfo] = {}
     for cand in candidates:
         if "method" in cand:
-            match = [m for m in usable if m.method == cand["method"] and in_range(m.version, cand.get("version"))]
+            try:
+                match = [m for m in usable if m.method == cand["method"] and in_range(m.version, cand.get("version"))]
+            except ValueError:            # a range the loader would refuse today (PR-S2METH-003): no candidate
+                match = []
             if match:
                 best = max(match, key=lambda m: _ver(m.version))       # highest version in range (S2M-N-04)
                 picked[(best.method, best.version)] = best

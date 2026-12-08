@@ -190,8 +190,8 @@
         }
       ],
       "implementation": {
-        "entry": "peep.analysis.methods.modulation:dc_min_voltage_2l",
-        "source_sha256": "4ad16c54155c563a61ab8edb439cd94812bccefbdca0e6cb975c9e11d652cb2f"
+        "entry": "peep.analysis.methods.kernels.dc_min_voltage_2l_v1_0_0:compute",
+        "source_sha256": "37fa0b39bfb072334632717121367b7b7e19e26e6fa4b8ef90351bd2774e30a9"
       },
       "sources": [
         "Rev 3.0 Part G G-04",

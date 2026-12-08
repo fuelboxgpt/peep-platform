@@ -21,8 +21,9 @@ from typing import Any
 from peep.analysis.evaluator import values as V
 from peep.parameters.units import UnitError
 from peep.shared.canonical import sha256_hex
+from peep.shared.errors import PortError
 
-from .base import STATUS_OK, resolve_entry, source_sha256
+from .base import STATUS_OK, KernelError, resolve_entry, verify_kernel
 
 ROOT = Path(__file__).resolve().parents[4]
 _BIND_KIND = {"self": "DESIGN_OBJECT", "parent": "DESIGN_OBJECT", "port": "PORT_INSTANCE", "net": "NET_INSTANCE"}
@@ -72,14 +73,15 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
         for code in m.get("errors", []):
             if code not in codes:
                 err(f"{mp}.errors", f"{code} is not in the error catalogue")
+        problem = verify_kernel(m["implementation"])
+        if problem:
+            err(f"{mp}.implementation", problem)
+            continue
         try:
             kernel = resolve_entry(m["implementation"]["entry"])
-        except (ImportError, AttributeError, ValueError) as e:
+        except (KernelError, ImportError, AttributeError, ValueError) as e:
             err(f"{mp}.implementation.entry", f"does not resolve: {e}")
             continue
-        actual = source_sha256(m["implementation"]["entry"])
-        if actual != m["implementation"]["source_sha256"]:
-            err(f"{mp}.implementation.source_sha256", f"does not match the kernel source ({actual})")
         for vi, vec in enumerate(m.get("test_vectors", [])):
             problem = run_vector(kernel, m, vec)
             if problem:
@@ -143,9 +145,23 @@ def run_vector(kernel, m: dict, vec: dict) -> str | None:
 
 
 def project(conn, pkg: dict[str, Any], package_version_id: uuid.UUID) -> list[uuid.UUID]:
-    """Insert one ``wp5.method_version`` row per method (scope and tenant follow the package, trigger tr05)."""
+    """Insert one ``wp5.method_version`` row per method (scope and tenant follow the package, trigger tr05).
+
+    A method version (key@version) is defined by exactly one package: a key@version already visible from another package,
+    or with other content, is refused as PACKAGE_SCHEMA_INVALID, so a tenant can neither redefine nor hide a SYSTEM
+    method; the same package in the other scope (N-30 copies) is allowed (review PR-S2METH-002; S2M-N-13).
+    """
     ids = []
     for m in pkg["methods"]:
+        # the same package published again in the other scope (SYSTEM and TENANT copies, N-30) is not a clash
+        clash = conn.execute("SELECT p.package_id, p.version FROM wp5.method_version v JOIN wp2.package_version p "
+                             "ON p.id = v.package_version_id WHERE v.method_key = %s AND v.semver = %s "
+                             "AND ((p.package_id, p.version) <> (%s, %s) OR v.method_hash <> %s)",
+                             (m["method"], m["version"], pkg["package"], pkg["version"], method_hash(m))).fetchone()
+        if clash:
+            raise PortError("PACKAGE_SCHEMA_INVALID", f"method {m['method']}@{m['version']} is already defined by "
+                            f"{clash[0]}@{clash[1]}; a changed or moved method needs a new method version",
+                            details={"problems": [("$.methods", f"{m['method']}@{m['version']} already defined")]})
         mid = uuid.uuid4()
         conn.execute(
             "INSERT INTO wp5.method_version (id, package_version_id, method_key, semver, status, kind, fidelity, "

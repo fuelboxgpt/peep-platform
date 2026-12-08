@@ -37,6 +37,7 @@ _IDX = r"(?:\[(\*|[a-z]|[A-Za-z0-9_-]+)\])?"
 _TERMREF = re.compile(rf"^(?:(self)|([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX})\.([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX}$")
 _PORTMEMBER = re.compile(rf"^(?:([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX}\.)?([A-Za-z][A-Za-z0-9_]{{0,63}}){_IDX}$")
 _BIND = re.compile(r"^self/([A-Za-z][A-Za-z0-9_]{0,63})$")
+_RANGE = re.compile(r"^(\^(0|[1-9]\d*)\.(0|[1-9]\d*)(\.(0|[1-9]\d*))?|(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))$")
 
 
 # ---------------------------------------------------------------------------------------------- validation
@@ -99,6 +100,15 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
 
     def err(path, msg):
         errs.append((path, msg))
+
+    # method-binding candidate ranges: absent, exact x.y.z, or ^x.y[.z] (S2-METH S2M-N-04; review PR-S2METH-003)
+    for ti, top in enumerate(pkg.get("topologies", [])):
+        for bi, b in enumerate(top.get("method_bindings", [])):
+            for ci, cand in enumerate(b.get("candidates", [])):
+                spec = cand.get("version")
+                if spec is not None and not _RANGE.match(spec):
+                    err(f"$.topologies[{ti}].method_bindings[{bi}].candidates[{ci}].version",
+                        f"{spec!r} is not a version range (x.y.z or ^x.y or ^x.y.z)")
 
     for i, r in enumerate(pkg.get("requires", [])):
         if f"{r['package_id']}@{r['version']}" not in required:

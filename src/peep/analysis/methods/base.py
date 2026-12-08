@@ -1,19 +1,28 @@
-"""Shared kernel result type and helpers (S2-METH).
+"""Kernel binding and result type (S2-METH; review PR-S2METH-001, -010).
+
+A method manifest names its kernel as ``peep.analysis.methods.kernels.<file>:compute`` and pins the SHA-256 of that
+file's bytes. Kernel files are frozen and import only the standard library, so the hash covers everything that runs.
+``verify_kernel`` re-checks the pin; it runs when a package loads, when a revision is frozen (P1) and, from S2-RUN on,
+before a kernel runs.
 
 Status per context (D.11.3, Part G item 10): ``OK`` (value computed), ``UNKNOWN_INPUT`` (a required input is UNKNOWN;
-never defaulted), ``INVALID_INPUT`` (NaN or infinite), ``PARAM_RANGE_VIOLATION``, ``MODEL_NOT_APPLICABLE``, an
-upstream status passed through, and ``OUT_OF_MODEL_RANGE`` (value kept but flagged, never clamped).
+never defaulted), ``INVALID_INPUT``, ``PARAM_RANGE_VIOLATION``, ``MODEL_NOT_APPLICABLE``, an upstream status passed
+through.
 """
 
 from __future__ import annotations
 
 import hashlib
 import importlib
-import inspect
+import importlib.util
+import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 STATUS_OK = "OK"
+ENTRY = re.compile(r"^peep\.analysis\.methods\.kernels\.[a-z][a-z0-9_]*:compute$")
 
 
 @dataclass(frozen=True)
@@ -23,19 +32,41 @@ class KernelResult:
     notes: tuple[str, ...] = field(default_factory=tuple)
 
 
+class KernelError(Exception):
+    """The entry is not a frozen kernel, cannot be found, or its file does not match the pinned hash."""
+
+
+def _file(entry: str) -> Path:
+    if not ENTRY.match(entry):
+        raise KernelError(f"{entry!r} is not a frozen kernel entry (peep.analysis.methods.kernels.<file>:compute)")
+    spec = importlib.util.find_spec(entry.split(":", 1)[0])
+    if spec is None or spec.origin is None:
+        raise KernelError(f"kernel module of {entry!r} not found")
+    return Path(spec.origin)
+
+
 def source_sha256(entry: str) -> str:
-    """SHA-256 of the source file of the module named in an ``implementation.entry`` (``module:function``)."""
-    module = importlib.import_module(entry.split(":", 1)[0])
-    return hashlib.sha256(inspect.getsource(module).encode("utf-8")).hexdigest()
+    """SHA-256 of the kernel file's bytes."""
+    return hashlib.sha256(_file(entry).read_bytes()).hexdigest()
 
 
-def resolve_entry(entry: str):
+def verify_kernel(implementation: Mapping[str, str]) -> str | None:
+    """None when the manifest's kernel exists and its file has the pinned hash; otherwise the problem."""
+    try:
+        actual = source_sha256(implementation["entry"])
+    except (KernelError, OSError, ImportError, ValueError) as e:
+        return str(e)
+    if actual != implementation["source_sha256"]:
+        return f"kernel file of {implementation['entry']} changed (sha256 {actual}, pinned {implementation['source_sha256']})"
+    return None
+
+
+def resolve_entry(entry: str) -> Callable[[Mapping[str, Sequence[Any]]], KernelResult]:
+    _file(entry)
     module, fn = entry.split(":", 1)
-    return getattr(importlib.import_module(module), fn)
+    compute = getattr(importlib.import_module(module), fn)
 
-
-def n_contexts(inputs: dict[str, Any]) -> int:
-    lengths = {len(v) for v in inputs.values()}
-    if len(lengths) != 1:
-        raise ValueError("every input needs one value per context")
-    return lengths.pop()
+    def run(inputs: Mapping[str, Sequence[Any]]) -> KernelResult:
+        outputs, status = compute(inputs)
+        return KernelResult(outputs=dict(outputs), status=tuple(status))
+    return run

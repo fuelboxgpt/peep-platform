@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from peep.analysis.methods.base import verify_kernel
 from peep.db.copying import copy_registry, copy_table
 
 COPY_TABLES: tuple[tuple[str, str], ...] = (
@@ -38,11 +39,20 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
 
 
 def plan_findings(c, revision: UUID) -> list[str]:
-    """Analyses of the plan that have no method resolution: METHOD_BINDING_UNRESOLVED at freeze (D.11.1; N-11)."""
-    return [f"{sp}::{key} has no method resolution (METHOD_BINDING_UNRESOLVED)" for sp, key in c.execute(
+    """Freeze findings of the plan: analyses without a method resolution (METHOD_BINDING_UNRESOLVED; D.11.1, N-11),
+    and resolved methods whose frozen kernel file no longer has the pinned hash (review PR-S2METH-001)."""
+    out = [f"{sp}::{key} has no method resolution (METHOD_BINDING_UNRESOLVED)" for sp, key in c.execute(
         "SELECT r.stage_path, r.analysis_key FROM wp5.analysis_request r LEFT JOIN wp5.method_resolution m "
         "ON m.analysis_request_id = r.id WHERE r.design_revision_id = %s AND m.id IS NULL "
         "ORDER BY r.stage_path, r.analysis_key", (revision,)).fetchall()]
+    for sp, key, manifest in c.execute(
+            "SELECT r.stage_path, r.analysis_key, v.manifest FROM wp5.analysis_request r JOIN wp5.method_resolution m "
+            "ON m.analysis_request_id = r.id JOIN wp5.method_version v ON v.id = m.method_version_id "
+            "WHERE r.design_revision_id = %s ORDER BY r.stage_path, r.analysis_key", (revision,)).fetchall():
+        problem = verify_kernel(manifest["implementation"])
+        if problem:
+            out.append(f"{sp}::{key}: {problem}")
+    return out
 
 
 def resolutions(c, revision: UUID) -> dict[str, UUID]:

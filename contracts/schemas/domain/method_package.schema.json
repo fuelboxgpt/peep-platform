@@ -105,10 +105,10 @@
         "test_vectors": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/vector"}},
         "implementation": {
           "type": "object", "additionalProperties": false, "required": ["entry", "source_sha256"],
-          "properties": {"entry": {"type": "string", "pattern": "^peep\\.[a-z0-9_.]+:[a-z_][a-z0-9_]*$",
-                                   "description": "In-repo kernel <module>:<function>"},
+          "properties": {"entry": {"type": "string", "pattern": "^peep\\.analysis\\.methods\\.kernels\\.[a-z][a-z0-9_]*:compute$",
+                                   "description": "Frozen in-repo kernel file (standard library only, never edited; a change is a new method version)"},
                          "source_sha256": {"$ref": "../common/ids.schema.json#/$defs/sha256",
-                                           "description": "SHA-256 of the kernel module source; binds the implementation (D.3.2 'wheel hash' until methods ship as wheels)"}}
+                                           "description": "SHA-256 of the frozen kernel file's bytes; re-checked at load, at freeze and before a run (D.3.2 'wheel hash' until methods ship as wheels)"}}
         },
         "sources": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
       }

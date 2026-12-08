@@ -16,9 +16,9 @@ from pathlib import Path
 import pytest
 
 from peep.analysis.evaluator import PeepEvaluator, check_constraint
-from peep.analysis.methods import source_sha256
+from peep.analysis.methods import resolve_entry, source_sha256, verify_kernel
 from peep.analysis.methods.catalogue import run_vector, semantic_errors
-from peep.analysis.methods.modulation import M_MAX, dc_min_voltage_2l
+from peep.analysis.methods.kernels.dc_min_voltage_2l_v1_0_0 import M_MAX
 from peep.knowledge.loader import load_file, schema_errors
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -28,6 +28,7 @@ PARAMS = load_file(FIX / "params.core@1.1.0.json")
 TOPO = load_file(FIX / "topo.inverters@2.4.0.json")
 REQ = {"params.core@1.1.0": PARAMS}
 M = METHODS["methods"][0]
+dc_min_voltage_2l = resolve_entry(M["implementation"]["entry"])
 EV = PeepEvaluator()
 TC05 = next(c for c in TOPO["topologies"][0]["constraints"] if c["key"] == "TC-05")
 STAGE = "sys/inverter[1]"
@@ -50,18 +51,26 @@ def test_tv_g04_values_match_the_worksheet_reference():
 
 
 def test_status_per_context_never_defaults_unknown():
-    r = dc_min_voltage_2l({"v_ll_req": [None, float("nan"), 415, 415, 415, "SOLVER_NOT_CONVERGED"],
-                           "modulation": ["SPWM", "SPWM", None, "DPWM60", "SPWM", "SPWM"],
-                           "headroom": [0, 0, 0, 0, -0.1, 0]})
+    r = dc_min_voltage_2l({"v_ll_req": [None, float("nan"), 415, 415, 415, "SOLVER_NOT_CONVERGED", 415, 415],
+                           "modulation": ["SPWM", "SPWM", None, "DPWM60", "SPWM", "SPWM", "XPWM", "OUT_OF_MODEL_RANGE"],
+                           "headroom": [0, 0, 0, 0, -0.1, 0, 0, 0]})
     assert r.status == ("UNKNOWN_INPUT", "INVALID_INPUT", "UNKNOWN_INPUT", "MODEL_NOT_APPLICABLE",
-                        "PARAM_RANGE_VIOLATION", "SOLVER_NOT_CONVERGED")
-    assert r.outputs["v_dc_min"] == (None,) * 6
+                        "PARAM_RANGE_VIOLATION", "SOLVER_NOT_CONVERGED", "INVALID_INPUT", "OUT_OF_MODEL_RANGE")
+    assert r.outputs["v_dc_min"] == (None,) * 8
+
+
+def test_frozen_kernels_match_every_shipped_manifest():
+    """A shipped kernel file must never change: a change is a new method version in a new file (PR-S2METH-001)."""
+    for f in sorted(FIX.glob("methods.*@*.json")):
+        for m in load_file(f)["methods"]:
+            assert verify_kernel(m["implementation"]) is None, (f.name, m["method"])
 
 
 # ------------------------------------------------------------------ 2 load-time checks
 def test_shipped_method_package_is_valid_and_bound_to_its_kernel():
     assert schema_errors(METHODS) == [] and semantic_errors(METHODS, REQ) == []
     assert M["implementation"]["source_sha256"] == source_sha256(M["implementation"]["entry"])
+    assert verify_kernel(M["implementation"]) is None
 
 
 @pytest.mark.parametrize("mutate,expect", [
@@ -71,7 +80,13 @@ def test_shipped_method_package_is_valid_and_bound_to_its_kernel():
     (lambda m: m["inputs"][0].__setitem__("definition", "port.ac_3ph.nope"), "not in a required PARAMETER package"),
     (lambda m: m["outputs"][0].__setitem__("definition", "port.ac_3ph.v_ll_rms"), "must be a DERIVED definition"),
     (lambda m: m["errors"].append("MADE_UP_CODE"), "not in the error catalogue"),
-    (lambda m: m["implementation"].__setitem__("source_sha256", "0" * 64), "does not match the kernel source"),
+    (lambda m: m["implementation"].__setitem__("source_sha256", "0" * 64), "changed"),
+    (lambda m: m["implementation"].__setitem__("entry", "peep.shared.canonical:sha256_hex"), "not a frozen kernel entry"),
+    (lambda m: m["implementation"].__setitem__("entry", "peep.analysis.methods.kernels.nope:compute"), "not found"),
+    (lambda m: m["inputs"][2].__setitem__("bind", "port:AC_OUT"), "binds to DESIGN_OBJECT"),
+    (lambda m: m["applies_to"].__setitem__("object_type", "inv.other.stage"), "does not apply to inv.other.stage"),
+    (lambda m: m["inputs"][0].__setitem__("form", "ENUM"), "has no ENUM value form"),
+    (lambda m: m["inputs"].append(dict(m["inputs"][0])), "duplicate input/output name"),
     (lambda m: m["test_vectors"][1]["expect"]["outputs"].__setitem__("v_dc_min", 600.0), "TV-G04-002"),
 ])
 def test_load_time_checks_catch_each_defect(mutate, expect):

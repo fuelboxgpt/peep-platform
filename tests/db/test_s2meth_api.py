@@ -243,3 +243,111 @@ def test_auto_single_candidate_and_engineer_selection(stack):
     s.call("POST", f"/revisions/{rev}:submit", 200)
     modes = {c["binding_key"]: c["resolution_mode"] for c in s.call("GET", f"/revisions/{rev}/lockfile", 200)["C"]}
     assert modes == {auto: "AUTO_SINGLE_CANDIDATE", multi: "ENGINEER_SELECTED"}
+
+
+# ------------------------------------------------------------------ review r1 gaps (PR-S2METH-007, -001)
+def _resolved(s: Stack) -> tuple[str, str]:
+    var, rev = ready13(s)
+    plan(s, rev, KEY)
+    assert resolve(s, rev).status_code == 200
+    return var, rev
+
+
+@pytest.mark.parametrize("role", ["peep_wp2", "peep_wp3", "peep_wp4a", "peep_ai"])
+def test_only_wp5_reads_and_writes_its_plan_tables(stack, sql, role):
+    import psycopg
+
+    from peep.shared.errors import PortError
+    _resolved(stack)
+    for table in ("wp5.analysis_request", "wp5.method_resolution"):
+        with pytest.raises((psycopg.errors.InsufficientPrivilege, PortError)):
+            sql(role, stack.tenant, f"SELECT count(*) FROM {table}", fetch=True)
+    assert sql("peep_wp5", stack.tenant, "SELECT count(*) FROM wp5.method_resolution", fetch=True)[0][0] == 1
+
+
+@pytest.mark.parametrize("role", ["peep_wp3", "peep_wp4a", "peep_wp5", "peep_ai"])
+def test_only_wp2_reads_and_writes_section_c(stack, sql, role):
+    import psycopg
+
+    from peep.shared.errors import PortError
+    _resolved(stack)
+    with pytest.raises((psycopg.errors.InsufficientPrivilege, PortError)):
+        sql(role, stack.tenant, "SELECT count(*) FROM wp2.lockfile_method_pin", fetch=True)
+    assert sql("peep_wp2", stack.tenant, "SELECT count(*) FROM wp2.lockfile_method_pin", fetch=True)[0][0] == 1
+
+
+def test_lockfile_hash_follows_section_c(stack):
+    s = stack
+    _, rev = _resolved(s)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    with_pin = s.call("GET", f"/revisions/{rev}/lockfile", 200)["header"]["lockfile_hash"]
+    s.call("POST", f"/revisions/{rev}:return", 200, json={"comments": "drop the analysis"})
+    plan(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    without = s.call("GET", f"/revisions/{rev}/lockfile", 200)
+    assert without["C"] == [] and without["header"]["lockfile_hash"] != with_pin
+
+
+def test_resolving_again_replaces_the_resolution_and_pin(stack):
+    s = stack
+    _, rev = _resolved(s)
+    assert resolve(s, rev).status_code == 200
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    assert [c["binding_key"] for c in s.call("GET", f"/revisions/{rev}/lockfile", 200)["C"]] == [KEY]
+
+
+def test_resolve_needs_a_draft(stack):
+    s = stack
+    _, rev = ready13(s)
+    plan(s, rev, KEY)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    problem(resolve(s, rev), 409, "REVISION_NOT_EDITABLE")
+
+
+def test_freeze_refuses_a_section_c_that_differs_from_the_resolutions(stack, sql):
+    s = stack
+    _, rev = _resolved(s)
+    sql("peep_wp2", s.tenant, "DELETE FROM wp2.lockfile_method_pin WHERE design_revision_id = %s", (rev,))
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    body = problem(s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"}),
+                   409, "FREEZE_POLICY_UNMET")
+    assert "section C differs" in json.dumps(body)
+
+
+def test_freeze_refuses_a_changed_kernel_file(stack, monkeypatch):
+    from peep.analysis import revision_port
+    s = stack
+    _, rev = _resolved(s)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    monkeypatch.setattr(revision_port, "verify_kernel", lambda impl: f"kernel file of {impl['entry']} changed")
+    body = problem(s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"}),
+                   409, "FREEZE_POLICY_UNMET")
+    assert "kernel file" in json.dumps(body)
+
+
+def test_a_method_version_is_defined_by_one_package_only(stack):
+    import copy
+
+    import psycopg
+
+    from peep.db.session import unit_of_work
+    from peep.knowledge.loader import load_file, publish_package
+    from peep.shared.errors import PortError
+
+    from .api_support import FIX
+    again = copy.deepcopy(load_file(FIX / "methods.modulation@1.0.0.json"))
+    again["version"] = "1.0.1"                                   # a later package carrying the same method version
+    with psycopg.connect(stack.dsn) as c, pytest.raises(PortError) as e, unit_of_work(c, "peep_wp2", stack.tenant) as u:
+        publish_package(u, again, publisher=stack.identity.user_id, tenant_id=stack.tenant)
+    assert e.value.code == "PACKAGE_SCHEMA_INVALID" and "already defined" in e.value.message
+
+
+def test_a_bad_candidate_range_is_refused_at_load():
+    import copy
+
+    from peep.knowledge.loader import load_file, semantic_errors
+
+    from .api_support import FIX
+    topo = copy.deepcopy(load_file(FIX / "topo.inverters@2.4.0.json"))
+    topo["topologies"][0]["method_bindings"][-1]["candidates"][0]["version"] = "1.0"
+    assert any("is not a version range" in msg for _, msg in semantic_errors(topo, {}))
