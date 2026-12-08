@@ -147,19 +147,18 @@ function AllocationForm({ rev, w, reqs, analyses, elements, onOpenPlan }: { rev:
           <option value="">choose…</option>
           {reqs.map((r) => <option key={r.key} value={r.key}>{r.key}: {r.statement}</option>)}
         </select></label>
-      <div className="row">
-        <label className="stack"><span className="small muted">How it is used</span>
-          <select required value={kind} onChange={(e) => { setKind(e.target.value); reset(); }}>
-            <option value="">choose…</option>
-            <option value="DIRECT">Directly: its value is an input of a rule of the stage</option>
-            <option value="DERIVED">Through a method: the method's result becomes a limit that is checked</option>
-          </select></label>
-        <label className="stack"><span className="small muted">Stage</span>
-          <select required value={stage} onChange={(e) => { setStage(e.target.value); reset(); }}>
-            <option value="">{stages.data && stagePaths.length === 0 ? "no stage is built yet" : "choose…"}</option>
-            {stagePaths.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select></label>
-      </div>
+      {/* each on its own line, full width: the choices are sentences and must not be cut off in the closed list */}
+      <label className="stack"><span className="small muted">How it is used</span>
+        <select required value={kind} onChange={(e) => { setKind(e.target.value); reset(); }}>
+          <option value="">choose…</option>
+          <option value="DIRECT">Directly: its value is an input of a rule of the stage</option>
+          <option value="DERIVED">Through a method: the method's result becomes a limit that is checked</option>
+        </select></label>
+      <label className="stack"><span className="small muted">Stage</span>
+        <select required value={stage} onChange={(e) => { setStage(e.target.value); reset(); }}>
+          <option value="">{stages.data && stagePaths.length === 0 ? "no stage is built yet" : "choose…"}</option>
+          {stagePaths.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select></label>
       {kind === "DIRECT" && stage && (
         <>
           <label className="stack narrow-label"><span className="small muted">Rule of the stage's topology (its reference in the
