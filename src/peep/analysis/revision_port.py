@@ -1,4 +1,5 @@
-"""WP5's port for WP2's revision operations: copy, serialisation and freeze check of the analysis plan (S2-METH).
+"""WP5's port for WP2's revision operations: copy, serialisation and freeze check of the analysis plan (S2-METH)
+and of the requirement allocations with their constraint instances (S2-RUN-a).
 
 WP2 calls these inside its own transaction under ``as_module(c, "peep_wp5")``. They are the only code that reads or
 writes WP5's revision tables on WP2's behalf (CLAUDE.md module ownership).
@@ -15,6 +16,8 @@ from peep.db.copying import copy_registry, copy_table
 COPY_TABLES: tuple[tuple[str, str], ...] = (
     ("wp5.analysis_request", "id"),
     ("wp5.method_resolution", "id"),
+    ("req.requirement_allocation", "id"),      # S2-RUN-a: after WP2's requirements (FK)
+    ("wp5.constraint_instance", "id"),
 )
 
 
@@ -22,6 +25,16 @@ def copy_rows(c, tenant: UUID, source: UUID, target: UUID, id_map: dict[UUID, UU
     copy_registry(c, tenant, source, target, id_map, "WP5")
     for table, order in COPY_TABLES:
         copy_table(c, table, order, source, target, id_map)
+
+
+def serialise_allocations(c, revision: UUID) -> list[dict[str, Any]]:
+    from peep.analysis.allocations import serialise as ser
+    return ser(c, revision)
+
+
+def allocation_findings(c, revision: UUID) -> tuple[list[str], list[str]]:
+    from peep.analysis.allocations import allocation_findings as af
+    return af(c, revision)
 
 
 def serialise(c, revision: UUID) -> dict[str, Any]:

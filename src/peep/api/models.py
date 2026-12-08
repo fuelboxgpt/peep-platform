@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, field_validator
 
 from peep.shared.ids import TopologyRevisionRef
 
@@ -549,3 +549,79 @@ class ResolveIn(BaseModel):
     stage_path: str
     analysis: str
     method: str | None = None
+
+
+# ---------------------------------------------------------------------- requirements and allocations (S2-RUN-a)
+class RequirementIn(BaseModel):
+    """Fields of a requirement (FR-REQ-002 subset; S2-RUN-a). On PUT the key comes from the path."""
+    model_config = ConfigDict(extra="forbid")
+    key: str | None = None
+    statement: str
+    rationale: str | None = None
+    priority: str | None = None
+    acceptance_criterion: str | None = None
+    verification_method: str
+    source: str | None = None
+    relation: str
+    value: StrictInt | StrictFloat | None = None
+    lo: StrictInt | StrictFloat | None = None
+    hi: StrictInt | StrictFloat | None = None
+    unit: str | None = None
+    unknown_reason: str | None = None
+
+
+class RequirementOut(BaseModel):
+    key: str
+    statement: str
+    rationale: str | None
+    priority: str | None
+    acceptance_criterion: str | None
+    verification_method: str
+    source: str
+    relation: str
+    value: float | None
+    lo: float | None
+    hi: float | None
+    unit: str | None
+    unknown_reason: str | None
+
+
+class RequirementPage(BaseModel):
+    items: list[RequirementOut]
+    next_cursor: str | None
+
+
+class AllocationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requirement: str
+    kind: str
+    stage_path: str
+    input_definition: str
+    input_bind: str
+    constraint_key: str | None = None
+    analysis_key: str | None = None
+    checked_definition: str | None = None
+    checked_bind: str | None = None
+    comparator: str | None = None
+    severity: str | None = None
+
+
+class ConstraintInstanceOut(BaseModel):
+    id: UUID
+    constraint_key: str
+    definition: dict
+    inputs: dict
+    definition_hash: str
+
+
+class AllocationOut(AllocationIn):
+    model_config = ConfigDict(extra="forbid")
+    id: UUID
+    instance: ConstraintInstanceOut
+    findings: list[str]
+    blocking: list[bool]     # one flag per finding: true blocks the freeze (PR-S2RUNA-013)
+
+
+class AllocationPage(BaseModel):
+    items: list[AllocationOut]
+    next_cursor: str | None

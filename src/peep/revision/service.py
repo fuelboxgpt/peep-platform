@@ -20,7 +20,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from peep.analysis import revision_port as wp5_port
-from peep.db.copying import copy_table
+from peep.db.copying import copy_registry, copy_table
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
 from peep.knowledge.shipped import is_fixture
@@ -193,6 +193,8 @@ class RevisionServiceImpl:
         ctx.check("create_draft")
         for table, order in WP2_COPY_TABLES:                          # WP2's own tables: lockfile sections A and B
             copy_table(c, table, order, source, target, id_map)
+        copy_registry(c, self.tenant, source, target, id_map, "WP2")  # WP2's CONTENT: requirements (S2-RUN-a)
+        copy_table(c, "req.requirement", "id", source, target, id_map)
         with as_module(c, "peep_wp3"):
             wp3_port.copy_rows(c, self.tenant, source, target, id_map)
         with as_module(c, "peep_wp5"):                                # WP5's analysis plan (S2-METH)
@@ -403,14 +405,18 @@ class RevisionServiceImpl:
         S2M-N-07): an unresolved analysis is METHOD_BINDING_UNRESOLVED."""
         with as_module(c, "peep_wp5"):
             findings = wp5_port.plan_findings(c, revision)
+            blocking, notes = wp5_port.allocation_findings(c, revision)  # S2-RUN-a: stale or invalid allocations
+            findings += blocking
             resolved = wp5_port.resolutions(c, revision)
         pins = lockfile.method_pins(c, revision)
         if pins != resolved:
             findings.append(f"lockfile section C differs from the method resolutions of the plan: "
                             f"{sorted(set(pins.items()) ^ set(resolved.items()))[:3]}")
         if not findings:
-            return p1
-        return PreconditionResult("P1", False, tuple(p1.findings if not p1.passed else ()) + tuple(findings))
+            # UNKNOWN requirement inputs are shown in the freeze result without failing P1 (PR-S2RUNA-010)
+            return p1 if not notes else PreconditionResult("P1", p1.passed, tuple(p1.findings) + tuple(notes))
+        return PreconditionResult("P1", False, tuple(p1.findings if not p1.passed else ()) + tuple(findings)
+                                  + tuple(notes))
 
     @staticmethod
     def _p2(c, revision: UUID) -> PreconditionResult:

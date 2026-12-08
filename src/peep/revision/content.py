@@ -22,6 +22,7 @@ from peep.db.session import as_module
 from peep.design_model import revision_port as wp4a_port
 from peep.parameters import revision_port as wp3_port
 from peep.revision import lockfile
+from peep.revision import requirements as wp2_req
 from peep.shared.canonical import sha256_hex
 
 
@@ -33,12 +34,19 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
         parameters = wp3_port.serialise(c, revision)
     with as_module(c, "peep_wp5"):
         plan = wp5_port.serialise(c, revision)
+        allocations = wp5_port.serialise_allocations(c, revision)
+    requirements = wp2_req.serialise(c, revision)
     body = lockfile.sections(c, revision)
     out = {**structure, **parameters, "lockfile_package_pins": body["A"], "lockfile_topology_pins": body["B"]}
     # WP5's plan and section C only when there is a plan, so content hashes of revisions without one keep the value
     # they had before S2-METH (S2M-N-06)
     if plan["analysis_plan"]:
         out.update(plan, lockfile_method_pins=body["C"])
+    # requirements and allocations likewise only when present (S2-RUN-a, S2R-N-07)
+    if requirements:
+        out["requirements"] = requirements
+    if allocations:
+        out["allocations"] = allocations
     return out
 
 

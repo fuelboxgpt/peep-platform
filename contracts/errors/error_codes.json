@@ -1,5 +1,5 @@
 {
-  "catalogue_version": "0.3.8-draft",
+  "catalogue_version": "0.3.9-draft",
   "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04). Codes with source 'CL-07b \u2026' were added by CL-07b (REST API) and approved by the owner on 2026-12-07.",
   "retryable_values": {
     "no": "never retried",
@@ -1027,6 +1027,54 @@
       "surface": "RESULT_STATUS",
       "severity": "WARNING",
       "user_message": "Input {input} is unknown in context {context_key}"
+    },
+    {
+      "code": "REQ_SOURCE_REQUIRED",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "A requirement needs a source (document, clause or customer statement)",
+      "owner": "WP2",
+      "source": "Rev 3.0 C MOD-03 error handling; S2-RUN-a",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Requirement {key} needs a source"
+    },
+    {
+      "code": "UNIT_AMBIGUOUS",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "A unit that the unit library cannot read unambiguously; never guessed",
+      "owner": "WP2",
+      "source": "Rev 3.0 C MOD-03 error handling; S2-RUN-a",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Unit {unit} cannot be read unambiguously"
+    },
+    {
+      "code": "REQUIREMENT_CONFLICT",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Two requirements give the same input; resolved by the engineer, last write never wins",
+      "owner": "WP5",
+      "source": "Rev 3.0 E.12, O WF-01; S2-RUN-a",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{input} is given by more than one requirement: {requirements}"
+    },
+    {
+      "code": "ALLOCATION_TARGET_INVALID",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "The allocation's rule, method or input does not take this requirement",
+      "owner": "WP5",
+      "source": "S2-RUN-a (NEW)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "This allocation target does not take the requirement"
     }
   ],
   "surface_values": {
