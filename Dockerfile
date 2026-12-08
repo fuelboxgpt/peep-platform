@@ -17,6 +17,7 @@ COPY contracts ./contracts
 # the packages shipped with PEEP (S1, partly FIXTURE); published by --prepare (PKG-01)
 COPY packages/fixtures ./packages/fixtures
 COPY --from=ui /ui/dist ./ui
+COPY ui/licenses ./licenses/ui-fonts
 ENV PEEP_UI_DIR=/app/ui
 RUN pip install -e . && useradd --system --uid 10001 peep
 USER peep

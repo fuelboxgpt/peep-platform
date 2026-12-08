@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | DRAFT (task CL-07b + DEP-01). **Not yet followed on Windows**: written and checked in a Linux workspace and in CI (Linux runner). The owner runs it as PT-01. |
+| Status | DRAFT (task CL-07b + DEP-01). Followed by the owner on his Windows PC on 2026-12-08: **PT-01 (install) and PT-02 (health) passed** (app log: six packages published, server up). PT-03…PT-09 still open. |
 | Sources | V.4 (LOCAL_SINGLE_USER), V.5, V.6 (layout, PT-01…PT-09); OD-TEN-1 Docker Desktop and OD-TEN-2 / "Install key + launcher" (tasks/S2-entry/DECISIONS.md) |
 | Stack | `db` (PostgreSQL 16) and `app` (API and the web page, UI-01). No MinIO: V.5 gives the local stack the filesystem object-store adapter (DR-042, PROPOSED; not built yet). `worker-calc` of V.6 does not exist yet. |
 

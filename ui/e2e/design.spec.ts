@@ -74,7 +74,8 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
   await bind.getByLabel("Second port").selectOption({ label: "sys/inverter[1]:DC_IN (DC_BUS_2W)" });
   await bind.getByRole("button", { name: "Connect" }).click();
   await done(page, "Binding");
-  await expect(page.locator('.tree [title="sys/inverter[1]/leg[C]/S_lo"]')).toBeAttached();   // leg[C] starts collapsed
+  await page.locator('.tree details[title="sys/inverter[1]/leg[C]"] > summary').click();     // leg[C] starts collapsed
+  await expect(page.locator('.tree [title="sys/inverter[1]/leg[C]/S_lo"]')).toBeVisible();
   // F.11 counts of the inverter stage on the structure page (N-122): 10 objects, 56 terminals, 5 + 12 nets, 50, 6, 8
   const inverterRow = page.getByRole("table", { name: "Stage counts" }).getByRole("row").filter({ hasText: "sys/inverter[1]" });
   for (const [k, v] of [["design_objects", "10"], ["virtual_terminals", "56"], ["power_nets", "5"], ["gate_nets", "12"],

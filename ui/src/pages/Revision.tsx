@@ -13,8 +13,13 @@ const TABS: [Tab, string][] = [["structure", "Structure"], ["parameters", "Param
 
 /** First sentence of a package label, for one-line display (the full label is the tooltip). */
 export function shortLabel(label: string): string {
-  const first = label.split(/(?<=[.;:])\s/)[0] ?? label;
-  return first.length > 80 ? first.slice(0, 79) + "…" : first;
+  // a full sentence if the first one is short; otherwise the label cut at a word with "…". Never a fragment ending
+  // in ":" or ";", which can read as a statement of its own (PR-UI01B-017)
+  const m = /^(.{12,90}?\.)(\s|$)/.exec(label);
+  if (m && m[1]) return m[1];
+  if (label.length <= 90) return label;
+  const cut = label.slice(0, 88);
+  return cut.slice(0, Math.max(cut.lastIndexOf(" "), 40)).replace(/[\s,;:–-]+$/, "") + " …";
 }
 
 export function RevisionPage({ id }: { id: string }) {
@@ -60,18 +65,35 @@ export function RevisionPage({ id }: { id: string }) {
             return it to draft to make changes.</div>}
           {w.notice && <div className="banner note" role="status">{w.notice}</div>}
           <ErrorBox error={w.error} />
-          <div className="tabs" role="tablist" aria-label="Design steps">
-            {TABS.map(([k, label], i) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-                <span className="n">{i + 1}</span>{label}
-              </button>
-            ))}
+          <div className="tabbar">
+            <div className="tabs" role="tablist" aria-label="Design steps" onKeyDown={(e) => {
+              const i = TABS.findIndex(([k]) => k === tab);
+              const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length
+                : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+              if (next < 0) return;
+              e.preventDefault();
+              const k = (TABS[next] as [Tab, string])[0];
+              setTab(k);
+              document.getElementById(`tab-${k}`)?.focus();
+            }}>
+              {TABS.map(([k, label], i) => (
+                <button key={k} id={`tab-${k}`} role="tab" aria-selected={tab === k} aria-controls={`panel-${k}`}
+                  tabIndex={tab === k ? 0 : -1} onClick={() => setTab(k)}>
+                  <span className="n">{i + 1}</span>{label}
+                </button>
+              ))}
+            </div>
             <button className="secondary tab-reload" onClick={rev.reload} title="Read the latest version of this design">Reload</button>
           </div>
-          <div role="tabpanel">
-            {tab === "structure" && <Structure rev={r} w={w} version={r.version} />}
-            {tab === "parameters" && <Parameters rev={r} w={w} version={r.version} />}
-            {tab === "review" && (
+          {/* panels stay mounted (hidden when not selected) so typed input and shown results survive a tab switch */}
+          <div role="tabpanel" id="panel-structure" aria-labelledby="tab-structure" hidden={tab !== "structure"}>
+            <Structure rev={r} w={w} version={r.version} />
+          </div>
+          <div role="tabpanel" id="panel-parameters" aria-labelledby="tab-parameters" hidden={tab !== "parameters"}>
+            <Parameters rev={r} w={w} version={r.version} />
+          </div>
+          <div role="tabpanel" id="panel-review" aria-labelledby="tab-review" hidden={tab !== "review"}>
+            {(
               <>
                 <Lifecycle rev={r} w={w} />
                 <div className="card">
@@ -86,7 +108,9 @@ export function RevisionPage({ id }: { id: string }) {
                 </div>
               </>
             )}
-            {tab === "lockfile" && (
+          </div>
+          <div role="tabpanel" id="panel-lockfile" aria-labelledby="tab-lockfile" hidden={tab !== "lockfile"}>
+            {(
               <>
                 <Lockfile rev={r} />
                 <div className="card">

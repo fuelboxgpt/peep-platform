@@ -159,3 +159,19 @@ describe("design screens", () => {
     expect((calls[0]!.init.headers as Record<string, string>)["Idempotency-Key"]).toBeTruthy();
   });
 });
+
+describe("package labels", () => {
+  it("are shortened to a full sentence or cut with an ellipsis, never to a fragment ending in a colon (PR-UI01B-017)", async () => {
+    const { shortLabel } = await import("./pages/Revision");
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const dir = process.cwd() + "/../packages/fixtures/";              // vitest runs in ui/
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".json"))) {
+      const label = JSON.parse(readFileSync(dir + f, "utf8")).label as unknown;
+      if (typeof label !== "string") continue;                       // not every fixture file is a package
+      const s = shortLabel(label);
+      expect(s, f).not.toMatch(/[:;]$/);
+      expect(s.length, f).toBeLessThanOrEqual(92);
+      expect(label.startsWith(s.replace(/ …$/, "")), f).toBe(true);                 // real package text, only shortened
+    }
+  });
+});

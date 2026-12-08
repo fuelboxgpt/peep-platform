@@ -37,6 +37,8 @@ describe("pages", () => {
     expect(screen.getByText("7")).toBeTruthy();                                        // version in the title block
     fireEvent.click(screen.getByRole("tab", { name: /Lockfile/ }));
     expect(await screen.findByText("topo.inverters")).toBeTruthy();
+    const row = screen.getByText("topo.inverters").closest("tr") as HTMLElement;
+    expect(row.textContent).toContain("FIXTURE");                                      // the package's own badge (PR-UI01B-018)
     expect(screen.getByTitle("FIXTURE topology (test data)")).toBeTruthy();            // full label kept as the tooltip
   });
   it("a frozen revision without a stored hash shows UNKNOWN, not a made-up value", async () => {

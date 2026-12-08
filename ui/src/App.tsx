@@ -39,6 +39,8 @@ export function App() {
 function Shell({ children, user, onSignOut }: { children: React.ReactNode; user?: SessionInfo; onSignOut?: () => void }) {
   const r = useRoute();
   const inPackages = r.page === "packages";
+  // "page" only on the list page itself; inside a project, product, variant or design the rail shows the section
+  const projectsCurrent = r.page === "projects" ? "page" : inPackages ? undefined : "location";
   return (
     <div className="app">
       <nav className="rail" aria-label="Main">
@@ -46,7 +48,7 @@ function Shell({ children, user, onSignOut }: { children: React.ReactNode; user?
         <div className="brand-sub">Power Electronics Engineering Platform</div>
         {user && (
           <>
-            <a className="nav" href={href.projects()} aria-current={!inPackages ? "page" : undefined}>Projects</a>
+            <a className="nav" href={href.projects()} aria-current={projectsCurrent}>Projects</a>
             <a className="nav" href={href.packages()} aria-current={inPackages ? "page" : undefined}>Knowledge packages</a>
             <div className="who">
               <div title={user.auth_mode}>{user.display_name}</div>
