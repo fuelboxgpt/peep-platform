@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-08 ~14:10 IST, at the commit that writes this line (S2-METH: 3 review rounds, r3 ACCEPT, CI green, owner answered S2M-N-01…19 (DR-056); waiting for the owner's merge of PR #28).
+Last updated: 2026-12-08 ~14:40 IST, at the commit that writes this line (S2-METH merged as #28; S2-RUN plan approved (DR-057) and checkpoint GE answered 3/4 (DR-058); S2-RUN-a build starting on `task/S2-RUN`).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -42,7 +42,9 @@ The dashboard "Reviews" table lists every round and its verdict.
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **S2-METH** (#28, branch `task/S2-METH`): fidelity L0–L6, method package format, `dc.min_voltage_2l` kernel, `methods.modulation@1.0.0` + `topo.inverters@2.4.0` (TC-05) + `params.core@1.1.0`, migration 0010 (wp5, section C), analysis plan + D.11.1 resolution, freeze P1 check, API (`/methods`, `/revisions/{id}/analyses`, `…/analyses:resolve`); 2098 tests; frozen kernel files (one stdlib-only file per method version, re-checked at freeze); reviews r1, r2 ACCEPT_WITH_CHANGES, **r3 ACCEPT**; owner answers S2M-N-01…19 recorded (DR-056); open items OI-065, OI-066 (S2-RUN). Waiting for the owner's merge |
+| Open PR | none. **S2-RUN** approved as two PRs (DR-057): **a** requirements + allocations (DIRECT/DERIVED → constraint instances), **b** calculation run, results, assessment, evidence (in the database). Run results stay in the run record (no write-back, S1 Q-18 open). Runs allowed in DRAFT and IN_REVIEW (DR-058) |
+| S2-METH | **Merged** (PR #28): method package format, frozen kernels, `dc.min_voltage_2l`, analysis plan + resolution, section C, DR-055/056; open items OI-065, OI-066 (S2-RUN) |
+| Checkpoint GE | 3 of 4: Q-12, Q-13, Q-17 decided (DR-058); OD-06 runtime pins at S2-REL start. The GE card should have come with S2-METH; it came with the S2-RUN plan |
 | S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
 | UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
@@ -55,7 +57,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **S2-METH**: owner merges PR #28. Then **S2-RUN** (requirements and allocations, one CalculationRun, evidence). Shipped set is now 9 packages (tests, smoke test and install guide updated).
+1. **S2-RUN-a**: build per `tasks/S2-RUN/TASK_PACKET.md` rev 0.2 → review loop → owner card → merge; then **S2-RUN-b**. Then S2-REL (OD-06 first). OI-067: check DR-057's DIRECT/DERIVED meanings against AIB §11 when the EWO repo can be read (attaching it was refused in this session).
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
 3. DR-015 fidelity levels before S2-METH.
 4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
