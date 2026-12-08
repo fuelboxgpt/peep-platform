@@ -23,6 +23,7 @@ from peep.design_model import element_port as wp4a
 from peep.design_model.ports import ParameterAttributes, ParameterValue, ParameterWrite
 from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES
 from peep.parameters.units import same_dimension
+from peep.revision import lockfile as wp2_lockfile
 from peep.revision import state_port as wp2
 from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
@@ -97,7 +98,7 @@ class ParameterServiceImpl:
             raise PortError("STATUS_NOT_PERMITTED", f"an AI actor cannot {what}; it may only propose")
 
     @staticmethod
-    def _definition(c, key: str) -> Definition:
+    def _definition(c, key: str, revision: UUID | None = None) -> Definition:
         k, _, ver = key.partition("@")
         rows = c.execute(
             "SELECT d.id, d.key, d.package_version_id, d.bindable_kind, d.applies_to, d.quantity_identity, d.unit, d.value_forms, "
@@ -106,8 +107,13 @@ class ParameterServiceImpl:
             "WHERE d.key = %s AND (%s = '' OR p.version = %s)", (k, ver, ver)).fetchall()
         if not rows:
             raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {key} is not published or not visible")
-        # own tenant before SYSTEM (N-30), then the highest version
-        rows.sort(key=lambda r: (r[13], [-int(x) for x in r[12].split(".")]))
+        # a version from a package the revision already pins (lockfile section A) first, as WP5 does (DR-059 item 3,
+        # PR-S2RUNA-012); then own tenant before SYSTEM (N-30), then the highest version
+        pinned: set[UUID] = set()
+        if revision is not None and not ver:
+            with as_module(c, "peep_wp2"):
+                pinned = wp2_lockfile.pinned_package_ids(c, revision)
+        rows.sort(key=lambda r: (r[2] not in pinned, r[13], [-int(x) for x in r[12].split(".")]))
         return Definition(*rows[0][:12])
 
     @staticmethod
@@ -369,7 +375,7 @@ class ParameterServiceImpl:
     def get_parameter(self, ctx: CallContext, revision: DesignRevisionId, bindable: BindableRef | str,
                       definition_version: str, context: ContextRef | str) -> ParameterRecord | None:
         with self._uow() as c:
-            d = self._definition(c, definition_version)
+            d = self._definition(c, definition_version, revision)
             bid, _, _ = self._bindable(c, revision, bindable)
             cid, _, ckey = self._context(c, revision, context)
             r = c.execute("SELECT id, behaviour, configurability, lock_stage, epistemic_status, provenance, fixed_level, source_ref, "
@@ -396,7 +402,7 @@ class ParameterServiceImpl:
                 state = wp2.revision_state(c, revision)
             if state is None:
                 raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
-            d = self._definition(c, definition_version)
+            d = self._definition(c, definition_version, revision)
             bid, kind, element = self._bindable(c, revision, target)
             cid, ctype, _ = self._context(c, revision, context)
             self._check_target(d, kind, element, ctype)

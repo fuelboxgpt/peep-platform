@@ -39,7 +39,10 @@ BUDGET_STRIDE = 0xFF         # clock read every 256 steps (GD01-N-12)
 
 T, F = Truth.T, Truth.F
 # catalogue codes an upstream value may carry as its status (GD01-N-08, GD01-N-13)
-STATUS_CODES = frozenset({"SOLVER_NOT_CONVERGED", "MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE"})
+# catalogued upstream statuses; INVALID_INPUT and PARAM_RANGE_VIOLATION are method statuses passed through by runs
+# (S2-RUN-b, S2RB-N-06); UNKNOWN_INPUT is bound as UNKNOWN (no value), never as a status
+STATUS_CODES = frozenset({"SOLVER_NOT_CONVERGED", "MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE", "INVALID_INPUT",
+                          "PARAM_RANGE_VIOLATION"})
 
 ARITH = "EXPR_ARITHMETIC_ERROR"
 TYPE = "EXPR_TYPE_ERROR"

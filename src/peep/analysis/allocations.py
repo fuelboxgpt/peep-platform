@@ -235,6 +235,7 @@ class _Def:
     bindable_kind: str
     applies_to: list[str]
     package_version_id: UUID
+    value_forms: tuple[str, ...] = ()
 
 
 def _definition(c, revision: UUID, key: str) -> _Def:
@@ -242,14 +243,14 @@ def _definition(c, revision: UUID, key: str) -> _Def:
     (PR-S2RUNA-005); if none is pinned yet, as WP3 picks it (own tenant before SYSTEM, then the highest version)."""
     with as_module(c, "peep_wp2"):
         pinned = wp2_lockfile.pinned_package_ids(c, revision)
-    rows = c.execute("SELECT d.unit, d.bindable_kind, d.applies_to, p.version, d.tenant_id IS NULL, p.id "
+    rows = c.execute("SELECT d.unit, d.bindable_kind, d.applies_to, p.version, d.tenant_id IS NULL, p.id, d.value_forms "
                      "FROM wp3.parameter_definition_version d JOIN wp2.package_version p ON p.id = d.package_version_id "
                      "WHERE d.key = %s", (key,)).fetchall()
     if not rows:
         raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {key} is not visible")
     rows.sort(key=lambda r: (r[5] not in pinned, r[4], [-int(x) for x in r[3].split(".")]))
-    unit, kind, applies, _, _, pv = rows[0]
-    return _Def(key, unit or "", kind, list(applies or []), pv)
+    unit, kind, applies, _, _, pv, forms = rows[0]
+    return _Def(key, unit or "", kind, list(applies or []), pv, tuple(forms or ()))
 
 
 def _check_bind(c, tr: UUID, d: _Def, bind: str) -> None:

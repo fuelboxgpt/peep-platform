@@ -64,7 +64,7 @@ KIND_INFO: dict[EntityKind, tuple[str, MutabilityClass]] = {
     EntityKind.REQUIREMENT_REVISION: ("WP2", MutabilityClass.CONTENT),
     EntityKind.PARAMETER_PROPOSAL: ("WP3", MutabilityClass.RECORD),
     EntityKind.CONSTRAINT_RESULT: ("WP5", MutabilityClass.RECORD),
-    EntityKind.CALCULATION_RUN: ("WP2", MutabilityClass.RECORD),
+    EntityKind.CALCULATION_RUN: ("WP5", MutabilityClass.RECORD),      # S1 §6.2 says WP2; M_data wp5 (S2RB-N-01)
     EntityKind.EVIDENCE_REFERENCE: ("WP2", MutabilityClass.RECORD),
     EntityKind.FREEZE_EVALUATION: ("WP2", MutabilityClass.RECORD),
     EntityKind.ASSESSMENT_RECORD: ("WP2", MutabilityClass.RECORD),

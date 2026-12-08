@@ -111,3 +111,40 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
 
     return {"operating_envelopes": srt(envelopes), "operating_contexts": srt(contexts),
             "stage_configurations": srt(configurations), "parameters": srt(params)}
+
+
+# ---------------------------------------------------------------------- run inputs (S2-RUN-b)
+def contexts(c, revision: UUID) -> list[tuple[UUID, str, str]]:
+    """(id, key, context type) of every operating context of the revision, by key."""
+    return [tuple(r) for r in c.execute("SELECT id, key, context_type FROM wp3.operating_context "
+                                        "WHERE design_revision_id = %s ORDER BY key", (revision,)).fetchall()]
+
+
+def binding_values(c, revision: UUID) -> list[tuple[str, str, str, Any]]:
+    """(element path, definition key, context key, binding value) of every parameter with a value, for a calculation
+    run. Binding values follow the evaluator's form: SCALAR ``{"qty": {value, unit}}``, INTERVAL ``{"interval": …}``,
+    BOOLEAN and ENUM as plain values. A parameter without a value (UNKNOWN, or a form a run does not read) is left out,
+    so the run sees it as UNKNOWN: never defaulted. Call as ``peep_wp3``."""
+    with as_module(c, "peep_wp4a"):
+        paths = element_paths(c, revision)
+    out = []
+    for bid, key, ckey, form, num, lo, hi, b, e, unit, status in c.execute(
+            "SELECT p.bindable_id, d.key, o.key, p.value_form, p.num, p.lo, p.hi, p.bool_val, p.enum_val, p.unit, "
+            "p.epistemic_status FROM wp3.parameter_instance p "
+            "JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
+            "JOIN wp3.operating_context o ON o.id = p.context_id WHERE p.design_revision_id = %s", (revision,)).fetchall():
+        if status == "UNKNOWN":
+            continue
+        v: Any = None
+        if form == "SCALAR" and num is not None:
+            v = {"qty": {"value": float(num), "unit": unit or ""}}
+        elif form == "INTERVAL" and lo is not None and hi is not None:
+            v = {"interval": {"lo": {"qty": {"value": float(lo), "unit": unit or ""}},
+                              "hi": {"qty": {"value": float(hi), "unit": unit or ""}}}}
+        elif form == "BOOLEAN" and b is not None:
+            v = bool(b)
+        elif form == "ENUM" and e is not None:
+            v = e
+        if v is not None:
+            out.append((paths[bid], key, ckey, v))
+    return sorted(out, key=lambda r: (r[0], r[1], r[2]))
