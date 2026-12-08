@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-08 ~12:10 IST, at the commit that writes this line (UI-01b merged as #26; S2-EVAL plan approved (DR-053), built, open as PR #27, 3 review rounds, r3 ACCEPT; owner answered S2E-N-01…11 (DR-054); waiting for the owner's merge of PR #27).
+Last updated: 2026-12-08 ~12:50 IST, at the commit that writes this line (S2-EVAL merged as #27; S2-METH plan approved (DR-055, DR-015 approved), build starting on branch `task/S2-METH`).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -42,7 +42,8 @@ The dashboard "Reviews" table lists every round and its verdict.
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **S2-EVAL** (#27, branch `task/S2-EVAL`): production evaluator `src/peep/analysis/evaluator/` (compiled engine behind I-6, constraint layer with margins and `governing_context`, role-union selector, `EXPR_ARITHMETIC_ERROR`, `OUT_OF_MODEL_RANGE`, `evaluation_result.schema.json`); 368 evaluator tests; median 105,758 checks/s with prepared bindings (SPEED_r2). NEW items S2E-N-01…06 in `tasks/S2-EVAL/RESULT_r1.md` (incl. S2E-N-04: WP4A form turns TC-03-V4 from ERROR into FAIL). Reviews r1, r2 ACCEPT_WITH_CHANGES, **r3 ACCEPT**; owner answers S2E-N-01…11 recorded (DR-054). Waiting for the owner's merge |
+| Open PR | none. **S2-METH** in build on `task/S2-METH`: method package format, fidelity L0–L6, `methods.modulation@1.0.0` (`dc.min_voltage_2l`), `topo.inverters@2.4.0` + TC-05, `params.core@1.1.0`, analysis plan per design, resolution → lockfile C, API only (DR-055) |
+| S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
 | UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
 | Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
@@ -54,7 +55,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **S2-EVAL**: review loop on PR #27 until ACCEPT; then owner answers S2E-N-01…06 by question card; owner merges. Follow-ups: PR-S2EVAL-001 (move S1 structure instantiation off evaluator v0, with S2-METH); lockfile section E stays absent until OD-06 (DR-050 vs RC-008, recorded in RESULT_r1 §5).
+1. **S2-METH**: build per `tasks/S2-METH/TASK_PACKET.md` rev 0.2 → self-check → independent review until ACCEPT → owner card for NEW items → owner merge. Include OI-063 if a k_v definition is added; follow-up PR-S2EVAL-001 (structure instantiation off evaluator v0) can go with it.
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
 3. DR-015 fidelity levels before S2-METH.
 4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
