@@ -21,7 +21,8 @@ const WORKING_REPORTED = new Set(["P6", "P7"]);
 
 /** Submit, return, reject and WORKING freeze, as the state allows (OD-03 lifecycle; GC-06: you freeze your own design).
  * The RELEASE check shows P1–P9 without freezing: a RELEASE freeze needs a second person (GC-06; OD-TEN-4 / V.4). */
-export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
+export function Lifecycle({ rev, w, onFreeze, onOpenRun }: { rev: Revision; w: Writer; onFreeze?: (r: FreezeResult) => void;
+  onOpenRun?: (runId: string) => void }) {
   const [note, setNote] = useState("");
   const [release, setRelease] = useState<ReleaseCheck | null>(null);
   const [releaseError, setReleaseError] = useState<Error | null>(null);
@@ -37,6 +38,7 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
       try {
         const r = await send<FreezeResult>("POST", `${base}:freeze`, { ifMatch, idempotencyKey: key, body: { freeze_class: "WORKING" } });
         setFreeze(r.body);
+        onFreeze?.(r.body);
         return r;
       } catch (e) {
         if (e instanceof ApiError && Array.isArray(e.problem.details?.failed)) {
@@ -97,6 +99,7 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
         <div className={"result " + (freeze.passed ? "ok" : "bad")} role="status">
           <strong>{freeze.passed ? "Freeze passed." : "Freeze not passed."}</strong>
           <Conditions items={freeze.preconditions} blocking={(p) => freeze.freeze_class !== "WORKING" || !WORKING_REPORTED.has(p)} />
+          <FreezeRun freeze={freeze} onOpenRun={onOpenRun} />
         </div>
       )}
       <ErrorBox error={releaseError} />
@@ -116,5 +119,18 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** What the freeze recorded about the design's latest calculation run (S2-RUN-b), with a way to open that run. */
+function FreezeRun({ freeze, onOpenRun }: { freeze: FreezeResult; onOpenRun?: (runId: string) => void }) {
+  if (!freeze.run_id) return <p className="small" aria-label="Run at the freeze">Calculation run at the freeze: none (the design had no run).</p>;
+  return (
+    <p className="small" aria-label="Run at the freeze">
+      Calculation run at the freeze: <span className="mono">{freeze.run_id.slice(0, 8)}</span>,{" "}
+      {freeze.run_current === true ? "current" : freeze.run_current === false ? "STALE" : "currency not reported"}
+      {freeze.assessment && <>; recorded assessment {freeze.assessment}{freeze.assessment_basis ? ` (${freeze.assessment_basis})` : ""}</>}.{" "}
+      {onOpenRun && <button className="link" onClick={() => onOpenRun(freeze.run_id as string)}>Open the run</button>}
+    </p>
   );
 }

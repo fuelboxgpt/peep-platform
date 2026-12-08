@@ -19,7 +19,7 @@ const RUN_RESULT: Record<string, string> = {
 
 /** Replay of a frozen design (S2-REL, DR-062): integrity first, then every calculation run again with the pinned methods.
  * A different software version than the one pinned in the lockfile is listed, never hidden (DR-062 item 2). */
-export function Replay({ rev }: { rev: Revision }) {
+export function Replay({ rev, onOpenRun, onReplayed }: { rev: Revision; onOpenRun?: (runId: string) => void; onReplayed?: () => void }) {
   const [report, setReport] = useState<ReplayReport | null>(null);
   const [refused, setRefused] = useState<{ code: string; detail: string } | null>(null);
   const [history, setHistory] = useState<ReplayReport[] | null>(null);
@@ -39,6 +39,7 @@ export function Replay({ rev }: { rev: Revision }) {
     setReport(null); setRefused(null);
     try {
       setReport((await send<ReplayReport>("POST", `${base}:replay`)).body);
+      onReplayed?.();
     } catch (e) {
       if (e instanceof ApiError && (e.problem.code === "LOCKFILE_INTEGRITY_FAILURE" || e.problem.code === "STRUCTURE_HASH_MISMATCH")) {
         setRefused({ code: e.problem.code, detail: e.problem.detail ?? e.message });
@@ -89,7 +90,9 @@ export function Replay({ rev }: { rev: Revision }) {
               <thead><tr><th>Run</th><th>Result</th><th>Inputs from</th><th>Differences</th></tr></thead>
               <tbody>{report.runs.map((r) => (
                 <tr key={r.run_id}>
-                  <td className="mono small">{r.run_id.slice(0, 8)}{r.named_by_freeze && <span className="small muted"> (named by the freeze)</span>}</td>
+                  <td className="mono small">{onOpenRun
+                    ? <button className="link" aria-label={`Open run ${r.run_id.slice(0, 8)}`} onClick={() => onOpenRun(r.run_id)}>{r.run_id.slice(0, 8)}</button>
+                    : r.run_id.slice(0, 8)}{r.named_by_freeze && <span className="small muted"> (named by the freeze)</span>}</td>
                   <td>{RUN_RESULT[r.result] ?? r.result}</td>
                   <td className="small">{r.inputs_from}</td>
                   <td className="small">{[...r.differences, ...(r.runtime_differences ?? [])].join("; ") || "—"}</td>

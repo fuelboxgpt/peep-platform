@@ -119,7 +119,9 @@ export type StageRecord = { stage_path: string; topology_revision: string; outco
   instantiated_structure_hash: string | null; counts: Record<string, number> | null; findings: Finding[] };
 export type Finding = { code: string; severity: string; element_path: string | null; message: string };
 export type FreezeResult = { revision_id: string; freeze_class: string; passed: boolean;
-  preconditions: { precondition: string; passed: boolean; findings: string[] }[]; content_hash: string | null; lockfile_hash: string | null };
+  preconditions: { precondition: string; passed: boolean; findings: string[] }[]; content_hash: string | null; lockfile_hash: string | null;
+  // S2-RUN-b: the design's latest calculation run at the freeze, and what the freeze recorded about it
+  assessment?: string | null; assessment_basis?: string | null; run_id?: string | null; run_current?: boolean | null };
 export type Verification = { revision_id: string; lockfile_hash_ok: boolean; package_hashes_ok: boolean; structure_hashes_ok: boolean;
   content_hash_ok: boolean; method_hashes_ok: boolean; mismatches: string[] };
 
