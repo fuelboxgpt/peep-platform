@@ -307,7 +307,24 @@
         },
         "filter": {
           "type": "object",
-          "description": "Selector arguments for objects/children/port/net, e.g. {\"role\":\"CONTROLLED_SWITCH\",\"within\":\"stage\"}",
+          "description": "Selector arguments for objects/children/port/net, e.g. {\"role\":\"CONTROLLED_SWITCH\",\"within\":\"stage\"}. role may be a list of distinct roles: the role-union selector (GD-01 decision 3, S2-EVAL), e.g. {\"role\":[\"CONTROLLED_SWITCH\",\"CLAMP_PATH\"]}",
+          "properties": {
+            "role": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              ]
+            }
+          },
           "additionalProperties": {
             "type": "string"
           }

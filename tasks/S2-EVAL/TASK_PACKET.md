@@ -12,7 +12,7 @@
 
 The calculation engine that checks design rules. A rule such as "the switch's voltage rating, derated, must be above the DC
 bus voltage plus overshoot" is stored as a neutral expression tree (OD-01a). The evaluator reads that tree, takes the
-parameter values of a design (with their units and UNKNOWN states), and answers **PASS / FAIL / UNDETERMINED / ERROR /
+parameter values of a design (with their units and UNKNOWN states), and answers **PASS / FAIL / UNKNOWN / ERROR / NOT_APPLICABLE /
 REJECTED** with the margin, the governing operating point and a trace. S2-METH (the first method, `dc.min_voltage_2l`)
 and S2-RUN (calculation runs) build on it.
 

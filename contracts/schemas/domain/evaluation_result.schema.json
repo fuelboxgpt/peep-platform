@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/schemas/domain/evaluation_result/0.1.0-draft",
+  "title": "PEEP evaluation result (DRAFT 0.1.0)",
+  "description": "I-6 results of the production evaluator (S2-EVAL; DR-050, DR-053). 'evaluation': one expression (peep.analysis.ports.Evaluation). 'constraint': one rule check (S1 Rev 0.2 §4.8 result mapping; margins DR-053 item 4). governing_context: RC-072, DR-053 item 3. Field set NEW (S2-EVAL).",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/evaluation"
+    },
+    {
+      "$ref": "#/$defs/constraint"
+    }
+  ],
+  "$defs": {
+    "trace": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Explanation trace (CP §2.6 G7)"
+    },
+    "governing_context": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Operating context that decided a result taken over several contexts (max_over/min_over over the envelope); ties go to the first key in sorted order; null otherwise and on ERROR"
+    },
+    "evaluation": {
+      "type": "object",
+      "required": [
+        "truth",
+        "value",
+        "error_code",
+        "trace",
+        "governing_context"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "truth": {
+          "enum": [
+            "T",
+            "F",
+            "U",
+            "E",
+            null
+          ]
+        },
+        "value": {
+          "description": "Value of a non-boolean expression: {value, unit} in SI, {lo, hi, unit}, a list, or an enum string"
+        },
+        "error_code": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Catalogue code; set exactly when truth is E"
+        },
+        "trace": {
+          "$ref": "#/$defs/trace"
+        },
+        "governing_context": {
+          "$ref": "#/$defs/governing_context"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "truth": {
+                "const": "E"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "error_code": {
+                "type": "string"
+              },
+              "governing_context": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "error_code": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "constraint": {
+      "type": "object",
+      "required": [
+        "state",
+        "trace"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN",
+            "ERROR",
+            "NOT_APPLICABLE",
+            "REJECTED"
+          ]
+        },
+        "code": {
+          "type": "string",
+          "description": "Catalogue code; present exactly for ERROR and REJECTED"
+        },
+        "margin": {
+          "type": "number",
+          "description": "GE: lhs - rhs; LE: rhs - lhs; in margin_unit; PASS and FAIL of numeric comparators only"
+        },
+        "margin_unit": {
+          "type": "string"
+        },
+        "relative_margin": {
+          "type": "number",
+          "description": "margin / |rhs| for margin_definition.form RELATIVE_TO_LIMIT when rhs is not zero"
+        },
+        "governing_context": {
+          "type": "string"
+        },
+        "scope_object": {
+          "type": "string",
+          "description": "Object the rule was checked for (scope selector, check_scope)"
+        },
+        "trace": {
+          "$ref": "#/$defs/trace"
+        }
+      },
+      "dependentRequired": {
+        "margin": [
+          "margin_unit"
+        ],
+        "relative_margin": [
+          "margin"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "ERROR",
+                  "REJECTED"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "code"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "code"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "not": {
+                  "enum": [
+                    "PASS",
+                    "FAIL"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "margin"
+                  ]
+                },
+                {
+                  "required": [
+                    "governing_context"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
