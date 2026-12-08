@@ -632,9 +632,10 @@ def test_relative_margin_does_not_depend_on_the_declared_units_zero():
 
 
 def test_context_layer_that_is_not_a_mapping_is_an_error_not_a_fallback():
-    b = {"v@s": q(500), "__contexts__": {"OP-01": [("v@s", 900)], "OP-02": {"v@s": q(800)}}}
-    r = EV.evaluate(None, _over("max_over"), b)
-    assert (r.truth, r.error_code) == (Truth.E, "EXPR_TYPE_ERROR")
+    for bad in ([("v@s", 900)], None, "x", 3):
+        b = {"v@s": q(500), "__contexts__": {"OP-01": bad, "OP-02": {"v@s": q(800)}}}
+        r = EV.evaluate(None, _over("max_over"), b)
+        assert (r.truth, r.error_code) == (Truth.E, "EXPR_TYPE_ERROR"), bad
 
 
 def test_governing_context_not_taken_from_an_aggregation_nested_in_an_envelope_lambda():

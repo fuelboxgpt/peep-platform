@@ -17,3 +17,9 @@
 S2E-N-01 (card text, widened): the governing-context field is the first envelope aggregation outside every lambda; per
 object or nested per context there is none (trace and `check_scope` carry them); known limit: a top-level aggregation in a
 non-deciding logic branch is still named.
+
+## Addendum after REVIEW_claude_S2EVAL_r3 (ACCEPT)
+
+| ID | Sev. | Disposition | Change |
+|---|---|---|---|
+| PR-S2EVAL-025 | NOTE | **Fixed** | A context layer that is `null` (or any non-mapping) is ERROR `EXPR_TYPE_ERROR`, not "absent"; a context is either a mapping or not bound at all. Test extended; corpus 245/245 |

@@ -271,9 +271,9 @@ class Bindings:
             bad_layer = False
             if ctx is not None:
                 layer = self.contexts.get(ctx.key)
-                if layer is not None and not isinstance(layer, Mapping):
-                    bad_layer = True                     # never fall back silently (PR-S2EVAL-021)
-                elif layer is not None and key in layer:
+                if not isinstance(layer, Mapping):
+                    bad_layer = True                     # never fall back silently (PR-S2EVAL-021, -025: null too)
+                elif key in layer:
                     raw = layer[key]
             if bad_layer:
                 v: Any = Err(TYPE, f"context layer {ctx.key!r} is not a mapping")
