@@ -121,16 +121,17 @@ export type Finding = { code: string; severity: string; element_path: string | n
 export type FreezeResult = { revision_id: string; freeze_class: string; passed: boolean;
   preconditions: { precondition: string; passed: boolean; findings: string[] }[]; content_hash: string | null; lockfile_hash: string | null };
 export type Verification = { revision_id: string; lockfile_hash_ok: boolean; package_hashes_ok: boolean; structure_hashes_ok: boolean;
-  content_hash_ok: boolean; mismatches: string[] };
+  content_hash_ok: boolean; method_hashes_ok: boolean; mismatches: string[] };
 
 // ------------------------------------------------------------------ S2-REL (RELEASE check, replay; DR-062)
 export type Precondition = { precondition: string; passed: boolean; findings: string[] };
 export type ReleaseCheck = { revision_id: string; passed: boolean; preconditions: Precondition[] };
 export type ReplayRun = { run_id: string; idempotency_key: string; result: string; inputs_from: string;
-  stored_output_hash: string | null; replay_output_hash: string | null; differences: string[]; runtime_differences?: string[] };
+  stored_output_hash: string | null; replay_output_hash: string | null; differences: string[]; runtime_differences?: string[];
+  named_by_freeze?: boolean };
 export type Replay = { id: string; revision_id: string; outcome: string; lockfile_hash: string | null;
   integrity: { lockfile_hash_ok: boolean; package_hashes_ok: boolean; structure_hashes_ok: boolean; content_hash_ok: boolean;
-    mismatches: string[] };
+    method_hashes_ok: boolean; mismatches: string[] };
   runtime: { pinned: Record<string, unknown> | null; now: Record<string, unknown>; differences: string[]; information: string[];
     note: string | null };
   runs: ReplayRun[]; created_at: string };

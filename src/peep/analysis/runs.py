@@ -568,17 +568,18 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     Inputs: the frozen content when it gives the run's input snapshot hash, otherwise the input snapshot stored in the
     run's evidence artefact (checked against the same hash). Methods: the revision's resolutions (lockfile section C),
     so a newer published method is never used. A run whose plan is not the frozen plan cannot be re-run from the frozen
-    content and is listed as PLAN_NOT_IN_FROZEN_CONTENT (S2REL-N-08). Comparison: identical output hash → REPRODUCED;
+    content and is listed as PLAN_NOT_IN_FROZEN_CONTENT (S2REL-N-08). A FAILED run reproduces only by failing again
+    for the same reason, otherwise it is NO_STORED_OUTPUT. Comparison: identical output hash → REPRODUCED;
     otherwise every method output within its method's declared tolerance (numerical_policy.tolerance) with the same
     status, and identical rule results, codes, governing contexts and assessment → REPRODUCED_WITHIN_TOLERANCE; else
     NOT_REPRODUCED with the differences (S2REL-N-09)."""
     r = c.execute("SELECT idempotency_key, input_snapshot_hash, plan_hash, output_hash, status, outputs_artifact_id, "
-                  "runtime_manifest FROM wp5.calculation_run WHERE id = %s AND design_revision_id = %s",
+                  "runtime_manifest, findings FROM wp5.calculation_run WHERE id = %s AND design_revision_id = %s",
                   (run, revision)).fetchone()
     if r is None:
         raise PortError("RESOURCE_NOT_FOUND", f"calculation run {run} not found in revision {revision}")
-    key, in_hash, plan_hash, stored_out, status, art, manifest = (r[0], r[1].strip(), r[2].strip(),
-                                                                  r[3] and r[3].strip(), r[4], r[5], r[6])
+    key, in_hash, plan_hash, stored_out, status, art, manifest, findings = (
+        r[0], r[1].strip(), r[2].strip(), r[3] and r[3].strip(), r[4], r[5], r[6], list(r[7]))
     report: dict[str, Any] = {"run_id": str(run), "idempotency_key": key, "stored_status": status,
                               "stored_output_hash": stored_out, "replay_output_hash": None, "differences": []}
     inputs = gather_inputs(c, revision)
@@ -601,11 +602,23 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     if manifest.get("kernels", {}) != kernels:
         report["differences"].append(f"kernel hashes differ from the run manifest: {manifest.get('kernels')} vs {kernels}")
     outputs, _, failure, _ = run_methods(inputs, res)
+    if status == "FAILED":
+        # a FAILED run stored no outputs: it reproduces only by failing again for the same reason; otherwise it is
+        # listed without a stored result to compare (S2REL-N-09, PR-S2REL-004)
+        stored_fail = next((f.removeprefix("FAILED: ") for f in findings if f.startswith("FAILED: ")), None)
+        report["stored_failure"] = stored_fail
+        report["replay_failure"] = failure
+        if failure is not None and failure == stored_fail:
+            report["result"] = "REPRODUCED"
+        else:
+            report["result"] = "NO_STORED_OUTPUT"
+            report["differences"].append(f"the stored run FAILED ({stored_fail}); the replay "
+                                         + (f"failed differently ({failure})" if failure else "produced outputs"))
+        return report
     if failure:
         report["replay_failure"] = failure
-        report["result"] = "REPRODUCED" if stored_out is None and status == "FAILED" else "NOT_REPRODUCED"
-        if report["result"] == "NOT_REPRODUCED":
-            report["differences"].append(f"replay FAILED: {failure}")
+        report["result"] = "NOT_REPRODUCED"
+        report["differences"].append(f"replay FAILED: {failure}")
         return report
     results = check_rules(c, revision, inputs)
     assessment, counts, reasons = assess(results)
@@ -613,10 +626,6 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     report["replay_output_hash"] = out_hash
     if out_hash == stored_out:
         report["result"] = "REPRODUCED"
-        return report
-    if stored_out is None:
-        report["result"] = "NOT_REPRODUCED"
-        report["differences"].append("the stored run FAILED; the replay produced outputs")
         return report
     tol = {b: man.get("numerical_policy", {}).get("tolerance", {"rel": 0.0, "abs": 0.0}) for b, _, _, man in res}
     diffs: list[str] = []
@@ -637,6 +646,8 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         a = wp2_evidence.assessment_of(c, run)
     if a is None or a[0] != assessment:
         diffs.append(f"assessment: stored {a[0] if a else None}, replay {assessment}")
-    report["differences"] = diffs
     report["result"] = "REPRODUCED_WITHIN_TOLERANCE" if not diffs else "NOT_REPRODUCED"
+    if not diffs:                                    # say that the hash differed (PR-S2REL-010)
+        diffs.append("output hash differs; method outputs within tolerance, rule results and assessment identical")
+    report["differences"] += diffs                   # keep a kernel note recorded above (PR-S2REL-005)
     return report

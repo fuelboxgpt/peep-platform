@@ -88,6 +88,7 @@ class VerificationReport:
     structure_hashes_ok: bool
     mismatches: tuple[str, ...] = ()
     content_hash_ok: bool = True        # NEW (PR-S1-007, N-94): a frozen revision's stored content still hashes to content_hash
+    method_hashes_ok: bool = True       # NEW (S2-REL, PR-S2REL-001): section C method hashes and resolutions (AIB §7.2 item 3)
 
 
 @dataclass(frozen=True)
@@ -95,7 +96,8 @@ class ReplayReport:
     """One replay of a frozen revision (S1 I-9 ``replay(rev) → ReplayReport``; AIB §7.2 items 3–4; S2-REL, DR-062).
 
     ``outcome``: REPRODUCED (every run gave its stored output hash), REPRODUCED_WITHIN_TOLERANCE, NOT_REPRODUCED,
-    NOTHING_TO_REPLAY (no calculation run) or INTEGRITY_FAILURE (verification failed; the revision is quarantined for
+    PARTLY_REPLAYED (the compared runs reproduced, but a run could not be compared), NOTHING_TO_REPLAY (no calculation
+    run) or INTEGRITY_FAILURE (verification failed; the revision is quarantined for
     replay and no run was re-run). ``runtime``: the pinned section E (or none), the running software and every
     difference (DR-062 item 2). ``runs``: one entry per stored run with its result and differences."""
     id: UUID

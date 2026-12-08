@@ -151,8 +151,8 @@ class ReplayOut(BaseModel):
     """A stored replay of a frozen revision (NEW, S2-REL; S1 I-9 ReplayReport; DR-062)."""
     id: UUID
     revision_id: UUID
-    outcome: str = Field(description="REPRODUCED / REPRODUCED_WITHIN_TOLERANCE / NOT_REPRODUCED / NOTHING_TO_REPLAY / "
-                                     "INTEGRITY_FAILURE")
+    outcome: str = Field(description="REPRODUCED / REPRODUCED_WITHIN_TOLERANCE / NOT_REPRODUCED / PARTLY_REPLAYED / "
+                                     "NOTHING_TO_REPLAY / INTEGRITY_FAILURE")
     lockfile_hash: str | None
     integrity: dict[str, Any]
     runtime: dict[str, Any] = Field(description="pinned section E (or null), the running software, every difference")
@@ -166,6 +166,7 @@ class VerificationOut(BaseModel):
     package_hashes_ok: bool
     structure_hashes_ok: bool
     content_hash_ok: bool
+    method_hashes_ok: bool = Field(True, description="section C method hashes and resolutions (NEW, S2-REL)")
     mismatches: list[str]
 
 

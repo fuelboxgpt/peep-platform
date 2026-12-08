@@ -2208,7 +2208,7 @@
             "title": "Lockfile Hash"
           },
           "outcome": {
-            "description": "REPRODUCED / REPRODUCED_WITHIN_TOLERANCE / NOT_REPRODUCED / NOTHING_TO_REPLAY / INTEGRITY_FAILURE",
+            "description": "REPRODUCED / REPRODUCED_WITHIN_TOLERANCE / NOT_REPRODUCED / PARTLY_REPLAYED / NOTHING_TO_REPLAY / INTEGRITY_FAILURE",
             "title": "Outcome",
             "type": "string"
           },
@@ -3765,6 +3765,12 @@
           },
           "lockfile_hash_ok": {
             "title": "Lockfile Hash Ok",
+            "type": "boolean"
+          },
+          "method_hashes_ok": {
+            "default": true,
+            "description": "section C method hashes and resolutions (NEW, S2-REL)",
+            "title": "Method Hashes Ok",
             "type": "boolean"
           },
           "mismatches": {

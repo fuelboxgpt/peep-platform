@@ -598,6 +598,12 @@ class RevisionServiceImpl:
                 if package_hashes(content, required)[0] != pin_h.strip():
                     pkg_ok = False
                     mism.append(f"package {pkg_id}@{ver}: content_hash differs from a recomputation")
+            pins = {bk: (mv, h) for bk, mv, h in c.execute(
+                "SELECT binding_key, method_version_id, method_hash FROM wp2.lockfile_method_pin "
+                "WHERE design_revision_id = %s", (revision,)).fetchall()}
+            with as_module(c, "peep_wp5"):                        # section C: method hashes and resolutions (PR-S2REL-001)
+                method_find = wp5_port.method_pin_findings(c, revision, pins)
+            mism.extend(method_find)
             p2 = self._p2(c, revision)
             struct_ok = not doc["B"] or p2.passed
             if not struct_ok:
@@ -622,7 +628,7 @@ class RevisionServiceImpl:
             if got != b["instantiated_structure_hash"]:
                 struct_ok = False
                 mism.append(f"{b['stage_path']}: re-instantiation gives instantiated_structure_hash {got}")
-        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok)
+        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok, not method_find)
 
     # ------------------------------------------------------------------ S2-REL replay with integrity verification
     _REPLAY = ("SELECT id, design_revision_id, outcome, lockfile_hash, integrity, runtime, runs, created_at "
@@ -648,9 +654,10 @@ class RevisionServiceImpl:
 
     def replay(self, ctx: CallContext, revision: DesignRevisionId) -> ReplayReport:
         """AIB Rev 1.1 §7.2: verify every pin before the replay (item 3), then re-run every calculation run of the
-        frozen revision with the pinned versions and compare the outputs (item 4; S1 T2-13…T2-16). DR-058: no run is
-        written on a FROZEN revision; the replay writes only its report. DR-062 item 2: on a runtime that differs from
-        section E the replay still runs and lists every difference."""
+        frozen revision with the pinned versions and compare the outputs (item 4; S1 T2-13…T2-16). DR-058 allows replay
+        on a FROZEN revision; this replay writes no run rows, only its report (S2REL-N-09; the difference from Rev 3.0's
+        ``calculation_run.replay_of`` and N I-12 is RC-083). DR-062 item 2: on a runtime that differs from section E
+        the replay still runs and lists every difference."""
         from peep.revision import runtime
 
         ctx = ctx.with_budget(300)
@@ -666,17 +673,24 @@ class RevisionServiceImpl:
                             f"{q[1].isoformat()} ({q[0]}); replay refused",
                             details={"revision": str(revision), "quarantined": q[0]})
         lf_hash = row[3] and row[3].strip()
-        ver = self.verify_lockfile(ctx, revision)
+        try:
+            ver = self.verify_lockfile(ctx, revision)
+        except PortError as e:                  # e.g. the header row is gone: same quarantine path (PR-S2REL-002)
+            if e.code not in ("LOCKFILE_INTEGRITY_FAILURE", "STRUCTURE_HASH_MISMATCH"):
+                raise
+            ver = VerificationReport(revision, False, False, e.code != "STRUCTURE_HASH_MISMATCH", (f"{e.code}: {e}",),
+                                     False, False)
         integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
                      "structure_hashes_ok": ver.structure_hashes_ok, "content_hash_ok": ver.content_hash_ok,
-                     "mismatches": list(ver.mismatches)}
+                     "method_hashes_ok": ver.method_hashes_ok, "mismatches": list(ver.mismatches)}
         with self._uow() as c:
             pinned = runtime.stored(c, revision)
         now = runtime.current()
         diffs, info = runtime.compare(pinned, now) if pinned else ([], [])
         rt = {"pinned": pinned, "now": now, "differences": diffs, "information": info,
               "note": None if pinned else "no runtime pins (frozen before OD-06)"}
-        ok = all(integrity[k] for k in ("lockfile_hash_ok", "package_hashes_ok", "structure_hashes_ok", "content_hash_ok"))
+        ok = all(integrity[k] for k in ("lockfile_hash_ok", "package_hashes_ok", "structure_hashes_ok", "content_hash_ok",
+                                        "method_hashes_ok"))
         if not ok:
             # the structure finding is the more specific one (S1 T2-15: an altered structure hash is STRUCTURE_HASH_MISMATCH)
             code = "STRUCTURE_HASH_MISMATCH" if not integrity["structure_hashes_ok"] else "LOCKFILE_INTEGRITY_FAILURE"
@@ -692,19 +706,33 @@ class RevisionServiceImpl:
                                      "mismatches": list(ver.mismatches)})
         ctx.check("replay")
         with self._uow() as c:
-            with as_module(c, "peep_wp5"):
-                runs = []
+            named = c.execute("SELECT run_id FROM wp2.freeze_evaluation WHERE design_revision_id = %s AND passed",
+                              (revision,)).fetchone()
+            runs = []
+            # the re-runs happen in a savepoint that is rolled back (packet §3; PR-S2REL-011): nothing of them survives
+            with c.transaction(force_rollback=True), as_module(c, "peep_wp5"):
                 for run_id, manifest in wp5_runs.run_manifests(c, revision):
                     ctx.check("replay")
                     rep = wp5_runs.replay_run(c, revision, run_id)
                     rep["runtime_differences"] = runtime.run_runtime_differences(manifest, now, "now")
+                    rep["named_by_freeze"] = bool(named and named[0] == run_id)
                     runs.append(rep)
-            results = [r["result"] for r in runs if r["result"] != "PLAN_NOT_IN_FROZEN_CONTENT"]
-            outcome = ("NOTHING_TO_REPLAY" if not results else "NOT_REPRODUCED" if "NOT_REPRODUCED" in results
-                       else "REPRODUCED_WITHIN_TOLERANCE" if "REPRODUCED_WITHIN_TOLERANCE" in results else "REPRODUCED")
+            outcome = self._replay_outcome([r["result"] for r in runs])
             rid = self._store_replay(c, ctx, revision, outcome, lf_hash, integrity, rt, runs)
             r = c.execute(self._REPLAY + "WHERE id = %s", (rid,)).fetchone()
         return self._replay_info(r)
+
+    @staticmethod
+    def _replay_outcome(results: list[str]) -> str:
+        """Every run counts (AIB §7.2 item 4): a run that could not be compared (PLAN_NOT_IN_FROZEN_CONTENT,
+        NO_STORED_OUTPUT) makes an otherwise reproduced replay PARTLY_REPLAYED, never plain REPRODUCED (PR-S2REL-003)."""
+        if not results:
+            return "NOTHING_TO_REPLAY"
+        if "NOT_REPRODUCED" in results:
+            return "NOT_REPRODUCED"
+        if any(r in ("PLAN_NOT_IN_FROZEN_CONTENT", "NO_STORED_OUTPUT") for r in results):
+            return "PARTLY_REPLAYED"
+        return "REPRODUCED_WITHIN_TOLERANCE" if "REPRODUCED_WITHIN_TOLERANCE" in results else "REPRODUCED"
 
     def _store_replay(self, c, ctx: CallContext, revision: UUID, outcome: str, lf_hash: str | None,
                       integrity: dict[str, Any], rt: dict[str, Any], runs: list[dict[str, Any]]) -> UUID:

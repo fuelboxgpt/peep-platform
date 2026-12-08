@@ -59,6 +59,20 @@ def tamper(database, *statements, table):
         conn.execute(f"ALTER TABLE {table} ENABLE TRIGGER USER")
 
 
+def publish_newer_method(s, tmp_path):
+    """FIXTURE: methods.modulation@1.1.0, the shipped 1.0.0 with a new version number (same kernel)."""
+    doc = json.loads((FIX / "methods.modulation@1.0.0.json").read_text(encoding="utf-8"))
+    doc["version"] = "1.1.0"
+    doc["methods"][0]["version"] = "1.1.0"
+    doc["label"] = "FIXTURE S2-REL N-10: a newer version of methods.modulation (same kernel)"
+    path = tmp_path / "methods.modulation@1.1.0.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    from peep.db.session import unit_of_work
+    from peep.knowledge.loader import load_file, publish_package
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+        publish_package(u, load_file(path), publisher=s.identity.user_id, tenant_id=s.tenant)
+
+
 def frozen(s, *, with_run=True):
     _, rev = setup(s)
     out = run(s, rev) if with_run else None
@@ -228,7 +242,9 @@ def test_a_difference_within_the_method_tolerance_is_reproduced_within_tolerance
         return [{**r, "value": r["value"] + 1e-10} if r["value"] is not None else r for r in rows], f, fail, fids
     monkeypatch.setattr(runs, "run_methods", tiny)
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
-    assert rp["outcome"] == "REPRODUCED_WITHIN_TOLERANCE" and rp["runs"][0]["differences"] == []
+    assert rp["outcome"] == "REPRODUCED_WITHIN_TOLERANCE"
+    assert rp["runs"][0]["differences"] == [                                  # the hash difference is said (PR-S2REL-010)
+        "output hash differs; method outputs within tolerance, rule results and assessment identical"]
 
 
 # ------------------------------------------------------------------ N-03, N-04 (T2-14, T2-15)
@@ -282,16 +298,7 @@ def test_tampered_section_e_fails_integrity(stack, database):
 def test_n10_a_newer_method_is_not_used_by_replay_and_only_a_new_draft_adopts_it(stack, database, tmp_path):
     s = stack
     rev, _ = frozen(s)
-    doc = json.loads((FIX / "methods.modulation@1.0.0.json").read_text(encoding="utf-8"))
-    doc["version"] = "1.1.0"
-    doc["methods"][0]["version"] = "1.1.0"
-    doc["label"] = "FIXTURE S2-REL N-10: a newer version of methods.modulation (same kernel)"
-    path = tmp_path / "methods.modulation@1.1.0.json"
-    path.write_text(json.dumps(doc), encoding="utf-8")
-    from peep.db.session import unit_of_work
-    from peep.knowledge.loader import load_file, publish_package
-    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
-        publish_package(u, load_file(path), publisher=s.identity.user_id, tenant_id=s.tenant)
+    publish_newer_method(s, tmp_path)
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
     assert rp["outcome"] == "REPRODUCED"                                          # still the pinned 1.0.0
     assert [c["method"] for c in s.call("GET", f"/revisions/{rev}/lockfile", 200)["C"]] == ["dc.min_voltage_2l@1.0.0"]
@@ -357,3 +364,145 @@ def test_only_wp2_writes_runtime_pins_replays_and_quarantines(stack, sql, role):
     frozen(s)
     for table in ("wp2.lockfile_runtime_pin", "wp2.replay_report", "wp2.replay_quarantine"):
         _denied(sql, role, s.tenant, f"SELECT count(*) FROM {table}")
+
+
+# ------------------------------------------------------------------ review round 1 (PR-S2REL-001…006)
+def test_a_tampered_method_manifest_fails_integrity_before_replay(stack, database):
+    """PR-S2REL-001: a widened tolerance in the stored manifest must not let a drift pass (AIB §7.2 item 3)."""
+    s = stack
+    rev, _ = frozen(s)
+    stmt = ("UPDATE wp5.method_version SET manifest = jsonb_set(manifest, '{numerical_policy,tolerance}', "
+            "'{\"rel\": 0.5, \"abs\": 1000}') WHERE id = (SELECT method_version_id FROM wp2.lockfile_method_pin "
+            "WHERE design_revision_id = %s)")
+    tamper(database, (stmt, (rev,)), table="wp5.method_version")
+    p = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
+    assert any("no longer gives the pinned method_hash" in m for m in p["details"]["mismatches"])
+    v = s.call("POST", f"/revisions/{rev}/lockfile:verify", 200)
+    assert v["method_hashes_ok"] is False
+    report = s.call("GET", f"/replays/{p['details']['replay_report_id']}", 200)
+    assert report["integrity"]["method_hashes_ok"] is False
+
+
+def test_a_resolution_that_differs_from_section_c_fails_integrity(stack, database, tmp_path):
+    s = stack
+    rev, _ = frozen(s)
+    publish_newer_method(s, tmp_path)
+    with psycopg.connect(database) as conn:
+        (newer,) = conn.execute("SELECT id FROM wp5.method_version WHERE tenant_id = %s AND semver = '1.1.0'",
+                                (s.tenant,)).fetchone()
+    tamper(database, ("UPDATE wp5.method_resolution SET method_version_id = %s WHERE design_revision_id = %s",
+                      (newer, rev)), table="wp5.method_resolution")
+    p = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
+    assert "the plan's method resolutions differ from lockfile section C" in p["details"]["mismatches"]
+
+
+def test_a_missing_lockfile_header_quarantines_and_audits(stack, database):
+    """PR-S2REL-002: an integrity error raised inside the verification takes the same quarantine path."""
+    s = stack
+    rev, _ = frozen(s)
+    with psycopg.connect(database) as conn:
+        conn.execute("ALTER TABLE wp2.lockfile DISABLE TRIGGER USER")
+        conn.execute("ALTER TABLE wp2.lockfile_runtime_pin DISABLE TRIGGER USER")
+        conn.execute("DELETE FROM wp2.lockfile WHERE design_revision_id = %s", (rev,))
+        conn.execute("ALTER TABLE wp2.lockfile_runtime_pin ENABLE TRIGGER USER")
+        conn.execute("ALTER TABLE wp2.lockfile ENABLE TRIGGER USER")
+    p = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
+    assert p["details"]["replay_report_id"]
+    with psycopg.connect(database) as conn:
+        assert conn.execute("SELECT count(*) FROM wp2.replay_quarantine WHERE design_revision_id = %s",
+                            (rev,)).fetchone() == (1,)
+        (last,) = conn.execute("SELECT action FROM platform.audit_event WHERE object_id = %s ORDER BY chain_seq DESC "
+                               "LIMIT 1", (rev,)).fetchone()
+    assert last == "SECURITY:LOCKFILE_INTEGRITY_FAILURE"
+
+
+def test_a_run_with_another_plan_makes_the_replay_partly_replayed(stack):
+    """PR-S2REL-003: a run that cannot be re-run from the frozen content never lets the outcome say REPRODUCED."""
+    s = stack
+    _, rev = setup(s, allocate=False)
+    first = run(s, rev)
+    from .test_s2runa_api import DIRECT
+    assert s.client.post(f"/api/v1/revisions/{rev}/allocations", json=DIRECT).status_code == 201
+    second = run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    by = {r["run_id"]: r for r in rp["runs"]}
+    assert rp["outcome"] == "PARTLY_REPLAYED"
+    assert by[first["id"]]["result"] == "PLAN_NOT_IN_FROZEN_CONTENT" and by[second["id"]]["result"] == "REPRODUCED"
+    assert by[second["id"]]["named_by_freeze"] and not by[first["id"]]["named_by_freeze"]
+
+
+def test_an_old_failed_run_does_not_make_the_replay_not_reproduced(stack, monkeypatch):
+    """PR-S2REL-004: a FAILED run has no stored output; it is listed, the replay is PARTLY_REPLAYED."""
+    s = stack
+    _, rev = setup(s)
+    from peep.analysis import runs
+    with monkeypatch.context() as m:
+        m.setattr(runs, "verify_kernel", lambda impl: "kernel file changed (FIXTURE tamper)")
+        failed = run(s, rev)
+    good = run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    by = {r["run_id"]: r for r in rp["runs"]}
+    assert rp["outcome"] == "PARTLY_REPLAYED"
+    assert by[failed["id"]]["result"] == "NO_STORED_OUTPUT" and by[good["id"]]["result"] == "REPRODUCED"
+    # failing again for the same reason reproduces the FAILED run
+    monkeypatch.setattr(runs, "verify_kernel", lambda impl: "kernel file changed (FIXTURE tamper)")
+    rp2 = s.call("POST", f"/revisions/{rev}:replay", 201)
+    assert {r["run_id"]: r["result"] for r in rp2["runs"]}[failed["id"]] == "REPRODUCED"
+
+
+def test_a_kernel_note_is_kept_on_the_tolerance_path(stack, database, monkeypatch):
+    """PR-S2REL-005."""
+    s = stack
+    rev, out = frozen(s)
+    stmt = ("UPDATE wp5.calculation_run SET runtime_manifest = jsonb_set(runtime_manifest, '{kernels}', "
+            "'{\"x\": \"y\"}') WHERE id = %s")
+    tamper(database, (stmt, (out["id"],)), table="wp5.calculation_run")
+    from peep.analysis import runs
+    real = runs.run_methods
+
+    def tiny(inputs, res):
+        rows, f, fail, fids = real(inputs, res)
+        return [{**r, "value": r["value"] + 1e-10} if r["value"] is not None else r for r in rows], f, fail, fids
+    monkeypatch.setattr(runs, "run_methods", tiny)
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    assert rp["outcome"] == "REPRODUCED_WITHIN_TOLERANCE"
+    assert any(d.startswith("kernel hashes differ from the run manifest") for d in rp["runs"][0]["differences"])
+
+
+def test_p7_fails_when_the_run_ran_on_other_software_than_section_e(stack, database):
+    """PR-S2REL-006 (a), S2REL-N-04."""
+    s = stack
+    _, rev = setup(s)
+    out = run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    stmt = "UPDATE wp5.calculation_run SET runtime_manifest = jsonb_set(runtime_manifest, '{python}', '\"0.0.1\"') WHERE id = %s"
+    tamper(database, (stmt, (out["id"],)), table="wp5.calculation_run")
+    rc = s.call("GET", f"/revisions/{rev}/release-check", 200)
+    p7 = pre(rc, "P7")
+    assert not p7["passed"] and any(f.startswith(f"STALE: run {out['id']} ran on a different runtime than section E: "
+                                                 "python: run 0.0.1") for f in p7["findings"])
+    assert freeze(s, rev)["passed"]                      # reported, not blocking, for WORKING
+
+
+def test_the_release_check_stores_nothing(stack, database):
+    """PR-S2REL-006 (b), S2REL-N-10."""
+    s = stack
+    _, rev = setup(s)
+    run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+
+    def counts():
+        with psycopg.connect(database) as conn:
+            return [conn.execute(q, (rev,)).fetchone()[0] for q in (
+                "SELECT count(*) FROM platform.audit_event WHERE object_id = %s",
+                "SELECT count(*) FROM platform.entity WHERE design_revision_id = %s",
+                "SELECT count(*) FROM wp2.freeze_evaluation WHERE design_revision_id = %s",
+                "SELECT count(*) FROM wp2.freeze_check WHERE design_revision_id = %s",
+                "SELECT version FROM wp2.design_revision WHERE id = %s")]
+    before = counts()
+    s.call("GET", f"/revisions/{rev}/release-check", 200)
+    assert counts() == before

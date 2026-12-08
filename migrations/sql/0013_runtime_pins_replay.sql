@@ -30,7 +30,7 @@ CREATE TABLE wp2.replay_report (
   kind                 text NOT NULL DEFAULT 'REPLAY_REPORT' CHECK (kind = 'REPLAY_REPORT'),
   design_revision_id   uuid NOT NULL,
   outcome              text NOT NULL CHECK (outcome IN ('REPRODUCED','REPRODUCED_WITHIN_TOLERANCE','NOT_REPRODUCED',
-                                                        'NOTHING_TO_REPLAY','INTEGRITY_FAILURE')),
+                                                        'PARTLY_REPLAYED','NOTHING_TO_REPLAY','INTEGRITY_FAILURE')),
   lockfile_hash        char(64) CHECK (lockfile_hash ~ '^[0-9a-f]{64}$'),
   integrity            jsonb NOT NULL,
   runtime              jsonb NOT NULL,

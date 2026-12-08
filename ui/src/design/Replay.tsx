@@ -6,6 +6,7 @@ const OUTCOME: Record<string, string> = {
   REPRODUCED: "Reproduced: every calculation gave exactly its stored result.",
   REPRODUCED_WITHIN_TOLERANCE: "Reproduced within the methods' declared tolerances.",
   NOT_REPRODUCED: "NOT reproduced: at least one calculation gave a different result.",
+  PARTLY_REPLAYED: "Partly replayed: the compared calculations reproduced, but at least one could not be compared (see the table).",
   NOTHING_TO_REPLAY: "Nothing to replay: this design has no calculation run from its frozen content.",
   INTEGRITY_FAILURE: "Integrity check FAILED: the design is quarantined for replay.",
 };
@@ -13,6 +14,7 @@ const OUTCOME: Record<string, string> = {
 const RUN_RESULT: Record<string, string> = {
   REPRODUCED: "same result", REPRODUCED_WITHIN_TOLERANCE: "within tolerance", NOT_REPRODUCED: "DIFFERENT",
   PLAN_NOT_IN_FROZEN_CONTENT: "not replayable (its plan is not the frozen plan)",
+  NO_STORED_OUTPUT: "not compared (the stored run failed and stored no result)",
 };
 
 /** Replay of a frozen design (S2-REL, DR-062): integrity first, then every calculation run again with the pinned methods.
@@ -62,7 +64,9 @@ export function Replay({ rev }: { rev: Revision }) {
         <div className="result bad" role="alert">
           <strong>Replay refused ({refused.code}).</strong>
           <div className="small">{refused.detail}</div>
-          <div className="small muted">The design is quarantined for replay and a security event was recorded.</div>
+          <div className="small muted">{refused.detail.includes("quarantined for replay since")
+            ? "The design was already quarantined for replay; nothing new was recorded."
+            : "The design is now quarantined for replay and a security event was recorded."}</div>
         </div>
       )}
       {report && (
@@ -73,6 +77,7 @@ export function Replay({ rev }: { rev: Revision }) {
             <li>Package hashes: {ok(report.integrity.package_hashes_ok)}</li>
             <li>Structure hashes: {ok(report.integrity.structure_hashes_ok)}</li>
             <li>Content hash: {ok(report.integrity.content_hash_ok)}</li>
+            <li>Method hashes: {ok(report.integrity.method_hashes_ok)}</li>
             <li>Software: {report.runtime.note ? report.runtime.note
               : report.runtime.differences.length === 0 ? "same versions as pinned in the lockfile"
               : `differs from the pinned versions (${report.runtime.differences.length})`}</li>
@@ -84,7 +89,8 @@ export function Replay({ rev }: { rev: Revision }) {
               <thead><tr><th>Run</th><th>Result</th><th>Inputs from</th><th>Differences</th></tr></thead>
               <tbody>{report.runs.map((r) => (
                 <tr key={r.run_id}>
-                  <td className="mono small">{r.run_id.slice(0, 8)}</td><td>{RUN_RESULT[r.result] ?? r.result}</td>
+                  <td className="mono small">{r.run_id.slice(0, 8)}{r.named_by_freeze && <span className="small muted"> (named by the freeze)</span>}</td>
+                  <td>{RUN_RESULT[r.result] ?? r.result}</td>
                   <td className="small">{r.inputs_from}</td>
                   <td className="small">{[...r.differences, ...(r.runtime_differences ?? [])].join("; ") || "—"}</td>
                 </tr>
