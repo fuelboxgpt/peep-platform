@@ -78,12 +78,14 @@ export function OperatingPoints({ rev, w, contexts }: { rev: Revision; w: Writer
         <p className="small muted">Other contexts of this design: {contexts.data.filter((c) => c.context_type !== "OPERATING_POINT"
           && c.context_type !== "DESIGN_WIDE").map((c) => `${c.key} (${KIND[c.context_type] ?? c.context_type})`).join(", ")}.</p>
       )}
-      {editable && <EnvelopeForm rev={rev} w={w} />}
+      {editable && <EnvelopeForm rev={rev} w={w} taken={(contexts.data ?? []).map((c) => c.envelope_key ?? "")} />}
     </div>
   );
 }
 
-function EnvelopeForm({ rev, w }: { rev: Revision; w: Writer }) {
+// PEEP answers a badly formed or repeated envelope name with a bare "internal error" (UI02-N-07), so the form checks the
+// name form (the one PEEP uses for context keys) and repetition itself and says what is wrong in plain words.
+function EnvelopeForm({ rev, w, taken }: { rev: Revision; w: Writer; taken: string[] }) {
   const [key, setKey] = useState("");
   const [names, setNames] = useState("");
   const [local, setLocal] = useState<string | null>(null);
@@ -94,6 +96,7 @@ function EnvelopeForm({ rev, w }: { rev: Revision; w: Writer }) {
     setLocal(null);
     const points = names.split(",").map((s) => s.trim()).filter((s) => s !== "");
     if (!NAME.test(key.trim())) return setLocal("The envelope name starts with a capital letter and uses capitals, digits, _ or - (e.g. ENV-RATED).");
+    if (taken.includes(key.trim())) return setLocal(`An envelope named ${key.trim()} already exists in this design.`);
     if (points.length === 0) return setLocal("Name at least one operating point.");
     const bad = points.find((p) => !NAME.test(p));
     if (bad) return setLocal(`"${bad}" is not a valid point name: start with a capital letter; use capitals, digits, _ or -.`);

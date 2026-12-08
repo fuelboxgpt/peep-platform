@@ -26,6 +26,8 @@ export function ErrorBox({ error }: { error: ApiError | Error | null }) {
   return (
     <div className="error" role="alert">
       <strong>{p ? p.code : "Error"}</strong>: {error.message}
+      {/* PEEP's specific text, when it differs from the general message (the general one can lack the names) */}
+      {p?.detail && p.detail !== error.message && <div>{p.detail}</div>}
       {p?.field_errors && p.field_errors.length > 0 && (
         <ul>{p.field_errors.map((f, i) => <li key={i}>{f.path}: {f.message}</li>)}</ul>
       )}

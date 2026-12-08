@@ -441,14 +441,20 @@ describe("operating points screen", () => {
 
   it("creates the points as one envelope, with no operating variable and no value made up", async () => {
     serve({ [`/revisions/${RID}/parameters`]: [200, page([])], [`POST /revisions/${RID}/envelopes`]: [201, { contexts: [] }, { ETag: '"rev-5"' }] });
-    render(<OperatingPoints rev={rev()} w={w} contexts={loaded([])} />);
-    expect(screen.getByText("No operating point yet.")).toBeTruthy();
+    render(<OperatingPoints rev={rev()} w={w} contexts={loaded([ctx("ENV-OLD/OP1", "OPERATING_POINT", "ENV-OLD")])} />);
     const form = screen.getByRole("form", { name: "New operating points" });
     fireEvent.change(within(form).getByLabelText("Envelope name"), { target: { value: "ENV-RUN" } });
     fireEvent.change(within(form).getByLabelText(/Operating point names/), { target: { value: "OP1, op2" } });
     fireEvent.submit(form);
     expect(within(form).getByRole("alert").textContent).toContain('"op2" is not a valid point name');
-    expect(sent("POST")).toHaveLength(0);
+    fireEvent.change(within(form).getByLabelText("Envelope name"), { target: { value: "ENV-OLD" } });
+    fireEvent.submit(form);
+    expect(within(form).getByRole("alert").textContent).toContain("An envelope named ENV-OLD already exists in this design.");
+    fireEvent.change(within(form).getByLabelText("Envelope name"), { target: { value: "env run" } });
+    fireEvent.submit(form);
+    expect(within(form).getByRole("alert").textContent).toContain("The envelope name starts with a capital letter");
+    expect(sent("POST")).toHaveLength(0);                                             // none of these reaches PEEP (it would answer 500)
+    fireEvent.change(within(form).getByLabelText("Envelope name"), { target: { value: "ENV-RUN" } });
     fireEvent.change(within(form).getByLabelText(/Operating point names/), { target: { value: "OP1, OP2" } });
     fireEvent.submit(form);
     await waitFor(() => expect(sent("POST")).toHaveLength(1));
@@ -917,5 +923,19 @@ describe("carry-over PR-UI01B-022", () => {
     const rule = /\.label-short\s*\{([^}]*)\}/.exec(css);
     expect(rule).not.toBeNull();
     expect(rule![1]).not.toMatch(/text-overflow|max-width|nowrap|overflow:\s*hidden/);
+  });
+});
+
+describe("refusal texts (sweep: every error box)", () => {
+  it("the error box shows PEEP's specific text when the general message lacks the names", async () => {
+    const { ApiError } = await import("./api");
+    const { ErrorBox } = await import("./common");
+    render(<ErrorBox error={new ApiError({ status: 409, code: "RESOURCE_EXISTS", user_message: "A ? with this code already exists",
+      detail: "requirement REQ-A already exists in this revision" })} />);
+    expect(screen.getByRole("alert").textContent).toContain("RESOURCE_EXISTS");
+    expect(screen.getByRole("alert").textContent).toContain("requirement REQ-A already exists in this revision");
+    cleanup();
+    render(<ErrorBox error={new ApiError({ status: 409, code: "X", detail: "only a detail" })} />);
+    expect(screen.getByRole("alert").textContent).toBe("X: only a detail");            // not repeated when it is the message
   });
 });
