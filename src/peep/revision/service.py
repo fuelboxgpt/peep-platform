@@ -20,6 +20,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from peep.analysis import revision_port as wp5_port
+from peep.analysis import runs as wp5_runs
 from peep.db.copying import copy_registry, copy_table
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
@@ -43,6 +44,19 @@ from peep.shared.errors import PortError
 from peep.shared.ids import DesignRevisionId, VariantId
 
 ASSESSMENT_BASIS = "no WP5 evaluation in S1 (Rev 1.1 §6.2; S1 §4.9)"
+#: run assessment -> freeze assessment (S1 §4.9 values), only for a current run (S2-RUN-b, S2RB-N-09)
+_FREEZE_ASSESSMENT = {"FEASIBLE": "PASS", "INFEASIBLE": "FAIL", "INCOMPLETE": "UNKNOWN"}
+
+
+def _freeze_assessment(run) -> tuple[str, str]:
+    """(assessment, basis) of a freeze evaluation from the revision's latest calculation run."""
+    if run is None:
+        return "UNKNOWN", "no calculation run for this revision (S2-RUN-b)"
+    if not run.current:
+        return "UNKNOWN", f"latest run {run.id} is stale (inputs or plan changed since the run)"
+    if run.assessment is None:
+        return "UNKNOWN", f"latest run {run.id} {run.status} without an assessment"
+    return _FREEZE_ASSESSMENT[run.assessment], f"run {run.id} assessment {run.assessment} (current)"
 
 #: WP2's own revision-scoped content tables copied by create_draft(parent=…) (S1 §6.3); WP3 and WP4A copy theirs.
 WP2_COPY_TABLES: tuple[tuple[str, str], ...] = (
@@ -293,15 +307,19 @@ class RevisionServiceImpl:
                             idempotency_key: str) -> tuple[UUID, PortError | None]:
         checks, lf_hash = self._evaluate(c, ctx, revision, freeze_class)
         passed = all(ch.passed for ch, blocking in checks if blocking)
+        with as_module(c, "peep_wp5"):
+            run = wp5_runs.latest_run(c, revision)
+        assessment, basis = _freeze_assessment(run)
         c_hash = content_mod.content_hash(c, revision, lf_hash) if passed and lf_hash else None
         eid = uuid.uuid4()
         c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
                   "VALUES (%s,%s,'FREEZE_EVALUATION',true,'RECORD',%s)", (self.tenant, eid, revision))
         c.execute("INSERT INTO wp2.freeze_evaluation (tenant_id, id, design_revision_id, freeze_class, passed, actor_id, "
-                  "idempotency_key, assessment, assessment_basis, content_hash, lockfile_hash) "
-                  "VALUES (%s,%s,%s,%s,%s,%s,%s,'UNKNOWN',%s,%s,%s)",
+                  "idempotency_key, assessment, assessment_basis, content_hash, lockfile_hash, run_id, run_current) "
+                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                   (self.tenant, eid, revision, freeze_class.value, passed, ctx.actor.id, idempotency_key,
-                   ASSESSMENT_BASIS, c_hash, lf_hash if passed else None))
+                   assessment, basis, c_hash, lf_hash if passed else None, run.id if run else None,
+                   run.current if run else None))
         for ch, blocking in checks:
             c.execute("INSERT INTO wp2.freeze_check (tenant_id, design_revision_id, freeze_evaluation_id, precondition, "
                       "passed, blocking, findings) VALUES (%s,%s,%s,%s,%s,%s,%s)",
@@ -333,13 +351,14 @@ class RevisionServiceImpl:
 
     @staticmethod
     def _stored_evaluation(c, eid: UUID) -> FreezeEvaluation:
-        ev = c.execute("SELECT design_revision_id, freeze_class, passed, content_hash, lockfile_hash FROM wp2.freeze_evaluation "
-                       "WHERE id = %s", (eid,)).fetchone()
+        ev = c.execute("SELECT design_revision_id, freeze_class, passed, content_hash, lockfile_hash, assessment, "
+                       "assessment_basis, run_id, run_current FROM wp2.freeze_evaluation WHERE id = %s", (eid,)).fetchone()
         rows = c.execute("SELECT precondition, passed, findings FROM wp2.freeze_check WHERE freeze_evaluation_id = %s "
                          "ORDER BY precondition", (eid,)).fetchall()
         pre = tuple(PreconditionResult(p, ok, tuple(f if isinstance(f, str) else json.dumps(f, sort_keys=True)
                                                     for f in findings)) for p, ok, findings in rows)
-        return FreezeEvaluation(ev[0], FreezeClass(ev[1]), ev[2], pre, ev[3] and ev[3].strip(), ev[4] and ev[4].strip())
+        return FreezeEvaluation(ev[0], FreezeClass(ev[1]), ev[2], pre, ev[3] and ev[3].strip(), ev[4] and ev[4].strip(),
+                                ev[5], ev[6], ev[7], ev[8])
 
     def _evaluate(self, c, ctx: CallContext, revision: UUID, freeze_class: FreezeClass
                   ) -> tuple[list[tuple[PreconditionResult, bool]], str | None]:
@@ -356,7 +375,10 @@ class RevisionServiceImpl:
             p5 = wp3_port.p5_items(c, revision)
         out.append((self._p3(stored_sys, fresh_sys), True))
         out.append((PreconditionResult("P4", not p4, tuple(p4)), True))
-        out.append((PreconditionResult("P5", True, tuple(p5 + open_findings)), True))
+        with as_module(c, "peep_wp5"):                               # S2-RUN-b: the freeze names the latest run
+            run = wp5_runs.latest_run(c, revision)
+        run_line = run.line() if run else "RUN: no calculation run for this revision"
+        out.append((PreconditionResult("P5", True, tuple(p5 + open_findings + [run_line])), True))
         # P6: unconnected required terminals (CV-02) and, by GC-08, unbound required ports (PORT_UNBOUND, N-90);
         # reported for a WORKING freeze, blocking for RELEASE
         p6 = [f"{f[0]} {f[2]}" for f in fresh_sys if f[0] in ("CV-02", "PORT_UNBOUND")]

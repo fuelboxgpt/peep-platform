@@ -134,6 +134,10 @@ class FreezeOut(BaseModel):
     preconditions: list[PreconditionOut]
     content_hash: str | None
     lockfile_hash: str | None
+    assessment: str | None = Field(None, description="UNKNOWN / PASS / FAIL from the latest current run (NEW, S2-RUN-b)")
+    assessment_basis: str | None = None
+    run_id: UUID | None = Field(None, description="The revision's latest calculation run at the freeze (NEW, S2-RUN-b)")
+    run_current: bool | None = None
 
 
 class VerificationOut(BaseModel):
@@ -625,3 +629,69 @@ class AllocationOut(AllocationIn):
 class AllocationPage(BaseModel):
     items: list[AllocationOut]
     next_cursor: str | None
+
+
+# ---------------------------------------------------------------------- calculation runs (S2-RUN-b)
+class RunOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    status: str
+    idempotency_key: str
+    plan_hash: str
+    input_snapshot_hash: str
+    lockfile_hash: str
+    output_hash: str | None
+    runtime_manifest: dict
+    findings: list[str]
+    revision_state: str
+    started_at: datetime
+    completed_at: datetime
+    assessment: str | None
+    assessment_reasons: list[str]
+    counts: dict
+
+
+class RunOutputOut(BaseModel):
+    binding_key: str
+    method: str
+    output: str
+    definition: str
+    context_key: str
+    value: float | None
+    unit: str | None
+    status: str
+
+
+class ConstraintResultOut(BaseModel):
+    id: UUID
+    constraint_instance_id: UUID
+    constraint_key: str
+    stage_path: str
+    severity: str
+    context_key: str | None
+    result: str
+    code: str | None
+    margin: float | None
+    margin_unit: str | None
+    relative_margin: float | None
+    governing_context_key: str | None
+    explanation: dict
+
+
+class RunResultsOut(BaseModel):
+    run_id: UUID
+    method_outputs: list[RunOutputOut]
+    results: list[ConstraintResultOut]
+
+
+class EvidenceOut(BaseModel):
+    id: UUID
+    run_id: UUID
+    evidence_type: str
+    fidelity: str
+    status: str
+    artifact_id: UUID
+    sha256: str
+    size_bytes: int
+    media_type: str
+    document: dict = Field(description="The artefact (canonical JSON), re-hashed on read")

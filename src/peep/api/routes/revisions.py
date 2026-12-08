@@ -108,7 +108,8 @@ def freeze(revision_id: UUID, body: FreezeIn, s: RevisionWriteDep, response: Res
     return FreezeOut(revision_id=ev.revision, freeze_class=ev.freeze_class.value, passed=ev.passed,
                      preconditions=[PreconditionOut(precondition=p.precondition, passed=p.passed, findings=list(p.findings))
                                     for p in ev.preconditions],
-                     content_hash=ev.content_hash, lockfile_hash=ev.lockfile_hash)
+                     content_hash=ev.content_hash, lockfile_hash=ev.lockfile_hash, assessment=ev.assessment,
+                     assessment_basis=ev.assessment_basis, run_id=ev.run_id, run_current=ev.run_current)
 
 
 @router.get("/revisions/{revision_id}/lockfile", summary="Read the lockfile (N.2; lockfile.schema.json)")

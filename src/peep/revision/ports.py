@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Protocol
+from uuid import UUID
 
 from peep.shared.context import CallContext
 from peep.shared.ids import DesignRevisionId, VariantId
@@ -72,6 +73,10 @@ class FreezeEvaluation:
     preconditions: tuple[PreconditionResult, ...]
     content_hash: str | None
     lockfile_hash: str | None
+    assessment: str | None = None            # S1 §4.9 value, from the latest current run (S2-RUN-b)
+    assessment_basis: str | None = None
+    run_id: UUID | None = None               # the revision's latest calculation run at the freeze
+    run_current: bool | None = None
 
 
 @dataclass(frozen=True)

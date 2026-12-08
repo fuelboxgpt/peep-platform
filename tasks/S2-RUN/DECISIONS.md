@@ -28,3 +28,12 @@ Asked by question cards, 2026-12-08 (IST). Answers are the owner's own; every op
 | A-2 | Requirement contents and delete behaviour | **Approve** | DR-059 item 2 |
 | A-3 | Allocation rules (direct/derived, single value, one requirement per input, one rule per stage, pinned definitions) | **Approve** | DR-059 item 3 |
 | A-4 | Records and checks (source references, hash only when present, freeze blocking vs notes, routes, codes) | **Approve** | DR-059 item 4 |
+
+## S2-RUN-b card (NEW items S2RB-N-01…12, RESULT_b_r2 §3–§4)
+
+| # | Question | Answer | Recorded as |
+|---|---|---|---|
+| B-1 | Ownership of runs (analysis module) and of evidence, files and verdicts (revision module), against S1 plan and packet wording | **Keep as built** | DR-060 item 1 |
+| B-2 | How a run works (synchronous, inputs, requirement replaces entered value, methods, rules, no AI-started runs) | **Approve** | DR-060 item 2 |
+| B-3 | Verdict rules, evidence file, fidelity, freeze link | **Approve** | DR-060 item 3 |
+| B-4 | Recorded gaps (text context keys and float margins, out-of-range values, no quarantine yet) | **Accept** | DR-060 item 4 |
