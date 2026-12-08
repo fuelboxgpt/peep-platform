@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-08 ~12:30 IST, at the commit that writes this line (UI-01b reviewed in 4 rounds, last ACCEPT_WITH_OBSERVATIONS, CI green, open as PR #26 for the owner's merge; owner PT-01/PT-02 passed; next: S2-EVAL task plan to the owner).
+Last updated: 2026-12-08 ~12:10 IST, at the commit that writes this line (UI-01b merged as #26; S2-EVAL plan approved (DR-053), built, open as PR #27, 3 review rounds, r3 ACCEPT; owner answered S2E-N-01…11 (DR-054); waiting for the owner's merge of PR #27).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -37,15 +37,16 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-08 ~12:30 IST)
+## 4. Current state (2026-12-08 ~12:10 IST)
 
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **UI-01b** (#26, branch `task/UI-01b`): design workspace (structure builder + collapsible tree + stage counts, DESIGN_WIDE parameter grid, review/freeze with P1–P6, lockfile show/verify, conflict message), reads N-113, N-114, N-119…N-122, passkey deferred (DR-052, OI-061), drafting-sheet visual design. Reviews r1–r4 (last ACCEPT_WITH_OBSERVATIONS). Waiting for the owner's merge |
+| Open PR | **S2-EVAL** (#27, branch `task/S2-EVAL`): production evaluator `src/peep/analysis/evaluator/` (compiled engine behind I-6, constraint layer with margins and `governing_context`, role-union selector, `EXPR_ARITHMETIC_ERROR`, `OUT_OF_MODEL_RANGE`, `evaluation_result.schema.json`); 368 evaluator tests; median 105,758 checks/s with prepared bindings (SPEED_r2). NEW items S2E-N-01…06 in `tasks/S2-EVAL/RESULT_r1.md` (incl. S2E-N-04: WP4A form turns TC-03-V4 from ERROR into FAIL). Reviews r1, r2 ACCEPT_WITH_CHANGES, **r3 ACCEPT**; owner answers S2E-N-01…11 recorded (DR-054). Waiting for the owner's merge |
+| UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
 | Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
-| Tests | 1,568 non-spike passed + 267 spike on the UI-01a branch; UI: 16 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
+| Tests | 1,970 passed + 267 skipped (spike engine B) on the S2-EVAL branch (r3); UI: 16 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
 | Owner checks | **PT-01 (install) and PT-02 (health) PASSED** on the owner's Windows PC, 2026-12-08 (app log: six packages published, server up). PT-03…PT-09 still open (PT-03 waits for S2-RUN) |
 | EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only: source PDFs (WP4A, S1 Rev 0.2, CP, AIB, v2.3) in `projects/PEEP/source/`; lineage comparison and disagreement register in `audit/consolidated/` |
 | Dashboard | Refreshed after every finished task (owner, 7 Dec: no scheduled refresh) from `tools/dashboard/status.py` |
@@ -53,8 +54,9 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **UI-01b**: owner merges PR #26. 2. **S2-EVAL** task plan to the owner for approval (see below). Carry-overs for later: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec). Original UI-01 scope: React + TypeScript web UI for the PE designer (OD-12), passkey off by default, plus the API reads it needs and ETag/If-Match edit check (owner, 7 Dec), the "packages incomplete" warning banner and the design-level FIXTURE flag (PKG-01 owner answers).
-3. **S2-EVAL**: production evaluator from GD-01 candidate A; role-union selector (TC-04), GD01-N-01…N-14 conventions, governing-context field, division-by-zero code, margin definitions, speed work — each to the owner as a proposal. DR-015 fidelity levels before S2-METH.
+1. **S2-EVAL**: review loop on PR #27 until ACCEPT; then owner answers S2E-N-01…06 by question card; owner merges. Follow-ups: PR-S2EVAL-001 (move S1 structure instantiation off evaluator v0, with S2-METH); lockfile section E stays absent until OD-06 (DR-050 vs RC-008, recorded in RESULT_r1 §5).
+2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
+3. DR-015 fidelity levels before S2-METH.
 4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
 5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
 

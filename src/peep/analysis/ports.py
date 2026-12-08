@@ -1,8 +1,9 @@
 """MOD-06 evaluator port (I-6). Protocol only (CL-07).
 
 The interchange form is the neutral JSON AST (OD-01a, APPROVED;
-``contracts/schemas/domain/expression_ast.schema.json``). The engine behind this port is
-open until gate GD (OD-01b). Evaluator v0 implements it directly in S1 (GA-06).
+``contracts/schemas/domain/expression_ast.schema.json``). The engine behind this port is PEEP's own
+evaluator (OD-01b, DR-050): ``peep.analysis.evaluator``. Evaluator v0 implemented it in S1 (GA-06).
+Result fields: ``contracts/schemas/domain/evaluation_result.schema.json``.
 """
 
 from __future__ import annotations
@@ -35,6 +36,9 @@ class Evaluation:
     value: Any | None          # for value expressions, with unit
     error_code: str | None     # error channel; set when truth is E
     trace: tuple[str, ...]     # explanation trace (CP §2.6 G7)
+    # operating context that decided a result taken over several contexts (max_over/min_over over the
+    # envelope); ties go to the first key in sorted order; None otherwise and on ERROR (RC-072, DR-053 item 3)
+    governing_context: str | None = None
 
 
 class Evaluator(Protocol):

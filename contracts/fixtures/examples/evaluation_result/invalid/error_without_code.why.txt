@@ -1,0 +1,1 @@
+An ERROR or REJECTED result must carry its catalogue code

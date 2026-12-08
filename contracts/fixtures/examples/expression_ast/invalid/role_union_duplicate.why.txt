@@ -1,0 +1,1 @@
+A role-union lists distinct roles (uniqueItems)

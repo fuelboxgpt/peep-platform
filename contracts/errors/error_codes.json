@@ -1,5 +1,5 @@
 {
-  "catalogue_version": "0.3.6-draft",
+  "catalogue_version": "0.3.7-draft",
   "status": "DRAFT. Codes from Rev 3.0 N.7 and S1 Rev 0.2 \u00a77.2. Each code has the N.7 fields: HTTP mapping, retryable flag, severity and user-message template. HTTP mappings marked NEW are proposed by CL-07 (RESULT N-04). Codes with source 'CL-07b \u2026' were added by CL-07b (REST API) and approved by the owner on 2026-12-07.",
   "retryable_values": {
     "no": "never retried",
@@ -379,6 +379,30 @@
       "surface": "REQUEST",
       "severity": "CRITICAL",
       "user_message": "Integrity error: {kind} {id} has no subtype row; reference {correlation_id}"
+    },
+    {
+      "code": "EXPR_ARITHMETIC_ERROR",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Evaluation fault in the expression's data: division by zero, count over an undefined role, or a path search on an inconsistent structure; result ERROR",
+      "owner": "WP5",
+      "source": "S2-EVAL DR-053 item 2 (owner 2026-12-08); GD-01 OQ-5, gap G-5",
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "ERROR",
+      "user_message": "Arithmetic or structure fault in expression: {details}"
+    },
+    {
+      "code": "OUT_OF_MODEL_RANGE",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Per-context status: an upstream value lies outside its model's validity range; it is reported, never extrapolated silently",
+      "owner": "WP5",
+      "source": "S2-EVAL DR-053 item 1 / GD01-N-13 (owner 2026-12-08)",
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "ERROR",
+      "user_message": "Value outside the model's validity range in context {context_key}"
     },
     {
       "code": "EXPR_DIMENSION_ERROR",

@@ -1,0 +1,7 @@
+{
+  "truth": null,
+  "value": {"value": 780.0, "unit": "V"},
+  "error_code": null,
+  "trace": ["port.dc_bus.v_dc_hi@stage:DC_IN[OP-01] = 750 V", "port.dc_bus.v_dc_hi@stage:DC_IN[OP-02] = 780 V", "governing_context=OP-02 (max_over)"],
+  "governing_context": "OP-02"
+}

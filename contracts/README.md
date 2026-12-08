@@ -11,7 +11,8 @@ Status of everything here: **DRAFT 0.1.0**. Items labelled NEW are proposals by 
 | `schemas/common/quantity.schema.json` | `{value, unit}` | N.2 |
 | `schemas/common/error.schema.json` | Port error `{code, message, element_path?, details}` | S1 §7.1 |
 | `errors/error_codes.json` | Error-code catalogue: surface, HTTP status, retryable flag, severity, user-message template, owner, source | N.7, S1 §7.2 |
-| `schemas/domain/expression_ast.schema.json` | Neutral expression AST (OD-01a, APPROVED) | CP §2.6, S1 §4.8 |
+| `schemas/domain/expression_ast.schema.json` | Neutral expression AST (OD-01a, APPROVED); selector `role` may be a role-union list (S2-EVAL, GD-01 decision 3) | CP §2.6, S1 §4.8 |
+| `schemas/domain/evaluation_result.schema.json` | I-6 evaluation result and constraint check result, incl. `governing_context` and margins (S2-EVAL, DR-053) | S1 §4.8; RC-072 |
 | `schemas/domain/constraint_definition.schema.json` | Constraint definition | WP4A §11.1 |
 | `schemas/domain/parameter_instance.schema.json` | Parameter instance with the S1 single-row CHECK rules | S1 §4.5, §6.4, GB-03 |
 | `schemas/domain/lockfile.schema.json` | Lockfile header and sections A–E | S1 §4.6, GC-01 |

@@ -1,0 +1,66 @@
+{
+  "evaluator_version": "1.0.0",
+  "python": "3.13.18",
+  "machine": "x86_64",
+  "expressions": 13,
+  "runs": 5,
+  "evals_per_run": 3000,
+  "per_expression": {
+    "IL-NPC-P": {
+      "fresh_per_s": 109202,
+      "prepared_per_s": 148638
+    },
+    "TC-01-V1": {
+      "fresh_per_s": 100581,
+      "prepared_per_s": 264338
+    },
+    "TC-02-V1": {
+      "fresh_per_s": 34458,
+      "prepared_per_s": 75003
+    },
+    "TC-03-V1": {
+      "fresh_per_s": 54614,
+      "prepared_per_s": 124167
+    },
+    "TC-04-V1": {
+      "fresh_per_s": 30261,
+      "prepared_per_s": 60189
+    },
+    "TC-05-V1": {
+      "fresh_per_s": 49144,
+      "prepared_per_s": 102000
+    },
+    "TC-06-V1": {
+      "fresh_per_s": 65093,
+      "prepared_per_s": 78471
+    },
+    "TC-07-V1": {
+      "fresh_per_s": 60525,
+      "prepared_per_s": 94232
+    },
+    "TC-08-V1": {
+      "fresh_per_s": 59441,
+      "prepared_per_s": 105758
+    },
+    "TC-09-V1": {
+      "fresh_per_s": 216215,
+      "prepared_per_s": 506464
+    },
+    "TC-10-V1": {
+      "fresh_per_s": 321880,
+      "prepared_per_s": 399050
+    },
+    "TC-11-V1": {
+      "fresh_per_s": 36081,
+      "prepared_per_s": 81444
+    },
+    "TC-12-V1": {
+      "fresh_per_s": 178315,
+      "prepared_per_s": 508379
+    }
+  },
+  "median_fresh_per_s": 60525,
+  "median_prepared_per_s": 105758,
+  "target_per_s": 100000,
+  "prepared_meets_target": true
+}
