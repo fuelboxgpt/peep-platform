@@ -411,3 +411,22 @@ def test_soft_and_preference_failures_are_reasons_not_infeasibility():
                                  {**base, "constraint_key": "Z", "severity": "HARD", "result": "PASS"}])
     assert (a, counts["FAIL"]) == ("FEASIBLE", 2) and reasons == [f"SOFT FAIL: X at {STAGE}",
                                                                    f"PREFERENCE FAIL: Y at {STAGE}"]
+
+
+def test_a_changed_rule_unit_makes_the_run_stale(stack, monkeypatch):
+    """A definition version that changes a rule's unit after the run makes it stale (PR-S2RUNB-008, -012)."""
+    import dataclasses
+
+    from peep.analysis import runs as runs_mod
+    s = stack
+    _, rev = setup(s)
+    out = run(s, rev)
+    real = runs_mod._definition
+
+    def kilovolt(c, revision, key):
+        d = real(c, revision, key)
+        return dataclasses.replace(d, unit="kV") if key == "port.dc_bus.v_dc_lo" else d
+    monkeypatch.setattr(runs_mod, "_definition", kilovolt)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    fz = s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})
+    assert (fz["run_id"], fz["run_current"], fz["assessment"]) == (out["id"], False, "UNKNOWN")

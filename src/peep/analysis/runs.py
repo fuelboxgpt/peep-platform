@@ -15,14 +15,16 @@ One run of a design revision, synchronous in S2:
    DR-059 item 3): EACH_CONTEXT once per operating point (or DESIGN_WIDE), any other context mode once over the
    envelope (TC-05's ``min_over``). REJECTED (a rule that does not type-check) is stored as ERROR with its code.
 4. **Assessment** (D.7, AIB §6.2): INFEASIBLE if any HARD result is FAIL, else INCOMPLETE if any result is UNKNOWN or
-   ERROR or nothing was checked, else FEASIBLE; a SOFT FAIL is a reason, not infeasibility.
+   ERROR or nothing was checked, else FEASIBLE; a SOFT or PREFERENCE FAIL is a reason, not infeasibility.
 5. **Records.** ``wp5.calculation_run``, ``run_output``, ``constraint_result`` (WP5) and, through WP2's evidence port,
-   the content-addressed artefact (canonical JSON: hashes, input snapshot, outputs), the CALCULATION evidence (fidelity
+   the content-addressed artefact (canonical JSON: hashes, input snapshot, plan, outputs), the CALCULATION evidence (fidelity
    = the lowest of the methods run, L0 when only rules were checked; REVIEW_REQUIRED) and the assessment record.
 
-Hashes: input snapshot = the bindings and their sources; plan = section C methods with kernel hashes, the constraint
-instances and the operating points; lockfile = sections A–D as they stand; output = method outputs, rule results and
-the assessment. No ids or times enter a hash, so the same revision and inputs give the same hashes (acceptance 2).
+Hashes: input snapshot = the bindings and their sources before the methods run; plan = section C methods with kernel
+hashes, the constraint instances with their unit signatures and the operating points; lockfile = sections A–D as they
+stand; output = method outputs, rule results and the assessment. No ids or times enter a hash and lists are in
+code-point order, so the same revision and inputs give the same hashes (acceptance 2). Requests are serialised per
+revision and Idempotency-Key; a stored key returns its run even after a freeze, new runs need DRAFT or IN_REVIEW.
 """
 
 from __future__ import annotations

@@ -43,7 +43,8 @@ def store_artifact(c, tenant: UUID, content: bytes, media_type: str = MEDIA_JSON
               "retention_class, content) VALUES (%s,%s,%s,%s,%s,%s,'INTERNAL',%s,%s) "
               "ON CONFLICT (tenant_id, sha256) DO NOTHING",
               (tenant, uuid.uuid4(), sha, len(content), media_type, f"db:sha256:{sha}", RETENTION, content))
-    return c.execute("SELECT id FROM wp2.artifact WHERE sha256 = %s", (sha,)).fetchone()[0], sha
+    return c.execute("SELECT id FROM wp2.artifact WHERE tenant_id = %s AND sha256 = %s",
+                     (tenant, sha)).fetchone()[0], sha                 # not only RLS (PR-S2RUNB-011)
 
 
 def read_artifact(c, artifact_id: UUID) -> tuple[bytes, str, str]:

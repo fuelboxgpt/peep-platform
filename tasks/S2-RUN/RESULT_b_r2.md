@@ -4,8 +4,8 @@
 |---|---|
 | Task | S2-RUN PR b: calculation run, results, assessment, evidence, freeze link (`TASK_PACKET.md` rev 0.2, APPROVED; DR-057, DR-058, DR-059) |
 | Branch | `task/S2-RUN-b` (from main after #29) |
-| Tests | `pytest -q` with DB: 2220 passed, 267 skipped; `tests/db/test_s2runb_api.py` 31; ruff clean; OpenAPI up to date |
-| Status | Review r1 REWORK fixed (`REVIEW_claude_S2RUNb_r1.md`); ready for review r2 |
+| Tests | `pytest -q` with DB: 2221 passed, 267 skipped; `tests/db/test_s2runb_api.py` 32; ruff clean; OpenAPI up to date |
+| Status | Review r2 ACCEPT (`REVIEW_claude_S2RUNb_r2.md`; notes 011–013 fixed); owner answers next |
 
 ## 1. What was built
 
@@ -14,7 +14,7 @@
 | Migration 0012 | `migrations/sql/0012_runs_evidence.sql`: `wp5.calculation_run`, `wp5.run_output`, `wp5.constraint_result` (WP5); `wp2.artifact` (bytes in the database, content-addressed per tenant), `wp2.evidence`, `wp2.assessment_record` (WP2); RECORD triggers (insert-only), RLS, grants; `wp2.freeze_evaluation.run_id` / `run_current` |
 | Run service (WP5) | `src/peep/analysis/runs.py`: inputs, method execution with kernel re-check, rule checks, assessment, hashes, records; run port `latest_run` for the freeze |
 | Evidence port (WP2) | `src/peep/revision/evidence.py`: store/read artefact (re-hashed on read), evidence, assessment |
-| WP2/WP3 ports | `state_port.lock_for_run` (FOR SHARE; DRAFT/IN_REVIEW only); `parameters/revision_port.contexts`, `binding_values` |
+| WP2/WP3 ports | `state_port.lock_for_run` (FOR SHARE) and `runnable` (new runs in DRAFT/IN_REVIEW only, checked after the key lookup); `parameters/revision_port.contexts`, `binding_values` |
 | Freeze link | `revision/service.py`: the freeze stores the latest run, whether it is current, and its assessment (S1 values); P5 lists the run line |
 | Alignment | WP3's definition lookup now prefers a pinned package version, as WP5 does (PR-S2RUNA-012, DR-059 item 3) |
 | Evaluator | `STATUS_CODES` passes INVALID_INPUT and PARAM_RANGE_VIOLATION from methods through as statuses |
