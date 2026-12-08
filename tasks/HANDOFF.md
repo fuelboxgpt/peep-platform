@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-09 ~04:00 IST, at the commit that writes this line (S2-REL owner card answered, DR-063; PR #32 waiting for the owner merge).
+Last updated: 2026-12-09 ~03:20 IST, at the commit that writes this line (S2-REL merged as #32; dashboard refreshed; next: S2 stage review in a new chat).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -39,27 +39,27 @@ For every build task there is a folder `tasks/<TASK>/`:
 Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 The dashboard "Reviews" table lists every round and its verdict.
 
-## 4. Current state (2026-12-09 ~02:00 IST)
+## 4. Current state (2026-12-09 ~03:20 IST)
 
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **#32 S2-REL** (branch `task/S2-REL`, one PR, DR-062): section E runtime pins, RELEASE P7–P9 + read-only release check, replay with integrity verification + quarantine (method hashes included), switch-state checks (T2-23), screens, OI-067 (RC-082), RC-083…086. Review r1 REWORK_REQUIRED → r2 ACCEPT → r3 ACCEPT (all 15 findings fixed). Owner card answered 9 Dec (DR-063: all proposals approved; DIRECT kept until write-back Q-18, OI-067 closed; replay stores one report; RC-084…086 accepted). Waiting for the owner merge. Earlier: #31 status merged; S2-RUN-b (#30); S2-RUN-a (#29) |
+| Open PR | **status/s2-rel-merged** (dashboard data: S2-REL merged, reviews, DR-063; handoff) — waiting for the owner merge. **S2-REL merged** (#32, DR-062, DR-063): section E runtime pins, RELEASE P7–P9 + read-only release check, replay with integrity verification + quarantine, switch-state checks (T2-23), screens; 3 review rounds, ACCEPT. Earlier: S2-RUN-b (#30), S2-RUN-a (#29) |
 | S2-METH | **Merged** (PR #28): method package format, frozen kernels, `dc.min_voltage_2l`, analysis plan + resolution, section C, DR-055/056; open items OI-065, OI-066 (S2-RUN) |
 | Checkpoint GE | 4 of 4 decided: Q-12, Q-13, Q-17 (DR-058, 8 Dec); OD-06 (DR-062, 9 Dec: option A, section E built in S2-REL; container digest information only; replay on a different runtime runs and reports). Gate passes at S2 exit |
 | S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
 | UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
 | Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
-| Tests | 2,127 passed + 267 skipped (spike engine B) on the S2-METH branch; UI: 16 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
+| Tests | 2,278 passed + 267 skipped on main after S2-REL; UI: 30 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
 | Owner checks | **PT-01 (install) and PT-02 (health) PASSED** on the owner's Windows PC, 2026-12-08 (app log: six packages published, server up). PT-03…PT-09 still open (PT-03 waits for S2-RUN) |
 | EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only: source PDFs (WP4A, S1 Rev 0.2, CP, AIB, v2.3) in `projects/PEEP/source/`; lineage comparison and disagreement register in `audit/consolidated/` |
-| Dashboard | Refreshed after every finished task (owner, 7 Dec: no scheduled refresh) from `tools/dashboard/status.py` |
+| Dashboard | Refreshed **at least every 15 minutes while work is running** and after every finished step (owner, 9 Dec; replaces 7 Dec "after every finished task only"), from `tools/dashboard/status.py` |
 | Usage limit | Agents stop at the 5-hour limit; resume each with SendMessage (work saved in its /tmp clone; restart its PostgreSQL). Run one reviewer at a time |
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **S2-REL** (PR #32, review ACCEPT, DR-063): owner merge → status PR (dashboard task row MERGED, refresh). Then **S2-REVIEW**: whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067 (DIRECT/DERIVED vs AIB §11) is inside S2-REL: the EWO repo attached read-only on 9 Dec (source PDFs in `projects/PEEP/source/baseline/`).
+1. **S2-REVIEW** (new chat; S2-REL merged #32): whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067 (DIRECT/DERIVED vs AIB §11) is inside S2-REL: the EWO repo attached read-only on 9 Dec (source PDFs in `projects/PEEP/source/baseline/`).
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
 3. DR-015 fidelity levels before S2-METH.
 4. Then S2-REL (gate GE), Claude S2 stage review at the end (DR-061).
@@ -114,6 +114,7 @@ run `python3 registers/build_registers.py` from `docs/architecture` (writes Part
 - Always suggest a new chat (or another saving) whenever it is beneficial (owner, 9 Dec).
 - No Codex: every review, per task and per stage, is done by a separate independent Claude agent (owner, 9 Dec).
 - Give specific instructions with detailed steps every time.
+- Refresh the dashboard at least every 15 minutes while working (owner, 9 Dec): update `tools/dashboard/status.py`, upload the JSON files, then point each `datasets/<id>.source.url` at them.
 
 ## 10. Notes
 
