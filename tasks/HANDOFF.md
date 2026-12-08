@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-08 ~14:40 IST, at the commit that writes this line (S2-METH merged as #28; S2-RUN plan approved (DR-057) and checkpoint GE answered 3/4 (DR-058); S2-RUN-a build starting on `task/S2-RUN`).
+Last updated: 2026-12-08 ~18:55 IST, at the commit that writes this line (S2-RUN-a PR #29 ready to merge: review r2 ACCEPT, CI green, owner answers recorded as DR-059).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -42,7 +42,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | none. **S2-RUN** approved as two PRs (DR-057): **a** requirements + allocations (DIRECT/DERIVED → constraint instances), **b** calculation run, results, assessment, evidence (in the database). Run results stay in the run record (no write-back, S1 Q-18 open). Runs allowed in DRAFT and IN_REVIEW (DR-058) |
+| Open PR | **#29 S2-RUN-a** (requirements, DIRECT/DERIVED allocations → constraint instances; DR-059): review r1 REWORK → r2 ACCEPT, CI green, owner card answered; waiting for the owner's merge. **S2-RUN** approved as two PRs (DR-057): **a** requirements + allocations (DIRECT/DERIVED → constraint instances), **b** calculation run, results, assessment, evidence (in the database). Run results stay in the run record (no write-back, S1 Q-18 open). Runs allowed in DRAFT and IN_REVIEW (DR-058) |
 | S2-METH | **Merged** (PR #28): method package format, frozen kernels, `dc.min_voltage_2l`, analysis plan + resolution, section C, DR-055/056; open items OI-065, OI-066 (S2-RUN) |
 | Checkpoint GE | 3 of 4: Q-12, Q-13, Q-17 decided (DR-058); OD-06 runtime pins at S2-REL start. The GE card should have come with S2-METH; it came with the S2-RUN plan |
 | S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
@@ -57,7 +57,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **S2-RUN-a**: build per `tasks/S2-RUN/TASK_PACKET.md` rev 0.2 → review loop → owner card → merge; then **S2-RUN-b**. Then S2-REL (OD-06 first). OI-067: check DR-057's DIRECT/DERIVED meanings against AIB §11 when the EWO repo can be read (attaching it was refused in this session).
+1. **S2-RUN-a**: PR #29 waits for the owner's merge (then refresh the dashboard). Next **S2-RUN-b** (run, results, assessment, evidence); first align WP3's definition-version choice with DR-059 item 3 (PR-S2RUNA-012). Then S2-REL (OD-06 first). OI-067: check DR-057's DIRECT/DERIVED meanings against AIB §11 when the EWO repo can be read (attaching it was refused in this session).
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
 3. DR-015 fidelity levels before S2-METH.
 4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
