@@ -115,6 +115,13 @@
             ],
             "title": "Analysis Key"
           },
+          "blocking": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Blocking",
+            "type": "array"
+          },
           "checked_bind": {
             "anyOf": [
               {
@@ -214,7 +221,8 @@
           "input_bind",
           "id",
           "instance",
-          "findings"
+          "findings",
+          "blocking"
         ],
         "title": "AllocationOut",
         "type": "object"

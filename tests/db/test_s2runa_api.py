@@ -136,6 +136,8 @@ def test_direct_allocation_refusals(stack):
     problem(alloc(s, rev, {**DIRECT, "analysis_key": "DC_LINK_MIN_VOLTAGE"}), 422, "REQ_SCHEMA_INVALID")
     req(s, rev, key="REQ-AMP-01", unit="A")
     problem(alloc(s, rev, {**DIRECT, "requirement": "REQ-AMP-01"}), 422, "UNIT_DIMENSION_MISMATCH")
+    problem(alloc(s, rev, {**DIRECT, "requirement": "REQ-AMP-01", "constraint_key": "TC-06", "input_definition": "cell.halfbridge.i_rms",
+                           "input_bind": "self"}), 422, "ALLOCATION_TARGET_INVALID")           # OBJECT-scoped rule
     req(s, rev, key="REQ-RANGE-01", relation="RANGE", value=None, lo=380, hi=420)
     problem(alloc(s, rev, {**DIRECT, "requirement": "REQ-RANGE-01"}), 422, "ALLOCATION_TARGET_INVALID")
     assert alloc(s, rev, DIRECT).status_code == 201
@@ -276,7 +278,7 @@ def test_a_stale_instance_blocks_the_freeze_even_when_the_requirement_is_unknown
     s.call("PUT", f"/revisions/{rev}/requirements/REQ-AC-01", 200, json=body)
     _make_stale(database, rev)
     (a,) = allocations(s, rev)
-    assert any("stale" in f for f in a["findings"]) and any("UNKNOWN" in f for f in a["findings"])
+    assert a["blocking"] == [True, False] and "stale" in a["findings"][0] and a["findings"][1].startswith("NOTE: ")
     s.call("POST", f"/revisions/{rev}:submit", 200)
     out = problem(s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"}),
                   409, "FREEZE_POLICY_UNMET")                                         # PR-S2RUNA-001

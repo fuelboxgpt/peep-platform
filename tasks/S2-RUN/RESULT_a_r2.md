@@ -5,7 +5,7 @@
 | Task | S2-RUN PR a: requirements, allocations, constraint instances (`TASK_PACKET.md` rev 0.2, APPROVED; DR-057) |
 | Branch | `task/S2-RUN` |
 | Tests | `pytest -q` with DB: 2180 passed, 267 skipped; `tests/db/test_s2runa_api.py` 34; ruff clean; OpenAPI up to date |
-| Status | Review r1 REWORK fixed (REVIEW_claude_S2RUNa_r1.md); ready for review r2 |
+| Status | Review r2 ACCEPT (REVIEW_claude_S2RUNa_r2.md; notes 011, 013 fixed, 012 recorded); owner answers next |
 
 ## 1. What was built
 
@@ -38,6 +38,9 @@
   package stays a stub (S2R-N-01).
 - **Bind forms.** Method manifests write `port:AC_OUT`, rule expressions `self:AC_OUT`; allocations use the expression
   form and map method binds (OI-065, S2R-N-05).
+- **Definition version choice differs between WP3 and WP5** (PR-S2RUNA-012): WP5 prefers a version from a package pinned
+  in section A (S2R-N-13); WP3's parameter entry still takes own tenant, then highest. To be aligned in PR b before the
+  run reads inputs.
 - **OI-067** (DIRECT/DERIVED against AIB §11) stays open.
 
 ## 4. NEW items needing an owner answer
@@ -47,7 +50,7 @@
 | S2R-N-01 | Ownership | Requirements owned by WP2, allocations and constraint instances by WP5 (S1 §6.2), in schema `req` (M_data name) and `wp5`; no MOD-03 role in S2 |
 | S2R-N-02 | Requirement fields | FR-REQ-002 subset: key `REQ-…`, statement, rationale, priority (free text, no list invented), acceptance criterion, verification method (ANALYSIS, SIMULATION, TEST, INSPECTION, DEMONSTRATION), source (required); per-requirement status left to the revision state in S2 |
 | S2R-N-03 | Requirement quantity | Relation MIN, MAX, NOMINAL (value + unit), RANGE (lo ≤ hi + unit), NONE (no quantity); or an UNKNOWN reason instead of the value; `""` is dimensionless |
-| S2R-N-04 | Allocation rules | DIRECT and DERIVED feed exactly one value: RANGE and NONE requirements are refused; one requirement per input of a stage (REQUIREMENT_CONFLICT for a second one, either kind) |
+| S2R-N-04 | Allocation rules | DIRECT only to STAGE-scoped rules; DIRECT and DERIVED feed exactly one value: RANGE and NONE requirements are refused; one requirement per input of a stage (REQUIREMENT_CONFLICT for a second one, either kind) |
 | S2R-N-05 | Allocation target form | Input and checked quantity named as `definition` + bind (`self` or `self:PORT`), method binds mapped from `port:PORT` |
 | S2R-N-06 | DERIVED compiled rule | Generated rule key `req.<requirement>.<analysis>`, version 1.0.0, `checked GE|LE output` chosen by the engineer with severity HARD/SOFT, EACH_CONTEXT, absolute margin; the method must have exactly one scalar output in S2 |
 | S2R-N-07 | Instance inputs and hash | Instance inputs name their source (`requirement` key, or `method` key@version with binding key), never a copy of the value; content hash includes requirements and allocations only when present, so existing hashes stay valid |

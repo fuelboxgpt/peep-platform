@@ -253,8 +253,8 @@ def _definition(c, revision: UUID, key: str) -> _Def:
 
 
 def _check_bind(c, tr: UUID, d: _Def, bind: str) -> None:
-    """The bind must reach a port of the stage's root object (or the root itself) to which the definition applies
-    (PR-S2RUNA-004; the same rule as WP5's method-manifest check)."""
+    """The bind must reach a port of the stage's root object (or the root itself) to which the definition applies:
+    bindable kind and ``applies_to`` (object type for ``self``, port type for ``self:PORT``) (PR-S2RUNA-004)."""
     root, root_key = c.execute("SELECT o.id, o.key FROM wp4a.topology_revision r JOIN wp4a.object_type o "
                                "ON o.id = r.root_object_type_id WHERE r.id = %s", (tr,)).fetchone()
     if bind == "self":
@@ -308,6 +308,9 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
         rule = next((r for r in rules if r.get("key") == spec.constraint_key), None)
         if rule is None:
             raise PortError("RESOURCE_NOT_FOUND", f"the topology of {spec.stage_path} has no rule {spec.constraint_key}")
+        if rule.get("scope_kind") != "STAGE":                  # `self` means another object there (PR-S2RUNA-011)
+            raise PortError("ALLOCATION_TARGET_INVALID", f"{spec.constraint_key} is scoped {rule.get('scope_kind')}; "
+                            "S2 allocates DIRECT only to STAGE-scoped rules", details={"scope_kind": rule.get("scope_kind")})
         leaves = {lf for part in ("lhs", "rhs", "predicate", "applicability") for lf in _leaves(rule.get(part))}
         if (spec.input_definition, spec.input_bind) not in leaves:
             raise PortError("ALLOCATION_TARGET_INVALID", f"{spec.constraint_key} has no input {spec.input_definition} "
@@ -426,7 +429,7 @@ def _findings_one(c, revision: UUID, spec: AllocationSpec, req: wp2_req.Requirem
     except PortError as e:
         out.append((True, f"{where}: {e.code}: {e.message}"))
     if req.unknown:
-        out.append((False, f"{where}: requirement value is UNKNOWN ({req.unknown_reason}); the rule will be UNKNOWN"))
+        out.append((False, f"NOTE: {where}: requirement value is UNKNOWN ({req.unknown_reason}); the rule will be UNKNOWN"))
     return out
 
 

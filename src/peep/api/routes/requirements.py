@@ -48,7 +48,7 @@ def _rout(r: Requirement) -> RequirementOut:
 
 def _aout(a: AllocationInfo) -> AllocationOut:
     i = a.instance
-    return AllocationOut(**a.spec.__dict__, id=a.id, findings=list(a.findings),
+    return AllocationOut(**a.spec.__dict__, id=a.id, findings=list(a.findings), blocking=list(a.blocking),
                          instance=ConstraintInstanceOut(id=i.id, constraint_key=i.constraint_key, definition=i.definition,
                                                         inputs=i.inputs, definition_hash=i.definition_hash))
 

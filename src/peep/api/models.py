@@ -619,6 +619,7 @@ class AllocationOut(AllocationIn):
     id: UUID
     instance: ConstraintInstanceOut
     findings: list[str]
+    blocking: list[bool]     # one flag per finding: true blocks the freeze (PR-S2RUNA-013)
 
 
 class AllocationPage(BaseModel):
