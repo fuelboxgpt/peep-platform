@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/contracts/schemas/domain/lockfile.schema.json",
-  "title": "Design-revision lockfile (S1 §4.6, DRAFT 0.1.0)",
-  "description": "Header and sections A–E. lockfile_hash = SHA-256 of canonical JSON (src/peep/shared/canonical.py). Section C holds exactly the method bindings the analysis plan requires; empty is valid when the plan is empty (GC-01, APPROVED). D empty without assignments; E absent until OD-06.",
+  "title": "Design-revision lockfile (S1 \u00a74.6, DRAFT 0.1.0)",
+  "description": "Header and sections A\u2013E. lockfile_hash = SHA-256 of canonical JSON (src/peep/shared/canonical.py). Section C holds exactly the method bindings the analysis plan requires; empty is valid when the plan is empty (GC-01, APPROVED). D empty without assignments; E absent until OD-06.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -123,28 +123,43 @@
         "additionalProperties": false,
         "required": [
           "binding_key",
+          "method",
+          "method_hash",
           "method_package",
           "resolution_mode"
         ],
         "properties": {
           "binding_key": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^.+::[A-Z][A-Z0-9_]*$",
+            "description": "<stage path>::<analysis key> (S2-METH S2M-N-02)"
           },
           "method_package": {
             "$ref": "../common/ids.schema.json#/$defs/package_version_ref"
           },
           "resolution_mode": {
             "enum": [
-              "AUTOMATIC",
+              "FIXED_BY_TOPOLOGY",
+              "AUTO_SINGLE_CANDIDATE",
               "ENGINEER_SELECTED"
-            ]
+            ],
+            "description": "D.11.1 / M_data; was AUTOMATIC | ENGINEER_SELECTED in the S1 draft (S2M-N-01)"
           },
           "plan_hash": {
             "$ref": "../common/ids.schema.json#/$defs/sha256"
+          },
+          "method": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+@(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$",
+            "description": "Resolved method key@version"
+          },
+          "method_hash": {
+            "$ref": "../common/ids.schema.json#/$defs/sha256",
+            "description": "SHA-256 of the method manifest (canonical JSON), as M_data wp2.lockfile_method_pin.method_hash"
           }
         }
       },
-      "description": "Field set NEW (RESULT N-08); S2 fills it"
+      "description": "Method resolutions of the revision's analysis plan (GC-01; DR-055 item 3). Field set NEW (RESULT N-08), completed by S2-METH"
     },
     "D": {
       "type": "array",

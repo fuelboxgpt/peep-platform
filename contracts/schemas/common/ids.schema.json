@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/contracts/schemas/common/ids.schema.json",
   "title": "PEEP typed identifiers (DRAFT 0.1.0)",
-  "description": "S1 Rev 0.2 §6.2, §7.1. Tenant is not part of a reference; it comes from the session (Part V.3, RC-059).",
+  "description": "S1 Rev 0.2 \u00a76.2, \u00a77.1. Tenant is not part of a reference; it comes from the session (Part V.3, RC-059).",
   "$defs": {
     "uuid": {
       "type": "string",
@@ -30,7 +30,7 @@
         "FREEZE_EVALUATION",
         "ASSESSMENT_RECORD"
       ],
-      "description": "S1 §6.2 kinds for S1/S2"
+      "description": "S1 \u00a76.2 kinds for S1/S2"
     },
     "bindable_kind": {
       "enum": [
@@ -147,6 +147,18 @@
         }
       },
       "description": "N.5 actor; AI is NEW (N-01 forbids AI writes to parameter_instance, so the kind must be visible)"
+    },
+    "fidelity": {
+      "enum": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6"
+      ],
+      "description": "Model fidelity (DR-015, APPROVED owner 2026-12-08): L0 requirement check, L1 analytical, L2 averaged, L3 component-level, L4 dynamic, L5 switching simulation, L6 hardware / measured (Part B; v2.3 \u00a75.2)"
     }
   }
 }

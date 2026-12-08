@@ -1,0 +1,204 @@
+{
+  "package": "methods.modulation",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S2-METH (DR-055). Method dc.min_voltage_2l from Rev 3.0 Part G G-04 (SRC: equations, assumptions, errors, golden vectors TV-G04-001/-002/-N1 from worksheets/); manifest field values not stated in G-04 (kind, validity domain, tolerances, input bindings) FIXTURE. No manufacturer data. Status DRAFT until the owner publishes it (DR-055 item 2).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.1.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "dc.min_voltage_2l",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v_ll_req",
+          "definition": "port.ac_3ph.v_ll_rms_required",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "modulation",
+          "definition": "inv.vsi2l.stage.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
+        {
+          "name": "headroom",
+          "definition": "inv.vsi2l.stage.headroom",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "v_dc_min",
+          "definition": "inv.vsi2l.stage.v_dc_min",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "v_dc_min[V] = f(v_ll_req[V], headroom[1], modulation)",
+      "assumptions": [
+        "Linear-region modulation; phase-leg fundamental peak m·V_dc/2 (G-04 item 2)",
+        "Ideal switches; no dead-time or device-drop compensation (separate margin terms, G-04 item 4)",
+        "Sinusoidal reference; m_max = 1 (SPWM), 2/√3 (SVPWM, SPWM_3H)"
+      ],
+      "validity_domain": {
+        "v_ll_req": {
+          "min": 0,
+          "min_exclusive": true
+        },
+        "headroom": {
+          "min": 0
+        }
+      },
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G04-001",
+          "inputs": {
+            "v_ll_req": 415,
+            "modulation": "SPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "outputs": {
+              "v_dc_min": 677.69
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G04-001 (SRC, G-04)"
+        },
+        {
+          "id": "TV-G04-002",
+          "inputs": {
+            "v_ll_req": 415,
+            "modulation": "SVPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "outputs": {
+              "v_dc_min": 586.89
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G04-002 (SRC, G-04)"
+        },
+        {
+          "id": "TV-G04-N1",
+          "inputs": {
+            "v_ll_req": 415,
+            "modulation": "DPWM60",
+            "headroom": 0
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "worksheets TV-G04-N1 (SRC, G-04 item 10)"
+        },
+        {
+          "id": "TV-G04-S2M-01",
+          "inputs": {
+            "v_ll_req": 415,
+            "modulation": "SPWM_3H",
+            "headroom": 0
+          },
+          "expect": {
+            "outputs": {
+              "v_dc_min": 586.89
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "DERIVED: SPWM_3H has the SVPWM linear limit (G-04 item 2)"
+        },
+        {
+          "id": "TV-G04-S2M-02",
+          "inputs": {
+            "v_ll_req": 415,
+            "modulation": "SPWM",
+            "headroom": 0.05
+          },
+          "expect": {
+            "outputs": {
+              "v_dc_min": 711.58
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "DERIVED: 677.69216 × 1.05 = 711.577 (headroom term, G-04 item 5)"
+        },
+        {
+          "id": "TV-G04-S2M-03",
+          "inputs": {
+            "v_ll_req": null,
+            "modulation": "SPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED: UNKNOWN is never defaulted (G-01 item 10 rule)"
+        },
+        {
+          "id": "TV-G04-S2M-04",
+          "inputs": {
+            "v_ll_req": 0,
+            "modulation": "SPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED: V_LL ≤ 0 outside the domain"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.modulation:dc_min_voltage_2l",
+        "source_sha256": "4ad16c54155c563a61ab8edb439cd94812bccefbdca0e6cb975c9e11d652cb2f"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-04",
+        "worksheets/peep_methods.py vdc_min_2l",
+        "RC-017",
+        "RC-031"
+      ]
+    }
+  ]
+}
