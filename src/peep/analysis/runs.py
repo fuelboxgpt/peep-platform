@@ -289,6 +289,13 @@ def assess(results: list[dict[str, Any]]) -> tuple[str, dict[str, int], list[str
 
 
 # ---------------------------------------------------------------------- hashes and documents
+def output_document(outputs, results, assessment, counts, reasons) -> dict[str, Any]:
+    """The hashed output of a run: method outputs, rule results (without instance ids) and the assessment."""
+    return {"method_outputs": outputs,
+            "results": [{k: v for k, v in r.items() if k != "instance_id"} for r in results],
+            "assessment": {"assessment": assessment, "counts": counts, "reasons": reasons}}
+
+
 def plan_document(c, revision: UUID, inputs: _Inputs, resolutions) -> dict[str, Any]:
     return {"methods": [{"binding_key": b, "method": m, "kernel_sha256": man["implementation"]["source_sha256"]}
                         for b, _, m, man in resolutions],
@@ -367,9 +374,7 @@ class RunServiceImpl:
                 return self._info(c, rid), True
             results = check_rules(c, revision, inputs)
             assessment, counts, reasons = assess(results)
-            out_doc = {"method_outputs": outputs,
-                       "results": [{k: v for k, v in r.items() if k != "instance_id"} for r in results],
-                       "assessment": {"assessment": assessment, "counts": counts, "reasons": reasons}}
+            out_doc = output_document(outputs, results, assessment, counts, reasons)
             out_hash = sha256_hex(out_doc)
             artifact = canonical_json({"input_snapshot_hash": input_hash, "plan_hash": plan_hash,
                                        "lockfile_hash": lf_hash, "output_hash": out_hash, "inputs": input_doc,
@@ -487,3 +492,151 @@ def latest_run(c, revision: UUID) -> LatestRun | None:
         a = wp2_evidence.assessment_of(c, r[0])
     return LatestRun(r[0], r[1], a[0] if a else None,
                      (r[2].strip(), r[3].strip()) == snapshot(c, revision))
+
+
+# ---------------------------------------------------------------------- WP5's port for the RELEASE freeze and replay (S2-REL)
+def _run_inputs_document(c, run_artifact: UUID | None) -> dict[str, Any] | None:
+    """The input snapshot stored in a run's evidence artefact ({"bindings", "sources"}), re-hashed on read."""
+    if run_artifact is None:
+        return None
+    with as_module(c, "peep_wp2"):
+        content, _, _ = wp2_evidence.read_artifact(c, run_artifact)
+    return json.loads(content)["inputs"]
+
+
+def stale_list(c, revision: UUID, run: UUID) -> list[str]:
+    """What changed since ``run``: every input binding added, removed or changed, and a plan change (P7 findings,
+    S2REL-N-05). Call as ``peep_wp5``."""
+    r = c.execute("SELECT input_snapshot_hash, plan_hash, outputs_artifact_id FROM wp5.calculation_run WHERE id = %s",
+                  (run,)).fetchone()
+    inputs = gather_inputs(c, revision)
+    now = json.loads(canonical_json({"bindings": inputs.raw, "sources": inputs.sources}))
+    out: list[str] = []
+    if sha256_hex(now) != r[0].strip():
+        then = _run_inputs_document(c, r[2])
+        if then is None:
+            out.append(f"STALE: run {run} inputs changed (the run FAILED and stored no input snapshot)")
+        else:
+            def flat(doc):
+                b = doc["bindings"]
+                f = {(k, "DESIGN_WIDE"): v for k, v in b.items() if k != "__contexts__"}
+                for ck, layer in b.get("__contexts__", {}).items():
+                    f.update({(k, ck): v for k, v in layer.items()})
+                f.update({(k, "source"): v for k, v in doc["sources"].items()})
+                return f
+            a, b = flat(then), flat(now)
+            for key in sorted(set(a) | set(b)):
+                if a.get(key) != b.get(key):
+                    what = "added" if key not in a else "removed" if key not in b else "changed"
+                    out.append(f"STALE: input {key[0]} ({key[1]}) {what} since run {run}")
+            if not out:
+                out.append(f"STALE: run {run} input snapshot differs")
+    res = _resolutions(c, revision)
+    if sha256_hex(plan_document(c, revision, inputs, res)) != r[1].strip():
+        out.append(f"STALE: plan changed since run {run} (methods, rule instances, their units or operating points)")
+    return out
+
+
+def soft_failures(c, run: UUID) -> list[str]:
+    """SOFT rule results that FAILED in ``run`` (P8: they need approved waivers, which S2 does not have)."""
+    return [f"SOFT FAIL: {k} at {sp}" + (f" in {ck}" if ck else "") for k, sp, ck in c.execute(
+        "SELECT constraint_key, stage_path, context_key FROM wp5.constraint_result WHERE run_id = %s AND result = 'FAIL' "
+        "AND severity = 'SOFT' ORDER BY stage_path, constraint_key, context_key NULLS FIRST", (run,)).fetchall()]
+
+
+def run_manifests(c, revision: UUID) -> list[tuple[UUID, dict[str, Any]]]:
+    """(run id, runtime manifest) of every run of the revision, oldest first."""
+    return [(r[0], r[1]) for r in c.execute(
+        "SELECT id, runtime_manifest FROM wp5.calculation_run WHERE design_revision_id = %s ORDER BY completed_at, id",
+        (revision,)).fetchall()]
+
+
+def _within(a: Any, b: Any, tol: dict[str, float]) -> bool:
+    if a is None or b is None or isinstance(a, bool) or isinstance(b, bool):
+        return a == b
+    try:
+        fa, fb = float(a), float(b)
+    except (TypeError, ValueError):
+        return a == b
+    return abs(fa - fb) <= max(tol.get("abs", 0.0), tol.get("rel", 0.0) * max(abs(fa), abs(fb)))
+
+
+def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
+    """Re-run one stored calculation run of a frozen revision with the pinned methods; nothing is written (AIB §7.2
+    item 4; S1 T2-13, N-10). Call as ``peep_wp5``.
+
+    Inputs: the frozen content when it gives the run's input snapshot hash, otherwise the input snapshot stored in the
+    run's evidence artefact (checked against the same hash). Methods: the revision's resolutions (lockfile section C),
+    so a newer published method is never used. A run whose plan is not the frozen plan cannot be re-run from the frozen
+    content and is listed as PLAN_NOT_IN_FROZEN_CONTENT (S2REL-N-08). Comparison: identical output hash → REPRODUCED;
+    otherwise every method output within its method's declared tolerance (numerical_policy.tolerance) with the same
+    status, and identical rule results, codes, governing contexts and assessment → REPRODUCED_WITHIN_TOLERANCE; else
+    NOT_REPRODUCED with the differences (S2REL-N-09)."""
+    r = c.execute("SELECT idempotency_key, input_snapshot_hash, plan_hash, output_hash, status, outputs_artifact_id, "
+                  "runtime_manifest FROM wp5.calculation_run WHERE id = %s AND design_revision_id = %s",
+                  (run, revision)).fetchone()
+    if r is None:
+        raise PortError("RESOURCE_NOT_FOUND", f"calculation run {run} not found in revision {revision}")
+    key, in_hash, plan_hash, stored_out, status, art, manifest = (r[0], r[1].strip(), r[2].strip(),
+                                                                  r[3] and r[3].strip(), r[4], r[5], r[6])
+    report: dict[str, Any] = {"run_id": str(run), "idempotency_key": key, "stored_status": status,
+                              "stored_output_hash": stored_out, "replay_output_hash": None, "differences": []}
+    inputs = gather_inputs(c, revision)
+    report["inputs_from"] = "frozen content"
+    if sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}) != in_hash:
+        doc = _run_inputs_document(c, art)
+        if doc is None or sha256_hex(doc) != in_hash:
+            report.update(result="NOT_REPRODUCED", inputs_from="none")
+            report["differences"].append("the run's input snapshot is neither the frozen content nor stored in its evidence")
+            return report
+        inputs = _Inputs(json.loads(json.dumps(doc["bindings"])), json.loads(json.dumps(doc["sources"])), [],
+                         sorted(doc["bindings"].get("__contexts__", {})))
+        report["inputs_from"] = "run evidence (inputs changed after this run)"
+    res = _resolutions(c, revision)
+    if sha256_hex(plan_document(c, revision, inputs, res)) != plan_hash:
+        report["result"] = "PLAN_NOT_IN_FROZEN_CONTENT"
+        report["differences"].append("the run's plan (methods, rule instances, operating points) is not the frozen plan")
+        return report
+    kernels = {b: man["implementation"]["source_sha256"] for b, _, _, man in res}
+    if manifest.get("kernels", {}) != kernels:
+        report["differences"].append(f"kernel hashes differ from the run manifest: {manifest.get('kernels')} vs {kernels}")
+    outputs, _, failure, _ = run_methods(inputs, res)
+    if failure:
+        report["replay_failure"] = failure
+        report["result"] = "REPRODUCED" if stored_out is None and status == "FAILED" else "NOT_REPRODUCED"
+        if report["result"] == "NOT_REPRODUCED":
+            report["differences"].append(f"replay FAILED: {failure}")
+        return report
+    results = check_rules(c, revision, inputs)
+    assessment, counts, reasons = assess(results)
+    out_hash = sha256_hex(output_document(outputs, results, assessment, counts, reasons))
+    report["replay_output_hash"] = out_hash
+    if out_hash == stored_out:
+        report["result"] = "REPRODUCED"
+        return report
+    if stored_out is None:
+        report["result"] = "NOT_REPRODUCED"
+        report["differences"].append("the stored run FAILED; the replay produced outputs")
+        return report
+    tol = {b: man.get("numerical_policy", {}).get("tolerance", {"rel": 0.0, "abs": 0.0}) for b, _, _, man in res}
+    diffs: list[str] = []
+    stored_outs = {(o[0], o[1], o[2]): (o[3], o[4]) for o in c.execute(
+        "SELECT binding_key, output, context_key, value, status FROM wp5.run_output WHERE run_id = %s", (run,)).fetchall()}
+    new_outs = {(o["binding_key"], o["output"], o["context_key"]): (o["value"], o["status"]) for o in outputs}
+    for k in sorted(set(stored_outs) | set(new_outs)):
+        a, b = stored_outs.get(k), new_outs.get(k)
+        if a is None or b is None or a[1] != b[1] or not _within(a[0], b[0], tol.get(k[0], {})):
+            diffs.append(f"method output {k[0]} {k[1]} in {k[2]}: stored {a}, replay {b}")
+    cols = ("constraint_key", "stage_path", "context_key", "result", "code", "governing_context_key", "severity")
+    stored_res = sorted(tuple(x) for x in c.execute(f"SELECT {', '.join(cols)} FROM wp5.constraint_result WHERE run_id = %s",
+                                                     (run,)).fetchall())
+    new_res = sorted(tuple(x[k] for k in cols) for x in results)
+    if [tuple(map(str, x)) for x in stored_res] != [tuple(map(str, x)) for x in new_res]:
+        diffs.append("rule results, codes or governing contexts differ")
+    with as_module(c, "peep_wp2"):
+        a = wp2_evidence.assessment_of(c, run)
+    if a is None or a[0] != assessment:
+        diffs.append(f"assessment: stored {a[0] if a else None}, replay {assessment}")
+    report["differences"] = diffs
+    report["result"] = "REPRODUCED_WITHIN_TOLERANCE" if not diffs else "NOT_REPRODUCED"
+    return report

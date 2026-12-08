@@ -73,3 +73,14 @@ def resolutions(c, revision: UUID) -> dict[str, UUID]:
     return {f"{sp}::{key}": mid for sp, key, mid in c.execute(
         "SELECT r.stage_path, r.analysis_key, m.id FROM wp5.analysis_request r JOIN wp5.method_resolution m "
         "ON m.analysis_request_id = r.id WHERE r.design_revision_id = %s", (revision,)).fetchall()}
+
+
+def unpublished_methods(c, revision: UUID) -> list[str]:
+    """Resolved methods that are not PUBLISHED: DRAFT methods serve WORKING freezes, a RELEASE needs PUBLISHED
+    (S2M-N-05, DR-056; checked by WP2's RELEASE P1, S2-REL)."""
+    return [f"{sp}::{key}: method {mk}@{mv} is {st}; a RELEASE freeze needs PUBLISHED methods (DR-056)"
+            for sp, key, mk, mv, st in c.execute(
+                "SELECT r.stage_path, r.analysis_key, v.method_key, v.semver, v.status FROM wp5.analysis_request r "
+                "JOIN wp5.method_resolution m ON m.analysis_request_id = r.id JOIN wp5.method_version v "
+                "ON v.id = m.method_version_id WHERE r.design_revision_id = %s AND v.status <> 'PUBLISHED' "
+                "ORDER BY r.stage_path, r.analysis_key", (revision,)).fetchall()]

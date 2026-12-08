@@ -28,6 +28,10 @@ from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance
 from peep.design_model.validation import run_checks
 from peep.revision.audit import audits_frozen_writes
 from peep.revision.state_port import claim_edit, require_draft, revision_state
+
+#: Version of the instantiation engine (MM-05.01/05.02), pinned in lockfile section E (DR-062; S2REL-N-02). Raise it
+#: whenever instantiation or binding can produce a different structure from the same knowledge.
+INSTANTIATION_ENGINE_VERSION = "1.0.0"
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError

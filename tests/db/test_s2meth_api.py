@@ -292,9 +292,11 @@ def test_lockfile_hash_covers_section_c(stack):
     _, rev = _resolved(s)
     s.call("POST", f"/revisions/{rev}:submit", 200)
     doc = s.call("GET", f"/revisions/{rev}/lockfile", 200)
-    header, body = doc["header"], {k: doc[k] for k in ("A", "B", "C", "D")}
+    header, body = doc["header"], {k: doc[k] for k in ("A", "B", "C", "D", "E")}      # E since S2-REL (DR-062)
     assert body["C"] and lockfile_hash(header, body) == header["lockfile_hash"]
     assert lockfile_hash(header, {**body, "C": []}) != header["lockfile_hash"]
+    e = {**body["E"], "python": "0.0"}                                                 # and E is hashed too
+    assert lockfile_hash(header, {**body, "E": e}) != header["lockfile_hash"]
 
 
 def test_resolving_again_replaces_the_resolution_and_pin(stack):

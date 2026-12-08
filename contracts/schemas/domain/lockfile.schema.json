@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/contracts/schemas/domain/lockfile.schema.json",
   "title": "Design-revision lockfile (S1 \u00a74.6, DRAFT 0.1.0)",
-  "description": "Header and sections A\u2013E. lockfile_hash = SHA-256 of canonical JSON (src/peep/shared/canonical.py). Section C holds exactly the method bindings the analysis plan requires; empty is valid when the plan is empty (GC-01, APPROVED). D empty without assignments; E absent until OD-06.",
+  "description": "Header and sections A\u2013E. lockfile_hash = SHA-256 of canonical JSON (src/peep/shared/canonical.py) of the header (without the hash) and every section present. Section C holds exactly the method bindings the analysis plan requires; empty is valid when the plan is empty (GC-01, APPROVED). D empty without assignments. E (runtime pins, OD-06 APPROVED by DR-062) is present exactly when lockfile_schema is peep-lockfile/0.2; lockfiles generated before DR-062 are peep-lockfile/0.1 without E.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -25,7 +25,10 @@
       ],
       "properties": {
         "lockfile_schema": {
-          "const": "peep-lockfile/0.1"
+          "enum": [
+            "peep-lockfile/0.1",
+            "peep-lockfile/0.2"
+          ]
         },
         "design_revision_id": {
           "$ref": "../common/ids.schema.json#/$defs/uuid"
@@ -182,7 +185,82 @@
     },
     "E": {
       "type": "object",
-      "description": "Runtime pins; shape decided by OD-06"
+      "additionalProperties": false,
+      "description": "Runtime pins (OD-06, DR-062; AIB Rev 1.1 \u00a77.1). container_image_digest is information only and absent outside a container.",
+      "required": [
+        "evaluator",
+        "unit_library",
+        "instantiation_engine",
+        "planner",
+        "python",
+        "numeric_stack"
+      ],
+      "properties": {
+        "evaluator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "unit_library": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "instantiation_engine": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "planner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "python": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "numeric_stack": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "container_image_digest": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        }
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "lockfile_schema": {
+                "const": "peep-lockfile/0.2"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "E"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "E"
+          ]
+        }
+      }
+    }
+  ]
 }

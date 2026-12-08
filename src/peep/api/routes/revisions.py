@@ -3,7 +3,9 @@
 Colon action routes exactly as N.2 (owner decision Q-2, tasks/S2-entry/DECISIONS.md).
 NEW (task UI-01a, APPROVED owner 2026-12-08, tasks/UI-01/DECISIONS.md): ``GET /variants/{id}/revisions`` (N-111),
 ``GET /revisions/{id}`` (N-112, with the FIXTURE flag N-116). Every revision write takes ``If-Match`` and answers with
-``ETag`` (N.2 concurrency, N-115)."""
+``ETag`` (N.2 concurrency, N-115).
+NEW (task S2-REL, DR-062): ``GET /revisions/{id}/release-check`` (RELEASE conditions without freezing, S2REL-N-10),
+``POST /revisions/{id}:replay``, ``GET /revisions/{id}/replays``, ``GET /replays/{id}`` (S1 I-9 replay)."""
 
 from __future__ import annotations
 
@@ -20,13 +22,15 @@ from peep.api.models import (
     PinnedPackageOut,
     PreconditionOut,
     RejectIn,
+    ReleaseCheckOut,
+    ReplayOut,
     ReturnIn,
     RevisionOut,
     RevisionPage,
     RevisionStateOut,
     VerificationOut,
 )
-from peep.revision.ports import FreezeClass, RevisionInfo
+from peep.revision.ports import FreezeClass, ReplayReport, RevisionInfo
 from peep.revision.service import RevisionServiceImpl
 from peep.shared.ids import DesignRevisionId, VariantId
 from peep.workspace.service import WorkspaceServiceImpl
@@ -124,3 +128,35 @@ def verify_lockfile(revision_id: UUID, s: SessionDep) -> VerificationOut:
     return VerificationOut(revision_id=r.revision, lockfile_hash_ok=r.lockfile_hash_ok, package_hashes_ok=r.package_hashes_ok,
                            structure_hashes_ok=r.structure_hashes_ok, content_hash_ok=r.content_hash_ok,
                            mismatches=list(r.mismatches))
+
+
+# ------------------------------------------------------------------ S2-REL: RELEASE check and replay
+def _replay_out(r: ReplayReport) -> ReplayOut:
+    return ReplayOut(id=r.id, revision_id=r.revision, outcome=r.outcome, lockfile_hash=r.lockfile_hash,
+                     integrity=r.integrity, runtime=r.runtime, runs=list(r.runs), created_at=r.created_at)
+
+
+@router.get("/revisions/{revision_id}/release-check", response_model=ReleaseCheckOut,
+            summary="RELEASE conditions P1–P9 of a revision in review, without freezing (NEW, S2-REL)")
+def release_check(revision_id: UUID, s: SessionDep) -> ReleaseCheckOut:
+    passed, pre = _svc(s).release_check(s.ctx, DesignRevisionId(revision_id))
+    return ReleaseCheckOut(revision_id=revision_id, passed=passed,
+                           preconditions=[PreconditionOut(precondition=p.precondition, passed=p.passed,
+                                                          findings=list(p.findings)) for p in pre])
+
+
+@router.post("/revisions/{revision_id}:replay", status_code=201, response_model=ReplayOut,
+             summary="Verify a frozen revision and replay its calculation runs (NEW, S2-REL; S1 I-9)")
+def replay(revision_id: UUID, s: SessionDep) -> ReplayOut:
+    return _replay_out(_svc(s).replay(s.ctx, DesignRevisionId(revision_id)))
+
+
+@router.get("/revisions/{revision_id}/replays", response_model=list[ReplayOut],
+            summary="Replay reports of a revision, newest first (NEW, S2-REL)")
+def list_replays(revision_id: UUID, s: SessionDep) -> list[ReplayOut]:
+    return [_replay_out(r) for r in _svc(s).list_replays(s.ctx, DesignRevisionId(revision_id))]
+
+
+@router.get("/replays/{report_id}", response_model=ReplayOut, summary="One replay report (NEW, S2-REL)")
+def get_replay(report_id: UUID, s: SessionDep) -> ReplayOut:
+    return _replay_out(_svc(s).get_replay(s.ctx, report_id))

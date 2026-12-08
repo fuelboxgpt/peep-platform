@@ -82,7 +82,11 @@ def test_r03_submit_generates_header_a_b_c_d(r):
     pkgs = {a["package_id"] for a in doc["A"]}
     assert {"params.core", "topo.cells", "topo.inverters", "topo.dclinks", "vocab.porttypes", "sys.roots"} <= pkgs
     assert [b["stage_path"] for b in doc["B"]] == ["sys/dclink[1]", "sys/inverter[1]"]
-    assert doc["C"] == [] and doc["D"] == [] and "E" not in doc
+    assert doc["C"] == [] and doc["D"] == []
+    # section E (runtime pins, DR-062): the running software, part of the hashed lockfile
+    from peep.revision import runtime
+    assert doc["header"]["lockfile_schema"] == "peep-lockfile/0.2" and doc["E"] == runtime.current()
+    assert set(doc["E"]) >= {"evaluator", "unit_library", "instantiation_engine", "planner", "python", "numeric_stack"}
     assert doc["header"]["design_revision_id"] == str(r.rev) and len(doc["header"]["lockfile_hash"]) == 64
 
 
@@ -154,8 +158,11 @@ def test_r05_working_freeze_stores_evaluation_hashes_assessment_and_audit(r):
     r.r.submit(r.ctx, r.rev)
     ev = r.freeze()
     assert ev.passed and r.state() == "FROZEN"
-    assert [p.precondition for p in ev.preconditions] == ["P1", "P2", "P3", "P4", "P5", "P6"]
+    assert [p.precondition for p in ev.preconditions] == ["P1", "P2", "P3", "P4", "P5", "P6", "P7"]
     assert all(p.passed for p in ev.preconditions[:5])
+    p7 = ev.preconditions[6]                          # reported for WORKING (S2-REL): no run, so no current results
+    assert not p7.passed and p7.findings == ("no calculation run for this revision: its results do not exist",)
+    assert r.w("SELECT blocking FROM wp2.freeze_check WHERE precondition = 'P7'") == [(False,)]
     row = r.q("SELECT freeze_class, lockfile_hash, content_hash FROM wp2.design_revision WHERE id = %s", (r.rev,))[0]
     assert row == ("WORKING", ev.lockfile_hash, ev.content_hash)
     assert r.w("SELECT assessment, assessment_basis IS NOT NULL FROM wp2.freeze_evaluation WHERE design_revision_id = %s",
