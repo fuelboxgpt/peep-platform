@@ -201,7 +201,98 @@ def test_derived_allocation_refusals(stack):
     problem(alloc(s, rev, {**DERIVED, "requirement": "REQ-AC-09"}), 409, "REQUIREMENT_CONFLICT")
 
 
+def test_unknown_requirement_with_a_wrong_unit_is_refused(stack):
+    s = stack
+    _, rev = ready13(s)
+    req(s, rev, value=None, unit="A", unknown_reason="FIXTURE: customer to confirm")
+    problem(alloc(s, rev, DIRECT), 422, "UNIT_DIMENSION_MISMATCH")                 # PR-S2RUNA-002
+
+
+def test_a_number_too_large_for_a_float_is_refused(stack):
+    s = stack
+    _, rev = ready13(s)
+    r = s.client.post(f"/api/v1/revisions/{rev}/requirements",
+                      content=json.dumps(REQ).replace('"value": 400', '"value": 1' + "0" * 400),
+                      headers={"content-type": "application/json"})
+    problem(r, 422, "REQ_SCHEMA_INVALID")                                            # PR-S2RUNA-003
+
+
+def test_put_refuses_a_different_body_key(stack):
+    s = stack
+    _, rev = ready13(s)
+    req(s, rev)
+    problem(s.client.put(f"/api/v1/revisions/{rev}/requirements/REQ-AC-01", json={**REQ, "key": "REQ-AC-02"}),
+            422, "REQ_SCHEMA_INVALID")                                               # PR-S2RUNA-009
+    assert s.client.put(f"/api/v1/revisions/{rev}/requirements/REQ-AC-01", json=REQ).status_code == 200
+
+
+def test_binds_must_reach_a_port_the_definition_applies_to(stack):
+    s = stack
+    _, rev = resolved(s)
+    req(s, rev)
+    body = problem(alloc(s, rev, {**DERIVED, "checked_bind": "self:NO_SUCH_PORT"}), 422, "ALLOCATION_TARGET_INVALID")
+    assert "NO_SUCH_PORT" in body["detail"]                                          # PR-S2RUNA-004
+    problem(alloc(s, rev, {**DERIVED, "checked_bind": "self:AC_OUT"}), 422, "ALLOCATION_TARGET_INVALID")  # DC def at AC
+    problem(alloc(s, rev, {**DERIVED, "checked_bind": "self"}), 422, "ALLOCATION_TARGET_INVALID")
+
+
+def test_one_instance_per_rule_and_stage(stack):
+    s = stack
+    _, rev = resolved(s)
+    req(s, rev)
+    req(s, rev, key="REQ-AC_01", value=0.1, unit="")                                # folds to the same rule key
+    assert alloc(s, rev, DERIVED).status_code == 201
+    body = {**DERIVED, "requirement": "REQ-AC_01", "input_definition": "inv.vsi2l.stage.headroom",
+            "input_bind": "self"}
+    problem(alloc(s, rev, body), 409, "RESOURCE_EXISTS")                             # PR-S2RUNA-006
+
+
+def test_definitions_come_from_a_pinned_package_first(stack, sql):
+    import psycopg
+
+    from peep.analysis.allocations import _definition
+    from peep.db.session import unit_of_work
+
+    from .test_api import draft
+    s = stack
+    _, rev = draft(s)
+    (old, h), = sql("peep_wp2", s.tenant, "SELECT id, content_hash FROM wp2.package_version WHERE package_id = "
+                    "'params.core' AND version = '1.0.0'", fetch=True)
+    with psycopg.connect(s.dsn) as conn, unit_of_work(conn, "peep_wp5", s.tenant) as c:
+        assert _definition(c, uuid.UUID(rev), "inv.vsi2l.stage.f_sw").package_version_id != old    # highest: 1.1.0
+    sql("peep_wp2", s.tenant, "INSERT INTO wp2.lockfile_package_pin (tenant_id, design_revision_id, package_version_id, "
+        "content_hash) VALUES (%s, %s, %s, %s)", (s.tenant, rev, old, h))
+    with psycopg.connect(s.dsn) as conn, unit_of_work(conn, "peep_wp5", s.tenant) as c:
+        assert _definition(c, uuid.UUID(rev), "inv.vsi2l.stage.f_sw").package_version_id == old    # PR-S2RUNA-005
+
+
 # ------------------------------------------------------------------ findings and freeze
+def test_a_stale_instance_blocks_the_freeze_even_when_the_requirement_is_unknown(stack, database):
+    s = stack
+    _, rev = ready13(s)
+    req(s, rev)
+    assert alloc(s, rev, DIRECT).status_code == 201
+    body = {k: v for k, v in REQ.items() if k != "key"} | {"value": None, "unknown_reason": "FIXTURE: to confirm"}
+    s.call("PUT", f"/revisions/{rev}/requirements/REQ-AC-01", 200, json=body)
+    _make_stale(database, rev)
+    (a,) = allocations(s, rev)
+    assert any("stale" in f for f in a["findings"]) and any("UNKNOWN" in f for f in a["findings"])
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    out = problem(s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"}),
+                  409, "FREEZE_POLICY_UNMET")                                         # PR-S2RUNA-001
+    assert "stale" in json.dumps(out)
+
+
+def _make_stale(database, rev):
+    """Overwrite the stored instance hash as a superuser (stands for a re-instantiated stage or re-resolved method)."""
+    import psycopg
+
+    with psycopg.connect(database) as conn:                             # the superuser DSN of the test database
+        conn.execute("UPDATE wp5.constraint_instance SET definition_hash = repeat('0', 64) WHERE design_revision_id = %s",
+                     (rev,))
+
+
+
 def test_a_requirement_that_no_longer_fits_is_a_finding_and_blocks_the_freeze(stack):
     s = stack
     _, rev = ready13(s)
@@ -224,7 +315,8 @@ def test_an_unknown_requirement_is_listed_but_does_not_block_the_freeze(stack):
     a = alloc(s, rev, DIRECT).json()
     assert "UNKNOWN" in a["findings"][0]
     s.call("POST", f"/revisions/{rev}:submit", 200)
-    assert s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})["passed"]
+    ev = s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})
+    assert ev["passed"] and "UNKNOWN" in json.dumps(ev)                               # shown, not hidden (PR-S2RUNA-010)
 
 
 def test_a_derived_allocation_goes_stale_when_its_analysis_leaves_the_plan(stack):

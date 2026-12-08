@@ -54,6 +54,12 @@ def topology_pins(c, revision: UUID) -> list[tuple[str, UUID]]:
         "ORDER BY stage_path", (revision,)).fetchall()]
 
 
+def pinned_package_ids(c, revision: UUID) -> set[UUID]:
+    """Section A as package-version ids, for WP5's definition lookups (S2-RUN-a, PR-S2RUNA-005)."""
+    return {r[0] for r in c.execute("SELECT package_version_id FROM wp2.lockfile_package_pin WHERE design_revision_id = %s",
+                                    (revision,)).fetchall()}
+
+
 def pin_method(c, tenant: UUID, revision: UUID, method_resolution_id: UUID, binding_key: str, method_version_id: UUID,
                package_version_id: UUID, method_hash: str, resolution_mode: str) -> None:
     """Section C: one entry per resolved analysis of the plan; the method package (and its closure) goes into A first."""

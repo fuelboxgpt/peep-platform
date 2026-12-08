@@ -32,7 +32,7 @@ def serialise_allocations(c, revision: UUID) -> list[dict[str, Any]]:
     return ser(c, revision)
 
 
-def allocation_findings(c, revision: UUID) -> list[str]:
+def allocation_findings(c, revision: UUID) -> tuple[list[str], list[str]]:
     from peep.analysis.allocations import allocation_findings as af
     return af(c, revision)
 

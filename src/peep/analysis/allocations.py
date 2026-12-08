@@ -38,7 +38,6 @@ from uuid import UUID
 
 import psycopg
 
-from peep.db.copying import copy_table
 from peep.db.session import as_module, unit_of_work
 from peep.parameters.units import UnitError, same_dimension
 from peep.revision import lockfile as wp2_lockfile
@@ -54,10 +53,6 @@ _BIND = re.compile(r"^self(:[A-Z][A-Z0-9_]*)?$")
 _STAGE_SCOPE = {"call": "objects", "args": [], "filter": {"role": "STAGE", "within": "stage"}}
 _COLS = ("id, requirement_id, allocation_kind, stage_path, constraint_key, analysis_key, input_definition, input_bind, "
          "checked_definition, checked_bind, comparator, severity")
-COPY_TABLES: tuple[tuple[str, str], ...] = (
-    ("req.requirement_allocation", "id"),
-    ("wp5.constraint_instance", "id"),
-)
 
 
 @dataclass(frozen=True)
@@ -90,7 +85,8 @@ class AllocationInfo:
     requirement: str
     spec: AllocationSpec
     instance: ConstraintInstanceInfo
-    findings: tuple[str, ...]
+    findings: tuple[str, ...]            # blocking findings (P1 fails), then notes
+    blocking: tuple[bool, ...]           # one flag per finding (PR-S2RUNA-001: no substring matching)
 
 
 def method_bind(bind: str) -> str:
@@ -155,6 +151,11 @@ class AllocationServiceImpl:
             if dup:
                 raise PortError("RESOURCE_EXISTS", "this input of this rule or analysis is already allocated at "
                                 f"{spec.stage_path}")
+            if c.execute("SELECT 1 FROM wp5.constraint_instance WHERE design_revision_id = %s AND stage_path = %s AND "
+                         "constraint_key = %s", (revision, spec.stage_path, key)).fetchone():
+                # one instance per rule and stage, so results are keyed unambiguously (PR-S2RUNA-006, S2R-N-12)
+                raise PortError("RESOURCE_EXISTS", f"rule {key} at {spec.stage_path} already has a constraint instance "
+                                "from another allocation; S2 allows one requirement-fed input per rule and stage")
             aid, iid = uuid.uuid4(), uuid.uuid4()
             self._register(c, "REQUIREMENT_ALLOCATION", aid, revision)
             c.execute("INSERT INTO req.requirement_allocation (tenant_id, id, design_revision_id, requirement_id, "
@@ -227,14 +228,49 @@ def _shape(s: AllocationSpec) -> None:
         raise PortError("REQ_SCHEMA_INVALID", "severity must be HARD or SOFT")
 
 
-def _definition_unit(c, key: str) -> str | None:
-    """Unit of a visible parameter definition (own tenant first, then the highest version); None if not visible."""
-    rows = c.execute("SELECT d.unit, p.version, d.tenant_id IS NULL FROM wp3.parameter_definition_version d "
-                     "JOIN wp2.package_version p ON p.id = d.package_version_id WHERE d.key = %s", (key,)).fetchall()
+@dataclass(frozen=True)
+class _Def:
+    key: str
+    unit: str
+    bindable_kind: str
+    applies_to: list[str]
+    package_version_id: UUID
+
+
+def _definition(c, revision: UUID, key: str) -> _Def:
+    """The parameter definition the revision uses: a version from a package pinned in lockfile section A first
+    (PR-S2RUNA-005); if none is pinned yet, as WP3 picks it (own tenant before SYSTEM, then the highest version)."""
+    with as_module(c, "peep_wp2"):
+        pinned = wp2_lockfile.pinned_package_ids(c, revision)
+    rows = c.execute("SELECT d.unit, d.bindable_kind, d.applies_to, p.version, d.tenant_id IS NULL, p.id "
+                     "FROM wp3.parameter_definition_version d JOIN wp2.package_version p ON p.id = d.package_version_id "
+                     "WHERE d.key = %s", (key,)).fetchall()
     if not rows:
-        return None
-    rows.sort(key=lambda r: (r[2], [-int(x) for x in r[1].split(".")]))
-    return rows[0][0] or ""
+        raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {key} is not visible")
+    rows.sort(key=lambda r: (r[5] not in pinned, r[4], [-int(x) for x in r[3].split(".")]))
+    unit, kind, applies, _, _, pv = rows[0]
+    return _Def(key, unit or "", kind, list(applies or []), pv)
+
+
+def _check_bind(c, tr: UUID, d: _Def, bind: str) -> None:
+    """The bind must reach a port of the stage's root object (or the root itself) to which the definition applies
+    (PR-S2RUNA-004; the same rule as WP5's method-manifest check)."""
+    root, root_key = c.execute("SELECT o.id, o.key FROM wp4a.topology_revision r JOIN wp4a.object_type o "
+                               "ON o.id = r.root_object_type_id WHERE r.id = %s", (tr,)).fetchone()
+    if bind == "self":
+        if d.bindable_kind != "DESIGN_OBJECT" or root_key not in d.applies_to:
+            raise PortError("ALLOCATION_TARGET_INVALID", f"{d.key} does not apply to the stage object {root_key}",
+                            details={"definition": d.key, "bind": bind})
+        return
+    ports = dict(c.execute("SELECT d.name, t.key FROM wp4a.port_def d JOIN wp4a.port_type t ON t.id = d.port_type_id "
+                           "WHERE d.object_type_id = %s", (root,)).fetchall())
+    name = bind.split(":", 1)[1]
+    if name not in ports:
+        raise PortError("ALLOCATION_TARGET_INVALID", f"the stage object {root_key} has no port {name}",
+                        details={"ports": sorted(ports)})
+    if d.bindable_kind != "PORT_INSTANCE" or ports[name] not in d.applies_to:
+        raise PortError("ALLOCATION_TARGET_INVALID", f"{d.key} does not apply to port {name} ({ports[name]})",
+                        details={"definition": d.key, "bind": bind})
 
 
 def _dims(given: str | None, canonical: str, what: str) -> None:
@@ -263,11 +299,9 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
         raise PortError("ALLOCATION_TARGET_INVALID", f"{req.key} is a {req.relation} requirement; an allocation feeds "
                         "one value into one input (MIN, MAX or NOMINAL)", details={"requirement": req.key})
     tr = _stage_topology(c, revision, spec.stage_path)
-    in_unit = _definition_unit(c, spec.input_definition)
-    if in_unit is None:
-        raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {spec.input_definition} is not visible")
-    if not req.unknown:
-        _dims(req.unit, in_unit, spec.input_definition)
+    d_in = _definition(c, revision, spec.input_definition)
+    if req.unit is not None:                                  # known or UNKNOWN: a given unit is checked (PR-S2RUNA-002)
+        _dims(req.unit, d_in.unit, spec.input_definition)
     source = {"requirement": req.key}
     if spec.kind == "DIRECT":
         (rules,), = c.execute("SELECT constraints FROM wp4a.topology_revision WHERE id = %s", (tr,)).fetchall()
@@ -278,6 +312,7 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
         if (spec.input_definition, spec.input_bind) not in leaves:
             raise PortError("ALLOCATION_TARGET_INVALID", f"{spec.constraint_key} has no input {spec.input_definition} "
                             f"at {spec.input_bind}", details={"inputs": sorted(f"{p}@{b}" for p, b in leaves)})
+        _check_bind(c, tr, d_in, spec.input_bind)
         definition = copy.deepcopy(rule)
         return spec.constraint_key, definition, {f"{spec.input_definition}@{spec.input_bind}": source}
     # DERIVED
@@ -299,15 +334,16 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
         raise PortError("ALLOCATION_TARGET_INVALID", f"method {mk}@{mv} has no input {spec.input_definition} at "
                         f"{spec.input_bind}", details={"inputs": sorted(f"{i['definition']}@{method_bind(i['bind'])}"
                                                                        for i in manifest["inputs"])})
+    _check_bind(c, tr, d_in, spec.input_bind)
     outs = [o for o in manifest["outputs"] if o.get("form") == "SCALAR"]
     if len(outs) != 1 or len(manifest["outputs"]) != 1:
         raise PortError("ALLOCATION_TARGET_INVALID", f"method {mk}@{mv} has {len(manifest['outputs'])} outputs; a "
                         "DERIVED allocation needs exactly one scalar output in S2 (S2R-N-06)")
     out = outs[0]
-    checked_unit = _definition_unit(c, spec.checked_definition)
-    if checked_unit is None:
-        raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {spec.checked_definition} is not visible")
+    d_chk = _definition(c, revision, spec.checked_definition)
+    checked_unit = d_chk.unit
     _dims(out.get("unit", ""), checked_unit, spec.checked_definition)
+    _check_bind(c, tr, d_chk, spec.checked_bind)
     out_bind = method_bind(out["bind"])
     sign = "≥" if spec.comparator == "GE" else "≤"
     key = _generated_key(req.key, spec.analysis_key)
@@ -369,23 +405,29 @@ def _infos(c, revision: UUID) -> list[AllocationInfo]:
         req = reqs[r[1]]
         spec = AllocationSpec(req.key, r[2], r[3], r[6], r[7], r[4], r[5], r[8], r[9], r[10], r[11])
         inst = ConstraintInstanceInfo(r[12], r[13], r[14], r[15], r[16].strip())
-        out.append(AllocationInfo(r[0], req.key, spec, inst, tuple(_findings_one(c, revision, spec, req, inst))))
-    return sorted(out, key=lambda a: (a.requirement, a.spec.stage_path, a.spec.kind, a.instance.constraint_key))
+        fs = _findings_one(c, revision, spec, req, inst)
+        out.append(AllocationInfo(r[0], req.key, spec, inst, tuple(t for _, t in fs), tuple(b for b, _ in fs)))
+    # content order only, never row ids (PR-S2RUNA-007)
+    return sorted(out, key=lambda a: (a.requirement, a.spec.stage_path, a.spec.kind, a.instance.constraint_key,
+                                      a.spec.analysis_key or "", a.spec.input_definition, a.spec.input_bind))
 
 
 def _findings_one(c, revision: UUID, spec: AllocationSpec, req: wp2_req.Requirement,
-                  inst: ConstraintInstanceInfo) -> list[str]:
-    """Re-compile against the revision as it is now; anything that differs or no longer compiles is a finding."""
+                  inst: ConstraintInstanceInfo) -> list[tuple[bool, str]]:
+    """Re-compile against the revision as it is now: anything that no longer compiles or differs from the stored
+    instance is blocking, whatever the requirement's status; an UNKNOWN requirement value is a non-blocking note."""
     where = f"{req.key} → {spec.stage_path} {spec.constraint_key or spec.analysis_key}"
+    out: list[tuple[bool, str]] = []
     try:
         key, definition, inputs = compile_allocation(c, revision, spec, req)
+        if (key, sha256_hex(definition), inputs) != (inst.constraint_key, inst.definition_hash, inst.inputs):
+            stale = f"{where}: the compiled constraint instance is stale (rule, method or output changed); re-allocate"
+            out.append((True, stale))
     except PortError as e:
-        return [f"{where}: {e.code}: {e.message}"]
+        out.append((True, f"{where}: {e.code}: {e.message}"))
     if req.unknown:
-        return [f"{where}: requirement value is UNKNOWN ({req.unknown_reason}); the rule will be UNKNOWN"]
-    if (key, sha256_hex(definition), inputs) != (inst.constraint_key, inst.definition_hash, inst.inputs):
-        return [f"{where}: the compiled constraint instance is stale (rule, method or output changed); re-allocate"]
-    return []
+        out.append((False, f"{where}: requirement value is UNKNOWN ({req.unknown_reason}); the rule will be UNKNOWN"))
+    return out
 
 
 # ---------------------------------------------------------------------- WP5's allocation port (other modules)
@@ -393,12 +435,6 @@ def remove_for_requirement(c, revision: UUID, requirement_id: UUID) -> int:
     """Delete the allocations of one requirement (their constraint instances cascade). Call as ``peep_wp5``."""
     return len(c.execute("DELETE FROM req.requirement_allocation WHERE design_revision_id = %s AND requirement_id = %s "
                          "RETURNING id", (revision, requirement_id)).fetchall())
-
-
-def copy_rows(c, source: UUID, target: UUID, id_map: dict[UUID, UUID]) -> None:
-    """Copy allocations and constraint instances (registry rows come with WP5's ``copy_registry``)."""
-    for table, order in COPY_TABLES:
-        copy_table(c, table, order, source, target, id_map)
 
 
 def serialise(c, revision: UUID) -> list[dict[str, Any]]:
@@ -413,7 +449,12 @@ def serialise(c, revision: UUID) -> list[dict[str, Any]]:
             for a in _infos(c, revision)]
 
 
-def allocation_findings(c, revision: UUID) -> list[str]:
-    """Freeze findings of the allocations (P1): stale or no longer compiling instances; UNKNOWN requirement values
-    are reported in the list view but do not block a freeze (the run reports UNKNOWN, AIB §6.2)."""
-    return [f for a in _infos(c, revision) for f in a.findings if "is UNKNOWN" not in f]
+def allocation_findings(c, revision: UUID) -> tuple[list[str], list[str]]:
+    """(blocking, notes) for the P1 freeze check: stale or no longer compiling instances block; UNKNOWN requirement
+    values are reported as notes in the freeze result and do not block (the run reports UNKNOWN, AIB §6.2)."""
+    blocking: list[str] = []
+    notes: list[str] = []
+    for a in _infos(c, revision):
+        for b, t in zip(a.blocking, a.findings, strict=True):
+            (blocking if b else notes).append(t)
+    return blocking, notes

@@ -92,8 +92,13 @@ def validate(d: dict[str, Any]) -> dict[str, Any]:
         raise PortError("REQ_SCHEMA_INVALID", f"relation must be one of {', '.join(RELATIONS)}")
     for k in ("value", "lo", "hi"):
         v = out[k]
-        if v is not None and (isinstance(v, bool) or not isinstance(v, int | float | Decimal)
-                              or not math.isfinite(v)):
+        if v is None:
+            continue
+        try:                                                       # huge ints overflow float (PR-S2RUNA-003)
+            finite = not isinstance(v, bool) and isinstance(v, int | float | Decimal) and math.isfinite(float(v))
+        except (OverflowError, ValueError):
+            finite = False
+        if not finite:
             raise PortError("REQ_SCHEMA_INVALID", f"{k} must be a finite number")
     if out["unit"] is not None:
         try:
@@ -168,6 +173,9 @@ class RequirementServiceImpl:
         """Replace every field but the key (a key change is delete and create, so allocations are re-made)."""
         ctx.with_budget(10).check("update_requirement")
         self._human(ctx)
+        if fields.get("key") not in (None, key):                   # PR-S2RUNA-009: no silent key change
+            raise PortError("REQ_SCHEMA_INVALID", f"the body key {fields['key']!r} differs from {key}; a key change "
+                            "is delete and create")
         d = validate({**fields, "key": key})
         with self._uow() as c:
             self._editable(c, revision, ctx)

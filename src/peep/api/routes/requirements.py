@@ -79,7 +79,7 @@ def create_requirement(revision_id: UUID, body: RequirementIn, s: RevisionWriteD
 def put_requirement(revision_id: UUID, key: str, body: RequirementIn, s: RevisionWriteDep,
                     response: Response) -> RequirementOut:
     with edited(response, revision_id):
-        r = _req(s).update(s.ctx, revision_id, key, {**body.model_dump(), "key": key})
+        r = _req(s).update(s.ctx, revision_id, key, body.model_dump())
     return _rout(r)
 
 

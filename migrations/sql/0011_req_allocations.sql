@@ -90,6 +90,7 @@ CREATE TABLE wp5.constraint_instance (
   FOREIGN KEY (allocation_id, design_revision_id) REFERENCES req.requirement_allocation(id, design_revision_id)
       ON DELETE CASCADE,
   UNIQUE (allocation_id),
+  UNIQUE (design_revision_id, stage_path, constraint_key),   -- one instance per rule and stage (S2R-N-12)
   UNIQUE (id, design_revision_id)
 );
 
