@@ -9,7 +9,7 @@ labels: task
 **Objective:**
 **Branch:** `task/<ID>`
 **Packet:** `tasks/<ID>/TASK_PACKET.md`
-**Author / reviewer / owner:** Claude / ChatGPT-Codex / Parvez
+**Author / reviewer / owner:** Claude / independent Claude agent (per task and per stage, DR-061) / Parvez
 
 **Status log**
 - [ ] Packet drafted

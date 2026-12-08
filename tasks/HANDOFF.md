@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-09 ~00:15 IST, at the commit that writes this line (S2-RUN-b PR #30 ready to merge: review r2 ACCEPT, CI green, owner answers recorded as DR-060).
+Last updated: 2026-12-09 ~01:20 IST, at the commit that writes this line (S2-RUN-b merged as #30; Codex dropped, stage reviews by an independent Claude agent (DR-061); next: S2-REL in a new chat).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -9,7 +9,8 @@ Paste this file's link into a new chat and say "continue from the handoff".
 - Goal: Stages S0–S9 done by 4 Jan 2027.
 - **Claude (author)** writes code, tests and task records on a branch.
 - **Independent Claude reviewer** (a separate agent with no memory of the authoring) reviews every task.
-- **Codex** reviews once per stage (one full S1 review, one full S2 review).
+- **Stage review**: a separate independent Claude agent reviews each whole stage at its end (owner, 9 Dec, DR-061;
+  Codex is no longer used — it did the S1 stage review).
 - **Parvez (owner)** answers decisions and merges each GitHub pull request. Only the owner approves.
 
 ## 2. Plain labels (use these when talking to the owner)
@@ -23,7 +24,8 @@ Paste this file's link into a new chat and say "continue from the handoff".
 | OD-xx, OD-TEN-x | Your decision | An open design choice only the owner can settle |
 | N-xx | My proposal | Something Claude decided while building; needs owner OK |
 | PR-S1-xxx, PR-S1CX-xxx | Review finding | A defect the independent Claude reviewer found |
-| CX-S1-D-xxx | Codex finding | A defect Codex found in the stage review |
+| CX-S1-D-xxx | Codex finding | A defect Codex found in the S1 stage review (history; Codex dropped 9 Dec) |
+| PR-S2ST-xxx | Stage review finding | A defect the independent Claude stage reviewer found (from S2) |
 | DR-xxx | Decision record | The written, approved decision (docs/adr/) |
 | RC-xxx | Reconciliation / erratum row | Appendix A: how a source statement was treated, incl. corrections to Rev 3.0 text |
 | IN-xx | Real-world input | Data from outside (datasheets, standards) we must not invent |
@@ -42,7 +44,7 @@ The dashboard "Reviews" table lists every round and its verdict.
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **#30 S2-RUN-b** (calculation run, method outputs, rule results, assessment, evidence, freeze link; branch `task/S2-RUN-b`): review r1 REWORK → r2 ACCEPT, CI green, owner card answered (DR-060); waiting for the owner's merge. **S2-RUN-a merged** (#29, DR-059). **S2-RUN** approved as two PRs (DR-057): **a** requirements + allocations (DIRECT/DERIVED → constraint instances), **b** calculation run, results, assessment, evidence (in the database). Run results stay in the run record (no write-back, S1 Q-18 open). Runs allowed in DRAFT and IN_REVIEW (DR-058) |
+| Open PR | **#31 status + review change** (branch `status/s2-run-b-merged`: dashboard S2-RUN-b merged, DR-061 Claude stage reviews, handoff) — waiting for the owner's merge. **S2-RUN-b merged** (#30, DR-060). **S2-RUN-a merged** (#29, DR-059). **S2-RUN** approved as two PRs (DR-057): **a** requirements + allocations (DIRECT/DERIVED → constraint instances), **b** calculation run, results, assessment, evidence (in the database). Run results stay in the run record (no write-back, S1 Q-18 open). Runs allowed in DRAFT and IN_REVIEW (DR-058) |
 | S2-METH | **Merged** (PR #28): method package format, frozen kernels, `dc.min_voltage_2l`, analysis plan + resolution, section C, DR-055/056; open items OI-065, OI-066 (S2-RUN) |
 | Checkpoint GE | 3 of 4: Q-12, Q-13, Q-17 decided (DR-058); OD-06 runtime pins at S2-REL start. The GE card should have come with S2-METH; it came with the S2-RUN plan |
 | S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
@@ -57,10 +59,10 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 ## 5. Next steps, in order (no new task until the owner agrees)
 
-1. **S2-RUN-b**: PR #30 waits for the owner's merge (then refresh the dashboard). Next **S2-REL**: OD-06 runtime pins decision first (owner card), then RELEASE freeze and replay check; then the Codex S2 stage review. Then S2-REL (OD-06 first). OI-067: check DR-057's DIRECT/DERIVED meanings against AIB §11 when the EWO repo can be read (attaching it was refused in this session).
+1. **S2-REL** (new chat): OD-06 runtime pins decision first (owner card), plan → build → independent review → owner card → merge. Then **S2-REVIEW**: whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067: check DR-057's DIRECT/DERIVED meanings against AIB §11 when the EWO repo can be read (attaching it was refused in this session).
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
 3. DR-015 fidelity levels before S2-METH.
-4. Then S2-METH → S2-RUN → S2-REL (gate GE), Codex S2 stage review at the end.
+4. Then S2-REL (gate GE), Claude S2 stage review at the end (DR-061).
 5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
 
 ## 6. Process per build task
@@ -71,8 +73,11 @@ The dashboard "Reviews" table lists every round and its verdict.
    tests through the real public path; owner decisions word for word; defect classes swept codebase-wide.
 4. Independent Claude review → fix → re-review until ACCEPT.
 5. Owner decisions via question card → `DECISIONS.md`.
-6. Owner merges the pull request. Codex once per stage; if it finds defects: fix branch → self-check → independent
-   Claude check → owner merge → Codex re-checks the fixed findings (max 3 rounds, then the owner decides).
+6. Owner merges the pull request. At the end of each stage a separate independent Claude agent reviews the whole
+   stage (DR-061, replaces Codex); if it finds defects: fix branch → self-check → owner merge → the stage reviewer
+   re-checks the fixed findings (max 3 rounds, then the owner decides).
+7. Usage: suggest a new chat from this handoff whenever it helps (long chats make every step cost more); the owner is
+   on the Max plan from 9 Dec.
 
 ## 7. Running tests locally
 
@@ -106,10 +111,12 @@ run `python3 registers/build_registers.py` from `docs/architecture` (writes Part
 - Never invent manufacturer/standard data (label FIXTURE). UNKNOWN is never defaulted.
 - Never force-push or rewrite history. Never paste tokens.
 - Update this handoff after every major step (project copy `claude/PEEP_HANDOFF.md` and this repo copy).
+- Always suggest a new chat (or another saving) whenever it is beneficial (owner, 9 Dec).
+- No Codex: every review, per task and per stage, is done by a separate independent Claude agent (owner, 9 Dec).
 - Give specific instructions with detailed steps every time.
 
 ## 10. Notes
 
 - Migration 0006's data-present guard needs a migration login that bypasses RLS (superuser/BYPASSRLS).
 - GitHub GraphQL is blocked from Claude sessions; use `gh api repos/...` (REST) for PRs and CI runs.
-- Codex (cloud) could not run tests locally in the S1 review (no network/PostgreSQL); it relied on CI logs.
+- Codex (cloud) could not run tests locally in the S1 review (no network/PostgreSQL); it relied on CI logs. Dropped 9 Dec (DR-061).
