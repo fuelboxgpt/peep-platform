@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { RevisionPage } from "./pages/Revision";
@@ -34,7 +34,7 @@ describe("pages", () => {
     render(<RevisionPage id={RID} />);
     expect(await screen.findByText(/Built on knowledge packages that contain FIXTURE/)).toBeTruthy();
     expect(screen.getAllByText("FIXTURE").length).toBeGreaterThanOrEqual(1);         // the title block badge
-    expect(screen.getByText("7")).toBeTruthy();                                        // version in the title block
+    expect(within(screen.getByRole("group", { name: "Design" })).getByText("7")).toBeTruthy();   // version in the title block
     fireEvent.click(screen.getByRole("tab", { name: /Lockfile/ }));
     expect(await screen.findByText("topo.inverters")).toBeTruthy();
     const row = screen.getByText("topo.inverters").closest("tr") as HTMLElement;
