@@ -21,6 +21,7 @@
         "PARAMETER_INSTANCE",
         "CONSTRAINT_INSTANCE",
         "METHOD_RESOLUTION",
+        "ANALYSIS_REQUEST",
         "REQUIREMENT_ALLOCATION",
         "REQUIREMENT_REVISION",
         "PARAMETER_PROPOSAL",
@@ -30,7 +31,7 @@
         "FREEZE_EVALUATION",
         "ASSESSMENT_RECORD"
       ],
-      "description": "S1 \u00a76.2 kinds for S1/S2"
+      "description": "S1 \u00a76.2 kinds for S1/S2; ANALYSIS_REQUEST NEW (S2-METH, DR-055 item 3)"
     },
     "bindable_kind": {
       "enum": [

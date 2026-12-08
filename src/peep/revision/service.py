@@ -19,6 +19,7 @@ from uuid import UUID
 import psycopg
 from psycopg.types.json import Jsonb
 
+from peep.analysis import revision_port as wp5_port
 from peep.db.copying import copy_table
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
@@ -194,6 +195,9 @@ class RevisionServiceImpl:
             copy_table(c, table, order, source, target, id_map)
         with as_module(c, "peep_wp3"):
             wp3_port.copy_rows(c, self.tenant, source, target, id_map)
+        with as_module(c, "peep_wp5"):                                # WP5's analysis plan (S2-METH)
+            wp5_port.copy_rows(c, self.tenant, source, target, id_map)
+        copy_table(c, "wp2.lockfile_method_pin", "binding_key", source, target, id_map)   # section C, after WP5's rows
         ctx.check("create_draft")
         self._verify_copy(c, source, target)
 
@@ -339,6 +343,7 @@ class RevisionServiceImpl:
                   ) -> tuple[list[tuple[PreconditionResult, bool]], str | None]:
         """S1 §4.9: P1–P5 blocking and P6 reported for WORKING; RELEASE adds P7–P9 (not defined in S1, N-78)."""
         p1, lf_hash = self._p1(c, revision)
+        p1 = self._p1_plan(c, revision, p1)
         ctx.check("request_freeze")
         out = [(p1, True), (self._p2(c, revision), True)]
         with as_module(c, "peep_wp4a"):
@@ -391,6 +396,21 @@ class RevisionServiceImpl:
                 f.append(f"B {st}: instantiated_structure_hash differs from the stored structure")
         # C per GC-01 (APPROVED): S1 has no analysis plan, so no binding is required and C is empty. D: no assignments.
         return PreconditionResult("P1", not f, tuple(f)), stored
+
+    @staticmethod
+    def _p1_plan(c, revision: UUID, p1: PreconditionResult) -> PreconditionResult:
+        """P1 also needs every analysis of the plan resolved and section C equal to the resolutions (GC-01, D.11.1;
+        S2M-N-07): an unresolved analysis is METHOD_BINDING_UNRESOLVED."""
+        with as_module(c, "peep_wp5"):
+            findings = wp5_port.plan_findings(c, revision)
+            resolved = wp5_port.resolutions(c, revision)
+        pins = lockfile.method_pins(c, revision)
+        if pins != resolved:
+            findings.append(f"lockfile section C differs from the method resolutions of the plan: "
+                            f"{sorted(set(pins.items()) ^ set(resolved.items()))[:3]}")
+        if not findings:
+            return p1
+        return PreconditionResult("P1", False, tuple(p1.findings if not p1.passed else ()) + tuple(findings))
 
     @staticmethod
     def _p2(c, revision: UUID) -> PreconditionResult:

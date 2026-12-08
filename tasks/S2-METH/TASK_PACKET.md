@@ -1,4 +1,4 @@
-# S2-METH — First method package: `dc.min_voltage_2l` (task packet, rev 0.2)
+# S2-METH — First method package: `dc.min_voltage_2l` (task packet, rev 0.2.1)
 
 | Field | Value |
 |---|---|
@@ -39,8 +39,8 @@ the plan is empty; RELEASE needs a complete plan); F_topology TC-05 and RC-031 (
 | 3 | Method `dc.min_voltage_2l@1.0.0` | Package `methods.modulation@1.0.0` (shipped, FIXTURE-flagged like all shipped packages). Kernel `peep.analysis.methods.modulation`: vectorised over contexts; UNKNOWN input → UNKNOWN_INPUT (never defaulted); unsupported modulation → MODEL_NOT_APPLICABLE (TV-G04-N1); V_LL ≤ 0 or headroom < 0 → PARAM_RANGE_VIOLATION; fidelity L1; golden vectors TV-G04-001/-002/-N1 from `worksheets/` |
 | 4 | Knowledge additions (Q-2) | `topo.inverters@2.4.0`: inverter topology gains the analysis binding `DC_LINK_MIN_VOLTAGE` → `dc.min_voltage_2l ^1.0` and the TC-05 rule; `params.core@1.1.0`: TC-05 inputs (V_LL,req at the AC port, headroom, V_dc,lo at the DC port; existing keys reused: `port.ac_3ph.v_ll_rms`, `inv.vsi2l.stage.modulation`) |
 | 5 | Resolution + analysis plan (Q-3) | Migration 0010: `wp5.method_version`, `wp5.method_resolution`, `wp5.analysis_request` (the plan) and `wp2.lockfile_method_pin`; resolver per D.11.1; resolutions only in DRAFT (edit check N-115 applies); lockfile section C = the pins of the plan; WORKING freeze accepts an empty plan (GC-01), a plan with an unresolved binding fails freeze with METHOD_BINDING_UNRESOLVED |
-| 6 | API (Q-4) | `GET /methods` (catalogue); `GET/PUT /revisions/{id}/analyses` (the plan); `POST /revisions/{id}/analyses/{key}:resolve`, `GET /revisions/{id}/method-resolutions`; lockfile view shows section C (existing UI shows it with no UI change) |
-| 7 | TC-05 | All five states (PASS, FAIL, UNKNOWN, ERROR, NOT_APPLICABLE) with the shipped rule through `check_scope`; cross-check: TC-05 PASS ⇔ min V_dc,lo ≥ V_dc,min(method) · (1 + headroom) on the same inputs (one formula, two routes) |
+| 6 | API (Q-4) | `GET /methods` (catalogue); `GET/PUT /revisions/{id}/analyses` (the plan, each analysis with its resolution); `POST /revisions/{id}/analyses:resolve` (stage path and analysis in the body, since an analysis key alone is not unique across stages); lockfile view shows section C (existing UI shows it with no UI change). Rev 0.2.1: the separate `method-resolutions` list is folded into `GET …/analyses` (S2M-N-08) |
+| 7 | TC-05 | All five states (PASS, FAIL, UNKNOWN, ERROR, NOT_APPLICABLE); cross-check: TC-05 PASS ⇔ min V_dc,lo ≥ V_dc,min(method) on the same inputs, the method's V_dc,min already including the headroom (rev 0.2.1 correction: rev 0.1 multiplied by (1 + headroom) a second time) |
 
 **Not in scope:** CalculationRun, run storage and evidence (S2-RUN); requirement allocations — V_LL,req is a design
 parameter here and becomes an allocated requirement in S2-RUN; `dc.min_voltage_3l`, `mod.index`; method signing
