@@ -107,6 +107,9 @@ def test_requirement_to_run_to_evidence_to_freeze(stack):
     from peep.shared.canonical import canonical_json, sha256_hex
     assert hashlib.sha256(canonical_json(doc)).hexdigest() == ev["sha256"]
     assert sha256_hex(doc["outputs"]) == out["output_hash"] and doc["outputs"]["assessment"]["assessment"] == "FEASIBLE"
+    # the stored inputs and plan are the ones hashed, before the methods ran (PR-S2RUNB-001)
+    assert sha256_hex(doc["inputs"]) == out["input_snapshot_hash"] and sha256_hex(doc["plan"]) == out["plan_hash"]
+    assert not any(v.get("method") for v in doc["inputs"]["sources"].values())
     s.call("POST", f"/revisions/{rev}:submit", 200)
     fz = s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})
     assert fz["passed"] and (fz["assessment"], fz["run_id"], fz["run_current"]) == ("PASS", out["id"], True)
@@ -334,3 +337,77 @@ def test_an_unresolved_analysis_is_a_finding(stack):
     assert out["status"] == "COMPLETED_WITH_FINDINGS" and out["runtime_manifest"]["kernels"] == {}
     assert any("in the plan but not resolved" in f for f in out["findings"])
     assert tc05(results(s, out["id"]))["result"] == "PASS"                    # TC-05 does not need the method
+
+
+def test_a_stored_run_is_returned_for_its_key_after_the_freeze(stack):
+    s = stack
+    _, rev = setup(s)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    k = uuid.uuid4().hex
+    out = run(s, rev, k=k)
+    s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})
+    assert run(s, rev, 200, k=k)["id"] == out["id"]                          # PR-S2RUNB-003
+    problem(s.client.post(f"/api/v1/revisions/{rev}/runs", headers=key()), 409, "REVISION_FROZEN")
+
+
+def test_concurrent_runs_neither_fail_nor_duplicate(stack, monkeypatch):
+    """Two clients at once: the same key gives one run (201 and 200); different keys give two runs sharing one
+    content-addressed artefact (PR-S2RUNB-002)."""
+    import threading
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from peep.analysis import runs as runs_mod
+    s = stack
+    _, rev = setup(s)
+    slow = runs_mod.gather_inputs
+
+    def gather(c, revision):
+        time.sleep(0.5)
+        return slow(c, revision)
+    monkeypatch.setattr(runs_mod, "gather_inputs", gather)
+
+    def both(keys):
+        out: list = [None, None]
+
+        def go(i):
+            with TestClient(s.app, base_url=str(s.client.base_url), cookies=s.client.cookies) as cl:
+                out[i] = cl.post(f"/api/v1/revisions/{rev}/runs", headers={"Idempotency-Key": keys[i]})
+        ts = [threading.Thread(target=go, args=(i,)) for i in (0, 1)]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        return out
+    k = uuid.uuid4().hex
+    a, b = both([k, k])
+    assert sorted((a.status_code, b.status_code)) == [200, 201], (a.text, b.text)
+    assert a.json()["id"] == b.json()["id"]
+    a, b = both([uuid.uuid4().hex, uuid.uuid4().hex])
+    assert (a.status_code, b.status_code) == (201, 201), (a.text, b.text)
+    ea, eb = (s.call("GET", f"/runs/{x.json()['id']}/evidence", 200) for x in (a, b))
+    assert ea["artifact_id"] == eb["artifact_id"]
+
+
+def test_an_out_of_range_method_value_is_kept_in_the_record(stack, monkeypatch):
+    from peep.analysis import runs as runs_mod
+    from peep.analysis.methods import KernelResult
+    s = stack
+    _, rev = setup(s)
+    monkeypatch.setattr(runs_mod, "resolve_entry", lambda entry: lambda inputs: KernelResult(
+        outputs={"v_dc_min": (999.0, 640.0)}, status=("OUT_OF_MODEL_RANGE", "OK")))
+    out = run(s, rev)
+    outs = {o["context_key"]: o for o in results(s, out["id"])["method_outputs"]}
+    assert (outs[OP1]["status"], outs[OP1]["value"]) == ("OUT_OF_MODEL_RANGE", 999.0)          # D.11.3 (PR-S2RUNB-005)
+    assert (outs[OP2]["status"], outs[OP2]["value"]) == ("OK", 640.0)
+
+
+def test_soft_and_preference_failures_are_reasons_not_infeasibility():
+    from peep.analysis.runs import assess
+    base = {"stage_path": STAGE, "context_key": None, "code": None}
+    a, counts, reasons = assess([{**base, "constraint_key": "X", "severity": "SOFT", "result": "FAIL"},
+                                 {**base, "constraint_key": "Y", "severity": "PREFERENCE", "result": "FAIL"},
+                                 {**base, "constraint_key": "Z", "severity": "HARD", "result": "PASS"}])
+    assert (a, counts["FAIL"]) == ("FEASIBLE", 2) and reasons == [f"SOFT FAIL: X at {STAGE}",
+                                                                   f"PREFERENCE FAIL: Y at {STAGE}"]

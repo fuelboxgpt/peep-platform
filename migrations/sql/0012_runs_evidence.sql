@@ -79,7 +79,8 @@ CREATE TABLE wp5.run_output (
   status               text NOT NULL,                                -- OK or the catalogued method status
   FOREIGN KEY (tenant_id, run_id, design_revision_id) REFERENCES wp5.calculation_run(tenant_id, id, design_revision_id),
   PRIMARY KEY (run_id, binding_key, output, context_key),
-  CHECK ((status = 'OK') = (value IS NOT NULL))
+  CHECK (status IN ('OK','OUT_OF_MODEL_RANGE') OR value IS NULL),          -- D.11.3: out-of-range values are kept
+  CHECK (status <> 'OK' OR value IS NOT NULL)
 );
 
 CREATE TABLE wp5.constraint_result (
@@ -91,7 +92,7 @@ CREATE TABLE wp5.constraint_result (
   constraint_instance_id uuid NOT NULL,             -- no FK: a DRAFT may delete the allocation; the record stays
   constraint_key         text NOT NULL,
   stage_path             text NOT NULL,
-  severity               text NOT NULL CHECK (severity IN ('HARD','SOFT')),
+  severity               text NOT NULL CHECK (severity IN ('HARD','SOFT','PREFERENCE')),   -- constraint schema enum
   context_key            text,                                       -- NULL: one result over the envelope
   result                 text NOT NULL CHECK (result IN ('PASS','FAIL','UNKNOWN','ERROR','NOT_APPLICABLE')),
   code                   text,

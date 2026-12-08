@@ -38,14 +38,12 @@ class EvidenceInfo:
 def store_artifact(c, tenant: UUID, content: bytes, media_type: str = MEDIA_JSON) -> tuple[UUID, str]:
     """(artefact id, sha256); an artefact with the same bytes is reused (content-addressed)."""
     sha = hashlib.sha256(content).hexdigest()
-    row = c.execute("SELECT id FROM wp2.artifact WHERE sha256 = %s", (sha,)).fetchone()
-    if row:
-        return row[0], sha
-    aid = uuid.uuid4()
+    # concurrent runs may store the same bytes: insert once, then read the row back (PR-S2RUNB-002)
     c.execute("INSERT INTO wp2.artifact (tenant_id, id, sha256, size_bytes, media_type, storage_uri, classification, "
-              "retention_class, content) VALUES (%s,%s,%s,%s,%s,%s,'INTERNAL',%s,%s)",
-              (tenant, aid, sha, len(content), media_type, f"db:sha256:{sha}", RETENTION, content))
-    return aid, sha
+              "retention_class, content) VALUES (%s,%s,%s,%s,%s,%s,'INTERNAL',%s,%s) "
+              "ON CONFLICT (tenant_id, sha256) DO NOTHING",
+              (tenant, uuid.uuid4(), sha, len(content), media_type, f"db:sha256:{sha}", RETENTION, content))
+    return c.execute("SELECT id FROM wp2.artifact WHERE sha256 = %s", (sha,)).fetchone()[0], sha
 
 
 def read_artifact(c, artifact_id: UUID) -> tuple[bytes, str, str]:

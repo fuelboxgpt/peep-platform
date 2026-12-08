@@ -35,18 +35,24 @@ def require_draft(c, revision: UUID) -> str:
     return state
 
 
-def lock_for_run(c, revision: UUID) -> tuple[str, int]:
+def lock_for_run(c, revision: UUID, *, check: bool = True) -> tuple[str, int]:
     """(state, version) of a revision a calculation run may use, locked FOR SHARE so no edit or transition commits while
-    the run reads its inputs. Runs are allowed in DRAFT and IN_REVIEW only (DR-058 Q-17; S2-RUN-b)."""
+    the run reads its inputs. With ``check`` the state must allow a new run (``runnable``)."""
     row = c.execute("SELECT state, version FROM wp2.design_revision WHERE id = %s FOR SHARE", (revision,)).fetchone()
     if row is None:
         raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
-    if row[0] in ("FROZEN", "SUPERSEDED"):
-        raise PortError("REVISION_FROZEN", f"revision {revision} is {row[0]}; runs happen in DRAFT or IN_REVIEW "
-                        "(replay of a frozen revision comes with S2-REL)")
-    if row[0] not in ("DRAFT", "IN_REVIEW"):
-        raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {row[0]}")
+    if check:
+        runnable(revision, row[0])
     return row[0], row[1]
+
+
+def runnable(revision: UUID, state: str) -> None:
+    """New runs are allowed in DRAFT and IN_REVIEW only (DR-058 Q-17; S2-RUN-b)."""
+    if state in ("FROZEN", "SUPERSEDED"):
+        raise PortError("REVISION_FROZEN", f"revision {revision} is {state}; runs happen in DRAFT or IN_REVIEW "
+                        "(replay of a frozen revision comes with S2-REL)")
+    if state not in ("DRAFT", "IN_REVIEW"):
+        raise PortError("REVISION_NOT_EDITABLE", f"revision {revision} is {state}")
 
 
 def claim_edit(c, revision: UUID, expected: int | None, *, raise_version: bool = True) -> int:

@@ -27,6 +27,7 @@ the assessment. No ids or times enter a hash, so the same revision and inputs gi
 
 from __future__ import annotations
 
+import json
 import platform as _platform
 import uuid
 from dataclasses import dataclass, field
@@ -66,7 +67,6 @@ class _Inputs:
     sources: dict[str, Any]
     findings: list[str]
     op_keys: list[str]
-    context_ids: dict[str, UUID]
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
     with as_module(c, "peep_wp3"):
         ctx_rows = wp3_port.contexts(c, revision)
         values = wp3_port.binding_values(c, revision)
-    op_keys = [k for _, k, t in ctx_rows if t == "OPERATING_POINT"]
+    op_keys = sorted(k for _, k, t in ctx_rows if t == "OPERATING_POINT")      # code-point order (PR-S2RUNB-007)
     raw: dict[str, Any] = {"__contexts__": {k: {} for k in op_keys}}
     sources: dict[str, Any] = {}
     findings: list[str] = []
@@ -117,9 +117,9 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
                             "operating points)")
     with as_module(c, "peep_wp2"):
         reqs = {r.id: r for r in wp2_req.list_requirements(c, revision)}
-    for rid, stage, idef, ibind in c.execute(
+    for rid, stage, idef, ibind in sorted(c.execute(
             "SELECT requirement_id, stage_path, input_definition, input_bind FROM req.requirement_allocation "
-            "WHERE design_revision_id = %s ORDER BY stage_path, input_definition, input_bind", (revision,)).fetchall():
+            "WHERE design_revision_id = %s", (revision,)).fetchall(), key=lambda r: (r[1], r[2], r[3])):
         req = reqs[rid]
         bkey = f"{idef}@{resolve_bind(stage, ibind)}"
         if bkey in sources:
@@ -136,17 +136,17 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
         if value is not None:
             raw[bkey] = value
         sources[bkey] = {"requirement": req.key}
-    return _Inputs(raw, sources, findings, op_keys, {k: i for i, k, _ in ctx_rows})
+    return _Inputs(raw, sources, findings, op_keys)
 
 
 # ---------------------------------------------------------------------- methods
 def _resolutions(c, revision: UUID) -> list[tuple[str, str, str, dict[str, Any]]]:
     """(binding key, stage path, key@version, manifest) of every resolved analysis of the plan."""
-    return [(f"{sp}::{ak}", sp, f"{mk}@{mv}", man) for sp, ak, mk, mv, man in c.execute(
+    return sorted(((f"{sp}::{ak}", sp, f"{mk}@{mv}", man) for sp, ak, mk, mv, man in c.execute(
         "SELECT r.stage_path, r.analysis_key, v.method_key, v.semver, v.manifest FROM wp5.analysis_request r "
         "JOIN wp5.method_resolution m ON m.analysis_request_id = r.id JOIN wp5.method_version v "
-        "ON v.id = m.method_version_id WHERE r.design_revision_id = %s ORDER BY r.stage_path, r.analysis_key",
-        (revision,)).fetchall()]
+        "ON v.id = m.method_version_id WHERE r.design_revision_id = %s", (revision,)).fetchall()),
+        key=lambda x: x[0])
 
 
 def _kernel_value(raw: Any, inp: dict[str, Any]) -> Any:
@@ -194,9 +194,12 @@ def run_methods(inputs: _Inputs, resolutions) -> tuple[list[dict[str, Any]], lis
             for i, ck in enumerate(ctx_list):
                 value, status = res.outputs[out["name"]][i], res.status[i]
                 ok = status == "OK" and value is not None
+                # D.11.3: an OUT_OF_MODEL_RANGE output keeps its value in the record (flagged); rules still see the
+                # status until OI-066 decides how a flagged value propagates (PR-S2RUNB-005)
+                kept = ok or (status == "OUT_OF_MODEL_RANGE" and value is not None)
                 rows.append({"binding_key": bkey, "method": method, "output": out["name"], "definition": out["definition"],
-                             "context_key": ck, "value": value if ok else None, "unit": out.get("unit") if ok else None,
-                             "status": "OK" if ok else status})
+                             "context_key": ck, "value": value if kept else None,
+                             "unit": out.get("unit") if kept else None, "status": "OK" if ok else status})
                 b = ({"qty": {"value": value, "unit": out.get("unit") or ""}} if ok
                      else None if status == "UNKNOWN_INPUT" else {"status": status})
                 target = inputs.raw if ck == DESIGN_WIDE else inputs.raw["__contexts__"][ck]
@@ -211,9 +214,9 @@ def run_methods(inputs: _Inputs, resolutions) -> tuple[list[dict[str, Any]], lis
 
 # ---------------------------------------------------------------------- rules
 def _instances(c, revision: UUID) -> list[tuple[UUID, str, str, dict[str, Any], dict[str, Any], str]]:
-    return [(r[0], r[1], r[2], r[3], r[4], r[5].strip()) for r in c.execute(
+    return sorted(((r[0], r[1], r[2], r[3], r[4], r[5].strip()) for r in c.execute(
         "SELECT id, stage_path, constraint_key, definition, inputs, definition_hash FROM wp5.constraint_instance "
-        "WHERE design_revision_id = %s ORDER BY stage_path, constraint_key", (revision,)).fetchall()]
+        "WHERE design_revision_id = %s", (revision,)).fetchall()), key=lambda x: (x[1], x[2]))
 
 
 def _signature(c, revision: UUID, definition: dict[str, Any]) -> dict[str, str]:
@@ -271,7 +274,7 @@ def assess(results: list[dict[str, Any]]) -> tuple[str, dict[str, int], list[str
             reasons.append(f"{r['severity']} FAIL: {where}")
         elif r["result"] in ("UNKNOWN", "ERROR"):
             reasons.append(f"{r['result']}{' ' + r['code'] if r['code'] else ''}: {where}")
-    if any(r["result"] == "FAIL" and r["severity"] == "HARD" for r in results):
+    if any(r["result"] == "FAIL" and r["severity"] == "HARD" for r in results):   # SOFT, PREFERENCE: reasons only
         a = "INFEASIBLE"
     elif not results:
         a = "INCOMPLETE"
@@ -287,13 +290,17 @@ def assess(results: list[dict[str, Any]]) -> tuple[str, dict[str, int], list[str
 def plan_document(c, revision: UUID, inputs: _Inputs, resolutions) -> dict[str, Any]:
     return {"methods": [{"binding_key": b, "method": m, "kernel_sha256": man["implementation"]["source_sha256"]}
                         for b, _, m, man in resolutions],
-            "instances": [{"stage_path": s, "constraint_key": k, "definition_hash": h, "inputs": i}
-                          for _, s, k, _, i, h in _instances(c, revision)],
+            # the signature (units of the definition versions in use) is part of the plan, so a changed definition
+            # version makes a run stale (PR-S2RUNB-008)
+            "instances": [{"stage_path": s, "constraint_key": k, "definition_hash": h, "inputs": i,
+                           "signature": _signature(c, revision, d)} for _, s, k, d, i, h in _instances(c, revision)],
             "operating_points": inputs.op_keys}
 
 
 def snapshot(c, revision: UUID) -> tuple[str, str]:
-    """(input snapshot hash, plan hash) of the revision as it is now, before methods run (for the freeze link)."""
+    """(input snapshot, plan) hashes of the revision as it is now, before methods run (for the freeze link). The
+    lockfile hash is not compared: submit pins the referenced packages, which changes it without changing a result;
+    the plan carries the rule signatures instead (PR-S2RUNB-008)."""
     inputs = gather_inputs(c, revision)
     res = _resolutions(c, revision)
     return (sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}),
@@ -321,17 +328,22 @@ class RunServiceImpl:
             raise PortError("STATUS_NOT_PERMITTED", "an AI actor cannot start a calculation run in S2")
         with self._uow() as c:
             with as_module(c, "peep_wp2"):
-                state, _ = wp2.lock_for_run(c, revision)
+                state, _ = wp2.lock_for_run(c, revision, check=False)
+            # one request per revision and key at a time; then look the key up (PR-S2RUNB-002, as the freeze does)
+            c.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"run:{revision}:{idempotency_key}",))
             old = c.execute("SELECT id FROM wp5.calculation_run WHERE design_revision_id = %s AND idempotency_key = %s",
                             (revision, idempotency_key)).fetchone()
             if old:
-                return self._info(c, old[0]), False
+                return self._info(c, old[0]), False              # also after a freeze (PR-S2RUNB-003)
+            wp2.runnable(revision, state)
             started = datetime.now(UTC)
             inputs = gather_inputs(c, revision)
             res = _resolutions(c, revision)
-            input_doc = {"bindings": inputs.raw, "sources": inputs.sources}
+            # frozen copies before the methods write their outputs into the bindings (PR-S2RUNB-001)
+            input_doc = json.loads(canonical_json({"bindings": inputs.raw, "sources": inputs.sources}))
             input_hash = sha256_hex(input_doc)
-            plan_hash = sha256_hex(plan_document(c, revision, inputs, res))
+            plan_doc = json.loads(canonical_json(plan_document(c, revision, inputs, res)))
+            plan_hash = sha256_hex(plan_doc)
             with as_module(c, "peep_wp2"):
                 lf_hash = sha256_hex(wp2_lockfile.sections(c, revision))
             manifest = {"evaluator": EVALUATOR_VERSION, "unit_library": f"pint {pint.__version__}",
@@ -359,7 +371,7 @@ class RunServiceImpl:
             out_hash = sha256_hex(out_doc)
             artifact = canonical_json({"input_snapshot_hash": input_hash, "plan_hash": plan_hash,
                                        "lockfile_hash": lf_hash, "output_hash": out_hash, "inputs": input_doc,
-                                       "plan": plan_document(c, revision, inputs, res), "outputs": out_doc})
+                                       "plan": plan_doc, "outputs": out_doc})
             with as_module(c, "peep_wp2"):
                 art_id, _ = wp2_evidence.store_artifact(c, self.tenant, artifact)
             status = "COMPLETED" if assessment == "FEASIBLE" and not [f for f in findings if not f.startswith("NOTE")] \
@@ -471,4 +483,5 @@ def latest_run(c, revision: UUID) -> LatestRun | None:
         return None
     with as_module(c, "peep_wp2"):
         a = wp2_evidence.assessment_of(c, r[0])
-    return LatestRun(r[0], r[1], a[0] if a else None, (r[2].strip(), r[3].strip()) == snapshot(c, revision))
+    return LatestRun(r[0], r[1], a[0] if a else None,
+                     (r[2].strip(), r[3].strip()) == snapshot(c, revision))
