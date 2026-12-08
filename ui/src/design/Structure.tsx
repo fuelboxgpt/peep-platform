@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import { getAll, get, newKey, send, type Element, type Finding, type Revision, type StageRecord, type Topology, type TopologyPage } from "../api";
-import { ErrorBox, FixtureBadge, useLoad } from "../common";
+import { ErrorBox, FixtureBadge, useLoad, type Loaded } from "../common";
 import type { Writer } from "./writer";
 
 const STAGE_PORT = /^sys\/[A-Za-z][A-Za-z0-9_]*\[[A-Za-z0-9_-]+\]:[A-Za-z][A-Za-z0-9_]*$/;   // a stage's own boundary port
 
 /** Builds and shows the design structure: system root, stages from the loaded topologies, port bindings, structure check. */
-export function Structure({ rev, w, version }: { rev: Revision; w: Writer; version: number }) {
-  const els = useLoad(() => getAll<Element>(`/revisions/${rev.revision_id}/elements`), `els:${rev.revision_id}:${version}`);
+export function Structure({ rev, w, version, elements }: { rev: Revision; w: Writer; version: number; elements?: Loaded<Element[]> }) {
+  // the page may give the element list it already read, so that it is read once for all panels (PR-UI01B-021)
+  const own = useLoad(() => (elements ? Promise.resolve([] as Element[]) : getAll<Element>(`/revisions/${rev.revision_id}/elements`)),
+    `els:${rev.revision_id}:${version}:${elements ? "shared" : "own"}`);
+  const els = elements ?? own;
   const cat = useLoad(loadCatalogue, "topologies");
   const stages = useLoad(() => getAll<StageRecord>(`/revisions/${rev.revision_id}/stages`), `stages:${rev.revision_id}:${version}`);
   // a check result belongs to the version it produced; any later edit makes it stale, so it is no longer shown
