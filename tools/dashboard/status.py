@@ -352,6 +352,7 @@ REVIEWS = [
     ("S2-RUN-b", "Claude review r2", "Independent Claude", 0, 0, 0, 3, "ACCEPT", 58),
     ("S2-REL", "Claude review r1", "Independent Claude", 0, 1, 6, 5, "REWORK_REQUIRED", 59),
     ("S2-REL", "Claude review r2", "Independent Claude", 0, 0, 1, 2, "ACCEPT", 60),
+    ("S2-REL", "Claude review r3", "Independent Claude", 0, 0, 0, 0, "ACCEPT", 61),
     ("S2-RUN-a", "Claude review r1", "Independent Claude", 0, 1, 5, 4, "REWORK_REQUIRED", 55),
     ("S2-RUN-a", "Claude review r2", "Independent Claude", 0, 0, 0, 4, "ACCEPT", 56),
     ("S2-EVAL", "Claude review r1", "Independent Claude", 0, 4, 8, 6, "ACCEPT_WITH_CHANGES", 49),
