@@ -532,6 +532,29 @@
         "title": "BindingIn",
         "type": "object"
       },
+      "ChangeOut": {
+        "properties": {
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "definition",
+          "context"
+        ],
+        "title": "ChangeOut",
+        "type": "object"
+      },
       "ComponentIn": {
         "additionalProperties": false,
         "properties": {
@@ -879,6 +902,12 @@
       },
       "ConstraintResultOut": {
         "properties": {
+          "calc_stale": {
+            "default": false,
+            "description": "CALC_STALE (NEW, S3-IMP, PROPOSED; P.2): an input this result was computed from differs from what the revision supplies now, or a result it read from is stale. False for a frozen revision (ST-8)",
+            "title": "Calc Stale",
+            "type": "boolean"
+          },
           "code": {
             "anyOf": [
               {
@@ -975,6 +1004,13 @@
           "stage_path": {
             "title": "Stage Path",
             "type": "string"
+          },
+          "stale_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stale Reasons",
+            "type": "array"
           }
         },
         "required": [
@@ -2078,6 +2114,249 @@
         "title": "IdOut",
         "type": "object"
       },
+      "ImpactPreviewOut": {
+        "description": "What the changes would make stale among the results that are current now (P.4 ``preview_impact``; N.2\n``GET /revisions/{id}/impact-preview``; read-only; NEW, S3-IMP, PROPOSED).",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "completeness": {
+            "title": "Completeness",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_state": {
+            "title": "Revision State",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactRunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "would_stale_constraint_results": {
+            "title": "Would Stale Constraint Results",
+            "type": "integer"
+          },
+          "would_stale_outputs": {
+            "title": "Would Stale Outputs",
+            "type": "integer"
+          },
+          "would_stale_runs": {
+            "title": "Would Stale Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision_id",
+          "revision_state",
+          "changes",
+          "completeness",
+          "would_stale_runs",
+          "would_stale_outputs",
+          "would_stale_constraint_results",
+          "runs"
+        ],
+        "title": "ImpactPreviewOut",
+        "type": "object"
+      },
+      "ImpactReportOut": {
+        "description": "Computational impact (P.4 ``computational``; NEW, S3-IMP, PROPOSED).",
+        "properties": {
+          "by_definition": {
+            "description": "stale method outputs counted per output definition (P.4)",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "By Definition",
+            "type": "array"
+          },
+          "completeness": {
+            "title": "Completeness",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_state": {
+            "title": "Revision State",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ImpactRunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "stale_constraint_results": {
+            "title": "Stale Constraint Results",
+            "type": "integer"
+          },
+          "stale_outputs": {
+            "title": "Stale Outputs",
+            "type": "integer"
+          },
+          "stale_runs": {
+            "title": "Stale Runs",
+            "type": "integer"
+          },
+          "state_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "hash of every input fingerprint the revision supplies now",
+            "title": "State Fingerprint"
+          }
+        },
+        "required": [
+          "revision_id",
+          "revision_state",
+          "state_fingerprint",
+          "completeness",
+          "stale_runs",
+          "stale_outputs",
+          "stale_constraint_results",
+          "by_definition",
+          "runs"
+        ],
+        "title": "ImpactReportOut",
+        "type": "object"
+      },
+      "ImpactRunOut": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "fingerprinted": {
+            "title": "Fingerprinted",
+            "type": "boolean"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "stale_constraint_results": {
+            "items": {
+              "$ref": "#/components/schemas/StaleResultOut"
+            },
+            "title": "Stale Constraint Results",
+            "type": "array"
+          },
+          "stale_outputs": {
+            "items": {
+              "$ref": "#/components/schemas/StaleOutputOut"
+            },
+            "title": "Stale Outputs",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "current",
+          "fingerprinted",
+          "stale_outputs",
+          "stale_constraint_results"
+        ],
+        "title": "ImpactRunOut",
+        "type": "object"
+      },
+      "ImpactSummaryOut": {
+        "description": "N.2 example ``impact {stale_runs, stale_constraint_results, preview}`` (RC-088 option c; NEW, S3-IMP, PROPOSED).",
+        "properties": {
+          "completeness": {
+            "description": "COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4)",
+            "title": "Completeness",
+            "type": "string"
+          },
+          "newly_stale_constraint_results": {
+            "description": "rule results that this save made stale",
+            "title": "Newly Stale Constraint Results",
+            "type": "integer"
+          },
+          "newly_stale_outputs": {
+            "description": "method outputs that this save made stale",
+            "title": "Newly Stale Outputs",
+            "type": "integer"
+          },
+          "preview": {
+            "description": "the impact report of the revision (GET)",
+            "title": "Preview",
+            "type": "string"
+          },
+          "stale_constraint_results": {
+            "title": "Stale Constraint Results",
+            "type": "integer"
+          },
+          "stale_outputs": {
+            "title": "Stale Outputs",
+            "type": "integer"
+          },
+          "stale_runs": {
+            "description": "runs of the revision with at least one CALC_STALE result after the save",
+            "title": "Stale Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stale_runs",
+          "stale_outputs",
+          "stale_constraint_results",
+          "newly_stale_outputs",
+          "newly_stale_constraint_results",
+          "completeness",
+          "preview"
+        ],
+        "title": "ImpactSummaryOut",
+        "type": "object"
+      },
       "IndexDomainOut": {
         "properties": {
           "default_values": {
@@ -2760,6 +3039,17 @@
       },
       "ParametersOut": {
         "properties": {
+          "impact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImpactSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the save made stale (NEW, S3-IMP, PROPOSED; N.2 example, RC-088). Null only when the impact could not be computed; the save itself is committed either way"
+          },
           "written": {
             "items": {
               "$ref": "#/components/schemas/WrittenOut"
@@ -4080,6 +4370,17 @@
             "title": "Runtime Manifest",
             "type": "object"
           },
+          "staleness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunStalenessOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Filled by GET /runs/{id} (NEW, S3-IMP, PROPOSED)"
+          },
           "started_at": {
             "format": "date-time",
             "title": "Started At",
@@ -4117,6 +4418,12 @@
             "title": "Binding Key",
             "type": "string"
           },
+          "calc_stale": {
+            "default": false,
+            "description": "CALC_STALE (NEW, S3-IMP, PROPOSED; P.2): an input this result was computed from differs from what the revision supplies now, or a result it read from is stale. False for a frozen revision (ST-8)",
+            "title": "Calc Stale",
+            "type": "boolean"
+          },
           "context_key": {
             "title": "Context Key",
             "type": "string"
@@ -4132,6 +4439,13 @@
           "output": {
             "title": "Output",
             "type": "string"
+          },
+          "stale_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stale Reasons",
+            "type": "array"
           },
           "status": {
             "title": "Status",
@@ -4201,6 +4515,41 @@
           "results"
         ],
         "title": "RunResultsOut",
+        "type": "object"
+      },
+      "RunStalenessOut": {
+        "properties": {
+          "current": {
+            "description": "run level (S2, unchanged): the run's input snapshot and plan hash equal the revision's now; a run with a stale result is never current",
+            "title": "Current",
+            "type": "boolean"
+          },
+          "fingerprinted": {
+            "description": "the run stored input fingerprints (false: stored before S3-IMP)",
+            "title": "Fingerprinted",
+            "type": "boolean"
+          },
+          "revision_state": {
+            "title": "Revision State",
+            "type": "string"
+          },
+          "stale_constraint_results": {
+            "title": "Stale Constraint Results",
+            "type": "integer"
+          },
+          "stale_outputs": {
+            "title": "Stale Outputs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current",
+          "fingerprinted",
+          "stale_outputs",
+          "stale_constraint_results",
+          "revision_state"
+        ],
+        "title": "RunStalenessOut",
         "type": "object"
       },
       "SessionOut": {
@@ -4487,6 +4836,92 @@
           "findings"
         ],
         "title": "StageRecordOut",
+        "type": "object"
+      },
+      "StaleOutputOut": {
+        "properties": {
+          "binding_key": {
+            "title": "Binding Key",
+            "type": "string"
+          },
+          "context_key": {
+            "title": "Context Key",
+            "type": "string"
+          },
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "output": {
+            "title": "Output",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "binding_key",
+          "output",
+          "definition",
+          "context_key",
+          "reasons"
+        ],
+        "title": "StaleOutputOut",
+        "type": "object"
+      },
+      "StaleResultOut": {
+        "properties": {
+          "constraint_instance_id": {
+            "format": "uuid",
+            "title": "Constraint Instance Id",
+            "type": "string"
+          },
+          "constraint_key": {
+            "title": "Constraint Key",
+            "type": "string"
+          },
+          "context_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Key"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "stage_path": {
+            "title": "Stage Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "constraint_instance_id",
+          "constraint_key",
+          "stage_path",
+          "context_key",
+          "reasons"
+        ],
+        "title": "StaleResultOut",
         "type": "object"
       },
       "SystemRootIn": {
@@ -8269,6 +8704,137 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/impact": {
+      "get": {
+        "operationId": "impact_report_api_v1_revisions__revision_id__impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Which results of the revision's runs are CALC_STALE now, and why (NEW, S3-IMP; P.2, P.4)",
+        "tags": [
+          "runs",
+          "analysis"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/impact-preview": {
+      "get": {
+        "operationId": "impact_preview_api_v1_revisions__revision_id__impact_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Required. JSON array of {\"path\", \"definition\", \"context\"} (1 to 200), URL-encoded",
+            "in": "query",
+            "name": "changes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. JSON array of {\"path\", \"definition\", \"context\"} (1 to 200), URL-encoded",
+              "title": "Changes"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Which current results a change would make stale; writes nothing (NEW, S3-IMP; N.2, P.4)",
+        "tags": [
+          "runs",
+          "analysis"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/lockfile": {
       "get": {
         "operationId": "get_lockfile_api_v1_revisions__revision_id__lockfile_get",
@@ -10437,7 +11003,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "Get a calculation run (S2-RUN-b)",
+        "summary": "Get a calculation run with its staleness (S2-RUN-b; staleness NEW, S3-IMP)",
         "tags": [
           "runs"
         ]
@@ -10547,7 +11113,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "Method outputs per context and rule results of a run (S2-RUN-b)",
+        "summary": "Method outputs per context and rule results of a run, each with CALC_STALE (S2-RUN-b; S3-IMP)",
         "tags": [
           "runs"
         ]

@@ -62,3 +62,26 @@ class Evaluator(Protocol):
         Errors: DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
+
+
+class ImpactService(Protocol):
+    """MOD-06 impact (I-12 ``preview_impact``; MM-06.08; task S3-IMP, DR-067 PROPOSED). Computational staleness only:
+    a result is CALC_STALE when an input fingerprint it stored differs from what the revision supplies now (P.2).
+    Implementation: ``peep.analysis.impact.ImpactServiceImpl``."""
+
+    def report(self, ctx: CallContext, revision: Any) -> Any:
+        """Every result of every run of the revision with its staleness and reasons; reads only.
+
+        Timeout: 30 s.
+        Errors: REVISION_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...
+
+    def preview(self, ctx: CallContext, revision: Any, changes: Any) -> Any:
+        """Which results that are current now the changes (path, definition, context) would make stale, transitively
+        and per context; writes nothing.
+
+        Timeout: 30 s.
+        Errors: REVISION_NOT_FOUND, REQ_SCHEMA_INVALID, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...

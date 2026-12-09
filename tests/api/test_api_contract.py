@@ -48,6 +48,8 @@ ROUTE_MAP = {
     ("GET", "/api/v1/revisions/{revision_id}/milestones"): "NEW S2-ST (PROPOSED; S1 §7.2 I-1 record_milestone, N-14)",
     ("GET", "/api/v1/replays/{report_id}"): "packet S2-REL (DR-062)",
     ("GET", "/api/v1/revisions/{revision_id}/switching"): "packet S2-REL (S1 T2-23 interlock and transition checks)",
+    ("GET", "/api/v1/revisions/{revision_id}/impact-preview"): "N.2 Read-only impact (MOD-06; P.4 preview_impact; S3-IMP)",
+    ("GET", "/api/v1/revisions/{revision_id}/impact"): "NEW S3-IMP RC-096 (the report the N.2 save example's preview links to)",
     ("POST", "/api/v1/projects"): "N.2 Workspace",
     ("POST", "/api/v1/products"): "N.2 Workspace",
     ("POST", "/api/v1/products/{product_id}/variants"): "N.2 Workspace",

@@ -65,10 +65,11 @@ OP5 = "ENV-INV-001/OP-005"
 
 # ------------------------------------------------------------------ R-01 definitions
 def test_r01_params_core_projects_definitions_and_variables(p):
-    keys = {k for (k,) in p.q("SELECT key FROM wp3.parameter_definition_version")}
+    # Only this tenant's rows: a SYSTEM package published by another test is visible to every tenant (PR-S2ST-022).
+    keys = {k for (k,) in p.q("SELECT key FROM wp3.parameter_definition_version WHERE scope = 'TENANT'")}
     assert len(keys) == 11 and "port.ac_3ph.v_ll_rms" in keys
-    assert p.q("SELECT count(*) FROM wp3.operating_variable")[0][0] == 9
-    assert p.q("SELECT DISTINCT tenant_id FROM wp3.parameter_definition_version") == [(p.tenant,)]
+    assert p.q("SELECT count(*) FROM wp3.operating_variable WHERE scope = 'TENANT'")[0][0] == 9
+    assert p.q("SELECT DISTINCT tenant_id FROM wp3.parameter_definition_version WHERE scope = 'TENANT'") == [(p.tenant,)]
 
 
 @pytest.mark.parametrize("mutate,expect", [
@@ -353,8 +354,11 @@ def test_r08_frozen_revision_refuses_values(conn, world, sql):
 def test_r08_other_tenant_sees_nothing(p, world, sql):
     p.set("sys/inverter[1]:DC_IN", "port.dc_bus.v_dc", OP5, UNKNOWN)
     t2 = world.t["T2"]["tenant"]
-    for table in ("parameter_instance", "operating_context", "parameter_definition_version"):
+    for table in ("parameter_instance", "operating_context"):
         assert sql("peep_wp3", t2, f"SELECT count(*) FROM wp3.{table}", fetch=True)[0][0] == 0
+    # SYSTEM definitions are shared by design; T2 must see none of T1's TENANT definitions (PR-S2ST-022)
+    assert sql("peep_wp3", t2, "SELECT count(*) FROM wp3.parameter_definition_version WHERE scope = 'TENANT'",
+               fetch=True)[0][0] == 0
 
 
 # ------------------------------------------------------------------ R-09 GB-01 performance check
@@ -509,3 +513,27 @@ def test_d006_values_in_two_revisions_are_independent(p, world, sql):
     assert p.p.get_parameter(p.ctx, rev2, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", "DESIGN_WIDE").value.num == 16
     p.set("sys/inverter[1]", "inv.vsi2l.stage.f_sw", p.dw, attrs, V("SCALAR", num=24, unit="kHz"))   # rewrite in rev 1
     assert p.p.get_parameter(p.ctx, rev2, "sys/inverter[1]", "inv.vsi2l.stage.f_sw", "DESIGN_WIDE").value.num == 16
+
+
+# ------------------------------------------------------------------ PR-S2ST-021: matching by definition key
+def test_s2st_r3_net_merge_clash_with_two_definition_versions(conn, world, sql):
+    p = P(conn, world, sql)
+    newer = copy.deepcopy(PARAMS)
+    newer["version"] = "1.0.1"                       # FIXTURE: the same definitions under a newer version
+    publish(conn, world, "T1", newer)
+    p.inst("sys/dclink[1]", DCL, {})
+    p.set("sys/dclink[1]#P", "net.dc_rail.v_dc@1.0.0", OP5, UNKNOWN)
+    p.set("sys/inverter[1]#P", "net.dc_rail.v_dc@1.0.1", OP5, UNKNOWN)
+    with pytest.raises(PortError) as e:
+        _bind_dclink(p)
+    assert_code(e, "DUPLICATE_QUANTITY_BINDING")
+
+
+def test_s2st_r3_get_parameter_finds_a_value_written_with_another_version(conn, world, sql):
+    p = P(conn, world, sql)
+    newer = copy.deepcopy(PARAMS)
+    newer["version"] = "1.0.1"
+    publish(conn, world, "T1", newer)
+    p.set("sys/inverter[1]#P", "net.dc_rail.v_dc@1.0.0", OP5, UNKNOWN)
+    assert p.get("sys/inverter[1]#P", "net.dc_rail.v_dc@1.0.1", OP5) is not None
+    assert p.get("sys/inverter[1]#P", "net.dc_rail.v_dc", OP5) is not None
