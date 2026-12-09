@@ -221,6 +221,15 @@ def assignments(c, revision: UUID) -> list[Assignment]:
         "WHERE a.design_revision_id = %s ORDER BY a.element_path", (revision,)).fetchall()]
 
 
+def component_positions(c, revision: UUID) -> dict[str, str]:
+    """path -> component role of every LEAF design object whose slot has a component role (the positions a component
+    can be assigned to; S3-SEL selection requests, DR-072 item 3)."""
+    return {r[0]: r[1] for r in c.execute(
+        "SELECT o.path, sd.component_role FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+        "JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id WHERE o.design_revision_id = %s AND t.kind = 'LEAF' "
+        "AND sd.component_role IS NOT NULL ORDER BY o.path", (revision,)).fetchall()}
+
+
 def objects_with_role(c, revision: UUID, stage: str, roles: tuple[str, ...]) -> list[str]:
     """Paths of the design objects of stage ``stage`` whose slot has one of ``roles`` (WP5's topology rule instances)."""
     return [r[0] for r in c.execute(

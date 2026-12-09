@@ -81,7 +81,7 @@ from peep.analysis.methods.curve_input import kernel_value as curve_kernel_value
 from peep.analysis.methods.curve_input import mismatch as curve_mismatch
 from peep.analysis.plan import PLANNER_VERSION
 from peep.analysis.planner import PLAN_VERSION, resolve_bind
-from peep.db.session import as_module, unit_of_work
+from peep.db.session import as_module, scratch_unit_of_work, unit_of_work
 from peep.design_model import revision_port as wp4a_port
 from peep.parameters import revision_port as wp3_port
 from peep.parameters.definitions import range_violation, show_range
@@ -1027,11 +1027,14 @@ class RunServiceImpl:
     """WP5's run service. Role ``peep_wp5``; revision state, requirements, lockfile and evidence through WP2's ports,
     parameters and contexts through WP3's port."""
 
-    def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID, *, scratch: bool = False):
         self.conn = conn
         self.tenant = tenant_id
+        self.scratch = scratch          # inside a rolled-back selection scratch scope (S3-SEL, DR-072 item 1)
 
     def _uow(self):
+        if self.scratch:
+            return scratch_unit_of_work(self.conn, "peep_wp5")
         return unit_of_work(self.conn, "peep_wp5", self.tenant)
 
     # ------------------------------------------------------------------ start

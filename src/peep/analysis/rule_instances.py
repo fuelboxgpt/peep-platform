@@ -176,3 +176,13 @@ def findings(c, revision: UUID) -> list[str]:
         if set(objects) != set(have) or any(v != h for v in have.values()):
             out.append(f"rule instances of {key} at {stage} are stale (objects or rule changed); instantiate again")
     return out
+
+
+def instantiated(c, revision: UUID) -> dict[str, list[str]]:
+    """constraint key -> the element paths it is instantiated on (allocation and topology-rule instances alike), for the
+    selection service's criteria (S3-SEL, DR-072 item 3). Call as ``peep_wp5``."""
+    out: dict[str, list[str]] = {}
+    for key, path in c.execute("SELECT constraint_key, stage_path FROM wp5.constraint_instance WHERE design_revision_id = %s "
+                               "ORDER BY constraint_key, stage_path", (revision,)).fetchall():
+        out.setdefault(key, []).append(path)
+    return out

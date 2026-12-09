@@ -207,3 +207,100 @@ class RuleInstanceOut(BaseModel):
 
 class RuleInstanceList(BaseModel):
     items: list[RuleInstanceOut]
+
+
+# ------------------------------------------------------------------ MM-07.06 selection (task S3-SEL, DR-072; NEW, PROPOSED)
+class SelectionObjectiveIn(Strict):
+    name: str = Field(min_length=1, max_length=60)
+    kind: Literal["OUTPUT_SUM", "RULE_MARGIN_MIN"] = Field(description=(
+        "OUTPUT_SUM: per context the sum of the method outputs of `definitions` at the target positions; "
+        "RULE_MARGIN_MIN: the smallest margin of the results of `rules` at the target positions"))
+    sense: Literal["MIN", "MAX"]
+    definitions: list[str] | None = Field(None, min_length=1, max_length=10, description="OUTPUT_SUM only")
+    rules: list[str] | None = Field(None, min_length=1, max_length=10, description="RULE_MARGIN_MIN only")
+    context: str | None = Field(None, min_length=1, max_length=200, description=(
+        "an operating context key; absent: the worst context counts (largest value for MIN, smallest for MAX)"))
+
+
+class SelectionIn(Strict):
+    positions: list[str] = Field(min_length=1, max_length=24, description=(
+        "target positions (one component role): the candidate is assigned at each in the scratch scope, and an applied "
+        "selection assigns exactly these"))
+    scratch_positions: list[str] = Field(default_factory=list, max_length=24, description=(
+        "positions where the candidate is placed in the scratch scope only, never applied (e.g. the CORE_CANDIDATE "
+        "positions of the G-10 core search: S3-MAG M-02 option b)"))
+    candidates: list[UUID] = Field(min_length=1, max_length=20, description="distinct component revision ids")
+    criteria: list[str] = Field(default_factory=list, max_length=20, description=(
+        "rule keys instantiated on the revision that must be evaluated for every candidate (e.g. TC-03, "
+        "thermal.tj_limit_t); every HARD rule of the run must PASS in any case (H.5)"))
+    objectives: list[SelectionObjectiveIn] = Field(min_length=1, max_length=4)
+
+
+class SelectionCandidateOut(BaseModel):
+    component_revision_id: UUID
+    reference: str
+    ordinal: int
+    stage: str
+    outcome: Literal["REJECTED", "DOMINATED", "PARETO"]
+    front_rank: int | None
+    rejections: list[dict[str, Any]]
+    objectives: dict[str, Any]
+    dominated_by: list[str]
+    result_digest: str | None
+    run_hashes: dict[str, Any] | None
+    component_content_hash: str | None
+    approval: str
+    fixture: bool
+
+
+class SelectionDecisionOut(BaseModel):
+    component_revision_id: UUID
+    positions: list[str]
+    rationale: str
+    on_front: bool
+    design_version: int
+    actor_id: UUID
+    decided_at: _dt.datetime
+    validation_state: str
+
+
+class SelectionSummaryOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    status: Literal["COMPLETED", "EMPTY_FEASIBLE_SET"]
+    counts: dict[str, int]
+    design_version: int
+    started_at: _dt.datetime
+    completed_at: _dt.datetime
+    applied: bool
+
+
+class SelectionOut(SelectionSummaryOut):
+    request: dict[str, Any]
+    design_snapshot: dict[str, Any]
+    candidate_set_hash: str
+    software: dict[str, Any]
+    candidates: list[SelectionCandidateOut]
+    decision: SelectionDecisionOut | None
+    artifact_id: UUID
+    artifact_sha256: str
+    current: bool | None = Field(None, description=(
+        "GET only: the revision is a DRAFT whose input and plan hashes equal the selection's design snapshot and the "
+        "selection was not applied (apply needs it)"))
+    document: dict[str, Any] | None = Field(None, description=(
+        "GET only: the selection report artefact (re-hashed on read): request, design snapshot, every candidate's "
+        "results, rejections, objectives and run hashes, the front, the software versions"))
+
+
+class SelectionList(BaseModel):
+    items: list[SelectionSummaryOut]
+
+
+class SelectionApplyIn(Strict):
+    component_revision_id: UUID
+    rationale: str = Field(min_length=1, max_length=4000, description="why this candidate (B.9 DesignDecision)")
+
+
+class SelectionApplyOut(BaseModel):
+    selection: SelectionOut
+    assignments: list[AssignmentOut]

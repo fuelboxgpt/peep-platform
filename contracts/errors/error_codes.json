@@ -1219,6 +1219,66 @@
       "surface": "RESULT_STATUS",
       "severity": "ERROR",
       "user_message": "Component data missing: {details}"
+    },
+    {
+      "code": "PRECONDITION_REQUIRED",
+      "http_status": 428,
+      "retryable": "after_reload",
+      "meaning": "The write needs an If-Match precondition (the revision ETag last read); absent or * is refused",
+      "owner": "WP6",
+      "source": "S3-SEL (NEW, PROPOSED, DR-072); RFC 6585 428",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Reload the revision and send its ETag as If-Match"
+    },
+    {
+      "code": "SELECTION_STALE",
+      "http_status": 409,
+      "retryable": "after_reload",
+      "meaning": "The design revision changed (input or plan hash) since the selection evaluated its candidates",
+      "owner": "WP6",
+      "source": "S3-SEL (NEW, PROPOSED, DR-072)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "The design changed since selection {selection}; run the selection again"
+    },
+    {
+      "code": "SELECTION_CANDIDATE_REJECTED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "The candidate was rejected by the selection's hard screen; only a feasible candidate can be applied",
+      "owner": "WP6",
+      "source": "S3-SEL (NEW, PROPOSED, DR-072); H.5",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Component revision {component_revision_id} was rejected by the hard screen"
+    },
+    {
+      "code": "SELECTION_ALREADY_APPLIED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "The selection already has its decision record (one apply per selection report)",
+      "owner": "WP6",
+      "source": "S3-SEL (NEW, PROPOSED, DR-072)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Selection {selection} was already applied; run a new selection"
+    },
+    {
+      "code": "EMPTY_FEASIBLE_SET",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Status of a selection report: no candidate passed the hard screen; the binding constraints are listed",
+      "owner": "WP6",
+      "source": "Rev 3.0 D.6 (enumeration + pruning failure), O.7 WF-06 failures; S3-SEL (NEW, PROPOSED, DR-072)",
+      "http_mapping": "SRC",
+      "surface": "RESULT_STATUS",
+      "severity": "WARNING",
+      "user_message": "No candidate passed the hard screen: {details}"
     }
   ],
   "surface_values": {

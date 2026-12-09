@@ -4824,6 +4824,579 @@
         "title": "RunStalenessOut",
         "type": "object"
       },
+      "SelectionApplyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "rationale": {
+            "description": "why this candidate (B.9 DesignDecision)",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_revision_id",
+          "rationale"
+        ],
+        "title": "SelectionApplyIn",
+        "type": "object"
+      },
+      "SelectionApplyOut": {
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentOut"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/SelectionOut"
+          }
+        },
+        "required": [
+          "selection",
+          "assignments"
+        ],
+        "title": "SelectionApplyOut",
+        "type": "object"
+      },
+      "SelectionCandidateOut": {
+        "properties": {
+          "approval": {
+            "title": "Approval",
+            "type": "string"
+          },
+          "component_content_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Content Hash"
+          },
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "dominated_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dominated By",
+            "type": "array"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "front_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Front Rank"
+          },
+          "objectives": {
+            "additionalProperties": true,
+            "title": "Objectives",
+            "type": "object"
+          },
+          "ordinal": {
+            "title": "Ordinal",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "REJECTED",
+              "DOMINATED",
+              "PARETO"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "rejections": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rejections",
+            "type": "array"
+          },
+          "result_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Digest"
+          },
+          "run_hashes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Hashes"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_revision_id",
+          "reference",
+          "ordinal",
+          "stage",
+          "outcome",
+          "front_rank",
+          "rejections",
+          "objectives",
+          "dominated_by",
+          "result_digest",
+          "run_hashes",
+          "component_content_hash",
+          "approval",
+          "fixture"
+        ],
+        "title": "SelectionCandidateOut",
+        "type": "object"
+      },
+      "SelectionDecisionOut": {
+        "properties": {
+          "actor_id": {
+            "format": "uuid",
+            "title": "Actor Id",
+            "type": "string"
+          },
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "design_version": {
+            "title": "Design Version",
+            "type": "integer"
+          },
+          "on_front": {
+            "title": "On Front",
+            "type": "boolean"
+          },
+          "positions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "validation_state": {
+            "title": "Validation State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_revision_id",
+          "positions",
+          "rationale",
+          "on_front",
+          "design_version",
+          "actor_id",
+          "decided_at",
+          "validation_state"
+        ],
+        "title": "SelectionDecisionOut",
+        "type": "object"
+      },
+      "SelectionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "description": "distinct component revision ids",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Candidates",
+            "type": "array"
+          },
+          "criteria": {
+            "description": "rule keys instantiated on the revision that must be evaluated for every candidate (e.g. TC-03, thermal.tj_limit_t); every HARD rule of the run must PASS in any case (H.5)",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "objectives": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionObjectiveIn"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Objectives",
+            "type": "array"
+          },
+          "positions": {
+            "description": "target positions (one component role): the candidate is assigned at each in the scratch scope, and an applied selection assigns exactly these",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Positions",
+            "type": "array"
+          },
+          "scratch_positions": {
+            "description": "positions where the candidate is placed in the scratch scope only, never applied (e.g. the CORE_CANDIDATE positions of the G-10 core search: S3-MAG M-02 option b)",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Scratch Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "positions",
+          "candidates",
+          "objectives"
+        ],
+        "title": "SelectionIn",
+        "type": "object"
+      },
+      "SelectionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SelectionList",
+        "type": "object"
+      },
+      "SelectionObjectiveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "an operating context key; absent: the worst context counts (largest value for MIN, smallest for MAX)",
+            "title": "Context"
+          },
+          "definitions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "OUTPUT_SUM only",
+            "title": "Definitions"
+          },
+          "kind": {
+            "description": "OUTPUT_SUM: per context the sum of the method outputs of `definitions` at the target positions; RULE_MARGIN_MIN: the smallest margin of the results of `rules` at the target positions",
+            "enum": [
+              "OUTPUT_SUM",
+              "RULE_MARGIN_MIN"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "RULE_MARGIN_MIN only",
+            "title": "Rules"
+          },
+          "sense": {
+            "enum": [
+              "MIN",
+              "MAX"
+            ],
+            "title": "Sense",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "sense"
+        ],
+        "title": "SelectionObjectiveIn",
+        "type": "object"
+      },
+      "SelectionOut": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "artifact_id": {
+            "format": "uuid",
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "artifact_sha256": {
+            "title": "Artifact Sha256",
+            "type": "string"
+          },
+          "candidate_set_hash": {
+            "title": "Candidate Set Hash",
+            "type": "string"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionCandidateOut"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "title": "Completed At",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GET only: the revision is a DRAFT whose input and plan hashes equal the selection's design snapshot and the selection was not applied (apply needs it)",
+            "title": "Current"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionDecisionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "design_snapshot": {
+            "additionalProperties": true,
+            "title": "Design Snapshot",
+            "type": "object"
+          },
+          "design_version": {
+            "title": "Design Version",
+            "type": "integer"
+          },
+          "document": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GET only: the selection report artefact (re-hashed on read): request, design snapshot, every candidate's results, rejections, objectives and run hashes, the front, the software versions",
+            "title": "Document"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "request": {
+            "additionalProperties": true,
+            "title": "Request",
+            "type": "object"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "software": {
+            "additionalProperties": true,
+            "title": "Software",
+            "type": "object"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "COMPLETED",
+              "EMPTY_FEASIBLE_SET"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "status",
+          "counts",
+          "design_version",
+          "started_at",
+          "completed_at",
+          "applied",
+          "request",
+          "design_snapshot",
+          "candidate_set_hash",
+          "software",
+          "candidates",
+          "decision",
+          "artifact_id",
+          "artifact_sha256"
+        ],
+        "title": "SelectionOut",
+        "type": "object"
+      },
+      "SelectionSummaryOut": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "title": "Completed At",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "design_version": {
+            "title": "Design Version",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "COMPLETED",
+              "EMPTY_FEASIBLE_SET"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "status",
+          "counts",
+          "design_version",
+          "started_at",
+          "completed_at",
+          "applied"
+        ],
+        "title": "SelectionSummaryOut",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "auth_mode": {
@@ -10627,6 +11200,135 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/selections": {
+      "get": {
+        "operationId": "list_selections_api_v1_revisions__revision_id__selections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "The selection reports of a revision, newest first (NEW, S3-SEL)",
+        "tags": [
+          "selection"
+        ]
+      },
+      "post": {
+        "operationId": "start_selection_api_v1_revisions__revision_id__selections_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Evaluate candidate components for positions in a scratch scope, screen, rank (Pareto) and store the selection report; the design is not changed (NEW, S3-SEL; H.5, MM-07.06, I-13)",
+        "tags": [
+          "selection"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/stages": {
       "get": {
         "operationId": "list_stages_api_v1_revisions__revision_id__stages_get",
@@ -11590,6 +12292,144 @@
         "summary": "Method outputs per context and rule results of a run, each with CALC_STALE (S2-RUN-b; S3-IMP)",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/v1/selections/{selection_id}": {
+      "get": {
+        "operationId": "get_selection_api_v1_selections__selection_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "selection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Selection Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "A selection report with its candidates, decision, currency and artefact (NEW, S3-SEL)",
+        "tags": [
+          "selection"
+        ]
+      }
+    },
+    "/api/v1/selections/{selection_id}:apply": {
+      "post": {
+        "operationId": "apply_selection_api_v1_selections__selection_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "selection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Selection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionApplyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Assign a feasible candidate of the selection at its target positions with the decision record; needs If-Match (NEW, S3-SEL; H.5 'a command that creates a component assignment in DRAFT')",
+        "tags": [
+          "selection"
         ]
       }
     },

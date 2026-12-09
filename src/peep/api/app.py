@@ -27,6 +27,7 @@ from peep.api.routes import (
     requirements,
     revisions,
     runs,
+    selection,
     structure,
     system,
     ui,
@@ -89,7 +90,8 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
     app.add_exception_handler(StarletteHTTPException, errors.on_http_error)
     app.add_exception_handler(Exception, errors.on_unexpected)
     for r in (system.router, workspace.router, packages.router, catalogue.router, revisions.router, structure.router,
-              parameters.router, methods.router, requirements.router, runs.router, components.router):
+              parameters.router, methods.router, requirements.router, runs.router, components.router,
+              selection.router):
         app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
     app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # only / and /assets/{name}; cannot shadow /api/v1
     return app

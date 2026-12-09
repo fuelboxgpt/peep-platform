@@ -317,7 +317,9 @@ def compute(c, revision: UUID) -> ImpactReport:
         now_by_consumer.setdefault(r.consumer, set()).add(r.key)
     fp = sha256_hex(sorted([list(r.key[:3]) + [r.input_kind, r.input_key, r.read_context, r.fingerprint]
                             for r in rows_now], key=json.dumps))
-    snap = (sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}),
+    # the run's own input document (with the component curves when a method reads one: S3-LOSS, DR-068), so a run of a
+    # design with curves is reported current when nothing changed (S3-SEL CL-S3SEL-001; was bindings and sources only)
+    snap = (sha256_hex(R.input_document(inputs)),
             sha256_hex(R.plan_document(c, revision, inputs, R._resolutions(c, revision))))
     out: list[RunStaleness] = []
     complete = True

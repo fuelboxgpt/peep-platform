@@ -1,0 +1,34 @@
+# S3-SEL — decisions for the owner
+
+**Status of every row: PROPOSED — built to the recommended option, pending owner answer.** Nothing here is approved.
+Design record: `docs/adr/DR-072.md`. Register rows: DR-072, RC-141…RC-144, OI-141…OI-146.
+
+Plain names: a *selection* tries several catalogue parts (*candidates*) for a place in the design (a *position*, for
+example the six switches) and reports which ones work and which are best; the *hard screen* throws out every candidate
+that breaks a hard limit; the *Pareto front* is the set of candidates that no other candidate beats on every goal at once;
+a *scratch scope* is a throw-away copy of the design that is deleted after use.
+
+| ID | Question in plain language | Options | Recommended / built | If the answer is different | Owner answer |
+|---|---|---|---|---|---|
+| SEL-01 | **Where are the candidates tried?** H.5 says trying a candidate must never change the design | (a) a throw-away copy of the design inside a database transaction that is always undone; nothing of it is ever stored, only the report; (b) a stored copy marked "scratch" that every screen and check must skip; (c) a "study" setting inside the design (O.7) | **(a) built** | (b): the scratch runs keep their own ids for the record, but every reader of designs and runs must learn to skip them; (c): the candidate would be stored in the design | |
+| SEL-02 | **On which designs can a selection run?** | (a) only a design that is still being edited (DRAFT); (b) also frozen or in-review designs, for what-if | **(a) built** — applying needs a DRAFT anyway | (b): allowed, but the result can only be applied in a new draft | |
+| SEL-03 | **What does a request name?** | (a) the target positions, the candidates (at most 20), the rules that must be checked, and 1–4 goals of two kinds: a sum of results (for example total switch loss) or the smallest margin of rules (for example T_j margin), each "lower is better" or "higher is better", worst operating point unless one is named; (b) a fixed list of goals | **(a) built** | (b): fewer choices; the two kinds cover the H.5 example except cost (SEL-06) | |
+| SEL-04 | **What throws a candidate out?** | (a) anything not clean anywhere in its run: a hard rule failed, unknown or in error; a named rule not checked; a calculation unknown, missing data, outside its model range; the thermal loop not converged; a goal that cannot be computed; (b) only problems at the target positions | **(a) built** — a part can change results downstream, and "unknown" is never treated as fine. Consequence: a problem in the design that has nothing to do with the part throws out every candidate; the report lists it as the "binding constraint" | (b): needs a rule for what "related to the part" means | |
+| SEL-05 | **Must a candidate be "approved for design" to be tried?** H.5 filters on it; O.7 lets you assign it and flags it as not releasable; S3-COMP allows it in a draft and flags it at freeze (RC-141) | (a) report the approval state, do not screen on it; the release check keeps refusing unapproved parts; (b) screen it out | **(a) built** — with FIXTURE parts (never approvable) (b) would throw out every candidate | (b): one line in the screen; nothing can be selected until real parts are approved | |
+| SEL-06 | **How are candidates ranked?** H.5 and D.13: Pareto front; O.7: weights given in the request (RC-142). Cost: no price data yet | (a) Pareto front, ties both on the front, a fixed order (goals in your order, then part name); no cost goal until price snapshots exist (OI-141); (b) weighted sum | **(a) built** | (b): one number per candidate; the weights need a source | |
+| SEL-07 | **How is a choice applied?** H.5: "a command that creates a component assignment in DRAFT, with the decision record attached" | (a) a separate step: you pick a candidate that passed the screen, give a reason and the design version you saw (If-Match); refused if the design changed since the selection; the part is assigned at the target positions only, with the decision record; dominated candidates may be picked (the record says so); (b) automatic assignment of rank 1 | **(a) built** | (b): not recommended (D.13: an optimiser's output is a proposal) | |
+| SEL-08 | **Core catalogue (your open question S3-MAG M-02)** | (a) keep the three candidate-core positions in the design as built; (b) the core search as a selection over library cores | **(b) is now available**: a selection at `l_out` places each library core in the three search slots of the throw-away copy only, so the G-10 limits judge each core alone and nothing of the catalogue has to be in the design. **The positions were not removed** (your answer is pending). Removing them would take: a new topology version without them, a new magnetics method version that designs one core, the core-choice rule restated, and a note for designs on topology 1.10–1.12 (OI-144) | (a) kept: the BOM and release check must keep excluding the candidate cores (OI-101) | |
+| SEL-09 | **Benchmark B-02** names the "impact preview" speed (≤ 3 s at 10,000 nodes / 50,000 edges on an NPC + 3-stage design), not selection speed (RC-143) | (a) measure the impact preview at that size on the 2-level reference (NPC comes in S4) and record the result honestly, plus selection time per candidate; (b) wait for S4 | **(a) done** — result in `RESULT_r1.md`; re-measure on NPC in S4 (OI-145) | (b): no figure until S4 | |
+| SEL-10 | **How much is kept in the report?** | (a) every candidate's rule results, loop records, its own results and every non-clean result, goals per operating point, hashes of the run and a fingerprint of all its results; the throw-away run ids are not kept; (b) every result of every candidate run | **(a) built** — the same request on the same design gives the same fingerprints (RC-144) | (b): reports grow with operating points × candidates | |
+| SEL-11 | **Parallel count and switching frequency as search dimensions** (D.13 step 1) | (a) not now: each candidate keeps the position's current parallel count (OI-142); (b) build now | **(a) built** | (b): candidates become (part, count, f_sw) combinations | |
+| SEL-12 | **Request size and waiting** | (a) answered while you wait, at most 20 candidates (about 4 s each on the reference design here); (b) a background job | **(a) built** (OI-143) | (b): needs the job queue (MOD-15) | |
+
+## Found and fixed while building (not a decision)
+
+- **CL-S3SEL-001.** The "is this run still current" flag of a run was always "no" for a design whose methods read part
+  curves (S3-LOSS), even right after the run, because the impact engine hashed the inputs without the curves. Fixed in
+  `impact.compute` (one line); proved by `test_the_scratch_scope_never_changes_the_design_and_results_are_deterministic`.
+
+## Not decided here
+
+S3-Q1 (calibration product), S3-Q2 (real devices: all candidates are FIXTURE), M-02 (the positions stay until you answer).

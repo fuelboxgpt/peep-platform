@@ -23,6 +23,14 @@ def revision_state(c, revision: UUID) -> str | None:
     return row[0] if row else None
 
 
+def revision_version(c, revision: UUID) -> int:
+    """The revision's edit-check version (N-115), read without a lock (S3-SEL: the selection's design snapshot)."""
+    row = c.execute("SELECT version FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
+    if row is None:
+        raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+    return row[0]
+
+
 def require_draft(c, revision: UUID) -> str:
     """REVISION_NOT_FOUND, REVISION_FROZEN (FROZEN or SUPERSEDED) or REVISION_NOT_EDITABLE unless the revision is a DRAFT."""
     state = revision_state(c, revision)

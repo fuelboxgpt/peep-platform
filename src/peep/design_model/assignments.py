@@ -58,6 +58,69 @@ class AssignmentInfo:
     content_hash: str
 
 
+def editable(c, ctx: CallContext, revision: UUID) -> None:
+    """The write checks of an assignment: no AI actor (N-01), a DRAFT revision, the N-115 If-Match check."""
+    if ctx.actor.kind == ActorKind.AI:
+        raise PortError("STATUS_NOT_PERMITTED", "an AI actor cannot assign components; it may only propose (N-01)",
+                        details={"status": "ASSIGN", "actor_kind": "AI"})
+    with as_module(c, "peep_wp2"):
+        wp2.require_draft(c, revision)
+        wp2.claim_edit(c, revision, ctx.expected_version)
+
+
+def assign_position(c, tenant: UUID, ctx: CallContext, revision: UUID, path: str, component_revision: UUID,
+                    multiplicity: int = 1) -> None:
+    """WP4A's assignment port (S3-SEL, DR-072 item 7): every rule of ``AssignmentServiceImpl.assign`` inside the caller's
+    open transaction. Call as ``peep_wp4a``. The selection service uses it for a candidate in its scratch scope and for
+    an applied selection (several positions, one If-Match, one transaction with the decision record)."""
+    if isinstance(multiplicity, bool) or not isinstance(multiplicity, int) or not 1 <= multiplicity <= MAX_MULTIPLICITY:
+        raise PortError("REQ_SCHEMA_INVALID", f"multiplicity: an integer from 1 to {MAX_MULTIPLICITY} (OD-08 a)",
+                        details={"field": "multiplicity"})
+    editable(c, ctx, revision)
+    obj = c.execute("SELECT o.id, t.key, t.kind, sd.component_role FROM wp4a.design_object o "
+                    "JOIN wp4a.object_type t ON t.id = o.object_type_id LEFT JOIN wp4a.slot_def sd "
+                    "ON sd.id = o.slot_def_id WHERE o.design_revision_id = %s AND o.path = %s",
+                    (revision, path)).fetchone()
+    if obj is None:
+        raise PortError("PATH_NOT_FOUND", f"{path} is not a design object of revision {revision}",
+                        details={"element_path": path, "revision": str(revision)})
+    oid, otype, okind, role = obj
+    if okind != "LEAF" or role is None:
+        raise PortError("COMPONENT_ROLE_MISMATCH", f"{path} ({otype}) has no component role; components are "
+                        "assigned to leaf positions (B.8)", details={"element_path": path, "role": role})
+    with as_module(c, "peep_wp6"):
+        pin = comp_port.pinnable(c, component_revision)
+    if pin.state != "LOCKED":
+        raise PortError("COMPONENT_REVISION_OPEN", f"component revision {pin.reference} is OPEN; lock it first so "
+                        "its content hash can be pinned (I-10)", details={"revision": str(component_revision)})
+    if pin.component_type not in ROLE_TYPES.get(role, frozenset()):
+        raise PortError("COMPONENT_ROLE_MISMATCH", f"{pin.reference} is a {pin.component_type}; role {role} of "
+                        f"{path} accepts {', '.join(sorted(ROLE_TYPES.get(role, ()))) or 'no component type yet'}",
+                        details={"element_path": path, "role": role, "component_type": pin.component_type})
+    with as_module(c, "peep_wp2"):
+        pinned = wp2_lockfile.pinned_package_ids(c, revision)
+    with as_module(c, "peep_wp3"):
+        defs = {d["key"]: d for d in wp3_port.read_through_definitions(c, otype)}
+        defs |= {d["key"]: d for d in wp3_port.read_through_definitions(c, otype, pinned)}
+    c.execute("DELETE FROM wp4a.component_assignment WHERE design_revision_id = %s AND design_object_id = %s",
+              (revision, oid))
+    aid = uuid.uuid4()
+    c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
+              "design_revision_id) VALUES (%s,%s,'COMPONENT_ASSIGNMENT',true,'CONTENT',%s)",
+              (tenant, aid, revision))
+    c.execute("INSERT INTO wp4a.component_assignment (tenant_id, id, design_revision_id, design_object_id, "
+              "element_path, component_revision_id, multiplicity) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+              (tenant, aid, revision, oid, path, component_revision, multiplicity))
+    with as_module(c, "peep_wp2"):
+        wp2_lockfile.pin_component(c, tenant, revision, path, component_revision, multiplicity,
+                                   pin.content_hash, sorted({d["package_version_id"] for d in defs.values()}))
+
+
+def assignment_infos(c, revision: UUID, paths: list[str]) -> list[AssignmentInfo]:
+    """The assignment records of ``paths`` (WP4A's port; call as ``peep_wp4a``)."""
+    return [AssignmentServiceImpl._one(c, revision, p) for p in paths]
+
+
 class AssignmentServiceImpl:
     def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
         self.conn = conn
@@ -68,59 +131,14 @@ class AssignmentServiceImpl:
 
     @staticmethod
     def _editable(c, ctx: CallContext, revision: UUID) -> None:
-        if ctx.actor.kind == ActorKind.AI:
-            raise PortError("STATUS_NOT_PERMITTED", "an AI actor cannot assign components; it may only propose (N-01)",
-                            details={"status": "ASSIGN", "actor_kind": "AI"})
-        with as_module(c, "peep_wp2"):
-            wp2.require_draft(c, revision)
-            wp2.claim_edit(c, revision, ctx.expected_version)
+        editable(c, ctx, revision)
 
     def assign(self, ctx: CallContext, revision: UUID, path: str, component_revision: UUID,
                multiplicity: int = 1) -> AssignmentInfo:
         """Assign (or re-assign) ``component_revision`` to the position ``path`` with ``multiplicity`` parallel devices."""
         ctx.with_budget(10).check("assign_component")
-        if isinstance(multiplicity, bool) or not isinstance(multiplicity, int) or not 1 <= multiplicity <= MAX_MULTIPLICITY:
-            raise PortError("REQ_SCHEMA_INVALID", f"multiplicity: an integer from 1 to {MAX_MULTIPLICITY} (OD-08 a)",
-                            details={"field": "multiplicity"})
         with self._uow() as c:
-            self._editable(c, ctx, revision)
-            obj = c.execute("SELECT o.id, t.key, t.kind, sd.component_role FROM wp4a.design_object o "
-                            "JOIN wp4a.object_type t ON t.id = o.object_type_id LEFT JOIN wp4a.slot_def sd "
-                            "ON sd.id = o.slot_def_id WHERE o.design_revision_id = %s AND o.path = %s",
-                            (revision, path)).fetchone()
-            if obj is None:
-                raise PortError("PATH_NOT_FOUND", f"{path} is not a design object of revision {revision}",
-                                details={"element_path": path, "revision": str(revision)})
-            oid, otype, okind, role = obj
-            if okind != "LEAF" or role is None:
-                raise PortError("COMPONENT_ROLE_MISMATCH", f"{path} ({otype}) has no component role; components are "
-                                "assigned to leaf positions (B.8)", details={"element_path": path, "role": role})
-            with as_module(c, "peep_wp6"):
-                pin = comp_port.pinnable(c, component_revision)
-            if pin.state != "LOCKED":
-                raise PortError("COMPONENT_REVISION_OPEN", f"component revision {pin.reference} is OPEN; lock it first so "
-                                "its content hash can be pinned (I-10)", details={"revision": str(component_revision)})
-            if pin.component_type not in ROLE_TYPES.get(role, frozenset()):
-                raise PortError("COMPONENT_ROLE_MISMATCH", f"{pin.reference} is a {pin.component_type}; role {role} of "
-                                f"{path} accepts {', '.join(sorted(ROLE_TYPES.get(role, ()))) or 'no component type yet'}",
-                                details={"element_path": path, "role": role, "component_type": pin.component_type})
-            with as_module(c, "peep_wp2"):
-                pinned = wp2_lockfile.pinned_package_ids(c, revision)
-            with as_module(c, "peep_wp3"):
-                defs = {d["key"]: d for d in wp3_port.read_through_definitions(c, otype)}
-                defs |= {d["key"]: d for d in wp3_port.read_through_definitions(c, otype, pinned)}
-            c.execute("DELETE FROM wp4a.component_assignment WHERE design_revision_id = %s AND design_object_id = %s",
-                      (revision, oid))
-            aid = uuid.uuid4()
-            c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
-                      "design_revision_id) VALUES (%s,%s,'COMPONENT_ASSIGNMENT',true,'CONTENT',%s)",
-                      (self.tenant, aid, revision))
-            c.execute("INSERT INTO wp4a.component_assignment (tenant_id, id, design_revision_id, design_object_id, "
-                      "element_path, component_revision_id, multiplicity) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                      (self.tenant, aid, revision, oid, path, component_revision, multiplicity))
-            with as_module(c, "peep_wp2"):
-                wp2_lockfile.pin_component(c, self.tenant, revision, path, component_revision, multiplicity,
-                                           pin.content_hash, sorted({d["package_version_id"] for d in defs.values()}))
+            assign_position(c, self.tenant, ctx, revision, path, component_revision, multiplicity)
             return self._one(c, revision, path)
 
     def unassign(self, ctx: CallContext, revision: UUID, path: str) -> None:

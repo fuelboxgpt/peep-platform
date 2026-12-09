@@ -17,6 +17,7 @@ from typing import Any
 from uuid import UUID
 
 import psycopg
+from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
 from peep.analysis import revision_port as wp5_port
@@ -948,3 +949,33 @@ class RevisionServiceImpl:
                     out.setdefault(path, None)
                 out["__error__"] = str(e)                   # str(e) is "CODE: message" (PR-S3COMP-022 sweep)
         return out
+
+
+# ---------------------------------------------------------------------- WP2's port for a selection scratch scope (S3-SEL)
+SCRATCH_VARIANT_PREFIX = "SCRATCH-SEL-"
+
+
+def scratch_copy(c, tenant: UUID, ctx: CallContext, source: UUID) -> UUID:
+    """A scratch DRAFT revision holding a copy of the DRAFT revision ``source`` (H.5 ``candidate_draft``; S3-SEL, DR-072
+    item 1), in a scratch variant of the same product (the variant allows one DRAFT). Call as ``peep_wp2`` inside the
+    selection service's transaction, which is always rolled back (``conn.transaction(force_rollback=True)``): the
+    scratch variant, revision and everything written to them never commit, so no scratch result can reach the design,
+    its freeze, its release check or replay. The copy is the S1 §6.3 copy through the owners' ports, verified (equal
+    paths, structure hashes and content by path or key); DERIVED or adopted values refuse it as for a child draft."""
+    if c.info.transaction_status != TransactionStatus.INTRANS:
+        raise RuntimeError("scratch_copy needs the selection service's open scratch transaction")
+    row = c.execute("SELECT r.state, v.product_id FROM wp2.design_revision r JOIN ws.product_variant v "
+                    "ON v.variant_id = r.variant_id WHERE r.id = %s", (source,)).fetchone()
+    if row is None:
+        raise PortError("REVISION_NOT_FOUND", f"design revision {source} not found")
+    if row[0] != "DRAFT":
+        raise PortError("REVISION_FROZEN" if row[0] in ("FROZEN", "SUPERSEDED") else "REVISION_NOT_EDITABLE",
+                        f"a selection evaluates candidates against a DRAFT revision (state {row[0]})")
+    variant, target = uuid.uuid4(), uuid.uuid4()
+    with as_module(c, "peep_ws"):
+        c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code) VALUES (%s,%s,%s,%s)",
+                  (tenant, variant, row[1], f"{SCRATCH_VARIANT_PREFIX}{variant.hex[:12].upper()}"))
+    c.execute("INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by) VALUES (%s,%s,%s,%s)",
+              (tenant, target, variant, ctx.actor.id))
+    RevisionServiceImpl(c, tenant)._copy(c, ctx, source, target)
+    return target

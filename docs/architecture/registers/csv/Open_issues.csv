@@ -63,6 +63,12 @@ OI-101,Output inductor and candidate cores are not connected and are in the stru
 OI-130,"PROFILE generator (weighted mission profile, E.6)",WP3 owner,S4,"OPEN — PROPOSED (S3-ENV): refused with a clear message, pending owner answer"
 OI-131,"ENUM ranges and collapse exclusions (""mode BATTERY ⇒ V_in irrelevant"")",WP3 owner,S4,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
 OI-132,Variables of hand-made named points are not read by runs,Owner,S3 exit,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
-OI-133,The point limit (1000 per envelope) has no source value,WP3 owner,S3-SEL,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
+OI-133,The point limit (1000 per envelope) has no source value,WP3 owner,S3 exit,"OPEN — PROPOSED (S3-ENV; measured in S3-SEL, pending owner answer)"
 OI-134,Two entered-value rules not applied to generated values,WP3 owner,S3 exit,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
 OI-140,Per-result staleness of a method that reads every operating context,WP5 owner,S3 stage review,OPEN — found at integration (S3-INT); owner question
+OI-141,Cost objective for selection,MOD-07 owner,S6,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
+OI-142,Parallel count and f_sw grid as selection axes,MOD-07 owner,S4,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
+OI-143,Synchronous selection requests,MOD-07 owner,S5,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
+OI-144,Removing the candidate-core positions (S3-MAG M-02 option b),Owner,S3 exit,"OPEN — PROPOSED (S3-SEL): option (b) available, positions kept pending owner answer"
+OI-145,B-02 on the source design and the NFR-005 result,Architecture owner,S4,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
+OI-146,"Pre-evaluation rating screen (H.5 stress_envelope, derating_rules)",MOD-07 owner,S4,"OPEN — PROPOSED (S3-SEL, pending owner answer)"

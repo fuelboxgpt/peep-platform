@@ -27,7 +27,7 @@ from uuid import UUID
 
 import psycopg
 
-from peep.db.session import as_module, unit_of_work
+from peep.db.session import as_module, scratch_unit_of_work, unit_of_work
 from peep.design_model.element_port import element_paths
 from peep.design_model.ports import ParameterValue
 from peep.parameters import envelope_generators as G
@@ -92,11 +92,14 @@ def _view(c, envelope_id: UUID) -> EnvelopeView:
 class EnvelopeGenerationImpl:
     """WP3's generation service for one session (connection and tenant). Role ``peep_wp3``."""
 
-    def __init__(self, conn: psycopg.Connection, tenant_id: UUID):
+    def __init__(self, conn: psycopg.Connection, tenant_id: UUID, *, scratch: bool = False):
         self.conn = conn
         self.tenant = tenant_id
+        self.scratch = scratch          # inside a rolled-back selection scratch scope (S3-SEL, DR-072 item 1)
 
     def _uow(self):
+        if self.scratch:
+            return scratch_unit_of_work(self.conn, "peep_wp3")
         return unit_of_work(self.conn, "peep_wp3", self.tenant)
 
     def revision_of(self, ctx: CallContext, envelope_id: UUID) -> UUID:
