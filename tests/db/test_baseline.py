@@ -178,7 +178,7 @@ def test_r06_rls_enabled_and_forced_on_every_tenant_owned_table(conn):
     with conn.cursor() as cur:
         cur.execute("""SELECT n.nspname||'.'||c.relname, c.relrowsecurity, c.relforcerowsecurity
                          FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                        WHERE n.nspname IN ('platform','ws','wp2') AND c.relkind = 'r'""")
+                        WHERE n.nspname IN ('platform','ws','wp2','comp') AND c.relkind = 'r'""")
         rows = {r[0]: (r[1], r[2]) for r in cur.fetchall()}
     exempt = {"platform.user_account", "platform.entity_kind", "platform.inbox"}   # not tenant-owned
     for t, flags in rows.items():

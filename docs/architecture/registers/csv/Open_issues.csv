@@ -72,3 +72,4 @@ OI-143,Synchronous selection requests,MOD-07 owner,S5,"OPEN — PROPOSED (S3-SEL
 OI-144,Removing the candidate-core positions (S3-MAG M-02 option b),Owner,S3 exit,"OPEN — PROPOSED (S3-SEL): option (b) available, positions kept pending owner answer"
 OI-145,B-02 on the source design and the NFR-005 result,Architecture owner,S4,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
 OI-146,"Pre-evaluation rating screen (H.5 stress_envelope, derating_rules)",MOD-07 owner,S4,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
+OI-147,Unit of a temperature margin,WP5 owner,S3 exit,"OPEN — PROPOSED (S3-SEL review observation, pending owner answer)"

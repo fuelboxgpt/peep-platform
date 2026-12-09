@@ -1291,6 +1291,30 @@
       "surface": "RESULT_STATUS",
       "severity": "WARNING",
       "user_message": "No candidate passed the hard screen: {details}"
+    },
+    {
+      "code": "SELECTION_RECORD_MISMATCH",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "A candidate record of a selection report does not match the verified report artefact; nothing was applied and a security event was audited",
+      "owner": "WP6",
+      "source": "S3-SEL review PR-S3SEL-003 (NEW, PROPOSED, DR-072)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "CRITICAL",
+      "user_message": "Selection {selection} failed its integrity check; it cannot be applied"
+    },
+    {
+      "code": "WINDING_NOT_DESIGNED_FOR_CORE",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Finding on an applied core selection: the winding entered at the output inductor is G-10's design of the applied core at no operating point; enter the designed winding and run again",
+      "owner": "WP6",
+      "source": "S3-SEL review PR-S3SEL-001 (NEW, PROPOSED, DR-072 item 8)",
+      "http_mapping": "NEW",
+      "surface": "FINDING",
+      "severity": "WARNING",
+      "user_message": "The output-inductor winding was not designed for this core: {details}"
     }
   ],
   "surface_values": {

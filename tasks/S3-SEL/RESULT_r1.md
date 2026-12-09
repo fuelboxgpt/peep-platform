@@ -12,6 +12,9 @@ Fields follow the EWO author-report contract (EWO design §8.2). Reports are cla
 
 ## summary
 
+> Round 1 review (`REVIEW_claude_S3SEL_r1.md`, REWORK_REQUIRED) is answered in `RESPONSE_r1.md`; the corrections are
+> listed there. Statements below that the review corrected are marked.
+
 MM-07.06 selection service (`src/peep/components/selection.py`) with four NEW routes. A selection request names target
 positions (the six switches, or the output inductor `l_out`), optional scratch-only positions, 1–20 candidate
 component revisions, hard-screen criteria (rule keys) and 1–4 objectives. Every candidate is evaluated in a **scratch
@@ -23,9 +26,10 @@ any method output not OK, objective unavailable); the feasible candidates form a
 ties; the **selection report** is a content-addressed artefact plus insert-only RECORD rows (migration 0024). **Apply** is
 a separate command (If-Match required, rationale, not stale) that writes the assignment at the target positions with the
 decision record in one transaction. The S3-MAG core search runs as a selection over library cores (M-02 option b),
-without deleting the candidate positions. **B-02** (NFR-005: impact preview ≤ 3 s at 10,000 nodes / 50,000 edges) was
-measured at 37,531 nodes / 55,296 edges: median 2.95 s, maximum 2.99 s over 5 requests — inside the target by 0.01–0.29 s
-on this shared machine, on the 2-level design, not on the NPC + 3-stage design R.5 names (details below). One defect of an
+without deleting the candidate positions. **B-02: NFR-005 not verified (proxy
+measurement)** — impact preview at 37.5 k fingerprint nodes / 55.3 k edges of a per-(binding, context) graph on the
+2-level design: median 2.95 s, max 2.99 s over 5 requests (reviewer: 2.39 s / 2.47 s over 10); NFR-005 counts the
+per-binding graph of an NPC + 3-stage design and names a p95 (details below). One defect of an
 earlier task was found and fixed (CL-S3SEL-001: run currency of designs with curves).
 
 ## files_changed_claimed
@@ -66,7 +70,7 @@ earlier task was found and fixed (CL-S3SEL-001: run currency of designs with cur
 | 9 apply | MET | `test_apply_is_a_separate_command_with_if_match_and_the_decision_record`: nothing assigned by the selection; 428 without If-Match and with `*`; rejected candidate 409; non-candidate 422; blank rationale 422; stale If-Match 409; unknown selection 404; refusals leave the ETag; success → six switches, other positions unchanged, new ETag, decision (`on_front`, SELECTED, rationale); second apply 409; the design run after apply equals the reported objectives (loss per context, minimum T_j margin); changed design → `SELECTION_STALE`, `current` false; dominated candidate applied with `on_front` false; frozen revision → `REVISION_FROZEN` (frozen test) |
 | 10 cores (M-02 b) | MET | `test_the_core_search_runs_as_a_selection_over_library_cores`: candidate positions emptied in the design; CORE-A, CORE-B rejected (`mag.core_choice` FAIL, `b_pk` OUT_OF_MODEL_RANGE at `l_out`); CORE-C and FIXTURE CORE-C-L on the front (flux vs loss); CORE-C copper loss 134.4 W at OP1 (G-10 worksheet); apply writes `l_out` only |
 | 11 frozen, tenant, AI, replay | MET | `test_frozen_revisions_tenants_and_ai_actors_are_refused_and_replay_is_untouched` (another tenant 404 ×4; AI start/apply `STATUS_NOT_PERMITTED` through the service — the HTTP API has no AI login; IN_REVIEW `REVISION_NOT_EDITABLE`; FROZEN `REVISION_FROZEN` for start and apply; section D without the candidate; replay REPRODUCED) |
-| 12 B-02 | MET (measured; see below) | `tests/db/test_s3sel_bench.py` with `PEEP_BENCH=1` |
+| 12 B-02 | MET as worded; **NFR-005 not verified (proxy measurement)** | `tests/db/test_s3sel_bench.py` with `PEEP_BENCH=1` |
 | 13 HTTP and contracts | MET | OpenAPI `--check` up to date; `test_api_contract.py` (route map), `test_s2st_api.py` 404 sweep, `test_code_sweep.py`; full suite and ruff below |
 | 14 records | MET | DR-072, RC-141…144, OI-141…146, `DECISIONS.md` SEL-01…12, this report |
 
@@ -87,8 +91,9 @@ is an impact-preview benchmark (RC-143). Measured with `PEEP_BENCH=1 pytest test
 | Selection, 2 candidates | 290.8 s (144.3 s and 144.8 s per candidate) |
 | Machine | 2 CPUs shared with other agents (load average 2.1–2.3 during the run), Python 3.13.18, PostgreSQL 16 |
 
-Honest reading: inside the 3 s target in all five requests, by 0.01–0.29 s — not a comfortable pass, and the machine
-was loaded. Three caveats: (1) the design is the 2-level reference, not the NPC + 3-stage design R.5 names (OI-145);
+Reading (corrected after review PR-S3SEL-008): **NFR-005 not verified (proxy measurement).** The five requests stayed
+under 3 s by 0.01–0.29 s on a loaded machine (the reviewer's 10 requests: median 2.39 s, max 2.47 s), but five or ten
+requests give no p95, and the graph is not the one NFR-005 counts. Three caveats: (1) the design is the 2-level reference, not the NPC + 3-stage design R.5 names (OI-145);
 (2) this engine's graph is per (method binding, context), i.e. larger than the per-binding graph NFR-005 assumes for the
 same design, while the result nodes alone (4,581) are below 10,000; (3) NFR-005 itself is PROPOSED. On the 5-context
 reference design a selection takes about 4–7 s per candidate on this machine (`test_s3sel_api.py` durations; small
@@ -135,7 +140,7 @@ Each mutation applied alone in a copy of the tree (`/tmp/s3sel_scratch/mut.py`),
 | UNIT_TEST_RUN | full suite after the merge (tree of the head commit except this report line), `PEEP_REQUIRE_DB=1`, PostgreSQL 16, `nice -n 10` | **3060 passed, 267 skipped, 1 xfailed** (the OI-140 strict xfail) in 2201 s, exit 0 (baseline after the merge 3025 passed). A first full run before the merge was stopped at 62 % without a failure when the merge instruction arrived |
 | STATIC_REVIEW | `ruff check src tests migrations tools` | All checks passed |
 | BUILD | `python -m peep.api.openapi --check` | up to date |
-| STATIC_REVIEW | services reached inside the scratch scope write no audit event (no audit trigger on the touched tables; `audits_frozen_writes` skips scratch services), so the tenant's audit-chain head is never held by a selection | `grep` of `audit_event` writers in `src` and `migrations/sql` |
+| STATIC_REVIEW | services reached inside the scratch scope write no audit event (no audit trigger on the touched tables; `audits_frozen_writes` skips scratch services), so the tenant's audit-chain head is never held by a selection (confirmed by the reviewer: the audit sequence did not move). **Corrected (PR-S3SEL-002):** the claim that the scratch scope blocks no one was wrong for component reviews and approvals (FK locks); fixed and tested in round 1 | `grep` of `audit_event` writers in `src` and `migrations/sql`; `tasks/S3-SEL/RESPONSE_r1.md` |
 
 ## merge of task/S3-INT a89a2ef (lead instruction)
 

@@ -119,7 +119,7 @@ def test_the_screen_rejects_every_listed_status_and_keeps_soft_failures_as_warni
     assert got == [("HARD_RULE_FAIL", "thermal.tj_limit_t"), ("HARD_RULE_UNKNOWN", "UNKNOWN_INPUT"),
                    ("CRITERION_NOT_EVALUATED", "TC-03"), ("SOLVER_NOT_CONVERGED", "SOLVER_DIVERGED"),
                    ("METHOD_OUTPUT_NOT_OK", "MISSING_COMPONENT_DATA"), ("METHOD_OUTPUT_NOT_OK", "OUT_OF_MODEL_RANGE"),
-                   ("OBJECTIVE_UNAVAILABLE", None)]
+                   ("RUN_ASSESSMENT_MISSING", None), ("OBJECTIVE_UNAVAILABLE", None)]
     assert c.warnings == ["SOFT FAIL: soft at s/a in C1"]
     failed = RunInfo(uuid.uuid4(), uuid.uuid4(), "FAILED", "k", "p", "i", "l", None, {}, ("FAILED: boom",), "DRAFT",
                      None, None)
@@ -143,6 +143,11 @@ def test_the_screen_rejects_every_listed_status_and_keeps_soft_failures_as_warni
     ({"positions": ["p"], "candidates": [str(uuid.uuid4())],
       "objectives": [{"name": "a", "kind": "RULE_MARGIN_MIN", "sense": "MAX", "definitions": ["d"]}]},
      "objectives[0].definitions"),
+    ({"positions": ["p"], "candidates": [str(uuid.uuid4())],
+      "objectives": [{"name": "a", "kind": "RULE_MARGIN_MIN", "sense": "MIN", "rules": ["r"]}]}, "objectives[0].sense"),
+    ({"positions": ["p"], "candidates": [str(uuid.uuid4())],
+      "objectives": [{"name": "a", "kind": "OUTPUT_SUM", "sense": "MIN", "definitions": ["d"], "positions": ["q"]}]},
+     "objectives[0].positions[0]"),
 ])
 def test_malformed_requests_name_the_field(raw, field):
     with pytest.raises(PortError) as e:
@@ -155,3 +160,38 @@ def test_a_well_formed_request_round_trips():
            "objectives": [{"name": "a", "kind": "OUTPUT_SUM", "sense": "MIN", "definitions": ["d"], "context": "C"}]}
     r = parse_request(raw)
     assert r.document() == raw | {"scratch_positions": []}
+
+
+def run_info(assessment, reasons=()):
+    return RunInfo(uuid.uuid4(), uuid.uuid4(), "COMPLETED_WITH_FINDINGS", "k", "p", "i", "l", "o", {}, (), "DRAFT",
+                   None, None, assessment, tuple(reasons))
+
+
+def test_a_hard_error_alone_rejects_and_the_run_verdict_is_read():
+    """R20 and PR-S3SEL-004: a HARD ERROR alone rejects; a verdict other than FEASIBLE rejects unless its only reasons
+    are the design's own structural findings, which every candidate carries as a warning."""
+    req = SelectionRequest(("s/a",), (), (uuid.uuid4(),), (), (LOSS,))
+    outs = [out("s/a", "C1", 1.0)]
+    c = cand("A")
+    c.objectives = {}
+    screen(req, c, run_info("INCOMPLETE", ["ERROR X: thermal.tj_limit_t at s/a in C1"]), outs,
+           [res("s/a", "C1", None, result="ERROR", code="X")], [])
+    assert [r["reason"] for r in c.rejections] == ["HARD_RULE_ERROR", "RUN_ASSESSMENT_INCOMPLETE"]
+    d = cand("D")
+    d.objectives = {}
+    screen(req, d, run_info("INCOMPLETE", ["STRUCTURAL FINDING: CV-02 l_out"]), outs, [res("s/a", "C1", 1.0)], [],
+           design_findings=("CV-02 l_out",))
+    assert d.rejections == [] and d.warnings == [("DESIGN FINDING (the same for every candidate): STRUCTURAL FINDING: "
+                                                  "CV-02 l_out")]
+    e = cand("E")
+    e.objectives = {}
+    screen(req, e, run_info("INCOMPLETE", ["STRUCTURAL FINDING: CV-02 new", "UNRESOLVED METHOD BINDING: X"]), outs,
+           [res("s/a", "C1", 1.0)], [], design_findings=("CV-02 l_out",))
+    assert e.rejections == [{"reason": "RUN_ASSESSMENT_INCOMPLETE",
+                             "detail": ["STRUCTURAL FINDING: CV-02 new", "UNRESOLVED METHOD BINDING: X"]}]
+
+
+def test_an_objective_reads_its_own_positions():
+    o = Objective("x", "OUTPUT_SUM", "MIN", definitions=("pos.switch.p_loss",), positions=("s/c",))
+    v, why = objective_value(o, ("s/a",), [out("s/a", "C1", 1.0), out("s/c", "C1", 7.0)], [], ["C1"])
+    assert why is None and v["value"] == 7.0

@@ -60,3 +60,17 @@ def audits_frozen_writes(revision_of: Callable[..., UUID] | None = None) -> Call
                 raise
         return inner  # type: ignore[return-value]
     return wrap
+
+
+def record_security_event(conn: psycopg.Connection, tenant: UUID, ctx: CallContext, revision: UUID, code: str,
+                          subject: str) -> None:
+    """Write the audit event ``SECURITY:<code>:<subject>`` in its own transaction (S3-SEL PR-S3SEL-003: a selection
+    report whose artefact or record rows were changed). A failure to write it is logged; the caller's error stands."""
+    try:
+        with unit_of_work(conn, "peep_wp2", tenant) as c:
+            c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
+                      "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,%s,'DESIGN_REVISION',%s,%s,0,'')",
+                      (tenant, ctx.actor.id, ctx.actor.kind.value, f"SECURITY:{code}:{subject}"[:120], revision,
+                       ctx.correlation_id))
+    except Exception:                                    # never hide the caller's error
+        log.exception("security audit event %s failed", code)
