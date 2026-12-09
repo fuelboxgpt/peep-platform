@@ -436,7 +436,17 @@ def progress(phase, status):
         stack.extend(deps[n])
     work = [rows[n] for n in seen if rows[n][2] == "task" and rows[n][5] == phase]
     done = sum(1 for r in work if r[3] == "DONE")
-    return (round(100 * done / len(work)) if work else 0), done, len(work)
+    # Partial credit for tasks under way (owner, 9 Dec: show S3 progress while it runs): a task with a TASKS row counts
+    # by its workflow step (Build 0.1 while building, review 0.4, rework 0.5, your decisions 0.8, your merge 0.9).
+    credit = {0: 0.1, 1: 0.4, 2: 0.5, 3: 0.8, 4: 0.9}
+    step = {t[0]: (t[4], t[5]) for t in TASKS}
+    score = 0.0
+    for r in work:
+        if r[3] == "DONE":
+            score += 1
+        elif r[0] in step and step[r[0]][0] in ("IN_PROGRESS", "IN_REVIEW"):
+            score += credit.get(step[r[0]][1], 0)
+    return (round(100 * score / len(work)) if work else 0), done, len(work)
 
 
 def write(out, name, cols, rows, extra_meta=()):
