@@ -7,7 +7,7 @@
 | Branch / base | `task/S3-THERM` on `task/S3-LOSS` (5bdede3) |
 | Author | Claude, 2026-12-09 |
 | Status of this report | Claims of the author. Every decision is PROPOSED (`DECISIONS.md` T-01…T-10, DR-069) |
-| Test result | FULL_RESULT. `ruff check src tests migrations tools spikes`: All checks passed. OpenAPI: up to date (no route or response model changed) |
+| Test result | Full `PEEP_REQUIRE_DB=1 python3 -m pytest -q` (PostgreSQL 16) on a1eef47: **2726 passed, 267 skipped, 0 failed** (1221 s). Added after that run: one API test (`test_when_one_member_withholds_…`, passed alone) and the register renumbering (documents only). `ruff check src tests migrations tools spikes`: All checks passed. OpenAPI: up to date (no route or response model changed) |
 
 ## 1. What was built
 
@@ -19,8 +19,8 @@
 | Catalogue / contract | `SOLVER_DIVERGED` in `contracts/errors/error_codes.json` and `evaluator/values.STATUS_CODES`; method schema `coupling` (io) and `solver_group` (method); load checks `catalogue._check_solver_group` |
 | Kernel | `src/peep/analysis/methods/kernels/thermal_foster_network_v1_0_0.py` (frozen, standard library) |
 | Packages | `params.core@1.6.0` (7 new definitions), `methods.losses@1.1.0` (coupled conduction, switching, totals; 1.0.0 kernels), `methods.thermal@1.0.0`, `topo.inverters@2.8.0` (`inv.vsi2l/3w@1.7.0`: JUNCTION_TEMPERATURE, `thermal.tj_limit_t`, `thermal.tj_limit_d`); generator `tools/packages/build_s3therm_packages.py` |
-| Tests | `tests/analysis/test_solver_groups.py` (18), `tests/db/test_s3therm_api.py` (8, HTTP + PostgreSQL); constants in `api_support.py`, `test_s2st_api.py`, `test_s3comp_api.py`, `test_shipped_packages.py` |
-| Records | `TASK_PACKET.md`, `DECISIONS.md`, this file; `docs/adr/DR-069.md`; register DR-069, DR-014 note, RC-101, RC-102, OI-071 → BUILT (PROPOSED), OI-088…OI-090 |
+| Tests | `tests/analysis/test_solver_groups.py` (18), `tests/db/test_s3therm_api.py` (9, HTTP + PostgreSQL); constants in `api_support.py`, `test_s2st_api.py`, `test_s3comp_api.py`, `test_shipped_packages.py` |
+| Records | `TASK_PACKET.md`, `DECISIONS.md`, this file; `docs/adr/DR-069.md`; register DR-069, DR-014 note, RC-101, RC-120, OI-071 → BUILT (PROPOSED), OI-088, OI-089, OI-110 |
 
 No migration.
 
@@ -58,7 +58,7 @@ No migration.
 | G-08 item 5 "P_T(T_j), P_D(T_j), R_th,jc, R_th,ch, R_th,ha, n_positions, T_amb → T_j,T, T_j,D, T_c, T_h" | thermal kernel and manifest | vectors, TV-G08-001 | MET (n_positions = the six positions of the stage) |
 | G-08 equations "T_h = T_amb + R_th,ha Σ_k P_k, T_j,T = T_h + R_th,ch(P_T+P_D) + R_th,jc,T P_T" | kernel | vectors S3T-01…03 | MET |
 | G-08 item 8 "fixed point with relaxation ω = 0.7, tolerance 0.01 K, budget 100 iterations; Broyden fallback" | `solver_group` of `thermal.foster_network` | `::test_the_policy_is_g08_item_8`, TV-G08-001 | MET |
-| G-08 item 9 "T_j ≤ T_j,max − derating margin (rule package rules.derating); T_h ≤ heatsink limit" | `thermal.tj_limit_t/_d` | T_j-limit tests | T_j MET with RC-102 / OI-090; T_h limit not built (OI-089) |
+| G-08 item 9 "T_j ≤ T_j,max − derating margin (rule package rules.derating); T_h ≤ heatsink limit" | `thermal.tj_limit_t/_d` | T_j-limit tests | T_j MET with RC-120 / OI-110; T_h limit not built (OI-089) |
 | G-08 item 10 "SOLVER_NOT_CONVERGED (budget; TV-G08-N2), OUT_OF_MODEL_RANGE / SOLVER_DIVERGED (runaway; TV-G08-N1)" | runner and members | N1, N2 tests | MET |
 | G-08 item 11 "TV-G08-001, -N1, -N2" | API tests | as above | MET |
 | OI-071 / N-09 "the junction-temperature limit is UNKNOWN wherever it depends on PF or Tj" | rules read group outputs; UNKNOWN propagates | PF-unknown test | MET |
@@ -70,10 +70,10 @@ No migration.
 ## 4. Author self-check (tasks/README.md, mandatory)
 
 1. **Requirements vs sources.** §3 quotes each clause. Differences are register rows and owner cards: RC-101 (k_fp and
-   divergence values not in D.6, T-04), RC-102 (rule key, T-06); open items OI-088 (ambient as context variable),
-   OI-089 (heatsink limit), OI-090 (margin source and unit kind). The FIXTURE Foster time constants are not used
+   divergence values not in D.6, T-04), RC-120 (rule key, T-06); open items OI-088 (ambient as context variable),
+   OI-089 (heatsink limit), OI-110 (margin source and unit kind). The FIXTURE Foster time constants are not used
    (steady state); the label stays.
-2. **Claims vs code.** Each file and test name in §1/§2 checked against the tree; counts (18 + 8 tests, 7 definitions,
+2. **Claims vs code.** Each file and test name in §1/§2 checked against the tree; counts (18 + 9 tests, 7 definitions,
    12 unknowns) checked.
 3. **Tests through the real public path.** The acceptance tests at DB level go through HTTP and PostgreSQL; the runner
    and planner tests call the pure functions (as S3-PLAN's planner tests); tamper writes SQL with triggers off (S2-ST
@@ -87,6 +87,8 @@ No migration.
      S3-LOSS and S2-ST suites re-run (targeted run, §6) and the full suite.
    - *Integrity rebuild missing a new output key*: `stored_output_document` rebuilds `solver_groups`; the mismatch
      message lists it.
+   - *A FIXTURE package without the word FIXTURE in its label* (CL-S3THERM-001, found by `test_shipped.py`): fixed;
+     the three other new package labels checked.
 
 ## 5. What S3-SEL needs
 
@@ -102,15 +104,34 @@ No migration.
 
 ## 6. Test runs
 
-TARGETED_RESULT
+- Targeted (S3-THERM, S3-LOSS, S3-PLAN, S3-COMP, S2-ST, shipped, contracts, API, analysis suites): 1533 passed,
+  1 failed — `test_shipped.py::test_api_lists_the_packages_with_their_fixture_flag`: the label of `methods.losses@1.1.0`
+  did not say FIXTURE (CL-S3THERM-001); fixed in the generator, re-run green.
+- Full suite on a1eef47: 2726 passed, 267 skipped, 0 failed.
+- After the full run: `test_when_one_member_withholds_no_output_of_the_group_survives_in_that_context` added (mutation
+  M5 survived without it) — passed; register numbers changed to the ranges the lead assigned (RC-102 → RC-120,
+  OI-090 → OI-110).
 
 ## 7. Mutation check of key tests
 
-MUTATION_RESULT
+Each mutation applied alone in a copy of the tree (`/tmp/s3therm_mut.py`), the named tests run, the source restored.
+
+| Mutation | Result |
+|---|---|
+| M1 `declared_group` declares cycles whose members do not all declare one coupling | KILLED (planner tests, API cycle test) |
+| M2 no relaxation (x ← Φ(x)) | KILLED (ρ test; TV-G08-001 iteration count) |
+| M3 no Broyden switch | KILLED (Broyden test) |
+| M4 budget spent reported as converged | KILLED (budget test; TV-G08-N2) |
+| M5 outputs of an unsuccessful context not withheld | SURVIVED at first (N1/N2 had no member with values); **KILLED** after adding `test_when_one_member_withholds_no_output_of_the_group_survives_in_that_context` |
+| M6 unsolved outputs do not affect the assessment | KILLED (TV-G08-N2: INCOMPLETE) |
+| M7 convergence record left out of the output document | KILLED (TV-G08-001) |
+| M8 integrity rebuild ignores the record | KILLED (replay test) |
+| M9 a member status does not end the context | KILLED (TV-G08-N1) |
+| M10 one context's failure ends all contexts | KILLED (per-context test) |
 
 ## 8. Not done, and why
 
 - Independent review: not the author's step.
 - Heatsink limit (OI-089), ambient from operating-context variables (OI-088), derating margin from `rules.derating`
-  (OI-090), transient thermal (G-13): outside the packet or missing data.
+  (OI-110), transient thermal (G-13): outside the packet or missing data.
 - No migration was needed.

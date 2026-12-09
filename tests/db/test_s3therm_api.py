@@ -244,3 +244,21 @@ def test_replay_reproduces_the_convergence_record_and_a_changed_group_output_is_
                       (out["id"],)), table="wp5.run_output")
     body = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
     assert any("method_outputs" in m for m in body["details"]["mismatches"]), body["details"]["mismatches"]
+
+
+def test_when_one_member_withholds_no_output_of_the_group_survives_in_that_context(stack):
+    """FIXTURE: an E_sw curve that ends at 200 A (Î = 207 A is above it): the switching loss is withheld
+    (OUT_OF_MODEL_RANGE, D.8) while the conduction loss could be computed; the context ends with that status and
+    every group output — the conduction loss included — is withheld, never kept as a flagged value."""
+    s = stack
+    load_api(s, only=[IGBT])
+    esw = curve_doc("e_sw_vs_ic_tj")
+    esw["axes"] = [dict(esw["axes"][0], values=esw["axes"][0]["values"][:5]), esw["axes"][1]]
+    esw["value"] = dict(esw["value"], values=esw["value"]["values"][:5])
+    short = igbt_variant(s, "FIX-SHORT-ESW", curves={"e_sw_vs_ic_tj": esw})
+    out = run(s, thermal_design(s, dict.fromkeys(SWITCHES, short)))
+    (c,) = group_record(s, out["id"])["contexts"]
+    assert (c["status"], c["iterations"]) == ("OUT_OF_MODEL_RANGE", 1) and "SWITCHING_LOSS" in c["reason"], c
+    o = outs(s, out["id"])
+    assert {(r["status"], r["value"]) for (a, _, _), r in o.items() if a in GROUP} == {("OUT_OF_MODEL_RANGE", None)}
+    assert out["assessment"] != "FEASIBLE"
