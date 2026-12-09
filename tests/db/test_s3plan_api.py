@@ -569,10 +569,19 @@ def test_replay_of_a_frozen_revision_with_the_chain_gives_identical_hashes(stack
     ("UPDATE wp5.run_output SET value = value + 1 WHERE run_id = %s AND output = 'p_esr'", "wp5.run_output", "method_outputs"),
     ("UPDATE wp5.run_output SET status = 'OK', value = 1 WHERE run_id = %s AND output = 'm' AND context_key LIKE '%%OP2'",
      "wp5.run_output", "method_outputs"),
-    ("DELETE FROM wp5.run_output WHERE run_id = %s AND output = 'i_c_rms'", "wp5.run_output", "method_outputs")])
+    ("DELETE FROM wp5.run_output WHERE run_id = %s AND output = 'i_c_rms'", "wp5.run_output", "method_outputs"),
+    # the plan format is taken from the hashed plan document; a manifest that disagrees is tampering (PR-S3PLAN-001)
+    ("UPDATE wp5.calculation_run SET runtime_manifest = jsonb_set(runtime_manifest, '{plan_version}', '1') WHERE id = %s",
+     "wp5.calculation_run", "runtime manifest names plan format 1"),
+    ("UPDATE wp5.calculation_run SET runtime_manifest = runtime_manifest - 'plan_version' - 'planner' WHERE id = %s",
+     "wp5.calculation_run", "runtime manifest names plan format 1"),
+    ("UPDATE wp5.calculation_run SET runtime_manifest = jsonb_set(runtime_manifest, '{plan_version}', '3') WHERE id = %s",
+     "wp5.calculation_run", "runtime manifest names plan format 3")])
 def test_the_integrity_checks_cover_the_rows_of_the_chain(stack, database, statement, table, what):
     """Acceptance 6: "the S2-ST integrity checks cover the new rows" — a changed, forged or deleted output row of the
-    chain makes the replay an integrity failure and quarantines the revision (PR-S2ST-004)."""
+    chain makes the replay an integrity failure and quarantines the revision (PR-S2ST-004). So does a run manifest whose
+    plan format (changed, removed, or one this software cannot replay) is not the format of the hashed plan document
+    (PR-S3PLAN-001); before the fix these answered PLAN_NOT_IN_FROZEN_CONTENT or NOT_REPRODUCED, without quarantine."""
     s = stack
     rev, out = _frozen_chain(s)
     tamper(database, (statement, (out["id"],)), table=table)

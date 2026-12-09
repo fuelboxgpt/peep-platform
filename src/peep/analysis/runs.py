@@ -1039,11 +1039,34 @@ def stored_link_findings(c, run: UUID, rebuilt: dict[str, Any]) -> list[str]:
     return out
 
 
-def stored_result_findings(c, run: UUID, stored_out: str, in_hash: str, plan_hash: str, art: UUID | None) -> list[str]:
+def stored_result_findings(c, run: UUID, stored_out: str, in_hash: str, plan_hash: str, art: UUID | None,
+                           manifest: dict[str, Any] | None = None) -> list[str]:
     """Integrity of what a completed run stored (PR-S2ST-004, D-3 option a, PROPOSED): the evidence artefact (its bytes,
     its own hashes, its recomputed output hash) and the stored result rows must both give ``calculation_run.output_hash``.
     Any line returned means a stored result is not what the run calculated; the replay then quarantines the revision.
-    Call as ``peep_wp5``."""
+    With ``manifest`` (the run's ``runtime_manifest``), its plan format must be the one of the hashed plan document
+    (PR-S3PLAN-001). Call as ``peep_wp5``."""
+    return _stored_run_check(c, run, stored_out, in_hash, plan_hash, art, manifest)[1]
+
+
+def evidence_plan_version(doc: dict[str, Any]) -> Any:
+    """The plan format of a run as its hashed evidence document states it: ``plan.plan_version``; absent = 1 (S2)."""
+    plan = doc.get("plan")
+    return plan.get("plan_version", 1) if isinstance(plan, dict) else 1
+
+
+def _plan_format_finding(run: UUID, manifest: dict[str, Any], fmt: Any) -> list[str]:
+    """The run manifest is not covered by a hash; the format it names must agree with the hashed plan (PR-S3PLAN-001)."""
+    named = manifest.get("plan_version", 1) if isinstance(manifest, dict) else None
+    if named != fmt:
+        return [f"run {run}: the runtime manifest names plan format {named!r}, its hashed plan document format {fmt!r} "
+                "(wp5.calculation_run.runtime_manifest was changed after the run)"]
+    return []
+
+
+def _stored_run_check(c, run: UUID, stored_out: str, in_hash: str, plan_hash: str, art: UUID | None,
+                      manifest: dict[str, Any] | None) -> tuple[dict[str, Any] | None, list[str]]:
+    """(verified evidence document or None, integrity findings) of a completed run; see ``stored_result_findings``."""
     with as_module(c, "peep_wp2"):
         doc, out = wp2_evidence.verified_run_document(c, run, art, stored_out, in_hash, plan_hash)
     rebuilt = stored_output_document(c, run, doc if not out else None)
@@ -1053,15 +1076,20 @@ def stored_result_findings(c, run: UUID, stored_out: str, in_hash: str, plan_has
         out.append(f"run {run}: the stored {', '.join(parts) or 'result rows'} do not give the run's output_hash "
                    "(rows of wp5.run_output, wp5.constraint_result or wp2.assessment_record, or the output_hash itself, "
                    "were changed after the run)")
-    return out + stored_link_findings(c, run, rebuilt)
+    if manifest is not None and doc is not None and not out:
+        out += _plan_format_finding(run, manifest, evidence_plan_version(doc))
+    return (doc if not out else None), out + stored_link_findings(c, run, rebuilt)
 
 
 def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     """Re-run one stored calculation run of a frozen revision with the pinned methods; nothing is written (AIB §7.2
     item 4; S1 T2-13, N-10). Call as ``peep_wp5``.
 
-    A run is re-run in the plan format it was stored in (``runtime_manifest.plan_version``; absent = 1, the S2
-    format), so a revision frozen before S3-PLAN reproduces its hashes although the planner changed (DR-065).
+    A run is re-run in the plan format it was stored in, so a revision frozen before S3-PLAN reproduces its hashes
+    although the planner changed (DR-065). The format is ``plan.plan_version`` of the run's hashed evidence document
+    (absent = 1, the S2 format); for a FAILED run, which stored no evidence, the format whose plan document gives the
+    stored plan hash. ``runtime_manifest.plan_version`` is not covered by a hash: when it names another format the run
+    is an INTEGRITY_FAILURE and the revision is quarantined (PR-S3PLAN-001).
 
     Inputs: the frozen content when it gives the run's input snapshot hash, otherwise the input snapshot stored in the
     run's evidence artefact (checked against the same hash). Methods: the revision's resolutions (lockfile section C),
@@ -1086,14 +1114,17 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         r[0], r[1].strip(), r[2].strip(), r[3] and r[3].strip(), r[4], r[5], r[6], list(r[7]))
     report: dict[str, Any] = {"run_id": str(run), "idempotency_key": key, "stored_status": status,
                               "stored_output_hash": stored_out, "replay_output_hash": None, "differences": []}
+    fmt: Any = None
     if status != "FAILED":
         # before anything is re-run: are the stored results and the evidence the ones the run calculated? (PR-S2ST-004)
-        bad = stored_result_findings(c, run, stored_out, in_hash, plan_hash, art)
+        # The plan format is read from the hashed evidence document, never from the manifest alone (PR-S3PLAN-001)
+        doc, bad = _stored_run_check(c, run, stored_out, in_hash, plan_hash, art, manifest)
         report["stored_results_ok"] = not bad
         if bad:
             report.update(result="INTEGRITY_FAILURE", inputs_from="none")
             report["differences"] += bad
             return report
+        fmt = evidence_plan_version(doc)
     inputs = gather_inputs(c, revision)
     report["inputs_from"] = "frozen content"
     if sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}) != in_hash:
@@ -1112,8 +1143,22 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         report["inputs_from"] = "run evidence (inputs changed after this run)"
     res = _resolutions(c, revision)
     # a run is replayed in the plan format it was stored in (DR-065): runs of S2 carry no plan version and are
-    # version 1 (binding-key order, S2 status rules, evaluator 1.0.0 governing context)
-    fmt = manifest.get("plan_version", 1)
+    # version 1 (binding-key order, S2 status rules, evaluator 1.0.0 governing context). A completed run's format comes
+    # from its hashed evidence document (checked above against the manifest); a FAILED run stored no evidence, so its
+    # format is the one whose plan document gives the stored plan hash, and a manifest naming another format is an
+    # integrity failure (PR-S3PLAN-001)
+    if fmt is None:
+        named = manifest.get("plan_version", 1) if isinstance(manifest, dict) else None
+        fmt = named
+        for f in (1, PLAN_VERSION):
+            if sha256_hex(plan_document(c, revision, inputs, res, version=f)) == plan_hash:
+                fmt = f
+                break
+        bad = _plan_format_finding(run, manifest, fmt)
+        if bad:
+            report.update(result="INTEGRITY_FAILURE")
+            report["differences"] += bad
+            return report
     report["plan_version"] = fmt
     if fmt not in (1, PLAN_VERSION):
         report["result"] = "NOT_REPRODUCED"
