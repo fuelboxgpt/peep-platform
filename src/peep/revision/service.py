@@ -594,12 +594,19 @@ class RevisionServiceImpl:
         from peep.components import ports as comp_port
         out = []
         pins = lockfile.component_pins(c, revision)
+        with as_module(c, "peep_wp4a"):
+            roles = {a.path: a.component_role for a in wp4a_port.assignments(c, revision)}
         with as_module(c, "peep_wp6"):
             for path, rid, _, _ in pins:
                 p = comp_port.pinnable(c, rid)
                 if p.approval != "APPROVED_FOR_DESIGN":
+                    # S3-MAG (PR-S3MAG-005, RC-109): a candidate core of the G-10 core search is a catalogue entry, not a
+                    # product part; the finding says so
                     out.append(f"COMPONENT NOT APPROVED_FOR_DESIGN: {p.reference} at {path}"
-                               + (" (FIXTURE data)" if p.fixture else ""))
+                               + (" (FIXTURE data)" if p.fixture else "")
+                               + (" — candidate core of the output-inductor core search (role CORE_CANDIDATE, a "
+                                  "catalogue entry of the design procedure, not a product part; RC-109)"
+                                  if roles.get(path) == "CORE_CANDIDATE" else ""))
         return out
 
     @staticmethod

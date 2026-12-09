@@ -55,3 +55,8 @@ OI-110,"Margin of the derating rule is entered, not from rules.derating",WP3 own
 OI-111,Topology lineage and loss-method resolution after S3-THERM,Integration author,S3 integration,OPEN
 OI-095,WP5 reads WP4A topology constraints directly,WP4A owner,S3,OPEN — DEFERRED (S3-COMP review rounds 1–2)
 OI-096,"A draft run reads the live component-library rows, not the section D content hash",WP5 owner,S3-IMP,OPEN — DEFERRED (S3-COMP review rounds 1–2)
+OI-097,Package versions of the parallel S3 tasks,Lead at merge,S3 merge,OPEN — PROPOSED (S3-MAG)
+OI-098,Steinmetz validity domain and B_sat are not checked,WP5 owner + MOD-07 owner,before real cores (S3-Q2),OPEN — PROPOSED (S3-MAG)
+OI-099,Winding AC resistance (Dowell) not built,WP5 owner,S4,OPEN — PROPOSED (S3-MAG)
+OI-100,The G-11 constraint 10·f_out < f_r < f_sw/2 is not a rule,WP5 owner,S3 exit,OPEN — PROPOSED (S3-MAG)
+OI-101,Output inductor and candidate cores are not connected and are in the structure,WP4A owner,S6,OPEN — PROPOSED (S3-MAG)

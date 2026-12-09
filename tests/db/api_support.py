@@ -34,7 +34,9 @@ PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0",
             # S3-LOSS: G-07 method package, its definitions and the topology version that binds it
             "params.core@1.5.0", "methods.losses@1.0.0", "topo.inverters@2.7.0",
             # S3-THERM: G-08 thermal method owning solver group SG-ET, coupled loss methods, T_j-limit rules
-            "params.core@1.6.0", "methods.losses@1.1.0", "methods.thermal@1.0.0", "topo.inverters@2.11.0"]
+            "params.core@1.6.0", "methods.losses@1.1.0", "methods.thermal@1.0.0", "topo.inverters@2.11.0",
+            # S3-MAG: magnetics and output-filter definitions, methods, and the topology version that attaches them
+            "params.magnetics@1.0.0", "methods.magnetics@1.0.0", "topo.inverters@2.10.0"]
 APP_PASSWORD = "fixture-app-password-0123456789"      # FIXTURE: throwaway test database only
 BASE_URL = "http://127.0.0.1:8080"
 
