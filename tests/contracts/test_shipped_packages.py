@@ -18,8 +18,9 @@ def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     good, problems = read_directory(SHIPPED_DIR)
     # S2-METH added params.core 1.1.0, topo.inverters 2.4.0, methods.modulation; S2-ST added params.core 1.2.0;
     # S3-METH-A added params.core 1.3.0, five method packages, topo.inverters 2.5.0 and topo.dclinks 1.1.0;
-    # S3-COMP added params.core 1.4.0 and topo.inverters 2.6.0
-    assert len(good) == 20 and problems == []
+    # S3-COMP added params.core 1.4.0 and topo.inverters 2.6.0; S3-MAG params.magnetics 1.0.0, methods.magnetics 1.0.0
+    # and topo.inverters 2.10.0
+    assert len(good) == 23 and problems == []
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:
         assert p.get("label"), p["package"]

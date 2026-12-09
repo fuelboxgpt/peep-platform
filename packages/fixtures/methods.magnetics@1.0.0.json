@@ -1,0 +1,2182 @@
+{
+  "package": "methods.magnetics",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S3-MAG (DR-070; PROPOSED). G-09 mag.core_loss_igse and mag.winding_loss, G-10 mag.inductor_design (catalogue search over three candidate core positions, D.14.3) and G-11 filter.lc_standalone, at the inverter stage (F.12: OUTPUT_FILTER shared via port AC_OUT). Core data are read through from the cores assigned at the output-inductor and candidate positions (lockfile section D). Equations, assumptions and golden vectors SRC (Rev 3.0 Part G G-09…G-11, Part D D.14.3; worksheets/); manifest field values the sources do not state (input bindings, entered limits) FIXTURE. Vector core data are the FIXTURE cores (worksheet catalogue). No manufacturer data. Status DRAFT until the owner publishes it (DR-055 item 2).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.4.0"
+    },
+    {
+      "package_id": "params.magnetics",
+      "version": "1.0.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "mag.core_loss_igse",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "l_f",
+          "definition": "inv.vsi2l.stage.l_f",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "H",
+          "required": true
+        },
+        {
+          "name": "v_dc",
+          "definition": "port.dc_bus.v_dc",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "f_sw",
+          "definition": "inv.vsi2l.stage.f_sw",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "n",
+          "definition": "pos.inductor.n_turns",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "a_e",
+          "definition": "pos.inductor.a_e",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "v_e",
+          "definition": "pos.inductor.v_e",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "m**3",
+          "required": true
+        },
+        {
+          "name": "k",
+          "definition": "pos.inductor.steinmetz_k",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "alpha",
+          "definition": "pos.inductor.steinmetz_alpha",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "beta",
+          "definition": "pos.inductor.steinmetz_beta",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "di_pp",
+          "definition": "pos.inductor.di_pp",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "b_ripple_pk",
+          "definition": "pos.inductor.b_ripple_pk",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_core",
+          "definition": "pos.inductor.p_core",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_core_sine",
+          "definition": "pos.inductor.p_core_sine",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "p_core[W] = f(l_f[H], v_dc[V], f_sw[Hz], n[1], a_e[m**2], v_e[m**3], k[1], alpha[1], beta[1])",
+      "assumptions": [
+        "Flux waveform: the G-10 example's worst-case leg ripple ΔI_pp = V_dc/(4·L·f_sw) (duty ½, single-leg bound referenced to the DC midpoint) gives a symmetric triangular flux at f_sw; a general B(t) series input (G-09 item 5) is not built",
+        "iGSE evaluated in closed form for the triangle (exact); k_i through the Gamma function",
+        "The Steinmetz coefficients' validity domain (frequency, flux, temperature; G-09 items 4, 10) is not checked: the core data carry no domain (FIXTURE cores; OI-098). A result is never called valid outside FIXTURE use until it is",
+        "DC bias effects not modelled (G-09 item 4: need data or a separate model)",
+        "Core data are read through from the core assigned at the output-inductor position l_out"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MISSING_COMPONENT_DATA"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G09-001",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "p_core_sine": 69.38,
+              "b_ripple_pk": 0.101
+            }
+          },
+          "source": "worksheets TV-G09-001 (SRC): iGSE reduces to Steinmetz for a sinusoid, both 69.38 W (CORE-C, N = 29, B̂ = 0.101 T at 16 kHz; results.md G09 Pcore_steinmetz_sine_W 69.38, B_ripple_pk_T 0.101); tolerance the rounding",
+          "tolerance_abs": 0.0050000010000000004
+        },
+        {
+          "id": "TV-G09-001-TXT",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 38,
+            "a_e": 0.0015,
+            "v_e": 0.001,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "p_core_sine": 51.08
+            }
+          },
+          "source": "Rev 3.0 G-09 item 11 (SRC): 'iGSE equals Steinmetz for a sinusoid (51.08 W both)' — the value of CORE-B (N = 38) of the same catalogue (RC-106: the text and the worksheet name different cores); tolerance the rounding",
+          "tolerance_abs": 0.0050000010000000004
+        },
+        {
+          "id": "TV-G09-S3M-C01",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "p_core": 63.26
+            }
+          },
+          "source": "worksheets results G09 Pcore_iGSE_triangle_W 63.26 (SRC, CORE-C); the worksheet integrates 1000 samples with repeated end points, the kernel the exact triangle: tolerance 0.1 W (0.16 %)",
+          "tolerance_abs": 0.1
+        },
+        {
+          "id": "TV-G09-S3M-C02",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 600.0,
+            "f_sw": 10000.0,
+            "n": 20,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "p_core": 91.16294280231669
+            }
+          },
+          "source": "DERIVED: worksheet igse_loss of an exact symmetric triangle sampled at 200000 points (600 V, 10 kHz, N = 20, CORE-C), tolerance 1e-4 relative",
+          "tolerance_abs": 0.00911629428023167
+        },
+        {
+          "id": "TV-G09-S3M-C03",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 0.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "p_core": 0.0,
+              "b_ripple_pk": 0.0
+            }
+          },
+          "source": "DERIVED boundary: V_dc = 0 gives no ripple and no core loss",
+          "tolerance_abs": 1e-12
+        },
+        {
+          "id": "TV-G09-S3M-C04",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 0,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: N = 0"
+        },
+        {
+          "id": "TV-G09-S3M-C05",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 28.5,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: a turns count that is not a whole number"
+        },
+        {
+          "id": "TV-G09-S3M-C06",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": -1.0,
+            "beta": 1.74
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: a Steinmetz exponent ≤ 0"
+        },
+        {
+          "id": "TV-G09-S3M-C07",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": null,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown core volume is UNKNOWN_INPUT, never defaulted"
+        },
+        {
+          "id": "TV-G09-S3M-C08",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": "MISSING_COMPONENT_DATA",
+            "alpha": 1.51,
+            "beta": 1.74
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED: missing component data passes through"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.mag_core_loss_igse_v1_0_0:compute",
+        "source_sha256": "5acf14d4dc055b6d60d6a782883ebd3b026ade5a27706352238188c9ef56e3c4"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-09, G-10, G-11",
+        "Rev 3.0 Part D D.14.3",
+        "worksheets/peep_methods.py (G-09/G-10/G-11)",
+        "worksheets/run_worksheets.py (G-09, G-11)"
+      ]
+    },
+    {
+      "method": "mag.winding_loss",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "i_rms",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "n",
+          "definition": "pos.inductor.n_turns",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "mlt",
+          "definition": "pos.inductor.mlt",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "m",
+          "required": true
+        },
+        {
+          "name": "a_cu",
+          "definition": "pos.inductor.a_cu",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "t_w",
+          "definition": "inv.vsi2l.stage.l_f_t_winding",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "r_dc",
+          "definition": "pos.inductor.r_dc",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "ohm",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cu",
+          "definition": "pos.inductor.p_cu",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "p_cu[W] = f(i_rms[A], n[1], mlt[m], a_cu[m**2], t_w[degC])",
+      "assumptions": [
+        "R_dc(T) = ρ_Cu,20·(1 + α_Cu(T − 20 °C))·N·MLT/A_cu with α_Cu = 0.00393 K⁻¹ (G-09) and ρ_Cu,20 = 1.72·10⁻⁸ Ω·m (worksheet constant)",
+        "The whole RMS current at R_dc, as the G-10 example (P_cu = I_rms²·R_dc); the ripple harmonics' AC resistance R_ac(f_h, T) (Dowell, G-09) is a data or geometry requirement not built (OI-099)",
+        "MLT read through from the core assigned at l_out; N and A_cu entered design values"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MISSING_COMPONENT_DATA"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G10-S3M-W01",
+          "inputs": {
+            "i_rms": 146.44268083440096,
+            "n": 29,
+            "mlt": 0.4,
+            "a_cu": 4.184076595268599e-05,
+            "t_w": 100.0
+          },
+          "expect": {
+            "outputs": {
+              "r_dc": 0.006268,
+              "p_cu": 134.4
+            }
+          },
+          "source": "worksheets results G09 (SRC): R_dc_mohm 6.268, P_cu_dc_W 134.4 (CORE-C, N = 29, J 3.5 A/mm², 100 °C); tolerance the rounding",
+          "tolerance_abs": 0.05
+        },
+        {
+          "id": "TV-G10-S3M-W02",
+          "inputs": {
+            "i_rms": 146.44268083440096,
+            "n": 29,
+            "mlt": 0.4,
+            "a_cu": 4.184076595268599e-05,
+            "t_w": 100.0
+          },
+          "expect": {
+            "outputs": {
+              "r_dc": 0.006267788890302683,
+              "p_cu": 134.41560822583855
+            }
+          },
+          "source": "DERIVED: worksheet gapped_inductor R_dc and P_cu_dc at the same point, tolerance 1e-9 relative",
+          "tolerance_abs": 1.3441560822583856e-07
+        },
+        {
+          "id": "TV-G10-S3M-W03",
+          "inputs": {
+            "i_rms": 120.0,
+            "n": 38,
+            "mlt": 0.4,
+            "a_cu": 3.4285714285714284e-05,
+            "t_w": 40.0
+          },
+          "expect": {
+            "outputs": {
+              "p_cu": 118.43545727999998
+            }
+          },
+          "source": "DERIVED: worksheet gapped_inductor at 120 A, T_w 40 °C (N from Î = 300 A), tolerance 1e-9 relative",
+          "tolerance_abs": 1.1843545728e-07
+        },
+        {
+          "id": "TV-G10-S3M-W04",
+          "inputs": {
+            "i_rms": 146.44268083440096,
+            "n": 29,
+            "mlt": 0.4,
+            "a_cu": 4.184076595268599e-05,
+            "t_w": 20.0
+          },
+          "expect": {
+            "outputs": {
+              "r_dc": 0.004768555150869358
+            }
+          },
+          "source": "DERIVED boundary: at T_w = T₀ = 20 °C, R_dc = ρ₂₀·N·MLT/A_cu",
+          "tolerance_abs": 1e-12
+        },
+        {
+          "id": "TV-G10-S3M-W05",
+          "inputs": {
+            "i_rms": 0.0,
+            "n": 29,
+            "mlt": 0.4,
+            "a_cu": 4.184076595268599e-05,
+            "t_w": 100.0
+          },
+          "expect": {
+            "outputs": {
+              "p_cu": 0.0
+            }
+          },
+          "source": "DERIVED boundary: no current",
+          "tolerance_abs": 1e-12
+        },
+        {
+          "id": "TV-G10-S3M-W06",
+          "inputs": {
+            "i_rms": 146.44268083440096,
+            "n": 29,
+            "mlt": 0.4,
+            "a_cu": 0.0,
+            "t_w": 100.0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: no conductor cross-section"
+        },
+        {
+          "id": "TV-G10-S3M-W07",
+          "inputs": {
+            "i_rms": 146.44268083440096,
+            "n": 29,
+            "mlt": 0.4,
+            "a_cu": 4.184076595268599e-05,
+            "t_w": -300.0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: a winding temperature below −234.4 °C (R ≤ 0)"
+        },
+        {
+          "id": "TV-G10-S3M-W08",
+          "inputs": {
+            "i_rms": 146.44268083440096,
+            "n": 29,
+            "mlt": null,
+            "a_cu": 4.184076595268599e-05,
+            "t_w": 100.0
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: unknown MLT is UNKNOWN_INPUT"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.mag_winding_loss_v1_0_0:compute",
+        "source_sha256": "fef24c15f0581be49c5c5ebfb1dfd39f6c124302f6b07613994ece964a349929"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-09, G-10, G-11",
+        "Rev 3.0 Part D D.14.3",
+        "worksheets/peep_methods.py (G-09/G-10/G-11)",
+        "worksheets/run_worksheets.py (G-09, G-11)"
+      ]
+    },
+    {
+      "method": "mag.inductor_design",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "ITERATIVE_PROCEDURE",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "l_f",
+          "definition": "inv.vsi2l.stage.l_f",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "H",
+          "required": true
+        },
+        {
+          "name": "v_dc",
+          "definition": "port.dc_bus.v_dc",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "f_sw",
+          "definition": "inv.vsi2l.stage.f_sw",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "i_rms",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "b_max",
+          "definition": "inv.vsi2l.stage.l_f_b_max",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "T",
+          "required": true
+        },
+        {
+          "name": "j_rms",
+          "definition": "inv.vsi2l.stage.l_f_j_rms",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A/m**2",
+          "required": true
+        },
+        {
+          "name": "k_u",
+          "definition": "inv.vsi2l.stage.l_f_k_u",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "fill_max",
+          "definition": "inv.vsi2l.stage.l_f_fill_max",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "dt_max",
+          "definition": "inv.vsi2l.stage.l_f_dt_max",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "K",
+          "required": true
+        },
+        {
+          "name": "t_w",
+          "definition": "inv.vsi2l.stage.l_f_t_winding",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "gap_ratio_max",
+          "definition": "inv.vsi2l.stage.l_f_gap_ratio_max",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c1_a_e",
+          "definition": "pos.core_candidate.a_e",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "c1_a_w",
+          "definition": "pos.core_candidate.a_w",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "c1_mlt",
+          "definition": "pos.core_candidate.mlt",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "m",
+          "required": true
+        },
+        {
+          "name": "c1_v_e",
+          "definition": "pos.core_candidate.v_e",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "m**3",
+          "required": true
+        },
+        {
+          "name": "c1_r_th",
+          "definition": "pos.core_candidate.r_th_sa",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "K/W",
+          "required": true
+        },
+        {
+          "name": "c1_k",
+          "definition": "pos.core_candidate.steinmetz_k",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c1_alpha",
+          "definition": "pos.core_candidate.steinmetz_alpha",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c1_beta",
+          "definition": "pos.core_candidate.steinmetz_beta",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c2_a_e",
+          "definition": "pos.core_candidate.a_e",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "c2_a_w",
+          "definition": "pos.core_candidate.a_w",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "c2_mlt",
+          "definition": "pos.core_candidate.mlt",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "m",
+          "required": true
+        },
+        {
+          "name": "c2_v_e",
+          "definition": "pos.core_candidate.v_e",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "m**3",
+          "required": true
+        },
+        {
+          "name": "c2_r_th",
+          "definition": "pos.core_candidate.r_th_sa",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "K/W",
+          "required": true
+        },
+        {
+          "name": "c2_k",
+          "definition": "pos.core_candidate.steinmetz_k",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c2_alpha",
+          "definition": "pos.core_candidate.steinmetz_alpha",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c2_beta",
+          "definition": "pos.core_candidate.steinmetz_beta",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c3_a_e",
+          "definition": "pos.core_candidate.a_e",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "c3_a_w",
+          "definition": "pos.core_candidate.a_w",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "required": true
+        },
+        {
+          "name": "c3_mlt",
+          "definition": "pos.core_candidate.mlt",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "m",
+          "required": true
+        },
+        {
+          "name": "c3_v_e",
+          "definition": "pos.core_candidate.v_e",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "m**3",
+          "required": true
+        },
+        {
+          "name": "c3_r_th",
+          "definition": "pos.core_candidate.r_th_sa",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "K/W",
+          "required": true
+        },
+        {
+          "name": "c3_k",
+          "definition": "pos.core_candidate.steinmetz_k",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c3_alpha",
+          "definition": "pos.core_candidate.steinmetz_alpha",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c3_beta",
+          "definition": "pos.core_candidate.steinmetz_beta",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "di_pp",
+          "definition": "inv.vsi2l.stage.l_f_di_pp",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_pk",
+          "definition": "inv.vsi2l.stage.l_f_i_pk",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "ap_req",
+          "definition": "inv.vsi2l.stage.l_f_ap_req",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "m**4",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "a_cu",
+          "definition": "inv.vsi2l.stage.l_f_a_cu",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "m**2",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "choice",
+          "definition": "inv.vsi2l.stage.l_f_core_choice",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_n",
+          "definition": "pos.core_candidate.n_turns",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_l_gap",
+          "definition": "pos.core_candidate.l_gap",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "m",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_window",
+          "definition": "pos.core_candidate.window_use",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_b_pk",
+          "definition": "pos.core_candidate.b_pk",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_b_ripple_pk",
+          "definition": "pos.core_candidate.b_ripple_pk",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_p_core",
+          "definition": "pos.core_candidate.p_core",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_p_cu",
+          "definition": "pos.core_candidate.p_cu",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_r_dc",
+          "definition": "pos.core_candidate.r_dc",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "ohm",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_d_t",
+          "definition": "pos.core_candidate.d_t",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "K",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_gap_ratio",
+          "definition": "pos.core_candidate.gap_ratio",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c1_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_n",
+          "definition": "pos.core_candidate.n_turns",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_l_gap",
+          "definition": "pos.core_candidate.l_gap",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "m",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_window",
+          "definition": "pos.core_candidate.window_use",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_b_pk",
+          "definition": "pos.core_candidate.b_pk",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_b_ripple_pk",
+          "definition": "pos.core_candidate.b_ripple_pk",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_p_core",
+          "definition": "pos.core_candidate.p_core",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_p_cu",
+          "definition": "pos.core_candidate.p_cu",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_r_dc",
+          "definition": "pos.core_candidate.r_dc",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "ohm",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_d_t",
+          "definition": "pos.core_candidate.d_t",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "K",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_gap_ratio",
+          "definition": "pos.core_candidate.gap_ratio",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c2_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_n",
+          "definition": "pos.core_candidate.n_turns",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_l_gap",
+          "definition": "pos.core_candidate.l_gap",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "m",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_window",
+          "definition": "pos.core_candidate.window_use",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_b_pk",
+          "definition": "pos.core_candidate.b_pk",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_b_ripple_pk",
+          "definition": "pos.core_candidate.b_ripple_pk",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_p_core",
+          "definition": "pos.core_candidate.p_core",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_p_cu",
+          "definition": "pos.core_candidate.p_cu",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_r_dc",
+          "definition": "pos.core_candidate.r_dc",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "ohm",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_d_t",
+          "definition": "pos.core_candidate.d_t",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "K",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_gap_ratio",
+          "definition": "pos.core_candidate.gap_ratio",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "c3_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "n[1], l_gap[m], window[1], p_core[W], p_cu[W], d_t[K] = f(l_f[H], v_dc[V], f_sw[Hz], i_rms[A], b_max[T], j_rms[A/m**2], k_u[1], core data)",
+      "assumptions": [
+        "Gapped core, fringing neglected in the first pass (G-10 item 4); flagged OUT_OF_MODEL_RANGE when the chosen core's l_g/√A_e exceeds the entered limit (no source gives one; DECISIONS M-05)",
+        "Catalogue: the three candidate positions l_core_1…3 in that order (D.14.3: checked in turn, the first core meeting all hard limits is chosen, every rejected core recorded); all three must be assigned (DECISIONS M-03)",
+        "Ripple ΔI_pp = V_dc/(4·L·f_sw) and Î = √2·I_rms + ΔI_pp/2 as in the G-10 example",
+        "Core loss by iGSE on the triangular ripple flux (closed form, as mag.core_loss_igse); copper loss I_rms²·R_dc at the entered winding temperature (as mag.winding_loss; R_ac not built)",
+        "ΔT = (P_core + P_cu)·R_th,sa with R_th,sa read through (TYP) from the candidate core",
+        "Steinmetz validity domain not checked (no domain in the core data; OI-098)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MISSING_COMPONENT_DATA",
+        "MODEL_NOT_APPLICABLE",
+        "OUT_OF_MODEL_RANGE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G09-002",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "choice": 3.0,
+              "c3_reject": 0.0,
+              "c1_reject": 1.0,
+              "c2_reject": 1.0
+            }
+          },
+          "source": "worksheets TV-G09-002 (SRC): first feasible core = CORE-C (candidate 3; CORE-A and CORE-B rejected for window use)",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-D01",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "choice": 3.0,
+              "di_pp": 39.06,
+              "i_pk": 226.63,
+              "c1_n": 57,
+              "c1_window": 2.981,
+              "c1_b_pk": 1.193,
+              "c1_p_cu": 198.1,
+              "c1_d_t": 56.5,
+              "c1_reject": 1.0,
+              "c2_n": 38,
+              "c2_window": 0.994,
+              "c2_b_pk": 1.193,
+              "c2_p_cu": 158.5,
+              "c2_d_t": 36.9,
+              "c2_reject": 1.0,
+              "c3_n": 29,
+              "c3_window": 0.674,
+              "c3_b_pk": 1.172,
+              "c3_p_cu": 134.4,
+              "c3_d_t": 27.7,
+              "c3_reject": 0.0
+            }
+          },
+          "source": "Rev 3.0 G-10 example table and worksheets results G09 design_loop (SRC): N, window use, B̂, P_cu, ΔT and rejection per core; ΔI_pp 39.06 A, Î 226.63 A; tolerance the table's rounding",
+          "tolerance_abs": 0.0505
+        },
+        {
+          "id": "TV-G10-S3M-D01P",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "c1_p_core": 27.9,
+              "c2_p_core": 46.6,
+              "c3_p_core": 63.3
+            }
+          },
+          "source": "Rev 3.0 G-10 example table (SRC): P_core (iGSE) 27.9 / 46.6 / 63.3 W; the worksheet integrates a sampled triangle (1000 points, repeated end points, up to 0.1 % above the exact closed form) and rounds to 0.1 W: tolerance 0.15 W (0.1 % of 63 W + 0.05 rounding)",
+          "tolerance_abs": 0.15
+        },
+        {
+          "id": "TV-G10-S3M-D02",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "c3_l_gap": 0.007046,
+              "ap_req": 5.9265477239011e-06
+            }
+          },
+          "source": "Rev 3.0 G-10 example and worksheets results G09 (SRC): gap of CORE-C 7.046 mm, A_p,req = 5.93·10⁻⁶ m⁴ (results.json Ap_required_m4); tolerance the rounding",
+          "tolerance_abs": 5e-07
+        },
+        {
+          "id": "TV-G10-S3M-D03",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "c3_r_dc": 0.006267788890302683,
+              "a_cu": 4.184076595268599e-05,
+              "ap_req": 5.9265477239011e-06
+            }
+          },
+          "source": "DERIVED: worksheet gapped_inductor R_dc of CORE-C and A_cu = I_rms/J, A_p by the G-10 formula; tolerance 1e-12 absolute",
+          "tolerance_abs": 1e-12
+        },
+        {
+          "id": "TV-G10-S3M-D04",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 0.1,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "Rev 3.0 G-10 example (SRC: 'A 7 mm single gap on a 2,000 mm² centre leg makes fringing significant … FRINGING_CORRECTION_REQUIRED'): with a FIXTURE gap-ratio limit 0.1 the chosen CORE-C (l_g/√A_e = 0.158) is flagged OUT_OF_MODEL_RANGE (G-10 item 4); the values are kept (kernel test)"
+        },
+        {
+          "id": "TV-G10-S3M-D05",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 1.0,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "choice": 2.0,
+              "c2_reject": 0.0
+            }
+          },
+          "source": "DERIVED (D.14.3): with the geometric 100 % window limit CORE-B (0.994) is the first feasible core — the 0.85 manufacturability margin is what rejects it (D.14.3 text)",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-D06",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 20.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "choice": 0.0,
+              "c3_reject": 4.0,
+              "c2_reject": 5.0,
+              "c1_reject": 5.0
+            }
+          },
+          "source": "DERIVED: ΔT limit 20 K rejects CORE-C (27.7 K) for temperature and CORE-A, CORE-B for window use and temperature (codes 4, 5, 5); no candidate is feasible: choice 0 with every rejection recorded",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-D07",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 0.6,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "c3_n": 57.0
+            }
+          },
+          "source": "DERIVED: B_max 0.6 T doubles the flux-limited turns (N = ⌈L·Î/(B_max·A_e)⌉)",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-D08",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.002,
+            "c1_a_w": 0.0045,
+            "c1_mlt": 0.4,
+            "c1_v_e": 0.0014,
+            "c1_r_th": 0.14,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.001,
+            "c2_a_w": 0.002,
+            "c2_mlt": 0.3,
+            "c2_v_e": 0.0006,
+            "c2_r_th": 0.25,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.0015,
+            "c3_a_w": 0.004,
+            "c3_mlt": 0.36,
+            "c3_v_e": 0.001,
+            "c3_r_th": 0.18,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "outputs": {
+              "choice": 1.0
+            }
+          },
+          "source": "DERIVED (D.14.3 stopping rule): the catalogue order decides; with CORE-C first it is chosen at once",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-D09",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.0,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: a candidate with no winding window"
+        },
+        {
+          "id": "TV-G10-S3M-D10",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": null,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown core value of any candidate is UNKNOWN_INPUT (no core is skipped, so the stopping rule never chooses past an unevaluated core)"
+        },
+        {
+          "id": "TV-G10-S3M-D11",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": "MISSING_COMPONENT_DATA",
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED: missing component data of a candidate passes through"
+        },
+        {
+          "id": "TV-G10-S3M-D12",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 0.0,
+            "f_sw": 16000.0,
+            "i_rms": 0.0,
+            "b_max": 1.2,
+            "j_rms": 3500000.0,
+            "k_u": 0.4,
+            "fill_max": 0.85,
+            "dt_max": 60.0,
+            "t_w": 100.0,
+            "gap_ratio_max": 1.0,
+            "c1_a_e": 0.001,
+            "c1_a_w": 0.002,
+            "c1_mlt": 0.3,
+            "c1_v_e": 0.0006,
+            "c1_r_th": 0.25,
+            "c1_k": 1.2,
+            "c1_alpha": 1.51,
+            "c1_beta": 1.74,
+            "c2_a_e": 0.0015,
+            "c2_a_w": 0.004,
+            "c2_mlt": 0.36,
+            "c2_v_e": 0.001,
+            "c2_r_th": 0.18,
+            "c2_k": 1.2,
+            "c2_alpha": 1.51,
+            "c2_beta": 1.74,
+            "c3_a_e": 0.002,
+            "c3_a_w": 0.0045,
+            "c3_mlt": 0.4,
+            "c3_v_e": 0.0014,
+            "c3_r_th": 0.14,
+            "c3_k": 1.2,
+            "c3_alpha": 1.51,
+            "c3_beta": 1.74
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED boundary: no current gives no flux-limited turns count"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.mag_inductor_design_v1_0_0:compute",
+        "source_sha256": "89f1b83da761256ca39d9f4f455f3b725a54acb48b17a481626ae628b498eee3"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-09, G-10, G-11",
+        "Rev 3.0 Part D D.14.3",
+        "worksheets/peep_methods.py (G-09/G-10/G-11)",
+        "worksheets/run_worksheets.py (G-09, G-11)",
+        "Rev 3.0 Part G G-10 example table"
+      ]
+    },
+    {
+      "method": "filter.lc_standalone",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "l_f",
+          "definition": "inv.vsi2l.stage.l_f",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "H",
+          "required": true
+        },
+        {
+          "name": "c_f",
+          "definition": "inv.vsi2l.stage.c_f",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "F",
+          "required": true
+        },
+        {
+          "name": "f_out",
+          "definition": "port.ac_3ph.f_out",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "f_sw",
+          "definition": "inv.vsi2l.stage.f_sw",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "v_ll",
+          "definition": "port.ac_3ph.v_ll_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "f_res",
+          "definition": "inv.vsi2l.stage.lc_f_res",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_c",
+          "definition": "inv.vsi2l.stage.lc_i_c",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "gain_fout",
+          "definition": "inv.vsi2l.stage.lc_gain_fout",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "atten_fsw_db",
+          "definition": "inv.vsi2l.stage.lc_atten_fsw_db",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "margin_low",
+          "definition": "inv.vsi2l.stage.lc_margin_low",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "margin_high",
+          "definition": "inv.vsi2l.stage.lc_margin_high",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "f_res[Hz], i_c[A] = f(l_f[H], c_f[F], f_out[Hz], f_sw[Hz], v_ll[V])",
+      "assumptions": [
+        "Linear components; star-connected capacitors, V_ph = V_LL/√3 (G-11 example)",
+        "No load and no damping branch (the undamped case; G-11 item 4 load damping not modelled)",
+        "The constraint 10·f_out < f_r < f_sw/2 (G-11 item 9, PROPOSED default) is given as two margins; a rule package evaluating it is not built (OI-100); THD and control-bandwidth interaction not built"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G11-001",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 5e-05,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "outputs": {
+              "f_res": 1299.5
+            }
+          },
+          "source": "worksheets TV-G11-001 (SRC): f_r = 1299.5 Hz (L 300 µH, C 50 µF), tolerance 0.1 Hz",
+          "tolerance_abs": 0.1
+        },
+        {
+          "id": "TV-G11-S3M-F01",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 5e-05,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "outputs": {
+              "i_c": 3.764,
+              "gain_fout": 1.00148,
+              "atten_fsw_db": -43.6
+            }
+          },
+          "source": "Rev 3.0 G-11 example and worksheets results G11 (SRC): I_C 3.764 A, no-load gain 1.00148 at 50 Hz, −43.6 dB at 16 kHz; tolerance the rounding",
+          "tolerance_abs": 0.05
+        },
+        {
+          "id": "TV-G11-S3M-F02",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 5e-05,
+            "f_out": 60.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "outputs": {
+              "i_c": 4.516,
+              "gain_fout": 1.00214
+            }
+          },
+          "source": "Rev 3.0 G-11 example (SRC): 4.516 A and gain 1.00214 at 60 Hz; tolerance the rounding",
+          "tolerance_abs": 0.000500001
+        },
+        {
+          "id": "TV-G11-S3M-F03",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 5e-05,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "outputs": {
+              "f_res": 1299.4946687227937,
+              "i_c": 3.7636336807860022,
+              "gain_fout": 1.0014826356142108,
+              "atten_fsw_db": -43.55633353872001,
+              "margin_low": 799.4946687227937,
+              "margin_high": 6700.505331277206
+            }
+          },
+          "source": "DERIVED: worksheet lc_resonance, filter_cap_current, lc_voltage_gain (no load) at the example point; margins of G-11 item 9 (10·f_out < f_r < f_sw/2); tolerance 1e-6",
+          "tolerance_abs": 1e-06
+        },
+        {
+          "id": "TV-G11-S3M-F04",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 0.03377372788077926,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED boundary: f_r = f_out, the undamped no-load gain is unbounded"
+        },
+        {
+          "id": "TV-G11-S3M-F05",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 0.0002,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "outputs": {
+              "margin_low": 149.74733436139684
+            }
+          },
+          "source": "DERIVED: C = 200 µF gives f_r = 649.7 Hz, margin to 10·f_out 149.7 Hz",
+          "tolerance_abs": 1e-06
+        },
+        {
+          "id": "TV-G11-S3M-F06",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 0.0,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: C = 0"
+        },
+        {
+          "id": "TV-G11-S3M-F07",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 5e-05,
+            "f_out": null,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown output frequency is UNKNOWN_INPUT, never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.filter_lc_standalone_v1_0_0:compute",
+        "source_sha256": "ae45a8eb81c3a27ae00da11d821a1cb53926ca9434059354e5f21c97d831afff"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-11",
+        "worksheets/peep_methods.py (G-11)",
+        "worksheets/run_worksheets.py (G-11)"
+      ]
+    }
+  ]
+}

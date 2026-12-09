@@ -1,0 +1,1120 @@
+{
+  "package": "params.magnetics",
+  "version": "1.0.0",
+  "package_type": "PARAMETER",
+  "change_class": "MINOR",
+  "label": "S3-MAG (DR-070; PROPOSED). Definitions of the output-inductor and output-filter methods mag.core_loss_igse, mag.winding_loss, mag.inductor_design and filter.lc_standalone (G-09…G-11): filter L and C, inductor design limits, output frequency at the AC port, the read-through core data of the output inductor (pos.inductor) and of the three candidate cores (pos.core_candidate), and the methods' outputs. A separate package (not a params.core version) so that it does not collide with the params.core versions of the parallel S3 tasks (OI-097). Keys, units, contexts and attributes FIXTURE where the sources do not state them. No manufacturer data.",
+  "operating_variables": [],
+  "definitions": [
+    {
+      "key": "inv.vsi2l.stage.l_f",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f",
+      "unit": "H",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "G-10 item 5 (L); G-11 item 5 (L)",
+      "label": "Output filter inductance L per phase"
+    },
+    {
+      "key": "inv.vsi2l.stage.c_f",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.c_f",
+      "unit": "F",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "G-11 item 5 (C); G-11 example (C star-connected)",
+      "label": "Output filter capacitance C per phase, star-connected"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_b_max",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_b_max",
+      "unit": "T",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "ENTERED",
+      "source": "G-10 item 5 (B_max), item 9 (B̂ ≤ B_max)",
+      "label": "Flux-density limit B_max of the output-inductor design"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_j_rms",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_j_rms",
+      "unit": "A/m**2",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "G-10 item 5 (J)",
+      "label": "Winding current density J of the output-inductor design"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_k_u",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_k_u",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "G-10 item 5 (k_u)",
+      "label": "Window utilisation factor k_u of the output-inductor design"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_fill_max",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_fill_max",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "ENTERED",
+      "source": "G-10 item 9; D.14.3 step 3",
+      "label": "Window-use limit of the output-inductor design (G-10: ≤ 0.85, manufacturability, PROPOSED rule)"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_dt_max",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_dt_max",
+      "unit": "K",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "ENTERED",
+      "source": "G-10 item 9 (ΔT ≤ limit)",
+      "label": "Temperature-rise limit of the output inductor (insulation class: a data requirement, G-10)"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_t_winding",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_t_winding",
+      "unit": "degC",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "ENTERED",
+      "source": "G-09 R(T) = R(T₀)[1 + α_Cu(T − T₀)]",
+      "label": "Winding temperature at which the winding resistance is taken"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_gap_ratio_max",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_gap_ratio_max",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "ENTERED",
+      "source": "G-10 item 4 ('If the gap is large relative to the core cross-section … flagged OUT_OF_MODEL_RANGE')",
+      "label": "Limit of the gap ratio l_g/√A_e above which the first-pass (fringing neglected) design is flagged OUT_OF_MODEL_RANGE; no source states a value"
+    },
+    {
+      "key": "port.ac_3ph.f_out",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac_3ph.f_out",
+      "unit": "Hz",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-11 item 5 (f_out), item 13 (config.output_frequency, variant); RC-107",
+      "label": "Output frequency at the AC port (stands in for the variant item config.output_frequency)"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_di_pp",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_di_pp",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 example",
+      "label": "Worst-case peak-to-peak leg-current ripple V_dc/(4·L·f_sw)"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_i_pk",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_i_pk",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (Î including ripple), example",
+      "label": "Peak inductor current including ripple Î = √2·I_rms + ΔI/2"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_ap_req",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_ap_req",
+      "unit": "m**4",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 formula",
+      "label": "Area product required A_p = L·Î·I_rms/(k_u·B_max·J)"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_a_cu",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_a_cu",
+      "unit": "m**2",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (A_cu)",
+      "label": "Conductor cross-section A_cu = I_rms/J"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_core_choice",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_core_choice",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (chosen core); D.14.3",
+      "label": "Chosen candidate core: 1, 2 or 3 (the position l_core_1…3), 0 when no candidate meets every hard limit"
+    },
+    {
+      "key": "inv.vsi2l.stage.lc_f_res",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.lc_f_res",
+      "unit": "Hz",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-11 item 5; G-11 formulas",
+      "label": "Resonance frequency of the output LC filter f_r = 1/(2π√(LC))"
+    },
+    {
+      "key": "inv.vsi2l.stage.lc_i_c",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.lc_i_c",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-11 item 5; G-11 formulas",
+      "label": "RMS capacitor current per phase at the output frequency I_C = 2π·f_out·C·V_ph"
+    },
+    {
+      "key": "inv.vsi2l.stage.lc_gain_fout",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.lc_gain_fout",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-11 item 5; G-11 formulas",
+      "label": "No-load voltage gain of the output filter at the output frequency"
+    },
+    {
+      "key": "inv.vsi2l.stage.lc_atten_fsw_db",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.lc_atten_fsw_db",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-11 item 5; G-11 formulas",
+      "label": "No-load gain of the output filter at f_sw in dB (negative = attenuation)"
+    },
+    {
+      "key": "inv.vsi2l.stage.lc_margin_low",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.lc_margin_low",
+      "unit": "Hz",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-11 item 5; G-11 formulas",
+      "label": "Margin f_r − 10·f_out of the G-11 constraint 10·f_out < f_r (positive = met)"
+    },
+    {
+      "key": "inv.vsi2l.stage.lc_margin_high",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.lc_margin_high",
+      "unit": "Hz",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-11 item 5; G-11 formulas",
+      "label": "Margin f_sw/2 − f_r of the G-11 constraint f_r < f_sw/2 (positive = met)"
+    },
+    {
+      "key": "pos.core_candidate.a_e",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.a_e",
+      "unit": "m**2",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Effective core cross-section A_e of the candidate core (read through)",
+      "read_through": {
+        "fact": "a_e",
+        "designator": "NOM"
+      }
+    },
+    {
+      "key": "pos.core_candidate.a_w",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.a_w",
+      "unit": "m**2",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Winding window area A_w of the candidate core (read through)",
+      "read_through": {
+        "fact": "a_w",
+        "designator": "NOM"
+      }
+    },
+    {
+      "key": "pos.core_candidate.mlt",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.mlt",
+      "unit": "m",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Mean length of a turn MLT of the candidate core (read through)",
+      "read_through": {
+        "fact": "mlt",
+        "designator": "NOM"
+      }
+    },
+    {
+      "key": "pos.core_candidate.v_e",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.v_e",
+      "unit": "m**3",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Effective core volume V_e of the candidate core (read through)",
+      "read_through": {
+        "fact": "v_e",
+        "designator": "NOM"
+      }
+    },
+    {
+      "key": "pos.core_candidate.r_th_sa",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.r_th_sa",
+      "unit": "K/W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Thermal resistance surface to ambient of the wound core of the candidate core (read through)",
+      "read_through": {
+        "fact": "r_th_sa",
+        "designator": "TYP"
+      }
+    },
+    {
+      "key": "pos.core_candidate.steinmetz_k",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.steinmetz_k",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Steinmetz coefficient k (W/m³ with f in Hz and B in T) of the candidate core (read through)",
+      "read_through": {
+        "fact": "steinmetz_k",
+        "designator": "TYP"
+      }
+    },
+    {
+      "key": "pos.core_candidate.steinmetz_alpha",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.steinmetz_alpha",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Steinmetz frequency exponent α of the candidate core (read through)",
+      "read_through": {
+        "fact": "steinmetz_alpha",
+        "designator": "TYP"
+      }
+    },
+    {
+      "key": "pos.core_candidate.steinmetz_beta",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.steinmetz_beta",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09/G-10 core data; FIXTURE cores (S3-COMP)",
+      "label": "Steinmetz flux exponent β of the candidate core (read through)",
+      "read_through": {
+        "fact": "steinmetz_beta",
+        "designator": "TYP"
+      }
+    },
+    {
+      "key": "pos.core_candidate.n_turns",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.n_turns",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Turns N = ⌈L·Î/(B_max·A_e)⌉ of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.l_gap",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.l_gap",
+      "unit": "m",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Gap length l_g ≈ μ₀N²A_e/L of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.window_use",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.window_use",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Window use N·A_cu/(k_u·A_w) of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.b_pk",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.b_pk",
+      "unit": "T",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Peak flux density B̂ of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.b_ripple_pk",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.b_ripple_pk",
+      "unit": "T",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Peak of the triangular ripple flux of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.p_core",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.p_core",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Core loss by iGSE on the ripple flux of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.p_cu",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.p_cu",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Copper loss I_rms²·R_dc of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.r_dc",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.r_dc",
+      "unit": "ohm",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Winding DC resistance at the winding temperature of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.d_t",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.d_t",
+      "unit": "K",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Temperature rise (P_core + P_cu)·R_th,sa of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.gap_ratio",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.gap_ratio",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Gap ratio l_g/√A_e (fringing measure) of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.core_candidate.reject_code",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.core_candidate"
+      ],
+      "quantity_identity": "core_candidate.reject_code",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5 (outputs, rejected cores with reasons); D.14.3",
+      "label": "Rejection code: 1 window use, 2 flux, 4 temperature rise (sum); 0 feasible of the output inductor on this candidate core"
+    },
+    {
+      "key": "pos.inductor.a_e",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.a_e",
+      "unit": "m**2",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09 inputs (V_core, k, α, β; winding geometry)",
+      "label": "Effective core cross-section A_e of the output inductor's core (read through)",
+      "read_through": {
+        "fact": "a_e",
+        "designator": "NOM"
+      }
+    },
+    {
+      "key": "pos.inductor.mlt",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.mlt",
+      "unit": "m",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09 inputs (V_core, k, α, β; winding geometry)",
+      "label": "Mean length of a turn MLT of the output inductor's core (read through)",
+      "read_through": {
+        "fact": "mlt",
+        "designator": "NOM"
+      }
+    },
+    {
+      "key": "pos.inductor.v_e",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.v_e",
+      "unit": "m**3",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09 inputs (V_core, k, α, β; winding geometry)",
+      "label": "Effective core volume V_e of the output inductor's core (read through)",
+      "read_through": {
+        "fact": "v_e",
+        "designator": "NOM"
+      }
+    },
+    {
+      "key": "pos.inductor.steinmetz_k",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.steinmetz_k",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09 inputs (V_core, k, α, β; winding geometry)",
+      "label": "Steinmetz coefficient k (W/m³ with f in Hz and B in T) of the output inductor's core (read through)",
+      "read_through": {
+        "fact": "steinmetz_k",
+        "designator": "TYP"
+      }
+    },
+    {
+      "key": "pos.inductor.steinmetz_alpha",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.steinmetz_alpha",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09 inputs (V_core, k, α, β; winding geometry)",
+      "label": "Steinmetz frequency exponent α of the output inductor's core (read through)",
+      "read_through": {
+        "fact": "steinmetz_alpha",
+        "designator": "TYP"
+      }
+    },
+    {
+      "key": "pos.inductor.steinmetz_beta",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.steinmetz_beta",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "CONSTRAINT",
+      "configurability": "NOT_SETTABLE",
+      "source": "H.2 Magnetic; G-09 inputs (V_core, k, α, β; winding geometry)",
+      "label": "Steinmetz flux exponent β of the output inductor's core (read through)",
+      "read_through": {
+        "fact": "steinmetz_beta",
+        "designator": "TYP"
+      }
+    },
+    {
+      "key": "pos.inductor.n_turns",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.n_turns",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "G-09 (Faraday v = N·A_e·dB/dt)",
+      "label": "Number of turns N of the output inductor"
+    },
+    {
+      "key": "pos.inductor.a_cu",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.a_cu",
+      "unit": "m**2",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "G-09 item 5 (winding geometry)",
+      "label": "Conductor cross-section A_cu of the output-inductor winding"
+    },
+    {
+      "key": "pos.inductor.di_pp",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.di_pp",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 example",
+      "label": "Peak-to-peak ripple current V_dc/(4·L·f_sw)"
+    },
+    {
+      "key": "pos.inductor.b_ripple_pk",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.b_ripple_pk",
+      "unit": "T",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-09 Faraday",
+      "label": "Peak of the triangular ripple flux L·(ΔI/2)/(N·A_e)"
+    },
+    {
+      "key": "pos.inductor.p_core",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.p_core",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-09 item 5 (P_core), iGSE",
+      "label": "Core loss by iGSE on the triangular ripple flux"
+    },
+    {
+      "key": "pos.inductor.p_core_sine",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.p_core_sine",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-09 Steinmetz; TV-G09-001",
+      "label": "Steinmetz core loss of a sinusoidal flux of the same peak (reference; equals iGSE for a sinusoid, TV-G09-001)"
+    },
+    {
+      "key": "pos.inductor.r_dc",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.r_dc",
+      "unit": "ohm",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-09 R(T)",
+      "label": "Winding DC resistance at the winding temperature"
+    },
+    {
+      "key": "pos.inductor.p_cu",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.p_cu",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-09 item 5 (P_cu)",
+      "label": "Copper loss I_rms²·R_dc"
+    }
+  ]
+}
