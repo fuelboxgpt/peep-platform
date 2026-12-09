@@ -215,6 +215,8 @@ def tj_rule(key, param, label):
             "rhs": {"op": "sub", "args": [{"param": "pos.switch.t_j_max", "bind": "self"},
                                           {"param": "inv.vsi2l.stage.t_j_margin", "bind": "stage"}]},
             "units": "degC", "context_mode": "EACH_CONTEXT", "severity": "HARD",
+            # N-09 "UNKNOWN wherever it depends on … Tj": an entered (ASSUMED) T_j gives UNKNOWN (PR-S3THERM-006)
+            "derived_inputs": [param],
             "margin_definition": {"form": "ABSOLUTE", "safe_sign": "POSITIVE"},
             "justification": {"text": f"Junction-temperature limit of the {label} per switch position and operating point: "
                                       "T_j ≤ T_j,max − derating margin (Rev 3.0 G-08 item 9; S1 T2-08 / N-09, OI-071). "

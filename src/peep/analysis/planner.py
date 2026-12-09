@@ -123,7 +123,31 @@ def declared_group(members: Sequence[Node]) -> str | None:
     if not declared or any(len(d) != 1 for d in declared) or len(set.union(*declared)) != 1:
         return None
     (group,) = declared[0]
-    return group if group_owner(members, group) is not None else None
+    owner = group_owner(members, group)
+    if owner is None:
+        return None
+    # the policy must cover the whole cycle (PR-S3THERM-005): (b) every member's coupling sits on an edge of the cycle
+    # (an input another member produces, or an output another member reads) — a coupling on an input from outside does
+    # not make a member part of the group; (a) without the owner the members form no cycle, so the owner's unknowns
+    # cut every cycle and the runner's convergence test on them covers the whole loop
+    made = {b: n.binding_key for n in members for b in n.outputs}
+    read = {b: {n.binding_key for n in members if b in n.inputs} for n in members for b in n.inputs}
+    for n in members:
+        on_edge = False
+        for side in ("inputs", "outputs"):
+            for io in n.manifest.get(side, []):
+                if io.get("coupling") != group or not io.get("definition"):
+                    continue
+                b = binding(n.stage, io)
+                if side == "inputs" and made.get(b, n.binding_key) != n.binding_key:
+                    on_edge = True
+                if side == "outputs" and read.get(b, set()) - {n.binding_key}:
+                    on_edge = True
+        if not on_edge:
+            return None
+    if plan([n for n in members if n is not owner]).cycles:
+        return None
+    return group
 
 
 def _tarjan(keys: list[str], succ: dict[str, list[str]]) -> list[list[str]]:

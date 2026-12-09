@@ -504,7 +504,7 @@
       ],
       "implementation": {
         "entry": "peep.analysis.methods.kernels.wave_2l_carrier_based_v1_0_0:compute",
-        "source_sha256": "2c0b90f0955de84b946eb754341cb4fddf6636b7de20765f736d831934b1cafd"
+        "source_sha256": "f57c19cc6ba118cd2ad124d975d72502e7084504e316cb5528b1689d32a0b8d9"
       },
       "sources": [
         "Rev 3.0 Part G G-07",
@@ -2015,7 +2015,7 @@
       },
       "implementation": {
         "entry": "peep.analysis.methods.kernels.loss_conduction_generic_v1_0_0:compute",
-        "source_sha256": "5f55ba8a5bf080c7b61f2297a2c4bf1fc70ffc2c36dd7adb953f7cbacd1e0fea"
+        "source_sha256": "a61cc99c52c3f67d588c7ed14b7910abd4b84bc39900b37fbdeddba2df4b6e23"
       },
       "sources": [
         "Rev 3.0 Part G G-07",
@@ -4194,7 +4194,7 @@
       },
       "implementation": {
         "entry": "peep.analysis.methods.kernels.loss_switching_generic_v1_0_0:compute",
-        "source_sha256": "d07a35e4ecbc6b3948c9f015f8a800ae15f460abece88ab30079cc66ce9a7e32"
+        "source_sha256": "2668e9c6b13f6ca8f2bf6fc9175179883be7889e7c200cd59f67734e41f5df75"
       },
       "sources": [
         "Rev 3.0 Part G G-07",

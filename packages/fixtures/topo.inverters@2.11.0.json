@@ -388,6 +388,9 @@
           "units": "degC",
           "context_mode": "EACH_CONTEXT",
           "severity": "HARD",
+          "derived_inputs": [
+            "pos.switch.t_j"
+          ],
           "margin_definition": {
             "form": "ABSOLUTE",
             "safe_sign": "POSITIVE"
@@ -435,6 +438,9 @@
           "units": "degC",
           "context_mode": "EACH_CONTEXT",
           "severity": "HARD",
+          "derived_inputs": [
+            "pos.switch.t_j_diode"
+          ],
           "margin_definition": {
             "form": "ABSOLUTE",
             "safe_sign": "POSITIVE"

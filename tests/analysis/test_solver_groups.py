@@ -79,7 +79,41 @@ def test_budget_non_finite_and_growing_broyden_residual_are_the_failure_states()
     # no fixed point (Φ(x) = x + 1 + x²/10): residual grows; Broyden cannot help -> diverged, never a value
     (r,) = solver_groups.solve(lambda xs: [([x[0] + 1 + x[0] ** 2 / 10], "OK", None) for x in xs], [[1.0]],
                                pol(relaxation=1.0, max_iter=200))
-    assert r.status in ("SOLVER_DIVERGED", "SOLVER_NOT_CONVERGED") and r.status != "CONVERGED"
+    assert r.status == "SOLVER_DIVERGED"
+
+
+def test_the_1000_fold_broyden_residual_rule_is_solver_diverged_at_its_iteration():
+    """RC-101 / T-04 (PR-S3THERM-004): Φ(x) = x + 1 + x²/100 has no fixed point. The runner switches to Broyden at
+    iteration 6 and declares SOLVER_DIVERGED at iteration 7, when the residual exceeds 1000 × the smallest residual
+    SINCE THE SWITCH (7.06468e+07) — never SOLVER_NOT_CONVERGED."""
+    (r,) = solver_groups.solve(lambda xs: [([x[0] + 1 + x[0] ** 2 / 100], "OK", None) for x in xs], [[80.0]],
+                               pol(max_iter=200))
+    assert (r.status, r.method, r.switched_at, r.iterations) == ("SOLVER_DIVERGED", "BROYDEN", 6, 7)
+    assert "1000 × the smallest residual 7.06468e+07 after the switch" in r.reason
+
+
+def test_a_broyden_root_with_a_real_eigenvalue_at_or_above_one_is_runaway_never_converged():
+    """D.6 (PR-S3THERM-002): Φ(T) = 40 + 42·e^(0.05(T − 80)) has a stable root near 49 °C and an unstable one near
+    78 °C. From 78.5 °C the fixed point runs away monotonically, Broyden finds the unstable root; J_Φ there is
+    0.05·42·e^(…) ≈ 1.90 ≥ 1: thermal runaway, SOLVER_DIVERGED, with the eigenvalue recorded."""
+    f = lambda xs: [([40 + 42 * math.exp(0.05 * (x[0] - 80))], "OK", None) for x in xs]
+    (r,) = solver_groups.solve(f, [[78.5]], pol())
+    assert (r.status, r.method) == ("SOLVER_DIVERGED", "BROYDEN") and "unstable equilibrium" in r.reason
+    assert r.stability["max_real_eigenvalue"] == pytest.approx(0.05 * (40 + 42 * math.exp(0.05 * (78.0 - 80)) - 40),
+                                                               rel=0.01)
+    assert r.record("OP1")["stability"] == r.stability
+
+
+def test_an_oscillating_map_solved_by_broyden_is_a_stable_equilibrium_and_converges():
+    """Φ(x) = 100 − 2.5(x − 100): the fixed point oscillates (eigenvalue −2.5); the root is physically stable."""
+    (r,) = solver_groups.solve(linear(350.0, -2.5), [[80.0]], pol())
+    assert (r.status, r.method) == ("CONVERGED", "BROYDEN")
+    assert r.stability["max_real_eigenvalue"] == pytest.approx(-2.5, rel=1e-6)
+
+
+def test_a_fixed_point_solution_records_no_stability_estimate():
+    (r,) = solver_groups.solve(linear(10.0, 0.5), [[0.0]], pol())
+    assert r.stability is None and "stability" not in r.record("OP1")
 
 
 def test_status_is_per_context_and_a_member_status_ends_only_its_context():
@@ -155,6 +189,33 @@ def test_any_other_cycle_stays_undeclared(change):
         th["solver_group"]["group"] = "SG-X"
     p = planner.plan([_node(n.binding_key, m) for n, m in zip(nodes, mans, strict=True)])
     assert len(p.cycles) == 1 and {s.kind for s in p.steps} == {"CYCLE"}
+
+
+def _m(ins, outs, cin=None, owner=None, extra_in=None):
+    """FIXTURE manifests for planner probes (the reviewer's planner_probes.py shape)."""
+    man = {"method": "t.m", "version": "1.0.0",
+           "inputs": [{"name": i, "definition": f"t.{i}", "bind": "self", **({"coupling": cin} if cin else {})} for i in ins],
+           "outputs": [{"name": o, "definition": f"t.{o}", "bind": "self"} for o in outs],
+           "implementation": {"source_sha256": "0" * 64}}
+    if extra_in:
+        man["inputs"].append({"name": extra_in[0], "definition": f"t.{extra_in[0]}", "bind": "self", "coupling": extra_in[1]})
+    if owner:
+        man["solver_group"] = {"group": owner, "unknowns": outs}
+    return man
+
+
+def _kinds(**ms):
+    p = planner.plan(planner.nodes_of([(f"S::{k}", "S", k + "@1", man) for k, man in sorted(ms.items())]))
+    return [s.kind for s in p.steps], len(p.cycles)
+
+
+def test_a_policy_must_cover_the_whole_cycle_or_it_is_a_dependency_cycle():
+    """PR-S3THERM-005: (a) a sub-cycle among the non-owner members is not cut by the owner's unknowns; (b) a member
+    whose only coupling is on an input from outside the cycle is not declared; the plain two-member group is."""
+    assert _kinds(A=_m(["y"], ["x"], cin="SG-A"), B=_m(["x"], ["y"], cin="SG-A", owner="SG-A")) == (["SOLVER_GROUP"], 0)
+    assert _kinds(A=_m(["y", "c"], ["x"], cin="SG-A"), C=_m(["x"], ["c"], cin="SG-A"),
+                  B=_m(["x"], ["y"], cin="SG-A", owner="SG-A")) == (["CYCLE"], 1)
+    assert _kinds(A=_m(["y"], ["x"], extra_in=("z", "SG-A")), B=_m(["x"], ["y"], cin="SG-A", owner="SG-A")) == (["CYCLE"], 1)
 
 
 # ================================================================== G-08 package (acceptance 10)

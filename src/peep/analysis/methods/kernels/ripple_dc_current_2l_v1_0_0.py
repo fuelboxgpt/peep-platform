@@ -1,4 +1,5 @@
-"""``ripple.dc_current_2l`` 1.0.0 (Part G G-03) — FROZEN kernel file: never edit; a change is a new method version.
+"""``ripple.dc_current_2l`` 1.0.0 (Part G G-03) — FROZEN kernel file: edited once before the first owner
+publication (DR-068 item 11); from that publication on, never edit: a change is a new method version.
 
 RMS current of the DC-link capacitor of a two-level VSI (closed form of Kolar & Round, G-03):
 

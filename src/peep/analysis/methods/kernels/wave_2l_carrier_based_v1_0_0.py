@@ -1,4 +1,5 @@
-"""``wave.2l_carrier_based`` 1.0.0 (Part G G-07) — FROZEN kernel file: never edit; a change is a new method version.
+"""``wave.2l_carrier_based`` 1.0.0 (Part G G-07) — FROZEN kernel file: edited once before the first owner
+publication (DR-068 item 11); from that publication on, never edit: a change is a new method version.
 
 Switching-cycle-averaged device currents of the six switch positions of a two-level three-phase VSI over one
 fundamental period, sampled at N = 720 points (G-07 item 8: "N = 720 samples over 2π (≥ 360 required)").

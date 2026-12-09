@@ -1,4 +1,5 @@
-"""``loss.conduction_generic`` 1.0.0 (Part G G-07) — FROZEN kernel file: never edit; a change is a new method version.
+"""``loss.conduction_generic`` 1.0.0 (Part G G-07) — FROZEN kernel file: edited once before the first owner
+publication (DR-068 item 11); from that publication on, never edit: a change is a new method version.
 
 Conduction loss per device of the transistor and the co-packed diode at each of the six switch positions of a
 two-level three-phase VSI, from the device's on-state curves V_CE(I_C, T_j) and V_F(I_F, T_j) (lockfile section D),

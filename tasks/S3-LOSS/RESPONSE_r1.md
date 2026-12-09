@@ -45,6 +45,11 @@ After the merge, before any fix: S3-IMP, S3-LOSS (kernel and API), migration-hea
   the evaluator reads that context. Replay (DR-062): a frozen revision reads its pinned definitions and entry-checked
   values; only a frozen run that evaluated an out-of-range value would now give a different trace or verdict and be
   NOT_REPRODUCED — the right answer, as the reviewer says; the suite's frozen-design replays all reproduce.
+  *Note added after review round 2 (PR-S3LOSS-007, edit made on `task/S3-THERM`):* the sentence above is too narrow.
+  A frozen run whose rule result was already ERROR on such a value also changes: its trace gains the DESIGN_WIDE line,
+  its output hash changes, and the replay reports REPRODUCED_WITHIN_TOLERANCE (the difference is in a rule
+  explanation, not a method output). A frozen run that evaluated the value into PASS or FAIL now gives ERROR and is
+  NOT_REPRODUCED. DR-067 item 7 is corrected the same way.
 - PR-S3LOSS-001 changes no golden hash of the suite: designs that run the ripple method or the loss methods now
   enter the modulation (SPWM), and their values and hashes are as before. Designs without it would get UNKNOWN_INPUT
   for those methods (intended).

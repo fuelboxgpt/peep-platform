@@ -155,3 +155,9 @@ SOLVER_NOT_CONVERGED after 3 (`tests/db/test_s3therm_api.py`, 10 tests, and `tes
 18 tests: 28 passed after the merge).
 
 Full suite after the merge (`nice`): **2799 passed, 267 skipped, 3 failed** — the three `test_registers_in_sync.py` checks: the generated register files had not been rebuilt after the conflict resolution. Rebuilt with `build_registers.py`; `tests/contracts/test_registers_in_sync.py` re-run: 95 passed. No code changed after the full run. ruff (CI scope): clean. OpenAPI: up to date.
+
+## 10. Review round 1
+
+Fixes and responses to `REVIEW_claude_S3THERM_r1.md` (PR-S3THERM-001…008) and the S3-LOSS round-2 records
+(PR-S3LOSS-007, -008): `tasks/S3-THERM/RESPONSE_r1.md`. Full suite after the fixes: 2814 passed, 267 skipped, 0 failed.
+TV-G08-001/-N1/-N2 unchanged (fixed-point solutions are not affected by the new Broyden stability check).

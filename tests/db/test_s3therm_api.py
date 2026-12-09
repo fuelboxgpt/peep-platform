@@ -11,6 +11,7 @@ own values. Expected numbers: worksheets TV-G08-001 / D.14.2.
 """
 
 import copy
+import math
 import uuid
 
 import pytest
@@ -286,4 +287,180 @@ def test_a_changed_input_of_the_thermal_loop_stales_t_j_every_group_member_and_t
     assert len(outs_stale) == len([1 for (a, _, _) in outs(s, out["id"]) if a in GROUP])
     assert len(rules_stale) == 12                                           # both T_j rules at six switches
     put(s, rev, param(STAGE, "inv.vsi2l.stage.t_amb", op("OP1"), v(40, "degC")))
+    assert stale() == (set(), set())
+
+
+# ================================================================== review round 1 (PR-S3THERM-001 … 006)
+def _tc03_only(s, parts, values, inv=INV17):
+    """The reviewer's verdict-safety design: TC-03 on the six switches and NO T_j rule; the six TH_CASE terminals
+    declared NOT_CONNECTED (no thermal network), so a converged run can be FEASIBLE."""
+    from .test_s2runb_api import declare_thermal_nc
+    from .test_s3comp_api import tc03_values
+    rev = thermal_design(s, parts, values=values + tc03_values(), inv=inv, rules=())
+    s.call("POST", f"/revisions/{rev}/rule-instances", 201, json={"stage_path": STAGE, "constraint_key": "TC-03"})
+    declare_thermal_nc(s, rev)
+    return rev
+
+
+@pytest.mark.parametrize("case", ["N1 runaway", "missing E_sw curve"])
+def test_a_group_that_ends_without_a_solution_is_never_feasible_even_without_a_t_j_rule(stack, case):
+    """PR-S3THERM-001 (DR-069 item 4): the assessment takes each group context's status from the convergence record —
+    OUT_OF_MODEL_RANGE (TV-G08-N1 runaway) and MISSING_COMPONENT_DATA end the group without a solution: INCOMPLETE with
+    the record's status and reason, although only TC-03 (which PASSes) is checked. Control: the converged group with
+    the same rules is FEASIBLE."""
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    ctl = run(s, _tc03_only(s, dict.fromkeys(SWITCHES, ids[IGBT]), thermal_values()))
+    assert ctl["assessment"] == "FEASIBLE", ctl["assessment_reasons"]
+    if case == "N1 runaway":
+        part, values, status = igbt_variant(s, "FIX-HOT-TC", curves=_hot_curves()), thermal_values(r_th_ha=0.25), \
+            "OUT_OF_MODEL_RANGE"
+    else:
+        part, values, status = igbt_variant(s, "FIX-NO-ESW", curves={"e_sw_vs_ic_tj": None}), thermal_values(), \
+            "MISSING_COMPONENT_DATA"
+    out = run(s, _tc03_only(s, dict.fromkeys(SWITCHES, part), values))
+    (c,) = group_record(s, out["id"])["contexts"]
+    assert c["status"] == status
+    assert {r["result"] for r in results(s, out["id"])["results"]} == {"PASS"}            # TC-03 passes
+    assert out["assessment"] == "INCOMPLETE"
+    assert [x for x in out["assessment_reasons"] if x.startswith("SOLVER GROUP DID NOT CONVERGE")] == [
+        f"SOLVER GROUP DID NOT CONVERGE: SG-ET in {op('OP1')}: {status} ({c['reason']})"]
+
+
+TGRID = [-50, 0, 25, 50, 80, 100, 125, 150, 200, 300, 500]
+
+
+def _scaled_curves(a, extrapolation="FORBIDDEN"):
+    """FIXTURE (the reviewer's probe): the 125 °C column of every FIXTURE curve times h(T) = e^(−a(T − 80)) on a wide
+    T grid; a < 0 makes the losses rise with T (a = −0.05: 5 %/K)."""
+    out = {}
+    for key in ("v_ce_vs_ic_tj", "e_sw_vs_ic_tj", "v_f_vs_if_tj", "e_rr_vs_if_tj"):
+        d = curve_doc(key)
+        col = [row[1] for row in d["value"]["values"]]
+        d["axes"] = [d["axes"][0], dict(d["axes"][1], values=TGRID)]
+        d["value"] = dict(d["value"], values=[[c * math.exp(-a * (t - 80)) for t in TGRID] for c in col])
+        d["extrapolation"] = extrapolation
+        out[key] = d
+    return out
+
+
+def test_an_unstable_equilibrium_found_by_broyden_is_solver_diverged_and_its_rules_are_error(stack):
+    """PR-S3THERM-002 (D.6) and PR-S3THERM-004 (T08, T17): FIXTURE curves rising 5 %/K, 20 kW, R_th,ha 0.068 K/W. The
+    fixed point runs away monotonically, Broyden finds an equilibrium whose J_Φ has a real eigenvalue ≥ 1 (thermal
+    runaway): SOLVER_DIVERGED, eigenvalue recorded, no temperatures, the T_j rules ERROR, the assessment INCOMPLETE."""
+    s = stack
+    load_api(s, only=[IGBT])
+    part = igbt_variant(s, "FIX-POS-TC", curves=_scaled_curves(-0.05))
+    rev = thermal_design(s, dict.fromkeys(SWITCHES, part), values=thermal_values(r_th_ha=0.068, p_kw=20.0))
+    from .test_s2runb_api import declare_thermal_nc
+    declare_thermal_nc(s, rev)
+    out = run(s, rev)
+    (c,) = group_record(s, out["id"])["contexts"]
+    assert (c["status"], c["method"]) == ("SOLVER_DIVERGED", "BROYDEN") and "unstable equilibrium" in c["reason"], c
+    assert c["stability"]["max_real_eigenvalue"] >= 1.0
+    assert {(r["status"], r["value"]) for (a, _, _), r in outs(s, out["id"]).items() if a in GROUP} == {
+        ("SOLVER_DIVERGED", None)}
+    assert {(r["result"], r["code"]) for r in tj_results(s, out["id"]).values()} == {("ERROR", "SOLVER_DIVERGED")}
+    assert out["assessment"] == "INCOMPLETE"
+
+
+def _short_t_curves():
+    """FIXTURE: the FIXTURE curves on the T_j grid 25…100 °C only, values from their own linear T_j dependence, with
+    LINEAR extrapolation declared (D.8): at the converged 118 / 101 °C the values are extrapolated, kept and flagged."""
+    out = {}
+    for key in ("v_ce_vs_ic_tj", "e_sw_vs_ic_tj", "v_f_vs_if_tj", "e_rr_vs_if_tj"):
+        d = curve_doc(key)
+        rows = d["value"]["values"]
+        d["axes"] = [d["axes"][0], dict(d["axes"][1], values=[25, 100])]
+        d["value"] = dict(d["value"], values=[[r[0], r[0] + (r[1] - r[0]) * 0.75] for r in rows])
+        d["extrapolation"] = "LINEAR"
+        out[key] = d
+    return out
+
+
+def test_a_group_with_flagged_extrapolated_member_values_converges_and_keeps_the_flag(stack):
+    """PR-S3THERM-004 (T16): a member value kept with an OUT_OF_MODEL_RANGE flag (declared LINEAR extrapolation, D.8 /
+    D.11.3) lets the group go on: CONVERGED at the TV-G08-001 temperatures; the loss outputs keep the flag."""
+    s = stack
+    load_api(s, only=[IGBT])
+    part = igbt_variant(s, "FIX-SHORT-T", curves=_short_t_curves())
+    out = run(s, thermal_design(s, dict.fromkeys(SWITCHES, part)))
+    (c,) = group_record(s, out["id"])["contexts"]
+    assert (c["status"], c["iterations"]) == ("CONVERGED", 11), c
+    o = outs(s, out["id"])
+    assert round(o[("JUNCTION_TEMPERATURE", "t_j_a_hi", "OP1")]["value"], 1) == 118.3
+    assert o[("CONDUCTION_LOSS", "p_cond_t_a_hi", "OP1")]["status"] == "OUT_OF_MODEL_RANGE"
+    assert o[("CONDUCTION_LOSS", "p_cond_t_a_hi", "OP1")]["value"] is not None
+
+
+def test_with_no_thermal_analysis_the_t_j_limit_on_an_entered_t_j_is_unknown(stack):
+    """PR-S3THERM-006 (N-09: "the junction-temperature limit is UNKNOWN wherever it depends on … Tj"): the T_j rules
+    declare T_j a derived input; without the thermal analysis the entered ASSUMED 125 °C gives UNKNOWN (never PASS),
+    the trace says why, the assessment is INCOMPLETE. With the group the same rules PASS (TV-G08-001 test)."""
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    rev = thermal_design(s, dict.fromkeys(SWITCHES, ids[IGBT]), analyses=ANALYSES[:-1])
+    from .test_s2runb_api import declare_thermal_nc
+    declare_thermal_nc(s, rev)
+    out = run(s, rev)
+    tj = tj_results(s, out["id"])
+    assert len(tj) == 12 and {r["result"] for r in tj.values()} == {"UNKNOWN"}
+    assert all("not computed by a method of this run" in r["explanation"]["trace"][0] for r in tj.values())
+    assert out["assessment"] == "INCOMPLETE"
+
+
+def test_a_tampered_convergence_record_with_consistent_hashes_is_an_integrity_failure(stack, database):
+    """PR-S3THERM-003: the stored record's iterations changed and the artefact sha256 and the run's output_hash
+    re-computed to match (the reviewer's "iterations+sha+run" tamper). The stored rows still give the output hash; the
+    replay's record differs from the stored one: INTEGRITY_FAILURE, quarantine."""
+    import hashlib
+    import json
+
+    import psycopg
+
+    from peep.shared.canonical import sha256_hex
+    s = stack
+    rev, out = _frozen(s)
+    assert s.call("POST", f"/revisions/{rev}:replay", 201)["outcome"] == "REPRODUCED"
+    with psycopg.connect(database) as conn:
+        conn.execute("SET session_replication_role = replica")
+        aid = conn.execute("SELECT outputs_artifact_id FROM wp5.calculation_run WHERE id = %s", (out["id"],)).fetchone()[0]
+        doc = json.loads(bytes(conn.execute("SELECT content FROM wp2.artifact WHERE id = %s", (aid,)).fetchone()[0]))
+        doc["outputs"]["solver_groups"][0]["contexts"][0]["iterations"] = 7
+        doc["output_hash"] = sha256_hex(doc["outputs"])
+        new = json.dumps(doc, separators=(",", ":"), sort_keys=True).encode()
+        conn.execute("UPDATE wp2.artifact SET content = %s, sha256 = %s, size_bytes = %s WHERE id = %s",
+                     (new, hashlib.sha256(new).hexdigest(), len(new), aid))
+        conn.execute("UPDATE wp5.calculation_run SET output_hash = %s WHERE id = %s", (doc["output_hash"], out["id"]))
+    body = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
+    assert any("convergence record differs" in m and "iterations: stored 7, replay 11" in m
+               for m in body["details"]["mismatches"]), body["details"]["mismatches"]
+    problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")        # quarantined
+
+
+def test_a_change_entering_the_loop_at_a_later_member_stales_the_whole_group_and_the_preview_says_so(stack):
+    """PR-S3THERM-004 (T12): f_sw is read only by the switching loss, whose key sorts after the conduction loss and
+    the thermal method. A one-pass walk in key order misses the conduction loss (it reads T_j from the thermal method,
+    which becomes stale only through the totals later in the pass). The closure stales all four members and the T_j
+    rules; the impact preview names the same outputs before the save; back to 16 kHz nothing is stale."""
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    rev = thermal_design(s, dict.fromkeys(SWITCHES, ids[IGBT]))
+    out = run(s, rev)
+
+    def stale():
+        res = results(s, out["id"])
+        return ({(o["binding_key"], o["output"], o["context_key"]) for o in res["method_outputs"] if o["calc_stale"]},
+                {(r["constraint_key"], r["stage_path"], r["context_key"]) for r in res["results"] if r.get("calc_stale")})
+    import json
+    q = json.dumps([{"path": STAGE, "definition": "inv.vsi2l.stage.f_sw", "context": "DESIGN_WIDE"}])
+    pv = s.call("GET", f"/revisions/{rev}/impact-preview", 200, params={"changes": q})
+    (prun,) = pv["runs"]
+    predicted = {(o["binding_key"], o["output"], o["context_key"]) for o in prun["stale_outputs"]}
+    put(s, rev, param(STAGE, "inv.vsi2l.stage.f_sw", "DESIGN_WIDE", v(18, "kHz"), behaviour="DESIGN_VARIABLE"))
+    so, sr = stale()
+    assert {b.split("::")[1] for b, _, _ in so} == set(GROUP)
+    assert len(so) == len([1 for (a, _, _) in outs(s, out["id"]) if a in GROUP]) and len(sr) == 12
+    assert predicted == so and pv["would_stale_outputs"] == len(so)
+    put(s, rev, param(STAGE, "inv.vsi2l.stage.f_sw", "DESIGN_WIDE", v(16, "kHz"), behaviour="DESIGN_VARIABLE"))
     assert stale() == (set(), set())

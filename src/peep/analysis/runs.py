@@ -596,7 +596,7 @@ def evaluate_rules(c, revision: UUID, inputs: _Inputs, plan_doc: dict[str, Any],
     of the planner 1.0.0 shape carries no unresolved analyses or structural findings (PR-S2ST-014)."""
     results = check_rules(c, revision, inputs, EV_V1 if fmt == 1 else EV)
     assessment, counts, reasons = assess(results, plan_doc.get("unresolved_analyses", []),
-                                         plan_doc.get("structural_findings", []), outputs)
+                                         plan_doc.get("structural_findings", []), outputs, inputs.groups)
     if fmt != 1:
         reasons += warning_reasons(results)                  # OI-066: stated with the verdict
     return results, assessment, counts, reasons
@@ -772,6 +772,20 @@ def check_rules(c, revision: UUID, inputs: _Inputs, ev: PeepEvaluator = EV) -> l
             bad = _range_errors(c, revision, definition, stage, inputs, read_ctx, read)
             row = {"instance_id": iid, "constraint_key": key, "stage_path": stage, "definition_hash": dhash,
                    "severity": definition.get("severity", "HARD"), "context_key": ck}
+            # a rule may declare inputs that must be computed by a method of the run (``derived_inputs``; S3-THERM,
+            # PR-S3THERM-006, N-09 "UNKNOWN wherever it depends on … Tj"): an entered (ASSUMED) value gives UNKNOWN
+            underived = sorted({f"{p}@{resolve_bind(stage, bd)}" for p, bd in _leaves(definition)
+                                if p in definition.get("derived_inputs", ())} - {
+                k for k in used if "method" in (inputs.sources.get(k) or {})})
+            if underived and not bad:
+                out.append(row | {
+                    "result": "UNKNOWN", "code": None, "margin": None, "margin_unit": None, "relative_margin": None,
+                    "governing_context_key": None,
+                    "explanation": {"trace": [f"{k} is not computed by a method of this run (an entered value); the rule "
+                                              "declares it a derived input, so the result is UNKNOWN (N-09)"
+                                              for k in underived], "trace_truncated": False, "rejected": False,
+                                    "inputs": {k: inputs.sources.get(k, {"parameter": True}) for k in used}}})
+                continue
             if bad:
                 out.append(row | {
                     "result": "ERROR", "code": "PARAM_RANGE_VIOLATION", "margin": None, "margin_unit": None,
@@ -856,20 +870,20 @@ def out_of_range_outputs(outputs: list[dict[str, Any]] | tuple[dict[str, Any], .
             if o.get("status") == "PARAM_RANGE_VIOLATION"]
 
 
-#: per-context statuses of a solver group that gave no solution (D.4 NOT_CONVERGED; D.6 DIVERGED; S3-THERM)
-UNSOLVED = ("SOLVER_NOT_CONVERGED", "SOLVER_DIVERGED")
-
-
-def unsolved_outputs(outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...]) -> list[str]:
-    """One line per analysis and context whose solver group did not converge: such a run is never FEASIBLE, even when
-    no rule reads the group's outputs (S3-THERM, DR-069). Runs before S3-THERM have no such status."""
-    seen = sorted({(o["binding_key"], o["context_key"], o["status"]) for o in outputs if o.get("status") in UNSOLVED})
-    return [f"{b} in {ck}: {st}" for b, ck, st in seen]
+def unsolved_groups(groups: list[dict[str, Any]] | tuple[dict[str, Any], ...]) -> list[str]:
+    """One line per solver-group context whose convergence record is not CONVERGED — budget, divergence, an unstable
+    equilibrium, and every member status that ended it (OUT_OF_MODEL_RANGE runaway, MISSING_COMPONENT_DATA,
+    UNKNOWN_INPUT …): such a run is never FEASIBLE, whether or not a rule reads the group's outputs (DR-069 item 4;
+    PR-S3THERM-001). The status comes from the record itself, never from a hand-kept list of codes. Runs without a
+    solver group have no record and are assessed as before."""
+    return [f"{g['group']} in {c['context_key']}: {c['status']}" + (f" ({c['reason']})" if c.get("reason") else "")
+            for g in groups for c in g.get("contexts", []) if c.get("status") != solver_groups.CONVERGED]
 
 
 def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...] = (),
            structural: list[str] | tuple[str, ...] = (),
-           outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...] = ()) -> tuple[str, dict[str, int], list[str]]:
+           outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
+           groups: list[dict[str, Any]] | tuple[dict[str, Any], ...] = ()) -> tuple[str, dict[str, int], list[str]]:
     """AIB Rev 1.1 §6.2: "INCOMPLETE: Assessment ran, but at least one required element is missing: a structural
     finding (CV-02, STRUCTURE_UNDETERMINED), an unresolved method binding, a HARD constraint with result UNKNOWN or
     ERROR, or a required context not evaluated"; "Precedence: INFEASIBLE > INCOMPLETE > FEASIBLE".
@@ -879,7 +893,7 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
     asked for gave no valid answer (PR-S2ST-013 option b, PROPOSED; CLAUDE.md "out-of-validity results are reported,
     never extrapolated silently")."""
     out_of_range = out_of_range_outputs(outputs)
-    unsolved = unsolved_outputs(outputs)
+    unsolved = unsolved_groups(groups)
     counts = {s: 0 for s in ("PASS", "FAIL", "UNKNOWN", "ERROR", "NOT_APPLICABLE")}
     reasons: list[str] = []
     for r in results:
@@ -1449,6 +1463,36 @@ def failed_run_findings(c, run: UUID, stored_out: str | None, art: UUID | None, 
     return out
 
 
+def group_record_differences(stored: list[dict[str, Any]], replay: list[dict[str, Any]]) -> list[str]:
+    """Differences between a run's stored convergence records and the replay's (S3-THERM, PR-S3THERM-003): per group
+    and context, status, iterations, method and switch iteration exactly; residual histories of the same length and
+    each residual within the group policy's absolute tolerance."""
+    out: list[str] = []
+    by = {(g["group"], g["owner"]): g for g in replay}
+    keys = sorted(set(by) | {(g["group"], g["owner"]) for g in stored})
+    st = {(g["group"], g["owner"]): g for g in stored}
+    for key in keys:
+        a, b = st.get(key), by.get(key)
+        if a is None or b is None:
+            out.append(f"convergence record differs: group {key[0]} ({key[1]}) stored {a is not None}, replay {b is not None}")
+            continue
+        tol = float(a.get("policy", {}).get("tol_abs", 0.0))
+        ca = {c["context_key"]: c for c in a.get("contexts", [])}
+        cb = {c["context_key"]: c for c in b.get("contexts", [])}
+        for ck in sorted(set(ca) | set(cb)):
+            x, y = ca.get(ck), cb.get(ck)
+            if x is None or y is None:
+                out.append(f"convergence record differs: {key[0]} {ck}: context stored {x is not None}, replay {y is not None}")
+                continue
+            for f in ("status", "iterations", "method", "switched_at"):
+                if x.get(f) != y.get(f):
+                    out.append(f"convergence record differs: {key[0]} {ck} {f}: stored {x.get(f)!r}, replay {y.get(f)!r}")
+            rx, ry = x.get("residuals", []), y.get("residuals", [])
+            if len(rx) != len(ry) or any(abs(float(u) - float(v)) > tol for u, v in zip(rx, ry, strict=False)):
+                out.append(f"convergence record differs: {key[0]} {ck} residuals: stored {rx[:4]}…, replay {ry[:4]}…")
+    return out
+
+
 def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     """Re-run one stored calculation run of a frozen revision with the pinned methods; nothing is written (AIB §7.2
     item 4; S1 T2-13, N-10). Call as ``peep_wp5``.
@@ -1499,6 +1543,8 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         report["differences"] += bad
         return report
     fmt: Any = evidence_plan_version(doc) if doc is not None else None
+    # the verified convergence records of the run (S3-THERM): compared with the replay's below (PR-S3THERM-003)
+    stored_groups = ((doc or {}).get("outputs") or {}).get("solver_groups") or []
     inputs = gather_inputs(c, revision)
     report["inputs_from"] = "frozen content"
     if sha256_hex(input_document(inputs)) != in_hash:
@@ -1583,6 +1629,13 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     report["replay_output_hash"] = out_hash
     if out_hash == stored_out:
         report["result"] = "REPRODUCED"
+        return report
+    record = group_record_differences(stored_groups, inputs.groups)
+    if record:
+        # the record is part of the verified output document; a recomputation that takes another path (iterations,
+        # method, switch, residuals) is not the run that was stored: integrity failure, quarantine (PR-S3THERM-003)
+        report.update(result="INTEGRITY_FAILURE", stored_results_ok=False)
+        report["differences"] += record
         return report
     tol = {b: man.get("numerical_policy", {}).get("tolerance", {"rel": 0.0, "abs": 0.0}) for b, _, _, man in res}
     diffs: list[str] = []

@@ -440,7 +440,7 @@
       ],
       "implementation": {
         "entry": "peep.analysis.methods.kernels.ripple_dc_current_2l_v1_0_0:compute",
-        "source_sha256": "00ecaf81ac9bd7e847b8efddc397cf3971007b18045622dbfdd94f706f21d6a1"
+        "source_sha256": "cb125e37351a742e7092e644d92996f09896b357ca0d997d70c2fd518c58e513"
       },
       "sources": [
         "Rev 3.0 Part G G-03 (Kolar & Round closed form)",

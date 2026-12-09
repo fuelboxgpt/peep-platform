@@ -67,11 +67,13 @@ class ContextResult:
     switched_at: int | None = None
     residuals: list[float] = field(default_factory=list)
     reason: str | None = None
+    stability: dict[str, Any] | None = None      # eigenvalues of J_Φ at a Broyden solution (PR-S3THERM-002)
 
     def record(self, context_key: str) -> dict[str, Any]:
         return {"context_key": context_key, "status": self.status, "iterations": self.iterations,
                 "method": self.method, "switched_at": self.switched_at, "residuals": self.residuals,
-                **({"reason": self.reason} if self.reason else {})}
+                **({"reason": self.reason} if self.reason else {}),
+                **({"stability": self.stability} if self.stability is not None else {})}
 
 
 #: Φ: per context the current x (None: nothing to evaluate) → per context (Φ(x) or None, status, reason or None)
@@ -138,4 +140,48 @@ def solve(phi: Phi, x0: Sequence[list[float] | None], pol: Policy,
     for r in res:
         if r.status == "RUNNING":
             r.status, r.reason = NOT_CONVERGED, f"iteration budget {pol.max_iter} spent"
+    _check_stability(phi, res)
     return res
+
+
+def _check_stability(phi: Phi, res: list[ContextResult]) -> None:
+    """D.6: "Local convergence requires the spectral radius of the relaxed Jacobian to be below 1 … for the
+    electrothermal loop … ω·R_th·∂P/∂T_j < 1 approximately … or the device is in thermal runaway. Non-convergence is
+    then a real engineering finding." A relaxed fixed point cannot settle on an equilibrium whose Jacobian J_Φ has a
+    real eigenvalue ≥ 1, but Broyden finds any root of Φ(x) − x — also an unstable one, from which the device runs away.
+    So a context that converged on the Broyden branch is accepted only after J_Φ is estimated at the solution (one
+    forward-difference sweep of Φ over the unknowns, all contexts at once): a real eigenvalue ≥ 1 is runaway and the
+    context is SOLVER_DIVERGED (an equilibrium exists but the device diverges from it; PR-S3THERM-002, RC-101). The
+    eigenvalue estimate is recorded. Afterwards Φ is evaluated once more at the final x of every context, so the
+    members' last results are those of the solution."""
+    check = [i for i, r in enumerate(res) if r.status == CONVERGED and r.method == "BROYDEN"]
+    if not check:
+        return
+    base = [r.x for r in res]
+    f0 = phi(base)
+    m = len(res[check[0]].x)
+    cols = []
+    for j in range(m):
+        xs = []
+        for i, r in enumerate(res):
+            if i in check:
+                h = 1e-3 * max(1.0, float(np.max(np.abs(r.x))))
+                xs.append([v + (h if k == j else 0.0) for k, v in enumerate(r.x)])
+            else:
+                xs.append(base[i])
+        cols.append(phi(xs))
+    for i in check:
+        r = res[i]
+        if f0[i][1] != "OK" or f0[i][0] is None or any(c[i][1] != "OK" or c[i][0] is None for c in cols):
+            r.status, r.reason = DIVERGED, "the stability of the Broyden solution could not be checked (Φ gave no value)"
+            continue
+        h = 1e-3 * max(1.0, float(np.max(np.abs(r.x))))
+        jac = np.array([[(cols[j][i][0][k] - f0[i][0][k]) / h for j in range(m)] for k in range(m)])
+        ev = np.linalg.eigvals(jac)
+        real = [float(e.real) for e in ev if abs(e.imag) <= 1e-9 * max(1.0, abs(e.real))]
+        lam = max(real) if real else None
+        r.stability = {"spectral_radius": float(np.max(np.abs(ev))), "max_real_eigenvalue": lam}
+        if lam is not None and lam >= 1.0:
+            r.status, r.reason = DIVERGED, (f"unstable equilibrium (thermal runaway, D.6): J_Φ has the real eigenvalue "
+                                            f"{lam:.4g} ≥ 1 at the Broyden solution")
+    phi(base)

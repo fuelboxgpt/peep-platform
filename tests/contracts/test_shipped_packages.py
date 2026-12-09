@@ -19,7 +19,7 @@ def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     # S2-METH added params.core 1.1.0, topo.inverters 2.4.0, methods.modulation; S2-ST added params.core 1.2.0;
     # S3-METH-A added params.core 1.3.0, five method packages, topo.inverters 2.5.0 and topo.dclinks 1.1.0;
     # S3-COMP added params.core 1.4.0 and topo.inverters 2.6.0; S3-LOSS params.core 1.5.0, methods.losses 1.0.0 and
-    # topo.inverters 2.7.0; S3-THERM params.core 1.6.0, methods.losses 1.1.0, methods.thermal 1.0.0, topo.inverters 2.8.0
+    # topo.inverters 2.7.0; S3-THERM params.core 1.6.0, methods.losses 1.1.0, methods.thermal 1.0.0, topo.inverters 2.11.0
     assert len(good) == 27 and problems == []
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:

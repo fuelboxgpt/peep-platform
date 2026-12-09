@@ -1,4 +1,5 @@
-"""``loss.switching_generic`` 1.0.0 (Part G G-07, D.8) — FROZEN kernel file: never edit; a change is a new method version.
+"""``loss.switching_generic`` 1.0.0 (Part G G-07, D.8) — FROZEN kernel file: edited once before the first owner
+publication (DR-068 item 11); from that publication on, never edit: a change is a new method version.
 
 Switching loss per device — turn-on plus turn-off of the transistor, reverse recovery of the co-packed diode — at each
 of the six switch positions of a two-level three-phase VSI, from the device's energy curves E_sw(I_C, T_j) and
