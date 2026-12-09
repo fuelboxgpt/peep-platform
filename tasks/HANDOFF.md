@@ -1,7 +1,42 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-09 ~03:20 IST, at the commit that writes this line (S2-REL merged as #32; dashboard refreshed; next: S2 stage review in a new chat).
+Last updated: 2026-12-09 ~13:15 IST (S2 stage review ACCEPT → PR #35 waits for the owner; UI-02 r2 review, S3-COMP rework, S3-IMP + S3-PLAN r2 review running).
 Paste this file's link into a new chat and say "continue from the handoff".
+
+## 0. Latest state (2026-12-09 13:15 IST) — read this first
+
+**WARNING — only one chat may drive the work.** Two chats were live at once on 9 Dec 11:09–11:45: a second chat
+started from this handoff, restarted the same jobs, noticed this chat's pushes at 11:27 and stood down without pushing
+(its leftovers were local only). The leading chat is session …CFxj9jDpWxrCHfbam. **Before starting agents in a new
+chat, run `git ls-remote --heads origin` and compare with the table below; if heads are newer, another session is
+live — ask the owner which chat leads.**
+
+**Owner instruction 9 Dec 06:17 (replaces the 06:08 "one agent at a time, ask first" rule):** use parallel agents
+where justified, take the whole of S3 after S2, continue from this handoff; 06:28: continue without interruption while
+the owner is away. Nothing merges without the owner; S2 exit and gate GE are declared only by him.
+
+Work runs in worktrees under /tmp (`/tmp/wt-<task>`), each with its own PostgreSQL (ports 5551–5555). A new chat
+gets a fresh machine: add the repo, clone, fetch the task branches, recreate worktrees and databases, run with
+`PYTHONPATH=<worktree>/src`. Uncommitted work never survives a new chat — commit and push every green increment.
+The 5-hour usage limit stopped all agents at ~07:45; they resumed at 11:06 with their saved context.
+
+| Branch | Head (pushed) | State |
+|---|---|---|
+| `task/S2-ST` → **PR #35** | `fe4e7d1` | **S2 stage review done: round 3 ACCEPT** (`tasks/S2/REVIEW_claude_S2ST_r3.md`, `RESULT_r3.md`). 2,342 passed + 267 skipped. Waits for the owner: answers in `tasks/S2/DECISIONS.md` (D-1…D-7, S2ST-N-01…12, Q-4 of r2, Q-B, Q-C) and the merge. S2 exit + gate GE only after that |
+| `task/UI-02` | `99faab2` | Rework r1 done + S2-ST 3e094c1 merged by the lead (2,369 passed; vitest 123). Independent review r2 running. Needs a merge of S2-ST `fe4e7d1` (tests/text only) before its PR |
+| `task/S3-PLAN` | `ef1e149` | Review r1 ACCEPT (4 minor) → fixed (`RESPONSE_r1.md`), S2-ST 3e094c1 merged, own OI rows renumbered OI-080/081. 2,526 passed. Short r2 check running |
+| `task/S3-IMP` (on S3-PLAN) | `d6b1262` | Impact engine v1 built: per-result CALC_STALE by input fingerprints, impact summary on parameter save, `GET /revisions/{id}/impact` + preview. Migration **0020** (down_revision 0014), DR-067, RC-096/097, OI-082/083, I-01…I-06. 2,554 passed. Review r1 running |
+| `task/S3-COMP` (on S3-PLAN 0c9d556) | `f7f9e8b` | Component library built (2,558 passed): comp tables, D.8 curves, assignments with multiplicity, lockfile section D, read-through, TC-03 on six switches, FIXTURE devices. Migration **0016** (down 0014), DR-066, RC-093…095, OI-076…079. **Review r1 REWORK_REQUIRED** (3 major: FIXTURE could be approved; ambiguous fact picked silently; deleted pinned part not quarantined) — author fixing, then merges S3-PLAN ef1e149 |
+
+**Merge-order notes:** S3-COMP 0016 and S3-IMP 0020 both point at 0014 → whichever lands second must set its
+`down_revision` to the other (one line), else alembic has two heads. Register number ranges: S2-ST OI-074/075;
+S3-COMP OI-076…079, RC-093…095, DR-066; S3-PLAN OI-080/081, RC-090…092, DR-065; S3-IMP OI-082/083, RC-096/097, DR-067.
+
+Plan for the rest of S3 (packet `tasks/S3-entry/S3_PLAN_AND_PACKET.md` §3): after S3-PLAN review → S3-MAG, S3-ENV,
+S3-IMP in parallel; after S3-COMP → S3-LOSS → S3-THERM → S3-SEL; then the S3 stage review. Every open owner
+question (D-1…D-7, S2ST-N-01…10, UI02-N-*, S3-Q1…Q6, S3-PLAN N-01…N-12) is built to the recommended option and is
+PROPOSED. S3 uses FIXTURE devices only: no loss/Tj number is validated until real datasheets and a calibration
+product (OD-13) arrive.
 
 ## 1. What PEEP is and who does what
 
@@ -17,69 +52,40 @@ Paste this file's link into a new chat and say "continue from the handoff".
 
 | Code in files | Plain label | Meaning |
 |---|---|---|
-| S0 … S9 | Stage | A big step of the roadmap (S1 = data model and revisions, S2 = first web UI …) |
-| CL-xx, GD-xx, UI-xx | Build task | One piece of work = one branch = one pull request |
+| S0 … S9 | Stage | A big step of the roadmap (S1 = data model and revisions, S2 = first web UI and one calculation end to end, S3 = coupled engineering model) |
+| CL-xx, GD-xx, UI-xx, S3-xxx | Build task | One piece of work = one branch = one pull request |
 | GA … GF | Checkpoint | A gate the project must pass before the next stage |
-| GC-xx | Checkpoint question | One condition inside a checkpoint |
-| OD-xx, OD-TEN-x | Your decision | An open design choice only the owner can settle |
-| N-xx | My proposal | Something Claude decided while building; needs owner OK |
-| PR-S1-xxx, PR-S1CX-xxx | Review finding | A defect the independent Claude reviewer found |
-| CX-S1-D-xxx | Codex finding | A defect Codex found in the S1 stage review (history; Codex dropped 9 Dec) |
-| PR-S2ST-xxx | Stage review finding | A defect the independent Claude stage reviewer found (from S2) |
-| DR-xxx | Decision record | The written, approved decision (docs/adr/) |
-| RC-xxx | Reconciliation / erratum row | Appendix A: how a source statement was treated, incl. corrections to Rev 3.0 text |
+| OD-xx, D-x, S3-Qx | Your decision | An open design choice only the owner can settle |
+| N-xx, S2ST-N-xx, UI02-N-xx | My proposal | Something Claude decided while building; needs owner OK |
+| PR-<task>-xxx | Review finding | A defect an independent Claude reviewer found |
+| PR-S2ST-xxx | Stage review finding | A defect the independent Claude stage reviewer found |
+| DR-xxx | Decision record | The written decision (docs/adr/); PROPOSED until the owner approves |
+| RC-xxx | Reconciliation row | How a source statement was treated, incl. corrections |
+| OI-xxx | Open issue | Register row for something still to do |
 | IN-xx | Real-world input | Data from outside (datasheets, standards) we must not invent |
 
 ## 3. Where to find reviews and fixes
 
-For every build task there is a folder `tasks/<TASK>/`:
-- `PREREVIEW_claude_rN.md` / `REVIEW_*_rN.md` — what a reviewer found (round N).
-- `RESPONSE_rN.md` / `RESULT_rN.md` — what Claude fixed and how, plus the 5-point self-check.
-- `DECISIONS.md` — the owner's answers, word for word.
-Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
-The dashboard "Reviews" table lists every round and its verdict.
+For every build task there is a folder `tasks/<TASK>/`: `REVIEW_claude_*_rN.md` (reviewer findings, round N),
+`RESULT_rN.md` / `RESPONSE_rN.md` (what Claude fixed, plus the 5-point self-check), `DECISIONS.md` (open choices and
+the owner's answers word for word). Links: `https://github.com/fuelboxgpt/peep-platform/tree/<branch>/tasks/<TASK>`.
 
-## 4. Current state (2026-12-09 ~03:20 IST)
+## 4. Earlier state (main)
 
-| Item | State |
-|---|---|
-| main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **status/s2-rel-merged** (dashboard data: S2-REL merged, reviews, DR-063; handoff) — waiting for the owner merge. **S2-REL merged** (#32, DR-062, DR-063): section E runtime pins, RELEASE P7–P9 + read-only release check, replay with integrity verification + quarantine, switch-state checks (T2-23), screens; 3 review rounds, ACCEPT. Earlier: S2-RUN-b (#30), S2-RUN-a (#29) |
-| S2-METH | **Merged** (PR #28): method package format, frozen kernels, `dc.min_voltage_2l`, analysis plan + resolution, section C, DR-055/056; open items OI-065, OI-066 (S2-RUN) |
-| Checkpoint GE | 4 of 4 decided: Q-12, Q-13, Q-17 (DR-058, 8 Dec); OD-06 (DR-062, 9 Dec: option A, section E built in S2-REL; container digest information only; replay on a different runtime runs and reports). Gate passes at S2 exit |
-| S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
-| UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
-| UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
-| Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
-| Tests | 2,278 passed + 267 skipped on main after S2-REL; UI: 30 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
-| Owner checks | **PT-01 (install) and PT-02 (health) PASSED** on the owner's Windows PC, 2026-12-08 (app log: six packages published, server up). PT-03…PT-09 still open (PT-03 waits for S2-RUN) |
-| EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only: source PDFs (WP4A, S1 Rev 0.2, CP, AIB, v2.3) in `projects/PEEP/source/`; lineage comparison and disagreement register in `audit/consolidated/` |
-| Dashboard | Refreshed **at least every 15 minutes while work is running** and after every finished step (owner, 9 Dec; replaces 7 Dec "after every finished task only"), from `tools/dashboard/status.py` |
-| Usage limit | Agents stop at the 5-hour limit; resume each with SendMessage (work saved in its /tmp clone; restart its PostgreSQL). Run one reviewer at a time |
+main = S0 + S1 complete; S2-entry (#18); GD-01 (#19, DR-050); CL-04b (#20); CL-07b REST API + Docker stack (#21);
+UI-01a (#25), UI-01b (#26), S2-EVAL (#27), S2-METH (#28), S2-RUN-a (#29), S2-RUN-b (#30), S2-REL (#32), status (#33).
+Open status PR branch `status/s2-stage-review` (dashboard generator + earlier handoff) — waiting for the owner.
+Checkpoint GE: 4 of 4 decided (Q-12, Q-13, Q-17 DR-058; OD-06 DR-062); passes at S2 exit.
+Owner checks: PT-01, PT-02 passed (8 Dec); PT-03…PT-09 open. Carry-overs: PR-UI01A-007, -009, -013; PR-UI01B-009;
+FV-01 (before S4); LC-01 (with CL-08); P-01/P-02; one-shot migrate service (N-109); OI-068…073 (S3).
 
-## 5. Next steps, in order (no new task until the owner agrees)
+## 5. Process per build task
 
-1. **S2-REVIEW** (new chat; S2-REL merged #32): whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067 (DIRECT/DERIVED vs AIB §11) is inside S2-REL: the EWO repo attached read-only on 9 Dec (source PDFs in `projects/PEEP/source/baseline/`).
-2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
-3. ~~DR-015 fidelity levels before S2-METH.~~ Done: DR-015 is APPROVED (owner, 2026-12-08) and S2-METH is merged.
-4. ~~Then S2-REL (gate GE), Claude S2 stage review at the end (DR-061).~~ Done: S2-REL is merged (#32); the S2 stage review is item 1.
-5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
+1. Branch from the previous branch (stacked). 2. Build + tests (`pytest -q` must pass). 3. Author 5-point
+self-check. 4. Independent Claude review → fix → re-review until ACCEPT. 5. Owner decisions → `DECISIONS.md`.
+6. Owner merges the PR. Stage end: independent stage review, max 3 rounds, then the owner decides.
 
-## 6. Process per build task
-
-1. Branch from the previous branch (stacked).
-2. Build + tests (`pytest -q` must pass); CI must be green before the result report.
-3. Author self-check (5 points): requirements vs sources; claims vs code line by line;
-   tests through the real public path; owner decisions word for word; defect classes swept codebase-wide.
-4. Independent Claude review → fix → re-review until ACCEPT.
-5. Owner decisions via question card → `DECISIONS.md`.
-6. Owner merges the pull request. At the end of each stage a separate independent Claude agent reviews the whole
-   stage (DR-061, replaces Codex); if it finds defects: fix branch → self-check → owner merge → the stage reviewer
-   re-checks the fixed findings (max 3 rounds, then the owner decides).
-7. Usage: suggest a new chat from this handoff whenever it helps (long chats make every step cost more); the owner is
-   on the Max plan from 9 Dec.
-
-## 7. Running tests locally
+## 6. Running tests locally
 
 ```
 mkdir -p /tmp/pg && chown postgres /tmp/pg
@@ -88,36 +94,25 @@ su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -o '-k /tmp/pg
 pip install --break-system-packages -e ".[dev]"
 PEEP_TEST_DSN="host=/tmp/pg port=5544 user=postgres dbname=postgres" PEEP_REQUIRE_DB=1 python3 -m pytest -q
 ```
-Reviewer clones need `PYTHONPATH=<clone>/src`. Registers: edit `docs/architecture/registers/register_data.py`, then
-run `python3 registers/build_registers.py` from `docs/architecture` (writes Part T, Appendix A, xlsx and CSVs).
+Full suite ~7 min on 2 CPUs. Registers: edit `docs/architecture/registers/register_data.py`, then run
+`python3 registers/build_registers.py` from `docs/architecture`.
 
-## 8. Dashboard
+## 7. Dashboard
 
-- https://claude.ai/artifact/VFLfcZ4Kb7UVQu3Aw6zmYn (slug e4c06a29-fd19-4f31-ac44-bce4c84bcc9b); generator
-  `tools/dashboard/status.py` (in the repo since S2-entry): `python3 tools/dashboard/status.py <out_dir>`.
-- Data lives in datasets `tasks, decisions, gates, graph, phases, reviews, blockers`.
-  **The page reads `datasets/<id>.source.url`** — upload new JSON, then set `source.url` only after the upload returns.
-- Page `files/index.html`: anything filled from data must be a `data-draw` element filled inside `dash.draw`.
-- Graph menus: **Show** = "Whole roadmap, S0 to S9" (default) / "S0–S1 in detail" / "Everything not done yet" /
-  "Your decisions and inputs, and what they unblock" / "Phase Sx only"; **Focus** = pick one item to see everything
-  it needs (upstream) and everything waiting on it (downstream).
+https://claude.ai/artifact/VFLfcZ4Kb7UVQu3Aw6zmYn (slug e4c06a29-fd19-4f31-ac44-bce4c84bcc9b); generator
+`tools/dashboard/status.py`. Datasets `tasks, decisions, gates, graph, phases, reviews, blockers`; the page reads
+`datasets/<id>.source.url` — upload new JSON, then set `source.url` after the upload returns.
 
-## 9. Standing owner instructions
+## 8. Standing owner instructions
 
-- Give full prompts for other tools; don't instruct the owner to write them.
-- Always give full merge steps and links.
-- Ask decisions explicitly, with plain explanation, impact and steps.
-- Explain terms plainly. Finish current tasks before starting new ones.
-- Never invent manufacturer/standard data (label FIXTURE). UNKNOWN is never defaulted.
-- Never force-push or rewrite history. Never paste tokens.
-- Update this handoff after every major step (project copy `claude/PEEP_HANDOFF.md` and this repo copy).
-- Always suggest a new chat (or another saving) whenever it is beneficial (owner, 9 Dec).
-- No Codex: every review, per task and per stage, is done by a separate independent Claude agent (owner, 9 Dec).
-- Give specific instructions with detailed steps every time.
-- Refresh the dashboard at least every 15 minutes while working (owner, 9 Dec): update `tools/dashboard/status.py`, upload the JSON files, then point each `datasets/<id>.source.url` at them.
+- Full prompts for other tools; full merge steps and links; decisions asked explicitly in plain words with impact.
+- Never invent manufacturer/standard data (FIXTURE). UNKNOWN is never defaulted. Never force-push or rewrite history.
+- Update this handoff after every major step. Suggest a new chat whenever it saves usage.
+- No Codex: every review is done by a separate independent Claude agent (DR-061).
+- Usage: parallel agents allowed where justified (9 Dec 06:17); avoid waste.
 
-## 10. Notes
+## 9. Notes
 
-- Migration 0006's data-present guard needs a migration login that bypasses RLS (superuser/BYPASSRLS).
-- GitHub GraphQL is blocked from Claude sessions; use `gh api repos/...` (REST) for PRs and CI runs.
-- Codex (cloud) could not run tests locally in the S1 review (no network/PostgreSQL); it relied on CI logs. Dropped 9 Dec (DR-061).
+- GitHub GraphQL is blocked from Claude sessions; use `gh api repos/...` (REST).
+- Migration 0006's data-present guard needs a migration login that bypasses RLS.
+- Agents sharing a machine: never `pkill -f pytest` (kills other agents' runs).

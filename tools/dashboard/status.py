@@ -27,8 +27,8 @@ PHASES = [
      "Done 6 Dec: database baseline, topology knowledge, 2L instantiation and port binding, parameters, WORKING freeze, structure-hash replay. Codex stage review accepted (round 2)", 2),
     ("S2", "First engineering flow", "weeks 10–20", 9, 20, "S1", "XS2: requirement → run → evidence → freeze", "IN_PROGRESS",
      "Full constraint evaluator (OD-01b), method package dc.min_voltage_2l with lockfile C, TC-05 with five result states, one CalculationRun, evidence, assessment, RELEASE freeze, replay with integrity check; plus REST API and first web UI (your decision of 5 Dec)", 3),
-    ("S3", "Coupled engineering model", "weeks 18–36", 17, 36, "S2", "Review Gate 2 (REV §14)", "NOT_STARTED",
-     "Loss, thermal and component methods (G-01…G-12), component read-through with lockfile D (about 20 devices), generated envelope points, impact engine v1. Needs calibration data (OD-13)", 4),
+    ("S3", "Coupled engineering model", "weeks 18–36", 17, 36, "S2", "Review Gate 2 (REV §14)", "IN_PROGRESS",
+     "Started 9 Dec: methods in dependency order + 11 scalar methods (S3-PLAN, accepted), component library with lockfile D (S3-COMP, review r2), impact engine v1 (S3-IMP, rework), device losses (S3-LOSS, building); next magnetics, generated operating points, thermal solver groups, selection. FIXTURE devices only until calibration data (OD-13) and real datasheets arrive", 4),
     ("S4", "Generalisation: NPC, rectifier, split link", "after S3 (duration not stated)", 36, None, "S3", "NFR-010: new topologies without core code change", "NOT_STARTED",
      "dcl.split, inv.npc3l, T-type and rectifier packages, DC_BUS_3W, NP-balance method; NPC counts 22/114/12+24/102/14", 5),
     ("S5", "Hardening and migration", "parallel with S4 (duration not stated)", 36, None, "S3", "NFR-004…NFR-007 measured and met", "NOT_STARTED",
@@ -57,7 +57,8 @@ TARGET = {
 ACTUAL = {
     "S0": (0, 2, None, "5–7 Dec (1 day early)"),
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
-    "S2": (1, None, None, "started 6 Dec (4 days early); end forecast kept at the plan, 16 Dec"),
+    "S2": (1, None, None, "started 6 Dec (4 days early); stage review accepted 9 Dec (round 3); exit waits for your answers and the merge of PR #35"),
+    "S3": (4, None, None, "started 9 Dec (6 days early, in parallel with the S2 merge); end forecast kept at the plan, 22 Dec"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -131,6 +132,25 @@ TASKS = [
      "wp5.calculation_run, run_output, constraint_result; wp2.artifact, evidence, assessment_record; methods per operating point with kernel re-check, TC-05 results with margin and governing point, FEASIBLE/INCOMPLETE/INFEASIBLE, content-addressed evidence, freeze names the latest run; 2 independent review rounds, ACCEPT; S2RB-N-01…12 approved (DR-060)", 22),
     ("S2-REL", "RELEASE freeze rules, runtime pins, switch-state checks, replay with integrity check", "S2", "S2 build", "MERGED", 5, "#32", 2278, "S2-RUN-b", "",
      "Lockfile section E (software versions, DR-062); WORKING reports P6–P7, RELEASE checks P1–P9 (always refused in S2: no waivers or verification plans yet); read-only RELEASE check; replay re-runs every run with pinned methods after full integrity check incl. method hashes, quarantine + security event on tamper; half-bridge interlock/transition checks (T2-23); screens; OI-067 closed; 3 independent review rounds, ACCEPT; S2REL-N-01…15 approved (DR-063)", 23),
+    ("S2-ST", "Fixes for the whole-stage review of S2 (3 rounds)", "S2", "S2 build", "IN_REVIEW", 3, "#35", 2342, "S2-REL", "Your answers D-1…D-7, S2ST-N-01…12, Q-B, Q-C; then your merge of PR #35",
+     "Stage review r1 (4 major) → fixed; r2 (1 new major: range check depended on the pinned package version) → fixed; r3 ACCEPT. Verdict INCOMPLETE per AIB §6.2, range checks, replay integrity, lock stages, evidence links, database guards", 23),
+    ("UI-02", "Web UI part 3: requirements, allocations, plan, operating points, run, results, evidence, release check", "S2", "S2 build", "IN_REVIEW", 3, "", 2374, "S2-ST", "Your answers (D-6, UI02-N-01…25); PR after #35 is merged",
+     "Screens for the S2 chain: INCOMPLETE → declare 6 terminals not connected → FEASIBLE → freeze → replay in the browser; review r1 REWORK (2 major) → fixed; r2 ACCEPT, 5 minor fixed", 24),
+    ("S3-entry", "S3 plan, your S3 decisions, first S3 packet", "S3", "S3 build", "IN_REVIEW", 3, "", None, "S2-ST", "Your answers S3-Q1…Q6 (built to the recommended options meanwhile)",
+     "Ten S3 tasks in order; real-world inputs named (calibration product, device datasheets, Gate 2 tolerance)", 25),
+    ("S3-PLAN", "Methods run in dependency order + 11 scalar method packages", "S3", "S3 build", "IN_REVIEW", 3, "", 2526, "S3-entry", "Your answers N-01…N-13; PR after #35",
+     "Planner 2.0.0 (dependency order, cycle refused, status propagation), currents, modulation index, DC-link ripple/ESR/hold-up/precharge, rectifier, efficiency; worksheet chain 146.44 A / 0.9036 / 82.75 A / 102.7 W; review r1 ACCEPT, r2 ACCEPT", 26),
+    ("S3-COMP", "Component library, lockfile section D, read-through", "S3", "S3 build", "IN_REVIEW", 3, "", 2616, "S3-PLAN", "Your answers C-01…C-16; 4 minor review points being fixed",
+     "Parts, datasheet facts with test conditions, curves without extrapolation, assignment with parallel count, pinned in lockfile D and checked on replay, blocking-voltage check on six switches, FIXTURE devices; r1 REWORK (3 major) → fixed", 27),
+    ("S3-IMP", "Impact engine v1: which results a change makes out of date", "S3", "S3 build", "IN_REVIEW", 3, "", 2658, "S3-PLAN, S3-COMP", "Your answers I-01…I-07 (review r2 ACCEPT)",
+     "Per-result out-of-date flags by input fingerprints (incl. component assignments), impact summary on save, preview route; r1 REWORK (1 major) → fixed; stacked on S3-COMP", 28),
+    ("S3-LOSS", "Device losses: waveform, conduction and switching losses", "S3", "S3 build", "IN_REVIEW", 1, "", 2773, "S3-COMP", "Independent review round 2 running (with S3-THERM)",
+     "Waveform, conduction and switching losses per switch and diode from curves in lockfile D; closed forms agree within 0.02 %; T_j never defaulted; position and stage totals", 29),
+    ("S3-MAG", "Magnetics methods", "S3", "S3 build", "IN_REVIEW", 2, "", 2697, "S3-COMP", "Rework of review r1 (2 major: resonance guard never fires; built inductor's flux not checked)", "G-10 core loss and winding methods with FIXTURE cores", 30),
+    ("S3-INT", "Integration: one stack, one merged topology and parameter version", "S3", "S3 build", "PLANNED", 0, "", None, "S3-THERM, S3-MAG, S3-ENV", "", "Merge all S3 branches; single topo.inverters / params.core version carrying every S3 binding (OI-097)", 30),
+    ("S3-ENV", "Generated operating points (envelope corners)", "S3", "S3 build", "IN_REVIEW", 1, "", 2711, "S3-PLAN", "Independent review round 1 running", "Envelope corners, grids and named points with stable keys; runs over the generated set (worksheet: 30 points, 139.12 / 146.44 / 154.58 A); UNKNOWN bounds never defaulted", 31),
+    ("S3-THERM", "Thermal network and electro-thermal solver groups", "S3", "S3 build", "IN_REVIEW", 1, "", 2726, "S3-LOSS", "Reworked S3-LOSS merged (stack PLAN→COMP→IMP→LOSS→THERM); independent review round 1 running", "Losses and junction temperature solved together (SG-ET): worksheet TV-G08-001 converges in 11 iterations (T_j 118.3 C); not converged = INCOMPLETE, never FEASIBLE; T_j-limit rules", 32),
+    ("S3-SEL", "Component selection", "S3", "S3 build", "PLANNED", 0, "", None, "S3-THERM", "", "Candidate parts checked and ranked", 33),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -143,12 +163,26 @@ GATES = [
     ("GB", "S1 parameter work", "Unit library, value state, DESIGN_WIDE, reverse-path option", 4, 4, "PASSED", ""),
     ("GC", "S1 exit", "Lockfile C, sys root, net identity, GATE ports, TH_CASE, freeze roles, dcl.2w oracle, unbound ports, analysis plan", 9, 9, "PASSED", "S1 stage review accepted by Codex, 6 Dec"),
     ("GD", "S2 evaluator", "OD-01c comparison plan, OD-01b engine (OD-01a belongs to GA)", 2, 2, "PASSED", "Passed 7 Dec: PEEP evaluator (DR-050)"),
-    ("GE", "S2 exit", "Source of v_dc, method package ID, writes during IN_REVIEW, runtime pins", 4, 4, "OPEN", "All four decided: Q-12, Q-13, Q-17 on 8 Dec (DR-058); OD-06 on 9 Dec (DR-062, pin versions now). Passes at S2 exit"),
+    ("GE", "S2 exit", "Source of v_dc, method package ID, writes during IN_REVIEW, runtime pins", 4, 4, "OPEN", "All four decided (DR-058, DR-062). S2 stage review accepted 9 Dec (round 3); passes when you merge PR #35 and declare the S2 exit"),
     ("GF", "Battery increment / S5", "OD-05 register, Q-14…Q-16, CP §6 change note, release-record typing", 0, 4, "NOT_PREPARED", "Prepared before S5 (OD-05 deferred to S5 on 6 Dec)"),
 ]
 
 # id, title, raised in, status, needed by, urgency (NOW / NEXT / LATER / DONE), count
 DECISIONS = [
+    ("D-1", "Stage review: seven planned S2 tests were not built. Build the cheap three now, move four to S3 in writing (recommended and built)", "S2 stage review", "OPEN", "S2 exit", "NOW", 1),
+    ("D-2", "Stage review: when is a design FEASIBLE? Follow the source: INCOMPLETE with an unresolved analysis or open structure findings (recommended and built)", "S2 stage review", "OPEN", "S2 exit", "NOW", 1),
+    ("D-3", "Stage review: check stored results and the evidence file on every replay; mismatch = tampering (recommended and built)", "S2 stage review", "OPEN", "S2 exit", "NOW", 1),
+    ("D-4", "Stage review: out-of-range inputs refused at entry and the rule becomes ERROR (recommended and built); OI-064, OI-066 to S3", "S2 stage review", "OPEN", "S2 exit", "NOW", 1),
+    ("D-5", "Stage review: keep the API (token in the header); impact summary comes with S3 (recommended)", "S2 stage review", "OPEN", "S2 exit", "NOW", 1),
+    ("D-6", "Stage review: screens for the S2 chain (UI-02) before or after the S2 exit", "S2 stage review", "OPEN", "S2 exit", "NOW", 1),
+    ("D-7", "Stage review: rewrite the workflow file and review template without Codex (recommended and built)", "S2 stage review", "OPEN", "S2 exit", "NOW", 1),
+    ("S2ST-N", "My S2 fix proposals S2ST-N-01…12 (lock stages, range adoption, replay of old designs, …) — all built to the recommended option", "S2 stage review", "OPEN", "S2 exit", "NOW", 12),
+    ("Q-B/Q-C", "Stage review r3: database-level erase of a run with no recorded verdict (Q-B); runs recording packages without a new edit counter (Q-C)", "S2 stage review r3", "OPEN", "S2 exit", "NOW", 2),
+    ("UI02-N", "Screen proposals UI02-N-01…25 (run list, not-connected declaration, milestone control, 'done' meaning, freeze headline tone, …)", "UI-02", "OPEN", "UI-02 merge", "NOW", 25),
+    ("S3PLAN-N", "S3 planner proposals N-01…N-13 (missing producer = entered value or UNKNOWN, out-of-model-range keeps the verdict, …)", "S3-PLAN", "OPEN", "S3-PLAN merge", "NEXT", 13),
+    ("S3COMP-C", "Component library proposals C-01…C-16 (FIXTURE only, manual entry, section D content, equal current sharing, ESR conditions, …)", "S3-COMP", "OPEN", "S3-COMP merge", "NEXT", 16),
+    ("S3IMP-I", "Impact engine proposals I-01…I-06 (live report, cache table, preview, freeze rule unchanged, old runs, later staleness kinds)", "S3-IMP", "OPEN", "S3-IMP merge", "NEXT", 6),
+    ("S3-Q", "S3 start: calibration product (OD-13), real devices, parallel devices (OD-08), solver groups (DR-014), stale results (DR-033), datasheet entry, task order", "S3-entry", "OPEN", "S3 start", "NOW", 6),
     ("S2-PLAN-0.2", "Revised S2 plan rev 0.2 (sign-in key, N.2 conventions, S2-entry items)", "S2-entry review", "APPROVED", "—", "DONE", 1),
     ("PACKETS", "Task packets CL-04b, GD-01 and S2 rev 0.1 approved, with your answers", "6 Dec", "APPROVED", "—", "DONE", 3),
     ("DR-051", "S2 first-build choices: React UI, N.2 routes, passkey in UI-01, install key + launcher sign-in", "S2-entry", "APPROVED", "—", "DONE", 4),
@@ -244,15 +278,26 @@ GRAPH = [
     ("S2-RUN", "S2-RUN Calculation run, evidence, assessment", "task", "DONE", "S2-METH", "S2"),
     ("S2-REL", "S2-REL RELEASE freeze and replay check", "task", "DONE", "S2-RUN, OD-TEN-4, OD-06", "S2"),
     ("GE", "GE Gate (S2 exit decisions)", "gate", "PLANNED", "S2-RUN", "S2"),
-    ("S2REV", "S2-REVIEW stage review of all S2 by an independent Claude agent (DR-061)", "task", "PLANNED", "S2-REL", "S2"),
-    ("S2X", "S2 exit (requirement → run → evidence → freeze)", "milestone", "PLANNED", "S2-REL, S2REV, GE, UI-01", "S2"),
+    ("S2REV", "S2-REVIEW stage review of all S2, 3 rounds, accepted (DR-061)", "task", "DONE", "S2-REL", "S2"),
+    ("S2-ST", "S2-ST Fixes for the stage review (PR #35, waits for your merge)", "task", "IN_PROGRESS", "S2REV", "S2"),
+    ("UI-02", "UI-02 Screens for the S2 chain (review accepted)", "task", "IN_PROGRESS", "S2-ST", "S2"),
+    ("D-S2ST", "Your answers D-1…D-7, S2ST-N, Q-B, Q-C (stage review)", "decision", "BLOCKING", "S2REV", "S2"),
+    ("S2X", "S2 exit (requirement → run → evidence → freeze)", "milestone", "PLANNED", "S2-REL, S2REV, S2-ST, D-S2ST, GE, UI-01", "S2"),
     # S3
     ("IN-CAL", "IN-CAL Calibration data (OD-13; you or suppliers)", "input", "PLANNED", "", "S3"),
     ("IN-COMP", "IN-COMP Datasheets for about 20 devices", "input", "PLANNED", "", "S3"),
-    ("S3-LOSS", "S3-LOSS Loss, thermal, component methods", "task", "PLANNED", "S2X, IN-CAL", "S3"),
-    ("S3-COMP", "S3-COMP Component library, lockfile D", "task", "PLANNED", "S2X, IN-COMP", "S3"),
-    ("S3-ENV", "S3-ENV Envelope points, impact engine", "task", "PLANNED", "S2X", "S3"),
-    ("S3X", "S3 exit (Review Gate 2)", "milestone", "PLANNED", "S3-LOSS, S3-COMP, S3-ENV", "S3"),
+    ("D-S3Q", "Your answers S3-Q1…Q6 (built to the recommended options meanwhile)", "decision", "BLOCKING", "", "S3"),
+    ("S3-PLAN", "S3-PLAN Methods in dependency order, 11 scalar methods (accepted)", "task", "IN_PROGRESS", "S2-ST", "S3"),
+    ("S3-COMP", "S3-COMP Component library, lockfile D (accepted)", "task", "IN_PROGRESS", "S3-PLAN", "S3"),
+    ("S3-IMP", "S3-IMP Impact engine v1 (accepted)", "task", "IN_PROGRESS", "S3-COMP", "S3"),
+    ("S3-LOSS", "S3-LOSS Device losses (rework done)", "task", "IN_PROGRESS", "S3-COMP", "S3"),
+    ("S3-MAG", "S3-MAG Magnetics methods (rework)", "task", "IN_PROGRESS", "S3-COMP", "S3"),
+    ("S3-ENV", "S3-ENV Generated operating points (review r1)", "task", "IN_PROGRESS", "S3-PLAN", "S3"),
+    ("S3-THERM", "S3-THERM Thermal and solver groups (review r1)", "task", "IN_PROGRESS", "S3-LOSS", "S3"),
+    ("S3-INT", "S3-INT Integration into one stack", "task", "PLANNED", "S3-THERM, S3-MAG, S3-ENV, S3-IMP", "S3"),
+    ("S3-SEL", "S3-SEL Component selection", "task", "PLANNED", "S3-INT", "S3"),
+    ("S3REV", "S3-REVIEW stage review of all S3", "task", "PLANNED", "S3-IMP, S3-ENV, S3-SEL", "S3"),
+    ("S3X", "S3 exit (Review Gate 2)", "milestone", "PLANNED", "S2X, S3REV, D-S3Q, IN-CAL, IN-COMP", "S3"),
     # S4
     ("S4-TOPO", "S4-TOPO NPC, T-type, rectifier, split link", "task", "PLANNED", "S3X", "S4"),
     ("S4-NP", "S4-NP DC_BUS_3W and NP balance", "task", "PLANNED", "S4-TOPO", "S4"),
@@ -357,6 +402,20 @@ REVIEWS = [
     ("S2-REL", "Claude review r1", "Independent Claude", 0, 1, 6, 5, "REWORK_REQUIRED", 59),
     ("S2-REL", "Claude review r2", "Independent Claude", 0, 0, 1, 2, "ACCEPT", 60),
     ("S2-REL", "Claude review r3", "Independent Claude", 0, 0, 0, 0, "ACCEPT", 61),
+    ("S2 stage", "Stage review r1", "Independent Claude", 0, 4, 7, 1, "REWORK_REQUIRED", 62),
+    ("UI-02", "Claude review r1", "Independent Claude", 0, 2, 8, 3, "REWORK_REQUIRED", 63),
+    ("S2 stage", "Stage review r2", "Independent Claude", 0, 1, 3, 2, "REWORK_REQUIRED", 64),
+    ("S3-PLAN", "Claude review r1", "Independent Claude", 0, 0, 4, 4, "ACCEPT", 65),
+    ("S2 stage", "Stage review r3", "Independent Claude", 0, 0, 3, 2, "ACCEPT", 66),
+    ("S3-COMP", "Claude review r1", "Independent Claude", 0, 3, 8, 5, "REWORK_REQUIRED", 67),
+    ("UI-02", "Claude review r2", "Independent Claude", 0, 0, 5, 3, "ACCEPT", 68),
+    ("S3-PLAN", "Claude review r2", "Independent Claude", 0, 0, 0, 2, "ACCEPT", 69),
+    ("S3-IMP", "Claude review r1", "Independent Claude", 0, 1, 4, 3, "REWORK_REQUIRED", 70),
+    ("S3-COMP", "Claude review r2", "Independent Claude", 0, 0, 4, 2, "ACCEPT", 71),
+    ("S3-IMP", "Claude review r2", "Independent Claude", 0, 0, 1, 1, "ACCEPT", 72),
+    ("S3-LOSS", "Claude review r1", "Independent Claude", 0, 1, 3, 2, "REWORK_REQUIRED", 73),
+    ("S3-COMP", "Claude review r3", "Independent Claude", 0, 0, 0, 1, "ACCEPT", 74),
+    ("S3-MAG", "Claude review r1", "Independent Claude", 0, 2, 5, 2, "REWORK_REQUIRED", 75),
     ("S2-RUN-a", "Claude review r1", "Independent Claude", 0, 1, 5, 4, "REWORK_REQUIRED", 55),
     ("S2-RUN-a", "Claude review r2", "Independent Claude", 0, 0, 0, 4, "ACCEPT", 56),
     ("S2-EVAL", "Claude review r1", "Independent Claude", 0, 4, 8, 6, "ACCEPT_WITH_CHANGES", 49),
@@ -384,7 +443,17 @@ def progress(phase, status):
         stack.extend(deps[n])
     work = [rows[n] for n in seen if rows[n][2] == "task" and rows[n][5] == phase]
     done = sum(1 for r in work if r[3] == "DONE")
-    return (round(100 * done / len(work)) if work else 0), done, len(work)
+    # Partial credit for tasks under way (owner, 9 Dec: show S3 progress while it runs): a task with a TASKS row counts
+    # by its workflow step (Build 0.1 while building, review 0.4, rework 0.5, your decisions 0.8, your merge 0.9).
+    credit = {0: 0.1, 1: 0.4, 2: 0.5, 3: 0.8, 4: 0.9}
+    step = {t[0]: (t[4], t[5]) for t in TASKS}
+    score = 0.0
+    for r in work:
+        if r[3] == "DONE":
+            score += 1
+        elif r[0] in step and step[r[0]][0] in ("IN_PROGRESS", "IN_REVIEW"):
+            score += credit.get(step[r[0]][1], 0)
+    return (round(100 * score / len(work)) if work else 0), done, len(work)
 
 
 def write(out, name, cols, rows, extra_meta=()):
