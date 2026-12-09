@@ -147,7 +147,7 @@ TASKS = [
     ("S3-LOSS", "Device losses: waveform, conduction and switching losses", "S3", "S3 build", "IN_REVIEW", 3, "", 2773, "S3-COMP", "Your answers L-01…L-13 (review r2 ACCEPT)",
      "Waveform, conduction and switching losses per switch and diode from curves in lockfile D; closed forms agree within 0.02 %; T_j never defaulted; position and stage totals", 29),
     ("S3-MAG", "Magnetics methods", "S3", "S3 build", "IN_REVIEW", 3, "", 2732, "S3-COMP", "Your answers M-01…M-11 (review r2 ACCEPT; minors go into the integration step)", "G-10 core loss and winding methods with FIXTURE cores", 30),
-    ("S3-INT", "Integration: one stack, one merged topology and parameter version", "S3", "S3 build", "IN_REVIEW", 1, "", 3014, "S3-THERM, S3-MAG, S3-ENV", "Built (main + all S3 branches; topology 2.12.0; cross-feature test); reviewed within the S3 stage review", "Merge all S3 branches; single topo.inverters / params.core version carrying every S3 binding (OI-097)", 30),
+    ("S3-INT", "Integration: one stack, one merged topology and parameter version", "S3", "S3 build", "IN_REVIEW", 1, "", 3025, "S3-THERM, S3-MAG, S3-ENV", "Built incl. accepted THERM/ENV fixes (3,025 passed); S3 stage review running", "Merge all S3 branches; single topo.inverters / params.core version carrying every S3 binding (OI-097)", 30),
     ("S3-ENV", "Generated operating points (envelope corners)", "S3", "S3 build", "IN_REVIEW", 3, "", 2733, "S3-PLAN", "Your answers E-01…E-18 (review r3 ACCEPT; minors go to the stage-review fixes)", "Envelope corners, grids and named points with stable keys; runs over the generated set (worksheet: 30 points, 139.12 / 146.44 / 154.58 A); UNKNOWN bounds never defaulted", 31),
     ("S3-THERM", "Thermal network and electro-thermal solver groups", "S3", "S3 build", "IN_REVIEW", 3, "", 2814, "S3-LOSS", "Your answers T-01…T-11 (review r2 ACCEPT; 4 minor go to the stage-review fixes)", "Losses and junction temperature solved together (SG-ET): worksheet TV-G08-001 converges in 11 iterations (T_j 118.3 C); not converged = INCOMPLETE, never FEASIBLE; T_j-limit rules", 32),
     ("S3-SEL", "Component selection", "S3", "S3 build", "IN_PROGRESS", 0, "", None, "S3-INT", "Being built", "Candidate parts checked and ranked", 33),
@@ -296,7 +296,7 @@ GRAPH = [
     ("S3-THERM", "S3-THERM Thermal and solver groups (accepted)", "task", "IN_PROGRESS", "S3-LOSS", "S3"),
     ("S3-INT", "S3-INT Integration into one stack (built)", "task", "IN_PROGRESS", "S3-THERM, S3-MAG, S3-ENV, S3-IMP", "S3"),
     ("S3-SEL", "S3-SEL Component selection (building)", "task", "IN_PROGRESS", "S3-INT", "S3"),
-    ("S3REV", "S3-REVIEW stage review of all S3", "task", "PLANNED", "S3-IMP, S3-ENV, S3-SEL", "S3"),
+    ("S3REV", "S3-REVIEW stage review of all S3 (running)", "task", "IN_PROGRESS", "S3-IMP, S3-ENV, S3-SEL", "S3"),
     ("S3X", "S3 exit (Review Gate 2)", "milestone", "PLANNED", "S2X, S3REV, D-S3Q, IN-CAL, IN-COMP", "S3"),
     # S4
     ("S4-TOPO", "S4-TOPO NPC, T-type, rectifier, split link", "task", "PLANNED", "S3X", "S4"),
