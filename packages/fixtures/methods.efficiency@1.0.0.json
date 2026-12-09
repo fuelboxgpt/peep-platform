@@ -1,0 +1,293 @@
+{
+  "package": "methods.efficiency",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S3-METH-A (PROPOSED). Methods eff.stage and eff.chain (G-12; eff.weighted is not built). Stage efficiencies in the vectors are FIXTURE. eff.chain is the cumulative form of the product (one stage per application). Equations, assumptions, errors and golden vectors SRC (Rev 3.0 Part G; worksheets/); manifest field values the sources do not state (kind, tolerances, input bindings, object type) FIXTURE. No manufacturer data. Status DRAFT until the owner publishes it (DR-055 item 2).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.3.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "eff.stage",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "p_out",
+          "definition": "port.ac_3ph.p",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_in",
+          "definition": "port.dc_bus.p",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "eta",
+          "definition": "inv.vsi2l.stage.eta",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_loss",
+          "definition": "inv.vsi2l.stage.p_loss",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "eta[1], p_loss[W] = f(p_out[W], p_in[W])",
+      "assumptions": [
+        "Both powers at consistent boundaries of the same operating mode, so nothing is counted twice (G-12)",
+        "Inverting mode: DC port in, AC port out"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G12-S3A-01",
+          "inputs": {
+            "p_out": 97500,
+            "p_in": 100000
+          },
+          "expect": {
+            "outputs": {
+              "eta": 0.975,
+              "p_loss": 2500.0
+            }
+          },
+          "tolerance_abs": 1e-09,
+          "source": "DERIVED from G-12 (η = P_out/P_in, P_loss = P_in − P_out) with the FIXTURE inverter efficiency 0.975 of the G-12 example"
+        },
+        {
+          "id": "TV-G12-S3A-02",
+          "inputs": {
+            "p_out": 100001,
+            "p_in": 100000
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: P_out > P_in is an inconsistent boundary"
+        },
+        {
+          "id": "TV-G12-S3A-03",
+          "inputs": {
+            "p_out": 97500,
+            "p_in": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: P_in ≤ 0"
+        },
+        {
+          "id": "TV-G12-S3A-04",
+          "inputs": {
+            "p_out": 97500,
+            "p_in": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.eff_stage_v1_0_0:compute",
+        "source_sha256": "1423548d893a7ce89632c0c7dcbac8fab2a6bd1907dbcffed645e0cc565d4d7d"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-12"
+      ]
+    },
+    {
+      "method": "eff.chain",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "eta_in",
+          "definition": "port.dc_bus.eta_chain_in",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "eta_stage",
+          "definition": "inv.vsi2l.stage.eta",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "eta_chain",
+          "definition": "port.ac_3ph.eta_chain",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "eta_chain[1] = f(eta_in[1], eta_stage[1])",
+      "assumptions": [
+        "η_chain = Π η_i in cumulative form: chain efficiency at the stage input times the stage efficiency (G-12)",
+        "Stage efficiencies at consistent power boundaries per mode (G-12)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G12-CHAIN-1",
+          "inputs": {
+            "eta_in": 0.975,
+            "eta_stage": 0.99
+          },
+          "expect": {
+            "outputs": {
+              "eta_chain": 0.96525
+            }
+          },
+          "tolerance_abs": 1e-09,
+          "source": "worksheets G12 normal-mode chain, step 1 (SRC; FIXTURE stage efficiencies): rectifier · DC link"
+        },
+        {
+          "id": "TV-G12-CHAIN-2",
+          "inputs": {
+            "eta_in": 0.96525,
+            "eta_stage": 0.975
+          },
+          "expect": {
+            "outputs": {
+              "eta_chain": 0.941119
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "worksheets G12 normal-mode chain, step 2: · inverter"
+        },
+        {
+          "id": "TV-G12-CHAIN-3",
+          "inputs": {
+            "eta_in": 0.941119,
+            "eta_stage": 0.995
+          },
+          "expect": {
+            "outputs": {
+              "eta_chain": 0.9364
+            }
+          },
+          "tolerance_abs": 5e-05,
+          "source": "worksheets G12 normal-mode chain, step 3: · filter = 0.9364 (SRC)"
+        },
+        {
+          "id": "TV-G12-CHAIN-BAT",
+          "inputs": {
+            "eta_in": 0.945945,
+            "eta_stage": 0.995
+          },
+          "expect": {
+            "outputs": {
+              "eta_chain": 0.9412
+            }
+          },
+          "tolerance_abs": 5e-05,
+          "source": "worksheets G12 battery-mode chain = 0.9412 (SRC; FIXTURE)"
+        },
+        {
+          "id": "TV-G12-S3A-11",
+          "inputs": {
+            "eta_in": 0,
+            "eta_stage": 0.99
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: η outside (0, 1] (worksheets chain_efficiency)"
+        },
+        {
+          "id": "TV-G12-S3A-12",
+          "inputs": {
+            "eta_in": 0.975,
+            "eta_stage": 1.01
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: η > 1"
+        },
+        {
+          "id": "TV-G12-S3A-13",
+          "inputs": {
+            "eta_in": null,
+            "eta_stage": 0.99
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: a missing efficiency is UNKNOWN_INPUT, never 1"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.eff_chain_v1_0_0:compute",
+        "source_sha256": "7d59aef456fb3a2863b316fa70ee6f3f96f25cc9b66d0b798542b5e3588d24f6"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-12",
+        "worksheets/peep_methods.py chain_efficiency"
+      ]
+    }
+  ]
+}

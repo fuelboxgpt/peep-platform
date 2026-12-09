@@ -1,0 +1,122 @@
+{
+  "package": "topo.dclinks",
+  "version": "1.1.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "FIXTURE — GC-07 APPROVED by the owner on 2026-12-05 (option a). Structure of dcl.2w from the DCP-001 GC-07 proposal; no source defines it (S1 Q-10), so it stays a FIXTURE until the WP4A owner supplies a sourced structure. Topology key 'dcl' with variant '2w' so that the reference reads dcl/2w@1.0.0. Port name DC_2W as in S1 §4.1 (owner decision N-56, 2026-12-05; the GC-07 proposal said DC_OUT). pos.cap_bank terminal names A/K and the one-element bank (parallel count is a parameter, OD-08): FIXTURE. Version 1.1.0 (S3-METH-A, PROPOSED): analysis bindings DC_LINK_HOLDUP → dc.holdup and DC_LINK_PRECHARGE → dc.precharge (^1.0; analysis keys NEW, FIXTURE names). Structure unchanged from 1.0.0.",
+  "requires": [
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.1.0"
+    }
+  ],
+  "object_types": [
+    {
+      "key": "pos.cap_bank",
+      "kind": "LEAF",
+      "terminals": [
+        {
+          "name": "A",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        },
+        {
+          "name": "K",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        }
+      ]
+    },
+    {
+      "key": "dcl.2w.stage",
+      "kind": "COMPOSITE",
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        }
+      ],
+      "ports": [
+        {
+          "name": "DC_2W",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "P",
+            "neg": "N"
+          },
+          "power_flow": "BIDIR"
+        }
+      ],
+      "slots": [
+        {
+          "name": "cap_bank",
+          "type": "pos.cap_bank",
+          "role": "CAPACITOR_BANK",
+          "ordinal": 1
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "cap_bank.A"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "cap_bank.K"
+          ]
+        }
+      ]
+    }
+  ],
+  "topologies": [
+    {
+      "key": "dcl",
+      "conversion_function": "DC_LINK",
+      "family": "DC_LINK",
+      "isolation": "NONE",
+      "power_flow_capability": "BI",
+      "variant": "2w",
+      "revision": "1.1.0",
+      "change_class": "MINOR",
+      "root": "dcl.2w.stage",
+      "operating_modes": [],
+      "method_bindings": [
+        {
+          "analysis": "DC_LINK_HOLDUP",
+          "required": false,
+          "candidates": [
+            {
+              "method": "dc.holdup",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "DC_LINK_PRECHARGE",
+          "required": false,
+          "candidates": [
+            {
+              "method": "dc.precharge",
+              "version": "^1.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

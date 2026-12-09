@@ -1,0 +1,379 @@
+{
+  "package": "methods.ac",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S3-METH-A (PROPOSED). Methods ac.three_phase_current and ac.three_phase_power (G-01). Equations, assumptions, errors and golden vectors SRC (Rev 3.0 Part G; worksheets/); manifest field values the sources do not state (kind, tolerances, input bindings, object type) FIXTURE. No manufacturer data. Status DRAFT until the owner publishes it (DR-055 item 2).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.3.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "ac.three_phase_current",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "p",
+          "definition": "port.ac_3ph.p",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "v_ll",
+          "definition": "port.ac_3ph.v_ll_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "pf",
+          "definition": "port.ac_3ph.pf",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "i_l",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "i_l[A] = f(p[W], v_ll[V], pf[1])",
+      "assumptions": [
+        "Balanced three-phase system, sinusoidal fundamentals (G-01 item 4)",
+        "PF = cos φ: no harmonics (G-01 item 4)",
+        "PF in (0, 1]; a signed-PF variant is a separate method (G-01 item 9)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G01-001",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 415,
+            "pf": 1.0
+          },
+          "expect": {
+            "outputs": {
+              "i_l": 139.1199
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G01-001 (SRC, G-01)"
+        },
+        {
+          "id": "TV-G01-002",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 415,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "i_l": 146.442
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G01-002 (SRC, G-01)"
+        },
+        {
+          "id": "TV-G01-003",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 415,
+            "pf": 0.9
+          },
+          "expect": {
+            "outputs": {
+              "i_l": 154.5777
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G01-003 (SRC, G-01)"
+        },
+        {
+          "id": "TV-G01-004",
+          "inputs": {
+            "p": 125000,
+            "v_ll": 415,
+            "pf": 1.0
+          },
+          "expect": {
+            "outputs": {
+              "i_l": 173.9
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G01-004 (SRC value 173.900 A at 125 kVA). Input form DERIVED: S entered as P at PF 1, because I = S/(√3·V_LL) is this equation at PF 1; a separate S-input method version is not built"
+        },
+        {
+          "id": "TV-G01-005",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 415.0,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "i_l": 146.442681
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "worksheets TV-G01-005 (SRC: kV invariance). The run converts an entered 0.415 kV to the manifest unit V before the kernel, so the kernel vector is the 415 V case at the tight tolerance; the conversion is proven through an API run"
+        },
+        {
+          "id": "TV-G01-N1",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 415,
+            "pf": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "worksheets TV-G01-N1 (SRC, G-01 item 10)"
+        },
+        {
+          "id": "TV-G01-N2",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 0,
+            "pf": 0.9
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "worksheets TV-G01-N2 (SRC, G-01 item 10)"
+        },
+        {
+          "id": "TV-G01-N3",
+          "inputs": {
+            "p": "NaN",
+            "v_ll": 415,
+            "pf": 0.9
+          },
+          "expect": {
+            "status": "INVALID_INPUT"
+          },
+          "source": "worksheets TV-G01-N3 (SRC, G-01 item 10: NaN is INVALID_INPUT). JSON has no NaN: the vector carries a non-number; the float NaN is tested through the kernel"
+        },
+        {
+          "id": "TV-G01-S3A-01",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 415,
+            "pf": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: a missing PF is UNKNOWN_INPUT, never 1.0 (G-01 item 10)"
+        },
+        {
+          "id": "TV-G01-S3A-02",
+          "inputs": {
+            "p": 100000,
+            "v_ll": 415,
+            "pf": 1.2
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: PF > 1 (G-01 item 10)"
+        },
+        {
+          "id": "TV-G01-S3A-03",
+          "inputs": {
+            "p": -1,
+            "v_ll": 415,
+            "pf": 0.9
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: P < 0 is outside the unsigned method"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.ac_three_phase_current_v1_0_0:compute",
+        "source_sha256": "19365fbf48068358cbf81243a3df8236a01a1a23be090d2c15257ce647d0580e"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-01",
+        "worksheets/peep_methods.py three_phase_line_current",
+        "RC-015"
+      ]
+    },
+    {
+      "method": "ac.three_phase_power",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "p",
+          "definition": "port.ac_3ph.p",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "pf",
+          "definition": "port.ac_3ph.pf",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "s",
+          "definition": "port.ac_3ph.s",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "VA",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "q",
+          "definition": "port.ac_3ph.q",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "VA",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "s[VA], q[var] = f(p[W], pf[1])",
+      "assumptions": [
+        "Balanced three-phase system, sinusoidal fundamentals; PF = cos φ (G-01 item 4)",
+        "Q is a magnitude; a signed-PF variant is a separate method (G-01 item 9)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G01-S3A-11",
+          "inputs": {
+            "p": 100000,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "s": 105263.157895,
+              "q": 32868.410518
+            }
+          },
+          "tolerance_abs": 0.001,
+          "source": "DERIVED from G-01 item 3: S = P/PF = 105263.158 VA, Q = S·√(1 − PF²) = 32868.411 var"
+        },
+        {
+          "id": "TV-G01-S3A-12",
+          "inputs": {
+            "p": 118750,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "s": 125000.0
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "DERIVED: the 125 kVA case of worksheets TV-G01-004 (P = 125 kVA × 0.95)"
+        },
+        {
+          "id": "TV-G01-S3A-13",
+          "inputs": {
+            "p": 100000,
+            "pf": 1.0
+          },
+          "expect": {
+            "outputs": {
+              "s": 100000.0,
+              "q": 0.0
+            }
+          },
+          "tolerance_abs": 1e-09,
+          "source": "DERIVED: PF 1 gives S = P and Q = 0"
+        },
+        {
+          "id": "TV-G01-S3A-14",
+          "inputs": {
+            "p": 100000,
+            "pf": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: PF ≤ 0 (G-01 item 10)"
+        },
+        {
+          "id": "TV-G01-S3A-15",
+          "inputs": {
+            "p": 100000,
+            "pf": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: a missing PF is UNKNOWN_INPUT (G-01 item 10)"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.ac_three_phase_power_v1_0_0:compute",
+        "source_sha256": "3f80b424e9ea098e32ba4a0b83e3fae43cb5d8ab3d4b05fbe9f96147ab560c0e"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-01"
+      ]
+    }
+  ]
+}

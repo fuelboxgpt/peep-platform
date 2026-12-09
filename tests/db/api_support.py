@@ -25,7 +25,10 @@ from peep.knowledge.loader import load_file, publish_package
 ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packages" / "fixtures"
 PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0", "sys.roots@1.0.0", "topo.dclinks@1.0.0",
-            "params.core@1.0.0", "params.core@1.1.0", "params.core@1.2.0", "topo.inverters@2.4.0", "methods.modulation@1.0.0"]   # S2-METH
+            "params.core@1.0.0", "params.core@1.1.0", "params.core@1.2.0", "topo.inverters@2.4.0", "methods.modulation@1.0.0",   # S2-METH
+            # S3-METH-A: scalar method packages, their definitions and the topology versions that bind them
+            "params.core@1.3.0", "methods.ac@1.0.0", "methods.modindex@1.0.0", "methods.dclink@1.0.0",
+            "methods.rectifier@1.0.0", "methods.efficiency@1.0.0", "topo.inverters@2.5.0", "topo.dclinks@1.1.0"]
 APP_PASSWORD = "fixture-app-password-0123456789"      # FIXTURE: throwaway test database only
 BASE_URL = "http://127.0.0.1:8080"
 
