@@ -1038,8 +1038,8 @@ def test_a_rule_without_a_method_checks_a_range_published_after_the_values_were_
     assert (review["revision_state"], review["assessment"], review["assessment_reasons"]) == \
         ("IN_REVIEW", "INCOMPLETE", [RANGE_ERROR])
     need = (f"{HEADROOM}: params.core 1.2.0 declares a permitted range (>= 0) that this design has not recorded in its "
-            "lockfile, so it cannot be frozen as it is; return the design to draft and run it again (the run records "
-            "the package)")
+            "lockfile, so it cannot be frozen as it is; return the design to draft and submit it again (submitting, an "
+            "allocation or a run records the package)")
     assert need in review["findings"] and params_core_pins(database, rev2) == ["1.1.0"]
     body = problem(working_freeze(s, rev2), 409, "FREEZE_POLICY_UNMET")
     assert body["details"]["failed"] == ["P1"]
