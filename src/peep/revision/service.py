@@ -381,6 +381,8 @@ class RevisionServiceImpl:
                       "passed, blocking, findings) VALUES (%s,%s,%s,%s,%s,%s,%s)",
                       (self.tenant, revision, eid, ch.precondition, ch.passed, blocking, Jsonb(list(ch.findings))))
         if passed:
+            with as_module(c, "peep_wp5"):                # PR-S3IMP-002: a frozen revision keeps no staleness cache
+                wp5_port.drop_stale_cache(c, revision)
             claim_edit(c, revision, None)                 # before the state change: TR-4 freezes the row once FROZEN
             self._transition(c, ctx, revision, "IN_REVIEW", "FROZEN")
             c.execute("UPDATE wp2.design_revision SET state = 'FROZEN', freeze_class = %s, frozen_at = now(), "

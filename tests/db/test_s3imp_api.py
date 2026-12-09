@@ -415,3 +415,215 @@ def test_a_new_operating_point_stales_the_rule_over_the_envelope_but_no_result_o
     assert rule["calc_stale"] is True
     assert rule["stale_reasons"][0] == "rule definition, inputs, units, validity ranges or operating points changed"
     assert f"now also reads port.dc_bus.v_dc_lo@{DC} in ENV-S3B/MID" in rule["stale_reasons"]
+
+
+# ================================================================== review round 1 (tasks/S3-IMP/REVIEW_claude_S3IMP_r1.md)
+def _tc05_design(s):
+    """The S2 reference design with the shipped TC-05 (WORST_CASE_OVER_ENVELOPE), the requirement allocated DIRECT to
+    its other input v_dc_lo, and v_ll_rms_required entered DESIGN_WIDE and in both points (reviewer probe C17)."""
+    from .test_s2runb_api import OP1, OP2
+    from .test_s2runb_api import setup as s2_setup
+    from .test_s3plan_api import REQ_M, STAGE
+    _, rev = s2_setup(s, requirement=False)
+    assert s.client.post(f"/api/v1/revisions/{rev}/requirements", json=REQ_M | {"key": "REQ-DC-01", "value": 650}
+                         ).status_code == 201
+    assert s.client.post(f"/api/v1/revisions/{rev}/allocations", json={
+        "requirement": "REQ-DC-01", "kind": "DIRECT", "stage_path": STAGE, "constraint_key": "TC-05",
+        "input_definition": "port.dc_bus.v_dc_lo", "input_bind": "self:DC_IN"}).status_code == 201
+    put(s, rev, *(param(AC, "port.ac_3ph.v_ll_rms_required", c, v(400)) for c in ("DESIGN_WIDE", OP1, OP2)))
+    return rev
+
+
+def test_the_shipped_tc05_is_stale_when_a_design_wide_value_it_reads_outside_the_aggregation_changes(stack):
+    """PR-S3IMP-001 (MAJOR). TC-05 over the envelope is evaluated at DESIGN_WIDE: V_LL,req outside min_over is read
+    at DESIGN_WIDE even when every point overrides it. Before the fix the old run (PASS, +39.62 V) was shown current,
+    the save summary and the preview were 0, and a new run gave FAIL (−44.38 V)."""
+    s = stack
+    rev = _tc05_design(s)
+    out = run(s, rev)
+    (r,) = [x for x in results(s, out["id"])["results"] if x["constraint_key"] == "TC-05"]
+    assert (r["result"], round(r["margin"], 2), r["calc_stale"]) == ("PASS", 39.62, False)
+    pv = preview(s, rev, (AC, "port.ac_3ph.v_ll_rms_required", "DESIGN_WIDE"))
+    assert pv["would_stale_constraint_results"] == 1
+    body = save(s, rev, param(AC, "port.ac_3ph.v_ll_rms_required", "DESIGN_WIDE", v(480)))
+    assert body["impact"]["stale_constraint_results"] == 1 and body["impact"]["newly_stale_constraint_results"] == 1
+    (r,) = [x for x in results(s, out["id"])["results"] if x["constraint_key"] == "TC-05"]
+    assert r["calc_stale"] is True
+    assert r["stale_reasons"] == [f"input port.ac_3ph.v_ll_rms_required@{AC} changed in DESIGN_WIDE"]
+    (n,) = [x for x in results(s, run(s, rev)["id"])["results"] if x["constraint_key"] == "TC-05"]
+    assert (n["result"], round(n["margin"], 2)) == ("FAIL", -44.38)       # the oracle: the result did change
+
+
+def test_an_each_context_rule_with_an_envelope_aggregation_is_stale_in_every_point(stack):
+    """PR-S3IMP-001, same class (probe C18b): an EACH_CONTEXT rule whose body aggregates over the envelope reads every
+    point, so a change in LOW can change the result in HIGH."""
+    from .test_s3plan_api import REQ_M, STAGE, _or_rule, fixture_packages, publish
+    s = stack
+    packages, inv = fixture_packages("imp_each", [], {}, version=21,
+                                     constraints=[_or_rule() | {"key": "TC-93", "context_mode": "EACH_CONTEXT"}])
+    publish(s, *packages)
+    rev = design(s, points=("HIGH", "LOW"), inv=inv)
+    put(s, rev, param(DC, "port.dc_bus.v_dc_lo", op("HIGH"), v(700)), param(DC, "port.dc_bus.v_dc_lo", op("LOW"), v(500)))
+    assert s.client.post(f"/api/v1/revisions/{rev}/requirements", json=REQ_M | {"key": "REQ-V-04", "value": 600}
+                         ).status_code == 201
+    assert s.client.post(f"/api/v1/revisions/{rev}/allocations", json={
+        "requirement": "REQ-V-04", "kind": "DIRECT", "stage_path": STAGE, "constraint_key": "TC-93",
+        "input_definition": "port.ac_3ph.v_ll_rms_required", "input_bind": "self:AC_OUT"}).status_code == 201
+    out = run(s, rev)
+    before = {x["context_key"]: x["governing_context_key"] for x in results(s, out["id"])["results"]}
+    save(s, rev, param(DC, "port.dc_bus.v_dc_lo", op("LOW"), v(650)))
+    stale = {x["context_key"]: x["calc_stale"] for x in results(s, out["id"])["results"]}
+    assert stale == {op("HIGH"): True, op("LOW"): True}
+    after = {x["context_key"]: x["governing_context_key"] for x in results(s, run(s, rev)["id"])["results"]}
+    assert after[op("HIGH")] != before[op("HIGH")]                         # HIGH's result did change
+
+
+def test_the_preview_validates_every_field_of_a_change(stack):
+    """PR-S3IMP-003: a change that names nothing of the revision is 422 naming the field, never "nothing would go
+    stale"."""
+    s = stack
+    rev, _ = chain(s)
+    for change, field in (((AC, "port.ac_3ph.P", "DESIGN_WIDE"), "changes[0].definition"),
+                          ((AC, "port.ac_3ph.p@9.9.9", "DESIGN_WIDE"), "changes[0].definition"),
+                          (("sys/inverter[9]:AC_OUT", "port.ac_3ph.p", "DESIGN_WIDE"), "changes[0].path"),
+                          ((AC, "port.ac_3ph.p", "ENV-S3/OP9"), "changes[0].context"),
+                          ((AC, "port.ac_3ph.p", "design_wide"), "changes[0].context")):
+        b = preview(s, rev, (AC, "port.ac_3ph.p", "DESIGN_WIDE"), change, status=422)
+        assert b["code"] == "REQ_SCHEMA_INVALID" and b["details"]["field"] == field.replace("[0]", "[1]"), b
+
+
+def test_freezing_deletes_the_cache_rows_of_the_revision(stack, database):
+    """PR-S3IMP-002: cache rows written while the revision was a DRAFT are deleted in the freeze transaction."""
+    s = stack
+    rev, _ = chain(s)
+    save(s, rev, param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(90, "kW")))
+    n = "SELECT count(*) FROM wp5.stale_index WHERE design_revision_id = %s"
+    assert db_rows(database, n, rev)[0][0] == 7                           # RUN + six stale outputs
+    run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    assert db_rows(database, n, rev)[0][0] == 7                           # IN_REVIEW keeps the cache
+    freeze(s, rev)
+    assert db_rows(database, n, rev) == [(0,)]
+
+
+def test_an_analysis_removed_from_the_plan_stales_only_its_results(stack):
+    """Review gap (a): "no longer computed"."""
+    s = stack
+    rev, out = chain(s)
+    planned(s, rev, *(k(a) for a in (CURRENT, MOD, RIPPLE)))
+    stale = stale_outputs(s, out["id"])
+    assert set(stale) == all_outputs(analyses=(ESR,))
+    assert all(r[0].startswith("no longer computed") for r in stale.values())
+
+
+def test_a_rule_over_the_envelope_reading_a_method_output_is_stale_when_its_producer_is(stack):
+    """Review gap (b), probe C21: the upstream of a result over the envelope is looked up in each point it read."""
+    from .test_s3plan_api import STAGE, fixture_packages, publish
+    s = stack
+    ripple_max = {"call": "max_over", "args": [{"lambda": {"var": "ctx", "body": {
+        "param": "port.dc_bus.i_ripple_rms", "bind": "self:DC_IN"}}}]}
+    rule = {"key": "TC-94", "version": "1.0.0", "kind": "PARAMETRIC", "scope_kind": "STAGE",
+            "scope_selector": {"call": "objects", "args": [], "filter": {"role": "STAGE", "within": "stage"}},
+            "lhs": ripple_max, "comparator": "LE", "rhs": {"param": "port.dc_bus.i_dc", "bind": "self:DC_IN"},
+            "units": "A", "context_mode": "WORST_CASE_OVER_ENVELOPE", "severity": "HARD",
+            "margin_definition": {"form": "ABSOLUTE", "safe_sign": "POSITIVE"},
+            "justification": {"text": "FIXTURE S3-IMP test rule", "sources": ["FIXTURE"]}, "source_kind": "TOPOLOGY"}
+    binds = {"AC_LINE_CURRENT": "ac.three_phase_current", "MODULATION_INDEX": "mod.index",
+             "DC_LINK_RIPPLE_CURRENT": "ripple.dc_current_2l", "DC_LINK_ESR_LOSS": "cap.esr_loss"}
+    packages, inv = fixture_packages("imp_up", [], binds, version=22, constraints=[rule])
+    publish(s, *packages)
+    rev = design(s, points=("OP1", "OP2"), inv=inv)
+    put(s, rev, *chain_values(), *chain_values(pf=0.9, v_dc=700.0, point="OP2")[3:])
+    planned(s, rev, *(k(a) for a in CHAIN))
+    req = {"key": "REQ-I-01", "statement": "FIXTURE: DC current limit", "verification_method": "ANALYSIS",
+           "source": "FIXTURE", "relation": "MAX", "value": 100, "unit": "A"}
+    assert s.client.post(f"/api/v1/revisions/{rev}/requirements", json=req).status_code == 201
+    assert s.client.post(f"/api/v1/revisions/{rev}/allocations", json={
+        "requirement": "REQ-I-01", "kind": "DIRECT", "stage_path": STAGE, "constraint_key": "TC-94",
+        "input_definition": "port.dc_bus.i_dc", "input_bind": "self:DC_IN"}).status_code == 201
+    out = run(s, rev)
+    save(s, rev, param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(120, "kW")))
+    (rule_r,) = [x for x in results(s, out["id"])["results"] if x["constraint_key"] == "TC-94"]
+    assert rule_r["calc_stale"] is True
+    assert f"upstream {k(RIPPLE)} in {op('OP1')} is stale" in rule_r["stale_reasons"]
+
+
+def test_the_preview_of_a_design_wide_change_skips_a_point_that_overrides_it(stack):
+    """Review gap (c)."""
+    s = stack
+    rev, _ = chain(s)
+    save(s, rev, param(AC, "port.ac_3ph.p", op("OP1"), v(100, "kW")))       # an OP1 layer, same value
+    pv = preview(s, rev, (AC, "port.ac_3ph.p", "DESIGN_WIDE"))
+    assert {o["context_key"] for o in pv["runs"][0]["stale_outputs"]} == {op("OP2")}
+
+
+def test_an_in_review_revision_is_stale_when_a_newer_definition_brings_a_range(stack):
+    """Review gap (d), probe C15 in review: an IN_REVIEW revision reads the newest validity range (PR-S2ST-013); the
+    envelope rule that reads v_dc_lo is stale once a version with a range is published (staleness is not limited to
+    DRAFT)."""
+    import copy
+
+    from peep.knowledge.loader import load_file
+
+    from .api_support import FIX
+    from .test_s3plan_api import publish
+    s = stack
+    rev = _or_design(s)
+    out = run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    doc = copy.deepcopy(load_file(FIX / "params.core@1.4.0.json"))
+    doc["version"], doc["label"] = "1.9.0", "FIXTURE params.core 1.9.0 (S3-IMP test): v_dc_lo with a validity range"
+    for d in doc.get("definitions", doc.get("parameters", [])):
+        if d["key"] == "port.dc_bus.v_dc_lo":
+            d["validity"] = {"min": 0, "max": 600}
+    publish(s, doc)
+    (rule,) = results(s, out["id"])["results"]
+    assert rule["calc_stale"] is True and report(s, rev)["revision_state"] == "IN_REVIEW"
+
+
+def test_the_summary_counts_only_the_runs_with_a_stale_result(stack):
+    """Review gap (e): two runs, the older stale, the newer current."""
+    s = stack
+    rev, _ = chain(s)
+    save(s, rev, param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(90, "kW")))
+    run(s, rev)
+    body = save(s, rev, param(DC, "port.dc_bus.eta_chain_in", "DESIGN_WIDE", v(0.97, "")))
+    assert (body["impact"]["stale_runs"], body["impact"]["stale_outputs"]) == (1, 6)
+    assert report(s, rev)["stale_runs"] == 1
+
+
+def test_a_format_1_run_stores_no_fingerprints(stack, database, monkeypatch):
+    """Review gap (f): only plan format 2 runs record wp5.run_input (format 1 is the S2 replay format)."""
+    from peep.analysis import runs
+    s = stack
+    rev = design(s)
+    put(s, rev, *chain_values())
+    planned(s, rev, *(k(a) for a in CHAIN))
+    with monkeypatch.context() as mp:
+        mp.setattr(runs, "PLAN_VERSION", 1)
+        old = run(s, rev)
+    new = run(s, rev)
+    q = "SELECT count(*) FROM wp5.run_input WHERE run_id = %s"
+    assert db_rows(database, q, old["id"]) == [(0,)] and db_rows(database, q, new["id"])[0][0] > 0
+
+
+# ================================================================== component data (S3-COMP) and staleness
+def test_a_changed_component_assignment_stales_only_the_results_that_read_its_data(stack):
+    """Lead's step 6: read-through component facts enter the run's bindings with a DATASHEET source that names the
+    component revision, its content hash and the multiplicity (S3-COMP DR-066), so they are VALUE fingerprints. A
+    re-assigned position stales the TC-03 result on that position only; an unassigned one too (the value is gone)."""
+    from .test_s3comp_api import IGBT, LOW, SWITCHES, assign, load_api, tc03_design, tc03_results
+    s = stack
+    ids = load_api(s, only=[IGBT, LOW])
+    rev = tc03_design(s)
+    for p in SWITCHES:
+        assign(s, rev, p, ids[IGBT])
+    out = run(s, rev)
+    assert not any(r["calc_stale"] for r in tc03_results(s, out["id"]).values())
+    assign(s, rev, SWITCHES[2], ids[LOW])
+    s.call("DELETE", f"/revisions/{rev}/component-assignments", 204, params={"path": SWITCHES[5]})
+    stale = {p: r["calc_stale"] for p, r in tc03_results(s, out["id"]).items()}
+    assert stale == {p: p in (SWITCHES[2], SWITCHES[5]) for p in SWITCHES}
+    reasons = tc03_results(s, out["id"])[SWITCHES[2]]["stale_reasons"]
+    assert reasons and all(f"pos.switch.v_block_rated@{SWITCHES[2]}" in x for x in reasons)
+    assert s.call("GET", f"/runs/{out['id']}", 200)["staleness"]["current"] is False

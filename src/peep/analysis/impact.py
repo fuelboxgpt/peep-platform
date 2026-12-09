@@ -47,6 +47,8 @@ from peep.analysis import planner
 from peep.analysis import runs as R
 from peep.analysis.evaluator.engine import DESIGN_WIDE
 from peep.db.session import as_module, unit_of_work
+from peep.design_model import revision_port as wp4a_port
+from peep.parameters import revision_port as wp3_port
 from peep.revision import state_port as wp2
 from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
@@ -127,13 +129,41 @@ def fingerprint_rows(inputs: R._Inputs, plan: planner.Plan, rules: Sequence[Rule
     for e in rules:
         used = sorted({f"{p}@{R.resolve_bind(e.stage_path, bd)}" for p, bd in R._leaves(e.definition)})
         each = e.definition.get("context_mode") == "EACH_CONTEXT"
+        agg = aggregates_over_envelope(e.definition)
         for ck in (ctx_list if each else [None]):
             plan_fp = sha256_hex({"definition_hash": e.definition_hash, "inputs": e.inputs, "signature": e.signature,
-                                  "validity": e.validity, "operating_points": None if ck else list(inputs.op_keys)})
+                                  "validity": e.validity,
+                                  "operating_points": list(inputs.op_keys) if (ck is None or agg) else None})
             out.append(InputRow("RULE", e.instance_id, ck, "PLAN", "plan", "", None, plan_fp))
-            for rctx in ([ck] if ck else ctx_list):
+            for rctx in rule_read_contexts(ck, agg, inputs.op_keys):
                 out += [_input_row("RULE", e.instance_id, ck, k, rctx, inputs, producers) for k in used]
     return out
+
+
+ENVELOPE_AGGREGATIONS = ("max_over", "min_over")
+
+
+def aggregates_over_envelope(node: Any) -> bool:
+    """Whether a rule expression contains an aggregation over the operating envelope (``max_over`` / ``min_over``)."""
+    if isinstance(node, dict):
+        return node.get("call") in ENVELOPE_AGGREGATIONS or any(aggregates_over_envelope(v) for v in node.values())
+    if isinstance(node, list):
+        return any(aggregates_over_envelope(v) for v in node)
+    return False
+
+
+def rule_read_contexts(ck: str | None, agg: bool, op_keys: Sequence[str]) -> list[str]:
+    """The contexts a rule result reads its leaves in, as the evaluator reads them (PR-S3IMP-001):
+
+    * a result over the envelope (``ck`` None) is evaluated at DESIGN_WIDE (``check_constraint(…, DESIGN_WIDE)``): a
+      leaf outside an aggregation reads the DESIGN_WIDE value only (``Bindings.lookup(key, None)``), a leaf inside one
+      reads every operating point (layer, else DESIGN_WIDE) — so DESIGN_WIDE and every point;
+    * a result per context reads its own context, and — when the rule aggregates over the envelope — every point too.
+    The superset is safe: a context read that does not change the result can only give a false stale."""
+    points = list(op_keys) or [DESIGN_WIDE]
+    if ck is None:
+        return list(dict.fromkeys([DESIGN_WIDE, *points]))
+    return list(dict.fromkeys([ck, *points])) if agg else [ck]
 
 
 def state_rows(c, revision: UUID) -> tuple[R._Inputs, list[InputRow]]:
@@ -349,6 +379,32 @@ def parse_changes(raw: Any) -> list[ChangeSpec]:
     return out
 
 
+def validate_changes(c, revision: UUID, changes: Sequence[ChangeSpec]) -> None:
+    """Every change names something of the revision (PR-S3IMP-003): a visible parameter definition (and, if a version is
+    given, a published version of it), an element path of the revision (object, port or net), and DESIGN_WIDE or an
+    operating context of the revision. Otherwise REQ_SCHEMA_INVALID naming ``changes[i].<field>`` — never a silent
+    "nothing would go stale". Call as ``peep_wp5``."""
+    with as_module(c, "peep_wp4a"):
+        paths = set().union(*wp4a_port.path_sets(c, revision).values())
+    with as_module(c, "peep_wp3"):
+        contexts = {k for _, k, _ in wp3_port.contexts(c, revision)} | {DESIGN_WIDE}
+    for i, ch in enumerate(changes):
+        key, _, version = ch.definition.partition("@")
+        versions = {r[0] for r in c.execute(
+            "SELECT p.version FROM wp3.parameter_definition_version d JOIN wp2.package_version p "
+            "ON p.id = d.package_version_id WHERE d.key = %s", (key,)).fetchall()}
+        if not versions or (version and version not in versions):
+            raise PortError("REQ_SCHEMA_INVALID", f"changes[{i}].definition: {ch.definition} is not a visible parameter "
+                            "definition" + (f" version (published: {', '.join(sorted(versions))})" if versions else ""),
+                            details={"field": f"changes[{i}].definition"})
+        if ch.path not in paths:
+            raise PortError("REQ_SCHEMA_INVALID", f"changes[{i}].path: {ch.path} is not an element of the revision",
+                            details={"field": f"changes[{i}].path"})
+        if ch.context not in contexts:
+            raise PortError("REQ_SCHEMA_INVALID", f"changes[{i}].context: {ch.context} is not DESIGN_WIDE or an "
+                            "operating context of the revision", details={"field": f"changes[{i}].context"})
+
+
 def _reach(by_consumer: dict[tuple, list[InputRow]], reached) -> Any:
     """consumer -> reasons why the change reaches it: a reached row of its own, or a reached producer (transitively)."""
     memo: dict[tuple, list[str]] = {}
@@ -477,6 +533,7 @@ class ImpactServiceImpl:
         with self._uow() as c:
             self._known(c, revision)
             specs = list(changes())
+            validate_changes(c, revision, specs)
             return (*preview(c, revision, specs), specs)
 
     def before_save(self, ctx: CallContext, revision: UUID) -> ImpactReport | None:
