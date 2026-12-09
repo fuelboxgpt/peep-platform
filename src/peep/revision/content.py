@@ -35,6 +35,7 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
     with as_module(c, "peep_wp5"):
         plan = wp5_port.serialise(c, revision)
         allocations = wp5_port.serialise_allocations(c, revision)
+        rule_instances = wp5_port.serialise_rule_instances(c, revision)
     requirements = wp2_req.serialise(c, revision)
     body = lockfile.sections(c, revision)
     out = {**structure, **parameters, "lockfile_package_pins": body["A"], "lockfile_topology_pins": body["B"]}
@@ -47,6 +48,10 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
         out["requirements"] = requirements
     if allocations:
         out["allocations"] = allocations
+    if rule_instances:                              # S3-COMP (P-16): only when present
+        out["topology_rule_instances"] = rule_instances
+    if body["D"]:                                   # section D only when present (S3-COMP), as the plan above
+        out["lockfile_component_pins"] = body["D"]
     return out
 
 

@@ -179,6 +179,7 @@ class VerificationOut(BaseModel):
     structure_hashes_ok: bool
     content_hash_ok: bool
     method_hashes_ok: bool = Field(True, description="section C method hashes and resolutions (NEW, S2-REL)")
+    component_hashes_ok: bool = Field(True, description="section D content hashes recomputed (NEW, S3-COMP)")
     mismatches: list[str]
 
 

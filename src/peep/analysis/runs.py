@@ -60,7 +60,7 @@ import pint
 import psycopg
 from psycopg.types.json import Jsonb
 
-from peep.analysis import planner
+from peep.analysis import planner, read_through
 from peep.analysis.allocations import (
     _definition,
     _leaves,
@@ -151,6 +151,8 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
         else:
             findings.append(f"NOTE: {bkey} in context {ckey} is not read by an S2 run (only DESIGN_WIDE and "
                             "operating points)")
+    # S3-COMP (DR-066): spec facts of assigned components, read through as DATASHEET values (none without assignments)
+    read_through.bind_component_data(c, revision, raw, sources, findings)
     with as_module(c, "peep_wp2"):
         reqs = {r.id: r for r in wp2_req.list_requirements(c, revision)}
     for rid, stage, idef, ibind in sorted(c.execute(
@@ -213,13 +215,21 @@ def stage_port_names(c, revision: UUID) -> dict[str, list[str]]:
 
 def _bad_port(man: dict[str, Any], stage: str, ports: dict[str, list[str]] | None) -> str | None:
     """OI-065 (DR-056 item 3, S2M-N-15): every ``port:NAME`` bind of the method's inputs and outputs must name a port
-    of the stage object. A wrong name is a failure of the run (PATH_NOT_FOUND), never a silently UNKNOWN input."""
+    of the stage object. A wrong name is a failure of the run (PATH_NOT_FOUND), never a silently UNKNOWN input.
+    The binds ``parent`` and ``net:NAME`` (allowed by the package format, not built) fail the run the same way
+    (PR-S3COMP-010)."""
+    for kind in ("inputs", "outputs"):
+        for io in man[kind]:
+            bind = method_bind(io["bind"])
+            if not (bind == "self" or bind.startswith(("self:", "self/"))):
+                return (f"PATH_NOT_FOUND: {kind[:-1]} {io['name']} binds {io['bind']}, which runs do not resolve yet "
+                        "(built: self, port:NAME, child:SLOT)")
     if ports is None:
         return None
     for kind in ("inputs", "outputs"):
         for io in man[kind]:
             bind = method_bind(io["bind"])
-            if bind != "self" and bind.split(":", 1)[1] not in ports.get(stage, []):
+            if bind.startswith("self:") and bind.split(":", 1)[1] not in ports.get(stage, []):
                 return (f"PATH_NOT_FOUND: {kind[:-1]} {io['name']} binds {io['bind']}, but the stage object at {stage} "
                         f"has no port {bind.split(':', 1)[1]} (ports: {', '.join(ports.get(stage, [])) or 'none'})")
     return None
@@ -628,6 +638,9 @@ def coverage(c, revision: UUID) -> dict[str, Any]:
     with as_module(c, "peep_wp2"):
         stages = wp2_lockfile.topology_pins(c, revision)
     have = {(sp, k) for _, sp, k, *_ in _instances(c, revision)}
+    # a topology rule instantiated on the objects of a stage (OBJECT scope, S3-COMP P-16) covers the rule at that stage
+    have |= {(sp, k) for sp, k in c.execute("SELECT rule_stage_path, constraint_key FROM wp5.constraint_instance "
+                                            "WHERE design_revision_id = %s AND origin = 'TOPOLOGY_RULE'", (revision,))}
     missing = []
     for sp, tr in stages:
         (rules,), = c.execute("SELECT constraints FROM wp4a.topology_revision WHERE id = %s", (tr,)).fetchall()

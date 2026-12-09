@@ -32,13 +32,25 @@ PLAN_VERSION = 2
 
 
 def resolve_bind(stage: str, bind: str) -> str:
-    """Element path a manifest bind (``self``, ``self:PORT``) reaches from the stage object at ``stage``."""
-    return stage if bind == "self" else f"{stage}:{bind.split(':', 1)[1]}"
+    """Element path a bind (``self``, ``self:PORT``, ``self/CHILD``) reaches from the object at ``stage``; any other
+    bind is already an element path."""
+    if bind == "self":
+        return stage
+    if bind.startswith("self/"):                                   # a child position (D.3.2; S3-COMP)
+        return f"{stage}/{bind[5:]}"
+    if bind.startswith("self:"):
+        return f"{stage}:{bind[5:]}"
+    return bind              # an element path as compiled into a topology rule instance (S3-COMP, P-16)
 
 
 def method_bind(bind: str) -> str:
-    """Method manifests write ``port:X``; rule expressions and allocations write ``self:X`` (OI-065, S2R-N-05)."""
-    return "self:" + bind[5:] if bind.startswith("port:") else bind
+    """Method manifests write ``port:X`` and ``child:X``; rule expressions and allocations write ``self:X`` and
+    ``self/X`` (OI-065, S2R-N-05; D.3.2 ``child:slot``, S3-COMP)."""
+    if bind.startswith("port:"):
+        return "self:" + bind[5:]
+    if bind.startswith("child:"):
+        return "self/" + bind[6:]
+    return bind
 
 
 def binding(stage: str, io: dict[str, Any]) -> str:

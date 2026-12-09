@@ -160,3 +160,25 @@ def lock_stages(c, revision: UUID) -> list[tuple[str, str, str, str]]:
         "JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
         "JOIN wp3.operating_context o ON o.id = p.context_id "
         "WHERE p.design_revision_id = %s AND p.lock_stage <> 'NONE'", (revision,)).fetchall())
+
+
+# ---------------------------------------------------------------------- S3-COMP: read-through definitions (DR-066)
+def read_through_definitions(c, object_type: str, pinned: set[UUID] | None = None) -> list[dict[str, Any]]:
+    """Parameter definitions that declare ``read_through`` (NEW, S3-COMP) and apply to design objects of type
+    ``object_type``: one per key, {"key", "package_version_id", "unit", "read_through"}. ``pinned``: only definitions of
+    these package versions (a run reads what lockfile section A pins); None: the tenant's own version before a SYSTEM
+    one, then the highest version (the assignment service uses it for keys no pinned package defines, and pins it).
+    Call as ``peep_wp3``."""
+    rows = c.execute(
+        "SELECT d.key, d.package_version_id, d.unit, d.content->'read_through', p.version, d.tenant_id IS NULL "
+        "FROM wp3.parameter_definition_version d JOIN wp2.package_version p ON p.id = d.package_version_id "
+        "WHERE d.bindable_kind = 'DESIGN_OBJECT' AND d.content ? 'read_through' AND d.applies_to ? %s",
+        (object_type,)).fetchall()
+    best: dict[str, tuple] = {}
+    for key, pv, unit, rt, ver, system in rows:
+        if pinned is not None and pv not in pinned:
+            continue
+        rank = (system, [-int(x) for x in ver.split(".")])         # own tenant first, then highest
+        if key not in best or rank < best[key][0]:
+            best[key] = (rank, {"key": key, "package_version_id": pv, "unit": unit or "", "read_through": rt})
+    return [best[k][1] for k in sorted(best)]

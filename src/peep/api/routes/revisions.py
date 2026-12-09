@@ -129,7 +129,8 @@ def verify_lockfile(revision_id: UUID, s: SessionDep) -> VerificationOut:
     r = _svc(s).verify_lockfile(s.ctx, DesignRevisionId(revision_id))
     return VerificationOut(revision_id=r.revision, lockfile_hash_ok=r.lockfile_hash_ok, package_hashes_ok=r.package_hashes_ok,
                            structure_hashes_ok=r.structure_hashes_ok, content_hash_ok=r.content_hash_ok,
-                           method_hashes_ok=r.method_hashes_ok, mismatches=list(r.mismatches))
+                           method_hashes_ok=r.method_hashes_ok, component_hashes_ok=r.component_hashes_ok,
+                           mismatches=list(r.mismatches))
 
 
 # ------------------------------------------------------------------ S2-ST: lock-stage milestones (N-14)

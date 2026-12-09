@@ -28,7 +28,9 @@ PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0",
             "params.core@1.0.0", "params.core@1.1.0", "params.core@1.2.0", "topo.inverters@2.4.0", "methods.modulation@1.0.0",   # S2-METH
             # S3-METH-A: scalar method packages, their definitions and the topology versions that bind them
             "params.core@1.3.0", "methods.ac@1.0.0", "methods.modindex@1.0.0", "methods.dclink@1.0.0",
-            "methods.rectifier@1.0.0", "methods.efficiency@1.0.0", "topo.inverters@2.5.0", "topo.dclinks@1.1.0"]
+            "methods.rectifier@1.0.0", "methods.efficiency@1.0.0", "topo.inverters@2.5.0", "topo.dclinks@1.1.0",
+            # S3-COMP: read-through definitions and TC-03 inputs; TC-03 on switch positions
+            "params.core@1.4.0", "topo.inverters@2.6.0"]
 APP_PASSWORD = "fixture-app-password-0123456789"      # FIXTURE: throwaway test database only
 BASE_URL = "http://127.0.0.1:8080"
 

@@ -393,6 +393,124 @@
         "title": "AnalysisPage",
         "type": "object"
       },
+      "AssignmentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "multiplicity": {
+            "default": 1,
+            "description": "equal parallel devices (OD-08 a)",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Multiplicity",
+            "type": "integer"
+          },
+          "path": {
+            "description": "element path of a leaf position, e.g. sys/inverter[1]/leg[A]/S_hi",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "component_revision_id"
+        ],
+        "title": "AssignmentIn",
+        "type": "object"
+      },
+      "AssignmentList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AssignmentList",
+        "type": "object"
+      },
+      "AssignmentOut": {
+        "properties": {
+          "approval": {
+            "title": "Approval",
+            "type": "string"
+          },
+          "component_revision": {
+            "title": "Component Revision",
+            "type": "string"
+          },
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "component_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Role"
+          },
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "current_sharing": {
+            "title": "Current Sharing",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "multiplicity": {
+            "title": "Multiplicity",
+            "type": "integer"
+          },
+          "object_type": {
+            "title": "Object Type",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "object_type",
+          "component_role",
+          "component_revision_id",
+          "component_revision",
+          "multiplicity",
+          "current_sharing",
+          "approval",
+          "fixture",
+          "content_hash"
+        ],
+        "title": "AssignmentOut",
+        "type": "object"
+      },
       "BindingIn": {
         "additionalProperties": false,
         "properties": {
@@ -435,6 +553,293 @@
           "context"
         ],
         "title": "ChangeOut",
+        "type": "object"
+      },
+      "ComponentIn": {
+        "additionalProperties": false,
+        "properties": {
+          "component_class": {
+            "enum": [
+              "POWER_SEMICONDUCTOR",
+              "CAPACITOR",
+              "MAGNETIC",
+              "GATE_DRIVER",
+              "SENSOR",
+              "CONTROLLER",
+              "PROTECTION",
+              "INTERCONNECT"
+            ],
+            "title": "Component Class",
+            "type": "string"
+          },
+          "component_type": {
+            "maxLength": 40,
+            "minLength": 2,
+            "title": "Component Type",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "manufacturer": {
+            "description": "manufacturer key",
+            "minLength": 2,
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Mpn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "manufacturer",
+          "mpn",
+          "component_class",
+          "component_type"
+        ],
+        "title": "ComponentIn",
+        "type": "object"
+      },
+      "ComponentOut": {
+        "properties": {
+          "component_class": {
+            "title": "Component Class",
+            "type": "string"
+          },
+          "component_type": {
+            "title": "Component Type",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "manufacturer": {
+            "title": "Manufacturer",
+            "type": "string"
+          },
+          "mpn": {
+            "title": "Mpn",
+            "type": "string"
+          },
+          "mpn_normalised": {
+            "title": "Mpn Normalised",
+            "type": "string"
+          },
+          "ordering_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ordering Codes",
+            "type": "array"
+          },
+          "revisions": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentRevisionSummary"
+            },
+            "title": "Revisions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "manufacturer",
+          "mpn",
+          "mpn_normalised",
+          "component_class",
+          "component_type",
+          "description",
+          "fixture",
+          "ordering_codes",
+          "revisions"
+        ],
+        "title": "ComponentOut",
+        "type": "object"
+      },
+      "ComponentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ComponentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ComponentPage",
+        "type": "object"
+      },
+      "ComponentRevisionOut": {
+        "properties": {
+          "approval": {
+            "title": "Approval",
+            "type": "string"
+          },
+          "component_class": {
+            "title": "Component Class",
+            "type": "string"
+          },
+          "component_id": {
+            "format": "uuid",
+            "title": "Component Id",
+            "type": "string"
+          },
+          "component_type": {
+            "title": "Component Type",
+            "type": "string"
+          },
+          "content_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Hash"
+          },
+          "curves": {
+            "items": {
+              "$ref": "#/components/schemas/CurveOut"
+            },
+            "title": "Curves",
+            "type": "array"
+          },
+          "datasheet": {
+            "additionalProperties": true,
+            "title": "Datasheet",
+            "type": "object"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactOut"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reference": {
+            "description": "mfr:MPN#spec_revision (B.8)",
+            "title": "Reference",
+            "type": "string"
+          },
+          "spec_revision": {
+            "title": "Spec Revision",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "component_id",
+          "reference",
+          "spec_revision",
+          "datasheet",
+          "state",
+          "approval",
+          "content_hash",
+          "version",
+          "fixture",
+          "component_type",
+          "component_class",
+          "facts",
+          "curves"
+        ],
+        "title": "ComponentRevisionOut",
+        "type": "object"
+      },
+      "ComponentRevisionSummary": {
+        "properties": {
+          "approval": {
+            "title": "Approval",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "spec_revision": {
+            "title": "Spec Revision",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "spec_revision",
+          "state",
+          "approval",
+          "version"
+        ],
+        "title": "ComponentRevisionSummary",
         "type": "object"
       },
       "ConfigOptionOut": {
@@ -751,6 +1156,160 @@
         "title": "ContextsOut",
         "type": "object"
       },
+      "CurveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "curve": {
+            "additionalProperties": true,
+            "description": "D.8 curve: axes [{name, unit, interpolation, values}], value {name, unit, values}, extrapolation (default FORBIDDEN), designator, conditions, source, digitisation",
+            "title": "Curve",
+            "type": "object"
+          },
+          "key": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "curve"
+        ],
+        "title": "CurveIn",
+        "type": "object"
+      },
+      "CurveOut": {
+        "properties": {
+          "document": {
+            "additionalProperties": true,
+            "title": "Document",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "document",
+          "status"
+        ],
+        "title": "CurveOut",
+        "type": "object"
+      },
+      "CurvePointIn": {
+        "additionalProperties": false,
+        "properties": {
+          "point": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QuantityIn"
+            },
+            "title": "Point",
+            "type": "object"
+          }
+        },
+        "required": [
+          "point"
+        ],
+        "title": "CurvePointIn",
+        "type": "object"
+      },
+      "CurvePointOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "description": "OK or OUT_OF_MODEL_RANGE (D.8: extrapolation FORBIDDEN unless declared)",
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "unit",
+          "status",
+          "note"
+        ],
+        "title": "CurvePointOut",
+        "type": "object"
+      },
+      "DatasheetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "retrieved_on": {
+            "format": "date",
+            "title": "Retrieved On",
+            "type": "string"
+          },
+          "revision_label": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Revision Label",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "SHA-256 of the datasheet PDF (H.3)",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          }
+        },
+        "required": [
+          "revision_label",
+          "sha256",
+          "retrieved_on"
+        ],
+        "title": "DatasheetIn",
+        "type": "object"
+      },
       "DefinitionOut": {
         "properties": {
           "applies_to": {
@@ -1023,6 +1582,25 @@
         "title": "EntityOut",
         "type": "object"
       },
+      "EntryOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "title": "EntryOut",
+        "type": "object"
+      },
       "EnvelopeIn": {
         "additionalProperties": false,
         "properties": {
@@ -1214,6 +1792,118 @@
           "document"
         ],
         "title": "EvidenceOut",
+        "type": "object"
+      },
+      "FactIn": {
+        "additionalProperties": false,
+        "properties": {
+          "conditions": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QuantityIn"
+            },
+            "description": "typed test conditions (H.2)",
+            "title": "Conditions",
+            "type": "object"
+          },
+          "designator": {
+            "enum": [
+              "MIN",
+              "TYP",
+              "MAX",
+              "NOM"
+            ],
+            "title": "Designator",
+            "type": "string"
+          },
+          "key": {
+            "description": "spec-fact key of peep.components.vocabulary",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "source": {
+            "additionalProperties": true,
+            "description": "datasheet page (required), table or figure, region, note (H.3)",
+            "title": "Source",
+            "type": "object"
+          },
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "a JSON number; text and true/false are refused (PR-S3COMP-013)",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "designator",
+          "value",
+          "source"
+        ],
+        "title": "FactIn",
+        "type": "object"
+      },
+      "FactOut": {
+        "properties": {
+          "conditions": {
+            "additionalProperties": true,
+            "title": "Conditions",
+            "type": "object"
+          },
+          "designator": {
+            "title": "Designator",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "source": {
+            "additionalProperties": true,
+            "title": "Source",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "designator",
+          "value",
+          "unit",
+          "conditions",
+          "source",
+          "status"
+        ],
+        "title": "FactOut",
         "type": "object"
       },
       "FindingOut": {
@@ -1408,6 +2098,20 @@
           "identity_installed"
         ],
         "title": "HealthOut",
+        "type": "object"
+      },
+      "IdOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "IdOut",
         "type": "object"
       },
       "ImpactPreviewOut": {
@@ -1682,6 +2386,79 @@
         "title": "IndexDomainOut",
         "type": "object"
       },
+      "ManufacturerIn": {
+        "additionalProperties": false,
+        "properties": {
+          "fixture": {
+            "description": "FIXTURE: an illustrative manufacturer, never a real one (S3-Q2 a)",
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "key": {
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{1,39}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "fixture"
+        ],
+        "title": "ManufacturerIn",
+        "type": "object"
+      },
+      "ManufacturerList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ManufacturerOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ManufacturerList",
+        "type": "object"
+      },
+      "ManufacturerOut": {
+        "properties": {
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "fixture"
+        ],
+        "title": "ManufacturerOut",
+        "type": "object"
+      },
       "MethodOut": {
         "properties": {
           "assumptions": {
@@ -1852,6 +2629,41 @@
           "recorded_at"
         ],
         "title": "MilestoneOut",
+        "type": "object"
+      },
+      "OrderingCodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "OrderingCodeIn",
+        "type": "object"
+      },
+      "OrderingCodeOut": {
+        "properties": {
+          "code_normalised": {
+            "title": "Code Normalised",
+            "type": "string"
+          },
+          "component_id": {
+            "format": "uuid",
+            "title": "Component Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_id",
+          "code_normalised"
+        ],
+        "title": "OrderingCodeOut",
         "type": "object"
       },
       "PackageOut": {
@@ -2577,6 +3389,25 @@
         "title": "ProvenanceIn",
         "type": "object"
       },
+      "QuantityIn": {
+        "additionalProperties": false,
+        "properties": {
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "QuantityIn",
+        "type": "object"
+      },
       "RejectIn": {
         "additionalProperties": false,
         "properties": {
@@ -3069,6 +3900,87 @@
         "title": "ReturnIn",
         "type": "object"
       },
+      "ReviewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_ref": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Ref"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "enum": [
+              "REVIEW_REQUIRED",
+              "VERIFIED_FROM_DATASHEET",
+              "CHARACTERIZED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "fact",
+              "curve"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id",
+          "status"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
+      "RevisionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "datasheet_id": {
+            "format": "uuid",
+            "title": "Datasheet Id",
+            "type": "string"
+          },
+          "spec_revision": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+            "title": "Spec Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spec_revision",
+          "datasheet_id"
+        ],
+        "title": "RevisionIn",
+        "type": "object"
+      },
       "RevisionOut": {
         "properties": {
           "content_hash": {
@@ -3289,6 +4201,77 @@
           "index_domains"
         ],
         "title": "RootTypeOut",
+        "type": "object"
+      },
+      "RuleInstanceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "constraint_key": {
+            "pattern": "^TC-[0-9]{2}$|^[a-z][a-z0-9_.]*$",
+            "title": "Constraint Key",
+            "type": "string"
+          },
+          "stage_path": {
+            "minLength": 1,
+            "title": "Stage Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage_path",
+          "constraint_key"
+        ],
+        "title": "RuleInstanceIn",
+        "type": "object"
+      },
+      "RuleInstanceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RuleInstanceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RuleInstanceList",
+        "type": "object"
+      },
+      "RuleInstanceOut": {
+        "properties": {
+          "constraint_key": {
+            "title": "Constraint Key",
+            "type": "string"
+          },
+          "definition_hash": {
+            "title": "Definition Hash",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "object_path": {
+            "title": "Object Path",
+            "type": "string"
+          },
+          "stage_path": {
+            "title": "Stage Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "constraint_key",
+          "stage_path",
+          "object_path",
+          "definition_hash"
+        ],
+        "title": "RuleInstanceOut",
         "type": "object"
       },
       "RunOut": {
@@ -4359,6 +5342,12 @@
       },
       "VerificationOut": {
         "properties": {
+          "component_hashes_ok": {
+            "default": true,
+            "description": "section D content hashes recomputed (NEW, S3-COMP)",
+            "title": "Component Hashes Ok",
+            "type": "boolean"
+          },
           "content_hash_ok": {
             "title": "Content Hash Ok",
             "type": "boolean"
@@ -4483,6 +5472,1217 @@
         "summary": "The web UI page (NEW N-117)",
         "tags": [
           "ui"
+        ]
+      }
+    },
+    "/api/v1/component-manufacturers": {
+      "get": {
+        "operationId": "list_manufacturers_api_v1_component_manufacturers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List manufacturers (NEW, S3-COMP)",
+        "tags": [
+          "components"
+        ]
+      },
+      "post": {
+        "operationId": "create_manufacturer_api_v1_component_manufacturers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManufacturerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Create a manufacturer (NEW, S3-COMP; FIXTURE manufacturers are labelled)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}": {
+      "get": {
+        "operationId": "get_revision_api_v1_component_revisions__revision_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentRevisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read a component revision with its facts, curves and their status (NEW, S3-COMP)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}/curves": {
+      "post": {
+        "operationId": "add_curve_api_v1_component_revisions__revision_id__curves_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Enter a curve with typed axes, interpolation and extrapolation policy (NEW, S3-COMP; D.8)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}/curves/{curve_id}": {
+      "delete": {
+        "operationId": "delete_curve_api_v1_component_revisions__revision_id__curves__curve_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "curve_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Curve Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Delete a curve of an OPEN component revision (NEW, S3-COMP)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}/curves/{curve_id}:evaluate": {
+      "post": {
+        "operationId": "evaluate_curve_api_v1_component_revisions__revision_id__curves__curve_id__evaluate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "curve_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Curve Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CurvePointIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurvePointOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Evaluate a curve at a typed point; outside the grid OUT_OF_MODEL_RANGE (NEW, S3-COMP; D.8)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}/facts": {
+      "post": {
+        "operationId": "add_fact_api_v1_component_revisions__revision_id__facts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Enter a spec fact with typed conditions and its datasheet source; status REVIEW_REQUIRED (NEW, S3-COMP; H.2, H.3, S3-Q5 a)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}/facts/{fact_id}": {
+      "delete": {
+        "operationId": "delete_fact_api_v1_component_revisions__revision_id__facts__fact_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Fact Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Delete a fact of an OPEN component revision (NEW, S3-COMP)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}/reviews": {
+      "post": {
+        "operationId": "review_api_v1_component_revisions__revision_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentRevisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Change the H.3 status of a fact or curve of a LOCKED revision; human only (NEW, S3-COMP)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}:approve": {
+      "post": {
+        "operationId": "approve_api_v1_component_revisions__revision_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentRevisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "APPROVED_FOR_DESIGN: locked, verified, not FIXTURE; human only (NEW, S3-COMP; H.3)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}:lock": {
+      "post": {
+        "operationId": "lock_revision_api_v1_component_revisions__revision_id__lock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The component revision ETag last read, e.g. \"comp-3\". A stale value is 409 COMPONENT_REVISION_CONFLICT; absent or * means no check (NEW, S3-COMP).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentRevisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Lock a component revision: content fixed and hashed (NEW, S3-COMP; I-10)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/components": {
+      "get": {
+        "operationId": "list_components_api_v1_components_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List components (NEW, S3-COMP)",
+        "tags": [
+          "components"
+        ]
+      },
+      "post": {
+        "operationId": "create_component_api_v1_components_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Create a component = manufacturer + normalised MPN (NEW, S3-COMP; H.3)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/components/{component_id}": {
+      "get": {
+        "operationId": "get_component_api_v1_components__component_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read a component (NEW, S3-COMP)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/components/{component_id}/datasheets": {
+      "post": {
+        "operationId": "create_datasheet_api_v1_components__component_id__datasheets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasheetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Record a datasheet revision: sha256, retrieval date, source URL (NEW, S3-COMP; H.3)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/components/{component_id}/ordering-codes": {
+      "post": {
+        "operationId": "add_ordering_code_api_v1_components__component_id__ordering_codes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderingCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderingCodeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Add an ordering-code alias (NEW, S3-COMP; H.3)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/components/{component_id}/revisions": {
+      "post": {
+        "operationId": "create_revision_api_v1_components__component_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentRevisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Create a component revision = component + spec revision, OPEN for entry (NEW, S3-COMP; H.3)",
+        "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/components:find": {
+      "get": {
+        "operationId": "find_component_api_v1_components_find_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "manufacturer",
+            "required": true,
+            "schema": {
+              "minLength": 2,
+              "title": "Manufacturer",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Find a component by MPN or ordering code (NEW, S3-COMP; H.3 aliases)",
+        "tags": [
+          "components"
         ]
       }
     },
@@ -5922,6 +8122,219 @@
         "summary": "Resolve one analysis of the plan to a method and pin it in lockfile C (NEW, S2-METH; D.11.1)",
         "tags": [
           "methods"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/component-assignments": {
+      "delete": {
+        "operationId": "unassign_api_v1_revisions__revision_id__component_assignments_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Remove the component assignment of a position (NEW, S3-COMP)",
+        "tags": [
+          "components",
+          "assignments"
+        ]
+      },
+      "get": {
+        "operationId": "list_assignments_api_v1_revisions__revision_id__component_assignments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the component assignments of a revision (NEW, S3-COMP; MM-05.09)",
+        "tags": [
+          "components",
+          "assignments"
+        ]
+      },
+      "put": {
+        "operationId": "assign_api_v1_revisions__revision_id__component_assignments_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Assign a locked component revision to a position with a multiplicity; pins lockfile section D (NEW, S3-COMP; MM-05.09, OD-08 a)",
+        "tags": [
+          "components",
+          "assignments"
         ]
       }
     },
@@ -7448,6 +9861,229 @@
         "summary": "Replace a requirement's fields but its key (NEW, S2-RUN-a)",
         "tags": [
           "requirements"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/rule-instances": {
+      "delete": {
+        "operationId": "delete_rule_instances_api_v1_revisions__revision_id__rule_instances_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage_path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Stage Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "constraint_key",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Constraint Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Remove the instances of a topology rule at a stage (NEW, S3-COMP)",
+        "tags": [
+          "components",
+          "assignments"
+        ]
+      },
+      "get": {
+        "operationId": "list_rule_instances_api_v1_revisions__revision_id__rule_instances_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleInstanceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the topology rule instances on design objects (NEW, S3-COMP; P-16)",
+        "tags": [
+          "components",
+          "assignments"
+        ]
+      },
+      "post": {
+        "operationId": "instantiate_rule_api_v1_revisions__revision_id__rule_instances_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInstanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleInstanceList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Instantiate an OBJECT-scoped topology rule (e.g. TC-03) on every selected object of a stage (NEW, S3-COMP; P-16, OI-070)",
+        "tags": [
+          "components",
+          "assignments"
         ]
       }
     },

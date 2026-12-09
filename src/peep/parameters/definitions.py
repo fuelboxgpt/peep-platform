@@ -69,6 +69,25 @@ def semantic_errors(pkg: dict[str, Any]) -> list[tuple[str, str]]:
             if "min" in rng and "max" in rng and (rng["min"] > rng["max"] or (
                     rng["min"] == rng["max"] and (rng.get("min_exclusive") or rng.get("max_exclusive")))):
                 errs.append((path + ".validity", "the validity range is empty"))
+        rt = d.get("read_through")
+        if rt is not None:                                      # NEW (S3-COMP, DR-066): component read-through
+            if d["bindable_kind"] != "DESIGN_OBJECT" or forms != {"SCALAR"} or d["configurability"] != "NOT_SETTABLE":
+                errs.append((path + ".read_through", ("a read-through definition is a DESIGN_OBJECT, SCALAR, "
+                                                      "NOT_SETTABLE definition (B.8: never entered)")))
+            if "fact" in rt:
+                from peep.components.vocabulary import fact_unit
+                fu = fact_unit(rt["fact"])
+                if fu is None:
+                    errs.append((path + ".read_through.fact", f"{rt['fact']} is not a spec-fact key of the vocabulary"))
+                else:
+                    try:
+                        if parse_unit(fu).dimensionality != parse_unit(unit).dimensionality:
+                            errs.append((path + ".read_through.fact",
+                                         f"fact {rt['fact']} is in {fu!r}, which does not convert to {unit!r}"))
+                    except UnitError as e:
+                        errs.append((path + ".unit", str(e)))
+            elif unit:
+                errs.append((path + ".unit", "the multiplicity is dimensionless"))
         if d["configurability"] == "FIXED":
             errs.append((path + ".configurability", "FIXED needs a fixed level, which definitions do not carry in S1"))
     return errs

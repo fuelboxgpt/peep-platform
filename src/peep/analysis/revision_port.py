@@ -75,7 +75,14 @@ def plan_findings(c, revision: UUID) -> list[str]:
         out.append(runs.cycle_refusal(p).message.replace("Nothing was run. ", "") + " (DEPENDENCY_CYCLE)")
     out += [f"{b} is an output of {' and '.join(ks)}; one binding has one producing method (DUPLICATE_QUANTITY_BINDING)"
             for b, ks in p.conflicts]
+    from peep.analysis import rule_instances  # OBJECT-scoped topology rule instances (S3-COMP, P-16)
+    out += rule_instances.findings(c, revision)
     return out
+
+
+def serialise_rule_instances(c, revision: UUID) -> list[dict[str, Any]]:
+    from peep.analysis.rule_instances import serialise as ser
+    return ser(c, revision)
 
 
 def resolutions(c, revision: UUID) -> dict[str, UUID]:

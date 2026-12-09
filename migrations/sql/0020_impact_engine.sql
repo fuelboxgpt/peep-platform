@@ -2,7 +2,7 @@
 -- Sources: Rev 3.0 P_traceability P.1 ("persisted per run as `wp5.run_input` rows (RECORD)"), P.2 (input fingerprints,
 -- ST-1 "Staleness is computed, never stored as a mutable flag on RECORD rows. A materialised view `wp5.stale_index`
 -- caches it and is rebuilt on change events"), S_roadmap S.3 "S3" DB changes; DR-033 (PROPOSED).
--- Numbered 0020 so that 0015 (S2-ST fix) and 0016… (S3-COMP) stay free; down_revision is re-pointed at merge.
+-- Numbered 0020; revises 0016 (S3-COMP), so the chain is linear: 0014 → 0016 → 0020 (PR-S3IMP-005).
 -- Ownership: WP5 (MOD-06). Compatibility: EXPAND (new tables only). Forward-only (Rev 3.0 M.9).
 
 SET ROLE peep_owner;
