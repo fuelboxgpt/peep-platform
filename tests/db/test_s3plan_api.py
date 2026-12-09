@@ -284,6 +284,39 @@ def test_two_methods_that_produce_the_same_binding_fail_the_run(stack):
     assert results(s, out["id"])["method_outputs"] == []
 
 
+def test_a_method_that_declares_applicability_fails_the_run_and_blocks_the_freeze(stack):
+    """PR-S3PLAN-004: a method manifest may declare ``applicability`` (method_package.schema.json) and D.11.2 evaluates
+    it ("app = evaluate_applicability(m, snapshot)"); this planner does not yet (RC-090). Such a method must not run
+    as if it applied: the run fails naming it before anything runs, and the freeze check lists it (P1). Positive
+    control: the same method without the expression runs."""
+    s = stack
+    eta_in = ("port.dc_bus.eta_chain_in", "port:DC_IN")
+    gated = method_copy("eff.chain", "test.gated", inputs={"eta_in": eta_in, "eta_stage": eta_in},
+                        outputs_={"eta_chain": ("inv.vsi2l.stage.eta", "self")}, applicability={"bool": True})
+    plain = method_copy("eff.chain", "test.plain", inputs={"eta_in": eta_in, "eta_stage": eta_in},
+                        outputs_={"eta_chain": ("inv.vsi2l.stage.m", "self")})
+    packages, inv = fixture_packages("applicability", [gated, plain], {"GATED": "test.gated", "PLAIN": "test.plain"},
+                                     version=9)
+    publish(s, *packages)
+    rev = design(s, inv=inv)
+    put(s, rev, param(DC, "port.dc_bus.eta_chain_in", "DESIGN_WIDE", v(0.97, "")))
+    planned(s, rev, k("PLAIN"))
+    assert run(s, rev)["status"] != "FAILED"                                   # positive control
+    planned(s, rev, k("GATED"), k("PLAIN"))                                 # PUT replaces the plan: both now
+    out = run(s, rev)
+    assert (out["status"], out["output_hash"]) == ("FAILED", None)
+    assert out["findings"][-1] == f"FAILED: {k('GATED')}: test.gated@1.0.0: {APPLICABILITY}"
+    assert results(s, out["id"])["method_outputs"] == []                    # nothing ran, PLAIN included
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    f = problem(s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"}),
+                409, "FREEZE_POLICY_UNMET")
+    assert f["details"]["failed"] == ["P1"] and "APPLICABILITY_NOT_EVALUATED" in f["detail"] and k("GATED") in f["detail"]
+
+
+APPLICABILITY = ("the method declares an applicability expression, which this planner does not evaluate yet "
+                 "(D.11.2 evaluate_applicability; APPLICABILITY_NOT_EVALUATED); it is not run as if it applied")
+
+
 # ================================================================== acceptance 3: every worksheet vector through an API run
 def test_g01_vectors_through_an_api_run(stack):
     """TV-G01-001…005, -N1, -N2 as operating points of one run; -N3 (NaN) cannot be entered at all."""
@@ -536,6 +569,57 @@ def test_the_governing_context_is_the_one_of_the_branch_that_decided(stack):
         f"governing_context={op('LOW')} (min_over)", f"governing_context={op('HIGH')} (max_over)"]
 
 
+def _or_design(s):
+    packages, inv = fixture_packages("or_rule", [], {}, version=7, constraints=[_or_rule()])
+    publish(s, *packages)
+    rev = design(s, points=("HIGH", "LOW"), inv=inv)
+    put(s, rev, param(DC, "port.dc_bus.v_dc_lo", op("HIGH"), v(700)), param(DC, "port.dc_bus.v_dc_lo", op("LOW"), v(500)))
+    assert s.client.post(f"/api/v1/revisions/{rev}/requirements", json=REQ_M | {"key": "REQ-V-01", "value": 600}
+                         ).status_code == 201
+    assert s.client.post(f"/api/v1/revisions/{rev}/allocations", json={
+        "requirement": "REQ-V-01", "kind": "DIRECT", "stage_path": STAGE, "constraint_key": "TC-91",
+        "input_definition": "port.ac_3ph.v_ll_rms_required", "input_bind": "self:AC_OUT"}).status_code == 201
+    return rev
+
+
+def test_a_format_1_run_is_replayed_with_the_evaluator_1_0_governing_context(stack, monkeypatch):
+    """PR-S3PLAN-003 (a); DR-065 item 3, N-10: a run stored in plan format 1 is replayed with evaluator 1.0.0, which
+    names the first aggregation evaluated (LOW), not the one of the deciding branch (HIGH, evaluator 1.1.0). The design
+    has the OI-064 ``or`` rule, so the two evaluators give different stored results; replayed with evaluator 1.1.0 the
+    output hash would differ and the run would be NOT_REPRODUCED."""
+    from peep.analysis import runs
+    s = stack
+    rev = _or_design(s)
+    with monkeypatch.context() as mp:
+        mp.setattr(runs, "PLAN_VERSION", 1)
+        old = run(s, rev)
+    (rule,) = results(s, old["id"])["results"]
+    assert (rule["result"], rule["governing_context_key"], old["runtime_manifest"]["evaluator"]) == (
+        "PASS", op("LOW"), "1.0.0")
+    assert "deciding_branches" not in rule["explanation"]
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    (r,) = rp["runs"]
+    assert (r["result"], r["plan_version"], r["replay_output_hash"]) == ("REPRODUCED", 1, old["output_hash"])
+
+
+def test_a_run_of_another_planner_version_lists_the_planner_difference_on_replay(stack, monkeypatch):
+    """PR-S3PLAN-003 (b); DR-062 item 2: a run whose manifest names another planner version than section E is
+    replayed and the difference is listed as ``planner: run …, now …`` (``runtime.run_runtime_differences``)."""
+    from peep.analysis import runs
+    s = stack
+    _, rev = s2_setup(s)
+    with monkeypatch.context() as mp:
+        mp.setattr(runs, "PLANNER_VERSION", "2.0.1")                  # FIXTURE: a run stored by another planner build
+        out = run(s, rev)
+    assert out["runtime_manifest"]["planner"] == "2.0.1"
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    (r,) = s.call("POST", f"/revisions/{rev}:replay", 201)["runs"]
+    assert r["result"] == "REPRODUCED" and r["runtime_differences"] == ["planner: run 2.0.1, now 2.0.0"]
+
+
 # ================================================================== acceptance 6: replay
 def _frozen_chain(s):
     rev = design(s, points=("OP1", "OP2"))
@@ -563,6 +647,10 @@ def test_replay_of_a_frozen_revision_with_the_chain_gives_identical_hashes(stack
     assert rp["outcome"] == "REPRODUCED"
     assert (r["result"], r["replay_output_hash"], r["plan_version"]) == ("REPRODUCED", out["output_hash"], 2)
     assert r["stored_results_ok"] is True and r["differences"] == [] and r["runtime_differences"] == []
+    # PR-S3PLAN-003 (c): each method row of the hashed plan document carries the kernel hash the run used
+    plan_methods = s.call("GET", f"/runs/{out['id']}/evidence", 200)["document"]["plan"]["methods"]
+    assert {m["binding_key"]: m["kernel_sha256"] for m in plan_methods} == out["runtime_manifest"]["kernels"]
+    assert len(plan_methods) == len(CHAIN)
 
 
 @pytest.mark.parametrize("statement, table, what", [
@@ -591,6 +679,28 @@ def test_the_integrity_checks_cover_the_rows_of_the_chain(stack, database, state
     assert rp["outcome"] == "INTEGRITY_FAILURE" and [r["result"] for r in rp["runs"]] == ["INTEGRITY_FAILURE"]
     assert rp["integrity"]["stored_results_ok"] is False and rp["runs"][0]["replay_output_hash"] is None
     problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")     # quarantined
+
+
+def test_a_failed_run_whose_manifest_names_another_plan_format_is_an_integrity_failure(stack, database, monkeypatch):
+    """PR-S3PLAN-001, swept to FAILED runs: such a run stores no evidence document, so its plan format is the one whose
+    plan document gives the stored plan hash; a run manifest naming another format is tampering and quarantines the
+    revision, as for a completed run."""
+    from peep.analysis import runs
+    s = stack
+    _, rev = s2_setup(s)
+    with monkeypatch.context() as mp:
+        mp.setattr(runs, "verify_kernel", lambda impl: "kernel file changed (FIXTURE tamper)")
+        failed = run(s, rev)
+    assert failed["status"] == "FAILED" and failed["runtime_manifest"]["plan_version"] == 2
+    run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    stmt = ("UPDATE wp5.calculation_run SET runtime_manifest = jsonb_set(runtime_manifest, '{plan_version}', '1') "
+            "WHERE id = %s")
+    tamper(database, (stmt, (failed["id"],)), table="wp5.calculation_run")
+    body = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
+    assert any(f"run {failed['id']}: the runtime manifest names plan format 1, its hashed plan document format 2" in m
+               for m in body["details"]["mismatches"]), body["details"]["mismatches"]
 
 
 def test_a_run_stored_in_the_s2_plan_format_still_replays_with_identical_hashes(stack, monkeypatch):
@@ -678,3 +788,52 @@ def test_stage_and_chain_efficiency_through_an_api_run(stack):
     assert o[("CHAIN_EFFICIENCY", "eta_chain", "E1")]["value"] == pytest.approx(pm.chain_efficiency([0.975, 0.99, 0.975]))
     assert (o[("CHAIN_EFFICIENCY", "eta_chain", "E2")]["status"], o[("CHAIN_EFFICIENCY", "eta_chain", "E2")]["value"]) == \
         ("UNKNOWN_INPUT", None)
+
+
+# ================================================================== PR-S3PLAN-002: non-finite numbers in context variables
+ROUTES_WITH_VARIABLES = {
+    "contexts": ("contexts", '{"context_type": "OPERATING_POINT", "key": "ENV-NF/OP-X", "variables": {"power_factor": %s}}',
+                 "variables.power_factor"),
+    "envelope variables": ("envelopes", '{"key": "ENV-NF", "variables": {"power_factor": %s}, "named_points": {"P1": {}}}',
+                           "variables.power_factor"),
+    "named points": ("envelopes", '{"key": "ENV-NF", "variables": {}, "named_points": {"P1": {"power_factor": %s}}}',
+                     "named_points.P1.power_factor")}
+
+
+@pytest.mark.parametrize("route", sorted(ROUTES_WITH_VARIABLES))
+@pytest.mark.parametrize("token", ["NaN", "Infinity", "-Infinity", "1e400"])
+def test_a_non_finite_context_variable_is_refused_at_entry_on_every_route(stack, route, token):
+    """N-12 ("a non-finite number is refused at entry"), swept to every write path of a context's variables
+    (PR-S3PLAN-002): POST /contexts, and POST /envelopes with the token in ``variables`` or in a named point. Before
+    the fix the token reached PostgreSQL and the request failed with an internal error (500); now 422
+    REQ_SCHEMA_INVALID naming the field, and nothing is written. The body is sent as raw JSON text, because these
+    tokens are not JSON and a JSON encoder would refuse them before the request."""
+    s = stack
+    _, rev = draft(s)
+    path, body, field = ROUTES_WITH_VARIABLES[route]
+    r = s.client.post(f"/api/v1/revisions/{rev}/{path}", content=body % token,
+                      headers={"Content-Type": "application/json"})
+    b = problem(r, 422, "REQ_SCHEMA_INVALID")
+    assert b["details"]["field"] == field and "not a finite number" in b["detail"]
+    assert s.call("GET", f"/revisions/{rev}/contexts", 200, params={"limit": 200})["items"] == []
+    # positive control: the same request with a finite value is accepted
+    s.call("POST", f"/revisions/{rev}/{path}", 201, content=body % "0.8", headers={"Content-Type": "application/json"})
+
+
+@pytest.mark.parametrize("token", ["NaN", "Infinity", "1e400"])
+def test_a_non_finite_number_in_a_stage_configuration_is_refused_at_entry(stack, token):
+    """The sweep of PR-S3PLAN-002 for the N-12 class found one more free-form request field: a stage configuration.
+    A non-finite number there failed canonical hashing with an internal error (500); now 422 REQ_SCHEMA_INVALID and
+    no stage is written."""
+    s = stack
+    _, rev = draft(s)
+    s.call("POST", f"/revisions/{rev}/system-root", 201, json={"root_type_key": "sys.product_root",
+                                                              "package_ref": "sys.roots@1.0.0"})
+    name = min(F_S1)
+    body = json.dumps({"stage_path": STAGE, "topology": INV14, "configuration": F_S1 | {name: "@"}}).replace('"@"', token)
+    r = s.client.post(f"/api/v1/revisions/{rev}/stages", content=body,
+                      headers={**key(), "Content-Type": "application/json"})
+    b = problem(r, 422, "REQ_SCHEMA_INVALID")
+    assert b["details"]["field"] == f"configuration.{name}"
+    s.call("POST", f"/revisions/{rev}/stages", 201, headers=key(),          # positive control
+           json={"stage_path": STAGE, "topology": INV14, "configuration": F_S1})

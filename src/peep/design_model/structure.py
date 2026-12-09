@@ -28,7 +28,7 @@ from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance
 from peep.design_model.validation import run_checks
 from peep.revision.audit import audits_frozen_writes
 from peep.revision.state_port import claim_edit, require_draft, revision_state
-from peep.shared.canonical import sha256_hex
+from peep.shared.canonical import non_finite_path, sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 from peep.shared.ids import BindableRef, DesignRevisionId, EntityKind, EntityRef, TopologyRevisionRef
@@ -470,6 +470,10 @@ class StructureServiceImpl:
             raise PortError("PATH_SYNTAX", str(e)) from e
         if not _STAGE.match(stage_slot_path) or parsed.element is not None:
             raise PortError("PATH_SYNTAX", f"{stage_slot_path} is not a stage slot path sys/<slot>[<index>]")
+        bad_num = non_finite_path(configuration, "configuration")       # N-12 swept (PR-S3PLAN-002): was a 500
+        if bad_num:
+            raise PortError("REQ_SCHEMA_INVALID", f"{bad_num} is not a finite number (NaN and Infinity are refused)",
+                            details={"field": bad_num})
         request_hash = sha256_hex({"stage": stage_slot_path, "topology": topology.text, "configuration": configuration})
         with self._uow() as c:
             self._revision_state(c, revision, None)

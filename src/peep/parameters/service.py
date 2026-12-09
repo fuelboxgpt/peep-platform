@@ -29,6 +29,7 @@ from peep.revision import milestones as wp2_milestones
 from peep.revision import state_port as wp2
 from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
+from peep.shared.canonical import non_finite_path
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 from peep.shared.ids import BindableRef, ContextRef, DesignRevisionId, EntityKind, EntityRef
@@ -257,7 +258,14 @@ class ParameterServiceImpl:
         return {r[0] for r in c.execute("SELECT name FROM wp3.operating_variable WHERE package_version_id = ANY(%s)",
                                         (ids,))}
 
-    def _check_variables(self, c, variables: dict[str, Any]) -> dict[str, Any]:
+    def _check_variables(self, c, variables: dict[str, Any], where: str = "variables") -> dict[str, Any]:
+        # N-12 / PR-S3PLAN-002: a non-finite number is refused at entry on every write path of a context's variables
+        # (a context, an envelope and each named point), as for parameter values; it never reaches the database
+        bad_num = non_finite_path(variables, where)
+        if bad_num:
+            raise PortError("REQ_SCHEMA_INVALID", f"{bad_num} is not a finite number (NaN and Infinity are refused); a "
+                            "variable that is not known is left out or sent as null (UNKNOWN)",
+                            details={"field": bad_num})
         allowed = self._operating_variables(c)
         bad = sorted(set(variables) - allowed)
         if bad:
@@ -301,7 +309,7 @@ class ParameterServiceImpl:
                       (self.tenant, eid, revision, key, json.dumps(env_vars)))
             refs = []
             for name, point in sorted(named_points.items()):
-                pv = {k: "UNKNOWN" for k in env_vars} | self._check_variables(c, point)
+                pv = {k: "UNKNOWN" for k in env_vars} | self._check_variables(c, point, f"named_points.{name}")
                 cid = uuid.uuid4()
                 self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
                 c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, envelope_id, key, "

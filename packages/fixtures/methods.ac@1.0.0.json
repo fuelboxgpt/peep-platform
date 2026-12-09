@@ -223,6 +223,21 @@
             "status": "PARAM_RANGE_VIOLATION"
           },
           "source": "DERIVED negative vector: P < 0 is outside the unsigned method"
+        },
+        {
+          "id": "TV-G01-S3A-04",
+          "inputs": {
+            "p": 0,
+            "v_ll": 415,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "i_l": 0
+            }
+          },
+          "tolerance_abs": 1e-12,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): P = 0 is accepted (only P < 0 is refused, RC-092); I_L = P/(√3·V_LL·PF) = 0"
         }
       ],
       "implementation": {
@@ -365,6 +380,21 @@
             "status": "UNKNOWN_INPUT"
           },
           "source": "DERIVED negative vector: a missing PF is UNKNOWN_INPUT (G-01 item 10)"
+        },
+        {
+          "id": "TV-G01-S3A-16",
+          "inputs": {
+            "p": 0,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "s": 0,
+              "q": 0
+            }
+          },
+          "tolerance_abs": 1e-12,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): P = 0 gives S = P/PF = 0 and Q = S·sin(acos PF) = 0"
         }
       ],
       "implementation": {

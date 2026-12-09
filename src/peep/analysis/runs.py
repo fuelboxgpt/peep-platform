@@ -322,6 +322,18 @@ def _combine(man: dict[str, Any], raws: dict[str, Any], kernel_in: dict[str, Any
     return (OOMR, "value kept; " + "; ".join(why)) if why else ("OK", None)
 
 
+#: PR-S3PLAN-004: D.11.2 "app = evaluate_applicability(m, snapshot)" is not built yet (RC-090). Until it is, a method
+#: whose manifest declares ``applicability`` is never run as if it applied: the run fails naming it, and the freeze
+#: check lists it (P1). No shipped manifest declares one.
+APPLICABILITY_TEXT = ("the method declares an applicability expression, which this planner does not evaluate yet "
+                      "(D.11.2 evaluate_applicability; APPLICABILITY_NOT_EVALUATED); it is not run as if it applied")
+
+
+def applicability_not_evaluated(manifest: dict[str, Any]) -> bool:
+    """Whether the method manifest declares an applicability expression (which no planner evaluates yet)."""
+    return manifest.get("applicability") is not None
+
+
 def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | None = None
              ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
     """Execute ``plan`` in its order (D.11.3 without solver groups). (output rows, findings, failure, fidelities).
@@ -334,6 +346,9 @@ def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | 
     for binding, makers in plan.conflicts:
         return rows, findings, (f"DUPLICATE_QUANTITY_BINDING: {binding} is an output of {' and '.join(makers)}; one "
                                 "binding has one producing method"), fidelities
+    for n in plan.order:                    # before anything runs (PR-S3PLAN-004)
+        if applicability_not_evaluated(n.manifest):
+            return rows, findings, f"{n.binding_key}: {n.method}: {APPLICABILITY_TEXT}", fidelities
     for step in plan.steps:
         if step.kind != "METHOD":                                  # solver groups: S3-THERM
             return rows, findings, f"step kind {step.kind} of {step.members[0].binding_key} has no runner", fidelities

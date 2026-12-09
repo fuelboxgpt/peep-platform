@@ -15,7 +15,9 @@ Resolution modes (D.11.1):
 No candidate is METHOD_BINDING_UNRESOLVED as well. Capability candidates (``capability``) match no method yet: method
 manifests declare no capabilities in S2-METH. Methods with status RETIRED are not candidates; DRAFT methods are (the
 owner publishes them, DR-055 item 2; RELEASE checks come with S2-REL, S2M-N-05). A method's applicability expression is
-evaluated by the run planner (D.11.2, S2-RUN), not here. Every write is a DRAFT edit with the N-115 version check, and
+not evaluated here, and not yet by the run planner either (D.11.2 evaluate_applicability; RC-090): a resolved method
+whose manifest declares one fails the run with APPLICABILITY_NOT_EVALUATED and is a P1 freeze finding
+(``runs.applicability_not_evaluated``, PR-S3PLAN-004); no shipped manifest declares one. Every write is a DRAFT edit with the N-115 version check, and
 an AI actor may not write (N-01: AI only proposes).
 """
 

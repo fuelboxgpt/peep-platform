@@ -294,6 +294,23 @@
             "status": "UNKNOWN_INPUT"
           },
           "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        },
+        {
+          "id": "TV-G02-S3A-15",
+          "inputs": {
+            "v_ll": 415,
+            "f": 50,
+            "l_c": 0.0001,
+            "i_d": 0
+          },
+          "expect": {
+            "outputs": {
+              "v_d": 560.446907,
+              "v_drop": 0
+            }
+          },
+          "tolerance_abs": 1e-05,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): I_d = 0 gives no overlap drop: V_d = V_d0 = 3√2/π·V_LL = 560.446907 V at 415 V"
         }
       ],
       "implementation": {
