@@ -19,6 +19,8 @@ from peep.api.models import (
     DraftIn,
     FreezeIn,
     FreezeOut,
+    MilestoneIn,
+    MilestoneOut,
     PinnedPackageOut,
     PreconditionOut,
     RejectIn,
@@ -128,6 +130,23 @@ def verify_lockfile(revision_id: UUID, s: SessionDep) -> VerificationOut:
     return VerificationOut(revision_id=r.revision, lockfile_hash_ok=r.lockfile_hash_ok, package_hashes_ok=r.package_hashes_ok,
                            structure_hashes_ok=r.structure_hashes_ok, content_hash_ok=r.content_hash_ok,
                            method_hashes_ok=r.method_hashes_ok, mismatches=list(r.mismatches))
+
+
+# ------------------------------------------------------------------ S2-ST: lock-stage milestones (N-14)
+@router.post("/revisions/{revision_id}/milestones", status_code=201, response_model=list[MilestoneOut],
+             summary="Record a lock-stage milestone on a draft; values locked at or before it then refuse changes "
+             "(NEW, S2-ST; S1 I-1 record_milestone, N-14)")
+def record_milestone(revision_id: UUID, body: MilestoneIn, s: RevisionWriteDep, response: Response) -> list[MilestoneOut]:
+    with edited(response, revision_id):
+        _svc(s).record_milestone(s.ctx, DesignRevisionId(revision_id), body.lock_stage)
+    return list_milestones(revision_id, s)
+
+
+@router.get("/revisions/{revision_id}/milestones", response_model=list[MilestoneOut],
+            summary="The lock-stage milestones recorded on a revision (NEW, S2-ST)")
+def list_milestones(revision_id: UUID, s: SessionDep) -> list[MilestoneOut]:
+    return [MilestoneOut(revision_id=revision_id, lock_stage=m[0], recorded_by=m[1], recorded_at=m[2])
+            for m in _svc(s).list_milestones(s.ctx, DesignRevisionId(revision_id))]
 
 
 # ------------------------------------------------------------------ S2-REL: RELEASE check and replay

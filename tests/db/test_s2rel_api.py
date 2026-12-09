@@ -82,11 +82,21 @@ def frozen(s, *, with_run=True):
 
 
 # ------------------------------------------------------------------ XS2 chain
-def test_xs2_requirement_run_evidence_working_freeze_release_refusal_replay(stack, database):
+@pytest.mark.parametrize("thermal_nc, assessment, p6_findings, release_fails", [
+    # the S2 reference design as S1 builds it: six open CV-02 findings make the assessment INCOMPLETE (AIB §6.2;
+    # PR-S2ST-002), so P8 fails as well. The chain requirement → run → evidence → freeze → replay holds all the same
+    (False, "INCOMPLETE", 14, ["P1", "P6", "P8", "P9"]),
+    # the same design with the six terminals declared NOT_CONNECTED: FEASIBLE, P8 holds; the eight unbound ports
+    # (PORT_UNBOUND, GC-08) still fail P6 and are not a reason against FEASIBLE (AIB §6.2 does not name them)
+    (True, "FEASIBLE", 8, ["P1", "P6", "P9"])])
+def test_xs2_requirement_run_evidence_working_freeze_release_refusal_replay(stack, database, thermal_nc, assessment,
+                                                                            p6_findings, release_fails):
     s = stack
-    _, rev = setup(s)
+    _, rev = setup(s, thermal_nc=thermal_nc)
     out = run(s, rev)
-    assert out["assessment"] == "FEASIBLE"
+    assert out["assessment"] == assessment
+    assert len(out["assessment_reasons"]) == (0 if thermal_nc else 6)
+    assert all(r.startswith("STRUCTURAL FINDING: CV-02 ") for r in out["assessment_reasons"])
     problem(s.client.get(f"/api/v1/revisions/{rev}/release-check"), 409, "ILLEGAL_TRANSITION")
     s.call("POST", f"/revisions/{rev}:submit", 200)
     lf = s.call("GET", f"/revisions/{rev}/lockfile", 200)
@@ -95,13 +105,15 @@ def test_xs2_requirement_run_evidence_working_freeze_release_refusal_replay(stac
     # RELEASE (this design leaves ports unbound); P9 cannot pass in S2
     rc = s.call("GET", f"/revisions/{rev}/release-check", 200)
     assert not rc["passed"] and [p["precondition"] for p in rc["preconditions"]] == [f"P{i}" for i in range(1, 10)]
-    assert pre(rc, "P7")["passed"] and pre(rc, "P8")["passed"] and not pre(rc, "P6")["passed"]
+    assert pre(rc, "P7")["passed"] and pre(rc, "P8")["passed"] is thermal_nc and not pre(rc, "P6")["passed"]
+    assert len(pre(rc, "P6")["findings"]) == p6_findings
+    assert thermal_nc or pre(rc, "P8")["findings"][0] == f"assessment is INCOMPLETE (run {out['id']}), not FEASIBLE"
     assert any("is DRAFT; a RELEASE freeze needs PUBLISHED methods" in f for f in pre(rc, "P1")["findings"])
     assert not pre(rc, "P9")["passed"] and "no verification plan model yet" in pre(rc, "P9")["findings"][0]
     assert any(f.startswith("evidence present: CALCULATION") for f in pre(rc, "P9")["findings"])
     # the RELEASE freeze itself (another person) is refused for exactly those conditions and the evaluation is stored
     e = release_by_another_person(s, rev)
-    assert e.code == "FREEZE_POLICY_UNMET" and e.details["failed"] == ["P1", "P6", "P9"]
+    assert e.code == "FREEZE_POLICY_UNMET" and e.details["failed"] == release_fails
     with psycopg.connect(database) as conn:
         rows = conn.execute("SELECT c.precondition, c.blocking FROM wp2.freeze_check c JOIN wp2.freeze_evaluation e "
                             "ON e.id = c.freeze_evaluation_id WHERE e.design_revision_id = %s AND e.freeze_class = "
@@ -111,11 +123,12 @@ def test_xs2_requirement_run_evidence_working_freeze_release_refusal_replay(stac
     fz = freeze(s, rev)
     assert fz["passed"] and pre(fz, "P7") == {"precondition": "P7", "passed": True,
                                               "findings": [f"run {out['id']} is current"]}
+    assert fz["assessment"] == ("PASS" if thermal_nc else "UNKNOWN")           # INCOMPLETE is recorded as UNKNOWN
     # replay: integrity first, then the run re-run with the pinned method, identical output hash (P-25)
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
     assert rp["outcome"] == "REPRODUCED" and rp["lockfile_hash"] == fz["lockfile_hash"]
     assert all(rp["integrity"][k] for k in ("lockfile_hash_ok", "package_hashes_ok", "structure_hashes_ok",
-                                             "content_hash_ok")) and rp["integrity"]["mismatches"] == []
+                                             "content_hash_ok", "stored_results_ok")) and rp["integrity"]["mismatches"] == []
     assert rp["runtime"]["pinned"] == rp["runtime"]["now"] and rp["runtime"]["differences"] == []
     (r1,) = rp["runs"]
     assert (r1["run_id"], r1["result"], r1["inputs_from"]) == (out["id"], "REPRODUCED", "frozen content")
@@ -222,8 +235,8 @@ def test_a_changed_output_is_not_reproduced(stack, monkeypatch):
     from peep.analysis import runs
     real = runs.run_methods
 
-    def drift(inputs, res):
-        rows, f, fail, fids = real(inputs, res)
+    def drift(inputs, res, ports=None):
+        rows, f, fail, fids = real(inputs, res, ports)
         return [{**r, "value": r["value"] + 1.0} if r["value"] is not None else r for r in rows], f, fail, fids
     monkeypatch.setattr(runs, "run_methods", drift)
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
@@ -237,8 +250,8 @@ def test_a_difference_within_the_method_tolerance_is_reproduced_within_tolerance
     from peep.analysis import runs
     real = runs.run_methods
 
-    def tiny(inputs, res):                          # 1e-10 V: inside abs 1e-9 of dc.min_voltage_2l (FIXTURE policy)
-        rows, f, fail, fids = real(inputs, res)
+    def tiny(inputs, res, ports=None):                          # 1e-10 V: inside abs 1e-9 of dc.min_voltage_2l (FIXTURE policy)
+        rows, f, fail, fids = real(inputs, res, ports)
         return [{**r, "value": r["value"] + 1e-10} if r["value"] is not None else r for r in rows], f, fail, fids
     monkeypatch.setattr(runs, "run_methods", tiny)
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
@@ -465,8 +478,8 @@ def test_a_kernel_note_is_kept_on_the_tolerance_path(stack, database, monkeypatc
     from peep.analysis import runs
     real = runs.run_methods
 
-    def tiny(inputs, res):
-        rows, f, fail, fids = real(inputs, res)
+    def tiny(inputs, res, ports=None):
+        rows, f, fail, fids = real(inputs, res, ports)
         return [{**r, "value": r["value"] + 1e-10} if r["value"] is not None else r for r in rows], f, fail, fids
     monkeypatch.setattr(runs, "run_methods", tiny)
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)

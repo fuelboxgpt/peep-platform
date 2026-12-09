@@ -16,7 +16,8 @@ def _pkg(ref: str, *requires: str, label: str = "") -> tuple[str, dict]:
 
 def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     good, problems = read_directory(SHIPPED_DIR)
-    assert len(good) == 9 and problems == []          # S2-METH added params.core 1.1.0, topo.inverters 2.4.0, methods.modulation
+    # S2-METH added params.core 1.1.0, topo.inverters 2.4.0, methods.modulation; S2-ST added params.core 1.2.0
+    assert len(good) == 10 and problems == []
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:
         assert p.get("label"), p["package"]
@@ -68,3 +69,35 @@ def test_a_missing_or_empty_directory_is_a_problem(tmp_path):
     for d in (tmp_path, tmp_path / "absent"):
         good, problems = read_directory(d)
         assert good == [] and [p.code for p in problems] == ["NO_SHIPPED_PACKAGES"]
+
+
+def _newest(packages, package_id):
+    return max((p for _, p in packages if p["package"] == package_id),
+               key=lambda p: [int(x) for x in p["version"].split(".")])
+
+
+def test_method_validity_limits_are_declared_on_the_newest_parameter_definitions():
+    """Sweep of the PR-S2ST-003 class: every limit a shipped method declares for a SCALAR input (validity_domain) is
+    also the validity range of that input's parameter definition in the newest shipped parameter package, so a value
+    the method would refuse is refused at entry and never evaluated by a rule that reads it directly."""
+    good, _ = read_directory(SHIPPED_DIR)
+    definitions = {d["key"]: d for _, p in good if p.get("package_type") == "PARAMETER"
+                   for d in _newest(good, p["package"])["definitions"]}
+    checked = 0
+    for _, p in good:
+        for m in p.get("methods", []):
+            by_name = {i["name"]: i for i in m["inputs"]}
+            for name, limit in m.get("validity_domain", {}).items():
+                d = definitions[by_name[name]["definition"]]
+                assert by_name[name].get("unit", "") == d.get("unit", ""), name     # same unit, so same numbers
+                assert d.get("validity") == limit, (m["method"], name, d.get("validity"), limit)
+                checked += 1
+    assert checked >= 2                                    # dc.min_voltage_2l: v_ll_req > 0, headroom >= 0
+
+
+def test_output_frequency_is_not_an_operating_variable_of_the_newest_parameter_package():
+    """S1 T2-18 (a), AIB §9.1 (PR-S2ST-001 c): f_out left the operating variables in params.core 1.2.0; the published
+    versions 1.0.0 and 1.1.0 are immutable and keep it."""
+    good, _ = read_directory(SHIPPED_DIR)
+    assert "f_out" not in _newest(good, "params.core")["operating_variables"]
+    assert _newest(good, "params.core")["version"] == "1.2.0"

@@ -1,0 +1,34 @@
+{
+ "package": "params.core",
+ "version": "1.2.0",
+ "package_type": "PARAMETER",
+ "change_class": "MINOR",
+ "label": "FIXTURE example (S2-ST): a definition with a validity range (parameter_package.schema.json 'validity')",
+ "operating_variables": [
+  "power_factor"
+ ],
+ "definitions": [
+  {
+   "key": "port.ac_3ph.pf",
+   "bindable_kind": "PORT_INSTANCE",
+   "applies_to": [
+    "AC_3PH_3W"
+   ],
+   "quantity_identity": "ac.pf",
+   "unit": "",
+   "value_forms": [
+    "SCALAR"
+   ],
+   "contexts": [
+    "OPERATING_POINT"
+   ],
+   "behaviour": "INPUT",
+   "configurability": "ENTERED",
+   "source": "Rev 1.1 §17.3",
+   "validity": {
+    "min": -1,
+    "max": 1
+   }
+  }
+ ]
+}

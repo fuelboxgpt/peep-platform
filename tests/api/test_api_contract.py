@@ -44,6 +44,8 @@ ROUTE_MAP = {
     ("GET", "/api/v1/revisions/{revision_id}/release-check"): "NEW S2REL-N-10 (S2-REL; AIB §6.3 P1–P9 without freezing)",
     ("POST", "/api/v1/revisions/{revision_id}:replay"): "packet S2-REL (DR-062; S1 I-9 replay)",
     ("GET", "/api/v1/revisions/{revision_id}/replays"): "packet S2-REL (DR-062)",
+    ("POST", "/api/v1/revisions/{revision_id}/milestones"): "NEW S2-ST (PROPOSED; S1 §7.2 I-1 record_milestone, N-14)",
+    ("GET", "/api/v1/revisions/{revision_id}/milestones"): "NEW S2-ST (PROPOSED; S1 §7.2 I-1 record_milestone, N-14)",
     ("GET", "/api/v1/replays/{report_id}"): "packet S2-REL (DR-062)",
     ("GET", "/api/v1/revisions/{revision_id}/switching"): "packet S2-REL (S1 T2-23 interlock and transition checks)",
     ("POST", "/api/v1/projects"): "N.2 Workspace",

@@ -44,8 +44,31 @@ def v(x, unit="V"):
     return {"form": "SCALAR", "value": x, "unit": unit}
 
 
-def setup(s, *, lows=(700.0, 650.0), mod="SVPWM", headroom=0.05, requirement=True, allocate=True, resolved=True):
+THERMAL = [f"{STAGE}/leg[{ph}]/{sw}.TH_CASE" for ph in "ABC" for sw in ("S_hi", "S_lo")]
+
+
+def declare_thermal_nc(s, rev, terminals=None):
+    """FIXTURE: declare the six case-temperature terminals of the reference inverter NOT_CONNECTED (no thermal network
+    is modelled in S2), which clears its six CV-02 findings. There is no HTTP route for the declaration, so this goes
+    through the structure service as the signed-in user (service + PostgreSQL)."""
+    from peep.design_model.structure import StructureServiceImpl
+    from peep.shared.actors import Actor, ActorKind
+    from peep.shared.context import CallContext
+    ctx = CallContext(actor=Actor(s.identity.user_id, ActorKind.USER))
+    with psycopg.connect(s.dsn) as conn:
+        svc = StructureServiceImpl(conn, s.tenant)
+        for t in terminals or THERMAL:
+            svc.declare_not_connected(ctx, uuid.UUID(rev), t, "FIXTURE: no thermal network modelled in S2")
+
+
+def setup(s, *, lows=(700.0, 650.0), mod="SVPWM", headroom=0.05, requirement=True, allocate=True, resolved=True,
+          thermal_nc=True):
+    """The S2 reference design (F-S1 inverter, DC link, TC-05 with REQ-AC-01). ``thermal_nc=False`` leaves it exactly as
+    S1 builds it, with six open CV-02 findings: its assessment is then INCOMPLETE (AIB §6.2; PR-S2ST-002). The other
+    tests declare those terminals NOT_CONNECTED first, so they still prove what the rule results alone decide."""
     var, rev = ready13(s)
+    if thermal_nc:
+        declare_thermal_nc(s, rev)
     if resolved:
         plan(s, rev, KEY)
         assert resolve(s, rev).status_code == 200
@@ -82,11 +105,21 @@ def tc05(res):
 
 
 # ------------------------------------------------------------------ XS2 chain
-def test_requirement_to_run_to_evidence_to_freeze(stack):
+CV02_REASONS = [f"STRUCTURAL FINDING: CV-02 {t}: required terminal is in no net and not declared NOT_CONNECTED"
+                for t in THERMAL]
+
+
+@pytest.mark.parametrize("thermal_nc, status, assessment, reasons, frozen_as", [
+    # the S2 reference design as S1 builds it: six open CV-02 findings, so INCOMPLETE (AIB §6.2; PR-S2ST-002)
+    (False, "COMPLETED_WITH_FINDINGS", "INCOMPLETE", CV02_REASONS, "UNKNOWN"),
+    # the same design with those six terminals declared NOT_CONNECTED: FEASIBLE
+    (True, "COMPLETED", "FEASIBLE", [], "PASS")])
+def test_requirement_to_run_to_evidence_to_freeze(stack, thermal_nc, status, assessment, reasons, frozen_as):
     s = stack
-    _, rev = setup(s)
+    _, rev = setup(s, thermal_nc=thermal_nc)
     out = run(s, rev)
-    assert (out["status"], out["assessment"], out["revision_state"]) == ("COMPLETED", "FEASIBLE", "DRAFT")
+    assert (out["status"], out["assessment"], out["revision_state"]) == (status, assessment, "DRAFT")
+    assert out["assessment_reasons"] == reasons
     assert out["counts"]["PASS"] == 1 and out["runtime_manifest"]["kernels"][KEY]
     res = results(s, out["id"])
     r = tc05(res)
@@ -106,15 +139,16 @@ def test_requirement_to_run_to_evidence_to_freeze(stack):
         (out["input_snapshot_hash"], out["plan_hash"], out["output_hash"])
     from peep.shared.canonical import canonical_json, sha256_hex
     assert hashlib.sha256(canonical_json(doc)).hexdigest() == ev["sha256"]
-    assert sha256_hex(doc["outputs"]) == out["output_hash"] and doc["outputs"]["assessment"]["assessment"] == "FEASIBLE"
+    assert sha256_hex(doc["outputs"]) == out["output_hash"] and doc["outputs"]["assessment"]["assessment"] == assessment
+    assert doc["outputs"]["assessment"]["reasons"] == reasons
     # the stored inputs and plan are the ones hashed, before the methods ran (PR-S2RUNB-001)
     assert sha256_hex(doc["inputs"]) == out["input_snapshot_hash"] and sha256_hex(doc["plan"]) == out["plan_hash"]
     assert not any(v.get("method") for v in doc["inputs"]["sources"].values())
     s.call("POST", f"/revisions/{rev}:submit", 200)
     fz = s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})
-    assert fz["passed"] and (fz["assessment"], fz["run_id"], fz["run_current"]) == ("PASS", out["id"], True)
+    assert fz["passed"] and (fz["assessment"], fz["run_id"], fz["run_current"]) == (frozen_as, out["id"], True)
     p5 = next(p for p in fz["preconditions"] if p["precondition"] == "P5")
-    assert any(f.startswith(f"RUN {out['id']}: COMPLETED, assessment FEASIBLE, current") for f in p5["findings"])
+    assert any(f.startswith(f"RUN {out['id']}: {status}, assessment {assessment}, current") for f in p5["findings"])
 
 
 def test_a_run_is_reproducible_and_idempotent(stack):

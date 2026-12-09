@@ -19,7 +19,14 @@ from fastapi import APIRouter, Header, Query, Response
 from peep.analysis.runs import RunInfo, RunServiceImpl
 from peep.analysis.switching import SwitchingServiceImpl
 from peep.api.deps import Session, SessionDep
-from peep.api.models import ConstraintResultOut, EvidenceOut, RunOut, RunOutputOut, RunResultsOut
+from peep.api.models import (
+    ConstraintResultOut,
+    EvidenceLinkOut,
+    EvidenceOut,
+    RunOut,
+    RunOutputOut,
+    RunResultsOut,
+)
 
 router = APIRouter(tags=["runs"])
 IdemKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)]
@@ -34,7 +41,8 @@ def _out(r: RunInfo) -> RunOut:
                   plan_hash=r.plan_hash, input_snapshot_hash=r.input_snapshot_hash, lockfile_hash=r.lockfile_hash,
                   output_hash=r.output_hash, runtime_manifest=r.runtime_manifest, findings=list(r.findings),
                   revision_state=r.revision_state, started_at=r.started_at, completed_at=r.completed_at,
-                  assessment=r.assessment, assessment_reasons=list(r.assessment_reasons), counts=r.counts)
+                  assessment=r.assessment, assessment_reasons=list(r.assessment_reasons), counts=r.counts,
+                  assessment_coverage=r.coverage)
 
 
 @router.post("/revisions/{revision_id}/runs", status_code=201, response_model=RunOut,
@@ -62,10 +70,10 @@ def get_results(run_id: UUID, s: SessionDep) -> RunResultsOut:
 @router.get("/runs/{run_id}/evidence", response_model=EvidenceOut,
             summary="The run's evidence and its artefact, hash verified on read (S2-RUN-b)")
 def get_evidence(run_id: UUID, s: SessionDep) -> EvidenceOut:
-    ev, content = _svc(s).evidence(s.ctx, run_id)
+    ev, content, links = _svc(s).evidence(s.ctx, run_id)
     return EvidenceOut(id=ev.id, run_id=run_id, evidence_type=ev.evidence_type, fidelity=ev.fidelity, status=ev.status,
                        artifact_id=ev.artifact_id, sha256=ev.sha256, size_bytes=ev.size_bytes, media_type=ev.media_type,
-                       document=json.loads(content))
+                       document=json.loads(content), links=[EvidenceLinkOut(**k) for k in links])
 
 
 @router.get("/revisions/{revision_id}/switching", tags=["analysis"],

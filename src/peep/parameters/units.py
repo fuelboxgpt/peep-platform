@@ -39,3 +39,11 @@ def same_dimension(given: str | None, canonical: str) -> bool:
 def to_si(value: float, unit: str) -> float:
     q = registry().Quantity(value, parse_unit(unit))
     return float(q.to_base_units().magnitude)
+
+
+def convert(value: float, unit: str | None, canonical: str) -> float:
+    """``value`` given in ``unit`` as a magnitude in ``canonical`` (same dimension; UnitError otherwise)."""
+    try:
+        return float(registry().Quantity(value, parse_unit(unit or "")).to(parse_unit(canonical)).magnitude)
+    except pint.errors.PintError as e:
+        raise UnitError(f"{unit!r} cannot be converted to {canonical!r}") from e

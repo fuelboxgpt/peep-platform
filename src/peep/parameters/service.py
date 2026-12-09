@@ -21,9 +21,10 @@ import psycopg
 from peep.db.session import as_module, to_port_error, unit_of_work
 from peep.design_model import element_port as wp4a
 from peep.design_model.ports import ParameterAttributes, ParameterValue, ParameterWrite
-from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES
-from peep.parameters.units import same_dimension
+from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES, range_violation, show_range
+from peep.parameters.units import UnitError, convert, same_dimension
 from peep.revision import lockfile as wp2_lockfile
+from peep.revision import milestones as wp2_milestones
 from peep.revision import state_port as wp2
 from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
@@ -55,6 +56,7 @@ class Definition:
     contexts: list[str]
     behaviour: str
     configurability: str
+    validity: dict[str, Any] | None = None       # declared validity range in ``unit`` (NEW, S2-ST; OI-063)
 
 
 @dataclass(frozen=True)
@@ -102,7 +104,7 @@ class ParameterServiceImpl:
         k, _, ver = key.partition("@")
         rows = c.execute(
             "SELECT d.id, d.key, d.package_version_id, d.bindable_kind, d.applies_to, d.quantity_identity, d.unit, d.value_forms, "
-            "d.enum_values, d.contexts, d.behaviour, d.configurability, p.version, d.tenant_id IS NULL "
+            "d.enum_values, d.contexts, d.behaviour, d.configurability, p.version, d.tenant_id IS NULL, d.content->'validity' "
             "FROM wp3.parameter_definition_version d JOIN wp2.package_version p ON p.id = d.package_version_id "
             "WHERE d.key = %s AND (%s = '' OR p.version = %s)", (k, ver, ver)).fetchall()
         if not rows:
@@ -114,7 +116,7 @@ class ParameterServiceImpl:
             with as_module(c, "peep_wp2"):
                 pinned = wp2_lockfile.pinned_package_ids(c, revision)
         rows.sort(key=lambda r: (r[2] not in pinned, r[13], [-int(x) for x in r[12].split(".")]))
-        return Definition(*rows[0][:12])
+        return Definition(*rows[0][:12], validity=rows[0][14])
 
     @staticmethod
     def _context(c, revision: UUID, context: ContextRef | str) -> tuple[UUID, str, str]:
@@ -171,8 +173,19 @@ class ParameterServiceImpl:
         if context_type not in d.contexts:
             raise PortError("CONTEXT_TYPE_NOT_ALLOWED", f"{d.key} takes contexts {d.contexts}, not {context_type}")
 
+    def _ranged(self, c, d: Definition) -> Definition:
+        """The definition whose validity range applies to a write with ``d``: ``d`` itself when it declares one,
+        otherwise the newest visible version of the same key. So a value entered against an older version of the
+        definition (the web UI names the version) is still refused when it is outside the range declared since
+        (PR-S2ST-003)."""
+        if d.validity:
+            return d
+        latest = self._definition(c, d.key)
+        return latest if latest.validity else d
+
     @staticmethod
-    def _check_value(d: Definition, value: ParameterValue | None, *, complete: bool = False) -> None:
+    def _check_value(d: Definition, value: ParameterValue | None, *, complete: bool = False,
+                     ranged: Definition | None = None) -> None:
         """Form, enum membership, unit dimension; and only the form's own fields carry a value (CX-CL-11d-D-002/005).
 
         ``complete``: the form's payload must be present (proposals, and non-UNKNOWN writes)."""
@@ -196,6 +209,23 @@ class ParameterServiceImpl:
         if value.value_form in _NUMERIC and has_number and not same_dimension(value.unit, d.unit):
             raise PortError("UNIT_DIMENSION_MISMATCH",
                             f"{d.key} is in {d.unit or 'dimensionless'}; {value.unit!r} has another dimension (never auto-cast)")
+        r = ranged or d
+        if value.value_form in _NUMERIC and r.validity:        # OI-063, PR-S2ST-003: refused at entry
+            for name in ("num", "lo", "hi"):
+                x = getattr(value, name)
+                if x is None:
+                    continue
+                try:
+                    bad = range_violation(convert(float(x), value.unit, r.unit), r.validity)
+                except UnitError as e:
+                    raise PortError("UNIT_DIMENSION_MISMATCH", str(e)) from e
+                if bad:
+                    raise PortError("PARAM_RANGE_VIOLATION",
+                                    f"{d.key} = {x:g}{' ' + value.unit if value.unit else ''} is outside its declared validity range "
+                                    f"({show_range(r.validity, r.unit)})",
+                                    details={"definition": d.key, "value": x, "unit": value.unit or "",
+                                             "range": f"range ({show_range(r.validity, r.unit)})",
+                                             "validity": r.validity, "validity_unit": r.unit})
 
     def _pin_definitions(self, c, revision: UUID, d: Definition) -> None:
         """Lockfile section A pins the PARAMETER package a value depends on (S1 §4.6, T1-29: params.core in A)."""
@@ -206,13 +236,29 @@ class ParameterServiceImpl:
 
     # ------------------------------------------------------------------ contexts (R-02)
     def _operating_variables(self, c) -> set[str]:
-        return {r[0] for r in c.execute("SELECT name FROM wp3.operating_variable")}
+        """The operating variables a context may carry: those of the PARAMETER package versions a new value would be
+        written with — per package the tenant's own copy before SYSTEM, then the highest version (as ``_definition``
+        without a version). A variable an older version listed and the newest one dropped is no longer an operating
+        variable (PR-S2ST-001 c: ``f_out`` left ``params.core`` in 1.2.0; S1 T2-18, AIB §9.1). NEW (S2-ST), PROPOSED."""
+        rows = c.execute("SELECT p.package_id, p.id, p.version, p.tenant_id IS NULL FROM wp2.package_version p "
+                         "WHERE p.package_type = 'PARAMETER'").fetchall()
+        best: dict[str, tuple] = {}
+        for pkg, pid, ver, system in rows:
+            rank = (system, [-int(x) for x in ver.split(".")])
+            if pkg not in best or rank < best[pkg][0]:
+                best[pkg] = (rank, pid)
+        ids = [pid for _, pid in best.values()]
+        return {r[0] for r in c.execute("SELECT name FROM wp3.operating_variable WHERE package_version_id = ANY(%s)",
+                                        (ids,))}
 
     def _check_variables(self, c, variables: dict[str, Any]) -> dict[str, Any]:
         allowed = self._operating_variables(c)
         bad = sorted(set(variables) - allowed)
         if bad:
-            raise PortError("CONTEXT_VARIABLE_NOT_OPERATING", f"{bad} are not operating variables")
+            raise PortError("CONTEXT_VARIABLE_NOT_OPERATING",
+                            f"{bad} are not operating variables of this product (configuration options and design "
+                            f"parameters are not context variables, AIB §9.1); operating variables: {sorted(allowed)}",
+                            details={"variable": ", ".join(bad), "variables": bad})
         return {k: ("UNKNOWN" if v is None else v) for k, v in variables.items()}
 
     @audits_frozen_writes()
@@ -305,7 +351,7 @@ class ParameterServiceImpl:
         bid, kind, element = self._bindable(c, revision, bindable)
         cid, ctype, _ = self._context(c, revision, context)
         self._check_target(d, kind, element, ctype)
-        self._check_value(d, value, complete=a.epistemic_status != "UNKNOWN")
+        self._check_value(d, value, complete=a.epistemic_status != "UNKNOWN", ranged=self._ranged(c, d))
         unknown = a.epistemic_status == "UNKNOWN"
         has_value = value is not None and any(getattr(value, f) is not None
                                               for f in ("num", "lo", "hi", "bool_val", "enum_val"))
@@ -348,6 +394,25 @@ class ParameterServiceImpl:
             if here & self._location(c, other_id, other_kind):
                 raise PortError("DUPLICATE_QUANTITY_BINDING",
                                 f"{d.quantity_identity} is already bound at an overlapping {other_kind} in this context")
+        # The value of this definition KEY at this element and context, whatever definition version it was written
+        # with: a write with another version of the definition replaces it in place (one value per key; otherwise a
+        # newer parameter package would add a second value next to the old one and get round a lock stage). The row
+        # of exactly this version comes first.
+        same_key = c.execute(
+            "SELECT p.id, p.lock_stage FROM wp3.parameter_instance p JOIN wp3.parameter_definition_version dv "
+            "ON dv.id = p.definition_version_id WHERE p.design_revision_id = %s AND p.bindable_id = %s AND p.context_id = %s "
+            "AND dv.key = %s ORDER BY (p.definition_version_id = %s) DESC, p.id", (revision, bid, cid, d.key, d.id)).fetchall()
+        existing = same_key[0] if same_key else None
+        # N-14 (S1 T2-19, AIB §8.2): once a milestone is recorded, a value whose lock stage is at or before it changes
+        # only through a change request (not built before S3), so the write is refused
+        with as_module(c, "peep_wp2"):
+            passed = wp2_milestones.passed(c, revision)
+        for stage, what in (*((row[1], "is") for row in same_key), (a.lock_stage, "would be")):
+            if stage and wp2_milestones.locked(stage, passed):
+                raise PortError("LOCK_STAGE_PASSED",
+                                f"{d.key} {what} locked at {stage} and the milestone {passed} is recorded on this "
+                                "revision; the value changes only through a change request",
+                                details={"definition": d.key, "lock_stage": stage, "milestone": passed})
         v = value or ParameterValue(value_form=d.value_forms[0])
         cols = {"behaviour": a.behaviour, "configurability": a.configurability, "fixed_level": a.fixed_level, "lock_stage": a.lock_stage,
                     "epistemic_status": a.epistemic_status, "provenance": a.provenance, "source_ref": a.source_ref,
@@ -356,12 +421,11 @@ class ParameterServiceImpl:
                     "override_reason": override_reason, "adopted_from": None, "adopting_actor_id": None}
         if provenance_extra:
             cols.update(provenance_extra)
-        existing = c.execute("SELECT id FROM wp3.parameter_instance WHERE design_revision_id = %s AND bindable_id = %s "
-                             "AND definition_version_id = %s AND context_id = %s", (revision, bid, d.id, cid)).fetchone()
         if existing:
             pid = existing[0]
-            c.execute("UPDATE wp3.parameter_instance SET " + ", ".join(f"{k} = %s" for k in cols) + " WHERE id = %s",
-                      (*cols.values(), pid))
+            c.execute("UPDATE wp3.parameter_instance SET definition_version_id = %s, quantity_identity = %s, "
+                      + ", ".join(f"{k} = %s" for k in cols) + " WHERE id = %s",
+                      (d.id, d.quantity_identity, *cols.values(), pid))
         else:
             pid = uuid.uuid4()
             self._register(c, EntityKind.PARAMETER_INSTANCE, pid, revision)
@@ -406,7 +470,7 @@ class ParameterServiceImpl:
             bid, kind, element = self._bindable(c, revision, target)
             cid, ctype, _ = self._context(c, revision, context)
             self._check_target(d, kind, element, ctype)
-            self._check_value(d, value, complete=True)
+            self._check_value(d, value, complete=True, ranged=self._ranged(c, d))
             pid = uuid.uuid4()
             self._register(c, EntityKind.PARAMETER_PROPOSAL, pid, revision)
             c.execute("INSERT INTO wp3.parameter_proposal (tenant_id, id, design_revision_id, bindable_id, bindable_kind, "
