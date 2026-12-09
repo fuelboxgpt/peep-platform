@@ -413,7 +413,15 @@ class ParameterServiceImpl:
         # only through a change request (not built before S3), so the write is refused
         with as_module(c, "peep_wp2"):
             passed = wp2_milestones.passed(c, revision)
-        for stage, what in (*((row[1], "is") for row in same_key), (a.lock_stage, "would be")):
+        # PR-S2ST-015 (PROPOSED, S2ST-N-10): a NEW value of the same definition and element in another context (for
+        # example at an operating point, where it overrides the design-wide value) is refused while a locked value of
+        # it exists; an existing value in another context keeps its own lock stage
+        elsewhere = [] if existing else [r[0] for r in c.execute(
+            "SELECT p.lock_stage FROM wp3.parameter_instance p JOIN wp3.parameter_definition_version dv "
+            "ON dv.id = p.definition_version_id WHERE p.design_revision_id = %s AND p.bindable_id = %s "
+            "AND p.context_id <> %s AND dv.key = %s ORDER BY 1", (revision, bid, cid, d.key)).fetchall()]
+        for stage, what in (*((row[1], "is") for row in same_key), (a.lock_stage, "would be"),
+                            *((ls, "is (in another context)") for ls in elsewhere)):
             if stage and wp2_milestones.locked(stage, passed):
                 raise PortError("LOCK_STAGE_PASSED",
                                 f"{d.key} {what} locked at {stage} and the milestone {passed} is recorded on this "
@@ -448,10 +456,15 @@ class ParameterServiceImpl:
             d = self._definition(c, definition_version, revision)
             bid, _, _ = self._bindable(c, revision, bindable)
             cid, _, ckey = self._context(c, revision, context)
-            r = c.execute("SELECT id, behaviour, configurability, lock_stage, epistemic_status, provenance, fixed_level, source_ref, "
-                          "missing_data_reason, value_form, num, lo, hi, bool_val, enum_val, unit, override_reason, adopted_from "
-                          "FROM wp3.parameter_instance WHERE design_revision_id = %s AND bindable_id = %s "
-                          "AND definition_version_id = %s AND context_id = %s", (revision, bid, d.id, cid)).fetchone()
+            # by definition KEY: there is one value per key, element and context, whatever definition version it was
+            # written with (S2ST-N-09), and that version need not be the one ``_definition`` picks (PR-S2ST-013 sweep)
+            r = c.execute("SELECT p.id, p.behaviour, p.configurability, p.lock_stage, p.epistemic_status, p.provenance, "
+                          "p.fixed_level, p.source_ref, p.missing_data_reason, p.value_form, p.num, p.lo, p.hi, p.bool_val, "
+                          "p.enum_val, p.unit, p.override_reason, p.adopted_from FROM wp3.parameter_instance p "
+                          "JOIN wp3.parameter_definition_version dv ON dv.id = p.definition_version_id "
+                          "WHERE p.design_revision_id = %s AND p.bindable_id = %s AND dv.key = %s AND p.context_id = %s "
+                          "ORDER BY (p.definition_version_id = %s) DESC, p.id LIMIT 1",
+                          (revision, bid, d.key, cid, d.id)).fetchone()
         if not r:
             return None
         attrs = ParameterAttributes(r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8])
@@ -525,9 +538,11 @@ def move_net_parameters(c, revision: UUID, old_net: UUID | None, new_net: UUID) 
     """
     if old_net is not None:
         clash = c.execute(
-            "SELECT d.key FROM wp3.parameter_instance a JOIN wp3.parameter_instance b ON b.definition_version_id = "
-            "a.definition_version_id AND b.context_id = a.context_id JOIN wp3.parameter_definition_version d "
-            "ON d.id = a.definition_version_id WHERE a.bindable_id = %s AND b.bindable_id = %s", (old_net, new_net)).fetchone()
+            # the same definition KEY, whatever version each value was written with (S2ST-N-09; PR-S2ST-013 sweep)
+            "SELECT d.key FROM wp3.parameter_instance a JOIN wp3.parameter_definition_version d "
+            "ON d.id = a.definition_version_id JOIN wp3.parameter_instance b ON b.context_id = a.context_id "
+            "JOIN wp3.parameter_definition_version db ON db.id = b.definition_version_id AND db.key = d.key "
+            "WHERE a.bindable_id = %s AND b.bindable_id = %s", (old_net, new_net)).fetchone()
         if clash:
             raise PortError("DUPLICATE_QUANTITY_BINDING", f"both nets carry {clash[0]} in the same context; binding refused")
         c.execute("UPDATE wp3.parameter_instance SET bindable_id = %s WHERE bindable_id = %s AND design_revision_id = %s",

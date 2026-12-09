@@ -22,7 +22,7 @@ review are numbered `PR-S3PLAN-nnn`; author self-findings `CL-S3PLAN-nnn`.
 | Status propagation per D.11.3: UNKNOWN_INPUT; an upstream error or NOT_CONVERGED gives an error; OUT_OF_MODEL_RANGE keeps the value and is passed on as a warning (OI-066) | Component data (S3-COMP) |
 | Deciding-branch record for the governing context (OI-064) | UI screens (UI-02 shows what the API returns) |
 | Method packages, each with a manifest per D.3, a frozen standard-library kernel, vectors from `worksheets/` (SRC) and DERIVED negative vectors: G-01 `ac.three_phase_current`, `ac.three_phase_power`; G-04 `mod.index`; G-03 `dc.holdup`, `ripple.dc_current_2l`, `cap.esr_loss`, `dc.precharge`; G-02 `rec.six_pulse_diode`, `rec.six_pulse_with_overlap` (gives `port.dc_bus.v_dc`, Q-12); G-12 `eff.stage`, `eff.chain` | G-05, G-06, 3-level methods; `rec.afe_boost`, `eff.weighted`, `dc.min_voltage_3l` |
-| New parameter definitions in a new `params.core` version; analysis bindings in new `topo.inverters` / `topo.dclinks` versions; revisions pinned to the old versions are not disturbed | Value transfer between stages along port bindings (OI-074) |
+| New parameter definitions in a new `params.core` version; analysis bindings in new `topo.inverters` / `topo.dclinks` versions; revisions pinned to the old versions are not disturbed | Value transfer between stages along port bindings (OI-076) |
 
 The nine draft kernels of `tasks/S3-entry/draft_kernels/` (G-01…G-04) are packaged unchanged; the two G-12 kernels are
 new in this task.

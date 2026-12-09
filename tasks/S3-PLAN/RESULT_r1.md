@@ -69,7 +69,7 @@ replay run report `plan_version`.
 | D.11.2 "return Plan(order, contexts=…, hash=H(snapshot, bindings, E))"; packet "order recorded in the plan document and plan hash" | `runs.plan_document` v2, `planner.order_document` | `test_the_chain_runs_…` (evidence `plan.methods`), `test_methods_without_a_dependency_…` (hash changes) | MET |
 | D.11.3 "An output is UNKNOWN_INPUT if any required input is UNKNOWN in that context" | `runs._combine` | `test_unknown_pf_is_unknown_down_the_chain_…` | MET |
 | D.11.3 "It is ERROR if any input is ERROR or NOT_CONVERGED" | `runs._combine` (upstream code passed on) | same test (MODEL_NOT_APPLICABLE reaches the ESR loss with its origin) | MET with RC-091 (no code ERROR) |
-| D.11.3 "It is OUT_OF_MODEL_RANGE if computed outside the validity domain: the value is kept, and the flag propagates to dependents as a warning"; "check_validity_domain(node, ctx)" | `runs._combine` (validity domain, flagged inputs), `run_plan` (flag binding), `check_rules` (`warnings`), `warning_reasons` | `test_an_out_of_model_range_value_is_kept_passed_on_and_the_rule_carries_the_warning`; negative: `test_inside_the_model_range_there_is_no_flag_and_no_warning` | MET (OI-066); verdict question OI-075 |
+| D.11.3 "It is OUT_OF_MODEL_RANGE if computed outside the validity domain: the value is kept, and the flag propagates to dependents as a warning"; "check_validity_domain(node, ctx)" | `runs._combine` (validity domain, flagged inputs), `run_plan` (flag binding), `check_rules` (`warnings`), `warning_reasons` | `test_an_out_of_model_range_value_is_kept_passed_on_and_the_rule_carries_the_warning`; negative: `test_inside_the_model_range_there_is_no_flag_and_no_warning` | MET (OI-066); verdict question OI-077 |
 | DR-054 item 2 "a top-level aggregation in a logic branch that did not decide the result is still named; deciding-branch tracking comes with … (OI-064)" | `evaluator/engine.py::_logic`, `_decided` | `tests/analysis/evaluator/test_deciding_branch.py` (13 cases with the 1.0.0 result next to each); API: `test_the_governing_context_is_the_one_of_the_branch_that_decided` | MET (OI-064) |
 | DR-062 item 2 "A replay on software that differs from section E still runs, lists every version difference, and passes only when the outputs match the stored output hashes or lie within the … tolerance" | `runs.replay_run` (plan format of the run), `runtime.run_runtime_differences` | `test_a_run_stored_in_the_s2_plan_format_still_replays_with_identical_hashes` | MET |
 | D.3.2 "Each one is typed by parameter definition, binding … and value form. Global keys are not allowed (C-4)" | Package files; checked by `methods/catalogue.py::semantic_errors` (unchanged) | `test_each_package_loads_with_its_vectors_checked` | MET |
@@ -137,8 +137,8 @@ replay run report `plan_version`.
 | RC-091 | D.11.3: no code ERROR; upstream code passed on; OUT_OF_MODEL_RANGE on dependents | register |
 | RC-092 | Form and placement of the scalar methods (rectifier and ESR at the inverter DC port, cumulative `eff.chain`, no S-input form, var in VA) | register |
 | OI-064, OI-066 | CLOSED — PROPOSED | register |
-| OI-074 | Values do not travel between stages along port bindings | register |
-| OI-075 | Verdict when a rule rests on an OUT_OF_MODEL_RANGE value | register |
+| OI-076 | Values do not travel between stages along port bindings | register |
+| OI-077 | Verdict when a rule rests on an OUT_OF_MODEL_RANGE value | register |
 | CL-S3PLAN-001 | NaN accepted at parameter entry; fixed | `parameters/service.py`, `test_g01_vectors_through_an_api_run` |
 | N-01…N-12 | Owner questions in plain language | `DECISIONS.md` |
 

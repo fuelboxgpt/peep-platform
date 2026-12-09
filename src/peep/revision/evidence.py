@@ -120,6 +120,11 @@ def evidence_of(c, run_id: UUID) -> EvidenceInfo | None:
     return None if r is None else EvidenceInfo(r[0], r[1], r[2], r[3], r[4], r[5].strip(), r[6], r[7])
 
 
+def has_evidence(c, run_id: UUID) -> bool:
+    """Whether any evidence row names the run as its producer (with or without an artefact)."""
+    return c.execute("SELECT 1 FROM wp2.evidence WHERE producer_id = %s LIMIT 1", (run_id,)).fetchone() is not None
+
+
 def assessment_of(c, run_id: UUID) -> tuple[str, dict[str, Any], list[str], dict[str, Any] | None] | None:
     """(assessment, counts, reasons, coverage) of the run; coverage is None for a record stored before 0014."""
     r = c.execute("SELECT assessment, counts, reasons, coverage FROM wp2.assessment_record WHERE run_id = %s",
