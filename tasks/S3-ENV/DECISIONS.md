@@ -27,3 +27,12 @@ typing each one; a *key* is the name a point keeps so that results at that point
 | E-12 | **Regenerating after a milestone** when a locked value is involved | (a) refused only when a generated value of the locked quantity is added or changed; regenerating unchanged values or adding unrelated generators is allowed; (b) refuse any regeneration that touches a locked quantity | **(a) built** (PR-S3ENV-002) | (b): the earlier behaviour | |
 | E-13 | **A range naming a specific parameter version** (`port.ac_3ph.pf@1.9.2`) | (a) that version is used and recorded in the design's lockfile, as for typed values (narrowest change: same rule as elsewhere); (b) versions refused | **(a) built** (PR-S3ENV-003) | (b): one refusal | |
 | E-14 | **An empty request** `{}` to the generate action | (a) refused; to remove every generated point send `"generators": []`; to regenerate send no body; (b) `{}` clears the envelope | **(a) built** (PR-S3ENV-004) | (b): the earlier behaviour (easy to lose all points by mistake) | |
+
+**Added in review round 2** (`RESPONSE_r2.md`; all PROPOSED)
+
+| ID | Question in plain language | Options | Recommended / built | If the answer is different | Owner answer |
+|---|---|---|---|---|---|
+| E-15 | **Two ranges that set the same thing** (e.g. two variables both setting the minimum DC voltage of inverter 1) | (a) refused when generating; if stored data ever hold such a pair, the calculation reports it and treats the value as unknown; (b) one of them wins | **(a) built** (PR-S3ENV-010) | (b): a precedence rule | |
+| E-16 | **Connecting two stages whose connections both receive generated values of the same quantity**, or one generated and one typed in at the same point | (a) the connection is refused (same rule as for typed values, DR-019 / GC-03); change the envelope or the values first; (b) allow and let one side win | **(a) built** (PR-S3ENV-011) | (b): data loss without a word | |
+| E-17 | **A generated value whose element no longer exists** | (a) the calculation treats that quantity as unknown at the affected points and says so; regenerate to repair; (b) refuse the whole calculation | **(a) built** (PR-S3ENV-012, narrowest: only the affected points) | (b): one refusal | |
+| E-18 | **A version written as `key@` or `key@01.4.0`** (for typed and generated values) | (a) refused as malformed; (b) `key@` means "no version" | **(a) built** (PR-S3ENV-016, one shared check) | (b): the earlier behaviour | |
