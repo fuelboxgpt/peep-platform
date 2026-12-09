@@ -296,7 +296,7 @@ GRAPH = [
     ("S3-THERM", "S3-THERM Thermal and solver groups (accepted)", "task", "IN_PROGRESS", "S3-LOSS", "S3"),
     ("S3-INT", "S3-INT Integration into one stack (built)", "task", "IN_PROGRESS", "S3-THERM, S3-MAG, S3-ENV, S3-IMP", "S3"),
     ("S3-SEL", "S3-SEL Component selection (rework done)", "task", "IN_PROGRESS", "S3-INT", "S3"),
-    ("S3REV", "S3-REVIEW stage review r1: REWORK (2 major), fixes running", "task", "IN_PROGRESS", "S3-IMP, S3-ENV, S3-SEL", "S3"),
+    ("S3REV", "S3-REVIEW stage review r1 fixes done; merging selection fixes, then round 2", "task", "IN_PROGRESS", "S3-IMP, S3-ENV, S3-SEL", "S3"),
     ("S3X", "S3 exit (Review Gate 2)", "milestone", "PLANNED", "S2X, S3REV, D-S3Q, IN-CAL, IN-COMP", "S3"),
     # S4
     ("S4-TOPO", "S4-TOPO NPC, T-type, rectifier, split link", "task", "PLANNED", "S3X", "S4"),
