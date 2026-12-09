@@ -143,7 +143,7 @@
 
 `PEEP_REQUIRE_DB=1 python3 -m pytest -q -p no:cacheprovider` on the final code (commit 1536b54 plus the register row
 OI-134; PostgreSQL 16, CPUs shared): **2711 passed, 267 skipped, 0 failed** in 769 s (the skips are those of the base).
-A first full run (same code before two test-only edits) had one failure: `tests/db/test_s2st_api.py::
+A first full run (on the tree before the lock-stage check of §4.5 and this fix) had one failure: `tests/db/test_s2st_api.py::
 test_every_get_route_answers_404_for_an_unknown_id` did not know the new `{envelope_id}` path parameter; the sweep's
 name list now includes it (the route answers 404 RESOURCE_NOT_FOUND). `ruff check src tests migrations tools spikes`:
 All checks passed. `python -m peep.api.openapi --check`: up to date.
