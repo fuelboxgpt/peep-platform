@@ -732,7 +732,8 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
         if method != "GET" or "{" not in path or path.startswith("/assets"):
             continue
         for name in ("revision_id", "run_id", "report_id", "variant_id", "product_id", "project_id", "key",
-                     "component_id"):                                     # S3-COMP library routes
+                     "component_id",                                      # S3-COMP library routes
+                     "envelope_id"):                                      # S3-ENV envelope reads
             path = path.replace("{" + name + "}", str(uuid.uuid4()))
         assert "{" not in path, path
         r = s.client.get(path)

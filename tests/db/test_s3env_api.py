@@ -1,0 +1,628 @@
+"""S3-ENV generated operating points through HTTP against PostgreSQL (tasks/S3-ENV/TASK_PACKET.md acceptance 1–12;
+DR-071).
+
+Rev 3.0 E.6: "An envelope holds variable ranges, generators and named points" (CORNERS, SWEEP, NAMED); "Each generated
+context records its generator and parent envelope version. Re-generation with the same envelope version and generator
+settings gives identical context keys". B.5: "An UNKNOWN variable makes every dependent evaluation at that point
+UNKNOWN". D.14.1: "5 load levels × 3 PF × 2 ambient = 30 contexts".
+
+FIXTURE data only: ranges, values and bindings are this test's own (the variable ``v_in_min`` bound to the DC-link
+voltage of the OI-064 rule is a FIXTURE mapping); methods, definitions and analysis bindings come from the shipped
+FIXTURE packages. Expected numbers are the worksheet golden values (``worksheets/``).
+"""
+
+import copy
+import json
+import uuid
+
+import psycopg
+import pytest
+
+from peep.knowledge.loader import load_file
+from peep.parameters import envelope_generators as G
+
+from .api_support import FIX, Stack, problem
+from .test_s2rel_api import freeze, tamper
+from .test_s2runb_api import param, results, run, v
+from .test_s3plan_api import (
+    AC,
+    CHAIN,
+    DC,
+    ENV,
+    REQ_M,
+    STAGE,
+    _or_rule,
+    design,
+    fixture_packages,
+    k,
+    op,
+    outputs,
+    planned,
+    pm,
+    publish,
+    put,
+)
+
+pytestmark = pytest.mark.db
+CURRENT = CHAIN[0]
+PF_BIND = {"definition": "port.ac_3ph.pf", "path": AC}
+P_BIND = {"definition": "port.ac_3ph.p", "path": AC}
+
+
+@pytest.fixture
+def stack(database):
+    return Stack(database, uuid.uuid4().hex[:6])
+
+
+# ------------------------------------------------------------------ helpers
+def envelope_id(s, rev, key=ENV):
+    (e,) = [x for x in s.call("GET", f"/revisions/{rev}/envelopes", 200) if x["key"] == key]
+    return e["id"]
+
+
+def generate(s, rev, spec, status=200, headers=None):
+    r = s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec, headers=headers or {})
+    assert r.status_code == status, r.text
+    return r.json()
+
+
+def rng(lo, hi, unit="", binds=None):
+    return {"lo": lo, "hi": hi, "unit": unit} | ({"binds": binds} if binds else {})
+
+
+def keys(body):
+    return [p["key"] for p in body["envelope"]["points"]]
+
+
+def gen_points(s, rev):
+    """{key: coordinates {var: value}} of the generated points of the envelope."""
+    e = s.call("GET", f"/envelopes/{envelope_id(s, rev)}", 200)
+    return {p["key"]: {v: c["value"] for v, c in p["generation"]["coordinates"].items()} for p in e["points"]}
+
+
+def base_values():
+    """DESIGN_WIDE inputs of the line current: 100 kW, 415 V (G-01 worksheet); PF is set by the generated points."""
+    return [param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(100, "kW")), param(AC, "port.ac_3ph.v_ll_rms", "DESIGN_WIDE", v(415))]
+
+
+def line_currents(s, run_id, points):
+    """{point key: (status, I_L)} of the line-current analysis."""
+    o = outputs(s, run_id)
+    return {p: (o[(CURRENT, "i_l", p.split("/")[-1])]["status"], o[(CURRENT, "i_l", p.split("/")[-1])]["value"])
+            for p in points}
+
+
+SWEEP_D14 = {"ranges": {"p_out": rng(20, 100, "kW", P_BIND), "power_factor": rng(0.9, 1.0, "", PF_BIND),
+                        "ambient_temperature": rng(0, 40, "degC")},
+             "generators": [{"key": "S", "kind": "SWEEP",
+                             "variables": {"p_out": {"steps": 5}, "power_factor": {"values": [0.9, 0.95, 1.0]},
+                                           "ambient_temperature": {"steps": 2}}}]}
+
+
+# ================================================================== acceptance 6 (and 1): D.14.1 over the generated set
+def test_a_sweep_of_30_points_runs_the_line_current_at_every_point_with_the_worksheet_values(stack):
+    """D.14.1: "A FIXTURE sweep for engineering study generates 5 load levels × 3 PF × 2 ambient = 30 contexts.
+    `ac.three_phase_current` runs once on arrays of length 30 … I_L = 139.12 A at PF 1.00, 146.44 A at 0.95, 154.58 A
+    at 0.90" (P = 100 kW, V_LL = 415 V)."""
+    s = stack
+    rev = design(s)
+    put(s, rev, *base_values(), param(AC, "port.ac_3ph.pf", op("OP1"), v(0.95, "")))
+    body = generate(s, rev, SWEEP_D14)
+    assert len(keys(body)) == 30 and body["added"] == keys(body) and body["removed"] == [] and body["changed"]
+    pts = gen_points(s, rev)
+    assert sorted({c["p_out"] for c in pts.values()}) == [20, 40, 60, 80, 100]
+    assert sorted({c["power_factor"] for c in pts.values()}) == [0.9, 0.95, 1.0]
+    assert sorted({c["ambient_temperature"] for c in pts.values()}) == [0, 40]
+    planned(s, rev, k(CURRENT))
+    out = run(s, rev)
+    got = line_currents(s, out["id"], pts)
+    assert {st for st, _ in got.values()} == {"OK"}
+    for key, c in pts.items():
+        ref = pm.three_phase_line_current(c["p_out"] * 1e3, 415, c["power_factor"])
+        assert got[key][1] == pytest.approx(ref, rel=1e-12), key
+    at_100 = {c["power_factor"]: round(got[key][1], 2) for key, c in pts.items() if c["p_out"] == 100}
+    assert at_100 == {1.0: 139.12, 0.95: 146.44, 0.9: 154.58}
+    # the hand-made point keeps its entered PF; the plan lists every point, the hand-made one too
+    assert outputs(s, out["id"])[(CURRENT, "i_l", "OP1")]["value"] == pytest.approx(146.44, abs=0.005)
+    plan = s.call("GET", f"/runs/{out['id']}/evidence", 200)["document"]["plan"]
+    assert plan["operating_points"] == sorted([*pts, op("OP1")])
+    # every generated context records its generator and parent envelope version (E.6)
+    ctxs = {c["key"]: c for c in s.call("GET", f"/revisions/{rev}/contexts", 200, params={"limit": 200})["items"]}
+    env = s.call("GET", f"/envelopes/{envelope_id(s, rev)}", 200)
+    for key in pts:
+        g = ctxs[key]["generation"]
+        assert (g["envelope"], g["generator"], g["kind"], g["envelope_version"], g["generator_version"]) == (
+            ENV, "S", "SWEEP", env["generation"]["version"], G.GENERATOR_VERSION)
+        assert ctxs[key]["context_type"] == "OPERATING_POINT" and ctxs[key]["envelope_key"] == ENV
+        assert g["coordinates"]["power_factor"]["binds"] == PF_BIND
+    assert ctxs[op("OP1")]["generation"] is None
+    assert env["named_points"] == [op("OP1")]
+
+
+# ================================================================== acceptance 1: corners, exclusions, named points
+def test_corners_are_the_combinations_of_the_bounds_minus_the_exclusions_and_named_points_are_explicit(stack):
+    """E.6: "CORNERS: the 2^n combinations of range bounds, filtered by declared exclusions"; "NAMED: explicit points"."""
+    s = stack
+    rev = design(s)
+    put(s, rev, *base_values())
+    spec = {"ranges": {"p_out": rng(50, 100, "kW", P_BIND), "power_factor": rng(0.8, 1.0, "", PF_BIND),
+                       "ambient_temperature": rng(-10, 45, "degC")},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out", "power_factor", "ambient_temperature"],
+                            "exclude": [{"p_out": "lo", "power_factor": "lo"}]},
+                           {"key": "N", "kind": "NAMED", "points": {"RATED": {"p_out": 100, "power_factor": 0.95}}}]}
+    body = generate(s, rev, spec)
+    pts = gen_points(s, rev)
+    corners = {key: c for key, c in pts.items() if key.startswith(f"{ENV}/C-")}
+    combos = {(c["p_out"], c["power_factor"], c["ambient_temperature"]) for c in corners.values()}
+    assert combos == {(p, f, t) for p in (50, 100) for f in (0.8, 1.0) for t in (-10, 45)} - {(50, 0.8, -10), (50, 0.8, 45)}
+    assert len(corners) == 6 and pts[f"{ENV}/RATED"] == {"p_out": 100, "power_factor": 0.95}
+    assert len(keys(body)) == 7
+    planned(s, rev, k(CURRENT))
+    out = run(s, rev)
+    got = line_currents(s, out["id"], pts)
+    assert got[f"{ENV}/RATED"] == ("OK", pytest.approx(146.44, abs=0.005))
+    worst = max(got.values(), key=lambda x: x[1])
+    assert worst[1] == pytest.approx(pm.three_phase_line_current(100e3, 415, 0.8), rel=1e-12)
+
+
+# ================================================================== acceptance 2: stable keys
+def test_the_same_specification_gives_the_same_keys_whatever_the_order_or_the_unit_and_changes_nothing(stack):
+    """E.6: "Re-generation with the same envelope version and generator settings gives identical context keys, so
+    results stay comparable across runs"."""
+    s = stack
+    rev = design(s)
+    first = generate(s, rev, SWEEP_D14)
+    again = generate(s, rev, SWEEP_D14)
+    assert keys(again) == keys(first) and (again["added"], again["removed"], again["changed"]) == ([], [], False)
+    assert again["envelope"]["generation"]["version"] == first["envelope"]["generation"]["version"]
+    # the same points written in another order and in other units (W instead of kW, values listed backwards)
+    other = {"ranges": {"ambient_temperature": rng(0, 40, "degC"), "power_factor": rng(0.9, 1.0, "", PF_BIND),
+                        "p_out": rng(20000, 100000, "W", P_BIND)},
+             "generators": [{"key": "S", "kind": "SWEEP",
+                             "variables": {"ambient_temperature": {"values": [40, 0]},
+                                           "power_factor": {"values": [1.0, 0.95, 0.9]},
+                                           "p_out": {"values": [100000, 80000, 60000, 40000, 20000]}}}]}
+    body = generate(s, rev, other)
+    assert keys(body) == keys(first) and (body["added"], body["removed"]) == ([], [])
+    # the keys are a pure function of the generator key and the coordinates (no database, no ids)
+    spec = G.normalise(SWEEP_D14)
+    assert [p.key for p in G.points(ENV, spec)] == keys(first)
+    assert keys(first) == [p.key for p in G.points(ENV, G.normalise(json.loads(json.dumps(SWEEP_D14))))]
+
+
+def test_adding_a_range_or_a_generator_renames_nothing_and_a_changed_range_keeps_the_unchanged_points(stack):
+    """E.6 stable keys (DR-071 item 2): a new range or generator adds points only; a moved bound replaces the points
+    at that bound and keeps the others; each added or removed point has a recorded reason."""
+    s = stack
+    rev = design(s)
+    base = {"ranges": {"p_out": rng(50, 100, "kW", P_BIND), "power_factor": rng(0.8, 1.0, "", PF_BIND)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out", "power_factor"]}]}
+    first = keys(generate(s, rev, base))
+    assert len(first) == 4
+    wider = json.loads(json.dumps(base))
+    wider["ranges"]["ambient_temperature"] = rng(0, 40, "degC")
+    wider["generators"].append({"key": "T", "kind": "SWEEP", "variables": {"ambient_temperature": {"steps": 3}}})
+    body = generate(s, rev, wider)
+    assert body["removed"] == [] and set(first) <= set(keys(body)) and len(body["added"]) == 3
+    assert {body["reasons"][x] for x in body["added"]} == {"added: generator T added"}
+    moved = json.loads(json.dumps(wider))
+    moved["ranges"]["power_factor"]["lo"] = 0.85
+    body = generate(s, rev, moved)
+    pts = gen_points(s, rev)
+    kept_hi = sorted(x for x in first if pts.get(x, {}).get("power_factor") == 1.0)
+    assert len(kept_hi) == 2 and set(kept_hi) <= set(body["kept"])            # the PF-hi corners keep their keys
+    assert len(body["removed"]) == 2 and len(body["added"]) == 2
+    assert {body["reasons"][x] for x in body["removed"] + body["added"]} == {
+        "removed: range of power_factor changed", "added: range of power_factor changed"}
+    last = body["envelope"]["generation"]["last_regeneration"]
+    assert (last["removed"], last["added"], last["reasons"]) == (body["removed"], body["added"], body["reasons"])
+
+
+# ================================================================== acceptance 3: limit
+def test_more_points_than_the_limit_are_refused_and_nothing_is_written(stack, database):
+    s = stack
+    rev = design(s)
+    big = {"ranges": {"p_out": rng(10, 100, "kW"), "power_factor": rng(0.5, 1.0, "")},
+           "generators": [{"key": "S", "kind": "SWEEP", "variables": {"p_out": {"steps": 50}, "power_factor": {"steps": 21}}}]}
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=big), 422, "GENERATOR_POINT_LIMIT")
+    assert (e["details"]["points"], e["details"]["limit"]) == (1050, 1000)
+    small = json.loads(json.dumps(big)) | {"max_points": 20}
+    small["generators"][0]["variables"] = {"p_out": {"steps": 5}, "power_factor": {"steps": 5}}
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=small), 422, "GENERATOR_POINT_LIMIT")
+    assert (e["details"]["points"], e["details"]["limit"]) == (25, 20)
+    huge = {"ranges": {"p_out": rng(10, 100, "kW"), "power_factor": rng(0.5, 1.0, ""), "soc": rng(0, 1, "")},
+            "generators": [{"key": "S", "kind": "SWEEP", "variables": {x: {"steps": 1000} for x in ("p_out", "power_factor", "soc")}}]}
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=huge), 422, "GENERATOR_POINT_LIMIT")
+    assert "before exclusions" in e["detail"]
+    with psycopg.connect(database) as c:
+        assert c.execute("SELECT count(*) FROM wp3.operating_context WHERE design_revision_id = %s AND generation IS NOT NULL",
+                         (rev,)).fetchone()[0] == 0
+        assert c.execute("SELECT generation FROM wp3.operating_envelope WHERE design_revision_id = %s", (rev,)).fetchone()[0] is None
+    # exactly at the limit is allowed
+    small["generators"][0]["variables"] = {"p_out": {"steps": 4}, "power_factor": {"steps": 5}}
+    assert len(keys(generate(s, rev, small))) == 20
+
+
+# ================================================================== acceptance 4: UNKNOWN bounds
+def test_a_corner_at_an_unknown_bound_is_unknown_input_and_never_the_design_wide_value(stack):
+    """B.5: "An UNKNOWN variable makes every dependent evaluation at that point UNKNOWN (AIB AP-12)"; CLAUDE.md "UNKNOWN
+    is never defaulted". The DESIGN_WIDE P of 100 kW must not stand in for the UNKNOWN lower bound of the corner."""
+    s = stack
+    rev = design(s)
+    put(s, rev, *base_values())
+    spec = {"ranges": {"p_out": rng(None, 100, "kW", P_BIND), "power_factor": rng(0.9, 1.0, "", PF_BIND)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out", "power_factor"]}]}
+    generate(s, rev, spec)
+    pts = gen_points(s, rev)
+    assert sorted((c["p_out"] is None, c["power_factor"]) for c in pts.values()) == [
+        (False, 0.9), (False, 1.0), (True, 0.9), (True, 1.0)]
+    ctxs = {c["key"]: c for c in s.call("GET", f"/revisions/{rev}/contexts", 200)["items"]}
+    assert {ctxs[x]["variables"]["p_out"] for x in pts if pts[x]["p_out"] is None} == {"UNKNOWN"}
+    planned(s, rev, k(CURRENT))
+    out = run(s, rev)
+    got = line_currents(s, out["id"], pts)
+    for key, c in pts.items():
+        if c["p_out"] is None:
+            assert got[key] == ("UNKNOWN_INPUT", None), key
+        else:
+            assert got[key] == ("OK", pytest.approx(pm.three_phase_line_current(100e3, 415, c["power_factor"]))), key
+    # the two UNKNOWN corners are different points (lo of P with PF lo / hi), with keys of their own
+    assert len({x for x in pts if pts[x]["p_out"] is None}) == 2
+
+
+def test_a_sweep_over_a_range_with_an_unknown_bound_is_refused(stack):
+    s = stack
+    rev = design(s)
+    for var_spec in ({"steps": 3}, {"values": [0.95]}):
+        spec = {"ranges": {"power_factor": rng(0.9, None, "", PF_BIND)},
+                "generators": [{"key": "S", "kind": "SWEEP", "variables": {"power_factor": var_spec}}]}
+        e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 422,
+                    "ENVELOPE_RANGE_UNKNOWN")
+        assert e["details"] == {"generator": "S", "variable": "power_factor"}
+    # a named point inside the known side of a half-UNKNOWN range is accepted, outside it is refused
+    named = {"ranges": {"power_factor": rng(0.9, None, "", PF_BIND)},
+             "generators": [{"key": "N", "kind": "NAMED", "points": {"LOW": {"power_factor": 0.85}}}]}
+    problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=named), 422, "PARAM_RANGE_VIOLATION")
+    named["generators"][0]["points"] = {"HIGH": {"power_factor": 0.97}, "UNKNOWN_PF": {"power_factor": None}}
+    assert sorted(keys(generate(s, rev, named))) == [f"{ENV}/HIGH", f"{ENV}/UNKNOWN_PF"]
+
+
+# ================================================================== acceptance 5: validation
+@pytest.mark.parametrize("change,code,field", [
+    (lambda sp: sp["ranges"].update(mode_x=rng(0, 1)), "REQ_SCHEMA_INVALID", None),     # not snake: caught below
+    (lambda sp: sp["ranges"].update(f_out=rng(40, 60, "Hz")), "CONTEXT_VARIABLE_NOT_OPERATING", None),
+    (lambda sp: sp["ranges"]["power_factor"].update(lo=1.2), "REQ_SCHEMA_INVALID", "generation.ranges.power_factor"),
+    (lambda sp: sp["ranges"]["power_factor"].update(unit="V"), "UNIT_DIMENSION_MISMATCH", "generation.ranges.power_factor"),
+    (lambda sp: sp["ranges"]["power_factor"].update(unit="bogus_unit"), "REQ_SCHEMA_INVALID",
+     "generation.ranges.power_factor.unit"),
+    (lambda sp: sp["ranges"]["power_factor"].update(binds={"definition": "port.dc_bus.v_dc", "path": DC}),
+     "CONFIGURABILITY_VIOLATION", "generation.ranges.power_factor.binds"),
+    (lambda sp: sp["ranges"]["power_factor"].update(binds={"definition": "port.ac_3ph.pf", "path": DC}),
+     "BINDABLE_TYPE_MISMATCH", "generation.ranges.power_factor.binds"),
+    (lambda sp: sp["ranges"]["power_factor"].update(binds={"definition": "port.ac_3ph.nope", "path": AC}),
+     "DEFINITION_NOT_FOUND", "generation.ranges.power_factor.binds"),
+    (lambda sp: sp["ranges"]["power_factor"].update(binds={"definition": "port.ac_3ph.pf", "path": f"{STAGE}:NOPE"}),
+     "PATH_NOT_FOUND", "generation.ranges.power_factor.binds"),
+    (lambda sp: sp["generators"].append({"key": "P", "kind": "PROFILE"}), "REQ_SCHEMA_INVALID", "generation.generators[1].kind"),
+    (lambda sp: sp["generators"].append({"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}),
+     "REQ_SCHEMA_INVALID", "generation.generators[1].key"),
+    (lambda sp: sp["generators"][0]["variables"].append("soc"), "REQ_SCHEMA_INVALID", "generation.generators[0].variables"),
+    (lambda sp: sp["generators"][0].update(exclude=[{"power_factor": "middle"}]), "REQ_SCHEMA_INVALID",
+     "generation.generators[0].exclude[0].power_factor"),
+    (lambda sp: sp.update(max_points=5000), "REQ_SCHEMA_INVALID", "generation.max_points"),
+], ids=["variable-name", "not-operating", "lo-above-hi", "unit-dimension", "unit-unknown", "derived-definition",
+        "wrong-element", "unknown-definition", "unknown-path", "profile", "duplicate-key", "no-range", "bad-exclusion",
+        "limit-above-platform"])
+def test_every_part_of_the_specification_is_checked(stack, database, change, code, field):
+    s = stack
+    rev = design(s)
+    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", PF_BIND)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}]}
+    change(spec)
+    if "mode_x" in spec["ranges"]:
+        spec["ranges"]["Mode-X"] = spec["ranges"].pop("mode_x")
+        field = "generation.ranges.Mode-X"
+    status = {"DEFINITION_NOT_FOUND": 404, "PATH_NOT_FOUND": 404}.get(code, 422)
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), status, code)
+    if field:
+        assert e["details"]["field"] == field
+    with psycopg.connect(database) as c:
+        assert c.execute("SELECT count(*) FROM wp3.operating_context WHERE design_revision_id = %s AND generation IS NOT NULL",
+                         (rev,)).fetchone()[0] == 0
+
+
+def test_a_generated_value_outside_the_definitions_validity_range_is_refused_not_clamped(stack):
+    """CLAUDE.md "out-of-validity results are reported, never extrapolated silently"; PR-S2ST-003: a value outside the
+    declared validity range is refused at entry. FIXTURE params.core with a validity range on PF (0, 1]."""
+    s = stack
+    rev = design(s)
+    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", PF_BIND)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}]}
+    assert len(keys(generate(s, rev, spec))) == 2                           # no validity range declared: accepted
+    doc = copy.deepcopy(load_file(FIX / "params.core@1.4.0.json"))
+    doc["version"] = "1.9.1"
+    doc["label"] = "FIXTURE S3-ENV: PF with a validity range (0, 1]"
+    (pf,) = [d for d in doc["definitions"] if d["key"] == "port.ac_3ph.pf"]
+    assert "validity" not in pf
+    pf["validity"] = {"min": 0, "max": 1, "min_exclusive": True}
+    publish(s, doc)
+    spec["ranges"]["power_factor"]["hi"] = 1.05
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 422, "PARAM_RANGE_VIOLATION")
+    assert e["details"]["field"] == "generation.ranges.power_factor"
+    assert sorted(gen_points(s, rev).values(), key=lambda c: c["power_factor"]) == [{"power_factor": 0.9}, {"power_factor": 1.0}]
+
+
+# ================================================================== acceptance 7, 8: governing context, regeneration
+def _rule_design(s, version):
+    """The OI-064 ``or`` rule (TC-91: min_over v_dc_lo ≥ V_req OR max_over v_dc_lo ≥ V_req) and the line current, on
+    a design whose generated points set P, PF and v_dc_lo (FIXTURE binding of the variable v_in_min)."""
+    packages, inv = fixture_packages("or_rule_env", [], {CURRENT: "ac.three_phase_current"}, version=version,
+                                     constraints=[_or_rule()])
+    publish(s, *packages)
+    rev = design(s, inv=inv)
+    put(s, rev, *base_values(), param(AC, "port.ac_3ph.pf", op("OP1"), v(0.95, "")),
+        param(DC, "port.dc_bus.v_dc_lo", "DESIGN_WIDE", v(550)))
+    assert s.client.post(f"/api/v1/revisions/{rev}/requirements", json=REQ_M | {"key": "REQ-V-01", "value": 600}
+                         ).status_code == 201
+    assert s.client.post(f"/api/v1/revisions/{rev}/allocations", json={
+        "requirement": "REQ-V-01", "kind": "DIRECT", "stage_path": STAGE, "constraint_key": "TC-91",
+        "input_definition": "port.ac_3ph.v_ll_rms_required", "input_bind": "self:AC_OUT"}).status_code == 201
+    planned(s, rev, k(CURRENT))
+    return rev
+
+
+def _rule_spec(p_hi=100):
+    return {"ranges": {"p_out": rng(80, p_hi, "kW", P_BIND), "power_factor": rng(0.95, 0.95, "", PF_BIND),
+                       "v_in_min": rng(500, 700, "V", {"definition": "port.dc_bus.v_dc_lo", "path": DC})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out", "power_factor", "v_in_min"]}]}
+
+
+def test_the_governing_context_over_generated_points_is_a_generated_point_and_the_deciding_branch_is_recorded(stack):
+    """D.7: "The governing context of an ENVELOPE_AGGREGATE result is the arg-max or arg-min, with ties broken by
+    canonical context key"; OI-064 (evaluator 1.1.0): the governing context is that of the deciding branch."""
+    s = stack
+    rev = _rule_design(s, 31)
+    body = generate(s, rev, _rule_spec())
+    assert len(keys(body)) == 4                                   # PF lo = hi: one value, so 2 × 1 × 2 corners
+    pts = gen_points(s, rev)
+    out = run(s, rev)
+    (rule,) = results(s, out["id"])["results"]
+    at_700 = sorted(x for x, c in pts.items() if c["v_in_min"] == 700)
+    at_500 = sorted(x for x, c in pts.items() if c["v_in_min"] == 500)
+    # min over the envelope is 500 V (branch 1 false), max is 700 V (branch 2 decides); the tie between the two 700 V
+    # corners goes to the smaller canonical key
+    assert (rule["result"], rule["governing_context_key"]) == ("PASS", at_700[0])
+    assert rule["explanation"]["deciding_branches"] == ["or = T: decided by argument 2 of 2"]
+    assert [t for t in rule["explanation"]["trace"] if t.startswith("governing_context=")] == [
+        f"governing_context={at_500[0]} (min_over)", f"governing_context={at_700[0]} (max_over)"]
+
+
+def test_regenerating_after_a_range_change_stales_exactly_the_results_of_the_points_that_disappeared(stack):
+    """P.2 ST-2/ST-7 with generated points: the points at P = 100 kW disappear when the range ends at 90 kW. Their line
+    currents are "no longer computed" — although the DESIGN_WIDE P is 100 kW, the value they read, so a fallback to
+    DESIGN_WIDE would have left them falsely current. The points at 80 kW keep their keys and stay current; the rule
+    over the envelope reads other points now and is stale."""
+    s = stack
+    rev = _rule_design(s, 32)
+    generate(s, rev, _rule_spec())
+    before = gen_points(s, rev)
+    old = run(s, rev)
+    body = generate(s, rev, _rule_spec(p_hi=90))
+    gone = sorted(x for x, c in before.items() if c["p_out"] == 100)
+    stay = sorted(x for x, c in before.items() if c["p_out"] == 80)
+    assert body["removed"] == gone and sorted(body["kept"]) == stay and len(body["added"]) == 2
+    assert {body["reasons"][x] for x in gone} == {"removed: range of p_out changed"}
+    assert body["impact"] | {"preview": None} == {
+        "stale_runs": 1, "stale_outputs": 2, "stale_constraint_results": 1, "newly_stale_outputs": 2,
+        "newly_stale_constraint_results": 1, "completeness": "COMPLETE", "preview": None}
+    res = results(s, old["id"])
+    stale = {o["context_key"]: o["stale_reasons"] for o in res["method_outputs"] if o["calc_stale"]}
+    assert sorted(stale) == gone
+    assert all(any(r.startswith("no longer computed") for r in why) for why in stale.values())
+    assert {o["context_key"] for o in res["method_outputs"] if not o["calc_stale"]} == {*stay, op("OP1")}
+    (rule,) = res["results"]
+    assert rule["calc_stale"] and any("operating points" in r for r in rule["stale_reasons"])
+    assert s.call("GET", f"/runs/{old['id']}", 200)["staleness"]["current"] is False
+    # a new run computes the new points; nothing of it is stale
+    new = run(s, rev)
+    assert not [o for o in results(s, new["id"])["method_outputs"] if o["calc_stale"]]
+    got = line_currents(s, new["id"], gen_points(s, rev))
+    assert sorted(round(x[1], 2) for x in got.values()) == sorted(
+        [round(pm.three_phase_line_current(p * 1e3, 415, 0.95), 2) for p in (80, 80, 90, 90)])
+    # regenerating the same specification again changes nothing and stales nothing more
+    again = generate(s, rev, _rule_spec(p_hi=90))
+    assert (again["changed"], again["impact"]["newly_stale_outputs"], again["impact"]["stale_runs"]) == (False, 0, 1)
+
+
+def test_binding_a_kept_coordinate_keeps_its_results_current_and_a_moved_coordinate_makes_new_points(stack):
+    """Binding a coordinate that the points already have (P = 100 kW, equal to the DESIGN_WIDE value) keeps their keys
+    and their results current: they read the same value. Moving the coordinate makes new points and stales the old
+    results ("no longer computed")."""
+    s = stack
+    rev = design(s)
+    put(s, rev, *base_values(), param(AC, "port.ac_3ph.pf", op("OP1"), v(0.95, "")))
+    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", PF_BIND), "p_out": rng(100, 100, "kW")},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor", "p_out"]}]}
+    generate(s, rev, spec)
+    planned(s, rev, k(CURRENT))
+    old = run(s, rev)
+    spec["ranges"]["p_out"] = rng(100, 100, "kW", P_BIND)        # P now bound: same keys, the points read it in-layer
+    body = generate(s, rev, spec)
+    assert (body["added"], body["removed"], len(body["kept"])) == ([], [], 2)
+    # the value read is the same 100 kW but its source changed from the DESIGN_WIDE entry to the point's own layer;
+    # the fingerprint covers the value, so the results stay current (the same input), and the run is not current
+    res = results(s, old["id"])
+    assert not [o for o in res["method_outputs"] if o["calc_stale"]]
+    assert s.call("GET", f"/runs/{old['id']}", 200)["staleness"]["current"] is False
+    spec["ranges"]["p_out"] = rng(90, 90, "kW", P_BIND)
+    body = generate(s, rev, spec)
+    assert len(body["removed"]) == 2 and len(body["added"]) == 2         # P is a coordinate: new points
+    assert body["impact"]["newly_stale_outputs"] == 2
+
+
+# ================================================================== acceptance 9: entered values protected
+def test_an_entered_value_cannot_compete_with_a_generated_one_and_used_points_are_not_deleted(stack, database):
+    s = stack
+    rev = design(s)
+    put(s, rev, *base_values())
+    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", PF_BIND)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}]}
+    generate(s, rev, spec)
+    pts = gen_points(s, rev)
+    lo = next(x for x, c in pts.items() if c["power_factor"] == 0.9)
+    r = put(s, rev, param(AC, "port.ac_3ph.pf", lo, v(0.95, "")), status=409)
+    assert r.json()["code"] == "GENERATED_VALUE_CONFLICT" and r.json()["details"]["context_key"] == lo
+    put(s, rev, param(DC, "port.dc_bus.esr", lo, v(15, "mohm")))        # another binding at the point: allowed
+    moved = json.loads(json.dumps(spec))
+    moved["ranges"]["power_factor"]["lo"] = 0.85
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=moved), 409,
+                "GENERATED_POINT_IN_USE")
+    assert e["details"]["points"] == [lo]
+    assert gen_points(s, rev) == pts                                      # nothing changed
+    # a kept point with an entered value of a binding the new specification sets is refused too
+    put(s, rev, param(AC, "port.ac_3ph.p", lo, v(90, "kW")))
+    bind_p = json.loads(json.dumps(spec))
+    bind_p["ranges"]["p_out"] = rng(100, 100, "kW", P_BIND)
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=bind_p), 409,
+                "GENERATED_VALUE_CONFLICT")
+    assert e["details"]["values"] == [f"port.ac_3ph.p at {lo}"]
+
+
+# ================================================================== acceptance 10, 11: frozen designs, earlier designs
+def _frozen_sweep(s):
+    rev = design(s)
+    put(s, rev, *base_values(), param(AC, "port.ac_3ph.pf", op("OP1"), v(0.95, "")))
+    generate(s, rev, SWEEP_D14 | {"generators": [{"key": "S", "kind": "SWEEP", "variables": {
+        "p_out": {"steps": 3}, "power_factor": {"values": [0.9, 1.0]}}}]})
+    planned(s, rev, k(CURRENT))
+    out = run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    return rev, out
+
+
+def test_a_frozen_revision_with_generated_points_replays_identically_and_refuses_generation(stack):
+    s = stack
+    rev = design(s)
+    generate(s, rev, SWEEP_D14)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=SWEEP_D14), 409, "REVISION_NOT_EDITABLE")
+    rev, out = _frozen_sweep(s)
+    pts = gen_points(s, rev)
+    assert len(pts) == 6
+    problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=SWEEP_D14), 409, "REVISION_FROZEN")
+    problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate"), 409, "REVISION_FROZEN")
+    ver = s.call("POST", f"/revisions/{rev}/lockfile:verify", 200)
+    assert ver["content_hash_ok"] is True and not [m for m in ver["mismatches"] if "GENERATED" in m]
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    (r,) = rp["runs"]
+    assert (rp["outcome"], r["result"], r["replay_output_hash"]) == ("REPRODUCED", "REPRODUCED", out["output_hash"])
+    # a child draft copies the generated points and the specification, so they can be regenerated there
+    variant = s.call("GET", f"/revisions/{rev}", 200)["variant_id"]
+    child = s.call("POST", f"/variants/{variant}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    assert gen_points(s, child) == pts
+    assert s.call("GET", f"/envelopes/{envelope_id(s, child)}", 200)["generation"]["spec"] == \
+        s.call("GET", f"/envelopes/{envelope_id(s, rev)}", 200)["generation"]["spec"]
+    body = generate(s, child, None)                                    # regenerate from the stored specification
+    assert (body["changed"], body["added"], body["removed"]) == (False, [], [])
+
+
+@pytest.mark.parametrize("statement,table,what", [
+    (("UPDATE wp3.operating_context SET variables = jsonb_set(variables, '{power_factor}', '0.91') "
+      "WHERE design_revision_id = %s AND generation IS NOT NULL AND (variables->>'power_factor')::float = 0.9"),
+     "wp3.operating_context", "content_hash"),
+    (("UPDATE wp3.operating_context SET generation = jsonb_set(generation, '{coordinates,power_factor,value}', '0.91') "
+      "WHERE design_revision_id = %s AND generation IS NOT NULL AND (variables->>'power_factor')::float = 0.9"),
+     "wp3.operating_context", "GENERATED_POINTS"),
+    (("UPDATE wp3.operating_envelope SET generation = jsonb_set(generation, '{spec,max_points}', '999') "
+      "WHERE design_revision_id = %s"), "wp3.operating_envelope", "GENERATED_POINTS"),
+    (("DELETE FROM wp3.operating_context WHERE id = (SELECT id FROM wp3.operating_context WHERE design_revision_id = %s "
+      "AND generation IS NOT NULL ORDER BY key LIMIT 1)"), "wp3.operating_context", "GENERATED_POINTS"),
+], ids=["point-variables", "point-coordinates", "specification", "point-deleted"])
+def test_a_tampered_generated_point_or_specification_quarantines_the_replay(stack, database, statement, table, what):
+    """Frozen content (S1 §4.6) and DR-071 item 6: the generated points must regenerate from the stored specification."""
+    s = stack
+    rev, _ = _frozen_sweep(s)
+    if "DELETE" in statement:
+        with psycopg.connect(database) as c:
+            c.execute("ALTER TABLE platform.entity DISABLE TRIGGER USER")
+        tamper(database, (statement, (rev,)), table=table)
+        with psycopg.connect(database) as c:
+            c.execute("ALTER TABLE platform.entity ENABLE TRIGGER USER")
+    else:
+        tamper(database, (statement, (rev,)), table=table)
+    body = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
+    mism = body["details"]["mismatches"]
+    assert any(what in m for m in mism), mism
+    assert any("content_hash differs" in m for m in mism)
+    problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")     # quarantined
+
+
+def test_a_revision_without_a_generation_specification_serialises_as_before(stack, database):
+    """Acceptance 11: rows written before S3-ENV (generation NULL) serialise in the S1 form — envelopes [key, variables],
+    contexts [key, type, envelope, legacy key, variables] — so earlier content hashes and replays are unchanged (the S2
+    golden hashes are checked in tests/db/test_s3plan_api.py)."""
+    from peep.db.session import unit_of_work
+    from peep.parameters import revision_port as wp3_port
+    s = stack
+    rev = design(s, points=("OP1", "OP2"))
+    with psycopg.connect(database) as conn, unit_of_work(conn, "peep_wp3", s.tenant) as c:
+        doc = wp3_port.serialise(c, rev)
+        assert [len(e) for e in doc["operating_envelopes"]] == [2]
+        assert sorted(len(x) for x in doc["operating_contexts"]) == [5, 5, 5]
+        assert wp3_port.generated_bindings(c, rev) == [] and wp3_port.generation_findings(c, rev) == []
+    generate(s, rev, SWEEP_D14)
+    with psycopg.connect(database) as conn, unit_of_work(conn, "peep_wp3", s.tenant) as c:
+        doc = wp3_port.serialise(c, rev)
+        assert [len(e) for e in doc["operating_envelopes"]] == [3]
+        assert sorted(len(x) for x in doc["operating_contexts"]) == [5] * 3 + [6] * 30
+
+
+# ================================================================== acceptance 12: HTTP
+def test_generation_is_tenant_scoped_checks_if_match_and_reads_back(stack, database):
+    s = stack
+    rev = design(s)
+    eid = envelope_id(s, rev)
+    other = Stack(database, uuid.uuid4().hex[:6], publish=False)
+    problem(other.client.post(f"/api/v1/envelopes/{eid}:generate", json=SWEEP_D14), 404, "RESOURCE_NOT_FOUND")
+    problem(other.client.get(f"/api/v1/envelopes/{eid}"), 404, "RESOURCE_NOT_FOUND")
+    problem(s.client.get(f"/api/v1/envelopes/{uuid.uuid4()}"), 404, "RESOURCE_NOT_FOUND")
+    problem(s.client.get(f"/api/v1/revisions/{uuid.uuid4()}/envelopes"), 404, "REVISION_NOT_FOUND")
+    problem(s.client.post(f"/api/v1/envelopes/{eid}:generate"), 422, "REQ_SCHEMA_INVALID")       # nothing stored yet
+    tag = s.client.get(f"/api/v1/revisions/{rev}").headers["ETag"]
+    problem(s.client.post(f"/api/v1/envelopes/{eid}:generate", json=SWEEP_D14, headers={"If-Match": '"rev-1"'}), 409,
+            "REVISION_CONFLICT")
+    r = s.client.post(f"/api/v1/envelopes/{eid}:generate", json=SWEEP_D14, headers={"If-Match": tag})
+    assert r.status_code == 200, r.text
+    assert r.headers["ETag"] == s.client.get(f"/api/v1/revisions/{rev}").headers["ETag"] != tag
+    env = s.call("GET", f"/envelopes/{eid}", 200)
+    assert env["generation"]["spec"] == G.normalise(SWEEP_D14) and len(env["points"]) == 30
+    assert env["generation"]["version"] == G.version(G.normalise(SWEEP_D14))
+    assert s.call("GET", f"/revisions/{rev}/envelopes", 200) == [env]
+    # an AI actor may not generate (it may only propose, N-01) — checked in the service
+    from peep.parameters.generation import EnvelopeGenerationImpl
+    from peep.shared.actors import Actor, ActorKind
+    from peep.shared.context import CallContext
+    from peep.shared.errors import PortError
+    with psycopg.connect(s.dsn) as conn, pytest.raises(PortError) as e:
+        EnvelopeGenerationImpl(conn, s.tenant).generate(CallContext(actor=Actor(uuid.uuid4(), ActorKind.AI)),
+                                                        uuid.UUID(eid), SWEEP_D14)
+    assert e.value.code == "STATUS_NOT_PERMITTED"
+
+
+def test_after_a_milestone_a_generator_cannot_set_a_locked_value_per_point(stack):
+    """N-14 / PR-S2ST-015 (S2ST-N-10) swept to generated values: a new per-point value next to a value locked at a
+    passed milestone is refused, as it is for an entered value in another context."""
+    s = stack
+    rev = design(s)
+    locked = param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(100, "kW")) | {"lock_stage": "REQUIREMENTS_BASELINE"}
+    put(s, rev, locked, param(AC, "port.ac_3ph.v_ll_rms", "DESIGN_WIDE", v(415)))
+    spec = {"ranges": {"p_out": rng(80, 100, "kW", P_BIND)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out"]}]}
+    assert len(keys(generate(s, rev, spec))) == 2                    # no milestone yet: allowed
+    s.call("POST", f"/revisions/{rev}/milestones", 201, json={"lock_stage": "REQUIREMENTS_BASELINE"})
+    spec["ranges"]["p_out"]["lo"] = 70
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 409, "LOCK_STAGE_PASSED")
+    assert (e["details"]["definition"], e["details"]["field"]) == ("port.ac_3ph.p", "generation.ranges.p_out.binds")
+    unbound = {"ranges": {"p_out": rng(70, 100, "kW")}, "generators": spec["generators"]}
+    assert len(keys(generate(s, rev, unbound))) == 2                 # a label only: not a value, allowed

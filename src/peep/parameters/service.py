@@ -365,6 +365,8 @@ class ParameterServiceImpl:
         bid, kind, element = self._bindable(c, revision, bindable)
         cid, ctype, _ = self._context(c, revision, context)
         self._check_target(d, kind, element, ctype)
+        from peep.parameters.generation import entered_value_conflict  # S3-ENV (DR-071): generated points
+        entered_value_conflict(c, self, revision, cid, d.key, bid)
         self._check_value(d, value, complete=a.epistemic_status != "UNKNOWN", ranged=self._ranged(c, d))
         unknown = a.epistemic_status == "UNKNOWN"
         has_value = value is not None and any(getattr(value, f) is not None
@@ -611,6 +613,7 @@ class ContextInfo:
     legacy_key: str | None
     envelope_key: str | None
     variables: dict[str, Any]          # undefined operating variables are the string "UNKNOWN" (S1 §4.5), never filled in
+    generation: dict[str, Any] | None = None     # S3-ENV (DR-071): the generation record of a generated point
 
 
 @dataclass(frozen=True)
@@ -669,7 +672,8 @@ class ParameterReadsImpl:
         ctx.with_budget(5).check("list_contexts")
         with self._uow() as c:
             self._revision(c, revision)
-            rows = c.execute("SELECT o.id, o.key, o.context_type, o.legacy_key, e.key, o.variables FROM wp3.operating_context o "
+            rows = c.execute("SELECT o.id, o.key, o.context_type, o.legacy_key, e.key, o.variables, o.generation "
+                             "FROM wp3.operating_context o "
                              "LEFT JOIN wp3.operating_envelope e ON e.id = o.envelope_id WHERE o.design_revision_id = %s "
                              "ORDER BY (o.context_type <> 'DESIGN_WIDE'), o.key", (revision,)).fetchall()
         return [ContextInfo(*r) for r in rows]

@@ -15,6 +15,7 @@ from uuid import UUID
 from peep.db.copying import copy_registry, copy_table
 from peep.db.session import as_module
 from peep.design_model.element_port import element_paths
+from peep.shared.errors import PortError
 
 #: WP3 tables copied by the S1 §6.3 copy, in insert order.
 COPY_TABLES: tuple[tuple[str, str], ...] = (
@@ -88,10 +89,12 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
         paths = element_paths(c, revision)
     ctx = {r[0]: r[1] for r in c.execute("SELECT id, key FROM wp3.operating_context WHERE design_revision_id = %(r)s", q)}
     env = {r[0]: r[1] for r in c.execute("SELECT id, key FROM wp3.operating_envelope WHERE design_revision_id = %(r)s", q)}
-    envelopes = [[k, v] for k, v in c.execute(
-        "SELECT key, variables FROM wp3.operating_envelope WHERE design_revision_id = %(r)s", q).fetchall()]
-    contexts = [[k, t, env.get(e), lk, v] for k, t, e, lk, v in c.execute(
-        "SELECT key, context_type, envelope_id, legacy_key, variables FROM wp3.operating_context "
+    # S3-ENV (DR-071): the generation specification and the generation record are appended only when present, so a
+    # revision without generated points serialises (and hashes) exactly as before
+    envelopes = [[k, v] + ([g] if g is not None else []) for k, v, g in c.execute(
+        "SELECT key, variables, generation FROM wp3.operating_envelope WHERE design_revision_id = %(r)s", q).fetchall()]
+    contexts = [[k, t, env.get(e), lk, v] + ([g] if g is not None else []) for k, t, e, lk, v, g in c.execute(
+        "SELECT key, context_type, envelope_id, legacy_key, variables, generation FROM wp3.operating_context "
         "WHERE design_revision_id = %(r)s", q).fetchall()]
     configurations = [[paths[o], cfg] for o, cfg in c.execute(
         "SELECT stage_object_id, configuration FROM wp3.stage_configuration WHERE design_revision_id = %(r)s", q).fetchall()]
@@ -148,6 +151,61 @@ def binding_values(c, revision: UUID) -> list[tuple[str, str, str, Any]]:
         if v is not None:
             out.append((paths[bid], key, ckey, v))
     return sorted(out, key=lambda r: (r[0], r[1], r[2]))
+
+
+def generated_bindings(c, revision: UUID) -> list[tuple[str, str, str, Any]]:
+    """(element path, definition key, context key, binding value) of every bound coordinate of every generated
+    operating point (S3-ENV, DR-071), for a calculation run: SCALAR ``{"qty": {value, unit}}`` in the range's unit, or
+    None for an UNKNOWN coordinate — the run puts None into the point's layer, so the point reads UNKNOWN and never the
+    DESIGN_WIDE value (B.5; CLAUDE.md). Empty for a revision without generated points. Call as ``peep_wp3``."""
+    out = []
+    for ckey, gen in c.execute("SELECT key, generation FROM wp3.operating_context WHERE design_revision_id = %s "
+                               "AND generation IS NOT NULL", (revision,)).fetchall():
+        for co in gen["coordinates"].values():
+            b = co.get("binds")
+            if b:
+                v = None if co["value"] is None else {"qty": {"value": float(co["value"]), "unit": co["unit"] or ""}}
+                out.append((b["path"], b["definition"], ckey, v))
+    return sorted(out, key=lambda r: (r[0], r[1], r[2]))
+
+
+def generation_findings(c, revision: UUID) -> list[str]:
+    """Regenerate every envelope's points from its stored specification and compare them with the stored generated
+    contexts (S3-ENV, DR-071 item 6: "replay reproduces them"): keys, variables and generation records must be equal;
+    a generated context without a specification, or a stored version that is not the hash of the stored specification,
+    is a finding too. Empty when everything reproduces (and for a revision without generated points). Call as
+    ``peep_wp3``."""
+    from peep.parameters import envelope_generators as G
+    out: list[str] = []
+    stored: dict[str, dict[str, tuple]] = {}
+    for env, k, v, g in c.execute(
+            "SELECT e.key, o.key, o.variables, o.generation FROM wp3.operating_context o JOIN wp3.operating_envelope e "
+            "ON e.id = o.envelope_id WHERE o.design_revision_id = %s AND o.generation IS NOT NULL", (revision,)).fetchall():
+        stored.setdefault(env, {})[k] = (v, g)
+    for env, gen in c.execute("SELECT key, generation FROM wp3.operating_envelope WHERE design_revision_id = %s "
+                              "ORDER BY key", (revision,)).fetchall():
+        have = stored.pop(env, {})
+        if gen is None:
+            out += [f"generated operating point {k} has no generation specification on envelope {env}" for k in sorted(have)]
+            continue
+        try:
+            spec = G.normalise(gen["spec"])
+            if spec != gen["spec"] or G.version(spec) != gen["version"]:
+                out.append(f"envelope {env}: the stored generation version is not the hash of its specification")
+            pts = {p.key: G.record(env, gen["version"], spec, p) for p in G.points(env, spec)}
+        except (PortError, KeyError, TypeError, ValueError) as e:   # a stored specification that no longer generates
+            out.append(f"envelope {env}: the stored generation specification does not regenerate ({e})")
+            continue
+        # another generator software version is not a finding by itself: the points must reproduce (DR-062 item 2)
+        for k in sorted(set(pts) - set(have)):
+            out.append(f"envelope {env}: the specification gives {k}, which is not stored")
+        for k in sorted(set(have) - set(pts)):
+            out.append(f"envelope {env}: stored point {k} is not given by the specification")
+        for k in sorted(set(pts) & set(have)):
+            if (have[k][0], {x: y for x, y in have[k][1].items() if x != "generator_version"}) != \
+                    (pts[k][0], {x: y for x, y in pts[k][1].items() if x != "generator_version"}):
+                out.append(f"envelope {env}: stored point {k} differs from its regeneration")
+    return out
 
 
 def lock_stages(c, revision: UUID) -> list[tuple[str, str, str, str]]:
