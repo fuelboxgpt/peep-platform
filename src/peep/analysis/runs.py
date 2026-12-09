@@ -2,6 +2,10 @@
 
 One run of a design revision, synchronous in S2:
 
+0. **Definitions.** A DRAFT first records (pins in lockfile section A) the package of every parameter definition its
+   rules read; where the pinned version declares no validity range and the newest visible one does, the newest is
+   taken (PR-S2ST-013 a, PROPOSED). An IN_REVIEW revision reads the same definitions without recording them and cannot
+   be frozen until it has been back in draft. A replay of a frozen revision reads the pinned definitions only.
 1. **Inputs.** Lock the revision FOR SHARE (DRAFT or IN_REVIEW only, Q-17). Parameter values from WP3's port: a
    DESIGN_WIDE value at the top level, an OPERATING_POINT value in that context's layer; a parameter without a value is
    absent (UNKNOWN, never defaulted). Every allocated requirement then gives its input (DR-057 item 2): the binding of
@@ -24,8 +28,9 @@ One run of a design revision, synchronous in S2:
    PARAM_RANGE_VIOLATION and is not evaluated (PR-S2ST-003; CLAUDE.md "never extrapolated silently").
 4. **Assessment** (D.7, AIB §6.2): INFEASIBLE if any HARD result is FAIL, else INCOMPLETE if any result is UNKNOWN or
    ERROR, nothing was checked, an analysis of the plan has no method resolution, or a structural finding CV-02 or
-   STRUCTURE_UNDETERMINED is open (PR-S2ST-002, D-2 PROPOSED), else FEASIBLE; a SOFT or PREFERENCE FAIL is a reason,
-   not infeasibility. The verdict covers the allocated rules only: HARD rules of the pinned topologies that no
+   STRUCTURE_UNDETERMINED is open (PR-S2ST-002, D-2 PROPOSED), or a method reports an input outside its validity domain
+   (PARAM_RANGE_VIOLATION; PR-S2ST-013 b, PROPOSED), else FEASIBLE; a SOFT or PREFERENCE FAIL is a reason, not
+   infeasibility. The verdict covers the allocated rules only: HARD rules of the pinned topologies that no
    allocation instantiated are listed as ``coverage`` and do not change the verdict (difference from AIB §6.2: RC-087).
 5. **Records.** ``wp5.calculation_run``, ``run_output``, ``constraint_result`` (WP5) and, through WP2's evidence port,
    the content-addressed artefact (canonical JSON: hashes, input snapshot, plan, outputs), the CALCULATION evidence (fidelity
@@ -59,6 +64,8 @@ from peep.analysis import planner, read_through
 from peep.analysis.allocations import (
     _definition,
     _leaves,
+    _target,
+    adopt_definitions,
     allocation_findings,
     method_bind,
     range_finding,
@@ -325,6 +332,18 @@ def _combine(man: dict[str, Any], raws: dict[str, Any], kernel_in: dict[str, Any
     return (OOMR, "value kept; " + "; ".join(why)) if why else ("OK", None)
 
 
+#: PR-S3PLAN-004: D.11.2 "app = evaluate_applicability(m, snapshot)" is not built yet (RC-090). Until it is, a method
+#: whose manifest declares ``applicability`` is never run as if it applied: the run fails naming it, and the freeze
+#: check lists it (P1). No shipped manifest declares one.
+APPLICABILITY_TEXT = ("the method declares an applicability expression, which this planner does not evaluate yet "
+                      "(D.11.2 evaluate_applicability; APPLICABILITY_NOT_EVALUATED); it is not run as if it applied")
+
+
+def applicability_not_evaluated(manifest: dict[str, Any]) -> bool:
+    """Whether the method manifest declares an applicability expression (which no planner evaluates yet)."""
+    return manifest.get("applicability") is not None
+
+
 def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | None = None
              ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
     """Execute ``plan`` in its order (D.11.3 without solver groups). (output rows, findings, failure, fidelities).
@@ -337,6 +356,9 @@ def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | 
     for binding, makers in plan.conflicts:
         return rows, findings, (f"DUPLICATE_QUANTITY_BINDING: {binding} is an output of {' and '.join(makers)}; one "
                                 "binding has one producing method"), fidelities
+    for n in plan.order:                    # before anything runs (PR-S3PLAN-004)
+        if applicability_not_evaluated(n.manifest):
+            return rows, findings, f"{n.binding_key}: {n.method}: {APPLICABILITY_TEXT}", fidelities
     for step in plan.steps:
         if step.kind != "METHOD":                                  # solver groups: S3-THERM
             return rows, findings, f"step kind {step.kind} of {step.members[0].binding_key} has no runner", fidelities
@@ -406,12 +428,16 @@ def execute_methods(inputs: _Inputs, resolutions, ports: dict[str, list[str]] | 
     return run_methods(inputs, resolutions, ports)
 
 
-def evaluate_rules(c, revision: UUID, inputs: _Inputs, plan_doc: dict[str, Any], fmt: int
+def evaluate_rules(c, revision: UUID, inputs: _Inputs, plan_doc: dict[str, Any], fmt: int,
+                   outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...] = ()
                    ) -> tuple[list[dict[str, Any]], str, dict[str, int], list[str]]:
     """(rule results, assessment, counts, reasons) of a run in plan format ``fmt``; one function for the run and its
-    replay, so both decide alike."""
+    replay, so both decide alike. ``outputs``: the method output rows (a PARAM_RANGE_VIOLATION output makes the
+    assessment INCOMPLETE, PR-S2ST-013 b, in both formats: format 1 is the S2-ST software as it stands). A plan document
+    of the planner 1.0.0 shape carries no unresolved analyses or structural findings (PR-S2ST-014)."""
     results = check_rules(c, revision, inputs, EV_V1 if fmt == 1 else EV)
-    assessment, counts, reasons = assess(results, plan_doc["unresolved_analyses"], plan_doc["structural_findings"])
+    assessment, counts, reasons = assess(results, plan_doc.get("unresolved_analyses", []),
+                                         plan_doc.get("structural_findings", []), outputs)
     if fmt != 1:
         reasons += warning_reasons(results)                  # OI-066: stated with the verdict
     return results, assessment, counts, reasons
@@ -434,25 +460,52 @@ def _instances(c, revision: UUID) -> list[tuple[UUID, str, str, dict[str, Any], 
         "WHERE design_revision_id = %s", (revision,)).fetchall()), key=lambda x: (x[1], x[2]))
 
 
-def _signature(c, revision: UUID, definition: dict[str, Any]) -> dict[str, str]:
+def _reader(c, revision: UUID):
+    """``read(key)``: the parameter definition a run of this revision reads (PR-S2ST-013).
+
+    FROZEN or SUPERSEDED (a replay): the version pinned in lockfile section A, so a frozen revision keeps the
+    definitions and ranges it was frozen with whatever is published later (S1 T2-01). DRAFT or IN_REVIEW: the version a
+    draft is to use (``allocations._target``) — the pinned one, or the newest visible one when the pinned one declares
+    no validity range and the newest does. A DRAFT run has pinned that package before it reads (``adopt_definitions``),
+    so both rules give the same answer there; an IN_REVIEW revision cannot change its lockfile, reads the range all
+    the same, and cannot be frozen until it has been back in draft (``allocations.unadopted_ranges``, P1)."""
+    with as_module(c, "peep_wp2"):
+        live = wp2.revision_state(c, revision) in ("DRAFT", "IN_REVIEW")
+    cache: dict[str, Any] = {}
+
+    def read(key: str):
+        if key not in cache:
+            try:
+                cache[key] = _target(c, revision, key)[0] if live else _definition(c, revision, key)
+            except PortError as e:
+                cache[key] = e
+        if isinstance(cache[key], PortError):
+            raise cache[key]
+        return cache[key]
+    return read
+
+
+def _signature(c, revision: UUID, definition: dict[str, Any], read=None) -> dict[str, str]:
     sig: dict[str, str] = {}
+    read = read or _reader(c, revision)
     keys = {n["param"] for n in _all_params(definition)}
     for k in sorted(keys):
         try:
-            d = _definition(c, revision, k)
+            d = read(k)
         except PortError:
             continue                                      # the type check reports the unknown parameter
         sig[k] = "ENUM" if "ENUM" in d.value_forms else (d.unit or "1")
     return sig
 
 
-def _validity(c, revision: UUID, definition: dict[str, Any]) -> dict[str, Any]:
+def _validity(c, revision: UUID, definition: dict[str, Any], read=None) -> dict[str, Any]:
     """Declared validity range (with its unit) of every parameter the rule reads, from the definition versions the
     revision uses; part of the plan, so a changed range makes a run stale (PR-S2ST-003)."""
     out: dict[str, Any] = {}
+    read = read or _reader(c, revision)
     for k in sorted({n["param"] for n in _all_params(definition)}):
         try:
-            d = _definition(c, revision, k)
+            d = read(k)
         except PortError:
             continue
         if d.validity:
@@ -473,12 +526,13 @@ def _numbers(raw: Any) -> list[tuple[float, str]]:
 
 
 def _range_errors(c, revision: UUID, definition: dict[str, Any], stage: str, inputs: _Inputs,
-                  ctx_keys: list[str]) -> list[str]:
+                  ctx_keys: list[str], read=None) -> list[str]:
     """Every value the rule reads in ``ctx_keys`` that is outside its definition's declared validity range."""
     out: list[str] = []
+    read = read or _reader(c, revision)
     for p, bd in sorted(set(_leaves(definition))):
         try:
-            d = _definition(c, revision, p)
+            d = read(p)
         except PortError:
             continue                                      # the type check reports the unknown parameter
         if not d.validity:
@@ -517,8 +571,9 @@ def check_rules(c, revision: UUID, inputs: _Inputs, ev: PeepEvaluator = EV) -> l
     ``deciding_branches`` (OI-064) and ``warnings`` (OI-066) only where there is something to record."""
     bindings = V.prepare_bindings(inputs.raw)
     out = []
+    read = _reader(c, revision)
     for iid, stage, key, definition, _, dhash in _instances(c, revision):
-        sig = _signature(c, revision, definition)
+        sig = _signature(c, revision, definition, read)
         b = bindings.scoped(stage)
         each = definition.get("context_mode") == "EACH_CONTEXT"
         used = sorted({f"{p}@{resolve_bind(stage, bd)}" for p, bd in _leaves(definition)})
@@ -526,7 +581,7 @@ def check_rules(c, revision: UUID, inputs: _Inputs, ev: PeepEvaluator = EV) -> l
             # defence in depth (PR-S2ST-003): an input outside its declared validity range is never evaluated into
             # PASS or FAIL; the rule is ERROR and the assessment INCOMPLETE
             bad = _range_errors(c, revision, definition, stage, inputs,
-                                [ck] if ck else (inputs.op_keys or [DESIGN_WIDE]))
+                                [ck] if ck else (inputs.op_keys or [DESIGN_WIDE]), read)
             row = {"instance_id": iid, "constraint_key": key, "stage_path": stage, "definition_hash": dhash,
                    "severity": definition.get("severity", "HARD"), "context_key": ck}
             if bad:
@@ -605,11 +660,26 @@ def coverage_line(cov: dict[str, Any] | None) -> str | None:
             "evaluated: " + ", ".join(rules))
 
 
+def out_of_range_outputs(outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...]) -> list[str]:
+    """One line per method output whose method reported an input outside its declared validity domain
+    (PARAM_RANGE_VIOLATION, D.11.3). The domain is part of the method manifest pinned in lockfile section C, so these
+    lines are the same in a run and in every replay, whatever parameter package the design pins (PR-S2ST-013 b)."""
+    return [f"{o['binding_key']} {o['output']} in {o['context_key']}" for o in outputs
+            if o.get("status") == "PARAM_RANGE_VIOLATION"]
+
+
 def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...] = (),
-           structural: list[str] | tuple[str, ...] = ()) -> tuple[str, dict[str, int], list[str]]:
+           structural: list[str] | tuple[str, ...] = (),
+           outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...] = ()) -> tuple[str, dict[str, int], list[str]]:
     """AIB Rev 1.1 §6.2: "INCOMPLETE: Assessment ran, but at least one required element is missing: a structural
     finding (CV-02, STRUCTURE_UNDETERMINED), an unresolved method binding, a HARD constraint with result UNKNOWN or
-    ERROR, or a required context not evaluated"; "Precedence: INFEASIBLE > INCOMPLETE > FEASIBLE"."""
+    ERROR, or a required context not evaluated"; "Precedence: INFEASIBLE > INCOMPLETE > FEASIBLE".
+
+    ``outputs``: the method output rows of the run. A method that reports an input outside its validity domain
+    (PARAM_RANGE_VIOLATION) makes the assessment INCOMPLETE even when no rule reads that output: the analysis the plan
+    asked for gave no valid answer (PR-S2ST-013 option b, PROPOSED; CLAUDE.md "out-of-validity results are reported,
+    never extrapolated silently")."""
+    out_of_range = out_of_range_outputs(outputs)
     counts = {s: 0 for s in ("PASS", "FAIL", "UNKNOWN", "ERROR", "NOT_APPLICABLE")}
     reasons: list[str] = []
     for r in results:
@@ -624,12 +694,14 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
     elif not results:
         a = "INCOMPLETE"
         reasons.append("no constraint instance was checked (allocate a requirement first)")
-    elif counts["UNKNOWN"] or counts["ERROR"] or unresolved or structural:
+    elif counts["UNKNOWN"] or counts["ERROR"] or unresolved or structural or out_of_range:
         a = "INCOMPLETE"
     else:
         a = "FEASIBLE"
     reasons += [f"UNRESOLVED METHOD BINDING: {x} is in the analysis plan without a method resolution" for x in unresolved]
     reasons += [f"STRUCTURAL FINDING: {x}" for x in structural]
+    reasons += [f"METHOD INPUT OUT OF RANGE: {x}: the method reports PARAM_RANGE_VIOLATION (an input is outside the "
+                "method's validity domain)" for x in out_of_range]
     return a, counts, reasons
 
 
@@ -664,18 +736,33 @@ def plan_document(c, revision: UUID, inputs: _Inputs, resolutions, version: int 
 
 
 def _plan_document_v1(c, revision: UUID, inputs: _Inputs, resolutions) -> dict[str, Any]:
+    read = _reader(c, revision)
     return {"methods": [{"binding_key": b, "method": m, "kernel_sha256": man["implementation"]["source_sha256"]}
                         for b, _, m, man in resolutions],
             # the signature (units of the definition versions in use) is part of the plan, so a changed definition
             # version makes a run stale (PR-S2RUNB-008)
             "instances": [{"stage_path": s, "constraint_key": k, "definition_hash": h, "inputs": i,
-                           "signature": _signature(c, revision, d), "validity": _validity(c, revision, d)}
+                           "signature": _signature(c, revision, d, read), "validity": _validity(c, revision, d, read)}
                           for _, s, k, d, i, h in _instances(c, revision)],
             "operating_points": inputs.op_keys,
             # what else decides the assessment (PR-S2ST-002): a change makes a run stale
             "unresolved_analyses": unresolved_analyses(c, revision),
             "structural_findings": structural_findings(c, revision),
             "coverage": coverage(c, revision)}
+
+
+#: The planner whose plan fingerprint ``plan_document_1_0`` rebuilds (runs stored before S2-ST, migration 0014).
+LEGACY_PLANNER = "peep-planner 1.0.0"
+
+
+def plan_document_1_0(plan_doc: dict[str, Any]) -> dict[str, Any]:
+    """The plan document as peep-planner 1.0.0 fingerprinted it: methods, rule instances with their unit signatures,
+    operating points — without the validity ranges, structural findings, unresolved analyses and coverage that planner
+    1.1.0 added. A stored run whose ``plan_hash`` is the hash of this document was planned by 1.0.0; replay re-runs it
+    and reports the software difference (DR-062 item 2; PR-S2ST-014)."""
+    return {"methods": plan_doc["methods"],
+            "instances": [{k: v for k, v in i.items() if k != "validity"} for i in plan_doc["instances"]],
+            "operating_points": plan_doc["operating_points"]}
 
 
 def snapshot(c, revision: UUID) -> tuple[str, str]:
@@ -718,6 +805,10 @@ class RunServiceImpl:
                 return self._info(c, old[0]), False              # also after a freeze (PR-S2RUNB-003)
             wp2.runnable(revision, state)
             started = datetime.now(UTC)
+            # PR-S2ST-013 option a: a DRAFT records (pins in section A) the parameter definitions its rules read, and
+            # takes the newest one where the pinned one declares no validity range. An IN_REVIEW revision cannot change
+            # its lockfile: there the pinned definitions are read and ``allocation_findings`` reports what is missing.
+            adopted = adopt_definitions(c, self.tenant, revision) if state == "DRAFT" else []
             inputs = gather_inputs(c, revision)
             res = _resolutions(c, revision)
             order = planner.plan(planner.nodes_of(res))
@@ -740,9 +831,12 @@ class RunServiceImpl:
                 manifest["evaluator"] = EV_V1.version
             outputs, mfind, failure, fids = execute_methods(inputs, res, stage_port_names(c, revision), fmt)
             stale, _ = allocation_findings(c, revision)          # stale or no longer compiling instances (DR-059)
-            unresolved, cov = plan_doc["unresolved_analyses"], plan_doc["coverage"]
-            findings = inputs.findings + stale + [f"{x}: in the plan but not resolved; not run" for x in unresolved] + mfind
-            if cov["unevaluated_hard_rules"]:                    # stated on the run (PR-S2ST-002); the verdict stands
+            # a plan document of the 1.0.0 shape carries neither (only the test FIXTURE that rebuilds a run
+            # as planner 1.0.0 stored it produces one here; PR-S2ST-014)
+            unresolved, cov = plan_doc.get("unresolved_analyses", []), plan_doc.get("coverage")
+            findings = (inputs.findings + stale + [f"{x}: in the plan but not resolved; not run" for x in unresolved]
+                        + mfind + adopted)
+            if cov and cov["unevaluated_hard_rules"]:            # stated on the run (PR-S2ST-002); the verdict stands
                 findings.append("NOTE: " + coverage_line(cov))
             rid = uuid.uuid4()
             self._register(c, "CALCULATION_RUN", rid, revision)
@@ -751,7 +845,7 @@ class RunServiceImpl:
                 self._insert_run(c, rid, revision, plan_hash, input_hash, lf_hash, manifest, idempotency_key, "FAILED",
                                  None, None, findings, state, ctx, started)
                 return self._info(c, rid), True
-            results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt)
+            results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt, outputs)
             out_doc = output_document(outputs, results, assessment, counts, reasons, cov)
             out_hash = sha256_hex(out_doc)
             artifact = canonical_json({"input_snapshot_hash": input_hash, "plan_hash": plan_hash,
@@ -1052,11 +1146,34 @@ def stored_link_findings(c, run: UUID, rebuilt: dict[str, Any]) -> list[str]:
     return out
 
 
-def stored_result_findings(c, run: UUID, stored_out: str, in_hash: str, plan_hash: str, art: UUID | None) -> list[str]:
+def stored_result_findings(c, run: UUID, stored_out: str, in_hash: str, plan_hash: str, art: UUID | None,
+                           manifest: dict[str, Any] | None = None) -> list[str]:
     """Integrity of what a completed run stored (PR-S2ST-004, D-3 option a, PROPOSED): the evidence artefact (its bytes,
     its own hashes, its recomputed output hash) and the stored result rows must both give ``calculation_run.output_hash``.
     Any line returned means a stored result is not what the run calculated; the replay then quarantines the revision.
-    Call as ``peep_wp5``."""
+    With ``manifest`` (the run's ``runtime_manifest``), its plan format must be the one of the hashed plan document
+    (PR-S3PLAN-001). Call as ``peep_wp5``."""
+    return _stored_run_check(c, run, stored_out, in_hash, plan_hash, art, manifest)[1]
+
+
+def evidence_plan_version(doc: dict[str, Any]) -> Any:
+    """The plan format of a run as its hashed evidence document states it: ``plan.plan_version``; absent = 1 (S2)."""
+    plan = doc.get("plan")
+    return plan.get("plan_version", 1) if isinstance(plan, dict) else 1
+
+
+def _plan_format_finding(run: UUID, manifest: dict[str, Any], fmt: Any) -> list[str]:
+    """The run manifest is not covered by a hash; the format it names must agree with the hashed plan (PR-S3PLAN-001)."""
+    named = manifest.get("plan_version", 1) if isinstance(manifest, dict) else None
+    if named != fmt:
+        return [(f"run {run}: the runtime manifest names plan format {named!r}, its hashed plan document format "
+                 f"{fmt!r} (wp5.calculation_run.runtime_manifest was changed after the run)")]
+    return []
+
+
+def _stored_run_check(c, run: UUID, stored_out: str, in_hash: str, plan_hash: str, art: UUID | None,
+                      manifest: dict[str, Any] | None) -> tuple[dict[str, Any] | None, list[str]]:
+    """(verified evidence document or None, integrity findings) of a completed run; see ``stored_result_findings``."""
     with as_module(c, "peep_wp2"):
         doc, out = wp2_evidence.verified_run_document(c, run, art, stored_out, in_hash, plan_hash)
     rebuilt = stored_output_document(c, run, doc if not out else None)
@@ -1066,20 +1183,53 @@ def stored_result_findings(c, run: UUID, stored_out: str, in_hash: str, plan_has
         out.append(f"run {run}: the stored {', '.join(parts) or 'result rows'} do not give the run's output_hash "
                    "(rows of wp5.run_output, wp5.constraint_result or wp2.assessment_record, or the output_hash itself, "
                    "were changed after the run)")
-    return out + stored_link_findings(c, run, rebuilt)
+    if manifest is not None and doc is not None and not out:
+        out += _plan_format_finding(run, manifest, evidence_plan_version(doc))
+    return (doc if not out else None), out + stored_link_findings(c, run, rebuilt)
+
+
+def failed_run_findings(c, run: UUID, stored_out: str | None, art: UUID | None, findings: list[str]) -> list[str]:
+    """Integrity of a run stored as FAILED (PR-S2ST-016): such a run stores its row with a "FAILED: …" finding and
+    nothing else — no outputs, no rule results, no assessment, no evidence, no output hash. Anything else means the
+    status or the rows were changed after the run (for example a completed run relabelled FAILED so that its changed
+    outputs escape the hash check); the replay then quarantines the revision. Call as ``peep_wp5``."""
+    have = [name for name, table in (("method outputs", "wp5.run_output"), ("rule results", "wp5.constraint_result"))
+            if c.execute(f"SELECT 1 FROM {table} WHERE run_id = %s LIMIT 1", (run,)).fetchone()]
+    with as_module(c, "peep_wp2"):
+        if wp2_evidence.assessment_of(c, run) is not None:
+            have.append("an assessment")
+        if wp2_evidence.has_evidence(c, run):
+            have.append("evidence")
+    if stored_out is not None:
+        have.append("an output hash")
+    if art is not None:
+        have.append("an evidence artefact")
+    out = []
+    if have:
+        out.append(f"run {run}: its status is FAILED but it has {', '.join(have)}; a FAILED run stores none of these "
+                   "(the status or the rows were changed after the run)")
+    if not any(isinstance(f, str) and f.startswith("FAILED: ") for f in findings):
+        out.append(f"run {run}: its status is FAILED but its findings name no failure (a FAILED run records "
+                   "\"FAILED: …\"; the status or the findings were changed after the run)")
+    return out
 
 
 def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     """Re-run one stored calculation run of a frozen revision with the pinned methods; nothing is written (AIB §7.2
     item 4; S1 T2-13, N-10). Call as ``peep_wp5``.
 
-    A run is re-run in the plan format it was stored in (``runtime_manifest.plan_version``; absent = 1, the S2
-    format), so a revision frozen before S3-PLAN reproduces its hashes although the planner changed (DR-065).
+    A run is re-run in the plan format it was stored in, so a revision frozen before S3-PLAN reproduces its hashes
+    although the planner changed (DR-065). The format is ``plan.plan_version`` of the run's hashed evidence document
+    (absent = 1, the S2 format); for a FAILED run, which stored no evidence, the format whose plan document gives the
+    stored plan hash. ``runtime_manifest.plan_version`` is not covered by a hash: when it names another format the run
+    is an INTEGRITY_FAILURE and the revision is quarantined (PR-S3PLAN-001).
 
     Inputs: the frozen content when it gives the run's input snapshot hash, otherwise the input snapshot stored in the
     run's evidence artefact (checked against the same hash). Methods: the revision's resolutions (lockfile section C),
     so a newer published method is never used. A run whose plan is not the frozen plan cannot be re-run from the frozen
-    content and is listed as PLAN_NOT_IN_FROZEN_CONTENT (S2REL-N-08). A FAILED run reproduces only by failing again
+    content and is listed as PLAN_NOT_IN_FROZEN_CONTENT (S2REL-N-08). A run stored by peep-planner 1.0.0 carries the
+    older, smaller plan fingerprint; when the frozen plan gives that fingerprint the run is re-run all the same and
+    its report says ``planned_by`` (DR-062 item 2; PR-S2ST-014). A FAILED run reproduces only by failing again
     for the same reason, otherwise it is NO_STORED_OUTPUT. Comparison: identical output hash → REPRODUCED;
     otherwise every method output within its method's declared tolerance (numerical_policy.tolerance) with the same
     status, and identical rule results, codes, governing contexts and assessment → REPRODUCED_WITHIN_TOLERANCE; else
@@ -1099,14 +1249,21 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         r[0], r[1].strip(), r[2].strip(), r[3] and r[3].strip(), r[4], r[5], r[6], list(r[7]))
     report: dict[str, Any] = {"run_id": str(run), "idempotency_key": key, "stored_status": status,
                               "stored_output_hash": stored_out, "replay_output_hash": None, "differences": []}
-    if status != "FAILED":
-        # before anything is re-run: are the stored results and the evidence the ones the run calculated? (PR-S2ST-004)
-        bad = stored_result_findings(c, run, stored_out, in_hash, plan_hash, art)
-        report["stored_results_ok"] = not bad
-        if bad:
-            report.update(result="INTEGRITY_FAILURE", inputs_from="none")
-            report["differences"] += bad
-            return report
+    # before anything is re-run: are the stored results and the evidence the ones the run calculated? (PR-S2ST-004)
+    # Every status is checked: a completed run against its output hash, a FAILED run for having stored nothing
+    # (PR-S2ST-016). The status column has no other value (CHECK of migration 0012). The plan format of a completed
+    # run is read from its hashed evidence document, never from the manifest alone (PR-S3PLAN-001)
+    doc: dict[str, Any] | None = None
+    if status == "FAILED":
+        bad = failed_run_findings(c, run, stored_out, art, findings)
+    else:
+        doc, bad = _stored_run_check(c, run, stored_out, in_hash, plan_hash, art, manifest)
+    report["stored_results_ok"] = not bad
+    if bad:
+        report.update(result="INTEGRITY_FAILURE", inputs_from="none")
+        report["differences"] += bad
+        return report
+    fmt: Any = evidence_plan_version(doc) if doc is not None else None
     inputs = gather_inputs(c, revision)
     report["inputs_from"] = "frozen content"
     if sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}) != in_hash:
@@ -1125,18 +1282,40 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         report["inputs_from"] = "run evidence (inputs changed after this run)"
     res = _resolutions(c, revision)
     # a run is replayed in the plan format it was stored in (DR-065): runs of S2 carry no plan version and are
-    # version 1 (binding-key order, S2 status rules, evaluator 1.0.0 governing context)
-    fmt = manifest.get("plan_version", 1)
+    # version 1 (binding-key order, S2 status rules, evaluator 1.0.0 governing context). A completed run's format comes
+    # from its hashed evidence document (checked above against the manifest); a FAILED run stored no evidence, so its
+    # format is the one whose plan document gives the stored plan hash (a planner 1.0.0 fingerprint is format 1), and
+    # a manifest naming another format is an integrity failure (PR-S3PLAN-001)
+    if fmt is None:
+        fmt = manifest.get("plan_version", 1) if isinstance(manifest, dict) else None
+        for f in (1, PLAN_VERSION):
+            d = plan_document(c, revision, inputs, res, version=f)
+            if plan_hash in (sha256_hex(d), *((sha256_hex(plan_document_1_0(d)),) if f == 1 else ())):
+                fmt = f
+                break
+        bad = _plan_format_finding(run, manifest, fmt)
+        if bad:
+            report.update(result="INTEGRITY_FAILURE")
+            report["differences"] += bad
+            return report
     report["plan_version"] = fmt
     if fmt not in (1, PLAN_VERSION):
         report["result"] = "NOT_REPRODUCED"
         report["differences"].append(f"the run was stored in plan format {fmt}, which this software cannot replay")
         return report
     plan_doc = plan_document(c, revision, inputs, res, version=fmt)
+    legacy = False
     if sha256_hex(plan_doc) != plan_hash:
-        report["result"] = "PLAN_NOT_IN_FROZEN_CONTENT"
-        report["differences"].append("the run's plan (methods, rule instances, operating points) is not the frozen plan")
-        return report
+        # DR-062 item 2 (APPROVED): "A replay on software that differs from section E still runs, lists every version
+        # difference". A run planned by peep-planner 1.0.0 fingerprinted a smaller plan document; when the frozen plan
+        # gives that fingerprint, the run IS of the frozen plan and is re-run (PR-S2ST-014)
+        # (a plan of format 2 has no 1.0.0 shape: planner 1.0.0 runs are format 1)
+        legacy = fmt == 1 and sha256_hex(plan_document_1_0(plan_doc)) == plan_hash
+        if not legacy:
+            report["result"] = "PLAN_NOT_IN_FROZEN_CONTENT"
+            report["differences"].append("the run's plan (methods, rule instances, operating points) is not the frozen plan")
+            return report
+        report["planned_by"] = LEGACY_PLANNER
     kernels = {b: man["implementation"]["source_sha256"] for b, _, _, man in res}
     if manifest.get("kernels", {}) != kernels:
         report["differences"].append(f"kernel hashes differ from the run manifest: {manifest.get('kernels')} vs {kernels}")
@@ -1159,8 +1338,10 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         report["result"] = "NOT_REPRODUCED"
         report["differences"].append(f"replay FAILED: {failure}")
         return report
-    results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt)
-    out_hash = sha256_hex(output_document(outputs, results, assessment, counts, reasons, plan_doc["coverage"]))
+    results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt, outputs)
+    # a run planned by 1.0.0 hashed its output without the coverage statement
+    out_hash = sha256_hex(output_document(outputs, results, assessment, counts, reasons,
+                                          None if legacy else plan_doc["coverage"]))
     report["replay_output_hash"] = out_hash
     if out_hash == stored_out:
         report["result"] = "REPRODUCED"
@@ -1184,8 +1365,16 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         a = wp2_evidence.assessment_of(c, run)
     if a is None or a[0] != assessment:
         diffs.append(f"assessment: stored {a[0] if a else None}, replay {assessment}")
+    if legacy and diffs:
+        # say why in plain words: the verdict rules changed with the software, not the design
+        diffs.append(f"this run was stored by {LEGACY_PLANNER}; this software also counts open structural findings, "
+                     "analyses without a method and method inputs outside their range (AIB §6.2), and the replay "
+                     "applies today's rules"
+                     + (": " + "; ".join(reasons[:6]) + (" …" if len(reasons) > 6 else "") if reasons else ""))
     report["result"] = "REPRODUCED_WITHIN_TOLERANCE" if not diffs else "NOT_REPRODUCED"
     if not diffs:                                    # say that the hash differed (PR-S2REL-010)
-        diffs.append("output hash differs; method outputs within tolerance, rule results and assessment identical")
+        diffs.append("output hash differs; method outputs within tolerance, rule results and assessment identical"
+                     + (f" (the run was stored by {LEGACY_PLANNER}; the reasons listed with the assessment may differ)"
+                        if legacy else ""))
     report["differences"] += diffs                   # keep a kernel note recorded above (PR-S2REL-005)
     return report

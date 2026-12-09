@@ -113,3 +113,19 @@ def test_random_acyclic_graphs_are_ordered_topologically_and_deterministically()
 @pytest.mark.parametrize("bind, path", [("self", STAGE), ("port:DC_IN", f"{STAGE}:DC_IN")])
 def test_binding_key_of_a_manifest_io(bind, path):
     assert planner.binding(STAGE, {"definition": "x.v", "bind": bind}) == f"x.v@{path}"
+
+
+def test_the_order_document_carries_each_kernel_hash_so_the_plan_hash_covers_the_kernels():
+    """PR-S3PLAN-003 (c): the format-2 plan document replaces the S2 ``methods`` list by the order document; the run
+    docstring states that the plan hash covers the kernel hashes. Every row carries its method's kernel hash, and a
+    changed kernel hash alone (same methods, same order, same edges) changes the document and so the plan hash."""
+    from peep.shared.canonical import sha256_hex
+    rows = [(b, sp, m, dict(mn, implementation={"source_sha256": f"{i:064x}"})) for i, (b, sp, m, mn) in enumerate(CHAIN)]
+    doc = planner.order_document(planner.plan(planner.nodes_of(rows)))
+    by_key = {b: mn["implementation"]["source_sha256"] for b, _, _, mn in rows}
+    assert [d["kernel_sha256"] for d in doc] == [by_key[d["binding_key"]] for d in doc]
+    changed = [r if r[0] != CHAIN[1][0] else (*r[:3], dict(r[3], implementation={"source_sha256": "f" * 64}))
+               for r in rows]
+    doc2 = planner.order_document(planner.plan(planner.nodes_of(changed)))
+    assert [(d["binding_key"], d["depends_on"]) for d in doc2] == [(d["binding_key"], d["depends_on"]) for d in doc]
+    assert sha256_hex(doc2) != sha256_hex(doc)

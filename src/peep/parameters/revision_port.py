@@ -150,6 +150,18 @@ def binding_values(c, revision: UUID) -> list[tuple[str, str, str, Any]]:
     return sorted(out, key=lambda r: (r[0], r[1], r[2]))
 
 
+def lock_stages(c, revision: UUID) -> list[tuple[str, str, str, str]]:
+    """(element path, definition key, context key, lock stage) of every parameter value that carries a lock stage
+    other than NONE, for WP5's lock check on allocations (PR-S2ST-015). Call as ``peep_wp3``."""
+    with as_module(c, "peep_wp4a"):
+        paths = element_paths(c, revision)
+    return sorted((paths[bid], key, ckey, ls) for bid, key, ckey, ls in c.execute(
+        "SELECT p.bindable_id, d.key, o.key, p.lock_stage FROM wp3.parameter_instance p "
+        "JOIN wp3.parameter_definition_version d ON d.id = p.definition_version_id "
+        "JOIN wp3.operating_context o ON o.id = p.context_id "
+        "WHERE p.design_revision_id = %s AND p.lock_stage <> 'NONE'", (revision,)).fetchall())
+
+
 # ---------------------------------------------------------------------- S3-COMP: read-through definitions (DR-066)
 def read_through_definitions(c, object_type: str, pinned: set[UUID] | None = None) -> list[dict[str, Any]]:
     """Parameter definitions that declare ``read_through`` (NEW, S3-COMP) and apply to design objects of type

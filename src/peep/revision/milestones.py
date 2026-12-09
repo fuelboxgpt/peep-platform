@@ -9,6 +9,11 @@ WP2 owns ``wp2.revision_milestone`` (migration 0014). WP3 calls ``passed`` insid
 ``as_module(c, "peep_wp2")`` before it writes a parameter value. Built to the narrowest reading (S2-ST, PROPOSED,
 S2ST-N-01): a milestone is a RECORD row of one revision; it is not copied to a child draft, so a new draft from a
 frozen parent is where a locked value changes until change requests exist (S3, N-12 b).
+
+What the lock reaches (PR-S2ST-015, PROPOSED, S2ST-N-10): the value itself and a new value of the same definition and
+element in another context (WP3 ``_write``); the requirement and the allocation that stand in for a locked entered
+value in a run (WP5 ``allocations.locked_input``, called for allocation create and delete and, through WP5's port, for
+a requirement's value change and delete).
 """
 
 from __future__ import annotations

@@ -32,6 +32,19 @@ class CanonicalJsonError(ValueError):
     pass
 
 
+def non_finite_path(value: Any, where: str) -> str | None:
+    """The path of the first number in ``value`` that is not finite (NaN, Infinity, or a literal such as 1e400 that
+    overflows to Infinity), else None. JSON has no such numbers, canonical JSON rejects them and PostgreSQL refuses
+    them in jsonb, so request data carrying one is refused at entry (N-12, PR-S3PLAN-002)."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return where
+    if isinstance(value, dict):
+        return next((p for k, v in value.items() if (p := non_finite_path(v, f"{where}.{k}"))), None)
+    if isinstance(value, (list, tuple)):
+        return next((p for i, v in enumerate(value) if (p := non_finite_path(v, f"{where}[{i}]"))), None)
+    return None
+
+
 def _number(x: float) -> str:
     """ECMA-262 Number::toString(x) for a finite double (the RFC 8785 number rule)."""
     if math.isnan(x) or math.isinf(x):

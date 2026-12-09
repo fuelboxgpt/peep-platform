@@ -455,12 +455,18 @@ def test_a_changed_rule_unit_makes_the_run_stale(stack, monkeypatch):
     s = stack
     _, rev = setup(s)
     out = run(s, rev)
-    real = runs_mod._definition
+    real, real_target = runs_mod._definition, runs_mod._target
 
     def kilovolt(c, revision, key):
         d = real(c, revision, key)
         return dataclasses.replace(d, unit="kV") if key == "port.dc_bus.v_dc_lo" else d
+
+    def kilovolt_target(c, revision, key):
+        # a DRAFT or IN_REVIEW revision reads its definitions through ``_target`` since PR-S2ST-013
+        d, *rest = real_target(c, revision, key)
+        return (dataclasses.replace(d, unit="kV") if key == "port.dc_bus.v_dc_lo" else d, *rest)
     monkeypatch.setattr(runs_mod, "_definition", kilovolt)
+    monkeypatch.setattr(runs_mod, "_target", kilovolt_target)
     s.call("POST", f"/revisions/{rev}:submit", 200)
     fz = s.call("POST", f"/revisions/{rev}:freeze", 200, headers=key(), json={"freeze_class": "WORKING"})
     assert (fz["run_id"], fz["run_current"], fz["assessment"]) == (out["id"], False, "UNKNOWN")

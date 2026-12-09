@@ -61,15 +61,20 @@ def show_fact(f) -> str:
     return f"{f.key} {f.designator} = {f.value:g} {f.unit}" + (f" at {cond}" if cond else "")
 
 
-def curve(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None) -> dict[str, Any] | None:
-    """The stored curve document ``key`` of a component revision whose conditions include ``conditions`` (S3-LOSS reads
-    E_on/E_off/V_CE curves through this and evaluates them with ``curve_value``)."""
+def curve_candidates(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Every stored curve document ``key`` of a component revision whose conditions include ``conditions``."""
     info = load_revision(c, revision_id)
     want = conditions or {}
-    for x in info.curves:
-        if x.key == key and all(x.document.get("conditions", {}).get(n) == q for n, q in want.items()):
-            return x.document
-    return None
+    return [x.document for x in info.curves
+            if x.key == key and all(x.document.get("conditions", {}).get(n) == q for n, q in want.items())]
+
+
+def curve(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """The one curve ``key`` whose conditions include ``conditions`` (S3-LOSS reads E_on/E_off/V_CE curves through this
+    and evaluates them with ``curve_value``). None when no curve or several match: a choice among candidates is never
+    made by order (PR-S3COMP-002 class); ``curve_candidates`` lists them for the finding."""
+    found = curve_candidates(c, revision_id, key, conditions)
+    return found[0] if len(found) == 1 else None
 
 
 def curve_value(document: dict[str, Any], point: dict[str, float]) -> C.CurveValue:
