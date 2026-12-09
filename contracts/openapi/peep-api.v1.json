@@ -1450,6 +1450,39 @@
         "title": "DefinitionPage",
         "type": "object"
       },
+      "DependencyEdgeIn": {
+        "additionalProperties": false,
+        "description": "An authored dependency edge (AIB §14.3 ``dependency_edge`` origin AUTHORED; NEW, S3-ST, OI-068, PROPOSED). No\nkind can be authored yet: VALUE_DEPENDENCY is derived by the planner (N-15); the trace graph is OD-14.",
+        "properties": {
+          "edge_kind": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Edge Kind",
+            "type": "string"
+          },
+          "source": {
+            "description": "what depends (an element path or binding)",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "description": "what it depends on",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edge_kind",
+          "source",
+          "target"
+        ],
+        "title": "DependencyEdgeIn",
+        "type": "object"
+      },
       "DraftIn": {
         "additionalProperties": false,
         "properties": {
@@ -2305,11 +2338,19 @@
             "title": "Kept",
             "type": "array"
           },
+          "moved": {
+            "description": "kept NAMED points whose coordinates changed: they keep their key and their results go stale (NEW, S3-ST, PR-S3ST-008)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Moved",
+            "type": "array"
+          },
           "reasons": {
             "additionalProperties": {
               "type": "string"
             },
-            "description": "point key -> why it was added or removed",
+            "description": "point key -> why it was added, removed or moved",
             "title": "Reasons",
             "type": "object"
           },
@@ -2584,7 +2625,7 @@
         "description": "N.2 example ``impact {stale_runs, stale_constraint_results, preview}`` (RC-088 option c; NEW, S3-IMP, PROPOSED).",
         "properties": {
           "completeness": {
-            "description": "COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4)",
+            "description": "COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4) or the plan resolves a method that reads every context without the context_scope marker (PR-S3ST-002); never COMPLETE when a stale result may be missing",
             "title": "Completeness",
             "type": "string"
           },
@@ -9490,6 +9531,69 @@
         "summary": "Create an operating context, e.g. DESIGN_WIDE (NEW N-100)",
         "tags": [
           "parameters"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/dependency-edges": {
+      "post": {
+        "operationId": "author_dependency_edge_api_v1_revisions__revision_id__dependency_edges_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DependencyEdgeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Author a dependency edge: a VALUE_DEPENDENCY edge is derived by the planner and refused with EDGE_TYPE_NOT_AUTHORABLE; no kind can be authored before the trace graph, OD-14 (NEW, S3-ST; S1 T2-20 / N-15, OI-068; PROPOSED)",
+        "tags": [
+          "runs"
         ]
       }
     },

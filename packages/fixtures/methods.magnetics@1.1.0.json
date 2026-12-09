@@ -1,0 +1,180 @@
+{
+  "package": "methods.magnetics",
+  "version": "1.1.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S3-ST (PR-S3ST-002, OI-140 option a; PROPOSED). mag.core_choice_envelope 1.1.0: the method of methods.magnetics 1.0.0 with its unchanged frozen kernel and vectors, declaring context_scope ENVELOPE so the impact engine fingerprints it with every operating context and the point list. The other methods stay 1.0.0. Manifest field values the sources do not state are FIXTURE (as 1.0.0). Status DRAFT.",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.4.0"
+    },
+    {
+      "package_id": "params.magnetics",
+      "version": "1.0.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "mag.core_choice_envelope",
+      "version": "1.1.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "c1_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c2_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c3_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "choice",
+          "definition": "inv.vsi2l.stage.l_f_core_choice_envelope",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "choice[1] = f(c1_reject[1], c2_reject[1], c3_reject[1]) over every context",
+      "assumptions": [
+        "The first candidate whose rejection code is 0 in every operating context (D.14.3 order; H.5 'all HARD PASS in all required contexts'); 0 when none; the same value in every context",
+        "An envelope result needs every point: an unknown or failed context withholds the value everywhere",
+        "A HARD topology rule mag.core_choice (topo.inverters 2.10.0) fails when the value is 0, so no feasible core is a finding and an INFEASIBLE assessment (PR-S3MAG-003)",
+        "context_scope ENVELOPE: the value in every context depends on every operating context, so a change at one point, or of the point set, makes the result stale at every point (S3-ST, PR-S3ST-002, OI-140 a)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MISSING_COMPONENT_DATA"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G10-S3M-E01",
+          "inputs": {
+            "c1_reject": 1.0,
+            "c2_reject": 1.0,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "outputs": {
+              "choice": 3.0
+            }
+          },
+          "source": "Rev 3.0 G-10 example (SRC, one operating point): CORE-A and CORE-B rejected for window use (codes 1, 1), CORE-C feasible: the envelope choice is CORE-C",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-E02",
+          "inputs": {
+            "c1_reject": 5.0,
+            "c2_reject": 5.0,
+            "c3_reject": 4.0
+          },
+          "expect": {
+            "outputs": {
+              "choice": 0.0
+            }
+          },
+          "source": "DERIVED (G-10 item 9, D.14.3): no candidate feasible gives 0",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-E03",
+          "inputs": {
+            "c1_reject": 0.0,
+            "c2_reject": 0.0,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "outputs": {
+              "choice": 1.0
+            }
+          },
+          "source": "DERIVED (D.14.3 stopping rule): the first candidate in catalogue order",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-E04",
+          "inputs": {
+            "c1_reject": 1.0,
+            "c2_reject": null,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown rejection code is UNKNOWN_INPUT"
+        },
+        {
+          "id": "TV-G10-S3M-E05",
+          "inputs": {
+            "c1_reject": 1.5,
+            "c2_reject": 1.0,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: a rejection code that is not a whole number 0…7"
+        },
+        {
+          "id": "TV-G10-S3M-E06",
+          "inputs": {
+            "c1_reject": 1.0,
+            "c2_reject": 1.0,
+            "c3_reject": "MISSING_COMPONENT_DATA"
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED: an upstream status passes through"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.mag_core_choice_envelope_v1_0_0:compute",
+        "source_sha256": "21f1c4ba6329bb601ba7d63a85211ea4668de81f7723701f018ac60cdefbee69"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-10",
+        "Rev 3.0 Part D D.14.3",
+        "Rev 3.0 Part H H.5"
+      ],
+      "context_scope": "ENVELOPE"
+    }
+  ]
+}

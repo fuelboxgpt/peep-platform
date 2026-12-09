@@ -89,6 +89,7 @@
                          "roles": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}}
         },
         "axis": {"const": "context", "description": "Vectorised over operating contexts (D.2)"},
+        "context_scope": {"enum": ["EACH_CONTEXT", "ENVELOPE"], "description": "Which operating contexts the value of one context depends on: EACH_CONTEXT (absent: the manifests published before S3-ST) reads its own context only; ENVELOPE reads every operating context of the run, for example a choice that must hold at every point (H.5). The impact engine fingerprints an ENVELOPE method's result with every context and the point list (NEW, S3-ST, PR-S3ST-002 / OI-140 a, PROPOSED)"},
         "inputs": {"type": "array", "items": {"$ref": "#/$defs/io"}},
         "outputs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/io"}},
         "dimensional_signature": {"type": "string", "minLength": 1},

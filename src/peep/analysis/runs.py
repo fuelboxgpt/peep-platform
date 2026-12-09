@@ -896,6 +896,51 @@ def unsolved_groups(groups: list[dict[str, Any]] | tuple[dict[str, Any], ...]) -
             for g in groups for c in g.get("contexts", []) if c.get("status") != solver_groups.CONVERGED]
 
 
+#: What each status of a method output that is not OK means, in plain words (DR-064 item 12 / OI-075 option b,
+#: APPROVED 2026-12-09; PR-S3ST-001). A status not listed here is an error code the method reported. No status is
+#: excluded: every MODEL_NOT_APPLICABLE a shipped kernel gives means "the model cannot answer for this design"
+#: (G_methods "10 Errors" rows; N_contracts: 422 "Applicability F or validity violated").
+NOT_OK_TEXT = {
+    "UNKNOWN_INPUT": "an input is UNKNOWN, so the analysis gave no value",
+    "MISSING_COMPONENT_DATA": "component data the method needs is missing or does not fit, so the analysis gave no value",
+    "INVALID_INPUT": "an input has a form the method cannot use, so the analysis gave no value",
+    "MODEL_NOT_APPLICABLE": "the method's model does not apply to this design, so the analysis gave no value",
+    OOMR: "the value lies outside its model's validity range; it is kept and shown, but it is not a valid answer",
+    "SOLVER_NOT_CONVERGED": "the solver did not converge, so the analysis gave no value",
+    "SOLVER_DIVERGED": "the solver diverged, so the analysis gave no value",
+}
+#: listed contexts per reason line; the rest are counted (a generated envelope can hold hundreds of points)
+NOT_OK_CONTEXTS = 6
+
+
+def not_ok_outputs(outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...],
+                   groups: list[dict[str, Any]] | tuple[dict[str, Any], ...] = ()) -> list[str]:
+    """One reason line per analysis and status for every planned method output that is not OK (DR-064 item 12,
+    OI-075 b, APPROVED: "a method result that is not OK makes the assessment INCOMPLETE, whether or not a rule reads
+    it"; PR-S3ST-001). PARAM_RANGE_VIOLATION keeps its own line (``out_of_range_outputs``, PR-S2ST-013 b). The outputs
+    of a solver group's members in a context where the group did not converge are left out: the group's own line
+    (``unsolved_groups``) names that context and the status that ended it."""
+    unsolved = {(m, c["context_key"]) for g in groups for c in g.get("contexts", [])
+                if c.get("status") != solver_groups.CONVERGED for m in g.get("members", [])}
+    by: dict[tuple[str, str], tuple[list[str], list[str]]] = {}
+    for o in outputs:
+        st = o.get("status")
+        if st in ("OK", "PARAM_RANGE_VIOLATION") or (o["binding_key"], o["context_key"]) in unsolved:
+            continue
+        names, ctxs = by.setdefault((o["binding_key"], st), ([], []))
+        if o["output"] not in names:
+            names.append(o["output"])
+        if o["context_key"] not in ctxs:
+            ctxs.append(o["context_key"])
+    lines = []
+    for (bkey, st), (names, ctxs) in sorted(by.items()):
+        shown = ", ".join(ctxs[:NOT_OK_CONTEXTS]) + (f" and {len(ctxs) - NOT_OK_CONTEXTS} more context(s)"
+                                                      if len(ctxs) > NOT_OK_CONTEXTS else "")
+        lines.append(f"{bkey} ({', '.join(names)}) in {shown}: {st} — "
+                     + NOT_OK_TEXT.get(st, "the method reported this error, so the analysis gave no valid answer"))
+    return lines
+
+
 def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...] = (),
            structural: list[str] | tuple[str, ...] = (),
            outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...] = (),
@@ -906,9 +951,13 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
 
     ``outputs``: the method output rows of the run. A method that reports an input outside its validity domain
     (PARAM_RANGE_VIOLATION) makes the assessment INCOMPLETE even when no rule reads that output: the analysis the plan
-    asked for gave no valid answer (PR-S2ST-013 option b, PROPOSED; CLAUDE.md "out-of-validity results are reported,
-    never extrapolated silently")."""
+    asked for gave no valid answer (PR-S2ST-013 option b; CLAUDE.md "out-of-validity results are reported, never
+    extrapolated silently"). So does every other output status that is not OK — UNKNOWN_INPUT, MISSING_COMPONENT_DATA,
+    INVALID_INPUT, MODEL_NOT_APPLICABLE, OUT_OF_MODEL_RANGE (value kept), an error code (DR-064 item 12 / OI-075 (b),
+    APPROVED 2026-12-09; it supersedes the PROPOSED OI-081 (a) "OUT_OF_MODEL_RANGE keeps the verdict"; PR-S3ST-001) —
+    and a solver group that did not converge (DR-069 item 4). INFEASIBLE keeps precedence."""
     out_of_range = out_of_range_outputs(outputs)
+    not_ok = not_ok_outputs(outputs, groups)
     unsolved = unsolved_groups(groups)
     counts = {s: 0 for s in ("PASS", "FAIL", "UNKNOWN", "ERROR", "NOT_APPLICABLE")}
     reasons: list[str] = []
@@ -924,7 +973,7 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
     elif not results:
         a = "INCOMPLETE"
         reasons.append("no constraint instance was checked (allocate a requirement first)")
-    elif counts["UNKNOWN"] or counts["ERROR"] or unresolved or structural or out_of_range or unsolved:
+    elif counts["UNKNOWN"] or counts["ERROR"] or unresolved or structural or out_of_range or unsolved or not_ok:
         a = "INCOMPLETE"
     else:
         a = "FEASIBLE"
@@ -933,6 +982,7 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
     reasons += [f"METHOD INPUT OUT OF RANGE: {x}: the method reports PARAM_RANGE_VIOLATION (an input is outside the "
                 "method's validity domain)" for x in out_of_range]
     reasons += [f"SOLVER GROUP DID NOT CONVERGE: {x}" for x in unsolved]
+    reasons += [f"METHOD RESULT NOT OK: {x}" for x in not_ok]
     return a, counts, reasons
 
 
@@ -1482,11 +1532,29 @@ def failed_run_findings(c, run: UUID, stored_out: str | None, art: UUID | None, 
     return out
 
 
-def group_record_differences(stored: list[dict[str, Any]], replay: list[dict[str, Any]]) -> list[str]:
-    """Differences between a run's stored convergence records and the replay's (S3-THERM, PR-S3THERM-003): per group
-    and context, status, iterations, method and switch iteration exactly; residual histories of the same length and
-    each residual within the group policy's absolute tolerance."""
+#: relative tolerance of the stability numbers of a Broyden solution in the replay comparison (PR-S3THERM-009; a
+#: numerical choice, author-chosen, PROPOSED: eigenvalues of a finite-difference Jacobian, not engineering data)
+STABILITY_REL_TOL = 1e-6
+GROUP_FIELDS = ("members", "unknowns", "policy", "runner")
+
+
+def _close(a: Any, b: Any, rel: float) -> bool:
+    if isinstance(a, dict) and isinstance(b, dict):
+        return set(a) == set(b) and all(_close(a[k], b[k], rel) for k in a)
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return abs(float(a) - float(b)) <= rel * max(abs(float(a)), abs(float(b)), 1e-300)
+    return a == b
+
+
+def group_record_differences(stored: list[dict[str, Any]], replay: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """(differences, notes) between a run's stored convergence records and the replay's (S3-THERM, PR-S3THERM-003,
+    PR-S3THERM-009). Per group (by group and owner): members, unknowns, policy and runner exactly; per context: status,
+    iterations, method, switch iteration and reason exactly, stability within ``STABILITY_REL_TOL`` relative, residual
+    histories of the same length and each residual within the absolute tolerance of the REPLAY's policy (the pinned
+    manifest, never the stored record, which a change could widen). A residual difference within that tolerance is not
+    a difference; it is returned as a note."""
     out: list[str] = []
+    notes: list[str] = []
     by = {(g["group"], g["owner"]): g for g in replay}
     keys = sorted(set(by) | {(g["group"], g["owner"]) for g in stored})
     st = {(g["group"], g["owner"]): g for g in stored}
@@ -1495,7 +1563,10 @@ def group_record_differences(stored: list[dict[str, Any]], replay: list[dict[str
         if a is None or b is None:
             out.append(f"convergence record differs: group {key[0]} ({key[1]}) stored {a is not None}, replay {b is not None}")
             continue
-        tol = float(a.get("policy", {}).get("tol_abs", 0.0))
+        for f in GROUP_FIELDS:
+            if a.get(f) != b.get(f):
+                out.append(f"convergence record differs: {key[0]} {f}: stored {a.get(f)!r}, replay {b.get(f)!r}")
+        tol = float((b.get("policy") or {}).get("tol_abs", 0.0))
         ca = {c["context_key"]: c for c in a.get("contexts", [])}
         cb = {c["context_key"]: c for c in b.get("contexts", [])}
         for ck in sorted(set(ca) | set(cb)):
@@ -1503,13 +1574,21 @@ def group_record_differences(stored: list[dict[str, Any]], replay: list[dict[str
             if x is None or y is None:
                 out.append(f"convergence record differs: {key[0]} {ck}: context stored {x is not None}, replay {y is not None}")
                 continue
-            for f in ("status", "iterations", "method", "switched_at"):
+            for f in ("status", "iterations", "method", "switched_at", "reason"):
                 if x.get(f) != y.get(f):
                     out.append(f"convergence record differs: {key[0]} {ck} {f}: stored {x.get(f)!r}, replay {y.get(f)!r}")
+            if not _close(x.get("stability"), y.get("stability"), STABILITY_REL_TOL):
+                out.append(f"convergence record differs: {key[0]} {ck} stability: stored {x.get('stability')!r}, "
+                           f"replay {y.get('stability')!r}")
             rx, ry = x.get("residuals", []), y.get("residuals", [])
-            if len(rx) != len(ry) or any(abs(float(u) - float(v)) > tol for u, v in zip(rx, ry, strict=False)):
+            if len(rx) != len(ry):
+                out.append(f"convergence record differs: {key[0]} {ck} residuals: stored {len(rx)} values, replay "
+                           f"{len(ry)} values")
+            elif any(abs(float(u) - float(v)) > tol for u, v in zip(rx, ry, strict=True)):
                 out.append(f"convergence record differs: {key[0]} {ck} residuals: stored {rx[:4]}…, replay {ry[:4]}…")
-    return out
+            elif rx != ry:
+                notes.append(f"convergence record: {key[0]} {ck} residuals differ within tol_abs {tol:g}")
+    return out, notes
 
 
 def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
@@ -1649,7 +1728,7 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     if out_hash == stored_out:
         report["result"] = "REPRODUCED"
         return report
-    record = group_record_differences(stored_groups, inputs.groups)
+    record, record_notes = group_record_differences(stored_groups, inputs.groups)
     if record:
         # the record is part of the verified output document; a recomputation that takes another path (iterations,
         # method, switch, residuals) is not the run that was stored: integrity failure, quarantine (PR-S3THERM-003)
@@ -1675,6 +1754,16 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         a = wp2_evidence.assessment_of(c, run)
     if a is None or a[0] != assessment:
         diffs.append(f"assessment: stored {a[0] if a else None}, replay {assessment}")
+    # DR-064 item 12 / OI-075 (b), APPROVED (PR-S3ST-001): a design stored before peep-planner 2.1.0 counted a method
+    # result that is not OK only through a rule reading it. Say so in plain words; it is a change of the verdict rules,
+    # never tampering (no quarantine, no security event), as DR-062 item 2 and S2ST-N-07 decided for such changes
+    new_lines = [x for x in reasons if x.startswith("METHOD RESULT NOT OK: ") and x not in (a[2] if a else ())]
+    if new_lines and not legacy:
+        why = ("this software (peep-planner 2.1.0) makes every planned method result that is not OK a reason for "
+               "INCOMPLETE, whether or not a rule reads it (DR-064 item 12, OI-075 b); the replay applies today's rules: "
+               + "; ".join(new_lines[:6]) + (" …" if len(new_lines) > 6 else ""))
+        if diffs:
+            diffs.append(why)
     if legacy and diffs:
         # say why in plain words: the verdict rules changed with the software, not the design
         diffs.append(f"this run was stored by {LEGACY_PLANNER}; this software also counts open structural findings, "
@@ -1683,8 +1772,11 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
                      + (": " + "; ".join(reasons[:6]) + (" …" if len(reasons) > 6 else "") if reasons else ""))
     report["result"] = "REPRODUCED_WITHIN_TOLERANCE" if not diffs else "NOT_REPRODUCED"
     if not diffs:                                    # say that the hash differed (PR-S2REL-010)
+        diffs += record_notes                        # residuals within the pinned tol_abs (PR-S3THERM-009)
         diffs.append("output hash differs; method outputs within tolerance, rule results and assessment identical"
                      + (f" (the run was stored by {LEGACY_PLANNER}; the reasons listed with the assessment may differ)"
                         if legacy else ""))
+        if new_lines and not legacy:
+            diffs.append("the reasons listed with the assessment differ: " + why)
     report["differences"] += diffs                   # keep a kernel note recorded above (PR-S2REL-005)
     return report

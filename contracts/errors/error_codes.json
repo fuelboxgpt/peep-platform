@@ -189,6 +189,18 @@
       "user_message": "{definition} at {context_key} is set by the envelope generator"
     },
     {
+      "code": "EDGE_TYPE_NOT_AUTHORABLE",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "A dependency edge of this kind is derived by the planner from the method and rule bindings and cannot be authored (origin AUTHORED)",
+      "owner": "WP5",
+      "source": "S1 Rev 0.2 §8.2 T2-20; AIB N-15; Rev 3.0 B.11 item 2 (S3-ST, OI-068; PROPOSED)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{edge_kind} edges are derived by the planner and cannot be authored"
+    },
+    {
       "code": "GENERATED_BINDING_UNRESOLVED",
       "http_status": null,
       "retryable": "no",

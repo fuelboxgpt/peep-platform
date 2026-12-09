@@ -1137,7 +1137,7 @@ def frozen_before_s2st(s, database, monkeypatch, **design):
     return rev, out, fz
 
 
-PLANNER_DIFF = ["planner: pinned peep-planner 1.0.0, now peep-planner 2.0.0"]
+PLANNER_DIFF = ["planner: pinned peep-planner 1.0.0, now peep-planner 2.1.0"]
 
 
 def test_a_design_frozen_by_planner_1_0_is_re_run_on_replay_and_reproduces(stack, database, monkeypatch):

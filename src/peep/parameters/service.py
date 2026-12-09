@@ -8,6 +8,7 @@ same transaction (S1 §6.4). Requirement IDs refer to tasks/CL-11d/TASK_PACKET.m
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
@@ -49,6 +50,41 @@ PROVENANCE_KINDS = frozenset({"REQUIREMENT", "USER_ENTRY", "STANDARD", "DATASHEE
                               "CALCULATION", "SIMULATION", "MEASUREMENT", "ADOPTED_PROPOSAL"})
 _FORM_FIELDS = {"SCALAR": {"num"}, "INTERVAL": {"lo", "hi"}, "BOOLEAN": {"bool_val"}, "ENUM": {"enum_val"}}
 _KEY = re.compile(r"^[A-Z][A-Z0-9_-]*(/[A-Z][A-Z0-9_-]*)?$")
+
+
+def _keys_free(c, revision, *, envelope: str | None = None, contexts: Sequence[str] = (), legacy: Sequence[str] = (),
+               design_wide: bool = False) -> None:
+    """RESOURCE_EXISTS naming what is taken when an envelope key, a context key, a named-point name (the legacy key,
+    unique per revision) or the one DESIGN_WIDE context is already used in the revision (PR-S3ST-004; the unique keys
+    of wp3.operating_envelope and wp3.operating_context, migration 0004)."""
+    taken: list[tuple[str, str]] = []
+    if envelope is not None and c.execute("SELECT 1 FROM wp3.operating_envelope WHERE design_revision_id = %s "
+                                          "AND key = %s", (revision, envelope)).fetchone():
+        taken.append(("operating envelope", envelope))
+    taken += [("operating context", r[0]) for r in c.execute(
+        "SELECT key FROM wp3.operating_context WHERE design_revision_id = %s AND key = ANY(%s) ORDER BY 1",
+        (revision, list(contexts))).fetchall()]
+    taken += [("named point", r[0]) for r in c.execute(
+        "SELECT legacy_key FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = ANY(%s) ORDER BY 1",
+        (revision, list(legacy))).fetchall()]
+    if design_wide and c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s "
+                                 "AND context_type = 'DESIGN_WIDE'", (revision,)).fetchone():
+        taken.append(("operating context", "DESIGN_WIDE"))
+    if taken:
+        raise PortError("RESOURCE_EXISTS", "already used in this revision: "
+                        + ", ".join(f"{kind} {k}" for kind, k in taken)
+                        + " (a named-point name is unique in a revision, across envelopes)",
+                        details={"kind": taken[0][0], "keys": [k for _, k in taken]})
+
+
+@contextlib.contextmanager
+def _exists_on_conflict(kind: str, key: str):
+    """Backstop for a concurrent insert that passed ``_keys_free``: a unique violation is RESOURCE_EXISTS."""
+    try:
+        yield
+    except psycopg.errors.UniqueViolation as e:
+        raise PortError("RESOURCE_EXISTS", f"{kind} {key} is already used in this revision",
+                        details={"kind": kind, "keys": [key]}) from e
 
 
 @dataclass(frozen=True)
@@ -296,10 +332,13 @@ class ParameterServiceImpl:
         with self._uow() as c:
             self._editable(c, revision, ctx)
             vars_ = self._check_variables(c, variables)
+            _keys_free(c, revision, contexts=[key], design_wide=context_type == "DESIGN_WIDE")
             cid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
-            c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, key, variables) "
-                      "VALUES (%s,%s,%s,%s,%s,%s)", (self.tenant, cid, revision, context_type, key, json.dumps(vars_)))
+            with _exists_on_conflict("operating context", key):
+                c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, key, "
+                          "variables) VALUES (%s,%s,%s,%s,%s,%s)",
+                          (self.tenant, cid, revision, context_type, key, json.dumps(vars_)))
         return ContextRef(cid, EntityKind.OPERATING_CONTEXT, revision)
 
     @audits_frozen_writes()
@@ -312,18 +351,24 @@ class ParameterServiceImpl:
         with self._uow() as c:
             self._editable(c, revision, ctx)
             env_vars = self._check_variables(c, variables)
+            # PR-S3ST-004: a key or named-point name already used in the revision is RESOURCE_EXISTS naming it (as the
+            # S3-ENV generator answers), never an unhandled unique violation (HTTP 500)
+            _keys_free(c, revision, envelope=key, contexts=[f"{key}/{n}" for n in sorted(named_points)],
+                       legacy=sorted(named_points))
             eid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_ENVELOPE, eid, revision)       # R-08 (CX-CL-11d-D-001)
-            c.execute("INSERT INTO wp3.operating_envelope (tenant_id, id, design_revision_id, key, variables) VALUES (%s,%s,%s,%s,%s)",
-                      (self.tenant, eid, revision, key, json.dumps(env_vars)))
+            with _exists_on_conflict("operating envelope", key):
+                c.execute("INSERT INTO wp3.operating_envelope (tenant_id, id, design_revision_id, key, variables) "
+                          "VALUES (%s,%s,%s,%s,%s)", (self.tenant, eid, revision, key, json.dumps(env_vars)))
             refs = []
             for name, point in sorted(named_points.items()):
                 pv = {k: "UNKNOWN" for k in env_vars} | self._check_variables(c, point, f"named_points.{name}")
                 cid = uuid.uuid4()
                 self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
-                c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, envelope_id, key, "
-                          "legacy_key, variables) VALUES (%s,%s,%s,'OPERATING_POINT',%s,%s,%s,%s)",
-                          (self.tenant, cid, revision, eid, f"{key}/{name}", name, json.dumps(pv)))
+                with _exists_on_conflict("operating point", f"{key}/{name}"):
+                    c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, "
+                              "envelope_id, key, legacy_key, variables) VALUES (%s,%s,%s,'OPERATING_POINT',%s,%s,%s,%s)",
+                              (self.tenant, cid, revision, eid, f"{key}/{name}", name, json.dumps(pv)))
                 refs.append(ContextRef(cid, EntityKind.OPERATING_CONTEXT, revision))
         return refs
 
@@ -374,8 +419,9 @@ class ParameterServiceImpl:
         bid, kind, element = self._bindable(c, revision, bindable)
         cid, ctype, _ = self._context(c, revision, context)
         self._check_target(d, kind, element, ctype)
-        from peep.parameters.generation import entered_value_conflict  # S3-ENV (DR-071): generated points
+        from peep.parameters.generation import entered_value_conflict, generated_overlap  # S3-ENV (DR-071)
         entered_value_conflict(c, self, revision, cid, d.key, bid)
+        generated_overlap(c, self, revision, cid, d.quantity_identity, bid, kind)     # PR-S3ENV-017 (ii)
         self._check_value(d, value, complete=a.epistemic_status != "UNKNOWN", ranged=self._ranged(c, d))
         unknown = a.epistemic_status == "UNKNOWN"
         has_value = value is not None and any(getattr(value, f) is not None
@@ -602,6 +648,10 @@ def recheck_quantity_overlaps(c, revision: UUID, nets: list[UUID]) -> None:
             "WHERE design_revision_id = %s ORDER BY context_id, quantity_identity, bindable_id", (revision,)).fetchall():
         loc = ParameterServiceImpl._location(c, bid, kind)
         groups.setdefault((ctx_id, qi), []).append((bid, kind, loc))
+    # PR-S3ENV-017 (iii): the generated coordinates of the revision's points take part like entered values (E.9)
+    from peep.parameters.generation import generated_bindings
+    for ctx_id, _, bid, kind, qi in generated_bindings(c, ParameterServiceImpl, revision):
+        groups.setdefault((ctx_id, qi), []).append((bid, kind, ParameterServiceImpl._location(c, bid, kind)))
     for (ctx_id, qi), vals in groups.items():
         if len(vals) < 2 or not any(v[2] & touched for v in vals):
             continue

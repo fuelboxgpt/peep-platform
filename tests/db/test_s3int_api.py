@@ -266,14 +266,11 @@ def test_the_core_choice_rule_reads_the_envelope_result_on_the_merged_topology(s
     assert envelope_id(s, rev)
 
 
-@pytest.mark.xfail(strict=True, reason="OI-140: the impact engine fingerprints a method per context; "
-                                       "mag.core_choice_envelope reads every context, so its result at a kept point "
-                                       "is not staled when the point set changes (the run is not current)")
 def test_the_envelope_core_choice_goes_stale_when_the_generated_point_set_changes(stack):
     """Found at integration (S3-IMP × S3-MAG × S3-ENV): the envelope choice is "the same value in every context" over
     the whole point set (H.5). Regenerating with another range changes that set, so the choice and the HARD rule
-    reading it are stale at every point, including the points that keep their keys. Today only the removed points'
-    results are stale; the run-level answer (not current) and the freeze checks are right."""
+    reading it are stale at every point, including the points that keep their keys. Was a strict xfail (OI-140); fixed
+    by S3-ST (PR-S3ST-002, OI-140 a): mag.core_choice_envelope 1.1.0 declares ``context_scope: ENVELOPE``."""
     s = stack
     rev, _ = reference(s)
     out = run(s, rev)

@@ -145,7 +145,20 @@ def declared_group(members: Sequence[Node]) -> str | None:
                     on_edge = True
         if not on_edge:
             return None
-    if plan([n for n in members if n is not owner]).cycles:
+    # (a) the owner's unknowns cut every cycle (PR-S3THERM-010): the member graph WITHOUT the edges that carry the
+    # owner's unknown bindings is acyclic. (Removing the owner node instead accepted a loop through an owner output
+    # that is not an unknown, which the runner can never feed: it ended UNKNOWN_INPUT instead of DEPENDENCY_CYCLE.)
+    pol = owner.manifest.get("solver_group") or {}
+    outs = {o["name"]: o for o in owner.manifest.get("outputs", []) if o.get("definition")}
+    cut = {binding(owner.stage, outs[u]) for u in pol.get("unknowns", []) if u in outs}
+    keys = sorted(n.binding_key for n in members)
+    succ: dict[str, list[str]] = {k: [] for k in keys}
+    for n in members:
+        for b in n.inputs:
+            p = made.get(b)
+            if p is not None and b not in cut and n.binding_key not in succ[p]:
+                succ[p].append(n.binding_key)
+    if any(len(c) > 1 or c[0] in succ[c[0]] for c in _tarjan(keys, {k: sorted(v) for k, v in succ.items()})):
         return None
     return group
 

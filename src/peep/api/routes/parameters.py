@@ -119,7 +119,7 @@ def generate_envelope(envelope_id: UUID, s: RevisionWriteDep, response: Response
         r = gen.generate(s.ctx, envelope_id, None if body is None else {k: x for k, x in body.model_dump(exclude_unset=True).items() if not (k == 'max_points' and x is None)})
     summary = impact.after_save(s.ctx, revision, before, f"/api/v1/revisions/{revision}/impact")
     return GenerationOut(envelope=_envelope_out(r.envelope), added=r.added, removed=r.removed, kept=r.kept,
-                         reasons=r.reasons, changed=r.changed, impact=ImpactSummaryOut(**summary))
+                         moved=r.moved, reasons=r.reasons, changed=r.changed, impact=ImpactSummaryOut(**summary))
 
 
 @router.get("/revisions/{revision_id}/envelopes", response_model=list[EnvelopeSummaryOut],

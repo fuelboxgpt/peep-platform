@@ -284,7 +284,9 @@ def test_a_changed_assignment_changes_the_inputs_of_the_next_run(stack):
 
 
 # ================================================================== acceptance 7: older pinned designs undisturbed
-OLD = [p for p in PACKAGES if p not in ("params.magnetics@1.0.0", "methods.magnetics@1.0.0", "topo.inverters@2.10.0")]
+# S3-ST: methods.magnetics 1.1.0 needs params.magnetics, so it and topo.inverters 2.13.0 are left out of OLD too
+OLD = [p for p in PACKAGES if p not in ("params.magnetics@1.0.0", "methods.magnetics@1.0.0", "topo.inverters@2.10.0",
+                                        "methods.magnetics@1.1.0", "topo.inverters@2.13.0")]
 NEW = ["params.magnetics@1.0.0", "methods.magnetics@1.0.0", "topo.inverters@2.10.0"]
 
 

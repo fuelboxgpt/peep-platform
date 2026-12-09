@@ -10,6 +10,8 @@ NEW (task S3-IMP, DR-067, PROPOSED): ``GET /revisions/{id}/impact`` — which re
 CALC_STALE now and why (P.2, P.4 ``computational``); ``GET /revisions/{id}/impact-preview?changes=…`` — which current
 results a change would make stale (N.2, P.4 ``preview_impact``; read-only); ``calc_stale`` and ``stale_reasons`` on
 ``GET /runs/{id}/results`` and ``staleness`` on ``GET /runs/{id}``.
+NEW (task S3-ST, OI-068, PROPOSED): ``POST /revisions/{id}/dependency-edges`` — the authoring ban of S1 T2-20 / N-15:
+a VALUE_DEPENDENCY edge is EDGE_TYPE_NOT_AUTHORABLE; no other kind can be authored before the trace graph (OD-14).
 """
 
 from __future__ import annotations
@@ -21,12 +23,14 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Query, Response
 
 from peep.analysis import impact as imp
+from peep.analysis.edges import DependencyEdgeServiceImpl
 from peep.analysis.runs import RunInfo, RunServiceImpl
 from peep.analysis.switching import SwitchingServiceImpl
 from peep.api.deps import Session, SessionDep
 from peep.api.models import (
     ChangeOut,
     ConstraintResultOut,
+    DependencyEdgeIn,
     EvidenceLinkOut,
     EvidenceOut,
     ImpactPreviewOut,
@@ -162,3 +166,11 @@ def switching_checks(revision_id: UUID, s: SessionDep,
                                                                   max_length=10)] = None) -> list[dict]:
     seqs = [[x.strip() for x in q.split(",") if x.strip()] for q in (sequence or [])]
     return SwitchingServiceImpl(s.conn, s.tenant).check_revision(s.ctx, revision_id, seqs)
+
+
+@router.post("/revisions/{revision_id}/dependency-edges", status_code=201, response_model=None,
+             summary="Author a dependency edge: a VALUE_DEPENDENCY edge is derived by the planner and refused with "
+                     "EDGE_TYPE_NOT_AUTHORABLE; no kind can be authored before the trace graph, OD-14 (NEW, S3-ST; "
+                     "S1 T2-20 / N-15, OI-068; PROPOSED)")
+def author_dependency_edge(revision_id: UUID, body: DependencyEdgeIn, s: SessionDep) -> None:
+    DependencyEdgeServiceImpl(s.conn, s.tenant).author(s.ctx, revision_id, body.edge_kind)

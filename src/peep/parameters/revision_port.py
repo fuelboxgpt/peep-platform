@@ -184,8 +184,9 @@ def generated_bindings(c, revision: UUID) -> tuple[list[tuple[str, str, str, Any
             path = now[b["path"]]
             if path is None:
                 findings.append(f"GENERATED_BINDING_UNRESOLVED: {b['definition']}@{b['path']} of {ckey} (variable {var}) "
-                                f"names no element of the revision; {b['definition']} is read as UNKNOWN at {ckey} "
-                                "(regenerate the envelope)")
+                                f"names no element of the revision; every element's value of {b['definition']} at "
+                                f"{ckey} is read as UNKNOWN (regenerate the envelope; send a corrected specification "
+                                "if its binding path no longer exists)")      # PR-S3ENV-018, -019
                 unresolved.append((b["definition"], ckey))
                 continue
             k = (path, b["definition"], ckey)

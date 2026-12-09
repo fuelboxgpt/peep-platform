@@ -199,7 +199,12 @@ def test_nothing_checked_is_incomplete(stack):
     s = stack
     _, rev = setup(s, allocate=False)
     out = run(s, rev)
-    assert out["assessment"] == "INCOMPLETE" and "no constraint instance was checked" in out["assessment_reasons"][-1]
+    # PR-S3ST-001: the planned DC_LINK_MIN_VOLTAGE has no value (UNKNOWN_INPUT) and is now also a reason (DR-064 item
+    # 12); the "nothing checked" reason stays first (was the only, so the last, reason)
+    reasons = out["assessment_reasons"]
+    assert out["assessment"] == "INCOMPLETE" and "no constraint instance was checked" in reasons[0]
+    want = "METHOD RESULT NOT OK: sys/inverter[1]::DC_LINK_MIN_VOLTAGE (v_dc_min)"
+    assert [x.split(" in ")[0] for x in reasons[1:]] == [want], reasons
 
 
 def test_a_missing_operating_value_leaves_the_rule_unknown(stack):

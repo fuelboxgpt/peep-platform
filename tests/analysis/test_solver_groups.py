@@ -246,3 +246,69 @@ def test_the_policy_is_g08_item_8():
     sg = THERMAL["methods"][0]["solver_group"]
     assert (sg["relaxation"], sg["tol_abs"], sg["max_iter"], sg["fallback"]["method"]) == (0.7, 0.01, 100, "BROYDEN")
     assert sg["initial_guess"] == sg["initial_guess"] | {"input": "t_amb", "offset": 40.0}
+
+
+# ================================================================== S3 stage review (PR-S3ST-005: PR-S3THERM-010, -011)
+def _owner(ins, outs, unknowns, group="SG-A"):
+    man = _m(ins, outs, cin=group, owner=group)
+    man["solver_group"]["unknowns"] = list(unknowns)
+    return man
+
+
+def test_a_loop_through_an_owner_output_that_is_not_an_unknown_is_a_dependency_cycle():
+    """PR-S3THERM-010 (the reviewer's cases 08 and 09): the owner's UNKNOWNS must cut every cycle. 08: A reads the
+    owner's unknown y and its other output w; 09: a third member C closes a loop through w. Removing the owner node
+    found no cycle and accepted both as a solver group (which then ended UNKNOWN_INPUT); now DEPENDENCY_CYCLE. The same
+    loops with w declared an unknown too are solver groups."""
+    case08 = {"A": _m(["y", "w"], ["x"], cin="SG-A"), "B": _owner(["x"], ["y", "w"], ["y"])}
+    case09 = {"A": _m(["y"], ["x"], cin="SG-A"), "C": _m(["x", "w"], ["c"], cin="SG-A"),
+              "B": _owner(["c"], ["y", "w"], ["y"])}
+    assert _kinds(**case08) == (["CYCLE"], 1)
+    assert _kinds(**case09) == (["CYCLE"], 1)
+    assert _kinds(A=case08["A"], B=_owner(["x"], ["y", "w"], ["y", "w"])) == (["SOLVER_GROUP"], 0)
+    assert _kinds(A=case09["A"], C=case09["C"], B=_owner(["c"], ["y", "w"], ["y", "w"])) == (["SOLVER_GROUP"], 0)
+
+
+def _counting(f):
+    calls: list[list] = []
+
+    def phi(xs):
+        calls.append([None if x is None else list(x) for x in xs])
+        return f(calls, xs)
+    return phi, calls
+
+
+def test_a_member_status_at_the_perturbed_point_means_the_stability_could_not_be_checked():
+    """PR-S3THERM-011 N06 (D.6): Φ gives a value at the Broyden solution but a member status at the first
+    forward-difference point: the context is SOLVER_DIVERGED "could not be checked", never CONVERGED."""
+    base = linear(350.0, -2.5)
+    phi, _ = _counting(lambda calls, xs: base(xs))
+    (r,) = solver_groups.solve(phi, [[80.0]], pol())
+    assert (r.status, r.method) == ("CONVERGED", "BROYDEN")
+    first_column = r.iterations + 2                     # iterations, then Φ at the solution, then the first column
+    phi2, _ = _counting(lambda calls, xs: [(None, "MISSING_COMPONENT_DATA", "FIXTURE") for _ in xs]
+                        if len(calls) == first_column else base(xs))
+    (r2,) = solver_groups.solve(phi2, [[80.0]], pol())
+    assert r2.status == "SOLVER_DIVERGED" and "could not be checked" in r2.reason and r2.stability is None
+
+
+def test_two_broyden_contexts_are_checked_each_and_only_the_unstable_one_diverges():
+    """PR-S3THERM-011 N07: context 0 is the stable oscillating map (eigenvalue −2.5), context 1 the runaway map of the
+    test above (real eigenvalue ≈ 1.9 at the Broyden root); each is judged on its own Jacobian."""
+    stable = lambda x: 350.0 - 2.5 * x
+    runaway = lambda x: 40 + 42 * math.exp(0.05 * (x - 80))
+    phi = lambda xs: [(None, "UNKNOWN_INPUT", None) if x is None else ([(stable, runaway)[i](x[0])], "OK", None)
+                      for i, x in enumerate(xs)]
+    a, b = solver_groups.solve(phi, [[80.0], [78.5]], pol())
+    assert (a.status, a.method) == ("CONVERGED", "BROYDEN") and a.stability["max_real_eigenvalue"] == pytest.approx(-2.5,
+                                                                                                                rel=1e-6)
+    assert (b.status, b.method) == ("SOLVER_DIVERGED", "BROYDEN") and b.stability["max_real_eigenvalue"] >= 1.0
+
+
+def test_after_the_stability_check_the_last_evaluation_is_at_the_solution():
+    """PR-S3THERM-011 N04: the members' outputs a run keeps are those of the LAST Φ evaluation; after the
+    forward-difference sweep Φ is evaluated once more at the solution, never left at a perturbed point."""
+    base = linear(350.0, -2.5)
+    phi, calls = _counting(lambda calls, xs: base(xs))
+    (r,) = solver_groups.solve(phi, [[80.0]], pol())
+    assert r.method == "BROYDEN" and calls[-1] == [r.x] and calls[-2] != [r.x]

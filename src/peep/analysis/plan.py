@@ -42,8 +42,10 @@ from peep.shared.errors import PortError
 
 #: Version of the analysis planner and method resolution (D.11.1), pinned in lockfile section E (DR-062; S2REL-N-02).
 # 1.1.0 (S2-ST): the plan covers structural findings, validity ranges, coverage. 2.0.0 (S3-PLAN, DR-065): methods run in
-# dependency order (peep.analysis.planner), plan document version 2, status propagation per D.11.3.
-PLANNER_VERSION = "2.0.0"
+# dependency order (peep.analysis.planner), plan document version 2, status propagation per D.11.3. 2.1.0 (S3-ST,
+# PR-S3ST-001): every planned method output that is not OK makes the assessment INCOMPLETE (DR-064 item 12, OI-075 b,
+# APPROVED); the plan document is unchanged, so a frozen design replays in its own format and lists the version.
+PLANNER_VERSION = "2.1.0"
 
 _SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 

@@ -21,6 +21,14 @@ missing in, the current rows, when the current state reads something it did not,
 PRODUCED row) is stale in that context. Staleness is per context (ST-7): a context's rows read that context only.
 A FROZEN or SUPERSEDED revision is never staled (ST-8): every result is reported current and nothing is computed.
 
+**A method that reads every context** (manifest ``context_scope: ENVELOPE``; PR-S3ST-002, OI-140 option a, PROPOSED):
+its result in context X depends on every operating context, as a rule that aggregates over the envelope does. Its rows
+in X read every context, and its PLAN row carries the point list, so a change at one point, or of the point set, makes
+its result stale at every point, and through PRODUCED rows everything downstream (``mag.core_choice`` at every point).
+A published manifest that reads every context but predates the marker (``UNMARKED_ENVELOPE_METHODS``; it cannot be
+edited, DR-055) is not fingerprinted that way: a report on a revision that resolves one says INCOMPLETE with a note,
+never COMPLETE.
+
 **Run-level staleness** (S2: ``runs.latest_run().current``, the freeze checks, ``runs.stale_list``) is unchanged: a run
 is current when its whole input snapshot and plan hash equal the revision's now. The two agree in one direction: every
 value and plan entry a result fingerprints is part of the snapshot or the plan document, so a run with a stale result is
@@ -56,10 +64,25 @@ from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
-IMPACT_VERSION = "1.0.0"
+IMPACT_VERSION = "1.1.0"          # 1.1.0 (S3-ST, PR-S3ST-002): methods with context_scope ENVELOPE read every context
 LIVE = ("DRAFT", "IN_REVIEW")
 NO_FINGERPRINTS = ("no input fingerprints (the run was stored before the impact engine, S3-IMP); its results take the "
                    "run-level answer: inputs or plan changed since the run")
+ENVELOPE = "ENVELOPE"
+#: Published method versions whose kernel reads every operating context but whose manifest carries no
+#: ``context_scope`` (published before S3-ST; a published manifest is never edited, DR-055). The sweep of the shipped
+#: kernels for values computed across contexts (S3-ST, PR-S3ST-002; S3-INT self-check 5 e) found this one only; its
+#: successor ``mag.core_choice_envelope`` 1.1.0 declares ENVELOPE.
+UNMARKED_ENVELOPE_METHODS = frozenset({"mag.core_choice_envelope@1.0.0"})
+UNMARKED_NOTE = ("the analysis plan resolves {methods}, which reads every operating context but predates the "
+                 "context_scope marker: its results and the rules reading them are fingerprinted per context, so a "
+                 "change at another point is not shown as stale for them. Resolve the analysis again to take "
+                 "mag.core_choice_envelope 1.1.0 (PR-S3ST-002, OI-140)")
+
+
+def reads_every_context(manifest: dict[str, Any]) -> bool:
+    """Whether a method's value in one context depends on every operating context (``context_scope: ENVELOPE``)."""
+    return manifest.get("context_scope") == ENVELOPE
 
 
 # ---------------------------------------------------------------------- fingerprints
@@ -128,9 +151,14 @@ def fingerprint_rows(inputs: R._Inputs, plan: planner.Plan, rules: Sequence[Rule
         # revision and the section D content hash, so its VALUE row changes with the curve (PR-S3IMP-010, PR-S3LOSS-005)
         keys = sorted({planner.binding(n.stage, i) for i in n.manifest.get("inputs", [])
                        if i.get("definition") or is_curve_input(i)})
+        env = reads_every_context(n.manifest)
+        if env:                 # the point list is part of what an envelope result depends on (PR-S3ST-002)
+            plan_fp = sha256_hex({"method": n.method, "kernel": n.manifest["implementation"]["source_sha256"],
+                                  "context_scope": ENVELOPE, "operating_points": list(inputs.op_keys)})
         for ck in ctx_list:
             out.append(InputRow("METHOD", n.binding_key, ck, "PLAN", "plan", "", None, plan_fp))
-            out += [_input_row("METHOD", n.binding_key, ck, k, ck, inputs, producers, n.binding_key) for k in keys]
+            for rctx in (ctx_list if env else [ck]):
+                out += [_input_row("METHOD", n.binding_key, ck, k, rctx, inputs, producers, n.binding_key) for k in keys]
     for e in rules:
         used = sorted({f"{p}@{R.resolve_bind(e.stage_path, bd)}" for p, bd in R._leaves(e.definition)})
         each = e.definition.get("context_mode") == "EACH_CONTEXT"
@@ -319,10 +347,11 @@ def compute(c, revision: UUID) -> ImpactReport:
                             for r in rows_now], key=json.dumps))
     # the run's own input document (with the component curves when a method reads one: S3-LOSS, DR-068), so a run of a
     # design with curves is reported current when nothing changed (S3-SEL CL-S3SEL-001; was bindings and sources only)
-    snap = (sha256_hex(R.input_document(inputs)),
-            sha256_hex(R.plan_document(c, revision, inputs, R._resolutions(c, revision))))
+    resolutions = R._resolutions(c, revision)
+    snap = (sha256_hex(R.input_document(inputs)), sha256_hex(R.plan_document(c, revision, inputs, resolutions)))
     out: list[RunStaleness] = []
     complete = True
+    unmarked = sorted({m for _, _, m, _ in resolutions if m in UNMARKED_ENVELOPE_METHODS})
     for rid, status, in_hash, plan_hash in run_rows:
         current = (in_hash, plan_hash) == snap
         rs = RunStaleness(rid, status, current, True)
@@ -342,7 +371,8 @@ def compute(c, revision: UUID) -> ImpactReport:
                     (rs.methods if kind == "METHOD" else rs.rules)[(key, ck)] = why
             _expand(c, rs)
         out.append(rs)
-    return ImpactReport(revision, state, fp, out, "COMPLETE" if complete else "INCOMPLETE")
+    note = UNMARKED_NOTE.format(methods=", ".join(unmarked)) if unmarked else None
+    return ImpactReport(revision, state, fp, out, "COMPLETE" if complete and not unmarked else "INCOMPLETE", note)
 
 
 # ---------------------------------------------------------------------- what-if (read-only)

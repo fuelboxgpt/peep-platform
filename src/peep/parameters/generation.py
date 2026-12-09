@@ -67,6 +67,7 @@ class GenerationResult:
     kept: list[str]
     reasons: dict[str, str]
     changed: bool
+    moved: list[str] = field(default_factory=list)      # kept keys whose coordinates changed (NAMED; PR-S3ST-008)
 
 
 def _envelope(c, envelope_id: UUID) -> tuple[UUID, UUID, str, dict[str, Any], dict[str, Any] | None]:
@@ -125,6 +126,7 @@ class EnvelopeGenerationImpl:
     def _bindings(c, svc: ParameterServiceImpl, revision: UUID, spec: dict[str, Any]) -> dict[str, Any]:
         """var -> resolved definition, for every bound range; each binding checked (target, behaviour, unit)."""
         out = {}
+        kinds: dict[str, str] = {}
         for var, r in spec["ranges"].items():
             b = r.get("binds")
             if not b:
@@ -155,7 +157,18 @@ class EnvelopeGenerationImpl:
                                 f"{where}: ranges {twin} and {var} both bind {d.key} at {b['path']}; a binding takes one "
                                 "value per point", details={"field": where, "ranges": [twin, var],
                                                             "definition": d.key, "path": b["path"]})
+            # PR-S3ENV-017 (i): E.9 across bindable kinds within one specification — the same quantity identity at an
+            # overlapping location under another bindable type is a second value of one quantity per point
+            here = svc._location(c, bid, kind)
+            for v2, (d2, b2) in out.items():
+                k2 = kinds[v2]
+                if d2.quantity_identity == d.quantity_identity and k2 != kind and here & svc._location(c, b2, k2):
+                    raise PortError("DUPLICATE_QUANTITY_BINDING",
+                                    f"{where}: ranges {v2} and {var} bind {d.quantity_identity} at an overlapping "
+                                    f"{k2} and {kind}; one quantity takes one value per point (E.9)",
+                                    details={"field": where, "ranges": [v2, var], "quantity_identity": d.quantity_identity})
             out[var] = (d, bid)
+            kinds[var] = kind
         return out
 
     @staticmethod
@@ -280,9 +293,18 @@ class EnvelopeGenerationImpl:
             why = G.reasons(old_spec, new_spec, added, removed, gen_of)
             if removed:
                 c.execute("DELETE FROM wp3.operating_context WHERE id = ANY(%s)", ([old[k][0] for k in removed],))
+            moved: list[str] = []
             for k in kept:
                 variables, gen = G.record(env_key, env_version, new_spec, new[k])
                 cid, ov, og = old[k]
+                # PR-S3ST-008 (DR-071 item 2): a NAMED point keeps its key when its coordinates change; it is listed
+                # as moved, with a reason, and its results go stale (the fingerprints read the new values)
+                coords = {v: co["value"] for v, co in gen["coordinates"].items()}
+                was = {v: co["value"] for v, co in og["coordinates"].items()}
+                if coords != was:
+                    moved.append(k)
+                    why[k] = (f"moved: coordinates {json.dumps(was, sort_keys=True)} -> {json.dumps(coords, sort_keys=True)}; "
+                              "the point keeps its key and its results go stale")
                 if (ov, og) != (variables, gen):
                     c.execute("UPDATE wp3.operating_context SET variables = %s, generation = %s WHERE id = %s",
                               (json.dumps(variables), json.dumps(gen), cid))
@@ -295,9 +317,11 @@ class EnvelopeGenerationImpl:
                           (self.tenant, cid, revision, eid, k, json.dumps(variables), json.dumps(gen)))
             changed = bool(added or removed) or stored is None or stored["version"] != env_version
             last = (stored or {}).get("last_regeneration")
-            if added or removed:
+            if added or removed or moved:
                 last = {"added": added, "removed": removed, "reasons": why,
                         "from_version": stored["version"] if stored else None, "to_version": env_version}
+                if moved:                                # only regenerations that move a point carry the key
+                    last["moved"] = moved
             doc = {"spec": new_spec, "version": env_version, "generator_version": G.GENERATOR_VERSION,
                    "last_regeneration": last}
             if doc != stored:
@@ -305,7 +329,7 @@ class EnvelopeGenerationImpl:
             for d, _ in bound.values():                      # lockfile section A, as an entered value (T1-29)
                 svc._pin_definitions(c, revision, d)
             view = _view(c, eid)
-        return GenerationResult(view, added, removed, kept, why, changed)
+        return GenerationResult(view, added, removed, kept, why, changed, moved)
 
     def _audit_revision(self, envelope_id: UUID) -> UUID:
         with self._uow() as c:
@@ -342,11 +366,69 @@ def entered_value_conflict(c, svc: ParameterServiceImpl, revision: UUID, context
             continue
         with as_module(c, "peep_wp4a"):                  # PR-S3ENV-012: a stored path that names nothing is not this
             target = resolve_bindable(c, revision, b["path"])    # binding (no 404)
+        if target is None:
+            # PR-S3ENV-018: the run reads every element's value of this definition at this point as UNKNOWN (the dead
+            # binding could have meant any of them), so a value entered here would be accepted and then ignored, and
+            # the stored specification could no longer be regenerated over it; refuse it
+            raise PortError("GENERATED_VALUE_CONFLICT",
+                            f"the generated binding of {definition_key} at {row[0]} ({b['path']}, variable {var}) names "
+                            "no element; regenerate the envelope first (send a corrected specification if its binding "
+                            "path no longer exists)",
+                            details={"context_key": row[0], "definition": definition_key, "variable": var})
         if target == bindable_id:
             raise PortError("GENERATED_VALUE_CONFLICT",
                             f"{definition_key} at {b['path']} is set by generator {row[1]['generator']} at {row[0]} "
                             f"(variable {var}); change the envelope's range instead",
                             details={"context_key": row[0], "definition": definition_key, "variable": var})
+
+
+def generated_bindings(c, svc: ParameterServiceImpl, revision: UUID, context_ids: list[UUID] | None = None
+                       ) -> list[tuple[UUID, str, UUID, str, str]]:
+    """(context id, context key, bindable id, bindable kind, quantity identity) of every generated coordinate that binds a
+    value, at the generated points ``context_ids`` (None: every generated point of the revision). A stored path that
+    names nothing is left out (it binds nothing; the run reads it UNKNOWN, PR-S3ENV-012). For E.9 across bindable kinds
+    (PR-S3ENV-017 ii, iii)."""
+    rows = c.execute("SELECT id, key, generation FROM wp3.operating_context WHERE design_revision_id = %s "
+                     "AND generation IS NOT NULL" + (" AND id = ANY(%s)" if context_ids is not None else "")
+                     + " ORDER BY key", (revision, *([list(context_ids)] if context_ids is not None else []))).fetchall()
+    out = []
+    defs: dict[str, str | None] = {}
+    where: dict[str, tuple[UUID, str] | None] = {}
+    for cid, ckey, gen in rows:
+        for co in gen["coordinates"].values():
+            b = co.get("binds")
+            if not b:
+                continue
+            ref = b["definition"] + (f"@{b['version']}" if b.get("version") else "")
+            if ref not in defs:
+                try:
+                    defs[ref] = svc._definition(c, ref, revision).quantity_identity
+                except PortError:
+                    defs[ref] = None                     # no longer visible: the run reports it; nothing to compare
+            if b["path"] not in where:
+                try:
+                    where[b["path"]] = svc._bindable(c, revision, b["path"])[:2]
+                except PortError:
+                    where[b["path"]] = None
+            if defs[ref] is not None and where[b["path"]] is not None:
+                out.append((cid, ckey, *where[b["path"]], defs[ref]))
+    return out
+
+
+def generated_overlap(c, svc: ParameterServiceImpl, revision: UUID, context_id: UUID, quantity_identity: str,
+                      bindable_id: UUID, kind: str) -> None:
+    """PR-S3ENV-017 (ii): DUPLICATE_QUANTITY_BINDING when an entered value at a generated point would bind the quantity
+    identity that the point's generator already sets at an overlapping location under another bindable type (E.9, as
+    for two entered values). Called by ``ParameterServiceImpl._write``."""
+    here = None
+    for _, ckey, bid, k2, qi in generated_bindings(c, svc, revision, [context_id]):
+        if qi != quantity_identity or k2 == kind or bid == bindable_id:
+            continue
+        here = svc._location(c, bindable_id, kind) if here is None else here
+        if here & svc._location(c, bid, k2):
+            raise PortError("DUPLICATE_QUANTITY_BINDING",
+                            f"{quantity_identity} is already set by the envelope generator at an overlapping {k2} at "
+                            f"{ckey}", details={"context_key": ckey, "quantity_identity": quantity_identity})
 
 
 def merge_clash(c, revision: UUID, old_net: UUID, new_net: UUID) -> None:

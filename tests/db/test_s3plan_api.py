@@ -185,7 +185,7 @@ def test_the_chain_runs_in_dependency_order_and_gives_the_worksheet_values(stack
     assert [(m["binding_key"], m["depends_on"]) for m in doc["methods"]] == [
         (k(a), deps) for a, deps in sorted([(current, []), (mod, [])]) + [
             (ripple, sorted([k(current), k(mod)])), (esr, [k(ripple)])]]
-    assert out["runtime_manifest"]["planner"] == "2.0.0" and out["runtime_manifest"]["plan_version"] == 2
+    assert out["runtime_manifest"]["planner"] == "2.1.0" and out["runtime_manifest"]["plan_version"] == 2
     o = outputs(s, out["id"])
     got = {a: o[(a, n, "OP1")] for a, n in ((current, "i_l"), (mod, "m"), (ripple, "i_c_rms"), (esr, "p_esr"))}
     assert {x["status"] for x in got.values()} == {"OK"}, got
@@ -523,9 +523,18 @@ def test_an_out_of_model_range_value_is_kept_passed_on_and_the_rule_carries_the_
     assert (rule["result"], rule["code"]) == ("PASS", None) and rule["margin"] == pytest.approx(m_ref - 0.05)
     assert rule["explanation"]["warnings"] == [
         f"OUT_OF_MODEL_RANGE: inv.vsi2l.stage.m@{STAGE} in {op('OP1')} lies outside its model's validity range; the value was used"]
-    assert out["status"] == "COMPLETED_WITH_FINDINGS" and out["assessment"] == "FEASIBLE"
-    assert out["assessment_reasons"] == [(f"WARNING OUT_OF_MODEL_RANGE: {rule['constraint_key']} at {STAGE} in {op('OP1')} "
-                                          "is PASS on a value outside its model's validity range")]
+    # PR-S3ST-001 (DR-064 item 12 / OI-075 b, APPROVED; supersedes OI-081 a / N-03): a planned method result that is
+    # OUT_OF_MODEL_RANGE is not a valid answer, so the verdict is INCOMPLETE (was FEASIBLE with the warning only);
+    # the value is still kept, passed on and evaluated, and the warning is still stated
+    oomr = ("OUT_OF_MODEL_RANGE — the value lies outside its model's validity range; it is kept and shown, but it is "
+            "not a valid answer")
+    assert out["status"] == "COMPLETED_WITH_FINDINGS" and out["assessment"] == "INCOMPLETE"
+    assert out["assessment_reasons"] == [
+        f"METHOD RESULT NOT OK: {k('DC_LINK_ESR_LOSS')} (p_esr) in {op('OP1')}: {oomr}",
+        f"METHOD RESULT NOT OK: {k('DC_LINK_RIPPLE_CURRENT')} (i_c_rms) in {op('OP1')}: {oomr}",
+        f"METHOD RESULT NOT OK: {k('MODULATION_INDEX')} (m) in {op('OP1')}: {oomr}",
+        (f"WARNING OUT_OF_MODEL_RANGE: {rule['constraint_key']} at {STAGE} in {op('OP1')} "
+         "is PASS on a value outside its model's validity range")]
 
 
 def test_inside_the_model_range_there_is_no_flag_and_no_warning(stack):
@@ -625,7 +634,7 @@ def test_a_run_of_another_planner_version_lists_the_planner_difference_on_replay
     s.call("POST", f"/revisions/{rev}:submit", 200)
     freeze(s, rev)
     (r,) = s.call("POST", f"/revisions/{rev}:replay", 201)["runs"]
-    assert r["result"] == "REPRODUCED" and r["runtime_differences"] == ["planner: run 2.0.1, now 2.0.0"]
+    assert r["result"] == "REPRODUCED" and r["runtime_differences"] == ["planner: run 2.0.1, now 2.1.0"]
 
 
 # ================================================================== acceptance 6: replay
@@ -649,7 +658,7 @@ def test_replay_of_a_frozen_revision_with_the_chain_gives_identical_hashes(stack
     assert {(x["package_id"], x["version"]) for x in lf["A"]} >= {
         ("methods.ac", "1.0.0"), ("methods.modindex", "1.0.0"), ("methods.dclink", "1.0.0"), ("params.core", "1.3.0"),
         ("topo.inverters", "2.5.0"), ("topo.dclinks", "1.1.0")}
-    assert lf["E"]["planner"] == "peep-planner 2.0.0" and lf["E"]["evaluator"] == "peep-evaluator 1.1.0"
+    assert lf["E"]["planner"] == "peep-planner 2.1.0" and lf["E"]["evaluator"] == "peep-evaluator 1.1.0"
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
     (r,) = rp["runs"]
     assert rp["outcome"] == "REPRODUCED"

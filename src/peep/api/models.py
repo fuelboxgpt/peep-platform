@@ -376,7 +376,9 @@ class ImpactSummaryOut(BaseModel):
     stale_constraint_results: int
     newly_stale_outputs: int = Field(description="method outputs that this save made stale")
     newly_stale_constraint_results: int = Field(description="rule results that this save made stale")
-    completeness: str = Field(description="COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4)")
+    completeness: str = Field(description="COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4) or the "
+                              "plan resolves a method that reads every context without the context_scope marker "
+                              "(PR-S3ST-002); never COMPLETE when a stale result may be missing")
     preview: str = Field(description="the impact report of the revision (GET)")
 
 
@@ -397,7 +399,9 @@ class GenerationOut(BaseModel):
     added: list[str]
     removed: list[str]
     kept: list[str]
-    reasons: dict[str, str] = Field(description="point key -> why it was added or removed")
+    moved: list[str] = Field(default_factory=list, description="kept NAMED points whose coordinates changed: they keep "
+                             "their key and their results go stale (NEW, S3-ST, PR-S3ST-008)")
+    reasons: dict[str, str] = Field(description="point key -> why it was added, removed or moved")
     changed: bool
     impact: ImpactSummaryOut
 
@@ -805,6 +809,14 @@ class ImpactPreviewOut(BaseModel):
     would_stale_outputs: int
     would_stale_constraint_results: int
     runs: list[ImpactRunOut]
+
+
+class DependencyEdgeIn(Strict):
+    """An authored dependency edge (AIB §14.3 ``dependency_edge`` origin AUTHORED; NEW, S3-ST, OI-068, PROPOSED). No
+    kind can be authored yet: VALUE_DEPENDENCY is derived by the planner (N-15); the trace graph is OD-14."""
+    edge_kind: str = Field(min_length=1, max_length=80)
+    source: str = Field(min_length=1, max_length=400, description="what depends (an element path or binding)")
+    target: str = Field(min_length=1, max_length=400, description="what it depends on")
 
 
 class RunOut(BaseModel):

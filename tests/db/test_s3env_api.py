@@ -928,7 +928,10 @@ def test_an_unresolved_generated_binding_reads_unknown_where_the_method_reads_it
     assert line_currents(s, out["id"], pts) == {p: ("UNKNOWN_INPUT", None) for p in pts}   # not 154.58 A (DESIGN_WIDE)
     assert len([f for f in out["findings"] if f.startswith("GENERATED_BINDING_UNRESOLVED")]) == 2
     put(s, rev, param(DC, "port.dc_bus.esr", pts[0], v(15, "mohm")))
-    put(s, rev, param(AC, "port.ac_3ph.p", pts[0], v(60, "kW")))     # the dead stored path is not this binding
+    # PR-S3ENV-018 (S3 stage review): a value of the masked definition at that point would be accepted and then
+    # ignored by the run; it is refused (was 200), never 404
+    r = put(s, rev, param(AC, "port.ac_3ph.p", pts[0], v(60, "kW")), status=409)
+    assert r.json()["code"] == "GENERATED_VALUE_CONFLICT"
 
 
 def test_after_a_milestone_a_path_rewrite_by_a_merge_is_not_a_change(stack, database):

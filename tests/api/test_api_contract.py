@@ -120,6 +120,7 @@ ROUTE_MAP = {
     ("DELETE", "/api/v1/revisions/{revision_id}/component-assignments"): "NEW S3COMP-N-01 (S3-COMP; MOD-07 / MM-05.09 / P-16), PROPOSED (DR-066)",
     ("GET", "/api/v1/revisions/{revision_id}/rule-instances"): "NEW S3COMP-N-01 (S3-COMP; MOD-07 / MM-05.09 / P-16), PROPOSED (DR-066)",
     ("POST", "/api/v1/revisions/{revision_id}/rule-instances"): "NEW S3COMP-N-01 (S3-COMP; MOD-07 / MM-05.09 / P-16), PROPOSED (DR-066)",
+    ("POST", "/api/v1/revisions/{revision_id}/dependency-edges"): "NEW S3-ST (S1 T2-20 / AIB N-15, OI-068), PROPOSED (DR-073)",
     ("DELETE", "/api/v1/revisions/{revision_id}/rule-instances"): "NEW S3COMP-N-01 (S3-COMP; MOD-07 / MM-05.09 / P-16), PROPOSED (DR-066)",
 }
 
