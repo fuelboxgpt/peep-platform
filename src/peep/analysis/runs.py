@@ -60,7 +60,7 @@ import pint
 import psycopg
 from psycopg.types.json import Jsonb
 
-from peep.analysis import planner, read_through
+from peep.analysis import planner, read_through, solver_groups
 from peep.analysis.allocations import (
     _definition,
     _leaves,
@@ -110,6 +110,7 @@ class _Inputs:
     findings: list[str]
     op_keys: list[str]
     curves: dict[str, Any] = field(default_factory=dict)     # S3-LOSS: component curves read by kernels (DR-068)
+    groups: list[dict[str, Any]] = field(default_factory=list)   # S3-THERM: convergence records of solver groups
 
 
 def input_document(inputs: _Inputs) -> dict[str, Any]:
@@ -371,11 +372,166 @@ def applicability_not_evaluated(manifest: dict[str, Any]) -> bool:
     return manifest.get("applicability") is not None
 
 
+def _check_node(node: planner.Node, ports: dict[str, list[str]] | None) -> str | None:
+    bad = verify_kernel(node.manifest["implementation"]) or _bad_port(node.manifest, node.stage, ports)
+    return f"{node.binding_key}: {node.method}: {bad}" if bad else None
+
+
+def _evaluate(node: planner.Node, inputs: _Inputs, ctx_list: list[str], plan: planner.Plan, findings: list[str]):
+    """Run one method's kernel over the contexts: (kernel result, per context (status, reason)). Writes nothing."""
+    bkey, stage, man = node.binding_key, node.stage, node.manifest
+    keys = {i["name"]: planner.binding(stage, i) for i in man["inputs"]}
+    origin = {n: f"from {plan.producers[k]}" if k in plan.producers else f"binding {k}" for n, k in keys.items()}
+    raws = {n: [_lookup(inputs, k, ck) for ck in ctx_list] for n, k in keys.items()}
+    for i in man["inputs"]:                     # component curves (S3-LOSS, DR-068): one entry for every context
+        if is_curve_input(i):
+            raws[i["name"]] = [_curve_entry(inputs, i, keys[i["name"]], bkey, findings)] * len(ctx_list)
+    kin = {i["name"]: [curve_kernel_value(r) if is_curve_input(i) else _kernel_value(r, i)
+                       for r in raws[i["name"]]] for i in man["inputs"]}
+    res = resolve_entry(man["implementation"]["entry"])(kin)
+    status = [_combine(man, {n: raws[n][i] for n in raws}, {n: kin[n][i] for n in kin}, res.status[i], origin)
+              for i in range(len(ctx_list))]
+    if res.notes:                               # why the kernel withheld or flagged a context (S3-LOSS)
+        status = [(st, why or (res.notes[i] or None) if st == res.status[i] else why)
+                  for i, (st, why) in enumerate(status)]
+    return res, status
+
+
+def _replace_entered(node: planner.Node, inputs: _Inputs, ctx_list: list[str], findings: list[str]) -> None:
+    """Never silently: the method's output wins over an entered value of the same binding, with a finding."""
+    for out in node.manifest["outputs"]:
+        okey = planner.binding(node.stage, out)
+        entered = [ck for ck in ctx_list if _lookup(inputs, okey, ck) is not None]
+        if entered:
+            findings.append(f"{okey}: the output of {node.method} ({node.binding_key}) replaces the entered value in "
+                            f"{', '.join(entered)}")
+            inputs.raw.pop(okey, None)
+            for layer in inputs.raw["__contexts__"].values():
+                layer.pop(okey, None)
+        inputs.sources[okey] = {"method": node.method, "binding_key": node.binding_key}
+
+
+def _bind(inputs: _Inputs, ck: str, okey: str, value: Any, st: str, unit: str | None) -> tuple[bool, bool]:
+    """Bind one output value in context ``ck`` (D.11.3): (ok, kept)."""
+    ok = st == "OK" and value is not None
+    kept = ok or (st == OOMR and value is not None)                # D.11.3: the value is kept (OI-066)
+    q = {"qty": {"value": value, "unit": unit or ""}}
+    b = q if ok else q | {"flag": OOMR} if kept else None if st == "UNKNOWN_INPUT" else {"status": st}
+    target = inputs.raw if ck == DESIGN_WIDE else inputs.raw["__contexts__"][ck]
+    if b is None:
+        target.pop(okey, None)
+    else:
+        target[okey] = b
+    return ok, kept
+
+
+def _write(node: planner.Node, res, status, inputs: _Inputs, ctx_list: list[str], rows: list[dict[str, Any]],
+           findings: list[str], rows_too: bool = True) -> None:
+    """Bind a method's outputs into ``inputs.raw`` and (``rows_too``) record its output rows and findings."""
+    for out in node.manifest["outputs"]:
+        okey = planner.binding(node.stage, out)
+        for i, ck in enumerate(ctx_list):
+            value, (st, why) = res.outputs[out["name"]][i], status[i]
+            ok, kept = _bind(inputs, ck, okey, value, st, out.get("unit"))
+            if not rows_too:
+                continue
+            rows.append({"binding_key": node.binding_key, "method": node.method, "output": out["name"],
+                         "definition": out["definition"], "context_key": ck, "value": value if kept else None,
+                         "unit": out.get("unit") if kept else None, "status": "OK" if ok else st})
+            if not ok:
+                findings.append(f"{node.binding_key} {out['name']} in {ck}: {st}" + (f" ({why})" if why else ""))
+
+
+def _usable(st: str, res, node: planner.Node, i: int) -> bool:
+    """Whether a member's result in context ``i`` lets the group go on: OK, or OUT_OF_MODEL_RANGE with its values kept."""
+    return st == "OK" or (st == OOMR and all(res.outputs[o["name"]][i] is not None for o in node.manifest["outputs"]))
+
+
+def run_group(step: planner.Step, inputs: _Inputs, ctx_list: list[str], plan: planner.Plan, rows: list[dict[str, Any]],
+              findings: list[str]) -> dict[str, Any]:
+    """Run one solver group (D.11.3 "if node is SolverGroup"; ``peep.analysis.solver_groups``; S3-THERM, DR-069) and
+    return its convergence record. The owner (the member that defines the policy) runs last in every iteration; the
+    other members run in their dependency order with the unknowns bound to the current x. In a converged context
+    every member's outputs are those of the last evaluation, at the solution x; in any other context every output of
+    the group is withheld with the context's status (SOLVER_NOT_CONVERGED, SOLVER_DIVERGED or the member status that
+    ended it), so nothing downstream rests on an unconverged value (D.11.3: ERROR if any input is NOT_CONVERGED)."""
+    group = step.group_id
+    owner = planner.group_owner(step.members, group)
+    pol = solver_groups.Policy.of(owner.manifest["solver_group"])
+    others = planner.plan(planner.nodes_of([(n.binding_key, n.stage, n.method, n.manifest)
+                                            for n in step.members if n is not owner])).order
+    order = [*others, owner]
+    outs_by_name = {o["name"]: o for o in owner.manifest["outputs"]}
+    unknowns = [(planner.binding(owner.stage, outs_by_name[u]), outs_by_name[u].get("unit")) for u in pol.unknowns]
+    for n in order:
+        _replace_entered(n, inputs, ctx_list, findings)
+    guess_io = next(i for i in owner.manifest["inputs"] if i["name"] == pol.guess_input)
+    guess_key = planner.binding(owner.stage, guess_io)
+    x0: list[list[float] | None] = []
+    start: list[solver_groups.ContextResult | None] = []
+    for ck in ctx_list:
+        raw = _lookup(inputs, guess_key, ck)
+        kind, code = _state(raw)
+        g = _kernel_value(raw, guess_io)
+        if kind in ("OK", "FLAGGED") and isinstance(g, float):
+            x0.append([g + pol.guess_offset] * len(unknowns))
+            start.append(None)
+        else:
+            x0.append(None)
+            st = "UNKNOWN_INPUT" if kind == "UNKNOWN" else code or "INVALID_INPUT"
+            start.append(solver_groups.ContextResult(st, None, reason=f"initial guess input {pol.guess_input} ({guess_key}) "
+                                                                      f"is {st}"))
+    last: dict[str, tuple[Any, Any]] = {}
+    member_findings: list[str] = []
+
+    def phi(xs):
+        for ck, x in zip(ctx_list, xs, strict=True):
+            for j, (key, unit) in enumerate(unknowns):
+                _bind(inputs, ck, key, None if x is None else x[j], "OK" if x is not None else "UNKNOWN_INPUT", unit)
+        verdict: list[tuple[str, str | None] | None] = [None] * len(ctx_list)
+        for n in order:
+            res, status = _evaluate(n, inputs, ctx_list, plan, member_findings)
+            last[n.binding_key] = (res, status)
+            _write(n, res, status, inputs, ctx_list, rows, findings, rows_too=False)
+            for i, (st, why) in enumerate(status):
+                if verdict[i] is None and not _usable(st, res, n, i):
+                    verdict[i] = (st, f"{n.binding_key} ({n.method}): {st}" + (f" — {why}" if why else ""))
+        res, _ = last[owner.binding_key]
+        out = []
+        for i in range(len(ctx_list)):
+            if verdict[i] is not None:
+                out.append((None, verdict[i][0], verdict[i][1]))
+            else:
+                out.append(([res.outputs[u][i] for u in pol.unknowns], "OK", None))
+        return out
+
+    results = solver_groups.solve(phi, x0, pol, start)
+    if any(r.iterations == 0 for r in results) and not last:       # no context iterated: evaluate once for the rows
+        phi([None] * len(ctx_list))
+    findings.extend(dict.fromkeys(member_findings))            # once, not once per iteration
+    for n in order:
+        res, status = last[n.binding_key]
+        status = [status[i] if r.status == solver_groups.CONVERGED else (r.status, r.reason)
+                  for i, r in enumerate(results)]
+        res_out = {o["name"]: tuple(v if results[i].status == solver_groups.CONVERGED else None
+                                    for i, v in enumerate(res.outputs[o["name"]])) for o in n.manifest["outputs"]}
+        _write(n, type(res)(outputs=res_out, status=res.status, notes=res.notes), status, inputs, ctx_list, rows,
+               findings)
+    for ck, r in zip(ctx_list, results, strict=True):
+        findings.append(f"SOLVER GROUP {group} in {ck}: {r.status} after {r.iterations} iteration(s), {r.method}"
+                        + (f" (switched to Broyden at iteration {r.switched_at})" if r.switched_at else "")
+                        + (f": {r.reason}" if r.reason and r.status != solver_groups.CONVERGED else ""))
+    return {"group": group, "owner": owner.binding_key, "members": [n.binding_key for n in order],
+            "unknowns": [k for k, _ in unknowns], "policy": owner.manifest["solver_group"],
+            "runner": solver_groups.RUNNER_VERSION,
+            "contexts": [r.record(ck) for ck, r in zip(ctx_list, results, strict=True)]}
+
+
 def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | None = None
              ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
-    """Execute ``plan`` in its order (D.11.3 without solver groups). (output rows, findings, failure, fidelities).
-    Writes method outputs into ``inputs.raw``. ``ports``: the port names per stage the binds are checked against
-    (``stage_port_names``)."""
+    """Execute ``plan`` in its order (D.11.3, solver groups included: ``run_group``). (output rows, findings, failure,
+    fidelities). Writes method outputs into ``inputs.raw`` and the groups' convergence records into ``inputs.groups``.
+    ``ports``: the port names per stage the binds are checked against (``stage_port_names``)."""
     rows: list[dict[str, Any]] = []
     findings: list[str] = []
     fidelities: list[str] = []
@@ -387,57 +543,20 @@ def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | 
         if applicability_not_evaluated(n.manifest):
             return rows, findings, f"{n.binding_key}: {n.method}: {APPLICABILITY_TEXT}", fidelities
     for step in plan.steps:
-        if step.kind != "METHOD":                                  # solver groups: S3-THERM
+        if step.kind not in ("METHOD", "SOLVER_GROUP"):           # an undeclared cycle is refused before this
             return rows, findings, f"step kind {step.kind} of {step.members[0].binding_key} has no runner", fidelities
+        for node in step.members:
+            bad = _check_node(node, ports)
+            if bad:
+                return rows, findings, bad, fidelities
+            fidelities.append(node.manifest["fidelity"])          # required by the manifest schema (DR-015)
+        if step.kind == "SOLVER_GROUP":
+            inputs.groups.append(run_group(step, inputs, ctx_list, plan, rows, findings))
+            continue
         node = step.members[0]
-        bkey, stage, method, man = node.binding_key, node.stage, node.method, node.manifest
-        bad = verify_kernel(man["implementation"])
-        if bad:
-            return rows, findings, f"{bkey}: {method}: {bad}", fidelities
-        bad = _bad_port(man, stage, ports)
-        if bad:
-            return rows, findings, f"{bkey}: {method}: {bad}", fidelities
-        fidelities.append(man["fidelity"])                     # required by the manifest schema (DR-015)
-        keys = {i["name"]: planner.binding(stage, i) for i in man["inputs"]}
-        origin = {n: f"from {plan.producers[k]}" if k in plan.producers else f"binding {k}" for n, k in keys.items()}
-        raws = {n: [_lookup(inputs, k, ck) for ck in ctx_list] for n, k in keys.items()}
-        for i in man["inputs"]:                     # component curves (S3-LOSS, DR-068): one entry for every context
-            if is_curve_input(i):
-                raws[i["name"]] = [_curve_entry(inputs, i, keys[i["name"]], bkey, findings)] * len(ctx_list)
-        kin = {i["name"]: [curve_kernel_value(r) if is_curve_input(i) else _kernel_value(r, i)
-                           for r in raws[i["name"]]] for i in man["inputs"]}
-        res = resolve_entry(man["implementation"]["entry"])(kin)
-        status = [_combine(man, {n: raws[n][i] for n in raws}, {n: kin[n][i] for n in kin}, res.status[i], origin)
-                  for i in range(len(ctx_list))]
-        if res.notes:                               # why the kernel withheld or flagged a context (S3-LOSS)
-            status = [(st, why or (res.notes[i] or None) if st == res.status[i] else why)
-                      for i, (st, why) in enumerate(status)]
-        for out in man["outputs"]:
-            okey = planner.binding(stage, out)
-            entered = [ck for ck in ctx_list if _lookup(inputs, okey, ck) is not None]
-            if entered:                                         # never silently: the method's output wins
-                findings.append(f"{okey}: the output of {method} ({bkey}) replaces the entered value in "
-                                f"{', '.join(entered)}")
-                inputs.raw.pop(okey, None)
-                for layer in inputs.raw["__contexts__"].values():
-                    layer.pop(okey, None)
-            inputs.sources[okey] = {"method": method, "binding_key": bkey}
-            for i, ck in enumerate(ctx_list):
-                value, (st, why) = res.outputs[out["name"]][i], status[i]
-                ok = st == "OK" and value is not None
-                kept = ok or (st == OOMR and value is not None)        # D.11.3: the value is kept (OI-066)
-                rows.append({"binding_key": bkey, "method": method, "output": out["name"], "definition": out["definition"],
-                             "context_key": ck, "value": value if kept else None,
-                             "unit": out.get("unit") if kept else None, "status": "OK" if ok else st})
-                q = {"qty": {"value": value, "unit": out.get("unit") or ""}}
-                b = q if ok else q | {"flag": OOMR} if kept else None if st == "UNKNOWN_INPUT" else {"status": st}
-                target = inputs.raw if ck == DESIGN_WIDE else inputs.raw["__contexts__"][ck]
-                if b is None:
-                    target.pop(okey, None)
-                else:
-                    target[okey] = b
-                if not ok:
-                    findings.append(f"{bkey} {out['name']} in {ck}: {st}" + (f" ({why})" if why else ""))
+        res, status = _evaluate(node, inputs, ctx_list, plan, findings)
+        _replace_entered(node, inputs, ctx_list, findings)
+        _write(node, res, status, inputs, ctx_list, rows, findings)
     # the stored and hashed order of the output rows is by analysis (then manifest output, then context), whatever
     # the execution order was: it is the order the integrity check rebuilds them in (``stored_output_document``)
     rows.sort(key=lambda r: r["binding_key"])
@@ -702,6 +821,17 @@ def out_of_range_outputs(outputs: list[dict[str, Any]] | tuple[dict[str, Any], .
             if o.get("status") == "PARAM_RANGE_VIOLATION"]
 
 
+#: per-context statuses of a solver group that gave no solution (D.4 NOT_CONVERGED; D.6 DIVERGED; S3-THERM)
+UNSOLVED = ("SOLVER_NOT_CONVERGED", "SOLVER_DIVERGED")
+
+
+def unsolved_outputs(outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...]) -> list[str]:
+    """One line per analysis and context whose solver group did not converge: such a run is never FEASIBLE, even when
+    no rule reads the group's outputs (S3-THERM, DR-069). Runs before S3-THERM have no such status."""
+    seen = sorted({(o["binding_key"], o["context_key"], o["status"]) for o in outputs if o.get("status") in UNSOLVED})
+    return [f"{b} in {ck}: {st}" for b, ck, st in seen]
+
+
 def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...] = (),
            structural: list[str] | tuple[str, ...] = (),
            outputs: list[dict[str, Any]] | tuple[dict[str, Any], ...] = ()) -> tuple[str, dict[str, int], list[str]]:
@@ -714,6 +844,7 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
     asked for gave no valid answer (PR-S2ST-013 option b, PROPOSED; CLAUDE.md "out-of-validity results are reported,
     never extrapolated silently")."""
     out_of_range = out_of_range_outputs(outputs)
+    unsolved = unsolved_outputs(outputs)
     counts = {s: 0 for s in ("PASS", "FAIL", "UNKNOWN", "ERROR", "NOT_APPLICABLE")}
     reasons: list[str] = []
     for r in results:
@@ -728,7 +859,7 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
     elif not results:
         a = "INCOMPLETE"
         reasons.append("no constraint instance was checked (allocate a requirement first)")
-    elif counts["UNKNOWN"] or counts["ERROR"] or unresolved or structural or out_of_range:
+    elif counts["UNKNOWN"] or counts["ERROR"] or unresolved or structural or out_of_range or unsolved:
         a = "INCOMPLETE"
     else:
         a = "FEASIBLE"
@@ -736,19 +867,24 @@ def assess(results: list[dict[str, Any]], unresolved: list[str] | tuple[str, ...
     reasons += [f"STRUCTURAL FINDING: {x}" for x in structural]
     reasons += [f"METHOD INPUT OUT OF RANGE: {x}: the method reports PARAM_RANGE_VIOLATION (an input is outside the "
                 "method's validity domain)" for x in out_of_range]
+    reasons += [f"SOLVER GROUP DID NOT CONVERGE: {x}" for x in unsolved]
     return a, counts, reasons
 
 
 # ---------------------------------------------------------------------- hashes and documents
-def output_document(outputs, results, assessment, counts, reasons, cov: dict[str, Any] | None = None) -> dict[str, Any]:
+def output_document(outputs, results, assessment, counts, reasons, cov: dict[str, Any] | None = None,
+                    groups: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """The hashed output of a run: method outputs, rule results (without instance ids) and the assessment with what
     it covers. ``cov`` None (a record stored before migration 0014) leaves the key out, as those runs hashed it."""
     a = {"assessment": assessment, "counts": counts, "reasons": reasons}
     if cov is not None:
         a["coverage"] = cov
-    return {"method_outputs": outputs,
-            "results": [{k: v for k, v in r.items() if k != "instance_id"} for r in results],
-            "assessment": a}
+    doc = {"method_outputs": outputs,
+           "results": [{k: v for k, v in r.items() if k != "instance_id"} for r in results],
+           "assessment": a}
+    if groups:                  # S3-THERM (DR-069): convergence records; only runs with a solver group carry the key
+        doc["solver_groups"] = groups
+    return doc
 
 
 def plan_document(c, revision: UUID, inputs: _Inputs, resolutions, version: int = PLAN_VERSION,
@@ -904,7 +1040,7 @@ class RunServiceImpl:
                                  None, None, findings, state, ctx, started)
                 return self._info(c, rid), True
             results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt, outputs)
-            out_doc = output_document(outputs, results, assessment, counts, reasons, cov)
+            out_doc = output_document(outputs, results, assessment, counts, reasons, cov, inputs.groups)
             out_hash = sha256_hex(out_doc)
             artifact = canonical_json({"input_snapshot_hash": input_hash, "plan_hash": plan_hash,
                                        "lockfile_hash": lf_hash, "output_hash": out_hash, "inputs": input_doc,
@@ -1157,7 +1293,9 @@ def stored_output_document(c, run: UUID, artefact_doc: dict[str, Any] | None) ->
         a = wp2_evidence.assessment_of(c, run)
     if a is None:
         return {"method_outputs": outs, "results": results, "assessment": None}
-    return output_document(outs, results, a[0], a[1], a[2], a[3])
+    # S3-THERM (DR-069): convergence records live only in the verified, content-addressed evidence document
+    groups = ((artefact_doc or {}).get("outputs") or {}).get("solver_groups")
+    return output_document(outs, results, a[0], a[1], a[2], a[3], groups)
 
 
 def _manifests(c, outs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -1237,7 +1375,7 @@ def _stored_run_check(c, run: UUID, stored_out: str, in_hash: str, plan_hash: st
         doc, out = wp2_evidence.verified_run_document(c, run, art, stored_out, in_hash, plan_hash)
     rebuilt = stored_output_document(c, run, doc if not out else None)
     if sha256_hex(rebuilt) != stored_out:
-        parts = [k for k in ("method_outputs", "results", "assessment")
+        parts = [k for k in ("method_outputs", "results", "assessment", "solver_groups")
                  if doc is None or sha256_hex(rebuilt.get(k)) != sha256_hex(doc.get("outputs", {}).get(k))]
         out.append(f"run {run}: the stored {', '.join(parts) or 'result rows'} do not give the run's output_hash "
                    "(rows of wp5.run_output, wp5.constraint_result or wp2.assessment_record, or the output_hash itself, "
@@ -1403,7 +1541,7 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt, outputs)
     # a run planned by 1.0.0 hashed its output without the coverage statement
     out_hash = sha256_hex(output_document(outputs, results, assessment, counts, reasons,
-                                          None if legacy else plan_doc["coverage"]))
+                                          None if legacy else plan_doc["coverage"], inputs.groups))
     report["replay_output_hash"] = out_hash
     if out_hash == stored_out:
         report["result"] = "REPRODUCED"

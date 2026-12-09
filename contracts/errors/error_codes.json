@@ -885,6 +885,18 @@
       "user_message": "Solver group {group} did not converge in context {context_key}"
     },
     {
+      "code": "SOLVER_DIVERGED",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Per-context run status, not a request error: the solver group diverged (a non-finite iterate, or the residual grew after the switch to Broyden)",
+      "owner": "WP5",
+      "source": "Rev 3.0 D.6 (failure state DIVERGED), G-08 item 10; NEW (S3-THERM, DR-069)",
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "ERROR",
+      "user_message": "Solver group {group} diverged in context {context_key}"
+    },
+    {
       "code": "STATUS_NOT_PERMITTED",
       "http_status": 422,
       "retryable": "no",

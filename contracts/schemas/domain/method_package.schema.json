@@ -44,6 +44,7 @@
         "value": {"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": {"type": "string"}, "description": "Typed value quantity of the curve with its canonical unit"},
         "conditions": {"type": "array", "uniqueItems": true, "items": {"type": "string"}, "description": "Typed test conditions of the curve the kernel reads (for example V_CE, the reference voltage of a switching-energy curve)"},
         "designator": {"enum": ["MIN", "TYP", "MAX", "NOM"], "description": "Curve designator to read (default TYP)"},
+        "coupling": {"type": "string", "pattern": "^SG-[A-Z0-9][A-Z0-9-]*$", "description": "D.3.1 'coupling: SG-ET': the input or output takes part in this solver group; a cycle is a solver group only when every member declares it (D.11.2; NEW, S3-THERM, DR-069, PROPOSED)"},
         "unit": {"type": "string", "description": "Unit the kernel works in (Pint syntax; '' = dimensionless); checked against the definition at load (D.4)"},
         "required": {"type": "boolean", "default": true},
         "enum_values": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
@@ -109,6 +110,26 @@
         "errors": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
                    "description": "Catalogue codes the method can report per context"},
         "test_vectors": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/vector"}},
+        "solver_group": {
+          "type": "object", "additionalProperties": false,
+          "required": ["group", "unknowns", "method", "relaxation", "tol_abs", "max_iter", "initial_guess"],
+          "description": "D.3.2 'Solver requirements: unknowns, residual definition, initial guess policy, tolerance, iteration budget, relaxation': the policy of the solver group this method owns (NEW, S3-THERM, DR-069, PROPOSED)",
+          "properties": {
+            "group": {"type": "string", "pattern": "^SG-[A-Z0-9][A-Z0-9-]*$"},
+            "unknowns": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}, "description": "Names of this method's outputs that the other members read (the iteration variables x; the residual is Φ(x) − x)"},
+            "method": {"const": "FIXED_POINT_RELAXED"},
+            "relaxation": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "tol_abs": {"type": "number", "minimum": 0},
+            "tol_rel": {"type": "number", "minimum": 0},
+            "max_iter": {"type": "integer", "minimum": 1},
+            "initial_guess": {"type": "object", "additionalProperties": false, "required": ["input"],
+                              "properties": {"input": {"type": "string"}, "offset": {"type": "number"}, "source": {"type": "string"}}},
+            "fallback": {"type": "object", "additionalProperties": false, "required": ["method", "after_non_decreasing", "diverge_factor"],
+                         "properties": {"method": {"const": "BROYDEN"}, "after_non_decreasing": {"type": "integer", "minimum": 1},
+                                        "diverge_factor": {"type": "number", "exclusiveMinimum": 1}, "source": {"type": "string"}}},
+            "sources": {"type": "array", "items": {"type": "string"}}
+          }
+        },
         "vector_curves": {"type": "object", "additionalProperties": {"type": "object"}, "description": "Curve documents (the component library's curve format) that the test vectors give to component-curve inputs by name (NEW, S3-LOSS, DR-068, PROPOSED)"},
         "implementation": {
           "type": "object", "additionalProperties": false, "required": ["entry", "source_sha256"],

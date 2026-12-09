@@ -7,13 +7,13 @@ with Tarjan's algorithm (O(V + E)) and the condensed graph is sorted topological
 one with the smallest binding key (code-point order) goes first, so the order is a function of the plan alone.
 
 A component with more than one member, or a method that reads its own output, is a cycle. D.11.2 turns a cycle into a
-solver group when every member declares the coupling; solver groups come with S3-THERM, so ``declared_group`` answers
-None for every component and each cycle is reported as ``Plan.cycles`` (the run refuses it with DEPENDENCY_CYCLE and
-writes nothing). Two resolved methods that produce the same binding are reported as ``Plan.conflicts``.
+solver group when every member declares the coupling (``declared_group``, S3-THERM); any other cycle is reported as
+``Plan.cycles`` (the run refuses it with DEPENDENCY_CYCLE and writes nothing). Two resolved methods that produce the same binding are reported as ``Plan.conflicts``.
 
 This module is pure: it reads manifests, not the database, and runs no kernel. Extension points:
 
-* S3-THERM: ``declared_group`` (which components are declared solver groups) and ``Step.kind`` ("SOLVER_GROUP");
+* S3-THERM (built, DR-069): ``declared_group`` (a cycle whose members all declare one coupling and one of which
+  defines the solver policy) and ``Step.kind`` "SOLVER_GROUP", run by ``peep.analysis.solver_groups``;
 * S3-IMP: ``Node.inputs`` / ``Node.outputs`` and ``Plan.edges`` are the dependency graph the impact engine needs;
 * S3-COMP / S3-ENV: nodes are built by ``nodes_of`` from (binding key, stage, method, manifest) rows only, so further
   input sources (component read-through) and generated contexts do not change the graph.
@@ -101,13 +101,29 @@ def nodes_of(resolutions: Iterable[Sequence[Any]]) -> list[Node]:
             for b, sp, m, man in resolutions]
 
 
-def declared_group(members: Sequence[Node]) -> str | None:
-    """The solver group every member of a cycle declares, or None for an undeclared cycle (D.11.2).
+def couplings(manifest: dict[str, Any]) -> set[str]:
+    """The solver groups a method declares (D.3.1 ``coupling: SG-ET`` on an input or output; S3-THERM, DR-069)."""
+    return {io["coupling"] for side in ("inputs", "outputs") for io in manifest.get(side, []) if io.get("coupling")}
 
-    S3-PLAN builds no solver groups: the method package format has no ``coupling`` field yet, so no cycle is declared
-    and this answers None. S3-THERM replaces this function (and adds the group runner for ``Step.kind`` SOLVER_GROUP).
-    """
-    return None
+
+def group_owner(members: Sequence[Node], group: str) -> Node | None:
+    """The one member that defines the solver policy of ``group`` (``solver_group.group``), or None."""
+    owners = [n for n in members if (n.manifest.get("solver_group") or {}).get("group") == group]
+    return owners[0] if len(owners) == 1 else None
+
+
+def declared_group(members: Sequence[Node]) -> str | None:
+    """The solver group every member of a cycle declares, or None for an undeclared cycle (D.11.2: "if not
+    all(n.coupling_declared(c.group_id) …): raise DEPENDENCY_CYCLE(c)"; S3-THERM, DR-069).
+
+    Declared means: every member declares exactly the same one coupling, and exactly one member defines that group's
+    solver policy (D.3.2 "Solver requirements"). Anything else — a member without a coupling, two different groups, no
+    or two policies — is an undeclared cycle."""
+    declared = [couplings(n.manifest) for n in members]
+    if not declared or any(len(d) != 1 for d in declared) or len(set.union(*declared)) != 1:
+        return None
+    (group,) = declared[0]
+    return group if group_owner(members, group) is not None else None
 
 
 def _tarjan(keys: list[str], succ: dict[str, list[str]]) -> list[list[str]]:

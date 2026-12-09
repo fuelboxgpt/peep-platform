@@ -80,6 +80,7 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
         for side in ("inputs", "outputs"):
             for ii, io in enumerate(m.get(side, [])):
                 _check_io(io, side, f"{mp}.{side}[{ii}]", defs, m, names, err)
+        _check_solver_group(m, mp, err)
         for code in m.get("errors", []):
             if code not in codes:
                 err(f"{mp}.errors", f"{code} is not in the error catalogue")
@@ -97,6 +98,25 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
             if problem:
                 err(f"{mp}.test_vectors[{vi}]", f"{vec['id']}: {problem}")
     return errs
+
+
+def _check_solver_group(m, mp, err) -> None:
+    """D.3.2 solver requirements of a group owner (S3-THERM, DR-069): the group is one the method declares, the
+    unknowns are its own outputs, the initial guess reads one of its inputs."""
+    sg = m.get("solver_group")
+    own = {io.get("coupling") for side in ("inputs", "outputs") for io in m.get(side, [])} - {None}
+    if len(own) > 1:
+        err(f"{mp}", f"declares several solver groups {sorted(own)}; a method takes part in one")
+    if sg is None:
+        return
+    if sg["group"] not in own:
+        err(f"{mp}.solver_group.group", f"{sg['group']} is not declared by any coupling of the method's inputs or outputs")
+    outs = {o["name"] for o in m.get("outputs", [])}
+    for u in sg["unknowns"]:
+        if u not in outs:
+            err(f"{mp}.solver_group.unknowns", f"{u} is not an output of the method")
+    if sg["initial_guess"]["input"] not in {i["name"] for i in m.get("inputs", [])}:
+        err(f"{mp}.solver_group.initial_guess", f"{sg['initial_guess']['input']} is not an input of the method")
 
 
 def _check_curve_io(io, side, path, err) -> None:

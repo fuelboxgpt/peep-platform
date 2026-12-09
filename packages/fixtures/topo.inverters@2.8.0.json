@@ -1,0 +1,606 @@
+{
+  "package": "topo.inverters",
+  "version": "2.8.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "SRC WP4A §17.2 (excerpt) and §8.1–8.4, with these documented changes: stage terminal nature POWER from WP4A §8.2 (not in the §17.2 excerpt); indexed terminal AC[p] written as name AC with index PHASE and indexed net MID[p] as name MID with index PHASE (projected name_pattern 'MID[p]'); GATE_HI[p]/GATE_LO[p] owned by the stage with member slot paths: GC-04 (APPROVED). FIXTURE: CS[p], C_dec and VS_DC slots omitted (no types defined in WP4A; 0 instances in F-S1); constraint TC-03 omitted (needs the v_block_rated device data, OI-063); TC-05 added in 2.4.0 (S2-METH, DR-055) in the S2 AST (envelope minimum min_over, k_mod with RC-031 exact coefficients), without applicability: the topology is an inverter, so WP4A's 'stage kind = INVERTER' always holds (S2M-N-03); TC-06 kept; vocab.roles not required (roles are strings in S1); exact versions instead of ^ ranges Version 2.4.0 (S2-METH, DR-055): analysis binding DC_LINK_MIN_VOLTAGE → dc.min_voltage_2l ^1.0 and constraint TC-05. Version 2.5.0 (S3-METH-A, PROPOSED): analysis bindings AC_LINE_CURRENT → ac.three_phase_current, AC_POWER → ac.three_phase_power, MODULATION_INDEX → mod.index, DC_LINK_ESR_LOSS → cap.esr_loss, DC_SOURCE_RECTIFIER_IDEAL → rec.six_pulse_diode, DC_SOURCE_VOLTAGE → rec.six_pulse_with_overlap, STAGE_EFFICIENCY → eff.stage, CHAIN_EFFICIENCY → eff.chain (all ^1.0; analysis keys NEW, FIXTURE names). Structure and constraints unchanged from 2.4.0. Version 2.6.0 (S3-COMP, DR-066; PROPOSED): TC-03 added (F_topology TC-03, scope position, HARD): V_block,rated·k_v ≥ max_E(V_dc,hi) + V_overshoot, OBJECT scope over the CONTROLLED_SWITCH positions of the stage; 'stage' binds are compiled to the stage path when the rule is instantiated per position (P-16, OI-070). Topology revision inv.vsi2l/3w@1.5.0. Version 2.7.0 (S3-LOSS, DR-068; PROPOSED): topology inv.vsi2l/3w 1.6.0 binds the G-07 analyses to the methods of methods.losses 1.0.0: DEVICE_CURRENT_WAVEFORMS → wave.2l_carrier_based ^1.0 (was ^2.0, a version no package defines), CONDUCTION_LOSS → loss.conduction_generic ^1.0 (was the capability loss.conduction; capability matching is not built), new SWITCHING_LOSS → loss.switching_generic ^1.0 and DEVICE_LOSS_TOTALS → loss.position_total ^1.0. Nothing else changed. Version 2.8.0 (S3-THERM, DR-069; PROPOSED): topology inv.vsi2l/3w 1.7.0 binds JUNCTION_TEMPERATURE → thermal.foster_network ^1.0 (G-08; owner of solver group SG-ET), takes the coupled loss methods ^1.1 (CONDUCTION_LOSS, SWITCHING_LOSS, DEVICE_LOSS_TOTALS), and adds the OBJECT-scoped rules thermal.tj_limit_t and thermal.tj_limit_d (G-08 item 9; N-09 second half). Nothing else changed.",
+  "requires": [
+    {
+      "package_id": "topo.cells",
+      "version": "1.4.0"
+    },
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.1.0"
+    }
+  ],
+  "object_types": [
+    {
+      "key": "inv.vsi2l.stage",
+      "kind": "COMPOSITE",
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "AC",
+          "nature": "POWER",
+          "boundary": true,
+          "index": "PHASE"
+        }
+      ],
+      "ports": [
+        {
+          "name": "DC_IN",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "P",
+            "neg": "N"
+          },
+          "power_flow": "BIDIR"
+        },
+        {
+          "name": "AC_OUT",
+          "type": "AC_3PH_3W",
+          "members": {
+            "a": "AC[A]",
+            "b": "AC[B]",
+            "c": "AC[C]"
+          },
+          "power_flow": "BIDIR"
+        },
+        {
+          "name": "GATE_HI",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_HI",
+            "ref": "leg[p].GR_HI"
+          }
+        },
+        {
+          "name": "GATE_LO",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_LO",
+            "ref": "leg[p].GR_LO"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "name": "leg",
+          "type": "cell.halfbridge",
+          "index": "PHASE",
+          "ordinal": 1
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "leg[*].P"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "leg[*].N"
+          ]
+        },
+        {
+          "name": "MID",
+          "index": "PHASE",
+          "domain": "SWITCHING_NODE",
+          "members": [
+            "self.AC[p]",
+            "leg[p].MID"
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "key": "f_sw",
+          "quantity": "frequency",
+          "default_role": "DESIGN_VARIABLE"
+        },
+        {
+          "key": "t_dead",
+          "quantity": "time",
+          "default_role": "DESIGN_VARIABLE"
+        },
+        {
+          "key": "modulation",
+          "form": "ENUM",
+          "values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ],
+          "configurability": "SELECTABLE"
+        }
+      ]
+    }
+  ],
+  "topologies": [
+    {
+      "key": "inv.vsi2l",
+      "conversion_function": "DC_AC",
+      "family": "VSI",
+      "level_count": 2,
+      "isolation": "NONE",
+      "power_flow_capability": "BI",
+      "variant": "3w",
+      "revision": "1.7.0",
+      "change_class": "MINOR",
+      "root": "inv.vsi2l.stage",
+      "operating_modes": [
+        {
+          "key": "INVERTING",
+          "flow": {
+            "DC_IN": "IN",
+            "AC_OUT": "OUT"
+          }
+        },
+        {
+          "key": "REGENERATING",
+          "flow": {
+            "DC_IN": "OUT",
+            "AC_OUT": "IN"
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "key": "TC-03",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "OBJECT",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "CONTROLLED_SWITCH",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "op": "mul",
+            "args": [
+              {
+                "param": "pos.switch.v_block_rated",
+                "bind": "self"
+              },
+              {
+                "param": "inv.vsi2l.stage.k_v_block",
+                "bind": "stage"
+              }
+            ]
+          },
+          "comparator": "GE",
+          "rhs": {
+            "op": "add",
+            "args": [
+              {
+                "call": "max_over",
+                "args": [
+                  {
+                    "lambda": {
+                      "var": "ctx",
+                      "body": {
+                        "param": "port.dc_bus.v_dc_hi",
+                        "bind": "stage:DC_IN"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "param": "inv.vsi2l.stage.v_overshoot",
+                "bind": "stage"
+              }
+            ]
+          },
+          "units": "V",
+          "context_mode": "WORST_CASE_OVER_ENVELOPE",
+          "severity": "HARD",
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "2L blocking voltage per switch position: V_block,rated·k_v ≥ max_E(V_dc,hi) + V_overshoot (Rev 3.0 F TC-03; WP4A §11.4)",
+            "sources": [
+              "Rev 3.0 F TC-03",
+              "WP4A §11.4"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        },
+        {
+          "key": "TC-06",
+          "version": "1.0.0",
+          "kind": "STRUCTURAL",
+          "scope_kind": "OBJECT",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "type": "cell.halfbridge"
+            }
+          },
+          "predicate": {
+            "op": "eq",
+            "args": [
+              {
+                "call": "count",
+                "args": [
+                  {
+                    "call": "children",
+                    "args": [],
+                    "filter": {
+                      "role": "CONTROLLED_SWITCH"
+                    }
+                  }
+                ]
+              },
+              {
+                "num": 2
+              }
+            ]
+          },
+          "context_mode": "DESIGN_ONLY",
+          "severity": "HARD",
+          "justification": {
+            "text": "Each half-bridge cell has exactly two controlled switch positions (WP4A §17.2 TC-06)",
+            "sources": [
+              "WP4A §17.2"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        },
+        {
+          "key": "TC-05",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "STAGE",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "STAGE",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "op": "mul",
+            "args": [
+              {
+                "call": "min_over",
+                "args": [
+                  {
+                    "lambda": {
+                      "var": "ctx",
+                      "body": {
+                        "param": "port.dc_bus.v_dc_lo",
+                        "bind": "self:DC_IN"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "call": "k_mod",
+                "args": [
+                  {
+                    "param": "inv.vsi2l.stage.modulation",
+                    "bind": "self"
+                  }
+                ]
+              }
+            ]
+          },
+          "comparator": "GE",
+          "rhs": {
+            "op": "mul",
+            "args": [
+              {
+                "param": "port.ac_3ph.v_ll_rms_required",
+                "bind": "self:AC_OUT"
+              },
+              {
+                "op": "add",
+                "args": [
+                  {
+                    "num": 1
+                  },
+                  {
+                    "param": "inv.vsi2l.stage.headroom",
+                    "bind": "self"
+                  }
+                ]
+              }
+            ]
+          },
+          "units": "V",
+          "context_mode": "WORST_CASE_OVER_ENVELOPE",
+          "severity": "HARD",
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "DC link sufficient for linear modulation over the envelope: min_E(V_dc,lo)·k_mod ≥ V_LL,req·(1 + headroom) (WP4A §11.4 TC-05; exact k_mod per RC-031)",
+            "sources": [
+              "WP4A §11.4",
+              "Rev 3.0 F TC-05",
+              "RC-031"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        },
+        {
+          "key": "thermal.tj_limit_t",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "OBJECT",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "CONTROLLED_SWITCH",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "param": "pos.switch.t_j",
+            "bind": "self"
+          },
+          "comparator": "LE",
+          "rhs": {
+            "op": "sub",
+            "args": [
+              {
+                "param": "pos.switch.t_j_max",
+                "bind": "self"
+              },
+              {
+                "param": "inv.vsi2l.stage.t_j_margin",
+                "bind": "stage"
+              }
+            ]
+          },
+          "units": "degC",
+          "context_mode": "EACH_CONTEXT",
+          "severity": "HARD",
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "Junction-temperature limit of the transistor per switch position and operating point: T_j ≤ T_j,max − derating margin (Rev 3.0 G-08 item 9; S1 T2-08 / N-09, OI-071). T_j,max is the module's rating, read through for transistor and diode",
+            "sources": [
+              "Rev 3.0 G-08 item 9",
+              "S1 Rev 0.2 §8.2 T2-08 (N-09)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        },
+        {
+          "key": "thermal.tj_limit_d",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "OBJECT",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "CONTROLLED_SWITCH",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "param": "pos.switch.t_j_diode",
+            "bind": "self"
+          },
+          "comparator": "LE",
+          "rhs": {
+            "op": "sub",
+            "args": [
+              {
+                "param": "pos.switch.t_j_max",
+                "bind": "self"
+              },
+              {
+                "param": "inv.vsi2l.stage.t_j_margin",
+                "bind": "stage"
+              }
+            ]
+          },
+          "units": "degC",
+          "context_mode": "EACH_CONTEXT",
+          "severity": "HARD",
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "Junction-temperature limit of the co-packed diode per switch position and operating point: T_j ≤ T_j,max − derating margin (Rev 3.0 G-08 item 9; S1 T2-08 / N-09, OI-071). T_j,max is the module's rating, read through for transistor and diode",
+            "sources": [
+              "Rev 3.0 G-08 item 9",
+              "S1 Rev 0.2 §8.2 T2-08 (N-09)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        }
+      ],
+      "method_bindings": [
+        {
+          "analysis": "DEVICE_CURRENT_WAVEFORMS",
+          "required": true,
+          "candidates": [
+            {
+              "method": "wave.2l_carrier_based",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "CONDUCTION_LOSS",
+          "required": true,
+          "candidates": [
+            {
+              "method": "loss.conduction_generic",
+              "version": "^1.1"
+            }
+          ]
+        },
+        {
+          "analysis": "SWITCHING_LOSS",
+          "required": true,
+          "candidates": [
+            {
+              "method": "loss.switching_generic",
+              "version": "^1.1"
+            }
+          ]
+        },
+        {
+          "analysis": "DEVICE_LOSS_TOTALS",
+          "required": false,
+          "candidates": [
+            {
+              "method": "loss.position_total",
+              "version": "^1.1"
+            }
+          ]
+        },
+        {
+          "analysis": "JUNCTION_TEMPERATURE",
+          "required": false,
+          "candidates": [
+            {
+              "method": "thermal.foster_network",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "DC_LINK_RIPPLE_CURRENT",
+          "required": false,
+          "candidates": [
+            {
+              "method": "ripple.dc_current_2l",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "DC_LINK_MIN_VOLTAGE",
+          "required": false,
+          "candidates": [
+            {
+              "method": "dc.min_voltage_2l",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "AC_LINE_CURRENT",
+          "required": false,
+          "candidates": [
+            {
+              "method": "ac.three_phase_current",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "AC_POWER",
+          "required": false,
+          "candidates": [
+            {
+              "method": "ac.three_phase_power",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "MODULATION_INDEX",
+          "required": false,
+          "candidates": [
+            {
+              "method": "mod.index",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "DC_LINK_ESR_LOSS",
+          "required": false,
+          "candidates": [
+            {
+              "method": "cap.esr_loss",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "DC_SOURCE_RECTIFIER_IDEAL",
+          "required": false,
+          "candidates": [
+            {
+              "method": "rec.six_pulse_diode",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "DC_SOURCE_VOLTAGE",
+          "required": false,
+          "candidates": [
+            {
+              "method": "rec.six_pulse_with_overlap",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "STAGE_EFFICIENCY",
+          "required": false,
+          "candidates": [
+            {
+              "method": "eff.stage",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "CHAIN_EFFICIENCY",
+          "required": false,
+          "candidates": [
+            {
+              "method": "eff.chain",
+              "version": "^1.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

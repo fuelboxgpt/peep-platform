@@ -43,7 +43,8 @@ T, F = Truth.T, Truth.F
 # (S2-RUN-b, S2RB-N-06); UNKNOWN_INPUT is bound as UNKNOWN (no value), never as a status
 # MISSING_COMPONENT_DATA: an assigned component revision lacks a read-through fact (C.12 MOD-07; S3-COMP, DR-066)
 STATUS_CODES = frozenset({"SOLVER_NOT_CONVERGED", "MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE", "INVALID_INPUT",
-                          "PARAM_RANGE_VIOLATION", "MISSING_COMPONENT_DATA"})
+                          "PARAM_RANGE_VIOLATION", "MISSING_COMPONENT_DATA",
+                          "SOLVER_DIVERGED"})                   # D.6 failure state DIVERGED (S3-THERM, DR-069)
 
 ARITH = "EXPR_ARITHMETIC_ERROR"
 TYPE = "EXPR_TYPE_ERROR"

@@ -31,7 +31,7 @@ OI-067,Check the DIRECT/DERIVED allocation meanings of DR-057 against AIB §11,A
 OI-068,S1 T2-20 / N-15: authoring a VALUE_DEPENDENCY edge with origin AUTHORED is refused (EDGE_TYPE_NOT_AUTHORABLE),WP5 owner,S3,"OPEN — PROPOSED deferral to S3 (S2-ST, tasks/S2/DECISIONS.md D-1 option b; pending owner answer). Stage review PR-S2ST-001 (b)"
 OI-069,S1 T2-18 (b) / N-12 (b): changing a PRODUCT_CONFIGURATION-locked option needs a change request and creates a new variant,WP3 owner + WP2 owner,S3,"OPEN — PROPOSED deferral to S3 (S2-ST, tasks/S2/DECISIONS.md D-1 option b; pending owner answer). Stage review PR-S2ST-001 (c)"
 OI-070,S1 T2-06 / P-16: TC-03 instantiated on the six switch positions,WP5 owner,S3,"BUILT in S3-COMP as PROPOSED (DR-066 item 9): TC-03 in topo.inverters 2.6.0, instantiated per CONTROLLED_SWITCH position, evaluated on all six switches with FIXTURE devices (tests/db/test_s3comp_api.py); pending owner answer. Stage review PR-S2ST-001 (d)"
-OI-071,S1 T2-08 / N-09: the junction-temperature limit is UNKNOWN wherever it depends on PF or Tj,WP5 owner,S3,"OPEN — PROPOSED deferral to S3 (S2-ST, tasks/S2/DECISIONS.md D-1 option b; pending owner answer). Stage review PR-S2ST-001 (e)"
+OI-071,S1 T2-08 / N-09: the junction-temperature limit is UNKNOWN wherever it depends on PF or Tj,WP5 owner,S3,"BUILT in S3-THERM as PROPOSED (DR-069 item 6, RC-102): thermal.tj_limit_t / _d per switch position and operating point; UNKNOWN when PF is unknown (tests/db/test_s3therm_api.py::test_unknown_power_factor_leaves_t_j_and_its_limit_unknown_never_pass_or_fail); pending owner answer. Stage review PR-S2ST-001 (e)"
 OI-072,S1 T2-09 / P-21: a changed input marks only the dependent results CALC_STALE,WP5 owner,S3,"OPEN — PROPOSED deferral to S3 (S2-ST, tasks/S2/DECISIONS.md D-1 option b; pending owner answer). Stage review PR-S2ST-001 (f)"
 OI-073,methods.modulation 1.0.0 still requires params.core 1.1.0,WP5 owner,S3,"OPEN — PROPOSED (S2-ST, pending owner answer)"
 OI-074,"What a replay does not verify: evidence fidelity and review status, run findings, runtime manifest, freeze check rows, earlier replay reports",WP2 owner + WP5 owner,Security stage (or S3),"OPEN — PROPOSED (S2-ST round 2, pending owner answer D-3)"
@@ -46,3 +46,6 @@ OI-084,Validity range of the switching-energy voltage law,WP5 owner,S3 exit,OPEN
 OI-085,eff.stage from device losses,WP5 owner,S3 exit,OPEN — S3-LOSS gives inv.vsi2l.stage.p_semis and does not wire eff.stage (G-12 gives no method form)
 OI-086,Discrete diode positions are not read by the G-07 loss methods,WP5 owner,S4,OPEN
 OI-087,One status per context for all outputs of a method,WP5 owner,S3-THERM,OPEN
+OI-088,"Ambient temperature is a stage parameter, not an operating-context variable",WP5 owner,S3-ENV,OPEN
+OI-089,Heatsink limit T_h ≤ heatsink limit (G-08 item 9) is not built,WP5 owner,S3-SEL,OPEN
+OI-090,"Margin of the derating rule is entered, not from rules.derating",WP3 owner,S3 exit,OPEN

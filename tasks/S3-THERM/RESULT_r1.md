@@ -1,0 +1,116 @@
+# S3-THERM — result report, round 1
+
+| Field | Value |
+|---|---|
+| Task | S3-THERM: solver groups (MM-06.04, DR-014), G-08 `thermal.foster_network`, SG-ET, T_j limit (N-09 second half, OI-071), SOLVER_NOT_CONVERGED / SOLVER_DIVERGED, TV-G08-001/-N1/-N2 |
+| Packet | `tasks/S3-THERM/TASK_PACKET.md` revision 0.1, **PROPOSED** (not approved) |
+| Branch / base | `task/S3-THERM` on `task/S3-LOSS` (5bdede3) |
+| Author | Claude, 2026-12-09 |
+| Status of this report | Claims of the author. Every decision is PROPOSED (`DECISIONS.md` T-01…T-10, DR-069) |
+| Test result | FULL_RESULT. `ruff check src tests migrations tools spikes`: All checks passed. OpenAPI: up to date (no route or response model changed) |
+
+## 1. What was built
+
+| Area | Files |
+|---|---|
+| Runner (MM-06.04) | `src/peep/analysis/solver_groups.py` (Policy, ContextResult, `solve`: relaxed fixed point, D.6 criterion, residual history, Broyden fallback, NOT_CONVERGED / DIVERGED, per-context status) |
+| Planner | `src/peep/analysis/planner.py`: `couplings`, `group_owner`, `declared_group` (all members one coupling + one policy owner, else DEPENDENCY_CYCLE) |
+| Run | `src/peep/analysis/runs.py`: `run_plan` refactored into `_evaluate` / `_replace_entered` / `_bind` / `_write`; `run_group` (members in dependency order, owner last, withheld outputs for unconverged contexts, record); `output_document(..., groups)` → `solver_groups`; `stored_output_document` takes the record from the verified evidence; `assess`: `unsolved_outputs` → INCOMPLETE |
+| Catalogue / contract | `SOLVER_DIVERGED` in `contracts/errors/error_codes.json` and `evaluator/values.STATUS_CODES`; method schema `coupling` (io) and `solver_group` (method); load checks `catalogue._check_solver_group` |
+| Kernel | `src/peep/analysis/methods/kernels/thermal_foster_network_v1_0_0.py` (frozen, standard library) |
+| Packages | `params.core@1.6.0` (7 new definitions), `methods.losses@1.1.0` (coupled conduction, switching, totals; 1.0.0 kernels), `methods.thermal@1.0.0`, `topo.inverters@2.8.0` (`inv.vsi2l/3w@1.7.0`: JUNCTION_TEMPERATURE, `thermal.tj_limit_t`, `thermal.tj_limit_d`); generator `tools/packages/build_s3therm_packages.py` |
+| Tests | `tests/analysis/test_solver_groups.py` (18), `tests/db/test_s3therm_api.py` (8, HTTP + PostgreSQL); constants in `api_support.py`, `test_s2st_api.py`, `test_s3comp_api.py`, `test_shipped_packages.py` |
+| Records | `TASK_PACKET.md`, `DECISIONS.md`, this file; `docs/adr/DR-069.md`; register DR-069, DR-014 note, RC-101, RC-102, OI-071 → BUILT (PROPOSED), OI-088…OI-090 |
+
+No migration.
+
+## 2. Acceptance criteria → proving tests
+
+| # | Criterion | Status | Proving test |
+|---|---|---|---|
+| 1 | Declared cycle → one SOLVER_GROUP step; undeclared → DEPENDENCY_CYCLE, nothing written | MET | `test_solver_groups.py::test_a_cycle_of_members_that_all_declare_sg_et_is_one_solver_group_step`, `::test_any_other_cycle_stays_undeclared` (4 cases); API `test_s3therm_api.py::test_a_cycle_whose_members_do_not_all_declare_the_group_is_still_a_dependency_cycle` (409), plan rows in the TV-G08-001 test |
+| 2 | Runner per D.6 | MET | `::test_fixed_point_with_relaxation_converges…` (ρ = 0.65 decrease), `::test_the_relative_tolerance_term…`, `::test_an_oscillating_divergent_fixed_point_switches_to_broyden_and_converges`, `::test_without_a_fallback_the_same_map_spends_the_budget`, `::test_budget_non_finite_and_growing_broyden_residual_are_the_failure_states`, `::test_status_is_per_context…` |
+| 3 | TV-G08-001 through the API: 11 iterations, 118.3 / 101.4 / 76.75 °C, P_T 325.4 W, residuals 30.9, 13.4, 5.8 | MET | `test_s3therm_api.py::test_tv_g08_001_sg_et_converges_on_the_reference_inverter_and_t_j_is_derived_by_the_group`; runner on the worksheet map `::test_the_d142_trace_from_the_worksheet_map` (30.92, 13.40, 5.83) |
+| 4 | TV-G08-N1: no temperature; never FEASIBLE | MET | `::test_tv_g08_n1_runaway_gives_no_temperature_and_is_never_feasible` (OUT_OF_MODEL_RANGE at iteration 2; reason names the T_j axis; T_j rules ERROR) |
+| 5 | TV-G08-N2: budget 3 → SOLVER_NOT_CONVERGED, withheld, INCOMPLETE | MET | `::test_tv_g08_n2_an_iteration_budget_of_three_is_solver_not_converged_and_never_feasible` |
+| 6 | T_j DERIVED by the group; entered T_j without group | MET | TV-G08-001 test (replacement finding); `::test_without_the_thermal_analysis_the_entered_t_j_drives_the_coupled_loss_methods` |
+| 7 | Record in evidence and hash; replay reproduces; changed group output → integrity failure | MET | `::test_replay_reproduces_the_convergence_record_and_a_changed_group_output_is_an_integrity_failure`; identical hashes on re-run in the TV-G08-001 test |
+| 8 | Older runs replay; no package file changed | MET | full suite incl. `test_s3plan_api.py::test_a_run_stored_in_the_s2_plan_format_still_replays_with_identical_hashes`, S3-LOSS replay tests; `test_shipped_packages.py` (no existing definition changed) |
+| 9 | T_j limit PASS / FAIL / UNKNOWN (N-09) / ERROR | MET | TV-G08-001 (PASS, margin 46.7 K), `::test_a_derating_margin_above_the_headroom_fails_the_t_j_limit` (FAIL −3.3 K, INFEASIBLE), `::test_unknown_power_factor_leaves_t_j_and_its_limit_unknown_never_pass_or_fail`, N1/N2 (ERROR) |
+| 10 | Thermal vectors; coupling and policy load checks | MET | `::test_the_thermal_and_coupled_loss_packages_load_with_their_vectors`, `::test_solver_policy_and_couplings_are_checked_at_load` (4), `::test_the_policy_is_g08_item_8` |
+| 11 | pytest, ruff, OpenAPI | MET (§6) | full suite |
+| 12 | RESULT; independent review | Report: this file. Review: **not done** (not the author's step) | — |
+
+## 3. Requirement checklist (source rule → code → test)
+
+| Source rule (quoted) | Code | Test | Status |
+|---|---|---|---|
+| D.11.2 "if not all(n.coupling_declared(c.group_id) …): raise DEPENDENCY_CYCLE(c); replace c by SolverGroup(c, …)" | `planner.declared_group` | planner tests, API cycle test | MET |
+| D.11.3 "x = x + w*(phi − x) … status = where(r <= tol(x), CONVERGED …) … if diverging(r_history): switch_to_broyden … status = where(status == RUNNING, NOT_CONVERGED …) write(node.outputs, x, status, residual=r, iterations=k)" | `solver_groups.solve`, `runs.run_group` | runner tests; record in API tests | MET (outputs withheld when not converged — T-03) |
+| D.11.3 "It is ERROR if any input is ERROR or NOT_CONVERGED" | `_combine` (status input → ERROR class); rules ERROR | N2 test (T_j rules ERROR) | MET |
+| D.6 convergence "‖Φ(x_k) − x_k‖∞ ≤ τ_abs + τ_rel‖x_k‖∞" | `solve` | relative-tolerance test | MET |
+| D.6 fallback "after k_fp fixed-point iterations without monotone residual decrease … switches to Broyden … and records the switch" | `solve` (`switched_at`) | Broyden test | MET with RC-101 (k_fp value) |
+| D.6 failure states "NOT_CONVERGED, DIVERGED" | `NOT_CONVERGED`, `DIVERGED`; catalogue `SOLVER_DIVERGED` | budget / divergence tests | MET with RC-101 |
+| D.6 "The runner reports the residual history so that an engineer can tell runaway … from slow convergence" | record `residuals` | TV-G08-001, N1, N2 | MET |
+| D.4 "Non-convergence at one context never hides convergence at another" | per-context results | per-context test; TV-G08-001 (OP1, OP2) | MET |
+| D.3.1 input "coupling: SG-ET # declares participation in a solver group" | schema, `planner.couplings` | load checks | MET |
+| D.3.2 "Solver requirements: unknowns, residual definition, initial guess policy, tolerance, iteration budget, relaxation" | `solver_group` | load checks | MET |
+| G-08 item 5 "P_T(T_j), P_D(T_j), R_th,jc, R_th,ch, R_th,ha, n_positions, T_amb → T_j,T, T_j,D, T_c, T_h" | thermal kernel and manifest | vectors, TV-G08-001 | MET (n_positions = the six positions of the stage) |
+| G-08 equations "T_h = T_amb + R_th,ha Σ_k P_k, T_j,T = T_h + R_th,ch(P_T+P_D) + R_th,jc,T P_T" | kernel | vectors S3T-01…03 | MET |
+| G-08 item 8 "fixed point with relaxation ω = 0.7, tolerance 0.01 K, budget 100 iterations; Broyden fallback" | `solver_group` of `thermal.foster_network` | `::test_the_policy_is_g08_item_8`, TV-G08-001 | MET |
+| G-08 item 9 "T_j ≤ T_j,max − derating margin (rule package rules.derating); T_h ≤ heatsink limit" | `thermal.tj_limit_t/_d` | T_j-limit tests | T_j MET with RC-102 / OI-090; T_h limit not built (OI-089) |
+| G-08 item 10 "SOLVER_NOT_CONVERGED (budget; TV-G08-N2), OUT_OF_MODEL_RANGE / SOLVER_DIVERGED (runaway; TV-G08-N1)" | runner and members | N1, N2 tests | MET |
+| G-08 item 11 "TV-G08-001, -N1, -N2" | API tests | as above | MET |
+| OI-071 / N-09 "the junction-temperature limit is UNKNOWN wherever it depends on PF or Tj" | rules read group outputs; UNKNOWN propagates | PF-unknown test | MET |
+| Lead: "A non-converged group must not produce a FEASIBLE verdict" | `assess` `unsolved_outputs` | N2 test (INCOMPLETE, reason) | MET |
+| Lead: "Store the convergence record … in the evidence; replay must reproduce it" | `solver_groups` in output document | replay test | MET |
+| Lead: "plan format 2 runs must replay unchanged" | plan format unchanged; record only when a group ran | full suite | MET |
+| CLAUDE.md "UNKNOWN is never defaulted" | initial guess from T_amb; unknown → UNKNOWN_INPUT | runner per-context test; PF-unknown test | MET |
+
+## 4. Author self-check (tasks/README.md, mandatory)
+
+1. **Requirements vs sources.** §3 quotes each clause. Differences are register rows and owner cards: RC-101 (k_fp and
+   divergence values not in D.6, T-04), RC-102 (rule key, T-06); open items OI-088 (ambient as context variable),
+   OI-089 (heatsink limit), OI-090 (margin source and unit kind). The FIXTURE Foster time constants are not used
+   (steady state); the label stays.
+2. **Claims vs code.** Each file and test name in §1/§2 checked against the tree; counts (18 + 8 tests, 7 definitions,
+   12 unknowns) checked.
+3. **Tests through the real public path.** The acceptance tests at DB level go through HTTP and PostgreSQL; the runner
+   and planner tests call the pure functions (as S3-PLAN's planner tests); tamper writes SQL with triggers off (S2-ST
+   pattern). Mutation check §7.
+4. **Owner decisions word for word.** S3-Q4 (DR-014) unanswered: built to its recommendation, PROPOSED. Approved rules
+   applied: DR-055 item 2 (methods DRAFT), DR-062 item 2 (replay), DR-061 (review not by the author).
+5. **Defect classes swept.**
+   - *A value bound while a group is unconverged reaching a rule*: every group output is rebound as a status in a
+     non-converged context (`run_group` final `_write`); `assess` covers outputs no rule reads.
+   - *Shared per-method code paths changed by the refactor* (`run_plan` split into helpers): the S3-PLAN, S3-COMP,
+     S3-LOSS and S2-ST suites re-run (targeted run, §6) and the full suite.
+   - *Integrity rebuild missing a new output key*: `stored_output_document` rebuilds `solver_groups`; the mismatch
+     message lists it.
+
+## 5. What S3-SEL needs
+
+- A run on a candidate design gives, per switch position and operating point, `pos.switch.t_j`, `pos.switch.t_j_diode`,
+  `pos.switch.t_case`, `inv.vsi2l.stage.t_heatsink`, the losses of S3-LOSS, and the T_j-limit results with margins
+  (`thermal.tj_limit_t/_d`) — the hard screen and a ranking quantity.
+- A candidate whose SG-ET does not converge (or leaves the curves) has no temperatures, ERROR on the T_j rules and an
+  INCOMPLETE assessment — it must be rejected with that reason, never ranked.
+- The convergence record (`evidence.outputs.solver_groups`) gives iterations and residuals per context for the
+  selection report.
+- Candidate evaluation needs component assignment per candidate (S3-COMP) and the heatsink resistance `r_th_ha` as a
+  design variable (no heatsink model yet, OI-089).
+
+## 6. Test runs
+
+TARGETED_RESULT
+
+## 7. Mutation check of key tests
+
+MUTATION_RESULT
+
+## 8. Not done, and why
+
+- Independent review: not the author's step.
+- Heatsink limit (OI-089), ambient from operating-context variables (OI-088), derating margin from `rules.derating`
+  (OI-090), transient thermal (G-13): outside the packet or missing data.
+- No migration was needed.
