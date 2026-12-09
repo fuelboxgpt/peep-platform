@@ -872,6 +872,9 @@ class RunServiceImpl:
                            versions[r["instance_id"]]))
                 links.append({"target_kind": "CONSTRAINT_RESULT", "result_id": cid, "context_key": r["context_key"],
                               "governing_context_key": r["governing_context_key"], **_element(r["stage_path"])})
+            if fmt != 1:                       # input fingerprints of every result (S3-IMP, DR-067; P.1 wp5.run_input)
+                from peep.analysis import impact
+                impact.record_run_inputs(c, self.tenant, rid, revision, input_doc, inputs.op_keys, order)
             fidelity = min(fids, key=FIDELITY.index) if fids else "L0"
             with as_module(c, "peep_wp2"):
                 ev_id = wp2_evidence.record_evidence(c, self.tenant, revision, rid, fidelity, art_id)

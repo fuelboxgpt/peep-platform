@@ -2,7 +2,9 @@
 ``POST /revisions/{id}/envelopes``. NEW: ``POST /revisions/{id}/contexts`` (N-100; the DESIGN_WIDE context, GB-03).
 ``POST /envelopes/{id}:generate`` is not served: S1 has no generator (owner question, RESULT CL-07b).
 NEW reads for the web UI (task UI-01b, APPROVED owner 2026-12-08): ``GET /revisions/{id}/contexts`` (N-113),
-``GET /revisions/{id}/parameters`` (N-114), ``GET /parameter-definitions`` (N-121)."""
+``GET /revisions/{id}/parameters`` (N-114), ``GET /parameter-definitions`` (N-121).
+NEW (task S3-IMP, DR-067, PROPOSED; N.2 example, RC-088 option c): the ``PUT /parameters`` response carries ``impact``,
+what the save made stale (WP5's impact service, before and after the save)."""
 
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
 
+from peep.analysis.impact import ImpactServiceImpl
 from peep.api.deps import PageDep, RevisionWriteDep, Session, SessionDep, edited, paginate
 from peep.api.models import (
     ContextIn,
@@ -21,6 +24,7 @@ from peep.api.models import (
     DefinitionPage,
     EntityOut,
     EnvelopeIn,
+    ImpactSummaryOut,
     ParameterItemIn,
     ParameterOut,
     ParameterPage,
@@ -94,11 +98,15 @@ def create_envelope(revision_id: UUID, body: EnvelopeIn, s: RevisionWriteDep, re
 @router.put("/revisions/{revision_id}/parameters", response_model=ParametersOut,
             summary="Batch upsert of parameter values by (path, definition, context), one transaction (N.2)")
 def put_parameters(revision_id: UUID, body: ParametersIn, s: RevisionWriteDep, response: Response) -> ParametersOut:
+    items = [_write(x, i) for i, x in enumerate(body.values)]
+    impact = ImpactServiceImpl(s.conn, s.tenant)               # WP5 (S3-IMP): staleness before and after the save
+    before = impact.before_save(s.ctx, revision_id)
     with edited(response, revision_id):
-        items = [_write(x, i) for i, x in enumerate(body.values)]
         refs = _svc(s).set_parameters(s.ctx, DesignRevisionId(revision_id), items)
+    summary = impact.after_save(s.ctx, revision_id, before, f"/api/v1/revisions/{revision_id}/impact")
     return ParametersOut(written=[WrittenOut(instance_id=r.id, path=x.path, definition=x.definition, context=x.context)
-                                  for r, x in zip(refs, body.values, strict=True)])
+                                  for r, x in zip(refs, body.values, strict=True)],
+                         impact=ImpactSummaryOut(**summary))
 
 
 def _reads(s: Session) -> ParameterReadsImpl:

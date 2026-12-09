@@ -6,6 +6,10 @@ revision's content or version, so it takes no If-Match (S2RB-N-10).
 NEW (task S2-REL, S2REL-N-11): ``GET /revisions/{id}/switching`` — interlock and transition checks of the revision's
 switching cells through the production evaluator (S1 T2-23); ``sequence`` (repeatable, e.g. ``P,Z,N``) adds sequence
 checks.
+NEW (task S3-IMP, DR-067, PROPOSED): ``GET /revisions/{id}/impact`` — which results of the revision's runs are
+CALC_STALE now and why (P.2, P.4 ``computational``); ``GET /revisions/{id}/impact-preview?changes=…`` — which current
+results a change would make stale (N.2, P.4 ``preview_impact``; read-only); ``calc_stale`` and ``stale_reasons`` on
+``GET /runs/{id}/results`` and ``staleness`` on ``GET /runs/{id}``.
 """
 
 from __future__ import annotations
@@ -16,17 +20,26 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Response
 
+from peep.analysis import impact as imp
 from peep.analysis.runs import RunInfo, RunServiceImpl
 from peep.analysis.switching import SwitchingServiceImpl
 from peep.api.deps import Session, SessionDep
 from peep.api.models import (
+    ChangeOut,
     ConstraintResultOut,
     EvidenceLinkOut,
     EvidenceOut,
+    ImpactPreviewOut,
+    ImpactReportOut,
+    ImpactRunOut,
     RunOut,
     RunOutputOut,
     RunResultsOut,
+    RunStalenessOut,
+    StaleOutputOut,
+    StaleResultOut,
 )
+from peep.shared.errors import PortError
 
 router = APIRouter(tags=["runs"])
 IdemKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)]
@@ -54,17 +67,79 @@ def start_run(revision_id: UUID, s: SessionDep, response: Response, idempotency_
     return _out(run)
 
 
-@router.get("/runs/{run_id}", response_model=RunOut, summary="Get a calculation run (S2-RUN-b)")
+def _impact(s: Session) -> imp.ImpactServiceImpl:
+    return imp.ImpactServiceImpl(s.conn, s.tenant)
+
+
+@router.get("/runs/{run_id}", response_model=RunOut,
+            summary="Get a calculation run with its staleness (S2-RUN-b; staleness NEW, S3-IMP)")
 def get_run(run_id: UUID, s: SessionDep) -> RunOut:
-    return _out(_svc(s).get(s.ctx, run_id))
+    r = _svc(s).get(s.ctx, run_id)
+    rep = _impact(s).report(s.ctx, r.revision)
+    st = rep.run(run_id)
+    out = _out(r)
+    if st is not None:
+        out.staleness = RunStalenessOut(current=st.current, fingerprinted=st.fingerprinted,
+                                        stale_outputs=len(st.outputs), stale_constraint_results=len(st.results),
+                                        revision_state=rep.revision_state)
+    return out
 
 
 @router.get("/runs/{run_id}/results", response_model=RunResultsOut,
-            summary="Method outputs per context and rule results of a run (S2-RUN-b)")
+            summary="Method outputs per context and rule results of a run, each with CALC_STALE (S2-RUN-b; S3-IMP)")
 def get_results(run_id: UUID, s: SessionDep) -> RunResultsOut:
-    outs, res = _svc(s).results(s.ctx, run_id)
-    return RunResultsOut(run_id=run_id, method_outputs=[RunOutputOut(**o) for o in outs],
-                         results=[ConstraintResultOut(**r) for r in res])
+    svc = _svc(s)
+    outs, res = svc.results(s.ctx, run_id)
+    st = _impact(s).report(s.ctx, svc.get(s.ctx, run_id).revision).run(run_id)
+
+    def flag(why: list[str] | None) -> dict:
+        return {"calc_stale": bool(why), "stale_reasons": list(why or [])}
+    return RunResultsOut(
+        run_id=run_id,
+        method_outputs=[RunOutputOut(**o, **flag(st and st.stale_output(o["binding_key"], o["context_key"])))
+                        for o in outs],
+        results=[ConstraintResultOut(**r, **flag(st and st.stale_result(str(r["constraint_instance_id"]),
+                                                                        r["context_key"])))
+                 for r in res])
+
+
+def _run_out(r: imp.RunStaleness) -> ImpactRunOut:
+    return ImpactRunOut(run_id=r.run_id, status=r.status, current=r.current, fingerprinted=r.fingerprinted,
+                        stale_outputs=[StaleOutputOut(**o) for o in r.outputs],
+                        stale_constraint_results=[StaleResultOut(**x) for x in r.results])
+
+
+@router.get("/revisions/{revision_id}/impact", response_model=ImpactReportOut, tags=["analysis"],
+            summary="Which results of the revision's runs are CALC_STALE now, and why (NEW, S3-IMP; P.2, P.4)")
+def impact_report(revision_id: UUID, s: SessionDep) -> ImpactReportOut:
+    rep = _impact(s).report(s.ctx, revision_id)
+    by_def: dict[str, int] = {}
+    for o in (o for r in rep.runs for o in r.outputs):
+        by_def[o["definition"]] = by_def.get(o["definition"], 0) + 1
+    return ImpactReportOut(revision_id=revision_id, revision_state=rep.revision_state,
+                           state_fingerprint=rep.state_fingerprint, completeness=rep.completeness, note=rep.note,
+                           **rep.totals(), by_definition=[{"definition": d, "count": n} for d, n in sorted(by_def.items())],
+                           runs=[_run_out(r) for r in rep.runs])
+
+
+@router.get("/revisions/{revision_id}/impact-preview", response_model=ImpactPreviewOut, tags=["analysis"],
+            summary="Which current results a change would make stale; writes nothing (NEW, S3-IMP; N.2, P.4)")
+def impact_preview(revision_id: UUID, s: SessionDep,
+                   changes: Annotated[str, Query(max_length=100_000, description=(
+                       'JSON array of {"path", "definition", "context"} (1 to 200), URL-encoded'))]) -> ImpactPreviewOut:
+    try:
+        raw = json.loads(changes)
+    except ValueError as e:
+        raise PortError("REQ_SCHEMA_INVALID", "changes is not JSON", details={"field": "changes"}) from e
+    specs = imp.parse_changes(raw)
+    rep, would = _impact(s).preview(s.ctx, revision_id, specs)
+    runs = [_run_out(r) for r in would.values()]
+    return ImpactPreviewOut(revision_id=revision_id, revision_state=rep.revision_state,
+                            changes=[ChangeOut(path=c.path, definition=c.definition, context=c.context) for c in specs],
+                            completeness=rep.completeness, note=rep.note, would_stale_runs=len(runs),
+                            would_stale_outputs=sum(len(r.stale_outputs) for r in runs),
+                            would_stale_constraint_results=sum(len(r.stale_constraint_results) for r in runs),
+                            runs=runs)
 
 
 @router.get("/runs/{run_id}/evidence", response_model=EvidenceOut,
