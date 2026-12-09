@@ -6,7 +6,7 @@ Fields follow the EWO author-report contract (EWO design §8.2). Reports are cla
 |---|---|
 | Task ID | S3-SEL (component selection; packet `tasks/S3-SEL/TASK_PACKET.md`, PROPOSED) |
 | Round | 1 |
-| Branch / head commit | `task/S3-SEL` (from `task/S3-INT` 55c4fce); code commit `85c7b50`; head: the commit that adds this file |
+| Branch / head commit | `task/S3-SEL` (from `task/S3-INT` 55c4fce); code `85c7b50`, `80f6393`; merge of `task/S3-INT` a89a2ef (S3-THERM and S3-ENV round-2 fixes) `f63459d`; head: the commit that adds the post-merge test and this report's final state |
 | status | COMPLETED (every packet criterion met; owner questions in `DECISIONS.md`, none blocking the build) |
 | CI result on head commit | local runs, see "verification_performed" (no pull request, as instructed) |
 
@@ -57,7 +57,7 @@ earlier task was found and fixed (CL-S3SEL-001: run currency of designs with cur
 |---|---|---|
 | 1 request, idempotency | MET | `test_the_request_is_checked_against_the_revision_and_is_idempotent` (unknown position, two roles, overlap, duplicate/unknown candidate, criterion and margin rule not instantiated, duplicate objective, bad kind, wrong field; no key; 404; same key 200 same id; other body `IDEMPOTENCY_KEY_REUSED`; named and unknown objective context); `test_s3sel_ranking.py::test_malformed_requests_name_the_field` (10 cases) |
 | 2 pre-screen | MET | `test_the_switch_selection_screens_ranks_and_records_every_candidate`: core at a switch → `ASSIGNMENT_REFUSED`/`COMPONENT_ROLE_MISMATCH`, OPEN revision → `COMPONENT_REVISION_OPEN`, stage PRE_SCREEN, no run hashes |
-| 3 evaluation screen | MET | same test: 650 V → `HARD_RULE_FAIL` TC-03 at all six switches, margin 650·0.8 − 900 = −380 V, and `MISSING_COMPONENT_DATA`; T_j,max 125 °C → `HARD_RULE_FAIL` `thermal.tj_limit_t`, −3.3 K at OP1 (118.3 °C, TV-G08-001); R_th × 4 → `SOLVER_NOT_CONVERGED`; `test_s3sel_ranking.py::test_the_screen_rejects_every_listed_status_and_keeps_soft_failures_as_warnings` (UNKNOWN code, criterion, OUT_OF_MODEL_RANGE, divergence, SOFT as warning, run FAILED) |
+| 3 evaluation screen | MET | `test_an_entered_junction_temperature_without_the_thermal_analysis_rejects_with_the_rule_status` (after the merge: entered T_j, no thermal analysis → T_j rules UNKNOWN at OP1 → `HARD_RULE_UNKNOWN`, rejected, EMPTY_FEASIBLE_SET); switch test: 650 V → `HARD_RULE_FAIL` TC-03 at all six switches, margin 650·0.8 − 900 = −380 V, and `MISSING_COMPONENT_DATA`; T_j,max 125 °C → `HARD_RULE_FAIL` `thermal.tj_limit_t`, −3.3 K at OP1 (118.3 °C, TV-G08-001); R_th × 4 → `SOLVER_NOT_CONVERGED`; `test_s3sel_ranking.py::test_the_screen_rejects_every_listed_status_and_keeps_soft_failures_as_warnings` (UNKNOWN code, criterion, OUT_OF_MODEL_RANGE, divergence, SOFT as warning, run FAILED) |
 | 4 design never mutated | MET | `test_the_scratch_scope_never_changes_the_design_and_results_are_deterministic`: revision (version, ETag, hashes), lockfile, assignments, rule instances, parameters, envelopes, impact report, variant's revisions and product's variants equal before/after; row counts of 13 tables (runs, outputs, run inputs, results, evidence, assessments, assignments, section D pins, contexts, entity registry, audit events, revisions, variants) equal; the design run stays current; the release check after the selection equals the one before (ids masked) and names no candidate; `test_the_core_search…` (empty positions stay empty) |
 | 5 envelopes regenerated | MET | same test: each candidate's objective covers every context of the design run (OP1 + 4 generated) |
 | 6 Pareto, determinism | MET | switch test: front LSW150 (1), LSW (2), LSW-TWIN (3, equal vector, by reference); base dominated by LSW and twin; HRTH by base, LSW, twin, not LSW150; scratch test: reversed request order → same front, objectives, result digests and output hashes; the base part's scratch objective equals the design run's sum per context and its output hash; `test_s3sel_ranking.py` (dominance, ties, order in both senses, three objectives) |
@@ -127,14 +127,29 @@ Each mutation applied alone in a copy of the tree (`/tmp/s3sel_scratch/mut.py`),
 
 | Kind | What | Evidence reference |
 |---|---|---|
-| UNIT_TEST_RUN | `tests/db/test_s3sel_api.py` (8 tests) | 8 passed in 244 s |
+| UNIT_TEST_RUN | `tests/db/test_s3sel_api.py` (8 tests) | 8 passed in 244 s before the merge |
+| UNIT_TEST_RUN | after merging `task/S3-INT` a89a2ef: `tests/db/test_s3sel_api.py` (9 tests) + `tests/analysis/test_s3sel_ranking.py` | 25 passed (the new test was corrected once: T_j takes OPERATING_POINT contexts only) |
 | UNIT_TEST_RUN | `tests/analysis/test_s3sel_ranking.py` | 16 passed |
 | UNIT_TEST_RUN | targeted: `test_s3imp_api`, `test_s3int_api`, `test_s3comp_api`, `test_s3env_api`, `test_s2st_api`, `tests/contracts`, `tests/api`, `tests/analysis` after the code changes | 1709 passed, 1 xfailed (the OI-140 strict xfail) in 548 s |
 | CALCULATION | B-02 full size (`PEEP_BENCH=1`) | above; JSON in the session (`b02.json`) |
-| UNIT_TEST_RUN | full suite, `PEEP_REQUIRE_DB=1`, PostgreSQL 16, `nice -n 10` | FULL_SUITE |
+| UNIT_TEST_RUN | full suite after the merge (tree of the head commit except this report line), `PEEP_REQUIRE_DB=1`, PostgreSQL 16, `nice -n 10` | **3060 passed, 267 skipped, 1 xfailed** (the OI-140 strict xfail) in 2201 s, exit 0 (baseline after the merge 3025 passed). A first full run before the merge was stopped at 62 % without a failure when the merge instruction arrived |
 | STATIC_REVIEW | `ruff check src tests migrations tools` | All checks passed |
 | BUILD | `python -m peep.api.openapi --check` | up to date |
 | STATIC_REVIEW | services reached inside the scratch scope write no audit event (no audit trigger on the touched tables; `audits_frozen_writes` skips scratch services), so the tenant's audit-chain head is never held by a selection | `grep` of `audit_event` writers in `src` and `migrations/sql` |
+
+## merge of task/S3-INT a89a2ef (lead instruction)
+
+Normal merge (`f63459d`). Conflicts: `register_data.py` (two hunks, resolved row by row: DR-071 and OI-134 from S3-INT's
+round 2, DR-072 and the OI-133 measurement note from S3-SEL; registers regenerated with `build_registers.py`, the
+generated CSV/xlsx/T_governance taken from S3-INT and rebuilt), `generation.py` (imports: `scratch_unit_of_work` and
+`resolve_bindable` both kept). `error_codes.json` merged without conflict: 107 codes, no duplicate, S3-SEL's five and
+the round-2 codes (e.g. `DUPLICATE_QUANTITY_BINDING`) present. After the merge every S3-SEL test passes unchanged; the
+behaviour changes named by the lead (a non-converged or unstable group makes the assessment INCOMPLETE; an entered T_j
+without the thermal analysis gives UNKNOWN on the T_j rules) both reach the selection as rejections with a reason
+(`SOLVER_NOT_CONVERGED` for the R_th × 4 candidate; `HARD_RULE_UNKNOWN` in the new test), never a ranking. The B-02
+figures and the mutation check were measured before the merge (code of `80f6393`); the merge changes `runs.py` (13 lines, convergence-record
+checks), `generation.py` and other WP3 files, not `impact.py` nor the selection service; B-02 and the mutations were not
+re-run after the merge (CPU budget), the full suite was.
 
 ## assumptions
 

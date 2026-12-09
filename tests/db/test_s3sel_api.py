@@ -489,3 +489,25 @@ def test_selection_records_are_insert_only_and_the_artefact_is_verified_on_read(
                       (art,)),
            table="wp2.artifact")
     problem(s.client.get(f"/api/v1/selections/{out['id']}"), 409, "ARTIFACT_HASH_MISMATCH")
+
+
+# ================================================================== acceptance 3: an entered T_j without the thermal loop
+def test_an_entered_junction_temperature_without_the_thermal_analysis_rejects_with_the_rule_status(stack):
+    """S3-THERM round 2 (derived_inputs): with the T_j-limit rules instantiated, an entered T_j and no thermal analysis
+    in the plan, the rules give UNKNOWN; the candidate is rejected with that reason, never ranked."""
+    from .test_s2meth_api import plan
+    from .test_s3int_api import ANALYSES
+    from .test_s3loss_api import POS
+    from .test_s3plan_api import assumed, k
+
+    s = stack
+    rev, ids = switch_design(s)
+    plan(s, rev, *(k(a) for a in ANALYSES if a != "JUNCTION_TEMPERATURE"))
+    put(s, rev, *[assumed(p, d, op("OP1"), v(125, "degC")) for p in POS for d in ("pos.switch.t_j",
+                                                                                 "pos.switch.t_j_diode")])
+    out = select(s, rev, [ids[IGBT]])
+    c = by_ref(out)[mpn(IGBT)]
+    assert out["status"] == "EMPTY_FEASIBLE_SET" and c["outcome"] == "REJECTED"
+    unknown = [r for r in c["rejections"] if r["reason"] == "HARD_RULE_UNKNOWN"]
+    assert {r["rule"] for r in unknown if r["context"] == op("OP1")} == set(TJ_RULES)    # entered T_j: UNKNOWN
+    assert c["objectives"].get("tj_margin") is None
