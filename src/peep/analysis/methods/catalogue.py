@@ -26,7 +26,8 @@ from peep.shared.errors import PortError
 from .base import STATUS_OK, KernelError, resolve_entry, verify_kernel
 
 ROOT = Path(__file__).resolve().parents[4]
-_BIND_KIND = {"self": "DESIGN_OBJECT", "parent": "DESIGN_OBJECT", "port": "PORT_INSTANCE", "net": "NET_INSTANCE"}
+_BIND_KIND = {"self": "DESIGN_OBJECT", "parent": "DESIGN_OBJECT", "port": "PORT_INSTANCE", "net": "NET_INSTANCE",
+              "child": "DESIGN_OBJECT"}           # child:<slot path> (D.3.2; S3-COMP, DR-066)
 
 
 def _catalogue() -> set[str]:

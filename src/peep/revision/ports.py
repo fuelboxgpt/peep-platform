@@ -89,6 +89,7 @@ class VerificationReport:
     mismatches: tuple[str, ...] = ()
     content_hash_ok: bool = True        # NEW (PR-S1-007, N-94): a frozen revision's stored content still hashes to content_hash
     method_hashes_ok: bool = True       # NEW (S2-REL, PR-S2REL-001): section C method hashes and resolutions (AIB §7.2 item 3)
+    component_hashes_ok: bool = True    # NEW (S3-COMP, DR-066): section D content hashes recomputed from the library
 
 
 @dataclass(frozen=True)

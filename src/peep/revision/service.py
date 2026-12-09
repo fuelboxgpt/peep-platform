@@ -69,6 +69,7 @@ def _freeze_assessment(run) -> tuple[str, str]:
 WP2_COPY_TABLES: tuple[tuple[str, str], ...] = (
     ("wp2.lockfile_package_pin", "package_version_id"),
     ("wp2.lockfile_topology_pin", "stage_path"),
+    ("wp2.lockfile_component_pin", "assignment_path"),      # section D (S3-COMP)
 )
 COPY_ATTEMPTS = 3
 
@@ -212,7 +213,7 @@ class RevisionServiceImpl:
         with as_module(c, "peep_wp4a"):
             wp4a_port.copy_rows(c, self.tenant, source, target, id_map)
         ctx.check("create_draft")
-        for table, order in WP2_COPY_TABLES:                          # WP2's own tables: lockfile sections A and B
+        for table, order in WP2_COPY_TABLES:                          # WP2's own tables: lockfile sections A, B and D
             copy_table(c, table, order, source, target, id_map)
         copy_registry(c, self.tenant, source, target, id_map, "WP2")  # WP2's CONTENT: requirements (S2-RUN-a)
         copy_table(c, "req.requirement", "id", source, target, id_map)
@@ -444,7 +445,8 @@ class RevisionServiceImpl:
         # what the verdict covers is said on every freeze result (PR-S2ST-002, D-2 option b)
         cov_line = wp5_runs.coverage_line(run.coverage) if run else None
         out.append((PreconditionResult("P5", True, tuple(p5 + open_findings + [run_line]
-                                                         + ([cov_line] if cov_line else []))), True))
+                                                         + ([cov_line] if cov_line else [])
+                                                         + self._unapproved_components(c, revision))), True))
         # P6: unconnected required terminals (CV-02) and, by GC-08, unbound required ports (PORT_UNBOUND, N-90);
         # reported for a WORKING freeze, blocking for RELEASE
         p6 = [f"{f[0]} {f[2]}" for f in fresh_sys if f[0] in ("CV-02", "PORT_UNBOUND")]
@@ -465,6 +467,7 @@ class RevisionServiceImpl:
                      "to draft and submit again")
         with as_module(c, "peep_wp5"):
             f += wp5_port.unpublished_methods(c, revision)
+        f += RevisionServiceImpl._unapproved_components(c, revision)     # H.3 (S3-COMP)
         if not f:
             return p1
         return PreconditionResult("P1", False, tuple(p1.findings) + tuple(f))
@@ -551,8 +554,48 @@ class RevisionServiceImpl:
         for st in sorted(set(current) & set(pinned)):
             if current[st] != pinned[st]["instantiated_structure_hash"]:
                 f.append(f"B {st}: instantiated_structure_hash differs from the stored structure")
-        # C per GC-01 (APPROVED): S1 has no analysis plan, so no binding is required and C is empty. D: no assignments.
+        # C per GC-01 (APPROVED): S1 has no analysis plan, so no binding is required and C is empty.
+        f += self._section_d_findings(c, revision)                  # D: the assignments, with their content (S3-COMP)
         return PreconditionResult("P1", not f, tuple(f)), stored
+
+    @staticmethod
+    def _section_d_findings(c, revision: UUID) -> list[str]:
+        """Section D equals the component assignments (path, component revision, multiplicity) and each pinned content
+        hash equals the one recomputed from the library rows (I-10; S3-COMP, DR-066). Call as ``peep_wp2``."""
+        from peep.components import ports as comp_port
+        pins = {p: (rid, n, h) for p, rid, n, h in lockfile.component_pins(c, revision)}
+        with as_module(c, "peep_wp4a"):
+            have = {a.path: (a.component_revision_id, a.multiplicity) for a in wp4a_port.assignments(c, revision)}
+        f = []
+        for path in sorted(set(pins) | set(have)):
+            if path not in pins:
+                f.append(f"section D has no pin for the component assignment at {path}")
+            elif path not in have:
+                f.append(f"section D pins {path}, which has no component assignment")
+            elif pins[path][:2] != have[path]:
+                f.append(f"section D pin of {path} differs from its component assignment")
+        with as_module(c, "peep_wp6"):
+            for path, (rid, _, h) in sorted(pins.items()):
+                now = comp_port.recomputed_hash(c, rid)
+                if now != h:
+                    f.append(f"section D {path}: the component revision's content no longer gives the pinned content "
+                             f"hash ({h[:12]}…, recomputed {now[:12] + '…' if now else 'nothing'})")
+        return f
+
+    @staticmethod
+    def _unapproved_components(c, revision: UUID) -> list[str]:
+        """Pinned component revisions that are not APPROVED_FOR_DESIGN (H.3: only those may be assigned in a design
+        intended for RELEASE freeze; in DRAFT and WORKING they are allowed and flagged)."""
+        from peep.components import ports as comp_port
+        out = []
+        pins = lockfile.component_pins(c, revision)
+        with as_module(c, "peep_wp6"):
+            for path, rid, _, _ in pins:
+                p = comp_port.pinnable(c, rid)
+                if p.approval != "APPROVED_FOR_DESIGN":
+                    out.append(f"COMPONENT NOT APPROVED_FOR_DESIGN: {p.reference} at {path}"
+                               + (" (FIXTURE data)" if p.fixture else ""))
+        return out
 
     @staticmethod
     def _p1_plan(c, revision: UUID, p1: PreconditionResult) -> PreconditionResult:
@@ -650,6 +693,8 @@ class RevisionServiceImpl:
             with as_module(c, "peep_wp5"):                        # section C: method hashes and resolutions (PR-S2REL-001)
                 method_find = wp5_port.method_pin_findings(c, revision, pins)
             mism.extend(method_find)
+            comp_find = [m for m in self._section_d_findings(c, revision) if "content" in m]   # D (S3-COMP)
+            mism.extend(comp_find)
             p2 = self._p2(c, revision)
             struct_ok = not doc["B"] or p2.passed
             if not struct_ok:
@@ -674,7 +719,8 @@ class RevisionServiceImpl:
             if got != b["instantiated_structure_hash"]:
                 struct_ok = False
                 mism.append(f"{b['stage_path']}: re-instantiation gives instantiated_structure_hash {got}")
-        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok, not method_find)
+        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok, not method_find,
+                                  not comp_find)
 
     # ------------------------------------------------------------------ S2-REL replay with integrity verification
     _REPLAY = ("SELECT id, design_revision_id, outcome, lockfile_hash, integrity, runtime, runs, created_at "
@@ -730,13 +776,15 @@ class RevisionServiceImpl:
             ver = None
             # the verification stopped: the failed part is false, the parts it never reached are null (PR-S2REL-015)
             integrity = {"lockfile_hash_ok": None, "package_hashes_ok": None, "structure_hashes_ok": None,
-                         "content_hash_ok": None, "method_hashes_ok": None, "stored_results_ok": None,
+                         "content_hash_ok": None, "method_hashes_ok": None, "component_hashes_ok": None,
+                         "stored_results_ok": None,
                          "mismatches": [f"{e.code}: {e}"], "stopped": e.code}
             integrity["structure_hashes_ok" if e.code == "STRUCTURE_HASH_MISMATCH" else "lockfile_hash_ok"] = False
         if ver is not None:
             integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
                          "structure_hashes_ok": ver.structure_hashes_ok, "content_hash_ok": ver.content_hash_ok,
-                         "method_hashes_ok": ver.method_hashes_ok, "stored_results_ok": None,
+                         "method_hashes_ok": ver.method_hashes_ok, "component_hashes_ok": ver.component_hashes_ok,
+                         "stored_results_ok": None,
                          "mismatches": list(ver.mismatches)}
         with self._uow() as c:
             pinned = runtime.stored(c, revision)
@@ -745,7 +793,7 @@ class RevisionServiceImpl:
         rt = {"pinned": pinned, "now": now, "differences": diffs, "information": info,
               "note": None if pinned else "no runtime pins (frozen before OD-06)"}
         ok = all(integrity[k] for k in ("lockfile_hash_ok", "package_hashes_ok", "structure_hashes_ok", "content_hash_ok",
-                                        "method_hashes_ok"))
+                                        "method_hashes_ok", "component_hashes_ok"))
         if not ok:
             # the structure finding is the more specific one (S1 T2-15: an altered structure hash is STRUCTURE_HASH_MISMATCH)
             code = "STRUCTURE_HASH_MISMATCH" if integrity["structure_hashes_ok"] is False else "LOCKFILE_INTEGRITY_FAILURE"

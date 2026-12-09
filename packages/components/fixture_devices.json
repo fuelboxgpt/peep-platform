@@ -1,0 +1,1771 @@
+{
+ "label": "FIXTURE component devices (S3-COMP, S3-Q2 a, DR-066). Illustrative data that exercise the mathematics of G-07…G-11; NOT manufacturer data. Manufacturer and part numbers are fictitious (prefix FIX-). Values come from the worksheet FIXTURE models (worksheets/run_worksheets.py, worksheets/peep_methods.py, Rev 3.0 D.14.2) or, where marked 'author-chosen', were chosen by the author only to make the examples consistent. Datasheet records are FIXTURE: their sha256 is the hash of a label text, not of a PDF.",
+ "manufacturer": {
+  "key": "FIXTURE-MFR",
+  "name": "FIXTURE manufacturer (illustrative, not a real company)",
+  "fixture": true
+ },
+ "devices": [
+  {
+   "mpn": "FIX-IGBTMOD-1200-300",
+   "component_class": "POWER_SEMICONDUCTOR",
+   "component_type": "IGBT_MODULE",
+   "description": "FIXTURE half-bridge IGBT position with co-packed diode (worksheet G-07 IGBT and diode models)",
+   "spec_revision": "A",
+   "datasheet": {
+    "revision_label": "FIX-IGBTMOD-1200-300 rev A",
+    "sha256": "d91303911a9d53d5e1aaacf6572ef2c88e6833c9f29d07bc13f9e929fba7b3f8",
+    "retrieved_on": "2026-12-09",
+    "source_url": null
+   },
+   "facts": [
+    {
+     "key": "v_block_rated",
+     "designator": "MAX",
+     "value": 1200,
+     "unit": "V",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE: 1,200 V class of the H.5 worked example"
+     }
+    },
+    {
+     "key": "i_nom",
+     "designator": "NOM",
+     "value": 300,
+     "unit": "A",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE: the worksheet's switching-energy reference current"
+     }
+    },
+    {
+     "key": "t_j_max",
+     "designator": "MAX",
+     "value": 175,
+     "unit": "degC",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE: H.4 example temperature (FIXTURE)"
+     }
+    },
+    {
+     "key": "r_th_jc",
+     "designator": "MAX",
+     "value": 0.09,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "FIXTURE: D.14.2 R_th,jc,T"
+     }
+    },
+    {
+     "key": "r_th_ch",
+     "designator": "TYP",
+     "value": 0.03,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "FIXTURE: D.14.2 R_th,ch"
+     }
+    },
+    {
+     "key": "r_th_jc_diode",
+     "designator": "MAX",
+     "value": 0.15,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "FIXTURE: D.14.2 R_th,jc,D"
+     }
+    },
+    {
+     "key": "v0",
+     "designator": "TYP",
+     "value": 0.8,
+     "unit": "V",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 25,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "v0",
+     "designator": "TYP",
+     "value": 0.7,
+     "unit": "V",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "r_on",
+     "designator": "TYP",
+     "value": 2.2,
+     "unit": "mohm",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 25,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "r_on",
+     "designator": "TYP",
+     "value": 3.08,
+     "unit": "mohm",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "tc_v0",
+     "designator": "TYP",
+     "value": -1.0,
+     "unit": "mV/K",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "tc_r_on",
+     "designator": "TYP",
+     "value": 0.004,
+     "unit": "1/K",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "e_sw_ref",
+     "designator": "TYP",
+     "value": 60,
+     "unit": "mJ",
+     "source": {
+      "page": 4,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "I_C": {
+       "value": 300,
+       "unit": "A"
+      },
+      "V_CE": {
+       "value": 600,
+       "unit": "V"
+      },
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "k_v_esw",
+     "designator": "TYP",
+     "value": 1.0,
+     "unit": "",
+     "source": {
+      "page": 4,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "tc_esw",
+     "designator": "TYP",
+     "value": 0.003,
+     "unit": "1/K",
+     "source": {
+      "page": 4,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "v0_diode",
+     "designator": "TYP",
+     "value": 0.9,
+     "unit": "V",
+     "source": {
+      "page": 5,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 25,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "v0_diode",
+     "designator": "TYP",
+     "value": 0.75,
+     "unit": "V",
+     "source": {
+      "page": 5,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "r_on_diode",
+     "designator": "TYP",
+     "value": 1.6,
+     "unit": "mohm",
+     "source": {
+      "page": 5,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 25,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "r_on_diode",
+     "designator": "TYP",
+     "value": 2.08,
+     "unit": "mohm",
+     "source": {
+      "page": 5,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "tc_v0_diode",
+     "designator": "TYP",
+     "value": -1.5,
+     "unit": "mV/K",
+     "source": {
+      "page": 5,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "tc_r_on_diode",
+     "designator": "TYP",
+     "value": 0.003,
+     "unit": "1/K",
+     "source": {
+      "page": 5,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "e_rr_ref",
+     "designator": "TYP",
+     "value": 18,
+     "unit": "mJ",
+     "source": {
+      "page": 6,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "I_F": {
+       "value": 300,
+       "unit": "A"
+      },
+      "V_R": {
+       "value": 600,
+       "unit": "V"
+      },
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "k_v_err",
+     "designator": "TYP",
+     "value": 1.0,
+     "unit": "",
+     "source": {
+      "page": 6,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "tc_err",
+     "designator": "TYP",
+     "value": 0.004,
+     "unit": "1/K",
+     "source": {
+      "page": 6,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "foster_r_1",
+     "designator": "TYP",
+     "value": 0.009,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_1",
+     "designator": "TYP",
+     "value": 0.0005,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_r_2",
+     "designator": "TYP",
+     "value": 0.027,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_2",
+     "designator": "TYP",
+     "value": 0.005,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_r_3",
+     "designator": "TYP",
+     "value": 0.036,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_3",
+     "designator": "TYP",
+     "value": 0.05,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_r_4",
+     "designator": "TYP",
+     "value": 0.018,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_4",
+     "designator": "TYP",
+     "value": 0.3,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_r_1",
+     "designator": "TYP",
+     "value": 0.015,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_tau_1",
+     "designator": "TYP",
+     "value": 0.0005,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_r_2",
+     "designator": "TYP",
+     "value": 0.045,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_tau_2",
+     "designator": "TYP",
+     "value": 0.005,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_r_3",
+     "designator": "TYP",
+     "value": 0.06,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_tau_3",
+     "designator": "TYP",
+     "value": 0.05,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_r_4",
+     "designator": "TYP",
+     "value": 0.03,
+     "unit": "K/W",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_diode_tau_4",
+     "designator": "TYP",
+     "value": 0.3,
+     "unit": "s",
+     "source": {
+      "page": 7,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    }
+   ],
+   "curves": [
+    {
+     "key": "v_ce_vs_ic_tj",
+     "curve": {
+      "axes": [
+       {
+        "name": "I_C",
+        "unit": "A",
+        "interpolation": "LINEAR",
+        "values": [
+         0,
+         50,
+         100,
+         150,
+         200,
+         250,
+         300,
+         350,
+         400
+        ]
+       },
+       {
+        "name": "T_j",
+        "unit": "degC",
+        "interpolation": "LINEAR",
+        "values": [
+         25,
+         125,
+         150
+        ]
+       }
+      ],
+      "value": {
+       "name": "V_CE",
+       "unit": "V",
+       "values": [
+        [
+         0.8,
+         0.7,
+         0.675
+        ],
+        [
+         0.91,
+         0.854,
+         0.84
+        ],
+        [
+         1.02,
+         1.008,
+         1.005
+        ],
+        [
+         1.13,
+         1.162,
+         1.17
+        ],
+        [
+         1.24,
+         1.316,
+         1.335
+        ],
+        [
+         1.35,
+         1.47,
+         1.5
+        ],
+        [
+         1.46,
+         1.624,
+         1.665
+        ],
+        [
+         1.57,
+         1.778,
+         1.83
+        ],
+        [
+         1.68,
+         1.932,
+         1.995
+        ]
+       ]
+      },
+      "extrapolation": "FORBIDDEN",
+      "designator": "TYP",
+      "conditions": {},
+      "source": {
+       "page": 3,
+       "figure": "Fig. 1 (FIXTURE)",
+       "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+      },
+      "digitisation": {
+       "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+       "uncertainty": {
+        "rel": 0.0
+       }
+      }
+     }
+    },
+    {
+     "key": "e_sw_vs_ic_tj",
+     "curve": {
+      "axes": [
+       {
+        "name": "I_C",
+        "unit": "A",
+        "interpolation": "LINEAR",
+        "values": [
+         0,
+         50,
+         100,
+         150,
+         200,
+         250,
+         300,
+         350,
+         400
+        ]
+       },
+       {
+        "name": "T_j",
+        "unit": "degC",
+        "interpolation": "LINEAR",
+        "values": [
+         25,
+         125,
+         150
+        ]
+       }
+      ],
+      "value": {
+       "name": "E_sw",
+       "unit": "J",
+       "values": [
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.007,
+         0.01,
+         0.01075
+        ],
+        [
+         0.014,
+         0.02,
+         0.0215
+        ],
+        [
+         0.021,
+         0.03,
+         0.03225
+        ],
+        [
+         0.028,
+         0.04,
+         0.043
+        ],
+        [
+         0.035,
+         0.05,
+         0.05375
+        ],
+        [
+         0.042,
+         0.06,
+         0.0645
+        ],
+        [
+         0.049,
+         0.07,
+         0.07525
+        ],
+        [
+         0.056,
+         0.08,
+         0.086
+        ]
+       ]
+      },
+      "extrapolation": "FORBIDDEN",
+      "designator": "TYP",
+      "conditions": {
+       "V_CE": {
+        "value": 600,
+        "unit": "V"
+       }
+      },
+      "source": {
+       "page": 4,
+       "figure": "Fig. 2 (FIXTURE)",
+       "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+      },
+      "digitisation": {
+       "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+       "uncertainty": {
+        "rel": 0.0
+       }
+      }
+     }
+    },
+    {
+     "key": "v_f_vs_if_tj",
+     "curve": {
+      "axes": [
+       {
+        "name": "I_F",
+        "unit": "A",
+        "interpolation": "LINEAR",
+        "values": [
+         0,
+         50,
+         100,
+         150,
+         200,
+         250,
+         300,
+         350,
+         400
+        ]
+       },
+       {
+        "name": "T_j",
+        "unit": "degC",
+        "interpolation": "LINEAR",
+        "values": [
+         25,
+         125,
+         150
+        ]
+       }
+      ],
+      "value": {
+       "name": "V_F",
+       "unit": "V",
+       "values": [
+        [
+         0.9,
+         0.75,
+         0.7125
+        ],
+        [
+         0.98,
+         0.854,
+         0.8225
+        ],
+        [
+         1.06,
+         0.958,
+         0.9325
+        ],
+        [
+         1.14,
+         1.062,
+         1.0425
+        ],
+        [
+         1.22,
+         1.166,
+         1.1525
+        ],
+        [
+         1.3,
+         1.27,
+         1.2625
+        ],
+        [
+         1.38,
+         1.374,
+         1.3725
+        ],
+        [
+         1.46,
+         1.478,
+         1.4825
+        ],
+        [
+         1.54,
+         1.582,
+         1.5925
+        ]
+       ]
+      },
+      "extrapolation": "FORBIDDEN",
+      "designator": "TYP",
+      "conditions": {},
+      "source": {
+       "page": 5,
+       "figure": "Fig. 3 (FIXTURE)",
+       "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+      },
+      "digitisation": {
+       "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+       "uncertainty": {
+        "rel": 0.0
+       }
+      }
+     }
+    },
+    {
+     "key": "e_rr_vs_if_tj",
+     "curve": {
+      "axes": [
+       {
+        "name": "I_F",
+        "unit": "A",
+        "interpolation": "LINEAR",
+        "values": [
+         0,
+         50,
+         100,
+         150,
+         200,
+         250,
+         300,
+         350,
+         400
+        ]
+       },
+       {
+        "name": "T_j",
+        "unit": "degC",
+        "interpolation": "LINEAR",
+        "values": [
+         25,
+         125,
+         150
+        ]
+       }
+      ],
+      "value": {
+       "name": "E_rr",
+       "unit": "J",
+       "values": [
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.0018,
+         0.003,
+         0.0033
+        ],
+        [
+         0.0036,
+         0.006,
+         0.0066
+        ],
+        [
+         0.0054,
+         0.009,
+         0.0099
+        ],
+        [
+         0.0072,
+         0.012,
+         0.0132
+        ],
+        [
+         0.009,
+         0.015,
+         0.0165
+        ],
+        [
+         0.0108,
+         0.018,
+         0.0198
+        ],
+        [
+         0.0126,
+         0.021,
+         0.0231
+        ],
+        [
+         0.0144,
+         0.024,
+         0.0264
+        ]
+       ]
+      },
+      "extrapolation": "FORBIDDEN",
+      "designator": "TYP",
+      "conditions": {
+       "V_R": {
+        "value": 600,
+        "unit": "V"
+       }
+      },
+      "source": {
+       "page": 6,
+       "figure": "Fig. 4 (FIXTURE)",
+       "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+      },
+      "digitisation": {
+       "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+       "uncertainty": {
+        "rel": 0.0
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "mpn": "FIX-IGBTMOD-650-300",
+   "component_class": "POWER_SEMICONDUCTOR",
+   "component_type": "IGBT_MODULE",
+   "description": "FIXTURE 650 V class switch for the TC-03 negative case (H.5)",
+   "spec_revision": "A",
+   "datasheet": {
+    "revision_label": "FIX-IGBTMOD-650-300 rev A",
+    "sha256": "909fcc6aa2eb4be6c745f0ef311c9c620d974b28e65df644c282573ce97d4a66",
+    "retrieved_on": "2026-12-09",
+    "source_url": null
+   },
+   "facts": [
+    {
+     "key": "v_block_rated",
+     "designator": "MAX",
+     "value": 650,
+     "unit": "V",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE: a 650 V class device, rejected by TC-03 in the H.5 worked example"
+     }
+    },
+    {
+     "key": "i_nom",
+     "designator": "NOM",
+     "value": 300,
+     "unit": "A",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE"
+     }
+    },
+    {
+     "key": "r_th_jc",
+     "designator": "MAX",
+     "value": 0.09,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "FIXTURE"
+     }
+    }
+   ],
+   "curves": []
+  },
+  {
+   "mpn": "FIX-DIODE-1200-300",
+   "component_class": "POWER_SEMICONDUCTOR",
+   "component_type": "DIODE",
+   "description": "FIXTURE discrete diode (worksheet G-07 diode model)",
+   "spec_revision": "A",
+   "datasheet": {
+    "revision_label": "FIX-DIODE-1200-300 rev A",
+    "sha256": "879d3d4787f3733090a8d0499b0b170de93018dd1eaa986f40cb933f424c04d4",
+    "retrieved_on": "2026-12-09",
+    "source_url": null
+   },
+   "facts": [
+    {
+     "key": "v_block_rated",
+     "designator": "MAX",
+     "value": 1200,
+     "unit": "V",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE: V_RRM, 1,200 V class"
+     }
+    },
+    {
+     "key": "i_nom",
+     "designator": "NOM",
+     "value": 300,
+     "unit": "A",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE"
+     }
+    },
+    {
+     "key": "r_th_jc",
+     "designator": "MAX",
+     "value": 0.15,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "FIXTURE: D.14.2 R_th,jc,D"
+     }
+    },
+    {
+     "key": "v0",
+     "designator": "TYP",
+     "value": 0.9,
+     "unit": "V",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 25,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "v0",
+     "designator": "TYP",
+     "value": 0.75,
+     "unit": "V",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "r_on",
+     "designator": "TYP",
+     "value": 1.6,
+     "unit": "mohm",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 25,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "r_on",
+     "designator": "TYP",
+     "value": 2.08,
+     "unit": "mohm",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "tc_v0",
+     "designator": "TYP",
+     "value": -1.5,
+     "unit": "mV/K",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "tc_r_on",
+     "designator": "TYP",
+     "value": 0.003,
+     "unit": "1/K",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "e_rr_ref",
+     "designator": "TYP",
+     "value": 18,
+     "unit": "mJ",
+     "source": {
+      "page": 4,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     },
+     "conditions": {
+      "I_F": {
+       "value": 300,
+       "unit": "A"
+      },
+      "V_R": {
+       "value": 600,
+       "unit": "V"
+      },
+      "T_j": {
+       "value": 125,
+       "unit": "degC"
+      }
+     }
+    },
+    {
+     "key": "k_v_err",
+     "designator": "TYP",
+     "value": 1.0,
+     "unit": "",
+     "source": {
+      "page": 4,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "tc_err",
+     "designator": "TYP",
+     "value": 0.004,
+     "unit": "1/K",
+     "source": {
+      "page": 4,
+      "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+     }
+    },
+    {
+     "key": "foster_r_1",
+     "designator": "TYP",
+     "value": 0.015,
+     "unit": "K/W",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_1",
+     "designator": "TYP",
+     "value": 0.0005,
+     "unit": "s",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_r_2",
+     "designator": "TYP",
+     "value": 0.045,
+     "unit": "K/W",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_2",
+     "designator": "TYP",
+     "value": 0.005,
+     "unit": "s",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_r_3",
+     "designator": "TYP",
+     "value": 0.06,
+     "unit": "K/W",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_3",
+     "designator": "TYP",
+     "value": 0.05,
+     "unit": "s",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_r_4",
+     "designator": "TYP",
+     "value": 0.03,
+     "unit": "K/W",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    },
+    {
+     "key": "foster_tau_4",
+     "designator": "TYP",
+     "value": 0.3,
+     "unit": "s",
+     "source": {
+      "page": 5,
+      "note": "FIXTURE, author-chosen: four Foster pairs whose resistances sum to the worksheet R_th,jc (D.14.2); time constants illustrative, no source"
+     }
+    }
+   ],
+   "curves": [
+    {
+     "key": "v_f_vs_if_tj",
+     "curve": {
+      "axes": [
+       {
+        "name": "I_F",
+        "unit": "A",
+        "interpolation": "LINEAR",
+        "values": [
+         0,
+         50,
+         100,
+         150,
+         200,
+         250,
+         300,
+         350,
+         400
+        ]
+       },
+       {
+        "name": "T_j",
+        "unit": "degC",
+        "interpolation": "LINEAR",
+        "values": [
+         25,
+         125,
+         150
+        ]
+       }
+      ],
+      "value": {
+       "name": "V_F",
+       "unit": "V",
+       "values": [
+        [
+         0.9,
+         0.75,
+         0.7125
+        ],
+        [
+         0.98,
+         0.854,
+         0.8225
+        ],
+        [
+         1.06,
+         0.958,
+         0.9325
+        ],
+        [
+         1.14,
+         1.062,
+         1.0425
+        ],
+        [
+         1.22,
+         1.166,
+         1.1525
+        ],
+        [
+         1.3,
+         1.27,
+         1.2625
+        ],
+        [
+         1.38,
+         1.374,
+         1.3725
+        ],
+        [
+         1.46,
+         1.478,
+         1.4825
+        ],
+        [
+         1.54,
+         1.582,
+         1.5925
+        ]
+       ]
+      },
+      "extrapolation": "FORBIDDEN",
+      "designator": "TYP",
+      "conditions": {},
+      "source": {
+       "page": 5,
+       "figure": "Fig. 3 (FIXTURE)",
+       "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+      },
+      "digitisation": {
+       "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+       "uncertainty": {
+        "rel": 0.0
+       }
+      }
+     }
+    },
+    {
+     "key": "e_rr_vs_if_tj",
+     "curve": {
+      "axes": [
+       {
+        "name": "I_F",
+        "unit": "A",
+        "interpolation": "LINEAR",
+        "values": [
+         0,
+         50,
+         100,
+         150,
+         200,
+         250,
+         300,
+         350,
+         400
+        ]
+       },
+       {
+        "name": "T_j",
+        "unit": "degC",
+        "interpolation": "LINEAR",
+        "values": [
+         25,
+         125,
+         150
+        ]
+       }
+      ],
+      "value": {
+       "name": "E_rr",
+       "unit": "J",
+       "values": [
+        [
+         0.0,
+         0.0,
+         0.0
+        ],
+        [
+         0.0018,
+         0.003,
+         0.0033
+        ],
+        [
+         0.0036,
+         0.006,
+         0.0066
+        ],
+        [
+         0.0054,
+         0.009,
+         0.0099
+        ],
+        [
+         0.0072,
+         0.012,
+         0.0132
+        ],
+        [
+         0.009,
+         0.015,
+         0.0165
+        ],
+        [
+         0.0108,
+         0.018,
+         0.0198
+        ],
+        [
+         0.0126,
+         0.021,
+         0.0231
+        ],
+        [
+         0.0144,
+         0.024,
+         0.0264
+        ]
+       ]
+      },
+      "extrapolation": "FORBIDDEN",
+      "designator": "TYP",
+      "conditions": {
+       "V_R": {
+        "value": 600,
+        "unit": "V"
+       }
+      },
+      "source": {
+       "page": 6,
+       "figure": "Fig. 4 (FIXTURE)",
+       "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+      },
+      "digitisation": {
+       "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+       "uncertainty": {
+        "rel": 0.0
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "mpn": "FIX-CAP-FILM-1000U-900V",
+   "component_class": "CAPACITOR",
+   "component_type": "FILM_CAPACITOR",
+   "description": "FIXTURE DC-link film capacitor",
+   "spec_revision": "A",
+   "datasheet": {
+    "revision_label": "FIX-CAP-FILM-1000U-900V rev A",
+    "sha256": "efbc6127028774b7b332328af7cfa2edc7deacc2ed73c645088fe7d2888616fa",
+    "retrieved_on": "2026-12-09",
+    "source_url": null
+   },
+   "facts": [
+    {
+     "key": "c_rated",
+     "designator": "NOM",
+     "value": 1000,
+     "unit": "uF",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE, author-chosen: three units in parallel give the worksheet's 15 mOhm bank ESR (TV-G03 102.7 W) and more than the hold-up C_min 2.857 mF (TV-G03-001)"
+     }
+    },
+    {
+     "key": "c_tolerance",
+     "designator": "MAX",
+     "value": 0.05,
+     "unit": "",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE, author-chosen"
+     }
+    },
+    {
+     "key": "v_rated_dc",
+     "designator": "MAX",
+     "value": 900,
+     "unit": "V",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE, author-chosen: above the 800 V envelope of H.5"
+     }
+    },
+    {
+     "key": "esr",
+     "designator": "TYP",
+     "value": 45,
+     "unit": "mohm",
+     "source": {
+      "page": 2,
+      "note": "FIXTURE, author-chosen: three units in parallel give the worksheet's 15 mOhm bank ESR (TV-G03 102.7 W) and more than the hold-up C_min 2.857 mF (TV-G03-001); the worksheet gives no frequency or temperature for the ESR"
+     }
+    },
+    {
+     "key": "i_ripple_rated",
+     "designator": "MAX",
+     "value": 40,
+     "unit": "A",
+     "source": {
+      "page": 2,
+      "note": "FIXTURE, author-chosen: three units exceed the worksheet's 82.75 A"
+     }
+    },
+    {
+     "key": "t_op_max",
+     "designator": "MAX",
+     "value": 85,
+     "unit": "degC",
+     "source": {
+      "page": 1,
+      "note": "FIXTURE, author-chosen"
+     }
+    }
+   ],
+   "curves": []
+  },
+  {
+   "mpn": "FIX-CORE-A",
+   "component_class": "MAGNETIC",
+   "component_type": "MAGNETIC_CORE",
+   "description": "FIXTURE core CORE-A of the G-10 example catalogue",
+   "spec_revision": "A",
+   "datasheet": {
+    "revision_label": "FIX-CORE-A rev A",
+    "sha256": "7282d232b5debd0cf7c9535549abb3092db01ff0da803b02b1883ca68674537e",
+    "retrieved_on": "2026-12-09",
+    "source_url": null
+   },
+   "facts": [
+    {
+     "key": "a_e",
+     "designator": "NOM",
+     "value": 0.001,
+     "unit": "m**2",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "a_w",
+     "designator": "NOM",
+     "value": 0.002,
+     "unit": "m**2",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "mlt",
+     "designator": "NOM",
+     "value": 0.3,
+     "unit": "m",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "v_e",
+     "designator": "NOM",
+     "value": 0.0006,
+     "unit": "m**3",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "r_th_sa",
+     "designator": "TYP",
+     "value": 0.25,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_k",
+     "designator": "TYP",
+     "value": 1.2,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_alpha",
+     "designator": "TYP",
+     "value": 1.51,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_beta",
+     "designator": "TYP",
+     "value": 1.74,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    }
+   ],
+   "curves": []
+  },
+  {
+   "mpn": "FIX-CORE-B",
+   "component_class": "MAGNETIC",
+   "component_type": "MAGNETIC_CORE",
+   "description": "FIXTURE core CORE-B of the G-10 example catalogue",
+   "spec_revision": "A",
+   "datasheet": {
+    "revision_label": "FIX-CORE-B rev A",
+    "sha256": "b2779a3d46263e140cc87cb400a76224ab42518cba2ecb286aa68035430285d0",
+    "retrieved_on": "2026-12-09",
+    "source_url": null
+   },
+   "facts": [
+    {
+     "key": "a_e",
+     "designator": "NOM",
+     "value": 0.0015,
+     "unit": "m**2",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "a_w",
+     "designator": "NOM",
+     "value": 0.004,
+     "unit": "m**2",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "mlt",
+     "designator": "NOM",
+     "value": 0.36,
+     "unit": "m",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "v_e",
+     "designator": "NOM",
+     "value": 0.001,
+     "unit": "m**3",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "r_th_sa",
+     "designator": "TYP",
+     "value": 0.18,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_k",
+     "designator": "TYP",
+     "value": 1.2,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_alpha",
+     "designator": "TYP",
+     "value": 1.51,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_beta",
+     "designator": "TYP",
+     "value": 1.74,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    }
+   ],
+   "curves": []
+  },
+  {
+   "mpn": "FIX-CORE-C",
+   "component_class": "MAGNETIC",
+   "component_type": "MAGNETIC_CORE",
+   "description": "FIXTURE core CORE-C of the G-10 example catalogue (first feasible core, TV-G09-002)",
+   "spec_revision": "A",
+   "datasheet": {
+    "revision_label": "FIX-CORE-C rev A",
+    "sha256": "6efe1b27b108970c600f027c20ed0db24cdf4c5fe79255f4143b80ac16ff2383",
+    "retrieved_on": "2026-12-09",
+    "source_url": null
+   },
+   "facts": [
+    {
+     "key": "a_e",
+     "designator": "NOM",
+     "value": 0.002,
+     "unit": "m**2",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "a_w",
+     "designator": "NOM",
+     "value": 0.0045,
+     "unit": "m**2",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "mlt",
+     "designator": "NOM",
+     "value": 0.4,
+     "unit": "m",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "v_e",
+     "designator": "NOM",
+     "value": 0.0014,
+     "unit": "m**3",
+     "source": {
+      "page": 1,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "r_th_sa",
+     "designator": "TYP",
+     "value": 0.14,
+     "unit": "K/W",
+     "source": {
+      "page": 2,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_k",
+     "designator": "TYP",
+     "value": 1.2,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_alpha",
+     "designator": "TYP",
+     "value": 1.51,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    },
+    {
+     "key": "steinmetz_beta",
+     "designator": "TYP",
+     "value": 1.74,
+     "unit": "",
+     "source": {
+      "page": 3,
+      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+     }
+    }
+   ],
+   "curves": []
+  }
+ ]
+}

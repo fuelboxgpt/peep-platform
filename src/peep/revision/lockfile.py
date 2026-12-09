@@ -6,8 +6,10 @@ transaction after switching to ``peep_wp2``; they never write the tables themsel
 lockfile_hash (SRC Rev 1.1 §7.2): SHA-256 over canonical JSON of all sections except the hash itself. The header
 fields other than the hash are part of the hashed text. Section C follows GC-01 (APPROVED): exactly the method
 resolutions of the analysis plan, empty while the plan is empty; the plan is the engineer's explicit list (DR-055
-item 3) and WP5 pins its resolutions through ``pin_method`` / ``unpin_method``. D is empty without component
-assignments. Section E (runtime pins, OD-06 APPROVED by DR-062) is written with the header at submit by
+item 3) and WP5 pins its resolutions through ``pin_method`` / ``unpin_method``. D (S3-COMP, DR-066; I-10) holds one
+pin per component assignment — the assigned path, the component revision reference ``mfr:MPN#spec_revision``, the
+multiplicity and the component revision's content hash — written by WP4A's assignment service through
+``pin_component`` / ``unpin_component``; it is empty without assignments, so older lockfiles keep their hash. Section E (runtime pins, OD-06 APPROVED by DR-062) is written with the header at submit by
 ``peep.revision.runtime``; a lockfile with E is ``peep-lockfile/0.2``. Lockfiles generated before DR-062 are
 ``peep-lockfile/0.1`` without E and keep their hash: the hash covers E only when E is present.
 """
@@ -86,6 +88,46 @@ def method_pins(c, revision: UUID) -> dict[str, UUID]:
         (revision,)).fetchall()}
 
 
+def pin_component(c, tenant: UUID, revision: UUID, path: str, component_revision_id: UUID, multiplicity: int,
+                  content_hash: str, package_version_ids: list[UUID] | tuple[UUID, ...] = ()) -> None:
+    """Section D: the pin of one assignment (replaced when the path is re-assigned). The PARAMETER packages whose
+    read-through definitions the assignment uses go into section A first (S3-COMP, DR-066)."""
+    for pid in package_version_ids:
+        pin_packages(c, tenant, revision, pid)
+    c.execute("DELETE FROM wp2.lockfile_component_pin WHERE design_revision_id = %s AND assignment_path = %s",
+              (revision, path))
+    c.execute("INSERT INTO wp2.lockfile_component_pin (tenant_id, design_revision_id, assignment_path, "
+              "component_revision_id, multiplicity, content_hash) VALUES (%s,%s,%s,%s,%s,%s)",
+              (tenant, revision, path, component_revision_id, multiplicity, content_hash))
+
+
+def unpin_component(c, revision: UUID, path: str) -> None:
+    c.execute("DELETE FROM wp2.lockfile_component_pin WHERE design_revision_id = %s AND assignment_path = %s",
+              (revision, path))
+
+
+def component_pins(c, revision: UUID) -> list[tuple[str, UUID, int, str]]:
+    """Section D as (assignment path, component revision id, multiplicity, content hash), by path."""
+    return [(r[0], r[1], r[2], r[3].strip()) for r in c.execute(
+        "SELECT assignment_path, component_revision_id, multiplicity, content_hash FROM wp2.lockfile_component_pin "
+        "WHERE design_revision_id = %s ORDER BY assignment_path", (revision,)).fetchall()]
+
+
+def section_d(c, revision: UUID) -> list[dict[str, Any]]:
+    """Section D in the shape of contracts/schemas/domain/lockfile.schema.json (references from MOD-07's port)."""
+    pins = component_pins(c, revision)
+    if not pins:
+        return []
+    from peep.components import ports as comp_port
+    from peep.db.session import as_module
+    out = []
+    with as_module(c, "peep_wp6"):
+        for path, rid, n, h in pins:
+            ref = comp_port.pinnable(c, rid).reference
+            out.append({"assignment_path": path, "component_revision": ref, "multiplicity": n, "content_hash": h})
+    return out
+
+
 def update_instantiated_hash(c, revision: UUID, stage_path: str, instantiated_structure_hash: str) -> None:
     """Section B follows the structure while the revision is DRAFT (binding changes it; CX-CL-11c-D-002)."""
     c.execute("UPDATE wp2.lockfile_topology_pin SET instantiated_structure_hash = %s "
@@ -149,7 +191,7 @@ def sections(c, revision: UUID) -> dict[str, Any]:
             "FROM wp2.lockfile_method_pin m JOIN wp5.method_version v ON v.id = m.method_version_id "
             "JOIN wp2.package_version p ON p.id = m.package_version_id WHERE m.design_revision_id = %s "
             "ORDER BY m.binding_key", (revision,)).fetchall()]
-    return {"A": a, "B": b, "C": c_, "D": []}
+    return {"A": a, "B": b, "C": c_, "D": section_d(c, revision)}
 
 
 def lockfile_hash(header: dict[str, Any], body: dict[str, Any]) -> str:

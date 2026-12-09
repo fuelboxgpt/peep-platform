@@ -1075,6 +1075,78 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "This allocation target does not take the requirement"
+    },
+    {
+      "code": "COMPONENT_REVISION_LOCKED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "The component revision is LOCKED: its facts and curves cannot change (I-10); a correction is a new spec revision",
+      "owner": "WP6",
+      "source": "S3-COMP (NEW, PROPOSED, DR-066)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Component revision {revision} is locked; enter a new spec revision"
+    },
+    {
+      "code": "COMPONENT_REVISION_OPEN",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "The component revision is still OPEN: lock it before it is reviewed, approved or assigned",
+      "owner": "WP6",
+      "source": "S3-COMP (NEW, PROPOSED, DR-066)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Component revision {revision} is open; lock it first"
+    },
+    {
+      "code": "COMPONENT_REVISION_CONFLICT",
+      "http_status": 409,
+      "retryable": "after_reload",
+      "meaning": "Stale component revision version (If-Match \"comp-<n>\")",
+      "owner": "WP6",
+      "source": "S3-COMP (NEW, PROPOSED, DR-066)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "The component revision changed since you loaded it; reload and retry"
+    },
+    {
+      "code": "COMPONENT_ROLE_MISMATCH",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "The position has no component role, or its role does not accept this component type",
+      "owner": "WP4A",
+      "source": "S3-COMP (NEW, PROPOSED, DR-066)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{element_path} (role {role}) does not accept this component"
+    },
+    {
+      "code": "FACT_KEY_UNKNOWN",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "The spec-fact key is not in the component vocabulary",
+      "owner": "WP6",
+      "source": "S3-COMP (NEW, PROPOSED, DR-066)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Spec-fact key {key} is not known"
+    },
+    {
+      "code": "MISSING_COMPONENT_DATA",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Per-context status: the assigned component revision has no data for a read-through input (no fact or curve); the value is never defaulted",
+      "owner": "WP6",
+      "source": "Rev 3.0 C.12 MOD-07 error handling; G-07 item 10 (S3-COMP, DR-066)",
+      "http_mapping": "NEW",
+      "surface": "RESULT_STATUS",
+      "severity": "ERROR",
+      "user_message": "Component data missing: {details}"
     }
   ],
   "surface_values": {

@@ -55,7 +55,7 @@ import pint
 import psycopg
 from psycopg.types.json import Jsonb
 
-from peep.analysis import planner
+from peep.analysis import planner, read_through
 from peep.analysis.allocations import (
     _definition,
     _leaves,
@@ -144,6 +144,8 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
         else:
             findings.append(f"NOTE: {bkey} in context {ckey} is not read by an S2 run (only DESIGN_WIDE and "
                             "operating points)")
+    # S3-COMP (DR-066): spec facts of assigned components, read through as DATASHEET values (none without assignments)
+    read_through.bind_component_data(c, revision, raw, sources, findings)
     with as_module(c, "peep_wp2"):
         reqs = {r.id: r for r in wp2_req.list_requirements(c, revision)}
     for rid, stage, idef, ibind in sorted(c.execute(
@@ -212,7 +214,7 @@ def _bad_port(man: dict[str, Any], stage: str, ports: dict[str, list[str]] | Non
     for kind in ("inputs", "outputs"):
         for io in man[kind]:
             bind = method_bind(io["bind"])
-            if bind != "self" and bind.split(":", 1)[1] not in ports.get(stage, []):
+            if bind.startswith("self:") and bind.split(":", 1)[1] not in ports.get(stage, []):
                 return (f"PATH_NOT_FOUND: {kind[:-1]} {io['name']} binds {io['bind']}, but the stage object at {stage} "
                         f"has no port {bind.split(':', 1)[1]} (ports: {', '.join(ports.get(stage, [])) or 'none'})")
     return None
@@ -573,6 +575,9 @@ def coverage(c, revision: UUID) -> dict[str, Any]:
     with as_module(c, "peep_wp2"):
         stages = wp2_lockfile.topology_pins(c, revision)
     have = {(sp, k) for _, sp, k, *_ in _instances(c, revision)}
+    # a topology rule instantiated on the objects of a stage (OBJECT scope, S3-COMP P-16) covers the rule at that stage
+    have |= {(sp, k) for sp, k in c.execute("SELECT rule_stage_path, constraint_key FROM wp5.constraint_instance "
+                                            "WHERE design_revision_id = %s AND origin = 'TOPOLOGY_RULE'", (revision,))}
     missing = []
     for sp, tr in stages:
         (rules,), = c.execute("SELECT constraints FROM wp4a.topology_revision WHERE id = %s", (tr,)).fetchall()

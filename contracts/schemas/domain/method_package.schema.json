@@ -26,8 +26,8 @@
     "method_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"},
     "bind": {
       "type": "string",
-      "pattern": "^(self|parent|port:[A-Z][A-Z0-9_]*|net:[a-z][a-z0-9_]*)$",
-      "description": "Binding relative to the object the method is applied to (D.3.2; no global keys, C-4)"
+      "pattern": "^(self|parent|port:[A-Z][A-Z0-9_]*|net:[a-z][a-z0-9_]*|child:[A-Za-z][A-Za-z0-9_]{0,63}(\\[[A-Za-z0-9_,-]+\\])?(/[A-Za-z][A-Za-z0-9_]{0,63}(\\[[A-Za-z0-9_,-]+\\])?)*)$",
+      "description": "Binding relative to the object the method is applied to (D.3.2; no global keys, C-4). child:<slot path> (NEW, S3-COMP, DR-066, PROPOSED): a descendant position, e.g. child:cap_bank, whose read-through component data the method reads"
     },
     "io": {
       "type": "object",
