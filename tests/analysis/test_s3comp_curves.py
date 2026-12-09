@@ -134,3 +134,16 @@ def test_binds_that_runs_do_not_resolve_fail_the_run(bind):
     man = {"inputs": [{"name": "x", "definition": "pos.cap_bank.esr", "bind": bind}], "outputs": []}
     assert _bad_port(man, "sys/dclink[1]", None).startswith("PATH_NOT_FOUND: input x binds " + bind)
     assert _bad_port(man | {"inputs": [{"name": "x", "bind": "child:cap_bank"}]}, "sys/dclink[1]", None) is None
+
+
+def test_read_through_reports_a_fact_whose_unit_does_not_convert():
+    """PR-S3COMP-019: one matching fact whose unit does not convert to the definition's unit gives a reason (the run
+    binds MISSING_COMPONENT_DATA), never an IndexError."""
+    from types import SimpleNamespace
+
+    from peep.analysis.read_through import _value
+    f = SimpleNamespace(key="v_block_rated", designator="MAX", value=1200.0, unit="V", conditions={})
+    info = SimpleNamespace(reference="FIXTURE-MFR:X#A", facts=(f,))
+    assert _value({"fact": "v_block_rated"}, info, 1, "V") == (1200.0, None)
+    value, why = _value({"fact": "v_block_rated"}, info, 1, "A")
+    assert value is None and why == "FIXTURE-MFR:X#A fact v_block_rated in 'V' does not convert to 'A'"

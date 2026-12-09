@@ -61,20 +61,33 @@ def show_fact(f) -> str:
     return f"{f.key} {f.designator} = {f.value:g} {f.unit}" + (f" at {cond}" if cond else "")
 
 
-def curve_candidates(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    """Every stored curve document ``key`` of a component revision whose conditions include ``conditions``."""
+def curve_candidates(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None,
+                     designator: str | None = None) -> list[dict[str, Any]]:
+    """Every stored curve document ``key`` of a component revision whose conditions include ``conditions`` and, when
+    ``designator`` is given, whose designator is ``designator`` (a document without one is TYP, as entered)."""
     info = load_revision(c, revision_id)
     want = conditions or {}
     return [x.document for x in info.curves
-            if x.key == key and all(x.document.get("conditions", {}).get(n) == q for n, q in want.items())]
+            if x.key == key and (designator is None or x.document.get("designator", "TYP") == designator)
+            and all(x.document.get("conditions", {}).get(n) == q for n, q in want.items())]
 
 
-def curve(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None) -> dict[str, Any] | None:
-    """The one curve ``key`` whose conditions include ``conditions`` (S3-LOSS reads E_on/E_off/V_CE curves through this
-    and evaluates them with ``curve_value``). None when no curve or several match: a choice among candidates is never
-    made by order (PR-S3COMP-002 class); ``curve_candidates`` lists them for the finding."""
-    found = curve_candidates(c, revision_id, key, conditions)
-    return found[0] if len(found) == 1 else None
+def curve(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None,
+          designator: str | None = None) -> dict[str, Any] | None:
+    """The one curve ``key`` whose conditions include ``conditions`` (and of ``designator``, when given), for a caller
+    that evaluates it with ``curve_value``. The rule is the one for facts (DR-066 item 8, PR-S3COMP-018): exactly one
+    match is returned; no match returns None; several matches raise PortError MISSING_COMPONENT_DATA whose details list
+    the candidates (key, designator, conditions), so the caller writes the finding. A choice among candidates is never
+    made by order. The positional signature of S3-COMP round 1 is kept (``designator`` is a new trailing keyword)."""
+    found = curve_candidates(c, revision_id, key, conditions, designator)
+    if len(found) > 1:
+        cands = sorted(({"key": key, "designator": d.get("designator", "TYP"), "conditions": d.get("conditions", {})}
+                        for d in found), key=lambda x: (x["designator"], repr(sorted(x["conditions"].items()))))
+        raise PortError("MISSING_COMPONENT_DATA",
+                        f"{len(found)} curves {key}" + (f" {designator}" if designator else "")
+                        + " match and the caller does not say which one to read",
+                        details={"key": key, "designator": designator, "candidates": cands})
+    return found[0] if found else None
 
 
 def curve_value(document: dict[str, Any], point: dict[str, float]) -> C.CurveValue:
