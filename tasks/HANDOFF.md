@@ -1,6 +1,6 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-09 ~03:20 IST, at the commit that writes this line (S2-REL merged as #32; dashboard refreshed; next: S2 stage review in a new chat).
+Last updated: 2026-12-09 ~06:15 IST (S2 stage review done: REWORK_REQUIRED; fixes pushed, NOT yet re-checked; work stopped by the owner because of usage; continue in a new chat).
 Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 1. What PEEP is and who does what
@@ -44,26 +44,47 @@ The dashboard "Reviews" table lists every round and its verdict.
 | Item | State |
 |---|---|
 | main | S0 + S1 complete (Codex S1 ACCEPT, PR #17); S2-entry (#18); GD-01 engine comparison (#19, **DR-050: PEEP's own evaluator, gate GD passed**); CL-04b WP4A change sheet + Appendix A corrections (#20); CL-07b REST API + local Docker stack (#21); status sync (#22) |
-| Open PR | **status/s2-rel-merged** (dashboard data: S2-REL merged, reviews, DR-063; handoff) — waiting for the owner merge. **S2-REL merged** (#32, DR-062, DR-063): section E runtime pins, RELEASE P7–P9 + read-only release check, replay with integrity verification + quarantine, switch-state checks (T2-23), screens; 3 review rounds, ACCEPT. Earlier: S2-RUN-b (#30), S2-RUN-a (#29) |
+| Open PR | **status/s2-stage-review** (this handoff and the dashboard generator) — waiting for the owner merge; #33 (status/s2-rel-merged) is merged. **S2-REL merged** (#32, DR-062, DR-063): section E runtime pins, RELEASE P7–P9 + read-only release check, replay with integrity verification + quarantine, switch-state checks (T2-23), screens; 3 review rounds, ACCEPT. Earlier: S2-RUN-b (#30), S2-RUN-a (#29) |
 | S2-METH | **Merged** (PR #28): method package format, frozen kernels, `dc.min_voltage_2l`, analysis plan + resolution, section C, DR-055/056; open items OI-065, OI-066 (S2-RUN) |
 | Checkpoint GE | 4 of 4 decided: Q-12, Q-13, Q-17 (DR-058, 8 Dec); OD-06 (DR-062, 9 Dec: option A, section E built in S2-REL; container digest information only; replay on a different runtime runs and reports). Gate passes at S2 exit |
 | S2-EVAL | **Merged** (PR #27): production evaluator `src/peep/analysis/evaluator/`, 3 review rounds (r3 ACCEPT), DR-053, DR-054; open items OI-063 (k_v range check, S2-METH), OI-064 (deciding-branch tracking, S2-RUN) |
 | UI-01b | **Merged** (PR #26): design workspace; passkey deferred (DR-052, OI-062 — renumbered from a duplicate OI-061) |
 | UI-01a | **Merged** (PR #25): web page served by the API, workspace pages, N-111/N-112/N-115/N-116/N-117 |
 | Decision pack | DCP-001 §7: D-07 closed except W-16 and P-01/P-02; D-16 partly closed (closes with the lost-capabilities follow-up) |
-| Tests | 2,278 passed + 267 skipped on main after S2-REL; UI: 30 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
+| Tests | 2,278 passed + 267 skipped on main after S2-REL (2,323 + 267 on `task/S2-ST`); UI: 30 unit tests + Playwright workspace test (CI runs it on the runner's Google Chrome: Playwright 1.57 cannot install Chromium on ubuntu-26.04) (incl. GD-01 spike tests when the `spike-gd01` extra is installed); CI jobs `test` and `stack` |
 | Owner checks | **PT-01 (install) and PT-02 (health) PASSED** on the owner's Windows PC, 2026-12-08 (app log: six packages published, server up). PT-03…PT-09 still open (PT-03 waits for S2-RUN) |
 | EWO repo | `fuelboxgpt/engineering-workflow-orchestrator` attached read-only: source PDFs (WP4A, S1 Rev 0.2, CP, AIB, v2.3) in `projects/PEEP/source/`; lineage comparison and disagreement register in `audit/consolidated/` |
 | Dashboard | Refreshed **at least every 15 minutes while work is running** and after every finished step (owner, 9 Dec; replaces 7 Dec "after every finished task only"), from `tools/dashboard/status.py` |
 | Usage limit | Agents stop at the 5-hour limit; resume each with SendMessage (work saved in its /tmp clone; restart its PostgreSQL). Run one reviewer at a time |
 
-## 5. Next steps, in order (no new task until the owner agrees)
+## 5. Next steps, in order (owner, 9 Dec 06:08: nothing runs until he says so)
 
-1. **S2-REVIEW** (new chat; S2-REL merged #32): whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067 (DIRECT/DERIVED vs AIB §11) is inside S2-REL: the EWO repo attached read-only on 9 Dec (source PDFs in `projects/PEEP/source/baseline/`).
-2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
-3. DR-015 fidelity levels before S2-METH.
-4. Then S2-REL (gate GE), Claude S2 stage review at the end (DR-061).
-5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
+**Usage rules (owner, 9 Dec, after one session used the whole 5-hour limit):** one agent at a time, never in
+parallel; no task the owner has not agreed; ask before starting any agent; refresh the dashboard every 15 minutes
+while anything runs.
+
+State of the three pushed branches (no pull request is open for them; none is ready to merge):
+
+| Branch | Holds | State |
+|---|---|---|
+| `task/S2-ST` (`65b068a`) | Stage review r1 (`tasks/S2/REVIEW_claude_S2ST_r1.md`: 4 major, 7 minor, 1 note) and the fixes for all 12 findings (`tasks/S2/RESULT_r1.md`, `tasks/S2/DECISIONS.md`, DR-064 PROPOSED, migration 0014, `params.core@1.2.0`) | 2,323 passed + 267 skipped, ruff clean (author run and a second run by the lead). **Not re-checked**: the stage reviewer's round 2 stopped at the usage limit right after it started |
+| `task/UI-02` (`1aab35a`), branched from `16c6e1a` | Eight screens for the S2 chain; review r1 `tasks/UI-02/REVIEW_claude_UI02_r1.md` | **REWORK_REQUIRED** (2 major: PR-UI02-001 evidence of another design shown; PR-UI02-002 browser test expects FEASIBLE, fails on the S2-ST code). Not merged with `task/S2-ST` yet. Built without the owner's agreement (question D-6) |
+| `task/S3-entry` (`7eb14de`), on `task/S2-ST` | `tasks/S3-entry/S3_PLAN_AND_PACKET.md` (PROPOSED: 10 tasks, questions S3-Q1…Q6) and nine draft kernels in `tasks/S3-entry/draft_kernels/` (G-01…G-04, values checked by hand against `worksheets/results.md`) | Draft only: not packaged, not wired in, no tests |
+
+1. **S2-ST round 2**: one independent reviewer re-checks the 12 fixes on `task/S2-ST` (brief: re-run the round-1
+   probes; migration 0014; lock stages vs S1 Rev 0.2; `params.core` 1.1.0/1.2.0 both pinned (OI-073); replay of a
+   design frozen before the plan-hash change (S2ST-N-07, untested); AIB §6.2 and PORT_UNBOUND). Write
+   `tasks/S2/REVIEW_claude_S2ST_r2.md`.
+2. **One message to the owner** with every open decision, each in plain words with options and a recommendation:
+   D-1…D-7 (stage review, `tasks/S2/DECISIONS.md`), S2ST-N-01…09 (fix proposals), then the merge order.
+   The owner must see this: with the fixes the reference design is **INCOMPLETE**, not FEASIBLE (AIB §6.2: six
+   open CV-02 findings on the TH_CASE terminals); it becomes FEASIBLE when they are declared NOT_CONNECTED, and
+   there is no HTTP route for that (S2ST-N-04). A FEASIBLE verdict covers allocated rules only (RC-087).
+3. Owner merges `task/S2-ST`; S2 exit and gate GE are declared only after that and his answers.
+4. On hold until the owner says so: UI-02 rework (also UI02-N-01…10 and six reviewer questions), S3 (S3-Q1…Q6;
+   real-world inputs: calibration product OD-13, device datasheets, Gate 2 tolerance).
+5. Carry-overs: PR-UI01A-007, -009, -013; PR-UI01B-009; FV-01 (before S4); LC-01 (with CL-08); P-01/P-02;
+   one-shot migrate service (N-109 / PR-CL07B-006); OI-064, OI-066, OI-068…073 (S3).
 
 ## 6. Process per build task
 
