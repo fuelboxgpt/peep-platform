@@ -72,5 +72,6 @@ OI-143,Synchronous selection requests,MOD-07 owner,S5,"OPEN — PROPOSED (S3-SEL
 OI-144,Removing the candidate-core positions (S3-MAG M-02 option b),Owner,S3 exit,"OPEN — PROPOSED (S3-SEL): option (b) available, positions kept pending owner answer"
 OI-145,B-02 on the source design and the NFR-005 result,Architecture owner,S4,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
 OI-146,"Pre-evaluation rating screen (H.5 stress_envelope, derating_rules)",MOD-07 owner,S4,"OPEN — PROPOSED (S3-SEL, pending owner answer)"
+OI-147,Unit of a temperature margin,WP5 owner,S3 exit,"OPEN — PROPOSED (S3-SEL review observation, pending owner answer)"
 OI-150,Pin maps and footprints of a component (I-10 'pin maps'; I-13),MOD-07 owner,S6,"OPEN — DEFERRED to S6 in writing (S3-ST, 2026-12-10, PR-S3ST-003; PROPOSED, pending owner answer)"
 OI-151,An OPEN component revision can be locked and approved in one SQL UPDATE (PR-S3COMP-023),MOD-07 owner,S9,"OPEN — half built (S3-ST, 2026-12-10: migration 0025 CHECK approved_at); the state check DEFERRED to S9, PROPOSED"

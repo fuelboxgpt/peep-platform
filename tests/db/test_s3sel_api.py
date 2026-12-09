@@ -32,9 +32,12 @@ pytestmark = pytest.mark.db
 
 LOSS = {"name": "semiconductor_loss", "kind": "OUTPUT_SUM", "sense": "MIN", "definitions": ["pos.switch.p_loss"]}
 MARGIN = {"name": "tj_margin", "kind": "RULE_MARGIN_MIN", "sense": "MAX", "rules": list(TJ_RULES)}
-IND_LOSS = {"name": "inductor_loss", "kind": "OUTPUT_SUM", "sense": "MIN",
-            "definitions": ["pos.inductor.p_core", "pos.inductor.p_cu"]}
-FLUX = {"name": "peak_flux", "kind": "OUTPUT_SUM", "sense": "MIN", "definitions": ["pos.inductor.b_pk"]}
+# PR-S3SEL-001: a core is ranked on the winding G-10 designs for it in its slot (all three slots hold the candidate),
+# not on the winding entered at l_out for the current core
+IND_LOSS = {"name": "inductor_loss", "kind": "OUTPUT_SUM", "sense": "MIN", "positions": [CAND[0]],
+            "definitions": ["pos.core_candidate.p_core", "pos.core_candidate.p_cu"]}
+FLUX = {"name": "peak_flux", "kind": "OUTPUT_SUM", "sense": "MIN", "positions": [CAND[0]],
+        "definitions": ["pos.core_candidate.b_pk"]}
 CRITERIA = ["TC-03", *TJ_RULES]
 # TC-03 inputs (FIXTURE, the H.5 worked example): V_dc,hi 800 V over the whole envelope, k_v 0.8, overshoot 100 V
 TC03 = [param(DC, "port.dc_bus.v_dc_hi", "DESIGN_WIDE", v(800)),
@@ -79,6 +82,27 @@ def switch_design(s):
     put(s, rev, *TC03)
     s.call("POST", f"/revisions/{rev}/rule-instances", 201, json={"stage_path": STAGE, "constraint_key": "TC-03"})
     return rev, ids
+
+
+def another_reference(s, ids):
+    """A second reference inverter in the same tenant (the library is loaded once): the S3-INT reference steps with TC-03."""
+    from .test_s3comp_api import assign
+    from .test_s3env_api import generate
+    from .test_s3int_api import ANALYSES, INV112, spec, values
+    from .test_s3plan_api import design, k, planned
+
+    rev = design(s, inv=INV112)
+    put(s, rev, *values(), *TC03)
+    for path in SWITCHES:
+        assign(s, rev, path, ids[IGBT])
+    for path, m in zip(CAND, CORES, strict=True):
+        assign(s, rev, path, ids[m])
+    assign(s, rev, L_OUT, ids["FIX-CORE-C"])
+    generate(s, rev, spec())
+    planned(s, rev, *(k(a) for a in ANALYSES))
+    for r in (*TJ_RULES, MAG_RULE, "TC-03"):
+        s.call("POST", f"/revisions/{rev}/rule-instances", 201, json={"stage_path": STAGE, "constraint_key": r})
+    return rev
 
 
 def body(cands, **extra):
@@ -181,7 +205,9 @@ def test_the_switch_selection_screens_ranks_and_records_every_candidate(stack):
     assert all(r["margin"] == pytest.approx(650 * 0.8 - 900) and r["unit"] == "V" for r in tc03)   # 520 V < 900 V
     assert ("METHOD_OUTPUT_NOT_OK", "MISSING_COMPONENT_DATA") in reasons(c[mpn(V650)])            # it has no curves
     tj = c[mpn(TJ125)]["rejections"]
-    assert {r["reason"] for r in tj} == {"HARD_RULE_FAIL"} and {r["rule"] for r in tj} == {"thermal.tj_limit_t"}
+    assert {r["reason"] for r in tj} == {"HARD_RULE_FAIL", "RUN_ASSESSMENT_INFEASIBLE"}
+    tj = [r for r in tj if r["reason"] == "HARD_RULE_FAIL"]
+    assert {r["rule"] for r in tj} == {"thermal.tj_limit_t"}
     # T_j,T 118.3 °C at OP1 (TV-G08-001) against 125 °C − 10 K: margin −3.3 K at all six switches
     at_op1 = [r for r in tj if r["context"] == op("OP1")]
     assert len(at_op1) == 6 and all(round(r["margin"], 1) == -3.3 for r in at_op1)
@@ -226,6 +252,8 @@ def test_the_switch_selection_screens_ranks_and_records_every_candidate(stack):
     assert {x["status"] for x in dl["solver_groups"][0]["contexts"]} == {"CONVERGED"}
     assert dl["fixture"] is True and dl["approval"] == "NONE" and dl["validation_state"] == "CANDIDATE"
     assert {x["element_path"] for x in dl["outputs"]} == set(SWITCHES)    # its own positions, all OK
+    # R7: every evaluated candidate ran in the clean copy (the previous candidate's savepoint was rolled back)
+    assert all(x["run"]["started_from_clean_copy"] for x in doc["candidates"] if x["run"])
     assert len(got["artifact_sha256"]) == 64
     assert got["current"] is True and got["decision"] is None
     lst = s.call("GET", f"/revisions/{rev}/selections", 200)["items"]
@@ -373,21 +401,35 @@ def test_the_core_search_runs_as_a_selection_over_library_cores(stack):
         assert ("HARD_RULE_FAIL", MAG_RULE) in reasons(c[n])
         assert any(r["reason"] == "METHOD_OUTPUT_NOT_OK" and r["status"] == "OUT_OF_MODEL_RANGE"
                    and r["output"] == "b_pk" and r["position"] == L_OUT for r in c[n]["rejections"])
-    assert c["FIXCOREC"]["outcome"] == "PARETO" and c[mpn(CORE_L)]["outcome"] == "PARETO"
-    # the larger FIXTURE core trades loss for flux: both on the front
+    # PR-S3SEL-001: ranked on G-10's own design of each core. CORE-C (29 turns, 63.2 + 134.4 = 197.6 W, 1.172 T at OP1:
+    # G-10 worksheet) dominates the larger FIXTURE core, for which G-10 designs 23 turns with more loss and more flux
     pc, pl = c["FIXCOREC"]["objectives"], c[mpn(CORE_L)]["objectives"]
-    assert pl["peak_flux"]["value"] < pc["peak_flux"]["value"] < 1.2
-    assert pl["inductor_loss"]["value"] > pc["inductor_loss"]["value"]
+    assert round(pc["inductor_loss"]["per_context"][op("OP1")], 1) == 197.6
+    assert round(pc["peak_flux"]["per_context"][op("OP1")], 3) == 1.172
+    assert pl["inductor_loss"]["value"] > pc["inductor_loss"]["value"] and pl["peak_flux"]["value"] > pc["peak_flux"]["value"]
+    assert c["FIXCOREC"]["outcome"] == "PARETO" and c[mpn(CORE_L)]["outcome"] == "DOMINATED"
+    assert c[mpn(CORE_L)]["dominated_by"] == [ids["FIX-CORE-C"]]
     doc = s.call("GET", f"/selections/{out['id']}", 200)["document"]
     dc = next(x for x in doc["candidates"] if x["component_revision_id"] == ids["FIX-CORE-C"])
+    dl = next(x for x in doc["candidates"] if x["component_revision_id"] == var[CORE_L])
     cu = [o for o in dc["outputs"] if o["output"] == "p_cu" and o["context_key"] == op("OP1")]
-    assert round(cu[0]["value"], 1) == 134.4                              # G-10 worksheet copper loss of CORE-C
+    assert round(cu[0]["value"], 1) == 134.4                              # the l_out copper loss of CORE-C, as built
     assert {o["element_path"] for o in dc["outputs"]} == {L_OUT, *CAND}
+    # the winding entered at l_out (29 turns) is CORE-C's G-10 design (at OP1 and the PF 0.95 points; 28 turns at
+    # PF 1.0), never CORE-C-L's
+    assert dc["winding_check"]["fits"] is True and op("OP1") in dc["winding_check"]["matching_contexts"]
+    assert dl["winding_check"]["fits"] is False and dl["winding_check"]["matching_contexts"] == []
+    assert dl["winding_check"]["per_context"][op("OP1")]["designed_turns"] == 23
+    # the CV-02 finding of the floating l_out is the design's own: reported to every candidate, never a rejection
+    assert any("DESIGN FINDING" in w and "CV-02" in w for w in dc["warnings"])
     assert design_view(s, rev) == before                                  # the positions are still empty in the design
-    # apply writes l_out only, never the scratch-only candidate positions
+    # apply writes l_out only, never the scratch-only candidate positions; a core whose G-10 winding differs from the
+    # entered one is applied with the finding WINDING_NOT_DESIGNED_FOR_CORE (DR-072 item 8: flagged, not refused)
     r = s.client.post(f"/api/v1/selections/{out['id']}:apply", headers={"If-Match": etag_of(s, rev)},
-                      json={"component_revision_id": var[CORE_L], "rationale": "lower flux"})
+                      json={"component_revision_id": var[CORE_L], "rationale": "lower flux at l_out as wound"})
     assert r.status_code == 200, r.text
+    (f,) = r.json()["selection"]["decision"]["findings"]
+    assert f.startswith("WINDING_NOT_DESIGNED_FOR_CORE") and "turns 29" in f and "turns 23" in f
     view = {a["path"]: a["component_revision_id"] for a in s.call("GET", f"/revisions/{rev}/component-assignments",
                                                                   200)["items"]}
     assert view[L_OUT] == var[CORE_L] and not set(CAND) & set(view)
@@ -452,6 +494,12 @@ def test_the_request_is_checked_against_the_revision_and_is_idempotent(stack):
     bad(body(one, objectives=[LOSS, LOSS]), "objectives")
     bad(body(one, objectives=[LOSS | {"kind": "WEIGHTED"}]), "kind")
     bad(body(one, objectives=[LOSS | {"rules": ["TC-03"]}]), "objectives[0].rules")
+    # PR-S3SEL-005: decided at request time, not by rejecting every candidate
+    bad(body(one, objectives=[LOSS | {"context": "ENV-S3/NOPE"}]), "objectives[0].context")
+    bad(body(one, objectives=[MARGIN | {"rules": ["TC-03", *TJ_RULES]}]), "objectives[0].rules")   # V and degC
+    bad(body(one, objectives=[MARGIN | {"sense": "MIN"}]), "objectives[0].sense")
+    bad(body(one, scratch_positions=[f"{STAGE}/l_core_9"]), "scratch_positions[0]")               # R8
+    bad(body(one, objectives=[LOSS | {"positions": [L_OUT]}]), "objectives[0].positions[0]")
     problem(s.client.post(url, json=body(one)), 422, "REQ_SCHEMA_INVALID")                # no Idempotency-Key
     problem(s.client.post(f"/api/v1/revisions/{uuid.uuid4()}/selections", json=body(one),
                           headers={"Idempotency-Key": "k"}), 404, "REVISION_NOT_FOUND")
@@ -461,19 +509,22 @@ def test_the_request_is_checked_against_the_revision_and_is_idempotent(stack):
     assert again["id"] == first["id"] and again["candidates"] == first["candidates"]
     problem(s.client.post(url, json=body(one, criteria=["TC-03"]), headers={"Idempotency-Key": "same"}), 422,
             "IDEMPOTENCY_KEY_REUSED")
-    # an objective at a named context gives the value there; an unknown context leaves the candidate unrankable
+    # an objective at a named context gives the value there
     named = select(s, rev, one, objectives=[LOSS | {"context": op("OP1")}])
     o = by_ref(named)[mpn(IGBT)]["objectives"]["semiconductor_loss"]
     assert o["context"] == op("OP1") and list(o["per_context"]) == [op("OP1")]
-    none = select(s, rev, one, objectives=[LOSS | {"context": "ENV-S3/NOPE"}])
-    assert reasons(by_ref(none)[mpn(IGBT)]) == {("OBJECTIVE_UNAVAILABLE", None)}
+    # PR-S3SEL-012 (R12): a key is per revision — the same key on another revision is a new selection
+    rev2 = another_reference(s, ids)
+    elsewhere = select(s, rev2, one, key="same")                          # 201, not the first report
+    assert elsewhere["id"] != first["id"] and elsewhere["revision_id"] == rev2
 
 
 # ================================================================== acceptance 8: records insert-only, artefact hash
 def test_selection_records_are_insert_only_and_the_artefact_is_verified_on_read(stack, database):
     s = stack
     rev, ids = switch_design(s)
-    out = select(s, rev, [ids[IGBT]])
+    var = load_variants(s, only=[TJ125])
+    out = select(s, rev, [ids[IGBT], var[TJ125]])
     for table, col in (("comp.selection_report", "id"), ("comp.candidate_evaluation", "selection_report_id")):
         for stmt in (f"UPDATE {table} SET tenant_id = tenant_id WHERE {col} = %s", f"DELETE FROM {table} WHERE {col} = %s"):
             # the module role has no UPDATE or DELETE privilege …
@@ -484,11 +535,35 @@ def test_selection_records_are_insert_only_and_the_artefact_is_verified_on_read(
             with psycopg.connect(database) as conn, pytest.raises(psycopg.errors.RaiseException) as e:
                 conn.execute(stmt, (out["id"],))
             assert "RECORD_IMMUTABLE" in str(e.value), stmt
+
+    def security_events():
+        with psycopg.connect(database) as conn:
+            return [r[0] for r in conn.execute("SELECT action FROM platform.audit_event WHERE object_id = %s AND action "
+                                               "LIKE 'SECURITY:%%' ORDER BY chain_seq", (rev,)).fetchall()]
+    # PR-S3SEL-003 database guard: a decision never names a rejected candidate, even written by the module role
+    with psycopg.connect(s.dsn) as conn, pytest.raises(PortError) as e, unit_of_work(conn, "peep_wp6", s.tenant) as c:
+        c.execute("INSERT INTO comp.selection_decision (tenant_id, id, selection_report_id, component_revision_id, "
+                  "positions, rationale, on_front, design_version, actor_id) VALUES (%s,%s,%s,%s,'[]','x',false,1,%s)",
+                  (s.tenant, uuid.uuid4(), out["id"], var[TJ125], s.identity.user_id))
+    assert e.value.code == "SELECTION_CANDIDATE_REJECTED"
+    # PR-S3SEL-003: a record row changed behind the service (the rejected part made DOMINATED) is refused on apply
+    tamper(database, (("UPDATE comp.candidate_evaluation SET outcome = 'DOMINATED', rejections = '[]' "
+                       "WHERE selection_report_id = %s AND component_revision_id = %s"), (out["id"], var[TJ125])),
+           table="comp.candidate_evaluation")
+    url = f"/api/v1/selections/{out['id']}:apply"
+    problem(s.client.post(url, headers={"If-Match": etag_of(s, rev)},
+                          json={"component_revision_id": var[TJ125], "rationale": "x"}), 409, "SELECTION_RECORD_MISMATCH")
+    assert security_events() == [f"SECURITY:SELECTION_RECORD_MISMATCH:{out['id']}"]
     art = s.call("GET", f"/selections/{out['id']}", 200)["artifact_id"]
     tamper(database, ("UPDATE wp2.artifact SET content = overlay(content placing 'X'::bytea from 3 for 1) WHERE id = %s",
                       (art,)),
            table="wp2.artifact")
     problem(s.client.get(f"/api/v1/selections/{out['id']}"), 409, "ARTIFACT_HASH_MISMATCH")
+    problem(s.client.post(url, headers={"If-Match": etag_of(s, rev)},
+                          json={"component_revision_id": ids[IGBT], "rationale": "x"}), 409, "ARTIFACT_HASH_MISMATCH")
+    assert security_events()[-1] == f"SECURITY:ARTIFACT_HASH_MISMATCH:{out['id']}"
+    assert all(a["component_revision_id"] == ids[IGBT] for a in s.call(
+        "GET", f"/revisions/{rev}/component-assignments", 200)["items"] if a["path"] in SWITCHES)
 
 
 # ================================================================== acceptance 3: an entered T_j without the thermal loop
@@ -511,3 +586,136 @@ def test_an_entered_junction_temperature_without_the_thermal_analysis_rejects_wi
     unknown = [r for r in c["rejections"] if r["reason"] == "HARD_RULE_UNKNOWN"]
     assert {r["rule"] for r in unknown if r["context"] == op("OP1")} == set(TJ_RULES)    # entered T_j: UNKNOWN
     assert c["objectives"].get("tj_margin") is None
+
+
+# ================================================================== review round 1: PR-S3SEL-004 (R2), -006 (R6, R9)
+def test_a_hard_failure_outside_the_target_positions_rejects_the_candidate(stack):
+    """SEL-04 (a), R2: the design keeps a 125 °C part at leg C; a selection for legs A and B screens the whole run."""
+    from .test_s3comp_api import assign
+
+    s = stack
+    rev, ids = switch_design(s)
+    var = load_variants(s, only=[TJ125])
+    for p in SWITCHES[4:]:
+        assign(s, rev, p, var[TJ125])
+    out = select(s, rev, [ids[IGBT]], positions=SWITCHES[:4])
+    c = by_ref(out)[mpn(IGBT)]
+    fails = {r["position"] for r in c["rejections"] if r["reason"] == "HARD_RULE_FAIL"}
+    assert fails == set(SWITCHES[4:]) and c["outcome"] == "REJECTED"                     # not a target position
+    assert any(r["reason"] == "RUN_ASSESSMENT_INFEASIBLE" for r in c["rejections"])     # the run's own verdict
+
+
+def test_apply_writes_the_evaluated_multiplicity_and_a_plan_change_makes_the_selection_stale(stack):
+    from .test_s2meth_api import plan
+    from .test_s3comp_api import assign
+    from .test_s3int_api import ANALYSES
+    from .test_s3plan_api import k
+
+    s = stack
+    rev, ids = switch_design(s)
+    var = load_variants(s, only=[LSW])
+    for p in SWITCHES:                                                    # R6: two devices in parallel per position
+        assign(s, rev, p, ids[IGBT], n=2)
+    out = select(s, rev, [var[LSW]])
+    doc = s.call("GET", f"/selections/{out['id']}", 200)["document"]
+    assert doc["design"]["multiplicity"] == dict.fromkeys(SWITCHES, 2)
+    assert {x["package_id"] for x in doc["design"]["lockfile_sections"]["A"]} >= {"topo.inverters", "methods.losses"}
+    assert doc["design"]["lockfile_sections"]["C"]                       # PR-S3SEL-009: method versions kept
+    r = s.client.post(f"/api/v1/selections/{out['id']}:apply", headers={"If-Match": etag_of(s, rev)},
+                      json={"component_revision_id": var[LSW], "rationale": "two in parallel, as evaluated"})
+    assert r.status_code == 200, r.text
+    assert {a["multiplicity"] for a in r.json()["assignments"]} == {2}
+    # R9: a plan-only change (an analysis removed) makes a later selection stale
+    second = select(s, rev, [ids[IGBT]])
+    plan(s, rev, *(k(a) for a in ANALYSES if a != "OUTPUT_FILTER"))
+    assert s.call("GET", f"/selections/{second['id']}", 200)["current"] is False
+    problem(s.client.post(f"/api/v1/selections/{second['id']}:apply", headers={"If-Match": etag_of(s, rev)},
+                          json={"component_revision_id": ids[IGBT], "rationale": "x"}), 409, "SELECTION_STALE")
+
+
+# ================================================================== PR-S3SEL-006 (R10, R11): fault injection
+def test_an_evaluation_error_is_recorded_and_the_other_candidates_continue(stack, monkeypatch):
+    """R10: a candidate whose evaluation raises (fault injected into the run service for that candidate only) is
+    rejected EVALUATION_ERROR; the next candidate's result equals its result in a selection of its own. R11: a
+    serialization failure of the snapshot is retried; three in a row give 409 REVISION_CONFLICT."""
+    import psycopg.errors as pe
+
+    from peep.analysis import runs as R
+    from peep.components import selection as S
+
+    s = stack
+    rev, ids = switch_design(s)
+    var = load_variants(s, only=[LSW])
+    alone = by_ref(select(s, rev, [var[LSW]]))[mpn(LSW)]
+    real = R.RunServiceImpl.start
+
+    def failing(self, ctx, revision, key):
+        if key == "selection-candidate-1":
+            raise PortError("DEADLINE_EXCEEDED", "start_run exceeded its deadline (fault injected by the test)")
+        return real(self, ctx, revision, key)
+    monkeypatch.setattr(R.RunServiceImpl, "start", failing)
+    out = select(s, rev, [ids[IGBT], var[LSW]])
+    c = by_ref(out)
+    assert reasons(c[mpn(IGBT)]) == {("EVALUATION_ERROR", "DEADLINE_EXCEEDED")}
+    assert c[mpn(LSW)]["result_digest"] == alone["result_digest"] and c[mpn(LSW)]["outcome"] == "PARETO"
+    monkeypatch.setattr(R.RunServiceImpl, "start", real)
+    scratch = S.SelectionServiceImpl._scratch
+    calls = {"n": 0}
+
+    def flaky(self, *a, **kw):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise pe.SerializationFailure("could not serialize access (fault injected by the test)")
+        return scratch(self, *a, **kw)
+    monkeypatch.setattr(S.SelectionServiceImpl, "_scratch", flaky)
+    again = select(s, rev, [var[LSW]])
+    assert calls["n"] == 2 and by_ref(again)[mpn(LSW)]["result_digest"] == alone["result_digest"]
+
+    def always(self, *a, **kw):
+        raise pe.SerializationFailure("could not serialize access (fault injected by the test)")
+    monkeypatch.setattr(S.SelectionServiceImpl, "_scratch", always)
+    problem(s.client.post(f"/api/v1/revisions/{rev}/selections", json=body([var[LSW]]),
+                          headers={"Idempotency-Key": "retry"}), 409, "REVISION_CONFLICT")
+
+
+# ================================================================== PR-S3SEL-002: no lock wait on the library
+def test_reviews_and_approvals_complete_while_a_selection_runs(stack):
+    """The scratch copy's rows reference the design's component revisions for the whole selection (FOR KEY SHARE); a
+    review or an approval of such a revision must not wait for the selection to end."""
+    import threading
+    import time
+
+    from peep.components.service import ComponentLibraryImpl
+
+    from .test_s3comp_api import CAP, assign, fact
+
+    s = stack
+    rev, ids = switch_design(s)
+    var = load_variants(s, only=[LSW, LSW150])
+    _, cap = new_part(s, "REAL-CAP-SEL", mfr="REAL-LIKE", fixture=False)          # not FIXTURE: it may be approved
+    fid = fact(s, cap["id"], "c_rated", 100, "uF").json()["id"]
+    s.call("POST", f"/component-revisions/{cap['id']}:lock", 200)
+    assign(s, rev, CAP, cap["id"])                                                # referenced by the scratch copy
+    igbt = s.call("GET", f"/component-revisions/{ids[IGBT]}", 200)
+    igbt_fact = next(f["id"] for f in igbt["facts"] if f["status"] == "REVIEW_REQUIRED")
+    box = {}
+
+    def selection():
+        box["r"] = s.client.post(f"/api/v1/revisions/{rev}/selections", json=body([ids[IGBT], var[LSW], var[LSW150]]),
+                                 headers={"Idempotency-Key": "concurrent"})
+    t = threading.Thread(target=selection)
+    t.start()
+    time.sleep(4)                                                         # the copy is made, candidate 1 runs
+    assert t.is_alive()
+    ctx = svc_ctx(s)
+    with psycopg.connect(s.dsn) as conn:
+        lib = ComponentLibraryImpl(conn, s.tenant)
+        t0 = time.perf_counter()
+        lib.review(ctx, uuid.UUID(ids[IGBT]), "fact", uuid.UUID(igbt_fact), "VERIFIED_FROM_DATASHEET")
+        lib.review(ctx, uuid.UUID(cap["id"]), "fact", uuid.UUID(fid), "VERIFIED_FROM_DATASHEET")
+        assert lib.approve(ctx, uuid.UUID(cap["id"])).approval == "APPROVED_FOR_DESIGN"
+        took = time.perf_counter() - t0
+    still_running = t.is_alive()
+    t.join(300)
+    assert box["r"].status_code == 201, box["r"].text
+    assert took < 3.0 and still_running, (took, still_running)

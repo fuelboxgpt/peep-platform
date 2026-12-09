@@ -186,3 +186,13 @@ def instantiated(c, revision: UUID) -> dict[str, list[str]]:
                                "ORDER BY constraint_key, stage_path", (revision,)).fetchall():
         out.setdefault(key, []).append(path)
     return out
+
+
+def rule_units(c, revision: UUID) -> dict[str, set[str]]:
+    """constraint key -> the margin units (definition ``units``) of its instances on the revision (S3-SEL request check,
+    PR-S3SEL-005). Call as ``peep_wp5``."""
+    out: dict[str, set[str]] = {}
+    for key, unit in c.execute("SELECT constraint_key, definition->>'units' FROM wp5.constraint_instance "
+                               "WHERE design_revision_id = %s", (revision,)).fetchall():
+        out.setdefault(key, set()).add(unit or "")
+    return out

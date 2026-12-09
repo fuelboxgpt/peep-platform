@@ -219,7 +219,11 @@ class SelectionObjectiveIn(Strict):
     definitions: list[str] | None = Field(None, min_length=1, max_length=10, description="OUTPUT_SUM only")
     rules: list[str] | None = Field(None, min_length=1, max_length=10, description="RULE_MARGIN_MIN only")
     context: str | None = Field(None, min_length=1, max_length=200, description=(
-        "an operating context key; absent: the worst context counts (largest value for MIN, smallest for MAX)"))
+        "an operating context key of the revision; absent: the worst context counts (largest value for MIN, smallest "
+        "for MAX)"))
+    positions: list[str] | None = Field(None, max_length=24, description=(
+        "where the objective reads (target or scratch positions of the request); absent: the target positions. For a "
+        "core search: the G-10 slot that designs each candidate core (PR-S3SEL-001)"))
 
 
 class SelectionIn(Strict):
@@ -262,6 +266,7 @@ class SelectionDecisionOut(BaseModel):
     actor_id: UUID
     decided_at: _dt.datetime
     validation_state: str
+    findings: list[str] = Field(default_factory=list, description="e.g. WINDING_NOT_DESIGNED_FOR_CORE (DR-072 item 8)")
 
 
 class SelectionSummaryOut(BaseModel):

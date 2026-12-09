@@ -74,11 +74,31 @@ CREATE TABLE comp.selection_decision (
   rationale             text NOT NULL CHECK (length(btrim(rationale)) BETWEEN 1 AND 4000),
   on_front              boolean NOT NULL,
   design_version        integer NOT NULL CHECK (design_version >= 1),   -- the version the assignment produced
+  findings              jsonb NOT NULL DEFAULT '[]',     -- e.g. WINDING_NOT_DESIGNED_FOR_CORE (PR-S3SEL-001)
   actor_id              uuid NOT NULL,
   decided_at            timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (tenant_id, selection_report_id) REFERENCES comp.selection_report(tenant_id, id),
-  FOREIGN KEY (tenant_id, component_revision_id) REFERENCES comp.component_revision(tenant_id, id)
+  FOREIGN KEY (tenant_id, component_revision_id) REFERENCES comp.component_revision(tenant_id, id),
+  -- PR-S3SEL-003: a decision names a candidate of its own report
+  FOREIGN KEY (selection_report_id, component_revision_id)
+      REFERENCES comp.candidate_evaluation(selection_report_id, component_revision_id)
 );
+
+-- PR-S3SEL-003: never a decision for a candidate the hard screen rejected (the service checks the verified artefact
+-- first; this guard holds even if a service check is bypassed)
+CREATE FUNCTION comp.tr_decision_feasible() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, platform AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM comp.candidate_evaluation e WHERE e.selection_report_id = NEW.selection_report_id
+              AND e.component_revision_id = NEW.component_revision_id AND e.outcome = 'REJECTED') THEN
+    PERFORM platform.raise_code('SELECTION_CANDIDATE_REJECTED',
+                                format('candidate %s of selection %s was rejected', NEW.component_revision_id,
+                                       NEW.selection_report_id));
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER tr_decision_feasible BEFORE INSERT ON comp.selection_decision
+  FOR EACH ROW EXECUTE FUNCTION comp.tr_decision_feasible();
 
 DO $$
 DECLARE t text;

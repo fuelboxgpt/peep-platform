@@ -358,8 +358,11 @@ class ComponentLibraryImpl:
 
     # ------------------------------------------------------------------ entry (OPEN revisions)
     def _claim(self, c, ctx: CallContext, revision: UUID, *, open_only: bool) -> tuple[str, str, UUID, bool, int]:
+        # FOR NO KEY UPDATE (PR-S3SEL-002): the claim changes only non-key columns (version, state, approval, …), and
+        # this lock does not wait for the FOR KEY SHARE locks that rows referencing the revision hold — such as a
+        # running selection's scratch assignments and section D pins, which last for the whole selection
         r = c.execute("SELECT state, approval, datasheet_id, fixture, version FROM comp.component_revision WHERE id = %s "
-                      "FOR UPDATE", (revision,)).fetchone()
+                      "FOR NO KEY UPDATE", (revision,)).fetchone()
         if r is None:
             raise PortError("RESOURCE_NOT_FOUND", f"component revision {revision} not found",
                             details={"kind": "component revision", "id": str(revision)})

@@ -65,7 +65,7 @@
 | Risk | Mitigation |
 |---|---|
 | A scratch result leaks into the design (freeze, replay, release check) | The scratch scope is a transaction that is always rolled back; tests compare every design-side read before and after; nothing is registered in the design revision |
-| The scratch transaction blocks other users (audit chain lock, long snapshot) | No service used in the scratch scope writes audit events (checked); REPEATABLE READ snapshot, writes only to new rows; serialization failures retried |
+| The scratch transaction blocks other users (audit chain lock, long snapshot, row locks) | No service used in the scratch scope writes audit events (proved by the reviewer: the audit sequence does not move); REPEATABLE READ snapshot, writes only to new rows; serialization failures retried. **Corrected after review round 1 (PR-S3SEL-002):** the copy's rows hold FOR KEY SHARE on the design's component revisions for the whole selection, which blocked reviews and approvals (`FOR UPDATE`); component claims now lock FOR NO KEY UPDATE (test `test_reviews_and_approvals_complete_while_a_selection_runs`) |
 | A design-wide problem (unrelated to the candidate) rejects every candidate | Intended (strict): UNKNOWN is never defaulted; the report's binding constraints show it |
 | Scratch-scope results differ from a design run of the same assignment | Test: the selected candidate, applied and run on the design, gives the objective values of the report |
 | Synchronous requests take long on 2 shared CPUs | Bounded at 20 candidates; time per candidate measured and recorded |
