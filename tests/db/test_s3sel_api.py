@@ -257,6 +257,8 @@ def test_the_scratch_scope_never_changes_the_design_and_results_are_deterministi
     contexts = {o["context_key"] for o in results(s, first["id"])["method_outputs"]}
     ca = by_ref(a)
     assert set(ca[mpn(LSW)]["objectives"]["semiconductor_loss"]["per_context"]) == contexts
+    assert ca[mpn(LSW)]["run_hashes"]["envelopes_regenerated"] == [{"envelope": "ENV-S3", "added": [], "removed": [],
+                                                                     "kept": 4}]
     # the design's own run with the design's part equals that part's scratch evaluation
     assert ca[mpn(IGBT)]["objectives"]["semiconductor_loss"]["per_context"] == switch_loss(s, first["id"])
     assert ca[mpn(IGBT)]["run_hashes"]["output_hash"] == first["output_hash"]

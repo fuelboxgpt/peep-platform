@@ -595,8 +595,10 @@ class SelectionServiceImpl:
                 cand.rejections.append({"reason": "ASSIGNMENT_REFUSED", "position": path, "code": e.code,
                                         "detail": str(e)})
                 return
+        regenerated = []
         for env in envelopes:                                 # S3-ENV: regenerate from the stored specification
-            gen.generate(ctx, env, None)
+            g = gen.generate(ctx, env, None)
+            regenerated.append({"envelope": g.envelope.key, "added": g.added, "removed": g.removed, "kept": len(g.kept)})
         run, _ = runs.start(ctx, scratch, f"selection-candidate-{i}")
         outs, res = runs.results(ctx, run.id)
         groups: list[dict[str, Any]] = []
@@ -612,7 +614,8 @@ class SelectionServiceImpl:
         cand.run = {"status": run.status, "plan_hash": run.plan_hash, "input_snapshot_hash": run.input_snapshot_hash,
                     "lockfile_hash": run.lockfile_hash, "output_hash": run.output_hash,
                     "runtime_manifest": run.runtime_manifest, "findings": list(run.findings),
-                    "assessment": run.assessment, "note": "scratch run, rolled back: not a run of the design"}
+                    "assessment": run.assessment, "envelopes_regenerated": regenerated,
+                    "note": "scratch run, rolled back: not a run of the design"}
         cand.result_digest = result_digest(outputs, results, groups)
         cand.rule_results = results
         cand.solver_groups = groups
