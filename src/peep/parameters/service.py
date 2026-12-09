@@ -40,6 +40,7 @@ PROVENANCE_KINDS = frozenset({"REQUIREMENT", "USER_ENTRY", "STANDARD", "DATASHEE
                               "CALCULATION", "SIMULATION", "MEASUREMENT", "ADOPTED_PROPOSAL"})
 _FORM_FIELDS = {"SCALAR": {"num"}, "INTERVAL": {"lo", "hi"}, "BOOLEAN": {"bool_val"}, "ENUM": {"enum_val"}}
 _KEY = re.compile(r"^[A-Z][A-Z0-9_-]*(/[A-Z][A-Z0-9_-]*)?$")
+_NAME = re.compile(r"^[A-Z][A-Z0-9_-]*$")              # an envelope key or a point name: one segment of a context key
 
 
 @dataclass(frozen=True)
@@ -286,8 +287,29 @@ class ParameterServiceImpl:
         point are UNKNOWN (S1 §4.5)."""
         ctx.with_budget(30).check("create_envelope")
         self._human(ctx, "create envelopes")
+        # PR-UI02-012 (PROPOSED): the names are checked here as create_context checks its key, so a bad or repeated
+        # name is a plain refusal and not a database error; an envelope without points is refused
+        if not _NAME.match(key):
+            raise PortError("CONTEXT_UNDEFINED", f"bad envelope key {key!r}", details={"context_key": key, "revision": revision})
+        if not named_points:
+            raise PortError("REQ_SCHEMA_INVALID", f"envelope {key} needs at least one operating point",
+                            details={"field": "named_points"})
+        for name in named_points:
+            if not _NAME.match(name):
+                raise PortError("CONTEXT_UNDEFINED", f"bad operating point name {name!r} in envelope {key}",
+                                details={"context_key": f"{key}/{name}", "revision": revision})
         with self._uow() as c:
             self._editable(c, revision, ctx)
+            if c.execute("SELECT 1 FROM wp3.operating_envelope WHERE design_revision_id = %s AND key = %s",
+                         (revision, key)).fetchone():
+                raise PortError("RESOURCE_EXISTS", f"operating envelope {key} already exists in this revision",
+                                details={"kind": "operating envelope"})
+            taken = [r[0] for r in c.execute(
+                "SELECT legacy_key FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = ANY(%s) "
+                "ORDER BY 1", (revision, list(named_points))).fetchall()]
+            if taken:                                             # a point's short name is unique in the revision (0004)
+                raise PortError("RESOURCE_EXISTS", f"operating point name {', '.join(taken)} is already used in this "
+                                "revision", details={"kind": "operating point", "names": taken})
             env_vars = self._check_variables(c, variables)
             eid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_ENVELOPE, eid, revision)       # R-08 (CX-CL-11d-D-001)

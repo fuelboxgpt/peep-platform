@@ -256,6 +256,21 @@ class BindingIn(Strict):
     port_b: UUID
 
 
+class NotConnectedIn(Strict):
+    """Declare one terminal NOT_CONNECTED, with the reason (NEW, task UI-02; S2ST-N-04 PROPOSED; S1 §7.2 I-8
+    ``declare_not_connected``). The reason is the engineer's statement; it is never defaulted."""
+    terminal_path: str = Field(min_length=1, description="Terminal path, e.g. sys/inverter[1]/leg[A]/S_hi.TH_CASE")
+    reason: str = Field(min_length=1, pattern=r"\S", description="Why the terminal is left unconnected")
+
+
+class NotConnectedOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    terminal_path: str
+    reason: str
+    declared_by: UUID
+
+
 class ValidationOut(BaseModel):
     revision_id: UUID
     findings: list[FindingOut]
@@ -286,7 +301,8 @@ class ContextIn(Strict):
 class EnvelopeIn(Strict):
     key: str = Field(min_length=1)
     variables: dict[str, Any]
-    named_points: dict[str, dict[str, Any]]
+    named_points: dict[str, dict[str, Any]] = Field(min_length=1, description=(
+        "At least one operating point (PR-UI02-012, PROPOSED): an envelope without points is refused"))
 
 
 class ContextsOut(BaseModel):

@@ -1000,6 +1000,8 @@
               "additionalProperties": true,
               "type": "object"
             },
+            "description": "At least one operating point (PR-UI02-012, PROPOSED): an envelope without points is refused",
+            "minProperties": 1,
             "title": "Named Points",
             "type": "object"
           },
@@ -1573,6 +1575,67 @@
           "recorded_at"
         ],
         "title": "MilestoneOut",
+        "type": "object"
+      },
+      "NotConnectedIn": {
+        "additionalProperties": false,
+        "description": "Declare one terminal NOT_CONNECTED, with the reason (NEW, task UI-02; S2ST-N-04 PROPOSED; S1 §7.2 I-8\n``declare_not_connected``). The reason is the engineer's statement; it is never defaulted.",
+        "properties": {
+          "reason": {
+            "description": "Why the terminal is left unconnected",
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Reason",
+            "type": "string"
+          },
+          "terminal_path": {
+            "description": "Terminal path, e.g. sys/inverter[1]/leg[A]/S_hi.TH_CASE",
+            "minLength": 1,
+            "title": "Terminal Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "terminal_path",
+          "reason"
+        ],
+        "title": "NotConnectedIn",
+        "type": "object"
+      },
+      "NotConnectedOut": {
+        "properties": {
+          "declared_by": {
+            "format": "uuid",
+            "title": "Declared By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "terminal_path": {
+            "title": "Terminal Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "terminal_path",
+          "reason",
+          "declared_by"
+        ],
+        "title": "NotConnectedOut",
         "type": "object"
       },
       "PackageOut": {
@@ -6109,6 +6172,146 @@
         "summary": "Record a lock-stage milestone on a draft; values locked at or before it then refuse changes (NEW, S2-ST; S1 I-1 record_milestone, N-14)",
         "tags": [
           "revisions"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/not-connected": {
+      "get": {
+        "operationId": "list_not_connected_api_v1_revisions__revision_id__not_connected_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NotConnectedOut"
+                  },
+                  "title": "Response List Not Connected Api V1 Revisions  Revision Id  Not Connected Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "The NOT_CONNECTED declarations of a revision, sorted by terminal path (NEW, UI-02; S2ST-N-04 PROPOSED)",
+        "tags": [
+          "structure"
+        ]
+      },
+      "post": {
+        "operationId": "declare_not_connected_api_v1_revisions__revision_id__not_connected_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotConnectedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotConnectedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Declare a terminal NOT_CONNECTED with a reason; clears its CV-02 finding (NEW, UI-02; S2ST-N-04 PROPOSED; S1 I-8 declare_not_connected)",
+        "tags": [
+          "structure"
         ]
       }
     },
