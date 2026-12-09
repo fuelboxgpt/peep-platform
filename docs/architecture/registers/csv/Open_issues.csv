@@ -44,3 +44,7 @@ OI-080,A value produced at one stage is not seen at the connected port of anothe
 OI-081,Does a result that rests on an OUT_OF_MODEL_RANGE value allow FEASIBLE?,Owner,S3 exit,"OPEN — PROPOSED (S3-PLAN): built to (a), pending owner answer"
 OI-082,Staleness that the impact engine v1 does not compute per result,WP5 owner,S4 or later,"OPEN — PROPOSED (S3-IMP, pending owner answer)"
 OI-083,wp5.run_input rows are not verified on replay,WP5 owner,Security stage (or S3 review),"OPEN — PROPOSED (S3-IMP, pending owner answer)"
+OI-130,"PROFILE generator (weighted mission profile, E.6)",WP3 owner,S4,"OPEN — PROPOSED (S3-ENV): refused with a clear message, pending owner answer"
+OI-131,"ENUM ranges and collapse exclusions (""mode BATTERY ⇒ V_in irrelevant"")",WP3 owner,S4,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
+OI-132,Variables of hand-made named points are not read by runs,Owner,S3 exit,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
+OI-133,The point limit (1000 per envelope) has no source value,WP3 owner,S3-SEL,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
