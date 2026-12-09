@@ -28,7 +28,7 @@ from uuid import UUID
 import psycopg
 
 from peep.db.session import as_module, scratch_unit_of_work, unit_of_work
-from peep.design_model.element_port import element_paths
+from peep.design_model.element_port import element_paths, resolve_bindable
 from peep.design_model.ports import ParameterValue
 from peep.parameters import envelope_generators as G
 from peep.parameters.service import ParameterReadsImpl, ParameterServiceImpl
@@ -149,6 +149,12 @@ class EnvelopeGenerationImpl:
             if "SCALAR" not in d.value_forms:
                 raise PortError("VALUE_FORM_MISMATCH", f"{where}: {d.key} takes {d.value_forms}, not a number",
                                 details={"field": where})
+            twin = next((v for v, (d2, b2) in out.items() if d2.key == d.key and b2 == bid), None)
+            if twin is not None:                         # PR-S3ENV-010: one binding, one value (E.9)
+                raise PortError("REQ_SCHEMA_INVALID",
+                                f"{where}: ranges {twin} and {var} both bind {d.key} at {b['path']}; a binding takes one "
+                                "value per point", details={"field": where, "ranges": [twin, var],
+                                                            "definition": d.key, "path": b["path"]})
             out[var] = (d, bid)
         return out
 
@@ -250,11 +256,24 @@ class EnvelopeGenerationImpl:
                                     "which carry entered parameter values; delete or move those values first",
                                     details={"points": used})
             self._no_entered_bound_values(c, revision, [old[k][0] for k in kept], bound)
+            # PR-S3ENV-002/013: a value is changed when (value, unit, definition key, resolved element) differs; a path
+            # rewritten to the same element (a merged net) is not a change
+            ids: dict[str, UUID | None] = {}
+
+            def ident(co: dict[str, Any] | None) -> tuple | None:
+                if not co or not co.get("binds"):
+                    return None
+                path = co["binds"]["path"]
+                if path not in ids:
+                    with as_module(c, "peep_wp4a"):
+                        ids[path] = resolve_bindable(c, revision, path)
+                return co["value"], co["unit"], co["binds"]["definition"], ids[path]
+
             changed_vars: dict[str, list[str]] = {}
             for k in added + kept:
                 was = old[k][2]["coordinates"] if k in old else {}
                 for var, co in G.record(env_key, env_version, new_spec, new[k])[1]["coordinates"].items():
-                    if var in bound and was.get(var) != co:
+                    if var in bound and ident(was.get(var)) != ident(co):
                         changed_vars.setdefault(var, []).append(k)
             self._locks(c, revision, bound, changed_vars)
             gen_of = {k: g["generator"] for k, (_, _, g) in old.items()} | {k: p.generator for k, p in new.items()}
@@ -319,8 +338,63 @@ def entered_value_conflict(c, svc: ParameterServiceImpl, revision: UUID, context
         return
     for var, co in sorted(row[1]["coordinates"].items()):
         b = co.get("binds")
-        if b and b["definition"] == definition_key and svc._bindable(c, revision, b["path"])[0] == bindable_id:
+        if not b or b["definition"] != definition_key:
+            continue
+        with as_module(c, "peep_wp4a"):                  # PR-S3ENV-012: a stored path that names nothing is not this
+            target = resolve_bindable(c, revision, b["path"])    # binding (no 404)
+        if target == bindable_id:
             raise PortError("GENERATED_VALUE_CONFLICT",
                             f"{definition_key} at {b['path']} is set by generator {row[1]['generator']} at {row[0]} "
                             f"(variable {var}); change the envelope's range instead",
                             details={"context_key": row[0], "definition": definition_key, "variable": var})
+
+
+def merge_clash(c, revision: UUID, old_net: UUID, new_net: UUID) -> None:
+    """DR-019 / GC-03 (APPROVED) for generated values (PR-S3ENV-011): a binding that merges ``old_net`` into ``new_net``
+    is refused with DUPLICATE_QUANTITY_BINDING when, after the merge, one binding would take two values at a point:
+    (i) one envelope binds the same definition on both nets (its specification or a generated point's record), or
+    (ii) one net carries such a generated binding and the other an entered value of that definition at a generated
+    point of that envelope whose record binds it. Called by WP3's merge port (``service.move_net_parameters``) as
+    ``peep_wp3`` inside the binding transaction, before the nets are merged. WP4A's tables are read through its port."""
+    nets = {old_net, new_net}
+    ids: dict[str, UUID | None] = {}
+
+    def net_of(path: str) -> UUID | None:
+        if path not in ids:
+            with as_module(c, "peep_wp4a"):
+                ids[path] = resolve_bindable(c, revision, path)
+        return ids[path]
+
+    envs: dict[UUID, dict[str, set[UUID]]] = {}                     # envelope -> definition -> bound nets
+    points: dict[UUID, list[tuple[UUID, str, str, UUID]]] = {}       # envelope -> (context, key, definition, net)
+    for eid, gen in c.execute("SELECT id, generation FROM wp3.operating_envelope WHERE design_revision_id = %s "
+                              "AND generation IS NOT NULL", (revision,)).fetchall():
+        for r in gen["spec"]["ranges"].values():
+            if r.get("binds") and (n := net_of(r["binds"]["path"])) in nets:
+                envs.setdefault(eid, {}).setdefault(r["binds"]["definition"], set()).add(n)
+    for cid, ckey, eid, gen in c.execute(
+            "SELECT id, key, envelope_id, generation FROM wp3.operating_context WHERE design_revision_id = %s "
+            "AND generation IS NOT NULL", (revision,)).fetchall():
+        for co in gen["coordinates"].values():
+            b = co.get("binds")
+            if b and (n := net_of(b["path"])) in nets:
+                envs.setdefault(eid, {}).setdefault(b["definition"], set()).add(n)
+                points.setdefault(eid, []).append((cid, ckey, b["definition"], n))
+    for eid, defs in sorted(envs.items(), key=lambda x: str(x[0])):
+        for dkey, bound in sorted(defs.items()):
+            if bound == nets:
+                raise PortError("DUPLICATE_QUANTITY_BINDING",
+                                f"both nets carry generated values of {dkey} (one envelope binds it on each); after the "
+                                "merge one binding would take two values per point; binding refused",
+                                details={"definition": dkey})
+    for eid, rows in points.items():
+        for cid, ckey, dkey, n in rows:
+            other = (nets - {n}).pop()
+            hit = c.execute("SELECT 1 FROM wp3.parameter_instance p JOIN wp3.parameter_definition_version d "
+                            "ON d.id = p.definition_version_id WHERE p.context_id = %s AND p.bindable_id = %s "
+                            "AND d.key = %s", (cid, other, dkey)).fetchone()
+            if hit:
+                raise PortError("DUPLICATE_QUANTITY_BINDING",
+                                f"{dkey} has an entered value at {ckey} on one net and a generated value on the other; "
+                                "after the merge the binding would take two values; binding refused",
+                                details={"definition": dkey, "context_key": ckey})

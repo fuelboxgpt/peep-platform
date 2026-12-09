@@ -570,7 +570,7 @@ def test_a_revision_without_a_generation_specification_serialises_as_before(stac
         doc = wp3_port.serialise(c, rev)
         assert [len(e) for e in doc["operating_envelopes"]] == [2]
         assert sorted(len(x) for x in doc["operating_contexts"]) == [5, 5, 5]
-        assert wp3_port.generated_bindings(c, rev) == ([], []) and wp3_port.generation_findings(c, rev) == []
+        assert wp3_port.generated_bindings(c, rev) == ([], [], []) and wp3_port.generation_findings(c, rev) == []
     generate(s, rev, SWEEP_D14)
     with psycopg.connect(database) as conn, unit_of_work(conn, "peep_wp3", s.tenant) as c:
         doc = wp3_port.serialise(c, rev)
@@ -701,6 +701,7 @@ def test_a_net_merged_after_generation_still_receives_the_generated_values(stack
     spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": before})},
             "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
     generate(s, rev, spec)
+    planned(s, rev, k(CURRENT))                         # PR-S3ENV-015: a run with input fingerprints
     first = run(s, rev)
     assert sorted(x["qty"]["value"] for x in _layers(s, first["id"], f"{NET_DEF}@{before}").values()) == [500.0, 700.0]
     s.call("POST", f"/revisions/{rev}/port-bindings", 201,
@@ -710,7 +711,10 @@ def test_a_net_merged_after_generation_still_receives_the_generated_values(stack
     second = run(s, rev)
     assert sorted(x["qty"]["value"] for x in _layers(s, second["id"], f"{NET_DEF}@{now}").values()) == [500.0, 700.0]
     assert set(_layers(s, second["id"], f"{NET_DEF}@{before}").values()) == {None}
-    assert s.call("GET", f"/runs/{first['id']}", 200)["staleness"]["current"] is False
+    # the input snapshot changed (the run is not current), but no result of the fingerprinted run read the net
+    # quantity (no shipped method or rule reads an INPUT net quantity), so none is stale
+    st = s.call("GET", f"/runs/{first['id']}", 200)["staleness"]
+    assert (st["current"], st["fingerprinted"], st["stale_outputs"]) == (False, True, 0)
     body = generate(s, rev, None)                                   # the stored path is brought up to date
     assert body["changed"] and body["envelope"]["generation"]["spec"]["ranges"]["v_in_min"]["binds"]["path"] == now
 
@@ -812,3 +816,176 @@ def test_a_generated_context_that_the_specification_does_not_give_is_a_finding(s
     ver = s.call("POST", f"/revisions/{rev}/lockfile:verify", 200)
     assert f"GENERATED_POINTS: envelope {ENV}: stored point {ENV}/S-000000000000 is not given by the specification" \
         in ver["mismatches"]
+
+
+# ================================================================== review round 2 (PR-S3ENV-010…016)
+I1_NET, L1_NET = f"{STAGE}#P", "sys/dclink[1]#P"
+
+
+def _unbound(s):
+    """Inverter and DC link instantiated but not bound: two separate DC_RAIL_POS nets (reviewer round-2 probe)."""
+    from .test_api import F_S1, draft
+    from .test_api import key as idem
+    from .test_s3plan_api import DCL11, INV14, LINK
+    _, rev = draft(s)
+    s.call("POST", f"/revisions/{rev}/system-root", 201, json={"root_type_key": "sys.product_root",
+                                                              "package_ref": "sys.roots@1.0.0"})
+    for path, topo, cfg in ((STAGE, INV14, F_S1), (LINK, DCL11, {})):
+        s.call("POST", f"/revisions/{rev}/stages", 201, headers=idem(), json={"stage_path": path, "topology": topo,
+                                                                              "configuration": cfg})
+    s.call("POST", f"/revisions/{rev}/contexts", 201, json={"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"})
+    s.call("POST", f"/revisions/{rev}/envelopes", 201, json={"key": ENV, "variables": {}, "named_points": {"OP1": {}}})
+    return rev
+
+
+def _bind(s, rev):
+    from .test_api import element
+    from .test_s3plan_api import LINK
+    return s.client.post(f"/api/v1/revisions/{rev}/port-bindings",
+                         json={"port_a": element(s, rev, f"{LINK}:DC_2W")["id"], "port_b": element(s, rev, DC)["id"]})
+
+
+V_DC_LO = {"definition": "port.dc_bus.v_dc_lo", "path": DC}
+
+
+def test_two_ranges_binding_one_definition_at_one_element_are_refused(stack):
+    """PR-S3ENV-010: E.9 one value per binding; the last variable must never silently win (shipped INPUT
+    ``port.dc_bus.v_dc_lo`` at ``DC_IN``)."""
+    s = stack
+    rev = design(s)
+    spec = {"ranges": {"v_in_min": rng(500, 600, "V", V_DC_LO), "v_in_max": rng(700, 800, "V", V_DC_LO)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min", "v_in_max"]}]}
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 422, "REQ_SCHEMA_INVALID")
+    assert e["details"]["ranges"] == ["v_in_max", "v_in_min"] and e["details"]["field"] == "generation.ranges.v_in_min.binds"
+
+
+def test_a_stored_duplicate_binding_is_a_run_finding_and_reads_unknown(stack, database):
+    """PR-S3ENV-010 (2): a pair stored before the refusal (data change in a DRAFT) is a finding and UNKNOWN."""
+    s = stack
+    rev = design(s)
+    spec = {"ranges": {"v_in_min": rng(500, 600, "V", V_DC_LO), "v_in_max": rng(700, 800, "V")},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min", "v_in_max"]}]}
+    body = generate(s, rev, spec)
+    stmt = ("UPDATE wp3.operating_context SET generation = jsonb_set(generation, '{coordinates,v_in_max,binds}', "
+            "%s::jsonb) WHERE design_revision_id = %s AND generation IS NOT NULL")
+    tamper(database, (stmt, (json.dumps(V_DC_LO), rev)), table="wp3.operating_context")
+    put(s, rev, param(DC, "port.dc_bus.v_dc_lo", "DESIGN_WIDE", v(650)))
+    out = run(s, rev)
+    assert set(_layers(s, out["id"], f"port.dc_bus.v_dc_lo@{DC}").values()) == {None}
+    assert len([f for f in out["findings"] if f.startswith("GENERATED_BINDING_DUPLICATE")]) == len(keys(body))
+
+
+def test_a_merge_of_two_nets_with_generated_values_of_one_definition_is_refused(stack, database):
+    """PR-S3ENV-011 (a); DR-019 / GC-03: after the merge one binding would take two values per point."""
+    s = stack
+    _input_net(s, "1.9.21")
+    rev = _unbound(s)
+    spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": I1_NET}),
+                       "v_in_max": rng(600, 800, "V", {"definition": NET_DEF, "path": L1_NET})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min", "v_in_max"]}]}
+    generate(s, rev, spec)
+    e = problem(_bind(s, rev), 409, "DUPLICATE_QUANTITY_BINDING")
+    assert e["details"]["definition"] == NET_DEF
+    assert len(_nets(database, rev)[0]) == 2                         # nothing merged
+
+
+def test_a_merge_that_would_put_an_entered_value_on_a_generated_binding_is_refused(stack, database):
+    """PR-S3ENV-011 (b): an entered value on the DC-link net at a generated point whose generator binds the inverter's
+    net would be moved onto the generated binding by the merge."""
+    s = stack
+    _input_net(s, "1.9.22")
+    rev = _unbound(s)
+    spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": I1_NET})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
+    pt = keys(generate(s, rev, spec))[0]
+    put(s, rev, param(L1_NET, NET_DEF, pt, v(555)))
+    e = problem(_bind(s, rev), 409, "DUPLICATE_QUANTITY_BINDING")
+    assert e["details"] == {"definition": NET_DEF, "context_key": pt}
+    # without the competing value the merge is accepted
+    with psycopg.connect(database) as c:
+        c.execute("DELETE FROM wp3.parameter_instance WHERE design_revision_id = %s AND context_id = "
+                  "(SELECT id FROM wp3.operating_context WHERE design_revision_id = %s AND key = %s)", (rev, rev, pt))
+        c.execute("DELETE FROM platform.entity e WHERE e.kind = 'PARAMETER_INSTANCE' AND e.design_revision_id = %s AND "
+                  "NOT EXISTS (SELECT 1 FROM wp3.parameter_instance p WHERE p.id = e.id)", (rev,))
+    assert _bind(s, rev).status_code == 201
+
+
+def test_an_unresolved_generated_binding_reads_unknown_where_the_method_reads_it(stack, database):
+    """PR-S3ENV-012 (and N03…N05): a stored path that names nothing any more (data change in a DRAFT) makes the
+    definition UNKNOWN at the point wherever it is read — never the DESIGN_WIDE value — with a run finding; an entered
+    write of the definition at that point is not refused with 404."""
+    s = stack
+    rev = design(s)
+    put(s, rev, *base_values())
+    spec = {"ranges": {"p_out": rng(50, 80, "kW", P_BIND), "power_factor": rng(0.9, 0.9, "", PF_BIND)},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out", "power_factor"]}]}
+    pts = keys(generate(s, rev, spec))
+    stmt = ("UPDATE wp3.operating_context SET generation = jsonb_set(generation, '{coordinates,p_out,binds,path}', "
+            "'\"sys/inverter[9]:AC_OUT\"') WHERE design_revision_id = %s AND generation IS NOT NULL")
+    tamper(database, (stmt, (rev,)), table="wp3.operating_context")
+    planned(s, rev, k(CURRENT))
+    out = run(s, rev)
+    assert line_currents(s, out["id"], pts) == {p: ("UNKNOWN_INPUT", None) for p in pts}   # not 154.58 A (DESIGN_WIDE)
+    assert len([f for f in out["findings"] if f.startswith("GENERATED_BINDING_UNRESOLVED")]) == 2
+    put(s, rev, param(DC, "port.dc_bus.esr", pts[0], v(15, "mohm")))
+    put(s, rev, param(AC, "port.ac_3ph.p", pts[0], v(60, "kW")))     # the dead stored path is not this binding
+
+
+def test_after_a_milestone_a_path_rewrite_by_a_merge_is_not_a_change(stack, database):
+    """PR-S3ENV-013: the lock diff compares value, unit, definition and resolved element, not the path text."""
+    s = stack
+    _input_net(s, "1.9.23")
+    rev = _unbound(s)
+    put(s, rev, param(I1_NET, NET_DEF, "DESIGN_WIDE", v(650)) | {"lock_stage": "REQUIREMENTS_BASELINE"})
+    spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": I1_NET})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
+    generate(s, rev, spec)
+    s.call("POST", f"/revisions/{rev}/milestones", 201, json={"lock_stage": "REQUIREMENTS_BASELINE"})
+    assert _bind(s, rev).status_code == 201
+    body = generate(s, rev, None)
+    (now,) = _nets(database, rev)[0]
+    assert body["changed"] and body["envelope"]["generation"]["spec"]["ranges"]["v_in_min"]["binds"]["path"] == now
+
+
+def test_after_a_milestone_binding_a_kept_coordinate_to_a_locked_definition_is_refused(stack):
+    """N06, N07: a kept point whose coordinate becomes bound to the locked definition (same value) is a new value."""
+    s = stack
+    rev = design(s)
+    put(s, rev, param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(100, "kW")) | {"lock_stage": "REQUIREMENTS_BASELINE"})
+    spec = {"ranges": {"p_out": rng(80, 100, "kW")}, "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out"]}]}
+    k0 = keys(generate(s, rev, spec))
+    s.call("POST", f"/revisions/{rev}/milestones", 201, json={"lock_stage": "REQUIREMENTS_BASELINE"})
+    spec["ranges"]["p_out"] = rng(80, 100, "kW", P_BIND)
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 409, "LOCK_STAGE_PASSED")
+    assert sorted(e["details"]["points"]) == sorted(k0)
+
+
+@pytest.mark.parametrize("definition", ["port.ac_3ph.pf@", "port.ac_3ph.pf@01.4.0", "port.ac_3ph.pf@1.4"])
+def test_an_empty_or_malformed_version_is_refused_for_generated_and_entered_values(stack, definition):
+    """PR-S3ENV-016: one shared check (``definitions.version_form_error``) for both value paths."""
+    s = stack
+    rev = design(s)
+    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", {"definition": definition, "path": AC})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}]}
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 422, "REQ_SCHEMA_INVALID")
+    assert e["details"]["field"] == "generation.ranges.power_factor.binds.definition"
+    r = s.client.put(f"/api/v1/revisions/{rev}/parameters", json={"values": [param(AC, definition, op("OP1"), v(0.95, ""))]})
+    assert (r.status_code, r.json()["code"]) == (422, "REQ_SCHEMA_INVALID")
+
+
+def test_an_entered_and_a_generated_value_under_one_key_are_a_finding_and_read_unknown(stack, database):
+    """PR-S3ENV-011 (2), run-level safeguard: if data ever hold both (here by a data change in a DRAFT, the routes
+    refuse it), the run neither overwrites silently nor keeps one: a finding, and UNKNOWN at that point."""
+    s = stack
+    rev = design(s)
+    spec = {"ranges": {"v_in_min": rng(500, 600, "V")}, "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
+    pt = keys(generate(s, rev, spec))[0]
+    put(s, rev, param(DC, "port.dc_bus.v_dc_lo", pt, v(650)))
+    stmt = ("UPDATE wp3.operating_context SET generation = jsonb_set(generation, '{coordinates,v_in_min,binds}', "
+            "%s::jsonb) WHERE design_revision_id = %s AND key = %s")
+    tamper(database, (stmt, (json.dumps(V_DC_LO), rev, pt)), table="wp3.operating_context")
+    out = run(s, rev)
+    assert _layers(s, out["id"], f"port.dc_bus.v_dc_lo@{DC}")[pt] is None
+    want = (f"GENERATED_VALUE_CONFLICT: port.dc_bus.v_dc_lo@{DC} at {pt} has an entered and a generated value; "
+            "read as UNKNOWN there")
+    assert [f for f in out["findings"] if f.startswith("GENERATED_VALUE_CONFLICT")] == [want]

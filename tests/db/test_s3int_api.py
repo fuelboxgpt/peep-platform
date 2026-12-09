@@ -121,6 +121,12 @@ def test_the_merged_reference_inverter_runs_every_s3_feature_together_and_replay
     o = outs(s, out["id"])
     rules = results(s, out["id"])["results"]
 
+    # --- S3-ENV rounds 2-3 refusals: the inductor and the candidate cores (design objects that share quantity
+    #     identities, e.g. a_e, through read-through) never count as a duplicate or competing binding ------------------
+    codes = ("DUPLICATE_QUANTITY_BINDING", "GENERATED_BINDING_DUPLICATE", "GENERATED_BINDING_UNRESOLVED",
+             "GENERATED_VALUE_CONFLICT")
+    assert not [f for f in out["findings"] if f.startswith(codes)], out["findings"]
+
     # --- every analysis in every context (named and generated) ---------------------------------------------
     assert {ck for (_a, _n, ck) in o} == set(contexts)
     assert {r["status"] for r in o.values()} == {"OK"}, sorted({(a, r["status"]) for (a, _n, _c), r in o.items()

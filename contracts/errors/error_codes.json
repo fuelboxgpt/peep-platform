@@ -201,6 +201,18 @@
       "user_message": "Generated binding {definition}@{path} of {context_key} no longer resolves; the point reads UNKNOWN"
     },
     {
+      "code": "GENERATED_BINDING_DUPLICATE",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Run finding, not a request error: two variables of one generated point bind the same definition at the same bindable (for example after a net merge); the binding is read as UNKNOWN at that point, never one of the two values",
+      "owner": "WP3",
+      "source": "Rev 3.0 B.5, E.6, DR-019 / GC-03 (S3-ENV, DR-071, review round 2); catalogued at integration (S3-INT)",
+      "http_mapping": "NEW",
+      "surface": "FINDING",
+      "severity": "ERROR",
+      "user_message": "{definition}@{path} at {context_key} is set by more than one generated variable; read as UNKNOWN"
+    },
+    {
       "code": "GENERATOR_POINT_LIMIT",
       "http_status": 422,
       "retryable": "no",

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import uuid
 from typing import Any
 
@@ -91,6 +92,18 @@ def semantic_errors(pkg: dict[str, Any]) -> list[tuple[str, str]]:
         if d["configurability"] == "FIXED":
             errs.append((path + ".configurability", "FIXED needs a fixed level, which definitions do not carry in S1"))
     return errs
+
+
+_VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+
+
+def version_form_error(key: str) -> str | None:
+    """Why ``key@version`` has no valid version part (``key@`` or not MAJOR.MINOR.PATCH without leading zeros), else
+    None; a bare key is fine (NEW, S3-ENV PR-S3ENV-016: shared by entered and generated values)."""
+    if "@" not in key:
+        return None
+    ver = key.partition("@")[2]
+    return None if _VERSION.match(ver) else f"{key!r}: a version is MAJOR.MINOR.PATCH (no leading zeros), or no '@'"
 
 
 def range_violation(value: float, validity: dict[str, Any] | None) -> str | None:

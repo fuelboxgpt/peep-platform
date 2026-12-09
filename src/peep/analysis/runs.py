@@ -168,12 +168,21 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
     # S3-ENV (DR-071): the bound coordinates of generated operating points, in their point's layer; an UNKNOWN
     # coordinate is an explicit None there, so the point reads UNKNOWN and never the DESIGN_WIDE value (B.5)
     with as_module(c, "peep_wp3"):
-        generated, gen_findings = wp3_port.generated_bindings(c, revision)
+        generated, gen_findings, unresolved = wp3_port.generated_bindings(c, revision)
     findings += gen_findings
     for path, key, ckey, v in generated:
-        raw["__contexts__"][ckey][f"{key}@{path}"] = v
+        layer = raw["__contexts__"][ckey]
+        if f"{key}@{path}" in layer:          # an entered value competes (PR-S3ENV-011): never a silent overwrite
+            findings.append(f"GENERATED_VALUE_CONFLICT: {key}@{path} at {ckey} has an entered and a generated value; "
+                            "read as UNKNOWN there")
+            v = None
+        layer[f"{key}@{path}"] = v
     # S3-COMP (DR-066): spec facts of assigned components, read through as DATASHEET values (none without assignments)
     read_through.bind_component_data(c, revision, raw, sources, findings)
+    for key, ckey in unresolved:              # PR-S3ENV-012: an unresolved generated binding reads UNKNOWN at its
+        layer = raw["__contexts__"][ckey]                             # point wherever the definition has a value
+        for bkey in [k for k in (*raw, *layer) if k.startswith(f"{key}@")]:
+            layer[bkey] = None
     # S3-LOSS (DR-068): the component curves the resolved methods read (none without curve inputs)
     curves: dict[str, Any] = {}
     read_through.bind_component_curves(c, revision, _resolutions(c, revision), curves, sources, findings)
