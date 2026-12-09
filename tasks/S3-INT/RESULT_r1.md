@@ -181,3 +181,25 @@ G-09…G-11 worksheet values; OP1 PF 0.95 / T_amb 40 °C; CORNERS over PF 0.95�
    code that is not catalogued: swept by the new `test_every_coded_run_finding_is_catalogued` (one found:
    `GENERATED_BINDING_UNRESOLVED`, now catalogued). (e) Methods that read across contexts: swept by reading every
    method manifest and kernel docstring — `mag.core_choice_envelope` is the only one (OI-140).
+
+## Round 2: merges of the accepted THERM/ENV fixes
+
+Heads checked with `git ls-remote` after an explicit fetch: `task/S3-THERM` ce0c018 (review round 2 ACCEPT),
+`task/S3-ENV` fd55121 (review round 3 ACCEPT; fixes 36d4a17 round 1, f7476f5 round 2).
+
+| # | Merge (commit) | Conflicted files | Resolution |
+|---|---|---|---|
+| 5 | `task/S3-THERM` ce0c018 → `bd2c0f3` | 0 | adds only `REVIEW_claude_S3THERM_r2.md`; its fixes (a80d71b) were already this branch's base |
+| 6 | `task/S3-ENV` fd55121 → `088651f` | 5: `register_data.py`, `ADR.csv`, `T_governance.md`, `PEEP_Registers.xlsx`, `src/peep/analysis/runs.py` | Registers row by row (DR-071 text changed on ENV only), regenerated with `build_registers.py`, 407 rows, 0 duplicates. `runs.gather_inputs`: ENV's block for unresolved generated bindings (`generated_bindings` now returns `(bindings, findings, unresolved)`) placed right after `read_through.bind_component_data(...)`, then S3-LOSS's `bind_component_curves`; both blocks unchanged. `service.py` (`move_net_parameters` → `merge_clash`, `_definition` → `version_form_error`), `definitions.py`, `element_port.py` (`resolve_bindable`, `canonical_path`) merged without a conflict |
+
+Integration commit `18cfa9d`: the coded-run-finding sweep caught `GENERATED_BINDING_DUPLICATE` (S3-ENV round 2) uncatalogued; added to
+`error_codes.json` (FINDING). `GENERATED_VALUE_CONFLICT` and `DUPLICATE_QUANTITY_BINDING` were already catalogued. The
+cross-feature test now also asserts that the merged reference inverter (entered values at `l_out`, read-through core
+facts at `l_out` and `l_core_1…3`, generated PF and T_amb) gives no `DUPLICATE_QUANTITY_BINDING`, `GENERATED_BINDING_*`
+or `GENERATED_VALUE_CONFLICT` finding. ENV's merge refusal (`merge_clash`) applies only when two nets merge; the
+inductor and candidate positions are design objects and never merge, and the entered-value duplicate check compares
+other bindable kinds at overlapping locations, which these objects do not share.
+
+Checks on the round-2 head: ruff (CI scope) clean; OpenAPI up to date (no change needed); `tests/contracts` +
+`test_s3int_api.py` 386 passed, 1 xfailed; full suite on `18cfa9d` (nice): **3025 passed, 267 skipped, 1 xfailed** (OI-140) in 1600 s, exit 0. No golden or replay hash changed; no test
+expectation of an earlier task was edited.
