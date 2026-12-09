@@ -170,6 +170,7 @@ Each unresolved decision is listed with its options, trade-offs, recommendation,
 | OI-131 | ENUM ranges and collapse exclusions ("mode BATTERY ⇒ V_in irrelevant") | WP3 owner | S4 | OPEN — PROPOSED (S3-ENV, pending owner answer) |
 | OI-132 | Variables of hand-made named points are not read by runs | Owner | S3 exit | OPEN — PROPOSED (S3-ENV, pending owner answer) |
 | OI-133 | The point limit (1000 per envelope) has no source value | WP3 owner | S3-SEL | OPEN — PROPOSED (S3-ENV, pending owner answer) |
+| OI-134 | Two entered-value rules not applied to generated values | WP3 owner | S3 exit | OPEN — PROPOSED (S3-ENV, pending owner answer) |
 
 ## T.4 Assumptions
 

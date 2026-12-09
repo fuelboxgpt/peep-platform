@@ -1,6 +1,6 @@
 # S3-ENV — decisions for the owner (all PROPOSED)
 
-Design record: `docs/adr/DR-071.md`. Register rows: DR-071, RC-130, RC-131, OI-130…OI-133. Migration 0023.
+Design record: `docs/adr/DR-071.md`. Register rows: DR-071, RC-130, RC-131, OI-130…OI-134. Migration 0023.
 
 Plain names: an *envelope* is the set of operating conditions the product must handle; an *operating point* is one of
 those conditions (for example 80 kW, PF 0.95, 40 °C); a *generator* makes operating points from ranges instead of you
