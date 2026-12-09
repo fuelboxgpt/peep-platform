@@ -22,8 +22,12 @@
       ],
       "behaviour": "DESIGN_VARIABLE",
       "configurability": "ENTERED",
-      "source": "G-10 item 5 (L); G-11 item 5 (L)",
-      "label": "Output filter inductance L per phase"
+      "source": "G-10 item 5 (L); G-11 item 5 (L); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Output filter inductance L per phase",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
     },
     {
       "key": "inv.vsi2l.stage.c_f",
@@ -41,8 +45,12 @@
       ],
       "behaviour": "DESIGN_VARIABLE",
       "configurability": "ENTERED",
-      "source": "G-11 item 5 (C); G-11 example (C star-connected)",
-      "label": "Output filter capacitance C per phase, star-connected"
+      "source": "G-11 item 5 (C); G-11 example (C star-connected); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Output filter capacitance C per phase, star-connected",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
     },
     {
       "key": "inv.vsi2l.stage.l_f_b_max",
@@ -60,8 +68,12 @@
       ],
       "behaviour": "CONSTRAINT",
       "configurability": "ENTERED",
-      "source": "G-10 item 5 (B_max), item 9 (B̂ ≤ B_max)",
-      "label": "Flux-density limit B_max of the output-inductor design"
+      "source": "G-10 item 5 (B_max), item 9 (B̂ ≤ B_max); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Flux-density limit B_max of the output-inductor design",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
     },
     {
       "key": "inv.vsi2l.stage.l_f_j_rms",
@@ -79,8 +91,12 @@
       ],
       "behaviour": "DESIGN_VARIABLE",
       "configurability": "ENTERED",
-      "source": "G-10 item 5 (J)",
-      "label": "Winding current density J of the output-inductor design"
+      "source": "G-10 item 5 (J); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Winding current density J of the output-inductor design",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
     },
     {
       "key": "inv.vsi2l.stage.l_f_k_u",
@@ -98,8 +114,13 @@
       ],
       "behaviour": "DESIGN_VARIABLE",
       "configurability": "ENTERED",
-      "source": "G-10 item 5 (k_u)",
-      "label": "Window utilisation factor k_u of the output-inductor design"
+      "source": "G-10 item 5 (k_u); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Window utilisation factor k_u of the output-inductor design (a fraction, 0 < k_u ≤ 1)",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true,
+        "max": 1
+      }
     },
     {
       "key": "inv.vsi2l.stage.l_f_fill_max",
@@ -117,8 +138,13 @@
       ],
       "behaviour": "CONSTRAINT",
       "configurability": "ENTERED",
-      "source": "G-10 item 9; D.14.3 step 3",
-      "label": "Window-use limit of the output-inductor design (G-10: ≤ 0.85, manufacturability, PROPOSED rule)"
+      "source": "G-10 item 9; D.14.3 step 3; validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Window-use limit of the output-inductor design (G-10: ≤ 0.85, manufacturability, PROPOSED rule; a fraction)",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true,
+        "max": 1
+      }
     },
     {
       "key": "inv.vsi2l.stage.l_f_dt_max",
@@ -136,8 +162,12 @@
       ],
       "behaviour": "CONSTRAINT",
       "configurability": "ENTERED",
-      "source": "G-10 item 9 (ΔT ≤ limit)",
-      "label": "Temperature-rise limit of the output inductor (insulation class: a data requirement, G-10)"
+      "source": "G-10 item 9 (ΔT ≤ limit); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Temperature-rise limit of the output inductor (insulation class: a data requirement, G-10)",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
     },
     {
       "key": "inv.vsi2l.stage.l_f_t_winding",
@@ -155,8 +185,12 @@
       ],
       "behaviour": "CONSTRAINT",
       "configurability": "ENTERED",
-      "source": "G-09 R(T) = R(T₀)[1 + α_Cu(T − T₀)]",
-      "label": "Winding temperature at which the winding resistance is taken"
+      "source": "G-09 R(T) = R(T₀)[1 + α_Cu(T − T₀)]; validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Winding temperature at which the winding resistance is taken",
+      "validity": {
+        "min": -273.15,
+        "min_exclusive": true
+      }
     },
     {
       "key": "inv.vsi2l.stage.l_f_gap_ratio_max",
@@ -174,8 +208,12 @@
       ],
       "behaviour": "CONSTRAINT",
       "configurability": "ENTERED",
-      "source": "G-10 item 4 ('If the gap is large relative to the core cross-section … flagged OUT_OF_MODEL_RANGE')",
-      "label": "Limit of the gap ratio l_g/√A_e above which the first-pass (fringing neglected) design is flagged OUT_OF_MODEL_RANGE; no source states a value"
+      "source": "G-10 item 4 ('If the gap is large relative to the core cross-section … flagged OUT_OF_MODEL_RANGE'); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Limit of the gap ratio l_g/√A_e above which the first-pass (fringing neglected) design is flagged OUT_OF_MODEL_RANGE; no source states a value",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
     },
     {
       "key": "port.ac_3ph.f_out",
@@ -193,7 +231,11 @@
       ],
       "behaviour": "INPUT",
       "configurability": "ENTERED",
-      "source": "G-11 item 5 (f_out), item 13 (config.output_frequency, variant); RC-107",
+      "source": "G-11 item 5 (f_out), item 13 (config.output_frequency, variant); RC-107; validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      },
       "label": "Output frequency at the AC port (stands in for the variant item config.output_frequency)"
     },
     {
@@ -294,7 +336,27 @@
       "behaviour": "DERIVED",
       "configurability": "NOT_SETTABLE",
       "source": "G-10 item 5 (chosen core); D.14.3",
-      "label": "Chosen candidate core: 1, 2 or 3 (the position l_core_1…3), 0 when no candidate meets every hard limit"
+      "label": "Chosen candidate core at this operating point: 1, 2 or 3 (the position l_core_1…3), 0 when no candidate meets every hard limit"
+    },
+    {
+      "key": "inv.vsi2l.stage.l_f_core_choice_envelope",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.l_f_core_choice_envelope",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 5; D.14.3; H.5 ('all HARD PASS in all required contexts'); PR-S3MAG-003",
+      "label": "Candidate core that meets every hard limit at every operating point (first in catalogue order), 0 when none does; the same in every context"
     },
     {
       "key": "inv.vsi2l.stage.lc_f_res",
@@ -528,7 +590,7 @@
       "label": "Thermal resistance surface to ambient of the wound core of the candidate core (read through)",
       "read_through": {
         "fact": "r_th_sa",
-        "designator": "TYP"
+        "designator": "MAX"
       }
     },
     {
@@ -974,8 +1036,11 @@
       ],
       "behaviour": "DESIGN_VARIABLE",
       "configurability": "ENTERED",
-      "source": "G-09 (Faraday v = N·A_e·dB/dt)",
-      "label": "Number of turns N of the output inductor"
+      "source": "G-09 (Faraday v = N·A_e·dB/dt); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Number of turns N of the output inductor (a whole number ≥ 1)",
+      "validity": {
+        "min": 1
+      }
     },
     {
       "key": "pos.inductor.a_cu",
@@ -993,8 +1058,12 @@
       ],
       "behaviour": "DESIGN_VARIABLE",
       "configurability": "ENTERED",
-      "source": "G-09 item 5 (winding geometry)",
-      "label": "Conductor cross-section A_cu of the output-inductor winding"
+      "source": "G-09 item 5 (winding geometry); validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)",
+      "label": "Conductor cross-section A_cu of the output-inductor winding",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
     },
     {
       "key": "pos.inductor.di_pp",
@@ -1075,6 +1144,26 @@
       "configurability": "NOT_SETTABLE",
       "source": "G-09 Steinmetz; TV-G09-001",
       "label": "Steinmetz core loss of a sinusoidal flux of the same peak (reference; equals iGSE for a sinusoid, TV-G09-001)"
+    },
+    {
+      "key": "pos.inductor.b_pk",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.inductor"
+      ],
+      "quantity_identity": "inductor.b_pk",
+      "unit": "T",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-10 item 9 (B̂ ≤ B_max); PR-S3MAG-002",
+      "label": "Peak flux density B̂ = L·Î/(N·A_e) of the inductor as built, Î = √2·I_rms + ΔI/2 (checked against the entered B_max)"
     },
     {
       "key": "pos.inductor.r_dc",

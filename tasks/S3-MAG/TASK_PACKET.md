@@ -42,7 +42,7 @@ As `tasks/README.md` (EWO §8.3). Independent review findings `PR-S3MAG-nnn`; au
 
 | Risk | Mitigation |
 |---|---|
-| Version collisions with parallel S3 tasks (`params.core` 1.5.0, `topo.inverters` 2.7.0 are S3-LOSS's) | New package `params.magnetics` instead of a `params.core` version; `topo.inverters` 2.10.0 / topology 1.10.0 leaves 2.7.0/2.8.0 to the parallel tasks (2.8.x and 2.9.x, topology 1.8.x and 1.9.x, are used by test fixtures); the merged topology must carry all bindings (OI-097, lead at merge) |
+| Version collisions with parallel S3 tasks (`params.core` 1.5.0, `topo.inverters` 2.7.0 are S3-LOSS's) | New package `params.magnetics` instead of a `params.core` version; `topo.inverters` 2.10.0 / topology 1.10.0 leaves 2.7.0/2.8.0 to the parallel tasks (2.9.x / topology 1.9.x are published by test fixtures (2.9.0, 2.9.5, 2.9.9; no fixture uses 2.8.x or 1.8.x); corrected after review PR-S3MAG-006); the merged topology must carry all bindings (OI-097, lead at merge) |
 | A catalogue in the product structure (candidate positions become BOM lines) | Positions typed `pos.core_candidate`, role CORE_CANDIDATE, labelled "design procedure, not a product part"; the BOM (S6) must exclude the role (M-02, OI-101) |
 | One status per context for all outputs (D.4): a flagged chosen core flags every output | Stated; values kept (D.11.3) |
 | Entered limits without source (gap-ratio limit) | Entered values, PROPOSED; never defaults (M-05) |

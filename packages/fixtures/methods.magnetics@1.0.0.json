@@ -97,6 +97,22 @@
           "form": "SCALAR",
           "unit": "",
           "required": true
+        },
+        {
+          "name": "i_rms",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "b_max",
+          "definition": "inv.vsi2l.stage.l_f_b_max",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "T",
+          "required": true
         }
       ],
       "outputs": [
@@ -131,15 +147,25 @@
           "form": "SCALAR",
           "unit": "W",
           "behaviour": "DERIVED"
+        },
+        {
+          "name": "b_pk",
+          "definition": "pos.inductor.b_pk",
+          "bind": "child:l_out",
+          "form": "SCALAR",
+          "unit": "T",
+          "behaviour": "DERIVED"
         }
       ],
-      "dimensional_signature": "p_core[W] = f(l_f[H], v_dc[V], f_sw[Hz], n[1], a_e[m**2], v_e[m**3], k[1], alpha[1], beta[1])",
+      "dimensional_signature": "p_core[W], b_pk[T] = f(l_f[H], v_dc[V], f_sw[Hz], n[1], a_e[m**2], v_e[m**3], k[1], alpha[1], beta[1], i_rms[A], b_max[T])",
       "assumptions": [
         "Flux waveform: the G-10 example's worst-case leg ripple ΔI_pp = V_dc/(4·L·f_sw) (duty ½, single-leg bound referenced to the DC midpoint) gives a symmetric triangular flux at f_sw; a general B(t) series input (G-09 item 5) is not built",
         "iGSE evaluated in closed form for the triangle (exact); k_i through the Gamma function",
         "The Steinmetz coefficients' validity domain (frequency, flux, temperature; G-09 items 4, 10) is not checked: the core data carry no domain (FIXTURE cores; OI-098). A result is never called valid outside FIXTURE use until it is",
         "DC bias effects not modelled (G-09 item 4: need data or a separate model)",
-        "Core data are read through from the core assigned at the output-inductor position l_out"
+        "Core data are read through from the core assigned at the output-inductor position l_out",
+        "Flux limit of the inductor as built: B̂ = L·(√2·I_rms + ΔI_pp/2)/(N·A_e) above the entered B_max (G-10 item 9) gives OUT_OF_MODEL_RANGE with the values kept (PR-S3MAG-002, DECISIONS M-04)",
+        "The inductor at l_out is not tied to the core search's choice: core and N are what the design enters (DECISIONS M-04)"
       ],
       "numerical_policy": {
         "dtype": "float64",
@@ -153,7 +179,8 @@
         "UNKNOWN_INPUT",
         "INVALID_INPUT",
         "PARAM_RANGE_VIOLATION",
-        "MISSING_COMPONENT_DATA"
+        "MISSING_COMPONENT_DATA",
+        "OUT_OF_MODEL_RANGE"
       ],
       "test_vectors": [
         {
@@ -167,7 +194,9 @@
             "v_e": 0.0014,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "outputs": {
@@ -189,7 +218,9 @@
             "v_e": 0.001,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "outputs": {
@@ -210,7 +241,9 @@
             "v_e": 0.0014,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "outputs": {
@@ -231,14 +264,16 @@
             "v_e": 0.0014,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 2.0
           },
           "expect": {
             "outputs": {
               "p_core": 91.16294280231669
             }
           },
-          "source": "DERIVED: worksheet igse_loss of an exact symmetric triangle sampled at 200000 points (600 V, 10 kHz, N = 20, CORE-C), tolerance 1e-4 relative",
+          "source": "DERIVED: worksheet igse_loss of an exact symmetric triangle sampled at 200000 points (600 V, 10 kHz, N = 20, CORE-C; B_max 2 T so that B̂ 1.74 T is inside), tolerance 1e-4 relative",
           "tolerance_abs": 0.00911629428023167
         },
         {
@@ -252,7 +287,9 @@
             "v_e": 0.0014,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "outputs": {
@@ -274,7 +311,9 @@
             "v_e": 0.0014,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "status": "PARAM_RANGE_VIOLATION"
@@ -292,7 +331,9 @@
             "v_e": 0.0014,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "status": "PARAM_RANGE_VIOLATION"
@@ -310,7 +351,9 @@
             "v_e": 0.0014,
             "k": 1.2,
             "alpha": -1.0,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "status": "PARAM_RANGE_VIOLATION"
@@ -328,7 +371,9 @@
             "v_e": null,
             "k": 1.2,
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "status": "UNKNOWN_INPUT"
@@ -346,17 +391,125 @@
             "v_e": 0.0014,
             "k": "MISSING_COMPONENT_DATA",
             "alpha": 1.51,
-            "beta": 1.74
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
           },
           "expect": {
             "status": "MISSING_COMPONENT_DATA"
           },
           "source": "DERIVED: missing component data passes through"
+        },
+        {
+          "id": "TV-G09-S3M-C09",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
+          },
+          "expect": {
+            "outputs": {
+              "b_pk": 1.172
+            }
+          },
+          "source": "Rev 3.0 G-10 example table (SRC): B̂ = 1.17 T on CORE-C with N = 29 (worksheet B_pk 1.172); tolerance the rounding",
+          "tolerance_abs": 0.000500001
+        },
+        {
+          "id": "TV-G09-S3M-C10",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.001,
+            "v_e": 0.0006,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-10 item 9; PR-S3MAG-002): CORE-A with N = 29 runs at B̂ = L·Î/(N·A_e) = 2.344 T above B_max 1.2 T: flagged, values kept"
+        },
+        {
+          "id": "TV-G09-S3M-C11",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 3,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.2
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (PR-S3MAG-002): CORE-C with N = 3, B̂ = 11.33 T"
+        },
+        {
+          "id": "TV-G09-S3M-C12",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74,
+            "i_rms": 146.44268083440096,
+            "b_max": 1.18
+          },
+          "expect": {
+            "outputs": {
+              "b_pk": 1.1722369414462983
+            }
+          },
+          "source": "DERIVED boundary: B̂ 1.172 T just below an entered B_max 1.18 T is not flagged",
+          "tolerance_abs": 1e-12
+        },
+        {
+          "id": "TV-G09-S3M-C13",
+          "inputs": {
+            "l_f": 0.0003,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "n": 29,
+            "a_e": 0.002,
+            "v_e": 0.0014,
+            "k": 1.2,
+            "alpha": 1.51,
+            "beta": 1.74,
+            "i_rms": -1.0,
+            "b_max": 1.2
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: negative current"
         }
       ],
       "implementation": {
         "entry": "peep.analysis.methods.kernels.mag_core_loss_igse_v1_0_0:compute",
-        "source_sha256": "5acf14d4dc055b6d60d6a782883ebd3b026ade5a27706352238188c9ef56e3c4"
+        "source_sha256": "ec8cc83f2eec3d2cb81f0aeb0e6e6104bd73c3ce7454644363102bc40f2980ed"
       },
       "sources": [
         "Rev 3.0 Part G G-09, G-10, G-11",
@@ -1201,7 +1354,7 @@
         "Catalogue: the three candidate positions l_core_1…3 in that order (D.14.3: checked in turn, the first core meeting all hard limits is chosen, every rejected core recorded); all three must be assigned (DECISIONS M-03)",
         "Ripple ΔI_pp = V_dc/(4·L·f_sw) and Î = √2·I_rms + ΔI_pp/2 as in the G-10 example",
         "Core loss by iGSE on the triangular ripple flux (closed form, as mag.core_loss_igse); copper loss I_rms²·R_dc at the entered winding temperature (as mag.winding_loss; R_ac not built)",
-        "ΔT = (P_core + P_cu)·R_th,sa with R_th,sa read through (TYP) from the candidate core",
+        "ΔT = (P_core + P_cu)·R_th,sa with R_th,sa read through (MAX, C-15 a) from the candidate core",
         "Steinmetz validity domain not checked (no domain in the core data; OI-098)"
       ],
       "numerical_policy": {
@@ -1910,6 +2063,165 @@
       ]
     },
     {
+      "method": "mag.core_choice_envelope",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "c1_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_1",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c2_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_2",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "c3_reject",
+          "definition": "pos.core_candidate.reject_code",
+          "bind": "child:l_core_3",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "choice",
+          "definition": "inv.vsi2l.stage.l_f_core_choice_envelope",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "choice[1] = f(c1_reject[1], c2_reject[1], c3_reject[1]) over every context",
+      "assumptions": [
+        "The first candidate whose rejection code is 0 in every operating context (D.14.3 order; H.5 'all HARD PASS in all required contexts'); 0 when none; the same value in every context",
+        "An envelope result needs every point: an unknown or failed context withholds the value everywhere",
+        "A HARD topology rule mag.core_choice (topo.inverters 2.10.0) fails when the value is 0, so no feasible core is a finding and an INFEASIBLE assessment (PR-S3MAG-003)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MISSING_COMPONENT_DATA"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G10-S3M-E01",
+          "inputs": {
+            "c1_reject": 1.0,
+            "c2_reject": 1.0,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "outputs": {
+              "choice": 3.0
+            }
+          },
+          "source": "Rev 3.0 G-10 example (SRC, one operating point): CORE-A and CORE-B rejected for window use (codes 1, 1), CORE-C feasible: the envelope choice is CORE-C",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-E02",
+          "inputs": {
+            "c1_reject": 5.0,
+            "c2_reject": 5.0,
+            "c3_reject": 4.0
+          },
+          "expect": {
+            "outputs": {
+              "choice": 0.0
+            }
+          },
+          "source": "DERIVED (G-10 item 9, D.14.3): no candidate feasible gives 0",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-E03",
+          "inputs": {
+            "c1_reject": 0.0,
+            "c2_reject": 0.0,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "outputs": {
+              "choice": 1.0
+            }
+          },
+          "source": "DERIVED (D.14.3 stopping rule): the first candidate in catalogue order",
+          "tolerance_abs": 0.0
+        },
+        {
+          "id": "TV-G10-S3M-E04",
+          "inputs": {
+            "c1_reject": 1.0,
+            "c2_reject": null,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown rejection code is UNKNOWN_INPUT"
+        },
+        {
+          "id": "TV-G10-S3M-E05",
+          "inputs": {
+            "c1_reject": 1.5,
+            "c2_reject": 1.0,
+            "c3_reject": 0.0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: a rejection code that is not a whole number 0…7"
+        },
+        {
+          "id": "TV-G10-S3M-E06",
+          "inputs": {
+            "c1_reject": 1.0,
+            "c2_reject": 1.0,
+            "c3_reject": "MISSING_COMPONENT_DATA"
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED: an upstream status passes through"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.mag_core_choice_envelope_v1_0_0:compute",
+        "source_sha256": "21f1c4ba6329bb601ba7d63a85211ea4668de81f7723701f018ac60cdefbee69"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-10",
+        "Rev 3.0 Part D D.14.3",
+        "Rev 3.0 Part H H.5"
+      ]
+    },
+    {
       "method": "filter.lc_standalone",
       "version": "1.0.0",
       "status": "DRAFT",
@@ -2015,7 +2327,8 @@
       "assumptions": [
         "Linear components; star-connected capacitors, V_ph = V_LL/√3 (G-11 example)",
         "No load and no damping branch (the undamped case; G-11 item 4 load damping not modelled)",
-        "The constraint 10·f_out < f_r < f_sw/2 (G-11 item 9, PROPOSED default) is given as two margins; a rule package evaluating it is not built (OI-100); THD and control-bandwidth interaction not built"
+        "The constraint 10·f_out < f_r < f_sw/2 (G-11 item 9, PROPOSED default) is given as two margins; a rule package evaluating it is not built (OI-100); THD and control-bandwidth interaction not built",
+        "Resonance: |1 − (f/f_r)²| ≤ 1e-6 at f_out or f_sw (numerical tolerance, PROPOSED) gives MODEL_NOT_APPLICABLE; f_r outside 10·f_out < f_r < f_sw/2 gives OUT_OF_MODEL_RANGE with values kept (PR-S3MAG-001, DECISIONS M-11)"
       ],
       "numerical_policy": {
         "dtype": "float64",
@@ -2029,7 +2342,8 @@
         "UNKNOWN_INPUT",
         "INVALID_INPUT",
         "PARAM_RANGE_VIOLATION",
-        "MODEL_NOT_APPLICABLE"
+        "MODEL_NOT_APPLICABLE",
+        "OUT_OF_MODEL_RANGE"
       ],
       "test_vectors": [
         {
@@ -2166,11 +2480,81 @@
             "status": "UNKNOWN_INPUT"
           },
           "source": "DERIVED negative: an unknown output frequency is UNKNOWN_INPUT, never defaulted"
+        },
+        {
+          "id": "TV-G11-S3M-F08",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 0.03377372791455299,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED boundary (PR-S3MAG-001): f_r within the numerical tolerance |1 − (f_out/f_r)²| ≤ 1e-6 of f_out"
+        },
+        {
+          "id": "TV-G11-S3M-F09",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 3.298215580375194e-07,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED boundary (PR-S3MAG-001): f_r within the tolerance of f_sw"
+        },
+        {
+          "id": "TV-G11-S3M-F10",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 0.033807501608660036,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (PR-S3MAG-001): f_r 0.05 % below f_out, outside 10·f_out < f_r: flagged, values kept"
+        },
+        {
+          "id": "TV-G11-S3M-F11",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 1.0423990086660264e-06,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (PR-S3MAG-001): f_r = 9 kHz above f_sw/2: flagged, values kept"
+        },
+        {
+          "id": "TV-G11-S3M-F12",
+          "inputs": {
+            "l_f": 0.0003,
+            "c_f": 0.00033773727880779267,
+            "f_out": 50.0,
+            "f_sw": 16000.0,
+            "v_ll": 415.0
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED boundary: f_r = 10·f_out exactly is outside the strict window (margin 0)"
         }
       ],
       "implementation": {
         "entry": "peep.analysis.methods.kernels.filter_lc_standalone_v1_0_0:compute",
-        "source_sha256": "ae45a8eb81c3a27ae00da11d821a1cb53926ca9434059354e5f21c97d831afff"
+        "source_sha256": "da58126fc128183f38ae83c6621396f75705d38ae3267287450484ab7ab5d94f"
       },
       "sources": [
         "Rev 3.0 Part G G-11",

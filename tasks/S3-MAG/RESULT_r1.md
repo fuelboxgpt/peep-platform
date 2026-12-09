@@ -69,7 +69,7 @@ B_max, J, k_u, window-use limit (G-10's own 0.85 rule, still entered), ΔT limit
 ## 5. Test results
 
 - `tests/analysis/methods/test_s3mag_methods.py`: 67 passed. `tests/db/test_s3mag_api.py`: 8 passed.
-- Full `PEEP_REQUIRE_DB=1 pytest -q`: **2697 passed, 267 skipped** (base after S3-COMP round 2: 2621 passed, 267 skipped; +76). A first full run had one failure: `test_s2meth_api.py::test_auto_single_candidate_and_engineer_selection` publishes a FIXTURE `topo.inverters` 2.9.0 itself (PACKAGE_IMMUTABLE); the S3-MAG topology was renumbered to 2.10.0 / topology 1.10.0 (2.8.x/1.8.x and 2.9.x/1.9.x are used by test fixtures) and the suite rerun (self-finding CL-S3MAG-001).
+- Full `PEEP_REQUIRE_DB=1 pytest -q`: **2697 passed, 267 skipped** (base after S3-COMP round 2: 2621 passed, 267 skipped; +76). A first full run had one failure: `test_s2meth_api.py::test_auto_single_candidate_and_engineer_selection` publishes a FIXTURE `topo.inverters` 2.9.0 itself (PACKAGE_IMMUTABLE); the S3-MAG topology was renumbered to 2.10.0 / topology 1.10.0 (2.9.x / topology 1.9.x are published by test fixtures (2.9.0, 2.9.5, 2.9.9; no fixture uses 2.8.x or 1.8.x); the round-1 text also named 2.8.x, which was wrong: PR-S3MAG-006) and the suite rerun (self-finding CL-S3MAG-001).
 - `ruff check src tests migrations tools spikes`: all checks passed. `python3 -m peep.api.openapi --check`: up to date.
 
 ## 6. Mutation check (`/tmp/s3mag-mut/mut.py`; each mutant alone, packages rebuilt with the builder so kernel hashes match, targeted tests run, sources and packages restored and checked by md5)
@@ -106,7 +106,7 @@ ceiling; it is kept as defence in depth for G-10 item 9 and has no test.
 4. Owner decisions applied word for word: S3-Q1 (a)/S3-Q2 (a) FIXTURE only; C-15 rule (designators declared, exactly
    one fact); D.11.3 OOMR keeps values; UNKNOWN never defaulted.
 5. Sweeps: version collisions — every new version checked against S3-LOSS's branch (`params.core` 1.5.0,
-   `topo.inverters` 2.7.0/topology 1.6.0 avoided; OI-097) and against the versions test fixtures publish (2.8.x, 2.9.x;
+   `topo.inverters` 2.7.0/topology 1.6.0 avoided; OI-097) and against the versions test fixtures publish (2.9.x; corrected, PR-S3MAG-006;
    CL-S3MAG-001); "newest package" constants in tests — none depend on the new
    packages (`params.core` stays newest at 1.4.0 on this branch; `test_shipped_packages` count updated); role table —
    the two new roles are the only magnetics roles.

@@ -64,8 +64,19 @@ CORE_ORDER = ("FIX-CORE-A", "FIX-CORE-B", "FIX-CORE-C")
 
 
 # ------------------------------------------------------------------ params.magnetics 1.0.0
+#: entry ranges that follow from what the quantity is (review PR-S3MAG-004); PROPOSED, no engineering data: a fraction is
+#: in (0, 1], a limit or a size is > 0, a temperature is above absolute zero (−273.15 °C), a turns count is ≥ 1 (its
+#: being a whole number is checked by the kernels: PARAM_RANGE_VIOLATION)
+POS = {"min": 0, "min_exclusive": True}
+FRACTION = {"min": 0, "min_exclusive": True, "max": 1}
+ABOVE_ABS_ZERO = {"min": -273.15, "min_exclusive": True}
+RANGE_NOTE = "; validity range PROPOSED (follows from the quantity, no source value; PR-S3MAG-004)"
+
+
 def _def(key, unit, behaviour, label, source, *, applies=STAGE_T, contexts=("DESIGN_WIDE",), configurability=None,
          **kw):
+    if "validity" in kw:
+        source += RANGE_NOTE
     conf = configurability or ("NOT_SETTABLE" if behaviour == "DERIVED" or "read_through" in kw else "ENTERED")
     return {"key": key, "bindable_kind": "DESIGN_OBJECT", "applies_to": [applies],
             "quantity_identity": key.split(".", 2)[-1] if applies == STAGE_T else key.split(".", 1)[1],
@@ -78,7 +89,7 @@ CORE_FACTS = (("a_e", "m**2", "NOM", "Effective core cross-section A_e"),
               ("a_w", "m**2", "NOM", "Winding window area A_w"),
               ("mlt", "m", "NOM", "Mean length of a turn MLT"),
               ("v_e", "m**3", "NOM", "Effective core volume V_e"),
-              ("r_th_sa", "K/W", "TYP", "Thermal resistance surface to ambient of the wound core"),
+              ("r_th_sa", "K/W", "MAX", "Thermal resistance surface to ambient of the wound core"),
               ("steinmetz_k", "", "TYP", "Steinmetz coefficient k (W/m³ with f in Hz and B in T)"),
               ("steinmetz_alpha", "", "TYP", "Steinmetz frequency exponent α"),
               ("steinmetz_beta", "", "TYP", "Steinmetz flux exponent β"))
@@ -88,28 +99,31 @@ IND_FACTS = ("a_e", "mlt", "v_e", "steinmetz_k", "steinmetz_alpha", "steinmetz_b
 def definitions() -> list[dict]:
     d = [
         _def("inv.vsi2l.stage.l_f", "H", "DESIGN_VARIABLE", "Output filter inductance L per phase",
-             "G-10 item 5 (L); G-11 item 5 (L)"),
+             "G-10 item 5 (L); G-11 item 5 (L)", validity=POS),
         _def("inv.vsi2l.stage.c_f", "F", "DESIGN_VARIABLE", "Output filter capacitance C per phase, star-connected",
-             "G-11 item 5 (C); G-11 example (C star-connected)"),
+             "G-11 item 5 (C); G-11 example (C star-connected)", validity=POS),
         _def("inv.vsi2l.stage.l_f_b_max", "T", "CONSTRAINT", "Flux-density limit B_max of the output-inductor design",
-             "G-10 item 5 (B_max), item 9 (B̂ ≤ B_max)"),
+             "G-10 item 5 (B_max), item 9 (B̂ ≤ B_max)", validity=POS),
         _def("inv.vsi2l.stage.l_f_j_rms", "A/m**2", "DESIGN_VARIABLE", "Winding current density J of the output-inductor "
-             "design", "G-10 item 5 (J)"),
+             "design", "G-10 item 5 (J)", validity=POS),
         _def("inv.vsi2l.stage.l_f_k_u", "", "DESIGN_VARIABLE", "Window utilisation factor k_u of the output-inductor "
-             "design", "G-10 item 5 (k_u)"),
+             "design (a fraction, 0 < k_u ≤ 1)", "G-10 item 5 (k_u)", validity=FRACTION),
         _def("inv.vsi2l.stage.l_f_fill_max", "", "CONSTRAINT", "Window-use limit of the output-inductor design "
-             "(G-10: ≤ 0.85, manufacturability, PROPOSED rule)", "G-10 item 9; D.14.3 step 3"),
+             "(G-10: ≤ 0.85, manufacturability, PROPOSED rule; a fraction)", "G-10 item 9; D.14.3 step 3",
+             validity=FRACTION),
         _def("inv.vsi2l.stage.l_f_dt_max", "K", "CONSTRAINT", "Temperature-rise limit of the output inductor "
-             "(insulation class: a data requirement, G-10)", "G-10 item 9 (ΔT ≤ limit)"),
+             "(insulation class: a data requirement, G-10)", "G-10 item 9 (ΔT ≤ limit)", validity=POS),
         _def("inv.vsi2l.stage.l_f_t_winding", "degC", "CONSTRAINT", "Winding temperature at which the winding "
-             "resistance is taken", "G-09 R(T) = R(T₀)[1 + α_Cu(T − T₀)]"),
+             "resistance is taken", "G-09 R(T) = R(T₀)[1 + α_Cu(T − T₀)]", validity=ABOVE_ABS_ZERO),
         _def("inv.vsi2l.stage.l_f_gap_ratio_max", "", "CONSTRAINT", "Limit of the gap ratio l_g/√A_e above which the "
              "first-pass (fringing neglected) design is flagged OUT_OF_MODEL_RANGE; no source states a value",
-             "G-10 item 4 ('If the gap is large relative to the core cross-section … flagged OUT_OF_MODEL_RANGE')"),
+             "G-10 item 4 ('If the gap is large relative to the core cross-section … flagged OUT_OF_MODEL_RANGE')",
+             validity=POS),
         {"key": "port.ac_3ph.f_out", "bindable_kind": "PORT_INSTANCE", "applies_to": ["AC_3PH_3W"],
          "quantity_identity": "ac_3ph.f_out", "unit": "Hz", "value_forms": ["SCALAR"], "contexts": ["DESIGN_WIDE"],
          "behaviour": "INPUT", "configurability": "ENTERED",
-         "source": "G-11 item 5 (f_out), item 13 (config.output_frequency, variant); RC-107",
+         "source": "G-11 item 5 (f_out), item 13 (config.output_frequency, variant); RC-107" + RANGE_NOTE,
+         "validity": POS,
          "label": "Output frequency at the AC port (stands in for the variant item config.output_frequency)"},
         _def("inv.vsi2l.stage.l_f_di_pp", "A", "DERIVED", "Worst-case peak-to-peak leg-current ripple "
              "V_dc/(4·L·f_sw)", "G-10 example", contexts=OUT_CTX),
@@ -119,9 +133,12 @@ def definitions() -> list[dict]:
              "G-10 formula", contexts=OUT_CTX),
         _def("inv.vsi2l.stage.l_f_a_cu", "m**2", "DERIVED", "Conductor cross-section A_cu = I_rms/J",
              "G-10 item 5 (A_cu)", contexts=OUT_CTX),
-        _def("inv.vsi2l.stage.l_f_core_choice", "", "DERIVED", "Chosen candidate core: 1, 2 or 3 (the position "
-             "l_core_1…3), 0 when no candidate meets every hard limit", "G-10 item 5 (chosen core); D.14.3",
-             contexts=OUT_CTX),
+        _def("inv.vsi2l.stage.l_f_core_choice", "", "DERIVED", "Chosen candidate core at this operating point: 1, 2 "
+             "or 3 (the position l_core_1…3), 0 when no candidate meets every hard limit", "G-10 item 5 (chosen core); "
+             "D.14.3", contexts=OUT_CTX),
+        _def("inv.vsi2l.stage.l_f_core_choice_envelope", "", "DERIVED", "Candidate core that meets every hard limit "
+             "at every operating point (first in catalogue order), 0 when none does; the same in every context",
+             "G-10 item 5; D.14.3; H.5 ('all HARD PASS in all required contexts'); PR-S3MAG-003", contexts=OUT_CTX),
         *[_def(f"inv.vsi2l.stage.lc_{k}", u, "DERIVED", label, "G-11 item 5; G-11 formulas", contexts=OUT_CTX)
           for k, u, label in (
               ("f_res", "Hz", "Resonance frequency of the output LC filter f_r = 1/(2π√(LC))"),
@@ -151,16 +168,18 @@ def definitions() -> list[dict]:
                           "H.2 Magnetic; G-09 inputs (V_core, k, α, β; winding geometry)", applies=IND_T,
                           read_through={"fact": fact, "designator": des}))
     d += [
-        _def(f"{IND_T}.n_turns", "", "DESIGN_VARIABLE", "Number of turns N of the output inductor",
-             "G-09 (Faraday v = N·A_e·dB/dt)", applies=IND_T),
+        _def(f"{IND_T}.n_turns", "", "DESIGN_VARIABLE", "Number of turns N of the output inductor (a whole number ≥ 1)",
+             "G-09 (Faraday v = N·A_e·dB/dt)", applies=IND_T, validity={"min": 1}),
         _def(f"{IND_T}.a_cu", "m**2", "DESIGN_VARIABLE", "Conductor cross-section A_cu of the output-inductor winding",
-             "G-09 item 5 (winding geometry)", applies=IND_T),
+             "G-09 item 5 (winding geometry)", applies=IND_T, validity=POS),
         *[_def(f"{IND_T}.{k}", u, "DERIVED", label, src, applies=IND_T, contexts=OUT_CTX) for k, u, label, src in (
             ("di_pp", "A", "Peak-to-peak ripple current V_dc/(4·L·f_sw)", "G-10 example"),
             ("b_ripple_pk", "T", "Peak of the triangular ripple flux L·(ΔI/2)/(N·A_e)", "G-09 Faraday"),
             ("p_core", "W", "Core loss by iGSE on the triangular ripple flux", "G-09 item 5 (P_core), iGSE"),
             ("p_core_sine", "W", ("Steinmetz core loss of a sinusoidal flux of the same peak (reference; equals iGSE "
              "for a sinusoid, TV-G09-001)"), "G-09 Steinmetz; TV-G09-001"),
+            ("b_pk", "T", ("Peak flux density B̂ = L·Î/(N·A_e) of the inductor as built, Î = √2·I_rms + ΔI/2 (checked "
+             "against the entered B_max)"), "G-10 item 9 (B̂ ≤ B_max); PR-S3MAG-002"),
             ("r_dc", "ohm", "Winding DC resistance at the winding temperature", "G-09 R(T)"),
             ("p_cu", "W", "Copper loss I_rms²·R_dc", "G-09 item 5 (P_cu)"))],
     ]
@@ -232,13 +251,16 @@ def core_loss_method() -> dict:
     ins += [scalar(n, f"{IND_T}.{f}", "child:l_out", u) for n, f, u in (
         ("a_e", "a_e", "m**2"), ("v_e", "v_e", "m**3"), ("k", "steinmetz_k", ""), ("alpha", "steinmetz_alpha", ""),
         ("beta", "steinmetz_beta", ""))]
+    ins += [IRMS_IN, scalar("b_max", "inv.vsi2l.stage.l_f_b_max", "self", "T")]
     outs = [out("di_pp", f"{IND_T}.di_pp", "child:l_out", "A"),
             out("b_ripple_pk", f"{IND_T}.b_ripple_pk", "child:l_out", "T"),
             out("p_core", f"{IND_T}.p_core", "child:l_out", "W"),
-            out("p_core_sine", f"{IND_T}.p_core_sine", "child:l_out", "W")]
-    c, b = CORES["FIX-CORE-C"], CORES["FIX-CORE-B"]
+            out("p_core_sine", f"{IND_T}.p_core_sine", "child:l_out", "W"),
+            out("b_pk", f"{IND_T}.b_pk", "child:l_out", "T")]
+    c, b, a = CORES["FIX-CORE-C"], CORES["FIX-CORE-B"], CORES["FIX-CORE-A"]
     base = {"l_f": L_F, "v_dc": VDC, "f_sw": FSW, "n": 29, "a_e": c["a_e"], "v_e": c["v_e"], "k": STEIN[0],
-            "alpha": STEIN[1], "beta": STEIN[2]}
+            "alpha": STEIN[1], "beta": STEIN[2], "i_rms": I_RMS, "b_max": 1.2}
+    i_pk = math.sqrt(2) * I_RMS + pm.inverter_ripple_pp_max(VDC, L_F, FSW) / 2
     br = ws_ripple(c, 29)
     tri = np.concatenate([np.linspace(-br, br, 500), np.linspace(br, -br, 500)])
     p_tri_ws = ws_igse_numeric(tri, c)
@@ -262,9 +284,9 @@ def core_loss_method() -> dict:
         vec("TV-G09-S3M-C01", base, {"outputs": {"p_core": round(p_tri_ws, 2)}},
             "worksheets results G09 Pcore_iGSE_triangle_W 63.26 (SRC, CORE-C); the worksheet integrates 1000 samples "
             "with repeated end points, the kernel the exact triangle: tolerance 0.1 W (0.16 %)", tol=0.1),
-        vec("TV-G09-S3M-C02", base | {"v_dc": 600.0, "f_sw": 10e3, "n": 20}, {"outputs": {"p_core": r9(p_tri2)}},
+        vec("TV-G09-S3M-C02", base | {"v_dc": 600.0, "f_sw": 10e3, "n": 20, "b_max": 2.0}, {"outputs": {"p_core": r9(p_tri2)}},
             "DERIVED: worksheet igse_loss of an exact symmetric triangle sampled at 200000 points (600 V, 10 kHz, "
-            "N = 20, CORE-C), tolerance 1e-4 relative", tol=r9(1e-4 * p_tri2)),
+            "N = 20, CORE-C; B_max 2 T so that B̂ 1.74 T is inside), tolerance 1e-4 relative", tol=r9(1e-4 * p_tri2)),
         vec("TV-G09-S3M-C03", base | {"v_dc": 0.0}, {"outputs": {"p_core": 0.0, "b_ripple_pk": 0.0}},
             "DERIVED boundary: V_dc = 0 gives no ripple and no core loss", tol=1e-12),
         vec("TV-G09-S3M-C04", base | {"n": 0}, {"status": "PARAM_RANGE_VIOLATION"}, "DERIVED negative: N = 0"),
@@ -276,9 +298,22 @@ def core_loss_method() -> dict:
             "DERIVED negative: an unknown core volume is UNKNOWN_INPUT, never defaulted"),
         vec("TV-G09-S3M-C08", base | {"k": "MISSING_COMPONENT_DATA"}, {"status": "MISSING_COMPONENT_DATA"},
             "DERIVED: missing component data passes through"),
+        vec("TV-G09-S3M-C09", base, {"outputs": {"b_pk": round(ws_design(c)["B_pk"], 3)}},
+            "Rev 3.0 G-10 example table (SRC): B̂ = 1.17 T on CORE-C with N = 29 (worksheet B_pk 1.172); tolerance the "
+            "rounding", tol=0.0005 + 1e-9),
+        vec("TV-G09-S3M-C10", base | {"a_e": a["a_e"], "v_e": a["v_e"]}, {"status": "OUT_OF_MODEL_RANGE"},
+            "DERIVED negative (G-10 item 9; PR-S3MAG-002): CORE-A with N = 29 runs at B̂ = L·Î/(N·A_e) = "
+            f"{L_F * i_pk / (29 * a['a_e']):.3f} T above B_max 1.2 T: flagged, values kept"),
+        vec("TV-G09-S3M-C11", base | {"n": 3}, {"status": "OUT_OF_MODEL_RANGE"},
+            f"DERIVED negative (PR-S3MAG-002): CORE-C with N = 3, B̂ = {L_F * i_pk / (3 * c['a_e']):.2f} T"),
+        vec("TV-G09-S3M-C12", base | {"b_max": 1.18}, {"outputs": {"b_pk": r9(L_F * i_pk / (29 * c["a_e"]))}},
+            "DERIVED boundary: B̂ 1.172 T just below an entered B_max 1.18 T is not flagged", tol=1e-12),
+        vec("TV-G09-S3M-C13", base | {"i_rms": -1.0}, {"status": "PARAM_RANGE_VIOLATION"},
+            "DERIVED negative: negative current"),
     ]
     return method("mag.core_loss_igse", "SCALAR_EQUATION", "L1", ins, outs,
-                  "p_core[W] = f(l_f[H], v_dc[V], f_sw[Hz], n[1], a_e[m**2], v_e[m**3], k[1], alpha[1], beta[1])",
+                  "p_core[W], b_pk[T] = f(l_f[H], v_dc[V], f_sw[Hz], n[1], a_e[m**2], v_e[m**3], k[1], alpha[1], "
+                  "beta[1], i_rms[A], b_max[T])",
                   [("Flux waveform: the G-10 example's worst-case leg ripple ΔI_pp = V_dc/(4·L·f_sw) (duty ½, single-leg "
                    "bound referenced to the DC midpoint) gives a symmetric triangular flux at f_sw; a general B(t) "
                    "series input (G-09 item 5) is not built"),
@@ -287,8 +322,12 @@ def core_loss_method() -> dict:
                    "checked: the core data carry no domain (FIXTURE cores; OI-098). A result is never called valid "
                    "outside FIXTURE use until it is"),
                    "DC bias effects not modelled (G-09 item 4: need data or a separate model)",
-                   "Core data are read through from the core assigned at the output-inductor position l_out"],
-                  COMMON_ERRORS, vectors, "mag_core_loss_igse_v1_0_0")
+                   "Core data are read through from the core assigned at the output-inductor position l_out",
+                   ("Flux limit of the inductor as built: B̂ = L·(√2·I_rms + ΔI_pp/2)/(N·A_e) above the entered B_max "
+                    "(G-10 item 9) gives OUT_OF_MODEL_RANGE with the values kept (PR-S3MAG-002, DECISIONS M-04)"),
+                   ("The inductor at l_out is not tied to the core search's choice: core and N are what the design "
+                    "enters (DECISIONS M-04)")],
+                  COMMON_ERRORS + ["OUT_OF_MODEL_RANGE"], vectors, "mag_core_loss_igse_v1_0_0")
 
 
 def winding_method() -> dict:
@@ -427,7 +466,7 @@ def design_method() -> dict:
                    "Ripple ΔI_pp = V_dc/(4·L·f_sw) and Î = √2·I_rms + ΔI_pp/2 as in the G-10 example",
                    ("Core loss by iGSE on the triangular ripple flux (closed form, as mag.core_loss_igse); copper loss "
                    "I_rms²·R_dc at the entered winding temperature (as mag.winding_loss; R_ac not built)"),
-                   "ΔT = (P_core + P_cu)·R_th,sa with R_th,sa read through (TYP) from the candidate core",
+                   "ΔT = (P_core + P_cu)·R_th,sa with R_th,sa read through (MAX, C-15 a) from the candidate core",
                    "Steinmetz validity domain not checked (no domain in the core data; OI-098)"],
                   COMMON_ERRORS + ["MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE"], vectors, "mag_inductor_design_v1_0_0",
                   SOURCES + ["Rev 3.0 Part G G-10 example table"])
@@ -463,16 +502,62 @@ def filter_method() -> dict:
         vec("TV-G11-S3M-F06", base | {"c_f": 0.0}, {"status": "PARAM_RANGE_VIOLATION"}, "DERIVED negative: C = 0"),
         vec("TV-G11-S3M-F07", base | {"f_out": None}, {"status": "UNKNOWN_INPUT"},
             "DERIVED negative: an unknown output frequency is UNKNOWN_INPUT, never defaulted"),
+        vec("TV-G11-S3M-F08", base | {"c_f": 1.0 / ((2 * math.pi * 50.0) ** 2 * L_F) * (1 + 1e-9)},
+            {"status": "MODEL_NOT_APPLICABLE"},
+            "DERIVED boundary (PR-S3MAG-001): f_r within the numerical tolerance |1 − (f_out/f_r)²| ≤ 1e-6 of f_out"),
+        vec("TV-G11-S3M-F09", base | {"c_f": 1.0 / ((2 * math.pi * 16e3) ** 2 * L_F) * (1 - 1e-8)},
+            {"status": "MODEL_NOT_APPLICABLE"}, "DERIVED boundary (PR-S3MAG-001): f_r within the tolerance of f_sw"),
+        vec("TV-G11-S3M-F10", base | {"c_f": 1.0 / ((2 * math.pi * 50.0) ** 2 * L_F) * 1.001},
+            {"status": "OUT_OF_MODEL_RANGE"},
+            "DERIVED negative (PR-S3MAG-001): f_r 0.05 % below f_out, outside 10·f_out < f_r: flagged, values kept"),
+        vec("TV-G11-S3M-F11", base | {"c_f": 1.0 / ((2 * math.pi * 9e3) ** 2 * L_F)}, {"status": "OUT_OF_MODEL_RANGE"},
+            "DERIVED negative (PR-S3MAG-001): f_r = 9 kHz above f_sw/2: flagged, values kept"),
+        vec("TV-G11-S3M-F12", base | {"c_f": 1.0 / ((2 * math.pi * 500.0) ** 2 * L_F)}, {"status": "OUT_OF_MODEL_RANGE"},
+            "DERIVED boundary: f_r = 10·f_out exactly is outside the strict window (margin 0)"),
     ]
     return method("filter.lc_standalone", "SCALAR_EQUATION", "L1", ins, outs,
                   "f_res[Hz], i_c[A] = f(l_f[H], c_f[F], f_out[Hz], f_sw[Hz], v_ll[V])",
                   ["Linear components; star-connected capacitors, V_ph = V_LL/√3 (G-11 example)",
                    "No load and no damping branch (the undamped case; G-11 item 4 load damping not modelled)",
                    ("The constraint 10·f_out < f_r < f_sw/2 (G-11 item 9, PROPOSED default) is given as two margins; a "
-                   "rule package evaluating it is not built (OI-100); THD and control-bandwidth interaction not built")],
-                  ["UNKNOWN_INPUT", "INVALID_INPUT", "PARAM_RANGE_VIOLATION", "MODEL_NOT_APPLICABLE"], vectors,
+                   "rule package evaluating it is not built (OI-100); THD and control-bandwidth interaction not built"),
+                   ("Resonance: |1 − (f/f_r)²| ≤ 1e-6 at f_out or f_sw (numerical tolerance, PROPOSED) gives "
+                    "MODEL_NOT_APPLICABLE; f_r outside 10·f_out < f_r < f_sw/2 gives OUT_OF_MODEL_RANGE with values kept "
+                    "(PR-S3MAG-001, DECISIONS M-11)")],
+                  ["UNKNOWN_INPUT", "INVALID_INPUT", "PARAM_RANGE_VIOLATION", "MODEL_NOT_APPLICABLE",
+                   "OUT_OF_MODEL_RANGE"], vectors,
                   "filter_lc_standalone_v1_0_0", ["Rev 3.0 Part G G-11", "worksheets/peep_methods.py (G-11)",
                                                   "worksheets/run_worksheets.py (G-11)"])
+
+
+def envelope_method() -> dict:
+    ins = [scalar(f"c{c}_reject", f"{CAND_T}.reject_code", CAND_BIND[c], "") for c in CANDS]
+    outs = [out("choice", "inv.vsi2l.stage.l_f_core_choice_envelope", "self", "")]
+    ok = {"c1_reject": 1.0, "c2_reject": 1.0, "c3_reject": 0.0}
+    vectors = [
+        vec("TV-G10-S3M-E01", ok, {"outputs": {"choice": 3.0}},
+            "Rev 3.0 G-10 example (SRC, one operating point): CORE-A and CORE-B rejected for window use (codes 1, 1), "
+            "CORE-C feasible: the envelope choice is CORE-C", tol=0.0),
+        vec("TV-G10-S3M-E02", {"c1_reject": 5.0, "c2_reject": 5.0, "c3_reject": 4.0}, {"outputs": {"choice": 0.0}},
+            "DERIVED (G-10 item 9, D.14.3): no candidate feasible gives 0", tol=0.0),
+        vec("TV-G10-S3M-E03", {"c1_reject": 0.0, "c2_reject": 0.0, "c3_reject": 0.0}, {"outputs": {"choice": 1.0}},
+            "DERIVED (D.14.3 stopping rule): the first candidate in catalogue order", tol=0.0),
+        vec("TV-G10-S3M-E04", ok | {"c2_reject": None}, {"status": "UNKNOWN_INPUT"},
+            "DERIVED negative: an unknown rejection code is UNKNOWN_INPUT"),
+        vec("TV-G10-S3M-E05", ok | {"c1_reject": 1.5}, {"status": "PARAM_RANGE_VIOLATION"},
+            "DERIVED negative: a rejection code that is not a whole number 0…7"),
+        vec("TV-G10-S3M-E06", ok | {"c3_reject": "MISSING_COMPONENT_DATA"}, {"status": "MISSING_COMPONENT_DATA"},
+            "DERIVED: an upstream status passes through"),
+    ]
+    return method("mag.core_choice_envelope", "SCALAR_EQUATION", "L1", ins, outs,
+                  "choice[1] = f(c1_reject[1], c2_reject[1], c3_reject[1]) over every context",
+                  [("The first candidate whose rejection code is 0 in every operating context (D.14.3 order; H.5 'all "
+                   "HARD PASS in all required contexts'); 0 when none; the same value in every context"),
+                   "An envelope result needs every point: an unknown or failed context withholds the value everywhere",
+                   ("A HARD topology rule mag.core_choice (topo.inverters 2.10.0) fails when the value is 0, so no "
+                    "feasible core is a finding and an INFEASIBLE assessment (PR-S3MAG-003)")],
+                  ["UNKNOWN_INPUT", "INVALID_INPUT", "PARAM_RANGE_VIOLATION", "MISSING_COMPONENT_DATA"], vectors,
+                  "mag_core_choice_envelope_v1_0_0", ["Rev 3.0 Part G G-10", "Rev 3.0 Part D D.14.3", "Rev 3.0 Part H H.5"])
 
 
 def methods_magnetics() -> dict:
@@ -487,7 +572,7 @@ def methods_magnetics() -> dict:
                      "DRAFT until the owner publishes it (DR-055 item 2).",
             "requires": [{"package_id": "params.core", "version": "1.4.0"},
                          {"package_id": "params.magnetics", "version": PARAMS}],
-            "methods": [core_loss_method(), winding_method(), design_method(), filter_method()]}
+            "methods": [core_loss_method(), winding_method(), design_method(), envelope_method(), filter_method()]}
 
 
 # ------------------------------------------------------------------ topo.inverters 2.10.0
@@ -500,15 +585,15 @@ def topo_inverters() -> dict:
         "(pos.core_candidate, role CORE_CANDIDATE; design-procedure positions of the G-10 core search, not product "
         "parts — DECISIONS M-02), and binds OUTPUT_FILTER → filter.lc_standalone ^1.0 (F.12), OUTPUT_INDUCTOR_DESIGN → "
         "mag.inductor_design ^1.0, OUTPUT_INDUCTOR_CORE_LOSS → mag.core_loss_igse ^1.0 and OUTPUT_INDUCTOR_WINDING_LOSS "
-        "→ mag.winding_loss ^1.0. Version numbers 2.7.0/2.8.0 are left to the parallel S3 tasks and 2.8.x/2.9.x are used by test fixtures (OI-097). Their "
+        "→ mag.winding_loss ^1.0. Version numbers 2.7.0/2.8.0 are left to the parallel S3 tasks and 2.9.x is used by test fixtures (OI-097). Their "
         "connection into the AC path is not modelled (no nets; OI-101). Nothing else changed.")
     pkg["object_types"].append({"key": IND_T, "kind": "LEAF", "label": "S3-MAG (PROPOSED): output inductor of one phase "
                                 "(the three phases are identical); terminals not yet in a net (OI-101)",
-                                "terminals": [{"name": "A", "nature": "POWER", "direction": "PASSIVE"},
-                                              {"name": "B", "nature": "POWER", "direction": "PASSIVE"}]})
+                                "terminals": [{"name": "A", "nature": "POWER", "direction": "PASSIVE", "required": False},
+                                              {"name": "B", "nature": "POWER", "direction": "PASSIVE", "required": False}]})
     pkg["object_types"].append({"key": CAND_T, "kind": "LEAF", "label": "S3-MAG (PROPOSED): candidate core of the G-10 "
                                 "output-inductor core search (design procedure, D.14.3); not a product part",
-                                "terminals": [{"name": "A", "nature": "POWER", "direction": "PASSIVE"}]})
+                                "terminals": [{"name": "A", "nature": "POWER", "direction": "PASSIVE", "required": False}]})
     stage = next(o for o in pkg["object_types"] if o["key"] == STAGE_T)
     stage["slots"] = stage["slots"] + [{"name": "l_out", "type": IND_T, "role": "OUTPUT_INDUCTOR", "ordinal": 2}] + [
         {"name": f"l_core_{c}", "type": CAND_T, "role": "CORE_CANDIDATE", "ordinal": 2 + c} for c in CANDS]
@@ -522,7 +607,19 @@ def topo_inverters() -> dict:
         {"analysis": "OUTPUT_INDUCTOR_CORE_LOSS", "required": False,
          "candidates": [{"method": "mag.core_loss_igse", "version": "^1.0"}]},
         {"analysis": "OUTPUT_INDUCTOR_WINDING_LOSS", "required": False,
-         "candidates": [{"method": "mag.winding_loss", "version": "^1.0"}]}]
+         "candidates": [{"method": "mag.winding_loss", "version": "^1.0"}]},
+        {"analysis": "OUTPUT_INDUCTOR_CORE_CHOICE", "required": False,
+         "candidates": [{"method": "mag.core_choice_envelope", "version": "^1.0"}]}]
+    t["constraints"] = t["constraints"] + [{
+        "key": "mag.core_choice", "version": "1.0.0", "kind": "PARAMETRIC", "scope_kind": "OBJECT",
+        "scope_selector": {"call": "objects", "args": [], "filter": {"role": "OUTPUT_INDUCTOR", "within": "stage"}},
+        "lhs": {"param": "inv.vsi2l.stage.l_f_core_choice_envelope", "bind": "stage"}, "comparator": "GE",
+        "rhs": {"num": 1}, "units": "", "context_mode": "EACH_CONTEXT", "severity": "HARD",
+        "margin_definition": {"form": "ABSOLUTE", "safe_sign": "POSITIVE"},
+        "justification": {"text": "A core of the output-inductor catalogue meets every hard limit (G-10 item 9) at every "
+                                  "operating point (H.5 'all HARD PASS in all required contexts'); PROPOSED, S3-MAG "
+                                  "PR-S3MAG-003", "sources": ["Rev 3.0 G-10 item 9", "Rev 3.0 D.14.3", "Rev 3.0 H.5"]},
+        "source_kind": "TOPOLOGY"}]
     return pkg
 
 

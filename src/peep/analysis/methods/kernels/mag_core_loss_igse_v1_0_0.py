@@ -15,21 +15,27 @@ with ∫₀^{2π} |cos θ|^α dθ = 2·√π·Γ((α+1)/2) / Γ(α/2 + 1). ``p_c
 sinusoidal flux with the same peak: for a sinusoid the iGSE equals Steinmetz exactly (TV-G09-001), which the tests check
 by integrating the iGSE numerically.
 
-Units: k in W/m³ with f in Hz and B in T (FIXTURE core data, G-09). Ranges: L, f_sw, A_e, V_e, k, α, β > 0; V_dc ≥ 0;
+Flux limit of the inductor actually built (G-10 item 9 "B̂ ≤ B_max"; review PR-S3MAG-002): the peak current including
+ripple Î = √2·I_rms + ΔI_pp/2 (G-10 example) gives B̂ = L·Î/(N·A_e) (output ``b_pk``). When B̂ exceeds the entered
+B_max every value is kept and the status is OUT_OF_MODEL_RANGE (D.11.3: computed outside the validity domain, value kept,
+flagged) — the Steinmetz/iGSE result of a core driven above its flux limit is not a valid core loss.
+
+Units: k in W/m³ with f in Hz and B in T (FIXTURE core data, G-09). Ranges: L, f_sw, A_e, V_e, k, α, β, B_max > 0;
+V_dc, I_rms ≥ 0;
 N a whole number ≥ 1; otherwise PARAM_RANGE_VIOLATION. The Steinmetz coefficients' validity domain (frequency, flux,
 temperature, G-09 item 4) is not checked here: the core data carry none (see the manifest's assumptions). NaN/inf
 INVALID_INPUT; a missing input UNKNOWN_INPUT; a catalogued upstream status passes through. Standard library only.
 
-Returns ``(outputs, status)``: ``{"di_pp", "b_ripple_pk", "p_core", "p_core_sine"}`` (value or None per context) and
-one status string per context.
+Returns ``(outputs, status)``: ``{"di_pp", "b_ripple_pk", "p_core", "p_core_sine", "b_pk"}`` (value or None per
+context; kept with OUT_OF_MODEL_RANGE) and one status string per context.
 """
 
 import math
 
 UPSTREAM = ("SOLVER_NOT_CONVERGED", "MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE", "UNKNOWN_INPUT", "INVALID_INPUT",
             "MISSING_COMPONENT_DATA", "PARAM_RANGE_VIOLATION")
-NAMES = ("l_f", "v_dc", "f_sw", "n", "a_e", "v_e", "k", "alpha", "beta")
-OUTS = ("di_pp", "b_ripple_pk", "p_core", "p_core_sine")
+NAMES = ("l_f", "v_dc", "f_sw", "n", "a_e", "v_e", "k", "alpha", "beta", "i_rms", "b_max")
+OUTS = ("di_pp", "b_ripple_pk", "p_core", "p_core_sine", "b_pk")
 
 
 def _number(v):
@@ -51,19 +57,20 @@ def k_i(k, alpha, beta):
     return k / ((2.0 * math.pi) ** (alpha - 1.0) * cos_integral(alpha) * 2.0 ** (beta - alpha))
 
 
-def _f(l_f, v_dc, f_sw, n, a_e, v_e, k, alpha, beta):
-    if min(l_f, f_sw, a_e, v_e, k, alpha, beta) <= 0 or v_dc < 0 or n < 1 or n != math.floor(n):
+def _f(l_f, v_dc, f_sw, n, a_e, v_e, k, alpha, beta, i_rms, b_max):
+    if min(l_f, f_sw, a_e, v_e, k, alpha, beta, b_max) <= 0 or v_dc < 0 or i_rms < 0 or n < 1 or n != math.floor(n):
         return "PARAM_RANGE_VIOLATION", None
     di = v_dc / (4.0 * l_f * f_sw)
     b_r = l_f * (di / 2.0) / (n * a_e)
     p = v_e * k_i(k, alpha, beta) * (2.0 * f_sw) ** alpha * (2.0 * b_r) ** beta
     p_sine = k * f_sw ** alpha * b_r ** beta * v_e
-    return None, (di, b_r, p, p_sine)
+    b_pk = l_f * (math.sqrt(2.0) * i_rms + di / 2.0) / (n * a_e)
+    return ("OUT_OF_MODEL_RANGE" if b_pk > b_max else None), (di, b_r, p, p_sine, b_pk)
 
 
 def compute(inputs):
     """Inputs, one entry per context: ``l_f`` [H], ``v_dc`` [V], ``f_sw`` [Hz], ``n`` [1], ``a_e`` [m²], ``v_e`` [m³],
-    ``k``, ``alpha``, ``beta`` [1]."""
+    ``k``, ``alpha``, ``beta`` [1], ``i_rms`` [A], ``b_max`` [T]."""
     n_ctx = len(inputs[NAMES[0]])
     if any(len(inputs[x]) != n_ctx for x in NAMES):
         raise ValueError("every input needs one value per context")
@@ -78,9 +85,10 @@ def compute(inputs):
         res = None
         if s is None:
             s, res = _f(*vals)
-        if s is None and not all(math.isfinite(r) for r in res):
+        if res is not None and not all(math.isfinite(r) for r in res):
             s, res = "INVALID_INPUT", None
+        keep = res is not None and s in (None, "OUT_OF_MODEL_RANGE")
         for j, o in enumerate(OUTS):
-            cols[o].append(res[j] if s is None else None)
+            cols[o].append(res[j] if keep else None)
         status.append(s or "OK")
     return {o: tuple(c) for o, c in cols.items()}, tuple(status)

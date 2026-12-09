@@ -34,7 +34,8 @@ VECTORS = [(k, v) for k, m in METHODS.items() for v in m["test_vectors"]]
 sys.path.insert(0, str(ROOT / "worksheets"))
 import peep_methods as pm  # worksheet reference implementation (golden vectors)
 
-SCOPE = {"mag.core_loss_igse", "mag.winding_loss", "mag.inductor_design", "filter.lc_standalone"}
+SCOPE = {"mag.core_loss_igse", "mag.winding_loss", "mag.inductor_design", "mag.core_choice_envelope",
+         "filter.lc_standalone"}
 WORKSHEET = {"TV-G09-001", "TV-G09-002", "TV-G11-001"}
 CORES = {d["mpn"]: {f["key"]: f["value"] for f in d["facts"]} for d in json.loads(
     (ROOT / "packages" / "components" / "fixture_devices.json").read_text())["devices"] if d["mpn"].startswith("FIX-CORE")}
@@ -108,6 +109,10 @@ def test_no_existing_definition_is_redefined_and_read_throughs_name_vocabulary_f
     assert not core & {d["key"] for d in PARAMS["definitions"]}
     rts = [d for d in PARAMS["definitions"] if "read_through" in d]
     assert len(rts) == 8 + 6
+    # PR-S3MAG-009: thermal resistance read as MAX (S3-COMP C-15 a), geometry NOM, Steinmetz TYP
+    des = {d["key"]: d["read_through"]["designator"] for d in rts}
+    assert des["pos.core_candidate.r_th_sa"] == "MAX" and des["pos.core_candidate.a_w"] == "NOM"
+    assert des["pos.inductor.steinmetz_k"] == "TYP"
     assert all(fact_unit(d["read_through"]["fact"]) == d["unit"] for d in rts)
 
 
@@ -127,7 +132,7 @@ def igse_numeric(b: np.ndarray, period: float, k: float, alpha: float, beta: flo
 def test_the_igse_closed_form_equals_a_numerical_integration_and_steinmetz_for_a_sinusoid(n, v_dc, f_sw):
     core = CORES["FIX-CORE-C"]
     status, o = one("mag.core_loss_igse", l_f=300e-6, v_dc=v_dc, f_sw=f_sw, n=n, a_e=core["a_e"], v_e=core["v_e"], k=K,
-                    alpha=A, beta=B)
+                    alpha=A, beta=B, i_rms=I_RMS, b_max=50.0)
     assert status == "OK"
     br = 300e-6 * (v_dc / (4 * 300e-6 * f_sw) / 2) / (n * core["a_e"])
     assert o["b_ripple_pk"] == pytest.approx(br, rel=1e-12)
@@ -144,9 +149,9 @@ def test_the_igse_closed_form_equals_a_numerical_integration_and_steinmetz_for_a
 def test_tv_g09_001_values_of_the_worksheet_and_of_part_g():
     c, b = CORES["FIX-CORE-C"], CORES["FIX-CORE-B"]
     _, oc = one("mag.core_loss_igse", l_f=300e-6, v_dc=750.0, f_sw=16e3, n=29, a_e=c["a_e"], v_e=c["v_e"], k=K, alpha=A,
-                beta=B)
+                beta=B, i_rms=I_RMS, b_max=1.2)
     _, ob = one("mag.core_loss_igse", l_f=300e-6, v_dc=750.0, f_sw=16e3, n=38, a_e=b["a_e"], v_e=b["v_e"], k=K, alpha=A,
-                beta=B)
+                beta=B, i_rms=I_RMS, b_max=1.2)
     assert round(oc["p_core_sine"], 2) == 69.38                   # worksheets results G09 (CORE-C)
     assert round(ob["p_core_sine"], 2) == 51.08                   # Rev 3.0 G-09 item 11 (CORE-B; RC-106)
     br = oc["b_ripple_pk"]
@@ -217,7 +222,7 @@ def test_the_winding_loss_is_the_worksheet_dc_copper_loss():
 
 # ------------------------------------------------------------------ 5: G-11 filter
 @pytest.mark.parametrize("l_f, c_f, f_out, f_sw, v_ll", [(300e-6, 50e-6, 50.0, 16e3, 415.0), (300e-6, 50e-6, 60.0, 16e3, 415.0),
-                                                       (1e-3, 20e-6, 400.0, 10e3, 200.0)])
+                                                       (1e-3, 20e-6, 50.0, 10e3, 200.0)])
 def test_the_filter_equals_the_complex_transfer_function(l_f, c_f, f_out, f_sw, v_ll):
     status, o = one("filter.lc_standalone", l_f=l_f, c_f=c_f, f_out=f_out, f_sw=f_sw, v_ll=v_ll)
     assert status == "OK"
@@ -250,7 +255,70 @@ def test_each_kernel_is_vectorised_with_one_status_per_context(method):
     r = KERNEL[method]({n: [x, None if n == first else x, "OUT_OF_MODEL_RANGE" if n == first else x]
                         for n, x in good.items()})
     outs, status = r.outputs, r.status
-    assert status[1] == "UNKNOWN_INPUT" and status[2] == "OUT_OF_MODEL_RANGE" and status[0] in ("OK",)
+    # an envelope result needs every point: a failed context withholds it everywhere (mag.core_choice_envelope)
+    assert status[1] == "UNKNOWN_INPUT" and status[2] == "OUT_OF_MODEL_RANGE"
+    assert status[0] == ("UNKNOWN_INPUT" if method == "mag.core_choice_envelope" else "OK")
     assert all(v[1] is None and v[2] is None for v in outs.values())
     with pytest.raises(ValueError):
         KERNEL[method]({n: [x] * (2 if n == first else 1) for n, x in good.items()})
+
+
+# ------------------------------------------------------------------ review round 1
+def test_resonance_within_the_numerical_tolerance_is_not_applicable_and_outside_the_window_is_flagged():
+    """PR-S3MAG-001 / M-11: |1 − (f/f_r)²| ≤ 1e-6 at f_out or f_sw → MODEL_NOT_APPLICABLE (no value); f_r outside
+    10·f_out < f_r < f_sw/2 → OUT_OF_MODEL_RANGE with every value kept; inside → OK."""
+    c50 = 1 / ((2 * math.pi * 50) ** 2 * 300e-6)
+    c16k = 1 / ((2 * math.pi * 16e3) ** 2 * 300e-6)
+    base = {"l_f": 300e-6, "f_out": 50.0, "f_sw": 16e3, "v_ll": 415.0}
+    for c_f, want in ((c50, "MODEL_NOT_APPLICABLE"), (c50 * (1 + 9e-7), "MODEL_NOT_APPLICABLE"),
+                      (c50 * (1 + 2e-6), "OUT_OF_MODEL_RANGE"), (c16k * (1 - 9e-7), "MODEL_NOT_APPLICABLE"),
+                      (c16k * 0.9, "OUT_OF_MODEL_RANGE"), (c50 * 1.001, "OUT_OF_MODEL_RANGE"), (50e-6, "OK")):
+        status, o = one("filter.lc_standalone", c_f=c_f, **base)
+        assert status == want, (c_f, status)
+        assert all((v is None) == (want == "MODEL_NOT_APPLICABLE") for v in o.values())
+
+
+def test_the_inductor_as_built_reports_its_peak_flux_and_is_flagged_above_b_max():
+    """PR-S3MAG-002 (G-10 item 9): B̂ = L·(√2·I_rms + ΔI/2)/(N·A_e); above B_max values kept, OUT_OF_MODEL_RANGE."""
+    i_pk = math.sqrt(2) * I_RMS + 750 / (4 * 300e-6 * 16e3) / 2
+    for mpn, n, b_max, want in (("FIX-CORE-C", 29, 1.2, "OK"), ("FIX-CORE-A", 29, 1.2, "OUT_OF_MODEL_RANGE"),
+                                ("FIX-CORE-C", 3, 1.2, "OUT_OF_MODEL_RANGE"), ("FIX-CORE-C", 29, 1.172, "OUT_OF_MODEL_RANGE")):
+        core = CORES[mpn]
+        status, o = one("mag.core_loss_igse", l_f=300e-6, v_dc=750.0, f_sw=16e3, n=n, a_e=core["a_e"], v_e=core["v_e"],
+                        k=K, alpha=A, beta=B, i_rms=I_RMS, b_max=b_max)
+        assert status == want and all(v is not None for v in o.values())
+        assert o["b_pk"] == pytest.approx(300e-6 * i_pk / (n * core["a_e"]), rel=1e-12)
+    assert round(300e-6 * i_pk / (29 * 1e-3), 3) == 2.344 and round(300e-6 * i_pk / (3 * 2e-3), 2) == 11.33
+
+
+def test_the_envelope_choice_is_the_first_core_feasible_at_every_point():
+    """PR-S3MAG-003: per point CORE-C at OP1 and CORE-B at OP2 → no single core: 0; feasible everywhere → first."""
+    r = KERNEL["mag.core_choice_envelope"]({"c1_reject": [1.0, 1.0], "c2_reject": [1.0, 0.0], "c3_reject": [0.0, 4.0]})
+    assert r.outputs["choice"] == (0.0, 0.0) and r.status == ("OK", "OK")
+    r = KERNEL["mag.core_choice_envelope"]({"c1_reject": [1.0, 1.0], "c2_reject": [0.0, 0.0], "c3_reject": [0.0, 0.0]})
+    assert r.outputs["choice"] == (2.0, 2.0)
+    r = KERNEL["mag.core_choice_envelope"]({"c1_reject": [0.0, None], "c2_reject": [0.0, 0.0], "c3_reject": [0.0, 0.0]})
+    assert r.outputs["choice"] == (None, None) and r.status == ("UNKNOWN_INPUT", "UNKNOWN_INPUT")
+
+
+def test_topology_1_10_keeps_every_binding_slot_and_constraint_of_1_5():
+    """PR-S3MAG-007 (Pe): topo.inverters 2.10.0 only adds to 2.6.0 — every object type, binding and constraint of the
+    older version is present unchanged (also a check for the merged version of OI-097)."""
+    old, new = load_file(FIX / "topo.inverters@2.6.0.json"), load_file(FIX / "topo.inverters@2.10.0.json")
+    to, tn = old["topologies"][0], new["topologies"][0]
+    assert [b for b in tn["method_bindings"] if b["analysis"] in {x["analysis"] for x in to["method_bindings"]}] \
+        == to["method_bindings"]
+    assert tn["constraints"][:len(to["constraints"])] == to["constraints"]
+    types = {o["key"]: o for o in new["object_types"]}
+    for o in old["object_types"]:
+        if o["key"] == "inv.vsi2l.stage":
+            n = types[o["key"]]
+            assert n["slots"][:len(o["slots"])] == o["slots"] and {k: v for k, v in n.items() if k != "slots"} == \
+                {k: v for k, v in o.items() if k != "slots"}
+        else:
+            assert types[o["key"]] == o
+    assert {k: v for k, v in tn.items() if k not in ("revision", "method_bindings", "constraints")} == \
+        {k: v for k, v in to.items() if k not in ("revision", "method_bindings", "constraints")}
+    assert {b["analysis"] for b in tn["method_bindings"]} - {b["analysis"] for b in to["method_bindings"]} == {
+        "OUTPUT_FILTER", "OUTPUT_INDUCTOR_DESIGN", "OUTPUT_INDUCTOR_CORE_LOSS", "OUTPUT_INDUCTOR_WINDING_LOSS",
+        "OUTPUT_INDUCTOR_CORE_CHOICE"}

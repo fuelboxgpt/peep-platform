@@ -1534,12 +1534,12 @@
     },
     {
      "key": "r_th_sa",
-     "designator": "TYP",
+     "designator": "MAX",
      "value": 0.25,
      "unit": "K/W",
      "source": {
       "page": 2,
-      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+      "note": "FIXTURE, author-chosen designator MAX: the worksheet catalogue (worksheets/run_worksheets.py G-09/G-10) gives one surface-to-ambient R_th per core without a designator; MAX so that the thermal resistance is read as S3-COMP C-15 (a) reads R_th,jc (review PR-S3MAG-009)"
      }
     },
     {
@@ -1630,12 +1630,12 @@
     },
     {
      "key": "r_th_sa",
-     "designator": "TYP",
+     "designator": "MAX",
      "value": 0.18,
      "unit": "K/W",
      "source": {
       "page": 2,
-      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+      "note": "FIXTURE, author-chosen designator MAX: the worksheet catalogue (worksheets/run_worksheets.py G-09/G-10) gives one surface-to-ambient R_th per core without a designator; MAX so that the thermal resistance is read as S3-COMP C-15 (a) reads R_th,jc (review PR-S3MAG-009)"
      }
     },
     {
@@ -1726,12 +1726,12 @@
     },
     {
      "key": "r_th_sa",
-     "designator": "TYP",
+     "designator": "MAX",
      "value": 0.14,
      "unit": "K/W",
      "source": {
       "page": 2,
-      "note": "worksheets/run_worksheets.py G-09/G-10 FIXTURE core catalogue (A_e, A_w, MLT, V_e, surface-to-ambient R_th) and Steinmetz set k = 1.2, alpha = 1.51, beta = 1.74"
+      "note": "FIXTURE, author-chosen designator MAX: the worksheet catalogue (worksheets/run_worksheets.py G-09/G-10) gives one surface-to-ambient R_th per core without a designator; MAX so that the thermal resistance is read as S3-COMP C-15 (a) reads R_th,jc (review PR-S3MAG-009)"
      }
     },
     {

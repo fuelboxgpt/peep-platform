@@ -40,7 +40,9 @@ L_OUT = f"{STAGE}/l_out"
 CAND = [f"{STAGE}/l_core_{c}" for c in (1, 2, 3)]
 DESIGN, CORE_LOSS, WINDING, FILTER, LINE = ("OUTPUT_INDUCTOR_DESIGN", "OUTPUT_INDUCTOR_CORE_LOSS",
                                             "OUTPUT_INDUCTOR_WINDING_LOSS", "OUTPUT_FILTER", "AC_LINE_CURRENT")
-MAG = (LINE, DESIGN, CORE_LOSS, WINDING, FILTER)
+ENVELOPE = "OUTPUT_INDUCTOR_CORE_CHOICE"
+MAG = (LINE, DESIGN, CORE_LOSS, WINDING, FILTER, ENVELOPE)
+RULE = "mag.core_choice"
 I_RMS = pm.three_phase_line_current(100e3, 415, 0.95)
 
 
@@ -101,7 +103,13 @@ def mag_design(s, cores=CORES, out_core="FIX-CORE-C", **values):
     if out_core:
         assign(s, rev, L_OUT, ids[out_core])
     planned(s, rev, *(k(a) for a in MAG))
+    s.call("POST", f"/revisions/{rev}/rule-instances", 201, json={"stage_path": STAGE, "constraint_key": RULE})
     return rev, ids
+
+
+def rule_result(s, run_id):
+    """The results of the HARD rule mag.core_choice (one per context): the set of their verdicts."""
+    return {x["result"] for x in results(s, run_id)["results"] if x["constraint_key"] == RULE}
 
 
 def worksheet_loop():
@@ -125,13 +133,16 @@ def test_the_magnetics_chain_runs_through_the_api_and_gives_the_worksheet_values
     order = [m["binding_key"] for m in doc["methods"]]
     assert order.index(k(LINE)) < min(order.index(k(a)) for a in (DESIGN, WINDING))         # dependency order
     deps = {m["binding_key"]: m["depends_on"] for m in doc["methods"]}
-    assert deps[k(DESIGN)] == [k(LINE)] and deps[k(WINDING)] == [k(LINE)] and deps[k(CORE_LOSS)] == []
+    assert deps[k(DESIGN)] == [k(LINE)] and deps[k(WINDING)] == [k(LINE)] and deps[k(CORE_LOSS)] == [k(LINE)]
     o = outputs(s, out["id"])
     assert {r["status"] for key, r in o.items() if key[0] != LINE} == {"OK"}, o
     val = {(a, n): r["value"] for (a, n, ck), r in o.items() if ck == "OP1"}
     _, loop = worksheet_loop()
     # G-10 example table (TV-G09-002): CORE-A and CORE-B rejected for window use, CORE-C chosen
-    assert val[(DESIGN, "choice")] == 3
+    assert val[(DESIGN, "choice")] == 3 and val[(ENVELOPE, "choice")] == 3
+    assert rule_result(s, out["id"]) == {"PASS"}
+    assert not any(r.startswith("HARD FAIL") or "/l_out" in r or "/l_core_" in r for r in out["assessment_reasons"])
+    assert val[(CORE_LOSS, "b_pk")] == pytest.approx(loop["FIX-CORE-C"]["B_pk"], rel=1e-12)       # 1.172 T ≤ 1.2 T
     assert [val[(DESIGN, f"c{c}_reject")] for c in (1, 2, 3)] == [1, 1, 0]
     assert [val[(DESIGN, f"c{c}_n")] for c in (1, 2, 3)] == [57, 38, 29]
     assert [round(val[(DESIGN, f"c{c}_window")], 3) for c in (1, 2, 3)] == [2.981, 0.994, 0.674]
@@ -184,9 +195,14 @@ def test_the_fringing_flag_keeps_the_values_and_marks_the_design_out_of_model_ra
 def test_no_feasible_core_records_every_rejection_and_the_catalogue_order_decides(stack):
     s = stack
     rev, _ = mag_design(s, dt_max=20.0, gap_ratio_max=1.0)
-    o = outputs(s, run(s, rev)["id"])
-    assert o[(DESIGN, "choice", "OP1")]["value"] == 0 and o[(DESIGN, "choice", "OP1")]["status"] == "OK"
+    out = run(s, rev)
+    o = outputs(s, out["id"])
+    assert o[(DESIGN, "choice", "OP1")]["value"] == 0 and o[(ENVELOPE, "choice", "OP1")]["value"] == 0
     assert [o[(DESIGN, f"c{c}_reject", "OP1")]["value"] for c in (1, 2, 3)] == [5, 5, 4]
+    # PR-S3MAG-003: no feasible core is a HARD rule failure with a finding, never a plain OK
+    assert rule_result(s, out["id"]) == {"FAIL"} and out["assessment"] == "INFEASIBLE"
+    assert any(r.startswith(f"HARD FAIL: {RULE} at {L_OUT}") for r in out["assessment_reasons"])
+    assert not any("CV-02" in r and ("/l_out" in r or "/l_core_" in r) for r in out["assessment_reasons"])
     # CORE-C first in the catalogue: chosen at once (D.14.3 stopping rule)
     rev2, _ = mag_design(s, cores=("FIX-CORE-C", "FIX-CORE-A", "FIX-CORE-B"), gap_ratio_max=1.0)
     assert outputs(s, run(s, rev2)["id"])[(DESIGN, "choice", "OP1")]["value"] == 1
@@ -297,3 +313,117 @@ def test_publishing_the_s3mag_packages_does_not_disturb_a_revision_pinned_to_the
     a = analyses(s, fresh)
     assert {x.split("::")[1] for x in a} >= {DESIGN, CORE_LOSS, WINDING, FILTER}
     assert a[k(FILTER)]["candidates"] == [{"method": "filter.lc_standalone", "version": "^1.0"}]
+
+
+# ================================================================== review round 1 (PR-S3MAG-001 … -007)
+def test_the_choice_over_the_envelope_needs_one_core_feasible_at_every_point(stack):
+    """PR-S3MAG-003: OP1 (750 V, PF 0.95) chooses CORE-C; OP2 (600 V, PF 0.8: larger current) rejects every core. The
+    per-point choice differs; the envelope choice is 0 in both contexts and the HARD rule fails."""
+    s = stack
+    rev = design(s, points=("OP1", "OP2"), inv=INV110)
+    ids = core_ids(s)
+    put(s, rev, *mag_values(gap_ratio_max=1.0), assumed(DC, "port.dc_bus.v_dc", op("OP2"), v(600.0)),
+        param(AC, "port.ac_3ph.pf", op("OP2"), v(0.8, "")))
+    for path, mpn in zip(CAND, CORES):
+        assign(s, rev, path, ids[mpn])
+    assign(s, rev, L_OUT, ids["FIX-CORE-C"])
+    planned(s, rev, *(k(a) for a in MAG))
+    s.call("POST", f"/revisions/{rev}/rule-instances", 201, json={"stage_path": STAGE, "constraint_key": RULE})
+    out = run(s, rev)
+    o = outputs(s, out["id"])
+    assert (o[(DESIGN, "choice", "OP1")]["value"], o[(DESIGN, "choice", "OP2")]["value"]) == (3, 0)
+    assert (o[(ENVELOPE, "choice", "OP1")]["value"], o[(ENVELOPE, "choice", "OP2")]["value"]) == (0, 0)
+    assert out["assessment"] == "INFEASIBLE"
+    # OP2 at 80 kW: CORE-B is the first feasible core there, CORE-C at OP1; the core that works at both is CORE-C
+    put(s, rev, assumed(DC, "port.dc_bus.v_dc", op("OP2"), v(750.0)), param(AC, "port.ac_3ph.pf", op("OP2"), v(0.95, "")),
+        param(AC, "port.ac_3ph.p", op("OP2"), v(80, "kW"), behaviour="INPUT"))
+    out = run(s, rev)
+    o = outputs(s, out["id"])
+    assert (o[(DESIGN, "choice", "OP1")]["value"], o[(DESIGN, "choice", "OP2")]["value"]) == (3, 2)
+    assert (o[(ENVELOPE, "choice", "OP1")]["value"], o[(ENVELOPE, "choice", "OP2")]["value"]) == (3, 3)
+    assert rule_result(s, out["id"]) == {"PASS"}
+
+
+def test_a_filter_at_or_near_resonance_is_never_ok(stack):
+    """PR-S3MAG-001: C entered in µF at the resonance with f_out and with f_sw gives MODEL_NOT_APPLICABLE (numerical
+    tolerance 1e-6, M-11); 0.1 % off resonance with f_out the values are kept and flagged OUT_OF_MODEL_RANGE."""
+    s = stack
+    rev, _ = mag_design(s, gap_ratio_max=1.0)
+    at_fout, at_fsw = 1e6 / ((2 * math.pi * 50) ** 2 * 300e-6), 1e6 / ((2 * math.pi * 16e3) ** 2 * 300e-6)
+    for c_uf, want in ((round(at_fout, 6), "MODEL_NOT_APPLICABLE"),             # 33774.2 µF: f_r = f_out
+                       (round(at_fsw, 10), "MODEL_NOT_APPLICABLE"),             # 0.3298 µF: f_r = f_sw
+                       (round(at_fsw, 4), "OUT_OF_MODEL_RANGE"),                # 0.006 % off f_sw (tolerance 1e-6)
+                       (round(at_fout * 1.001, 4), "OUT_OF_MODEL_RANGE"),       # 0.05 % below f_out
+                       (round(1e6 / ((2 * math.pi * 9e3) ** 2 * 300e-6), 4), "OUT_OF_MODEL_RANGE")):  # f_r 9 kHz > f_sw/2
+        put(s, rev, dv(STAGE, "inv.vsi2l.stage.c_f", v(c_uf, "uF")))
+        out = run(s, rev)
+        rows = [r for (a, _n, _c), r in outputs(s, out["id"]).items() if a == FILTER]
+        assert {r["status"] for r in rows} == {want}, (c_uf, rows)
+        assert all((r["value"] is None) == (want == "MODEL_NOT_APPLICABLE") for r in rows)
+        assert any(f.startswith(f"{k(FILTER)} f_res in ") and want in f for f in out["findings"])
+
+
+@pytest.mark.parametrize("out_core, n, b_pk", [("FIX-CORE-A", 29, 2.344), ("FIX-CORE-C", 3, 11.33)])
+def test_the_inductor_as_built_is_checked_against_the_flux_limit(stack, out_core, n, b_pk):
+    """PR-S3MAG-002 (G-10 item 9): the core at l_out with the entered N runs above B_max = 1.2 T: core-loss results kept
+    and flagged OUT_OF_MODEL_RANGE, B̂ reported; the core search in the same run still chooses CORE-C (M-04)."""
+    s = stack
+    rev, _ = mag_design(s, out_core=out_core, gap_ratio_max=1.0)
+    put(s, rev, dv(L_OUT, "pos.inductor.n_turns", v(n, "")))
+    out = run(s, rev)
+    o = outputs(s, out["id"])
+    rows = [r for (a, _n, _c), r in o.items() if a == CORE_LOSS]
+    assert {r["status"] for r in rows} == {"OUT_OF_MODEL_RANGE"} and all(r["value"] is not None for r in rows)
+    assert round(o[(CORE_LOSS, "b_pk", "OP1")]["value"], 3 if n == 29 else 2) == b_pk
+    assert any(f.startswith(f"{k(CORE_LOSS)} b_pk in ") and "OUT_OF_MODEL_RANGE" in f for f in out["findings"])
+    assert o[(DESIGN, "choice", "OP1")]["value"] == 3
+
+
+@pytest.mark.parametrize("path, definition, value", [
+    (STAGE, "inv.vsi2l.stage.l_f_k_u", v(40, "")), (STAGE, "inv.vsi2l.stage.l_f_fill_max", v(85, "")),
+    (STAGE, "inv.vsi2l.stage.l_f_gap_ratio_max", v(-1, "")), (STAGE, "inv.vsi2l.stage.l_f_b_max", v(-1, "T")),
+    (STAGE, "inv.vsi2l.stage.l_f_t_winding", v(-300, "degC")), (STAGE, "inv.vsi2l.stage.c_f", v(0, "uF")),
+    (L_OUT, "pos.inductor.n_turns", v(0.5, "")), (AC, "port.ac_3ph.f_out", v(0, "Hz"))])
+def test_entered_values_outside_their_range_are_refused_at_entry(stack, path, definition, value):
+    """PR-S3MAG-004: ranges that follow from the quantity (fraction in (0, 1], positive limit, above absolute zero,
+    N ≥ 1); PROPOSED, no engineering data."""
+    s = stack
+    rev = design(s, inv=INV110)
+    behaviour = "INPUT" if path == AC else "DESIGN_VARIABLE"
+    r = s.client.put(f"/api/v1/revisions/{rev}/parameters",
+                     json={"values": [param(path, definition, "DESIGN_WIDE", value, behaviour=behaviour)]})
+    problem(r, 422, "PARAM_RANGE_VIOLATION")
+
+
+def test_inductor_parts_go_to_the_output_inductor_and_capacitors_nowhere(stack):
+    """PR-S3MAG-007 (Pa, Pb, Pd): an INDUCTOR part is accepted at l_out and refused at a candidate position; a film
+    capacitor is refused at both."""
+    s = stack
+    ids = core_ids(s)
+    _, ind = new_part(s, "FIX-IND-300U", "INDUCTOR", "MAGNETIC")
+    fact(s, ind["id"], "a_e", 0.002, "m**2", designator="NOM")
+    s.call("POST", f"/component-revisions/{ind['id']}:lock", 200)
+    _, cap = new_part(s, "FIX-CAP-ROLE")
+    fact(s, cap["id"], "c_rated", 50, "uF", designator="NOM")
+    s.call("POST", f"/component-revisions/{cap['id']}:lock", 200)
+    rev = design(s, inv=INV110)
+    assign(s, rev, L_OUT, ind["id"])
+    problem(assign(s, rev, CAND[0], ind["id"], status=422), 422, "COMPONENT_ROLE_MISMATCH")
+    for path in (L_OUT, CAND[1]):
+        problem(assign(s, rev, path, cap["id"], status=422), 422, "COMPONENT_ROLE_MISMATCH")
+    assign(s, rev, CAND[0], ids["FIX-CORE-A"])
+    roles = {a["path"]: a["component_role"] for a in s.call("GET", f"/revisions/{rev}/component-assignments", 200)["items"]}
+    assert roles == {L_OUT: "OUTPUT_INDUCTOR", CAND[0]: "CORE_CANDIDATE"}
+
+
+def test_the_release_check_names_a_candidate_core_as_a_catalogue_entry(stack):
+    """PR-S3MAG-005 (RC-109): the P1 finding for a candidate core says it is a catalogue entry of the core search."""
+    s = stack
+    rev, _ = mag_design(s, gap_ratio_max=1.0)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    rc = s.call("GET", f"/revisions/{rev}/release-check", 200)
+    p1 = next(p for p in rc["preconditions"] if p["precondition"] == "P1")
+    (cand,) = [f for f in p1["findings"] if f"at {CAND[0]} " in f]
+    assert "COMPONENT NOT APPROVED_FOR_DESIGN" in cand and "candidate core of the output-inductor core search" in cand
+    (lout,) = [f for f in p1["findings"] if f.endswith(f"at {L_OUT} (FIXTURE data)")]
+    assert "candidate" not in lout
