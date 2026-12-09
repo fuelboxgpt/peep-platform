@@ -253,7 +253,7 @@ CREATE TABLE wp4a.component_assignment (
   current_sharing       text NOT NULL DEFAULT 'EQUAL' CHECK (current_sharing = 'EQUAL'),
   FOREIGN KEY (tenant_id, id, kind, design_revision_id) REFERENCES platform.entity(tenant_id, id, kind, design_revision_id),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
-  FOREIGN KEY (design_object_id, design_revision_id) REFERENCES wp4a.design_object(id, design_revision_id),
+  FOREIGN KEY (tenant_id, design_object_id, design_revision_id) REFERENCES wp4a.design_object(tenant_id, id, design_revision_id),
   FOREIGN KEY (tenant_id, component_revision_id) REFERENCES comp.component_revision(tenant_id, id),
   UNIQUE (design_revision_id, design_object_id),
   UNIQUE (design_revision_id, element_path)
