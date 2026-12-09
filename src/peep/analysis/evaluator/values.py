@@ -612,10 +612,10 @@ def static_limits(ast: Any) -> Err | None:
     return None
 
 
-def to_evaluation(v: Any, trace: list[str], governing: str | None = None) -> Evaluation:
+def to_evaluation(v: Any, trace: list[str], governing: str | None = None, deciding: tuple[str, ...] = ()) -> Evaluation:
     tr = tuple(trace)
     if isinstance(v, Truth):
-        return Evaluation(truth=v, value=None, error_code=None, trace=tr, governing_context=governing)
+        return Evaluation(truth=v, value=None, error_code=None, trace=tr, governing_context=governing, deciding=deciding)
     if v is UNK:      # nothing was decided, so no context decided it (PR-S2EVAL-015)
         return Evaluation(truth=Truth.U, value=None, error_code=None, trace=tr)
     if isinstance(v, Err):

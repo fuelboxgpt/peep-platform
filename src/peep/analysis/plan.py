@@ -39,7 +39,9 @@ from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
 #: Version of the analysis planner and method resolution (D.11.1), pinned in lockfile section E (DR-062; S2REL-N-02).
-PLANNER_VERSION = "1.1.0"     # 1.1.0 (S2-ST): the plan covers structural findings, validity ranges, coverage
+# 1.1.0 (S2-ST): the plan covers structural findings, validity ranges, coverage. 2.0.0 (S3-PLAN, DR-065): methods run in
+# dependency order (peep.analysis.planner), plan document version 2, status propagation per D.11.3.
+PLANNER_VERSION = "2.0.0"
 
 _SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 

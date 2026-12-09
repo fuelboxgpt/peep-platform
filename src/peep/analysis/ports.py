@@ -39,6 +39,9 @@ class Evaluation:
     # operating context that decided a result taken over several contexts (max_over/min_over over the
     # envelope); ties go to the first key in sorted order; None otherwise and on ERROR (RC-072, DR-053 item 3)
     governing_context: str | None = None
+    # which arguments of and / or / implies decided the result, outermost first (OI-064); empty when every
+    # argument was needed
+    deciding: tuple[str, ...] = ()
 
 
 class Evaluator(Protocol):

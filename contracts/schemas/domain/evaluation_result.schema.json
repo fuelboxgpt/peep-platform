@@ -61,6 +61,13 @@
         },
         "governing_context": {
           "$ref": "#/$defs/governing_context"
+        },
+        "deciding": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Which arguments of and / or / implies decided the result, outermost first; recorded where an argument holds an envelope aggregation, so the governing context is the one of a deciding branch (OI-064; NEW, S3-PLAN, evaluator 1.1.0)"
         }
       },
       "allOf": [
@@ -134,6 +141,14 @@
         },
         "trace": {
           "$ref": "#/$defs/trace"
+        },
+        "deciding_branches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Which arguments of and / or / implies decided the result, outermost first; recorded where an argument holds an envelope aggregation, so the governing context is the one of a deciding branch (OI-064; NEW, S3-PLAN, evaluator 1.1.0)",
+          "minItems": 1
         }
       },
       "dependentRequired": {

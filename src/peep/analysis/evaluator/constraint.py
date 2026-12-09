@@ -10,7 +10,9 @@ T/F/U/E → PASS/FAIL/UNKNOWN/ERROR.
 Margin (GD01-N-05, DR-053 item 4): GE → lhs − rhs, LE → rhs − lhs, in the rule's declared unit, reported for PASS and
 FAIL; a margin of 0 is PASS. ``margin_definition.form`` RELATIVE_TO_LIMIT also reports the relative margin
 margin ÷ |rhs| (the right side is the limit) when the right side is not zero. Set comparisons (EQ, IN, SUBSET_OF) and
-predicates report no margin. ``governing_context`` is the evaluation's (RC-072).
+predicates report no margin. ``governing_context`` is the evaluation's (RC-072): the first envelope aggregation of the
+logic branches that decided the result; ``deciding_branches`` says which arguments of and / or / implies decided
+(OI-064, evaluator 1.1.0).
 
 Scope (``check_scope``): a rule with a scope selector is checked once per selected object, with ``__self__`` and
 ``__scope__`` set to the object's path. The selector may be a role-union (GD-01 decision 3).
@@ -44,6 +46,7 @@ class ConstraintResult:
     governing_context: str | None = None
     scope_object: str | None = None
     trace: tuple[str, ...] = field(default_factory=tuple)
+    deciding_branches: tuple[str, ...] = field(default_factory=tuple)   # OI-064; empty when every branch was needed
 
     def as_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"state": self.state, "trace": list(self.trace)}
@@ -51,6 +54,8 @@ class ConstraintResult:
             v = getattr(self, k)
             if v is not None:
                 out[k] = v
+        if self.deciding_branches:
+            out["deciding_branches"] = list(self.deciding_branches)
         return out
 
 
@@ -143,7 +148,7 @@ def check_constraint(ev: Evaluator, definition: Mapping[str, Any], signature: Ma
                 rel = m_si / abs(l_si)
     governing = r.governing_context if state in ("PASS", "FAIL") else None
     return ConstraintResult(state, None, margin, unit if margin is not None else None, rel, governing,
-                            scope_object, tuple(trace))
+                            scope_object, tuple(trace), tuple(r.deciding) if state in ("PASS", "FAIL") else ())
 
 
 def _si(e) -> float | None:

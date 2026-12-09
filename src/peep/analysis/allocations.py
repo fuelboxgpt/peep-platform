@@ -38,6 +38,7 @@ from uuid import UUID
 
 import psycopg
 
+from peep.analysis.planner import method_bind
 from peep.db.session import as_module, unit_of_work
 from peep.parameters.definitions import range_violation, show_range
 from peep.parameters.units import UnitError, convert, same_dimension
@@ -88,11 +89,6 @@ class AllocationInfo:
     instance: ConstraintInstanceInfo
     findings: tuple[str, ...]            # blocking findings (P1 fails), then notes
     blocking: tuple[bool, ...]           # one flag per finding (PR-S2RUNA-001: no substring matching)
-
-
-def method_bind(bind: str) -> str:
-    """Method manifests write ``port:X``; rule expressions and allocations write ``self:X`` (OI-065, S2R-N-05)."""
-    return "self:" + bind[5:] if bind.startswith("port:") else bind
 
 
 def _leaves(node: Any) -> Iterator[tuple[str, str]]:

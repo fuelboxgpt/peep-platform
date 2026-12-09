@@ -9,6 +9,7 @@ same transaction (S1 §6.4). Requirement IDs refer to tasks/CL-11d/TASK_PACKET.m
 from __future__ import annotations
 
 import json
+import math
 import re
 import uuid
 from collections.abc import Sequence
@@ -205,6 +206,11 @@ class ParameterServiceImpl:
             raise PortError("VALUE_FORM_MISMATCH", "an interval needs lo <= hi")
         if value.value_form == "ENUM" and value.enum_val is not None and value.enum_val not in (d.enum_values or []):
             raise PortError("VALUE_FORM_MISMATCH", f"{value.enum_val!r} is not one of {d.enum_values}")
+        for name in ("num", "lo", "hi"):                       # CL-S3PLAN-001: NaN and infinity are not values
+            x = getattr(value, name)
+            if x is not None and not isinstance(x, bool) and not math.isfinite(float(x)):
+                raise PortError("REQ_SCHEMA_INVALID", f"{d.key}: {x} is not a finite number; a value that is not known "
+                                "is entered as UNKNOWN with a reason, never as NaN or infinity")
         has_number = any(v is not None for v in (value.num, value.lo, value.hi))
         if value.value_form in _NUMERIC and has_number and not same_dimension(value.unit, d.unit):
             raise PortError("UNIT_DIMENSION_MISMATCH",

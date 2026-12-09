@@ -53,7 +53,8 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
 
 def plan_findings(c, revision: UUID) -> list[str]:
     """Freeze findings of the plan: analyses without a method resolution (METHOD_BINDING_UNRESOLVED; D.11.1, N-11),
-    and resolved methods whose frozen kernel file no longer has the pinned hash (review PR-S2METH-001)."""
+    resolved methods whose frozen kernel file no longer has the pinned hash (review PR-S2METH-001), an undeclared
+    dependency cycle between resolved methods and two methods that produce the same binding (S3-PLAN, D.11.2)."""
     out = [f"{sp}::{key} has no method resolution (METHOD_BINDING_UNRESOLVED)" for sp, key in c.execute(
         "SELECT r.stage_path, r.analysis_key FROM wp5.analysis_request r LEFT JOIN wp5.method_resolution m "
         "ON m.analysis_request_id = r.id WHERE r.design_revision_id = %s AND m.id IS NULL "
@@ -65,6 +66,12 @@ def plan_findings(c, revision: UUID) -> list[str]:
         problem = verify_kernel(manifest["implementation"])
         if problem:
             out.append(f"{sp}::{key}: {problem}")
+    from peep.analysis import planner, runs
+    p = planner.plan(planner.nodes_of(runs._resolutions(c, revision)))
+    if p.cycles:                                     # D.11.2: an undeclared cycle cannot be run, so not frozen either
+        out.append(runs.cycle_refusal(p).message.replace("Nothing was run. ", "") + " (DEPENDENCY_CYCLE)")
+    out += [f"{b} is an output of {' and '.join(ks)}; one binding has one producing method (DUPLICATE_QUANTITY_BINDING)"
+            for b, ks in p.conflicts]
     return out
 
 

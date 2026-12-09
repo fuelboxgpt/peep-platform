@@ -7,10 +7,16 @@ One run of a design revision, synchronous in S2:
    absent (UNKNOWN, never defaulted). Every allocated requirement then gives its input (DR-057 item 2): the binding of
    ``definition@element`` is the requirement's value (an UNKNOWN requirement leaves it UNKNOWN; it never falls back to
    an entered value), and an entered value it replaces is reported as a finding.
-2. **Methods.** Every resolved analysis of the plan, in binding-key order: the kernel file is re-checked against its
-   pinned hash first (S2M-N-14; a mismatch fails the run), then run once over the operating points (or DESIGN_WIDE when
-   there are none) with inputs in the manifest's units. An output with status OK is bound as a quantity in that
-   context; UNKNOWN_INPUT leaves it UNKNOWN; any other catalogued status is bound as that status (D.11.3).
+2. **Methods.** Every resolved analysis of the plan, in dependency order (``peep.analysis.planner``, D.11.2; S3-PLAN,
+   DR-065): a method that reads another method's output runs after it, ties go to the smaller binding key. An
+   undeclared cycle refuses the run with DEPENDENCY_CYCLE before anything is written; two methods that produce the
+   same binding fail it. The kernel file is re-checked against its pinned hash first (S2M-N-14; a mismatch fails the
+   run), then run once over the operating points (or DESIGN_WIDE when there are none) with inputs in the manifest's
+   units. Status per context (D.11.3, ``_combine``): an input that carries an error status (ERROR class, including
+   SOLVER_NOT_CONVERGED) gives every output that status; else a required UNKNOWN input gives UNKNOWN_INPUT (never
+   defaulted); else the kernel's status. A value computed from an input outside the method's validity domain, or
+   from an input flagged OUT_OF_MODEL_RANGE, is OUT_OF_MODEL_RANGE: the value is kept, bound with the flag, and
+   passed on; rules evaluate the value and carry the warning (OI-066).
 3. **Rules.** Every constraint instance at its stage (``__self__`` = the stage path; allocations are STAGE-scoped,
    DR-059 item 3): EACH_CONTEXT once per operating point (or DESIGN_WIDE), any other context mode once over the
    envelope (TC-05's ``min_over``). REJECTED (a rule that does not type-check) is stored as ERROR with its code.
@@ -26,8 +32,11 @@ One run of a design revision, synchronous in S2:
    = the lowest of the methods run, L0 when only rules were checked; REVIEW_REQUIRED) and the assessment record.
 
 Hashes: input snapshot = the bindings and their sources before the methods run; plan = section C methods with kernel
-hashes, the constraint instances with their unit signatures and the operating points; lockfile = sections A–D as they
-stand; output = method outputs, rule results and the assessment. No ids or times enter a hash and lists are in
+hashes in execution order with their dependencies, the constraint instances with their unit signatures and the
+operating points; lockfile = sections A–D as they stand; output = method outputs, rule results and the assessment.
+The plan document is versioned (``planner.PLAN_VERSION``, stored in the run's runtime manifest): a run stored in the
+S2 format (version 1: binding-key order, S2 status rules, evaluator 1.0.0 governing context) is replayed in that
+format, so revisions frozen before S3-PLAN still reproduce their output hashes (DR-062 item 2). No ids or times enter a hash and lists are in
 code-point order, so the same revision and inputs give the same hashes (acceptance 2). Requests are serialised per
 revision and Idempotency-Key; a stored key returns its run even after a freeze, new runs need DRAFT or IN_REVIEW.
 """
@@ -46,6 +55,7 @@ import pint
 import psycopg
 from psycopg.types.json import Jsonb
 
+from peep.analysis import planner
 from peep.analysis.allocations import (
     _definition,
     _leaves,
@@ -58,9 +68,12 @@ from peep.analysis.evaluator import PeepEvaluator, check_constraint
 from peep.analysis.evaluator import values as V
 from peep.analysis.evaluator.engine import DESIGN_WIDE, EVALUATOR_VERSION
 from peep.analysis.methods import resolve_entry, verify_kernel
+from peep.analysis.plan import PLANNER_VERSION
+from peep.analysis.planner import PLAN_VERSION, resolve_bind
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
 from peep.parameters import revision_port as wp3_port
+from peep.parameters.definitions import range_violation, show_range
 from peep.parameters.units import registry
 from peep.revision import evidence as wp2_evidence
 from peep.revision import lockfile as wp2_lockfile
@@ -74,6 +87,8 @@ from peep.shared.paths import ElementClass
 from peep.shared.paths import parse as parse_path
 
 EV = PeepEvaluator()
+EV_V1 = PeepEvaluator(deciding_branches=False)     # evaluator 1.0.0 behaviour, for the replay of plan-version-1 runs
+OOMR = "OUT_OF_MODEL_RANGE"
 FIDELITY = ("L0", "L1", "L2", "L3", "L4", "L5", "L6")
 TRACE_LINES = 200                     # explanation trace bound (M_data: bounded)
 
@@ -105,10 +120,6 @@ class RunInfo:
     assessment_reasons: tuple[str, ...] = ()
     counts: dict[str, Any] = field(default_factory=dict)
     coverage: dict[str, Any] | None = None
-
-
-def resolve_bind(stage: str, bind: str) -> str:
-    return stage if bind == "self" else f"{stage}:{bind.split(':', 1)[1]}"
 
 
 # ---------------------------------------------------------------------- inputs
@@ -207,10 +218,11 @@ def _bad_port(man: dict[str, Any], stage: str, ports: dict[str, list[str]] | Non
     return None
 
 
-def run_methods(inputs: _Inputs, resolutions, ports: dict[str, list[str]] | None = None
-                ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
-    """(output rows, findings, failure, fidelities). Writes method outputs into ``inputs.raw``. ``ports``: the port
-    names per stage the binds are checked against (``stage_port_names``)."""
+def run_methods_v1(inputs: _Inputs, resolutions, ports: dict[str, list[str]] | None = None
+                   ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
+    """Plan version 1 (S2), kept unchanged for the replay of runs stored in that format: methods in the order given
+    (binding-key order), an OUT_OF_MODEL_RANGE output bound as a status. (output rows, findings, failure, fidelities);
+    writes method outputs into ``inputs.raw``."""
     rows: list[dict[str, Any]] = []
     findings: list[str] = []
     fidelities: list[str] = []
@@ -254,6 +266,157 @@ def run_methods(inputs: _Inputs, resolutions, ports: dict[str, list[str]] | None
                 if not ok:
                     findings.append(f"{bkey} {out['name']} in {ck}: {status}")
     return rows, findings, None, fidelities
+
+
+def _lookup(inputs: _Inputs, key: str, ck: str) -> Any:
+    layer = inputs.raw["__contexts__"].get(ck, {}) if ck != DESIGN_WIDE else {}
+    return layer.get(key, inputs.raw.get(key))
+
+
+def _state(raw: Any) -> tuple[str, str | None]:
+    """D.11.3 state of one input binding: (UNKNOWN | ERROR | FLAGGED | OK, the status code it carries)."""
+    if raw is None:
+        return "UNKNOWN", None
+    if isinstance(raw, dict):
+        if "status" in raw:
+            return "ERROR", str(raw["status"])
+        if raw.get("flag") == OOMR:
+            return "FLAGGED", OOMR
+    return "OK", None
+
+
+def _combine(man: dict[str, Any], raws: dict[str, Any], kernel_in: dict[str, Any], kernel_status: str,
+             origin: dict[str, str]) -> tuple[str, str | None]:
+    """D.11.3 ``combine(status, inputs.status)`` for one context: (status of every output, the reason for a finding).
+
+    "An output is UNKNOWN_INPUT if any required input is UNKNOWN in that context. It is ERROR if any input is ERROR or
+    NOT_CONVERGED. It is OUT_OF_MODEL_RANGE if computed outside the validity domain: the value is kept, and the flag
+    propagates to dependents as a warning." The error class has no code of its own in the catalogue: the output takes
+    the code its input carries (the first in manifest order). An error absorbs UNKNOWN, as in the evaluator (S1 §4.8)."""
+    states = {i["name"]: _state(raws[i["name"]]) for i in man["inputs"]}
+    for i in man["inputs"]:
+        kind, code = states[i["name"]]
+        if kind == "ERROR":
+            return code or "INVALID_INPUT", f"upstream {code} on input {i['name']} ({origin[i['name']]})"
+    for i in man["inputs"]:
+        if states[i["name"]][0] == "UNKNOWN" and i.get("required", True):
+            return "UNKNOWN_INPUT", f"input {i['name']} is UNKNOWN ({origin[i['name']]})"
+    if kernel_status != "OK":
+        return kernel_status, None
+    why = [f"input {i['name']} is flagged {OOMR} ({origin[i['name']]})" for i in man["inputs"]
+           if states[i["name"]][0] == "FLAGGED"]
+    for name, limit in sorted((man.get("validity_domain") or {}).items()):      # check_validity_domain (D.11.3)
+        x = kernel_in.get(name)
+        if isinstance(x, (int, float)) and not isinstance(x, bool):
+            bad = range_violation(float(x), limit)
+            if bad:
+                unit = next((i.get("unit") or "" for i in man["inputs"] if i["name"] == name), "")
+                why.append(f"input {name} = {x:g} is outside the validity domain {show_range(limit, unit)}")
+    return (OOMR, "value kept; " + "; ".join(why)) if why else ("OK", None)
+
+
+def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | None = None
+             ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
+    """Execute ``plan`` in its order (D.11.3 without solver groups). (output rows, findings, failure, fidelities).
+    Writes method outputs into ``inputs.raw``. ``ports``: the port names per stage the binds are checked against
+    (``stage_port_names``)."""
+    rows: list[dict[str, Any]] = []
+    findings: list[str] = []
+    fidelities: list[str] = []
+    ctx_list = inputs.op_keys or [DESIGN_WIDE]
+    for binding, makers in plan.conflicts:
+        return rows, findings, (f"DUPLICATE_QUANTITY_BINDING: {binding} is an output of {' and '.join(makers)}; one "
+                                "binding has one producing method"), fidelities
+    for step in plan.steps:
+        if step.kind != "METHOD":                                  # solver groups: S3-THERM
+            return rows, findings, f"step kind {step.kind} of {step.members[0].binding_key} has no runner", fidelities
+        node = step.members[0]
+        bkey, stage, method, man = node.binding_key, node.stage, node.method, node.manifest
+        bad = verify_kernel(man["implementation"])
+        if bad:
+            return rows, findings, f"{bkey}: {method}: {bad}", fidelities
+        bad = _bad_port(man, stage, ports)
+        if bad:
+            return rows, findings, f"{bkey}: {method}: {bad}", fidelities
+        fidelities.append(man["fidelity"])                     # required by the manifest schema (DR-015)
+        keys = {i["name"]: planner.binding(stage, i) for i in man["inputs"]}
+        origin = {n: (f"from {plan.producers[k]}" if k in plan.producers else f"no value at {k}"
+                      if all(_lookup(inputs, k, ck) is None for ck in ctx_list) else f"value at {k}")
+                  for n, k in keys.items()}
+        raws = {n: [_lookup(inputs, k, ck) for ck in ctx_list] for n, k in keys.items()}
+        kin = {i["name"]: [_kernel_value(r, i) for r in raws[i["name"]]] for i in man["inputs"]}
+        res = resolve_entry(man["implementation"]["entry"])(kin)
+        status = [_combine(man, {n: raws[n][i] for n in raws}, {n: kin[n][i] for n in kin}, res.status[i], origin)
+                  for i in range(len(ctx_list))]
+        for out in man["outputs"]:
+            okey = planner.binding(stage, out)
+            entered = [ck for ck in ctx_list if _lookup(inputs, okey, ck) is not None]
+            if entered:                                         # never silently: the method's output wins
+                findings.append(f"{okey}: the output of {method} ({bkey}) replaces the entered value in "
+                                f"{', '.join(entered)}")
+                inputs.raw.pop(okey, None)
+                for layer in inputs.raw["__contexts__"].values():
+                    layer.pop(okey, None)
+            inputs.sources[okey] = {"method": method, "binding_key": bkey}
+            for i, ck in enumerate(ctx_list):
+                value, (st, why) = res.outputs[out["name"]][i], status[i]
+                ok = st == "OK" and value is not None
+                kept = ok or (st == OOMR and value is not None)        # D.11.3: the value is kept (OI-066)
+                rows.append({"binding_key": bkey, "method": method, "output": out["name"], "definition": out["definition"],
+                             "context_key": ck, "value": value if kept else None,
+                             "unit": out.get("unit") if kept else None, "status": "OK" if ok else st})
+                q = {"qty": {"value": value, "unit": out.get("unit") or ""}}
+                b = q if ok else q | {"flag": OOMR} if kept else None if st == "UNKNOWN_INPUT" else {"status": st}
+                target = inputs.raw if ck == DESIGN_WIDE else inputs.raw["__contexts__"][ck]
+                if b is None:
+                    target.pop(okey, None)
+                else:
+                    target[okey] = b
+                if not ok:
+                    findings.append(f"{bkey} {out['name']} in {ck}: {st}" + (f" ({why})" if why else ""))
+    # the stored and hashed order of the output rows is by analysis (then manifest output, then context), whatever
+    # the execution order was: it is the order the integrity check rebuilds them in (``stored_output_document``)
+    rows.sort(key=lambda r: r["binding_key"])
+    return rows, findings, None, fidelities
+
+
+def run_methods(inputs: _Inputs, resolutions, ports: dict[str, list[str]] | None = None
+                ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
+    """Plan the resolved analyses (D.11.2) and execute them in dependency order (D.11.3): ``run_plan`` of
+    ``planner.plan``. The caller refuses an undeclared cycle before this (``cycle_refusal``); here it fails the run."""
+    p = planner.plan(planner.nodes_of(resolutions))
+    if p.cycles:
+        return [], [], cycle_refusal(p).message, []
+    return run_plan(inputs, p, ports)
+
+
+def execute_methods(inputs: _Inputs, resolutions, ports: dict[str, list[str]] | None, fmt: int
+                    ) -> tuple[list[dict[str, Any]], list[str], str | None, list[str]]:
+    """The methods of a run in plan format ``fmt``: 1 = the S2 runner, otherwise the dependency-ordered one."""
+    if fmt == 1:
+        return run_methods_v1(inputs, resolutions, ports)
+    return run_methods(inputs, resolutions, ports)
+
+
+def evaluate_rules(c, revision: UUID, inputs: _Inputs, plan_doc: dict[str, Any], fmt: int
+                   ) -> tuple[list[dict[str, Any]], str, dict[str, int], list[str]]:
+    """(rule results, assessment, counts, reasons) of a run in plan format ``fmt``; one function for the run and its
+    replay, so both decide alike."""
+    results = check_rules(c, revision, inputs, EV_V1 if fmt == 1 else EV)
+    assessment, counts, reasons = assess(results, plan_doc["unresolved_analyses"], plan_doc["structural_findings"])
+    if fmt != 1:
+        reasons += warning_reasons(results)                  # OI-066: stated with the verdict
+    return results, assessment, counts, reasons
+
+
+def cycle_refusal(p: planner.Plan) -> PortError:
+    """DEPENDENCY_CYCLE for the undeclared cycles of ``p``, naming every member with its method (D.11.2)."""
+    methods = {n.binding_key: n.method for n in p.order}
+    text = "; ".join(" -> ".join(f"{k} ({methods[k]})" for k in (*c, c[0])) for c in p.cycles)
+    return PortError("DEPENDENCY_CYCLE", f"the resolved methods depend on each other in a cycle that no solver group "
+                     f"declares: {text}. Nothing was run. Remove one of the analyses from the plan or resolve it to "
+                     "another method", details={"cycles": [{"members": [{"binding_key": k, "method": methods[k]}
+                                                                         for k in c]} for c in p.cycles]})
 
 
 # ---------------------------------------------------------------------- rules
@@ -335,7 +498,15 @@ def _all_params(node: Any):
             yield from _all_params(v)
 
 
-def check_rules(c, revision: UUID, inputs: _Inputs) -> list[dict[str, Any]]:
+def _flagged(inputs: _Inputs, used: list[str], ctx_keys: list[str]) -> list[str]:
+    """OUT_OF_MODEL_RANGE warnings of the values a rule reads in ``ctx_keys`` (OI-066; D.11.3)."""
+    return [f"{OOMR}: {k} in {ck} lies outside its model's validity range; the value was used"
+            for k in used for ck in ctx_keys if _state(_lookup(inputs, k, ck))[0] == "FLAGGED"]
+
+
+def check_rules(c, revision: UUID, inputs: _Inputs, ev: PeepEvaluator = EV) -> list[dict[str, Any]]:
+    """Every constraint instance of the revision. ``ev``: ``EV_V1`` replays plan-version-1 runs. The explanation gains
+    ``deciding_branches`` (OI-064) and ``warnings`` (OI-066) only where there is something to record."""
     bindings = V.prepare_bindings(inputs.raw)
     out = []
     for iid, stage, key, definition, _, dhash in _instances(c, revision):
@@ -358,16 +529,30 @@ def check_rules(c, revision: UUID, inputs: _Inputs) -> list[dict[str, Any]]:
                                     "rejected": False,
                                     "inputs": {k: inputs.sources.get(k, {"parameter": True}) for k in used}}})
                 continue
-            r = check_constraint(EV, definition, sig, b, ck or DESIGN_WIDE)
+            r = check_constraint(ev, definition, sig, b, ck or DESIGN_WIDE)
             state = "ERROR" if r.state == "REJECTED" else r.state
+            explanation: dict[str, Any] = {
+                "trace": list(r.trace[:TRACE_LINES]), "trace_truncated": len(r.trace) > TRACE_LINES,
+                "rejected": r.state == "REJECTED",
+                "inputs": {k: inputs.sources.get(k, {"parameter": True}) for k in used}}
+            if r.deciding_branches:
+                explanation["deciding_branches"] = list(r.deciding_branches)
+            warnings = _flagged(inputs, used, [ck] if ck else (inputs.op_keys or [DESIGN_WIDE]))
+            if warnings:
+                explanation["warnings"] = warnings
             out.append(row | {
                 "result": state,
                 "code": r.code, "margin": r.margin, "margin_unit": r.margin_unit, "relative_margin": r.relative_margin,
-                "governing_context_key": r.governing_context,
-                "explanation": {"trace": list(r.trace[:TRACE_LINES]), "trace_truncated": len(r.trace) > TRACE_LINES,
-                                "rejected": r.state == "REJECTED",
-                                "inputs": {k: inputs.sources.get(k, {"parameter": True}) for k in used}}})
+                "governing_context_key": r.governing_context, "explanation": explanation})
     return out
+
+
+def warning_reasons(results: list[dict[str, Any]]) -> list[str]:
+    """Assessment reasons for rule results that rest on a value outside its model's validity range (OI-066): the
+    verdict follows the results; the warning is stated with it (D.11.3 "as a warning")."""
+    return [f"WARNING {OOMR}: {r['constraint_key']} at {r['stage_path']}"
+            + (f" in {r['context_key']}" if r["context_key"] else "") + f" is {r['result']} on a value outside its "
+            "model's validity range" for r in results if r["explanation"].get("warnings")]
 
 
 def unresolved_analyses(c, revision: UUID) -> list[str]:
@@ -449,7 +634,25 @@ def output_document(outputs, results, assessment, counts, reasons, cov: dict[str
             "assessment": a}
 
 
-def plan_document(c, revision: UUID, inputs: _Inputs, resolutions) -> dict[str, Any]:
+def plan_document(c, revision: UUID, inputs: _Inputs, resolutions, version: int = PLAN_VERSION,
+                  plan: planner.Plan | None = None) -> dict[str, Any]:
+    """The plan a run stores and hashes. Version 2 (S3-PLAN): ``plan_version`` and the methods in execution order,
+    each with the methods it depends on; an undeclared cycle or an output conflict is part of the document, so the
+    plan of such a revision is never the plan of a stored run. Version 1 (S2): the document exactly as S2-ST wrote
+    it, for the replay of runs stored in that format."""
+    doc = _plan_document_v1(c, revision, inputs, resolutions)
+    if version == 1:
+        return doc
+    p = plan or planner.plan(planner.nodes_of(resolutions))
+    doc = {"plan_version": version} | doc | {"methods": planner.order_document(p)}
+    if p.cycles:
+        doc["dependency_cycles"] = [list(x) for x in p.cycles]
+    if p.conflicts:
+        doc["output_conflicts"] = [{"binding": b, "methods": list(ks)} for b, ks in p.conflicts]
+    return doc
+
+
+def _plan_document_v1(c, revision: UUID, inputs: _Inputs, resolutions) -> dict[str, Any]:
     return {"methods": [{"binding_key": b, "method": m, "kernel_sha256": man["implementation"]["source_sha256"]}
                         for b, _, m, man in resolutions],
             # the signature (units of the definition versions in use) is part of the plan, so a changed definition
@@ -506,20 +709,27 @@ class RunServiceImpl:
             started = datetime.now(UTC)
             inputs = gather_inputs(c, revision)
             res = _resolutions(c, revision)
+            order = planner.plan(planner.nodes_of(res))
+            if order.cycles:                                     # D.11.2: refused, nothing is written
+                raise cycle_refusal(order)
             # frozen copies before the methods write their outputs into the bindings (PR-S2RUNB-001)
             input_doc = json.loads(canonical_json({"bindings": inputs.raw, "sources": inputs.sources}))
             input_hash = sha256_hex(input_doc)
-            plan_doc = json.loads(canonical_json(plan_document(c, revision, inputs, res)))
+            fmt = PLAN_VERSION                                   # the format this software stores (2)
+            plan_doc = json.loads(canonical_json(plan_document(c, revision, inputs, res, fmt, order)))
             plan_hash = sha256_hex(plan_doc)
             with as_module(c, "peep_wp2"):
                 lf_hash = sha256_hex(wp2_lockfile.sections(c, revision))
             manifest = {"evaluator": EVALUATOR_VERSION, "unit_library": f"pint {pint.__version__}",
                         "python": _platform.python_version(),
                         "kernels": {b: man["implementation"]["source_sha256"] for b, _, _, man in res}}
-            outputs, mfind, failure, fids = run_methods(inputs, res, stage_port_names(c, revision))
+            if fmt != 1:                                         # S2 runs carry neither key; replay reads the format
+                manifest |= {"planner": PLANNER_VERSION, "plan_version": fmt}
+            else:
+                manifest["evaluator"] = EV_V1.version
+            outputs, mfind, failure, fids = execute_methods(inputs, res, stage_port_names(c, revision), fmt)
             stale, _ = allocation_findings(c, revision)          # stale or no longer compiling instances (DR-059)
-            unresolved, structural, cov = (plan_doc["unresolved_analyses"], plan_doc["structural_findings"],
-                                           plan_doc["coverage"])
+            unresolved, cov = plan_doc["unresolved_analyses"], plan_doc["coverage"]
             findings = inputs.findings + stale + [f"{x}: in the plan but not resolved; not run" for x in unresolved] + mfind
             if cov["unevaluated_hard_rules"]:                    # stated on the run (PR-S2ST-002); the verdict stands
                 findings.append("NOTE: " + coverage_line(cov))
@@ -530,8 +740,7 @@ class RunServiceImpl:
                 self._insert_run(c, rid, revision, plan_hash, input_hash, lf_hash, manifest, idempotency_key, "FAILED",
                                  None, None, findings, state, ctx, started)
                 return self._info(c, rid), True
-            results = check_rules(c, revision, inputs)
-            assessment, counts, reasons = assess(results, unresolved, structural)
+            results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt)
             out_doc = output_document(outputs, results, assessment, counts, reasons, cov)
             out_hash = sha256_hex(out_doc)
             artifact = canonical_json({"input_snapshot_hash": input_hash, "plan_hash": plan_hash,
@@ -853,6 +1062,9 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     """Re-run one stored calculation run of a frozen revision with the pinned methods; nothing is written (AIB §7.2
     item 4; S1 T2-13, N-10). Call as ``peep_wp5``.
 
+    A run is re-run in the plan format it was stored in (``runtime_manifest.plan_version``; absent = 1, the S2
+    format), so a revision frozen before S3-PLAN reproduces its hashes although the planner changed (DR-065).
+
     Inputs: the frozen content when it gives the run's input snapshot hash, otherwise the input snapshot stored in the
     run's evidence artefact (checked against the same hash). Methods: the revision's resolutions (lockfile section C),
     so a newer published method is never used. A run whose plan is not the frozen plan cannot be re-run from the frozen
@@ -901,7 +1113,15 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
                          sorted(doc["bindings"].get("__contexts__", {})))
         report["inputs_from"] = "run evidence (inputs changed after this run)"
     res = _resolutions(c, revision)
-    plan_doc = plan_document(c, revision, inputs, res)
+    # a run is replayed in the plan format it was stored in (DR-065): runs of S2 carry no plan version and are
+    # version 1 (binding-key order, S2 status rules, evaluator 1.0.0 governing context)
+    fmt = manifest.get("plan_version", 1)
+    report["plan_version"] = fmt
+    if fmt not in (1, PLAN_VERSION):
+        report["result"] = "NOT_REPRODUCED"
+        report["differences"].append(f"the run was stored in plan format {fmt}, which this software cannot replay")
+        return report
+    plan_doc = plan_document(c, revision, inputs, res, version=fmt)
     if sha256_hex(plan_doc) != plan_hash:
         report["result"] = "PLAN_NOT_IN_FROZEN_CONTENT"
         report["differences"].append("the run's plan (methods, rule instances, operating points) is not the frozen plan")
@@ -909,7 +1129,7 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     kernels = {b: man["implementation"]["source_sha256"] for b, _, _, man in res}
     if manifest.get("kernels", {}) != kernels:
         report["differences"].append(f"kernel hashes differ from the run manifest: {manifest.get('kernels')} vs {kernels}")
-    outputs, _, failure, _ = run_methods(inputs, res, stage_port_names(c, revision))
+    outputs, _, failure, _ = execute_methods(inputs, res, stage_port_names(c, revision), fmt)
     if status == "FAILED":
         # a FAILED run stored no outputs: it reproduces only by failing again for the same reason; otherwise it is
         # listed without a stored result to compare (S2REL-N-09, PR-S2REL-004)
@@ -928,8 +1148,7 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
         report["result"] = "NOT_REPRODUCED"
         report["differences"].append(f"replay FAILED: {failure}")
         return report
-    results = check_rules(c, revision, inputs)
-    assessment, counts, reasons = assess(results, plan_doc["unresolved_analyses"], plan_doc["structural_findings"])
+    results, assessment, counts, reasons = evaluate_rules(c, revision, inputs, plan_doc, fmt)
     out_hash = sha256_hex(output_document(outputs, results, assessment, counts, reasons, plan_doc["coverage"]))
     report["replay_output_hash"] = out_hash
     if out_hash == stored_out:
