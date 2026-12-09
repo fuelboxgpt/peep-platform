@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { ApiError } from "../api";
 import type { Loaded } from "../common";
-import { Extras, extras, num, Refusal, text, Unknown, type Evidence } from "./s2";
+import { Extras, extras, num, ObjectTable, rec, Refusal, text, Unknown, type Evidence, type Loose } from "./s2";
 
-const KNOWN = ["id", "run_id", "evidence_type", "fidelity", "status", "artifact_id", "sha256", "size_bytes", "media_type", "document"];
+const KNOWN = ["id", "run_id", "evidence_type", "fidelity", "status", "artifact_id", "sha256", "size_bytes", "media_type", "document", "links"];
 
 /** The evidence a run stored: the record (type, fidelity, review status) and its artefact (hash, size, the document).
  *  PEEP re-hashes the artefact every time it is read; a mismatch is refused by PEEP and shown here as its refusal. */
 export function EvidencePanel({ runId, evidence }: { runId: string | null; evidence: Loaded<Evidence | null> }) {
   const [open, setOpen] = useState(false);
-  const ev = evidence.data;
+  // only the evidence PEEP gave for the run shown above, which the page has checked to be this design's: with no such
+  // run, or an answer for another run, nothing of it is shown (PR-UI02-001)
+  const ev = runId !== null && evidence.data && evidence.data.run_id === runId ? evidence.data : null;
+  const other = runId !== null && evidence.data !== null && !ev;
   const none = evidence.error instanceof ApiError && evidence.error.code === "RESOURCE_NOT_FOUND";
+  const links = ev && Array.isArray(ev.links) ? ev.links.filter((x) => rec(x) !== null) as Loose[] : null;
 
   function download() {
     if (!ev) return;
@@ -31,6 +35,8 @@ export function EvidencePanel({ runId, evidence }: { runId: string | null; evide
       <h3>Evidence</h3>
       {!runId && <p className="muted">No run is shown yet. The evidence of a run appears here once a run is started or opened.</p>}
       {runId && evidence.loading && !ev && <p className="muted">Loading the evidence…</p>}
+      {other && !evidence.loading && <div className="error" role="alert"><strong>PEEP's answer is not the evidence of this run.</strong> It is
+        not shown.</div>}
       {runId && none && <div className="result open" role="status"><strong>This run has no evidence.</strong> {evidence.error?.message}</div>}
       {runId && evidence.error && !none && <Refusal error={evidence.error} what="The evidence could not be read." />}
       {ev && (
@@ -45,7 +51,10 @@ export function EvidencePanel({ runId, evidence }: { runId: string | null; evide
             <dt>Format</dt><dd>{text(ev.media_type) ?? <Unknown />}</dd>
             <dt>Artefact reference</dt><dd className="mono small">{text(ev.artifact_id) ?? <Unknown />}</dd>
           </dl>
-          <Extras items={extras(ev, KNOWN)} title="More on the evidence" />
+          {links && links.length > 0 && <ObjectTable rows={links} name="Evidence links"
+            caption={`What this evidence supports (${links.length} links): each rule result and calculated value, with its design element and operating point`} />}
+          {links && links.length === 0 && <p className="small muted">PEEP lists no link for this evidence (evidence stored before links existed has none).</p>}
+          <Extras items={extras(ev, links ? KNOWN : KNOWN.filter((k) => k !== "links"))} title="More on the evidence" />
           <div className="actions">
             <button className="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the document" : "View the document"}</button>
             <button className="secondary" onClick={download}>Download the document</button>

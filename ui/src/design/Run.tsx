@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
-import { ApiError, get, newKey, PRECONDITION_LABEL, send, type FreezeResult, type ReleaseCheck, type Revision } from "../api";
-import { ErrorBox, useLoad, when, type Loaded } from "../common";
-import { Extras, extras, label, lines, num, readAssessment, rec, Refusal, RUN_STATUS, shortNumber, show, text, Unknown, type Loose, type Run,
-  type RunResults } from "./s2";
+import { ApiError, get, newKey, PRECONDITION_LABEL, send, type FreezeResult, type ReleaseCheck, type Replay, type Revision } from "../api";
+import { ErrorBox, settled, useLoad, when, type Loaded } from "../common";
+import { CoverageNote, Extras, extras, label, lines, num, readAssessment, rec, Refusal, RUN_STATUS, shortNumber, show, text, Unknown,
+  type Loose, type Run, type RunResults } from "./s2";
 
 // ------------------------------------------------------------------ which run the page shows
 /** The run this browser last started or opened for a design, with the design version it was started at. PEEP has no
  *  route that lists a design's runs (UI02-N-01), so the page keeps the reference itself: a run reference and a version
- *  number, nothing secret. */
+ *  number, nothing secret. The page stores a reference only after PEEP has answered that the run is this design's
+ *  (PR-UI02-006). */
 export type Remembered = { id: string; version: number | null };
 const storeKey = (revisionId: string) => `peep.run.${revisionId}`;
 export function recall(revisionId: string): Remembered | null {
@@ -21,15 +22,73 @@ export function recall(revisionId: string): Remembered | null {
 export function remember(revisionId: string, r: Remembered): void {
   try { window.localStorage.setItem(storeKey(revisionId), JSON.stringify(r)); } catch { /* storage off: the page still works until reload */ }
 }
+/** Drop the remembered reference of a design, if it is `runId` (a run PEEP no longer knows). */
+export function forget(revisionId: string, runId: string): void {
+  try {
+    if (recall(revisionId)?.id === runId) window.localStorage.removeItem(storeKey(revisionId));
+  } catch { /* storage off */ }
+}
+
+/** The run of an answer, only if PEEP says it is `runId` and belongs to this design. Anything else is not this
+ *  design's run and is never shown under it (PR-UI02-001). */
+export function ownRun(run: Run | null, runId: string | null, revisionId: string): Run | null {
+  return run !== null && runId !== null && run.id === runId && run.revision_id === revisionId ? run : null;
+}
+
+// ------------------------------------------------------------------ does the run still fit the design?
+/** Whether the shown run still belongs to the design as it is now. Only PEEP decides "current" or "stale": in check P7
+ *  (release check, in review), in the freeze result, and in a replay of the frozen design. In draft the page can only
+ *  say whether the design's version number moved since it started the run. "unknown" is said, never guessed. */
+export type Fit = { fit: "current" | "stale" | "unknown" | "reading"; note: string };
+const UUID_ANY = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;
+const REPRODUCED = ["REPRODUCED", "REPRODUCED_WITHIN_TOLERANCE"];
+export function runFit(a: { rev: Revision; runId: string; remembered: Remembered | null; check: Loaded<ReleaseCheck | null>;
+  freeze: FreezeResult | null; replays: Replay[] | null }): Fit {
+  const { rev, runId } = a;
+  if (rev.state === "IN_REVIEW") {
+    if (a.check.error) return { fit: "unknown", note: "PEEP could not check whether the run is current" };
+    if (!a.check.data) return { fit: "reading", note: "" };
+    const p7 = a.check.data.preconditions.find((p) => p.precondition === "P7");
+    if (!p7) return { fit: "unknown", note: "PEEP's release check did not report on stale results (no P7 in its answer)" };
+    if (!p7.passed) return { fit: "stale", note: "PEEP check P7 is NOT met (stale or missing run)" };
+    if (p7.findings.some((f) => f.includes(runId))) return { fit: "current", note: "current (PEEP check P7)" };
+    // P7 is met and does not name this run: it names another one, or none at all (PR-UI02-010)
+    return p7.findings.some((f) => UUID_ANY.test(f))
+      ? { fit: "stale", note: "another run is the design's latest run (PEEP check P7)" }
+      : { fit: "unknown", note: "P7 is met; PEEP did not name the run" };
+  }
+  if (rev.state === "DRAFT") {
+    const v = a.remembered && a.remembered.id === runId ? a.remembered.version : null;
+    if (v === null) return { fit: "unknown", note: "not known whether it is current (this page did not start it)" };
+    return v === rev.version ? { fit: "current", note: `design unchanged since this run (version ${v})` }
+      : { fit: "stale", note: `design edited after this run (version ${v} then, ${rev.version} now)` };
+  }
+  if (rev.state === "FROZEN" || rev.state === "SUPERSEDED") {
+    if (a.freeze && a.freeze.run_id === runId && typeof a.freeze.run_current === "boolean") {
+      return a.freeze.run_current ? { fit: "current", note: "current at the freeze" } : { fit: "stale", note: "STALE at the freeze" };
+    }
+    const replayed = a.replays?.[0]?.runs.find((x) => x.run_id === runId);
+    if (replayed) {
+      return REPRODUCED.includes(replayed.result) ? { fit: "current", note: "reproduced from the frozen design by the latest replay" }
+        : { fit: "stale", note: `not confirmed by the latest replay (its result for this run: ${replayed.result})` };
+    }
+    return { fit: "unknown", note: "not known whether it was current at the freeze (replay the design to check)" };
+  }
+  return { fit: "unknown", note: `the design is ${rev.state.toLowerCase()}` };
+}
 
 const RUN_KNOWN = ["id", "revision_id", "status", "idempotency_key", "plan_hash", "input_snapshot_hash", "lockfile_hash", "output_hash",
-  "runtime_manifest", "findings", "revision_state", "started_at", "completed_at", "assessment", "assessment_reasons", "reasons", "counts"];
+  "runtime_manifest", "findings", "revision_state", "started_at", "completed_at", "assessment", "assessment_reasons", "reasons", "counts",
+  "assessment_coverage"];
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-/** Start a calculation run and read its result: status, method outputs per operating point, rule results, assessment. */
-export function RunPanel({ rev, remembered, run, onRun, freeze, onOpenEvidence, onOpenReview }: { rev: Revision;
-  remembered: Remembered | null; run: Loaded<Run | null>; onRun: (r: Remembered) => void; freeze?: FreezeResult | null;
-  onOpenEvidence?: () => void; onOpenReview?: () => void }) {
+/** Start a calculation run and read its result: status, method outputs per operating point, rule results, assessment.
+ *  `remembered` is the reference the page shows; `run` is PEEP's answer for it. A run is shown only when PEEP says it
+ *  belongs to this design. */
+export function RunPanel({ rev, remembered, run, onRun, onBack, fit, check, onOpenEvidence, onOpenReview, onOpenStructure }: { rev: Revision;
+  remembered: Remembered | null; run: Loaded<Run | null>; onRun: (r: Remembered) => void; onBack?: (() => void) | null;
+  fit?: Fit | null; check?: Loaded<ReleaseCheck | null>; onOpenEvidence?: () => void; onOpenReview?: () => void;
+  onOpenStructure?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [openId, setOpenId] = useState("");
@@ -54,18 +113,21 @@ export function RunPanel({ rev, remembered, run, onRun, freeze, onOpenEvidence, 
     }
   }
 
-  // a reference typed by hand may name a run of another design: its results are never shown under this design
-  const foreign = run.data && text(run.data.revision_id) !== null && run.data.revision_id !== rev.revision_id ? run.data : null;
-  const r = foreign ? null : run.data;
+  // PEEP's answer for the reference the page shows (an answer for an earlier reference is not it)
+  const answer = run.data && remembered && run.data.id === remembered.id ? run.data : null;
+  const r = ownRun(answer, remembered?.id ?? null, rev.revision_id);
+  // a reference typed by hand may name a run of another design: nothing of it is shown under this design
+  const foreign = answer && !r ? answer : null;
   return (
     <div className="card" id="run">
       <h3>Calculation run</h3>
       <p className="muted small">A run calculates every resolved method of the analysis plan at every operating point, checks the
         rules of the allocations, and stores the results with their evidence. It does not change the design.</p>
-      <div className="actions">
-        <button disabled={busy || !canRun} onClick={start}>{busy ? "Running…" : r ? "Run again" : "Start a calculation run"}</button>
-        {!canRun && <span className="small muted">A {rev.state.toLowerCase()} design takes no new run; it can be replayed (Review and freeze).</span>}
-      </div>
+      {canRun ? (
+        <div className="actions">
+          <button disabled={busy} onClick={start}>{busy ? "Running…" : r ? "Run again" : "Start a calculation run"}</button>
+        </div>
+      ) : <p className="small muted">A {rev.state.toLowerCase()} design takes no new run; it can be replayed (Review and freeze).</p>}
       <Refusal error={error} what="The run was not started." />
       <form className="row open-run" aria-label="Open a run" onSubmit={(e) => {
         e.preventDefault();
@@ -75,25 +137,38 @@ export function RunPanel({ rev, remembered, run, onRun, freeze, onOpenEvidence, 
           <input value={openId} onChange={(e) => setOpenId(e.target.value)} placeholder="run reference" /></label>
         <button type="submit" className="secondary" disabled={!UUID.test(openId.trim())}>Open</button>
       </form>
-      {!remembered && !foreign && <p className="muted">No run is known to this page for this design yet. Start one, or open one by its reference.
+      {!remembered && <p className="muted">No run is known to this page for this design yet. Start one, or open one by its reference.
         (PEEP cannot list the runs of a design yet.)</p>}
       {remembered && run.error && <Refusal error={run.error} what={`Run ${remembered.id} could not be read.`} />}
-      {remembered && run.loading && !run.data && <p className="muted">Loading the run…</p>}
-      {foreign && <div className="error" role="alert"><strong>Run {foreign.id} belongs to another design</strong> ({text(foreign.revision_id)}).
-        It is not shown here. Open that design to see it.</div>}
-      {r && <RunView rev={rev} run={r} remembered={remembered} freeze={freeze ?? null} onOpenEvidence={onOpenEvidence} onOpenReview={onOpenReview} />}
+      {remembered && run.error instanceof ApiError && run.error.code === "RESOURCE_NOT_FOUND" && (
+        <p className="small muted">PEEP does not know this run, so the page does not keep its reference.</p>)}
+      {remembered && !run.error && !answer && <p className="muted">Loading the run…</p>}
+      {foreign && (
+        <div className="error" role="alert">
+          {text(foreign.revision_id) !== null
+            ? <><strong>Run {foreign.id} belongs to another design</strong> ({text(foreign.revision_id)}). It is not shown here, and
+              neither is its evidence. Open that design to see it.</>
+            : <><strong>PEEP did not say which design run {foreign.id} belongs to.</strong> It is not shown here.</>}
+        </div>
+      )}
+      {remembered && !r && onBack && (run.error || foreign) && (
+        <div className="actions"><button className="secondary" onClick={onBack}>Show this design's last run again</button></div>)}
+      {r && <RunView rev={rev} run={r} fit={fit ?? null} check={check} onOpenEvidence={onOpenEvidence} onOpenReview={onOpenReview}
+        onOpenStructure={onOpenStructure} />}
     </div>
   );
 }
 
-function RunView({ rev, run, remembered, freeze, onOpenEvidence, onOpenReview }: { rev: Revision; run: Run; remembered: Remembered | null;
-  freeze: FreezeResult | null; onOpenEvidence?: () => void; onOpenReview?: () => void }) {
-  const results = useLoad(() => get<RunResults>(`/runs/${run.id}/results`), `results:${run.id}`);
+function RunView({ rev, run, fit, check, onOpenEvidence, onOpenReview, onOpenStructure }: { rev: Revision; run: Run; fit: Fit | null;
+  check?: Loaded<ReleaseCheck | null>; onOpenEvidence?: () => void; onOpenReview?: () => void; onOpenStructure?: () => void }) {
+  // the results of this run only: an earlier run's answer is never shown under this one
+  const results = settled(useLoad(() => get<RunResults>(`/runs/${run.id}/results`), `results:${run.id}`), `results:${run.id}`);
   const a = readAssessment(run);
   const status = text(run.status);
   const findings = lines(run.findings);
   const verdictClass = a.verdict === "FEASIBLE" ? "ok" : a.verdict === "INFEASIBLE" ? "bad" : "open";
   const manifest = rec(run.runtime_manifest);
+  const structural = a.reasons.some((x) => x.startsWith("STRUCTURAL FINDING"));
   return (
     <>
       <dl className="facts" aria-label="Run">
@@ -102,11 +177,17 @@ function RunView({ rev, run, remembered, freeze, onOpenEvidence, onOpenReview }:
         <dt>Started</dt><dd>{when(text(run.started_at)) ?? <Unknown />}{text(run.completed_at) && <span className="muted"> · finished {when(text(run.completed_at))}</span>}</dd>
         <dt>Design state at the run</dt><dd>{text(run.revision_state) ?? <Unknown />}</dd>
       </dl>
-      <Currency rev={rev} run={run} remembered={remembered} freeze={freeze} onOpenReview={onOpenReview} />
+      {fit && <Currency rev={rev} fit={fit} check={check} onOpenReview={onOpenReview} />}
       <div className={"result " + verdictClass} role="status" aria-label="Assessment">
         <strong>Assessment: {a.verdict ?? <Unknown>none (PEEP gave no assessment for this run)</Unknown>}</strong>
         {a.counts && <div className="small">Rule results: {Object.entries(a.counts).map(([k, v]) => `${k} ${show(v)}`).join(" · ")}</div>}
-        {a.reasons.length > 0 && <><div className="small">Reasons:</div><ul>{a.reasons.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+        {a.reasons.length > 0 && <><div className="small">Reasons ({a.reasons.length}):</div><ul>{a.reasons.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+        {structural && (
+          <div className="small">A structural finding is closed in the structure: connect the terminal, or declare it "not connected"
+            with a reason{onOpenStructure && <> (<button className="link" onClick={onOpenStructure}>open the structure</button>)</>}.
+            Then run again.</div>
+        )}
+        <CoverageNote coverage={run.assessment_coverage} />
         <Extras items={a.more} title="More on the assessment" />
         <Extras items={extras(run, RUN_KNOWN)} title="More on the run" />
       </div>
@@ -139,54 +220,30 @@ function FragmentRow({ k, v, mono }: { k: string; v: string | null; mono?: boole
   return <><dt>{k}</dt><dd className={mono ? "mono small" : ""}>{v === null || v === "" ? <Unknown>none</Unknown> : v}</dd></>;
 }
 
-/** Whether the shown run still belongs to the design as it is now. Only PEEP decides "current" or "stale": it does so in
- *  check P7 (release check, in review) and in the freeze result. In draft the page can only say whether the design's
- *  version number moved since it started the run. */
-function Currency({ rev, run, remembered, freeze, onOpenReview }: { rev: Revision; run: Run; remembered: Remembered | null;
-  freeze: FreezeResult | null; onOpenReview?: () => void }) {
-  const inReview = rev.state === "IN_REVIEW";
-  const check = useLoad(() => (inReview ? get<ReleaseCheck>(`/revisions/${rev.revision_id}/release-check`) : Promise.resolve(null)),
-    `p7:${rev.revision_id}:${rev.version}:${rev.state}:${run.id}`);
-  const fz = freeze as (FreezeResult & { run_id?: string | null; run_current?: boolean | null }) | null;
-  let body: React.ReactNode;
-  let tone = "open";
-  if (inReview) {
-    const p7 = check.data?.preconditions.find((p) => p.precondition === "P7");
-    if (check.error) body = <>PEEP could not check it: <ErrorBox error={check.error} /></>;
-    else if (!check.data) body = <span className="muted">Asking PEEP…</span>;
-    else if (!p7) body = <Unknown>PEEP's release check did not report on stale results (no P7 in its answer).</Unknown>;
-    else {
-      const named = p7.findings.some((f) => f.includes(run.id));          // P7 speaks about the design's latest run
-      tone = p7.passed ? (named ? "ok" : "open") : "bad";
-      body = (
-        <>
-          <strong>{p7.passed ? (named ? "Current" : "Another run is the design's latest run") : "Not current (stale or missing)"}</strong>:
-          {" "}PEEP check P7, {PRECONDITION_LABEL.P7}, is {p7.passed ? "met" : "NOT met"}.
-          {p7.findings.length > 0 && <ul>{p7.findings.map((f, i) => <li key={i}>{f}</li>)}</ul>}
-          <div className="small muted">P7 looks at the design's latest run; the text above names it.</div>
-        </>
-      );
-    }
-  } else if (rev.state === "DRAFT") {
-    const v = remembered && remembered.id === run.id ? remembered.version : null;
-    if (v === null) body = <><Unknown>Not known</Unknown>: PEEP reports whether a run is current only at the release check (after
-      submit) and at the freeze, and this page did not start this run.</>;
-    else if (v === rev.version) { tone = "ok"; body = <><strong>Design unchanged since this run</strong> (design version {v}).</>; }
-    else {
-      tone = "bad";
-      body = <><strong>The design was edited after this run</strong> (version {v} then, {rev.version} now). The results below
-        belong to the earlier version: run again. PEEP's own check for stale results (P7) runs at the release check and at the freeze.</>;
-    }
-  } else if (fz && fz.run_id === run.id && typeof fz.run_current === "boolean") {
-    tone = fz.run_current ? "ok" : "bad";
-    body = <><strong>{fz.run_current ? "Current at the freeze" : "STALE at the freeze"}</strong>: the freeze named this run as the
-      design's latest run and found it {fz.run_current ? "current" : "stale"}.</>;
-  } else {
-    body = <>This design is {rev.state.toLowerCase()} and cannot change any more. Whether the run was current at the freeze is part
-      of the freeze result{onOpenReview && <> (<button className="link" onClick={onOpenReview}>Review and freeze</button>)</>}; a
-      replay runs it again and compares.</>;
-  }
-  return <div className={"result " + tone} role="status" aria-label="Is the run current?">{body}</div>;
+const P7_NOTE = "PEEP's own check for stale results (P7) runs at the release check and at the freeze.";
+
+/** The answer of `runFit` as a sentence, with PEEP's own words where it gave some (P7 in review). */
+function Currency({ rev, fit, check, onOpenReview }: { rev: Revision; fit: Fit; check?: Loaded<ReleaseCheck | null>; onOpenReview?: () => void }) {
+  const tone = fit.fit === "current" ? "ok" : fit.fit === "stale" ? "bad" : "open";
+  const p7 = rev.state === "IN_REVIEW" ? check?.data?.preconditions.find((p) => p.precondition === "P7") : undefined;
+  const frozen = rev.state === "FROZEN" || rev.state === "SUPERSEDED";
+  return (
+    <div className={"result " + tone} role="status" aria-label="Is the run current?">
+      {fit.fit === "reading" ? <span className="muted">Asking PEEP whether the run is current…</span>
+        : fit.fit === "unknown" ? <><Unknown>Not known</Unknown>: {fit.note}.</>
+        : <><strong>{fit.note.charAt(0).toUpperCase() + fit.note.slice(1)}</strong>.</>}
+      {rev.state === "IN_REVIEW" && check?.error && <ErrorBox error={check.error} />}
+      {p7 && <> PEEP check P7, {PRECONDITION_LABEL.P7}, is {p7.passed ? "met" : "NOT met"}; it looks at the design's latest run.</>}
+      {p7 && p7.findings.length > 0 && <ul>{p7.findings.map((f, i) => <li key={i}>{f}</li>)}</ul>}
+      {rev.state === "DRAFT" && fit.fit === "current" && <> This compares the design's version number only. {P7_NOTE}</>}
+      {rev.state === "DRAFT" && fit.fit === "stale" && <> The results below belong to the earlier version: run again. {P7_NOTE}</>}
+      {rev.state === "DRAFT" && fit.fit === "unknown" && <> PEEP reports whether a run is current only at the release check (after
+        submit) and at the freeze.</>}
+      {frozen && <> This design is {rev.state.toLowerCase()} and cannot change any more.</>}
+      {frozen && fit.fit === "unknown" && <> Whether the run was current at the freeze is part of the freeze result{onOpenReview
+        && <> (<button className="link" onClick={onOpenReview}>Review and freeze</button>)</>}.</>}
+    </div>
+  );
 }
 
 const OUT_KNOWN = ["binding_key", "method", "output", "definition", "context_key", "value", "unit", "status"];

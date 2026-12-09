@@ -60,6 +60,13 @@ export function num(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
+/** Text that is one decimal number: digits, a sign, a decimal point, an exponent. Nothing else is read as a number, so
+ *  "0x10", "1e", "Infinity" or "12 V" are not silently turned into one (PR-UI02-005). */
+const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+export function isDecimal(s: string): boolean {
+  return DECIMAL.test(s.trim()) && Number.isFinite(Number(s.trim()));
+}
+
 /** A number as the API gave it, shortened to 6 significant digits for reading (the full value is the tooltip).
  *  Display only: nothing is calculated from it. */
 export function shortNumber(n: number): string {
@@ -93,18 +100,37 @@ export function readAssessment(run: Loose): Assessment {
 }
 
 // ------------------------------------------------------------------ small display parts
-/** Unknown fields of an API answer, each as "Label: value"; lists as lists. Nothing is hidden, nothing interpreted. */
+/** A list of objects as a small table: the keys are the columns, in the order they first appear. A cell PEEP left
+ *  empty says "none"; nothing is interpreted (PR-UI02-009). */
+export function ObjectTable({ rows, caption, name }: { rows: Loose[]; caption?: string; name?: string }) {
+  const cols: string[] = [];
+  for (const r of rows) for (const k of Object.keys(r)) if (!cols.includes(k)) cols.push(k);
+  return (
+    <div className="hscroll"><table className="list compact" aria-label={name ?? caption}>
+      {caption && <caption className="small muted">{caption}</caption>}
+      <thead><tr>{cols.map((k) => <th key={k}>{label(k)}</th>)}</tr></thead>
+      <tbody>{rows.map((r, i) => (
+        <tr key={i}>{cols.map((k) => <td key={k} className="small">{show(r[k]) || <span className="muted">none</span>}</td>)}</tr>
+      ))}</tbody>
+    </table></div>
+  );
+}
+
+/** Unknown fields of an API answer, each as "Label: value"; lists as lists, lists of objects as a table. Nothing is
+ *  hidden, nothing interpreted. */
 export function Extras({ items, title }: { items: [string, unknown][]; title?: string }) {
   if (items.length === 0) return null;
   return (
     <div className="extras" aria-label={title ?? "Further information from PEEP"}>
       {items.map(([k, v]) => {
+        const objects = Array.isArray(v) && v.length > 0 && v.every((x) => rec(x) !== null) ? (v as Loose[]) : null;
         const list = Array.isArray(v) ? lines(v) : null;
         const o = rec(v);
         return (
           <div key={k} className="extra">
             <span className="extra-k">{label(k)}:</span>{" "}
-            {list ? (list.length === 1 ? list[0] : <ul>{list.map((x, i) => <li key={i}>{x}</li>)}</ul>)
+            {objects ? <ObjectTable rows={objects} name={label(k)} />
+              : list ? (list.length === 1 ? list[0] : <ul>{list.map((x, i) => <li key={i}>{x}</li>)}</ul>)
               : o ? <ul>{Object.entries(o).map(([kk, vv]) => <li key={kk}>{label(kk)}: {show(vv) || "none"}</li>)}</ul>
               : show(v)}
           </div>
@@ -112,6 +138,31 @@ export function Extras({ items, title }: { items: [string, unknown][]; title?: s
       })}
     </div>
   );
+}
+
+/** What a verdict covers, as PEEP states it on a run (`assessment_coverage`; S2-ST, D-2 option b). The page words only
+ *  the one scope it knows; any other answer is shown as given. */
+export function CoverageNote({ coverage }: { coverage: unknown }) {
+  const c = rec(coverage);
+  if (!c) return coverage === null || coverage === undefined ? null : <Extras items={[["assessment_coverage", coverage]]} />;
+  const rules = lines(c.unevaluated_hard_rules);
+  const more = extras(c, ["scope", "unevaluated_hard_rules"]);
+  if (text(c.scope) !== "ALLOCATED_RULES_ONLY") return <Extras items={[["assessment_coverage", coverage]]} title="What the verdict covers" />;
+  return (
+    <div className="coverage" role="note" aria-label="What the verdict covers">
+      <strong>The verdict covers allocated rules only.</strong>{" "}
+      {rules.length === 0 ? "PEEP lists no mandatory rule of the topologies as not evaluated."
+        : <>Mandatory rules of the topologies that were not evaluated, so the verdict says nothing about them ({rules.length}):
+          <ul>{rules.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+      <Extras items={more} />
+    </div>
+  );
+}
+
+/** Lines in which PEEP states what a verdict covers, in a freeze result or a release check (they begin "COVERAGE:").
+ *  Shown as PEEP wrote them; they also stay in the list they came from. */
+export function coverageLines(findings: string[]): string[] {
+  return Array.from(new Set(findings.filter((f) => f.startsWith("COVERAGE:")).map((f) => f.slice("COVERAGE:".length).trim())));
 }
 
 /** A refusal by the API: its code, its plain text, the fields it names and whatever details it gives. */

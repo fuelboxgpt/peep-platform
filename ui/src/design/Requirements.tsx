@@ -1,26 +1,31 @@
 import { useState, type FormEvent } from "react";
 import { send, type Revision } from "../api";
 import { ErrorBox, type Loaded } from "../common";
-import { quantity, Refusal, RELATION, Unknown, useAttempt, VERIFICATION, type Allocation, type Requirement } from "./s2";
+import { isDecimal, quantity, Refusal, RELATION, Unknown, useAttempt, VERIFICATION, type Allocation, type Requirement } from "./s2";
 import type { Writer } from "./writer";
 
 type Draft = { key: string; statement: string; source: string; verification_method: string; relation: string; value: string;
-  lo: string; hi: string; unit: string; unknown: boolean; unknown_reason: string; rationale: string; priority: string;
+  lo: string; hi: string; unit: string; noUnit: boolean; unknown: boolean; unknown_reason: string; rationale: string; priority: string;
   acceptance_criterion: string };
 const EMPTY: Draft = { key: "REQ-", statement: "", source: "", verification_method: "", relation: "", value: "", lo: "", hi: "",
-  unit: "", unknown: false, unknown_reason: "", rationale: "", priority: "", acceptance_criterion: "" };
+  unit: "", noUnit: false, unknown: false, unknown_reason: "", rationale: "", priority: "", acceptance_criterion: "" };
 
 function toDraft(r: Requirement): Draft {
   const s = (n: number | null) => (n === null ? "" : String(n));
   return { key: r.key, statement: r.statement, source: r.source, verification_method: r.verification_method, relation: r.relation,
-    value: s(r.value), lo: s(r.lo), hi: s(r.hi), unit: r.unit ?? "", unknown: r.unknown_reason !== null, unknown_reason: r.unknown_reason ?? "",
+    value: s(r.value), lo: s(r.lo), hi: s(r.hi), unit: r.unit ?? "",
+    // PEEP stores "no unit" as an empty unit: an existing number without a unit was stated as a pure number
+    noUnit: r.unit === "" && r.unknown_reason === null && r.relation !== "NONE", unknown: r.unknown_reason !== null, unknown_reason: r.unknown_reason ?? "",
     rationale: r.rationale ?? "", priority: r.priority ?? "", acceptance_criterion: r.acceptance_criterion ?? "" };
 }
 
-const isNumber = (s: string) => s.trim() !== "" && Number.isFinite(Number(s));
+const isNumber = isDecimal;
+const NO_UNIT = "Enter the unit, or tick \"no unit\" if the value is a pure number.";
 
 /** The request body, or the reason the form cannot be sent. A number field left empty is never sent as 0: the engineer
- *  either enters the value or says it is not known yet (UNKNOWN with a reason). */
+ *  either enters the value or says it is not known yet (UNKNOWN with a reason). Only a plain decimal number is read as
+ *  a number. An empty unit is never sent on its own: PEEP stores it as "dimensionless", which is a statement, so the
+ *  engineer makes it explicitly with "no unit" (PR-UI02-005; review decision 5 option a, PROPOSED). */
 export function toBody(d: Draft, withKey: boolean): { body?: Record<string, unknown>; problem?: string } {
   const body: Record<string, unknown> = { statement: d.statement.trim(), source: d.source.trim(), relation: d.relation,
     verification_method: d.verification_method, rationale: d.rationale.trim() || null, priority: d.priority.trim() || null,
@@ -31,12 +36,15 @@ export function toBody(d: Draft, withKey: boolean): { body?: Record<string, unkn
     if (!d.unknown_reason.trim()) return { problem: "Say why the value is not known yet." };
     return { body: { ...body, unknown_reason: d.unknown_reason.trim(), ...(d.unit.trim() ? { unit: d.unit.trim() } : {}) } };
   }
+  const unit = d.noUnit ? "" : d.unit.trim();
   if (d.relation === "RANGE") {
-    if (!isNumber(d.lo) || !isNumber(d.hi)) return { problem: "Enter both ends of the range, or mark the value as not known yet." };
-    return { body: { ...body, lo: Number(d.lo), hi: Number(d.hi), unit: d.unit.trim() } };
+    if (!isNumber(d.lo) || !isNumber(d.hi)) return { problem: "Enter both ends of the range as decimal numbers (for example 12.5 or 1e3), or mark the value as not known yet." };
+    if (!d.noUnit && !unit) return { problem: NO_UNIT };
+    return { body: { ...body, lo: Number(d.lo.trim()), hi: Number(d.hi.trim()), unit } };
   }
-  if (!isNumber(d.value)) return { problem: "Enter a number, or mark the value as not known yet." };
-  return { body: { ...body, value: Number(d.value), unit: d.unit.trim() } };
+  if (!isNumber(d.value)) return { problem: "Enter a decimal number (for example 415, 12.5 or 1e3), or mark the value as not known yet." };
+  if (!d.noUnit && !unit) return { problem: NO_UNIT };
+  return { body: { ...body, value: Number(d.value.trim()), unit } };
 }
 
 /** Requirements of the design: what it must do, with a number and unit, or explicitly UNKNOWN. Edits only in DRAFT. */
@@ -167,9 +175,13 @@ function RequirementForm({ rev, w, existing, onClose }: { rev: Revision; w: Writ
         )}
         {quantified && (
           <label className="stack narrow"><span className="small muted">Unit</span>
-            <input value={d.unit} onChange={(e) => set({ unit: e.target.value })} placeholder="V" /></label>
+            <input value={d.noUnit && !d.unknown ? "" : d.unit} disabled={d.noUnit && !d.unknown} onChange={(e) => set({ unit: e.target.value })} placeholder="V" /></label>
         )}
       </div>
+      {quantified && !d.unknown && (
+        <label className="check"><input type="checkbox" checked={d.noUnit} onChange={(e) => set({ noUnit: e.target.checked })} />
+          <span>No unit: the value is a pure number (dimensionless)</span></label>
+      )}
       {quantified && (
         <label className="check"><input type="checkbox" checked={d.unknown} onChange={(e) => set({ unknown: e.target.checked })} />
           <span>The value is not known yet (it stays UNKNOWN; nothing is assumed)</span></label>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { getAll, send, type Context, type Definition, type Element, type Parameter, type Revision } from "../api";
 import { ErrorBox, Value, useLoad, type Loaded } from "../common";
+import { isDecimal } from "./s2";
 import type { Writer } from "./writer";
 
 // E.8 statuses a person can enter today. CALCULATED, SIMULATED, MEASURED and VERIFIED need a run or evidence record (S2),
@@ -32,6 +33,9 @@ export function Parameters({ rev, w, version, contexts, elements }: { rev: Revis
   const current = sel ?? ctxs.data?.[0]?.key ?? null;
   const params = useLoad(() => (current ? getAll<Parameter>(`/revisions/${rev.revision_id}/parameters?context=${encodeURIComponent(current)}`)
     : Promise.resolve([] as Parameter[])), `par:${rev.revision_id}:${version}:${current}`);
+  // only values of the selected context: while another context is being read, the earlier context's rows are not shown
+  // under the new name (same class as PR-UI02-001)
+  const shownParams = params.data && params.data.every((p) => p.context === current) ? params.data : null;
   const editable = rev.state === "DRAFT";
   const hasDesignWide = ctxs.data?.some((c) => c.context_type === "DESIGN_WIDE") ?? false;
 
@@ -52,12 +56,12 @@ export function Parameters({ rev, w, version, contexts, elements }: { rev: Revis
           </select>
         </label>
       )}
-      {current && params.data && (
-        params.data.length === 0 ? <p className="muted small">No values in {current} yet.</p> : (
+      {current && shownParams && (
+        shownParams.length === 0 ? <p className="muted small">No values in {current} yet.</p> : (
           <div className="hscroll"><table className="list">
             <thead><tr><th>Element</th><th>Parameter</th><th>Value</th><th>Status</th><th>Source / reason</th></tr></thead>
             <tbody>
-              {params.data.map((p) => (
+              {shownParams.map((p) => (
                 <tr key={p.id}>
                   <td><code><Value v={p.path} /></code></td>
                   <td>{p.definition}<div className="small muted">{p.behaviour}</div></td>
@@ -127,9 +131,9 @@ function EntryForm({ rev, w, context, contextType, version, existing, elements: 
     e.preventDefault();
     setLocal(null);
     if (!def || !el?.path) return;
-    if (!unknown && theForm === "SCALAR" && (num.trim() === "" || Number.isNaN(Number(num))))
+    if (!unknown && theForm === "SCALAR" && !isDecimal(num))
       return setLocal(new Error("Enter a number, or choose status UNKNOWN."));
-    if (!unknown && theForm === "INTERVAL" && (lo.trim() === "" || hi.trim() === "" || Number.isNaN(Number(lo)) || Number.isNaN(Number(hi))))
+    if (!unknown && theForm === "INTERVAL" && (!isDecimal(lo) || !isDecimal(hi)))
       return setLocal(new Error("Enter both ends of the interval."));
     const item = {
       path: el.path, definition: `${def.key}@${def.package_version}`, context, behaviour: def.behaviour,

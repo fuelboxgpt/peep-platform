@@ -2,7 +2,21 @@ import { useState } from "react";
 import { ApiError, get, newKey, PRECONDITION_LABEL, send, type FreezeResult, type Precondition, type ReleaseCheck,
   type Revision } from "../api";
 import { ErrorBox } from "../common";
+import { coverageLines } from "./s2";
 import type { Writer } from "./writer";
+
+/** What the verdict covers, as PEEP wrote it in a freeze result or a release check (S2-ST, D-2 option b): shown on its
+ *  own so it is not missed among the conditions. Nothing is shown when PEEP wrote no such line. */
+export function Coverage({ items }: { items: Precondition[] }) {
+  const cov = coverageLines(items.flatMap((p) => p.findings));
+  if (cov.length === 0) return null;
+  return (
+    <div className="coverage" role="note" aria-label="What the verdict covers">
+      <strong>What the assessment covers (PEEP's words):</strong>
+      <ul>{cov.map((x, i) => <li key={i}>{x}</li>)}</ul>
+    </div>
+  );
+}
 
 /** One freeze condition with its plain name and findings. */
 export function Conditions({ items, blocking }: { items: Precondition[]; blocking: (p: string) => boolean }) {
@@ -98,6 +112,7 @@ export function Lifecycle({ rev, w, onFreeze, onOpenRun }: { rev: Revision; w: W
       {freeze && (
         <div className={"result " + (freeze.passed ? "ok" : "bad")} role="status">
           <strong>{freeze.passed ? "Freeze passed." : "Freeze not passed."}</strong>
+          <Coverage items={freeze.preconditions} />
           <Conditions items={freeze.preconditions} blocking={(p) => freeze.freeze_class !== "WORKING" || !WORKING_REPORTED.has(p)} />
           <FreezeRun freeze={freeze} onOpenRun={onOpenRun} />
         </div>
@@ -108,6 +123,7 @@ export function Lifecycle({ rev, w, onFreeze, onOpenRun }: { rev: Revision; w: W
           <strong>{release.passed ? "All RELEASE conditions are met." : "RELEASE conditions not met."}</strong>
           <p className="small">Nothing was frozen or stored. A RELEASE freeze needs a second person to approve it (the approver
             cannot be the author); with one local user it waits until a second reviewer exists.</p>
+          <Coverage items={release.preconditions} />
           <Conditions items={release.preconditions} blocking={() => true} />
         </div>
       )}

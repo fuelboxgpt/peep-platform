@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
-import { ApiError, get, getAll, type Context, type Element, type FreezeResult, type Product, type Replay as ReplayReport, type Revision,
-  type Variant } from "../api";
-import { Crumbs, ErrorBox, FixtureBadge, StateBadge, useLoad, Value, when } from "../common";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, get, getAll, type Context, type Element, type FreezeResult, type Product, type ReleaseCheck, type Replay as ReplayReport,
+  type Revision, type Variant } from "../api";
+import { Crumbs, ErrorBox, FixtureBadge, settled, StateBadge, useLoad, Value, when } from "../common";
 import { Allocations } from "../design/Allocations";
 import { Chain, chainSteps, type Step } from "../design/Chain";
 import { EvidencePanel } from "../design/Evidence";
@@ -12,7 +12,8 @@ import { Parameters } from "../design/Parameters";
 import { Plan } from "../design/Plan";
 import { Replay } from "../design/Replay";
 import { Requirements } from "../design/Requirements";
-import { recall, remember, RunPanel, type Remembered } from "../design/Run";
+import { Milestones } from "../design/Milestones";
+import { forget, ownRun, recall, remember, runFit, RunPanel, type Remembered } from "../design/Run";
 import type { Allocation, Analysis, Evidence, Requirement, Run } from "../design/s2";
 import { Structure } from "../design/Structure";
 import { useWriter, type Writer } from "../design/writer";
@@ -101,36 +102,52 @@ function Workspace({ r, w, reload }: { r: Revision; w: Writer; reload: () => voi
   const contexts = useLoad(() => getAll<Context>(`${base}/contexts`), `ctx:${at}`);
   const frozen = r.state === "FROZEN" || r.state === "SUPERSEDED";
   const replays = useLoad(() => (frozen ? get<ReplayReport[]>(`${base}/replays`) : Promise.resolve(null)), `replays:${r.revision_id}:${r.state}`);
-  const [started, setStarted] = useState<Remembered | null>(() => recall(r.revision_id));
+  const [shown, setShown] = useState<Remembered | null>(() => recall(r.revision_id));
   const [freeze, setFreeze] = useState<FreezeResult | null>(null);
   // a run this page did not start can still be found through what PEEP names: the freeze result or the latest replay
   const lastReplay = replays.data?.[0]?.runs ?? [];
   const named = freeze?.run_id ?? (lastReplay.find((x) => x.named_by_freeze) ?? lastReplay[0])?.run_id ?? null;
-  const remembered: Remembered | null = started ?? (named ? { id: named, version: null } : null);
+  const remembered: Remembered | null = shown ?? (named ? { id: named, version: null } : null);
   const runId = remembered?.id ?? null;
-  const run = useLoad(() => (runId ? get<Run>(`/runs/${runId}`) : Promise.resolve(null)), `run:${runId ?? ""}`);
-  const evidence = useLoad(() => (runId ? get<Evidence>(`/runs/${runId}/evidence`) : Promise.resolve(null)), `evidence:${runId ?? ""}`);
+  const runKey = `run:${runId ?? ""}`;
+  const run = settled(useLoad(() => (runId ? get<Run>(`/runs/${runId}`) : Promise.resolve(null)), runKey), runKey);
+  // Only a run that PEEP has answered for this reference AND says belongs to this design counts for this design: its
+  // chain steps, its evidence and the browser memory. A reference typed by hand may name another design's run; the
+  // page then reads and shows nothing further of it (PR-UI02-001).
+  const ownedRun = ownRun(run.data, runId, r.revision_id);
+  const own = ownedRun !== null;
+  const ownId = own ? runId : null;
+  const evKey = `evidence:${ownId ?? ""}`;
+  const evidence = settled(useLoad(() => (ownId ? get<Evidence>(`/runs/${ownId}/evidence`) : Promise.resolve(null)), evKey), evKey);
+  // in review PEEP itself says whether the design's latest run is current (check P7); nothing is stored by this read
+  const inReview = r.state === "IN_REVIEW";
+  const checkKey = `p7:${at}:${r.state}:${ownId ?? ""}`;
+  const check = settled(useLoad(() => (inReview && ownId ? get<ReleaseCheck>(`${base}/release-check`) : Promise.resolve(null)), checkKey), checkKey);
+  const fit = ownId ? runFit({ rev: r, runId: ownId, remembered, check, freeze, replays: replays.data }) : null;
 
   const open = useCallback((t: Tab, anchor?: string) => {
     setTab(t);
     setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
     if (anchor) window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView?.({ block: "start" }), 0);
   }, []);
-  const showRun = useCallback((x: Remembered) => {
-    remember(r.revision_id, x);
-    setStarted(x);
-  }, [r.revision_id]);
   const openRun = useCallback((id: string) => {
-    showRun({ id, version: started && started.id === id ? started.version : null });
+    setShown((s) => ({ id, version: s && s.id === id ? s.version : null }));
     open("run", "run");
-  }, [showRun, open, started]);
-  // a run reference that PEEP does not know (for example kept from a database that was since reset) is not shown
+  }, [open]);
+  // The browser memory: a reference is stored only after PEEP answered that the run is this design's, and an entry PEEP
+  // answers 404 for is removed. A foreign or unknown reference never replaces the design's own (PR-UI02-006).
   const gone = run.error instanceof ApiError && run.error.code === "RESOURCE_NOT_FOUND";
-  // a run of another design (a reference typed by hand) does not count for this design's chain or evidence
-  const foreign = run.data !== null && typeof run.data.revision_id === "string" && run.data.revision_id !== r.revision_id;
-  const own = runId !== null && !gone && !foreign;
+  const shownId = shown?.id ?? null;
+  const shownVersion = shown?.version ?? null;
+  useEffect(() => {
+    if (shownId === null) return;
+    if (ownId === shownId) remember(r.revision_id, { id: shownId, version: shownVersion });
+    else if (gone && runId === shownId) forget(r.revision_id, shownId);
+  }, [r.revision_id, shownId, shownVersion, ownId, gone, runId]);
+  const kept = recall(r.revision_id);
+  const back = kept && kept.id !== shownId ? () => setShown(kept) : null;
 
-  const steps = chainSteps({ rev: r, reqs, allocs, analyses, contexts, runKnown: own, run, evidence, replays });
+  const steps = chainSteps({ rev: r, reqs, allocs, analyses, contexts, runKnown: own, run, fit, evidence, replays });
   return (
     <>
       <Chain steps={steps} onOpen={(s: Step) => open(s.tab as Tab, s.anchor)} />
@@ -178,9 +195,10 @@ function Workspace({ r, w, reload }: { r: Revision; w: Writer; reload: () => voi
       <div role="tabpanel" id="panel-run" aria-labelledby="tab-run" hidden={tab !== "run"}>
         {visited.has("run") && (
           <>
-            <RunPanel rev={r} remembered={gone ? null : remembered} run={run} onRun={showRun} freeze={freeze}
-              onOpenEvidence={() => open("run", "evidence")} onOpenReview={() => open("review", "lifecycle")} />
-            <EvidencePanel runId={own ? runId : null} evidence={evidence} />
+            <RunPanel rev={r} remembered={remembered} run={run} onRun={setShown} onBack={back} fit={fit} check={check}
+              onOpenEvidence={() => open("run", "evidence")} onOpenReview={() => open("review", "lifecycle")}
+              onOpenStructure={() => open("structure", "structure")} />
+            <EvidencePanel runId={ownId} evidence={evidence} />
           </>
         )}
       </div>
@@ -188,6 +206,7 @@ function Workspace({ r, w, reload }: { r: Revision; w: Writer; reload: () => voi
         {visited.has("review") && (
           <>
             <Lifecycle rev={r} w={w} onFreeze={setFreeze} onOpenRun={openRun} />
+            <Milestones rev={r} w={w} />
             <Replay rev={r} onOpenRun={openRun} onReplayed={replays.reload} />
             <div className="card">
               <h3>Revision record</h3>
