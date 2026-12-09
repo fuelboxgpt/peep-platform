@@ -54,8 +54,13 @@ def method_bind(bind: str) -> str:
 
 
 def binding(stage: str, io: dict[str, Any]) -> str:
-    """Binding key ``definition@element path`` of one manifest input or output at ``stage``."""
-    return f"{io['definition']}@{resolve_bind(stage, method_bind(io.get('bind', 'self')))}"
+    """Binding key ``definition@element path`` of one manifest input or output at ``stage``; for a component-curve
+    input (S3-LOSS, DR-068) ``curve:<curve key>:<designator>@<element path>`` — never an edge: no method produces a
+    curve."""
+    where = resolve_bind(stage, method_bind(io.get("bind", "self")))
+    if io.get("source") == "component_curve":
+        return f"curve:{io['curve']}:{io.get('designator', 'TYP')}@{where}"
+    return f"{io['definition']}@{where}"
 
 
 @dataclass(frozen=True)

@@ -405,7 +405,8 @@ def test_section_d_is_pinned_and_checked_at_freeze(stack, database):
     assert [d["assignment_path"] for d in lf["D"]] == sorted(SWITCHES)
     comp = s.call("GET", f"/component-revisions/{ids[IGBT]}", 200)
     assert {d["content_hash"] for d in lf["D"]} == {comp["content_hash"]}
-    assert ("params.core", "1.4.0") in {(x["package_id"], x["version"]) for x in lf["A"]}
+    # the assignment pins the newest PARAMETER package with read-through definitions (1.5.0 since S3-LOSS adds k_v)
+    assert ("params.core", "1.5.0") in {(x["package_id"], x["version"]) for x in lf["A"]}
     from .test_s2meth_api import lockfile_validator
     lockfile_validator().validate(lf)
     v1 = s.call("POST", f"/revisions/{rev}/lockfile:verify", 200)

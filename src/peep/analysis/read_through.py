@@ -26,6 +26,8 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from peep.analysis.methods.curve_input import curve_digest, is_curve_input
+from peep.analysis.planner import binding, method_bind, resolve_bind
 from peep.components import ports as comp_port
 from peep.components.service import conditions_of
 from peep.db.session import as_module
@@ -96,3 +98,59 @@ def bind_component_data(c, revision: UUID, raw: dict[str, Any], sources: dict[st
             else:
                 raw[bkey] = {"qty": {"value": value, "unit": d["unit"]}}
             sources[bkey] = src
+
+
+def bind_component_curves(c, revision: UUID, resolutions, curves: dict[str, Any], sources: dict[str, Any],
+                          findings: list[str]) -> None:
+    """Component curves read by the resolved methods (D.3.1 ``source: component_curve``; S3-LOSS, DR-068).
+
+    For every curve input of every resolved method: the position it binds, the component revision assigned there
+    (WP4A's port) and exactly one curve of that revision with the input's key and designator (MOD-07's port). The
+    curve document (canonical units; no row ids) goes into ``curves[binding]``, its source — provenance DATASHEET, the
+    component revision reference, the section D content hash of the position, the curve key, the curve digest — into
+    ``sources[binding]``, so the run's input snapshot, its plan document and its evidence record exactly which curve was
+    used, and replay re-checks it through section D (tamper → INTEGRITY_FAILURE and quarantine, S3-COMP). None or
+    several matching curves bind MISSING_COMPONENT_DATA with a finding listing them; a position without an assignment
+    binds nothing (UNKNOWN, never defaulted). Call as ``peep_wp5``."""
+    wanted: dict[str, tuple[str, str, str]] = {}            # binding -> (element path, curve key, designator)
+    for _, stage, _, man in resolutions:
+        for io in man.get("inputs", []):
+            if is_curve_input(io):
+                wanted.setdefault(binding(stage, io), (resolve_bind(stage, method_bind(io.get("bind", "self"))),
+                                                       io["curve"], io.get("designator", "TYP")))
+    if not wanted:
+        return
+    with as_module(c, "peep_wp4a"):
+        at = {a.path: a for a in wp4a_port.assignments(c, revision)}
+    with as_module(c, "peep_wp2"):
+        pins = {p: h for p, _, _, h in wp2_lockfile.component_pins(c, revision)}
+    infos: dict[UUID, Any] = {}
+    for key in sorted(wanted):
+        path, curve, designator = wanted[key]
+        a = at.get(path)
+        if a is None:
+            continue                                        # no component at the position: UNKNOWN
+        if a.component_revision_id not in infos:
+            with as_module(c, "peep_wp6"):
+                infos[a.component_revision_id] = comp_port.revision(c, a.component_revision_id)
+        info = infos[a.component_revision_id]
+        found = [x for x in info.curves if x.key == curve and x.document.get("designator", "TYP") == designator]
+        src: dict[str, Any] = {"provenance": "DATASHEET", "component_revision": info.reference,
+                               "content_hash": pins.get(path), "multiplicity": a.multiplicity, "curve": curve,
+                               "designator": designator}
+        if info.fixture:
+            src["fixture"] = True
+        if len(found) != 1:
+            curves[key] = {"status": MISSING}
+            others = sorted(f"{x.key} {x.document.get('designator', 'TYP')}" for x in info.curves if x.key == curve)
+            findings.append(f"{MISSING}: {key}: {info.reference} has "
+                            + (f"{len(found)} curves {curve} {designator} and the method does not say which one to read"
+                               if found else f"no curve {curve} {designator}"
+                               + (f" (it has: {', '.join(others)})" if others else "")))
+        else:
+            doc = found[0].document
+            stored = {k: v for k, v in doc.items() if k != "source"} | {
+                "source": {k: v for k, v in (doc.get("source") or {}).items() if k != "datasheet"}}
+            curves[key] = {"document": stored}
+            src["curve_sha256"] = curve_digest(curve, doc)
+        sources[key] = src

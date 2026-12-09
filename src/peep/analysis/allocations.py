@@ -506,11 +506,12 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
         raise PortError("METHOD_BINDING_UNRESOLVED", f"{binding_key} has no method resolution; resolve it first",
                         details={"binding_key": binding_key, "candidates": []})
     inputs = [i for i in manifest["inputs"]
-              if i["definition"] == spec.input_definition and method_bind(i["bind"]) == spec.input_bind]
+              if i.get("definition") == spec.input_definition and method_bind(i["bind"]) == spec.input_bind]
     if not inputs:
         raise PortError("ALLOCATION_TARGET_INVALID", f"method {mk}@{mv} has no input {spec.input_definition} at "
                         f"{spec.input_bind}", details={"inputs": sorted(f"{i['definition']}@{method_bind(i['bind'])}"
-                                                                       for i in manifest["inputs"])})
+                                                                       for i in manifest["inputs"]
+                                                                       if i.get("definition"))})
     _check_bind(c, tr, d_in, spec.input_bind)
     outs = [o for o in manifest["outputs"] if o.get("form") == "SCALAR"]
     if len(outs) != 1 or len(manifest["outputs"]) != 1:

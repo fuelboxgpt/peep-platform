@@ -135,11 +135,11 @@ def test_n14_a_newer_definition_version_does_not_get_round_the_lock(stack):
         return [(p["definition_version"], p["value"]["value"]) for p in
                 s.call("GET", f"/revisions/{rev}/parameters", 200, params={"limit": 200})["items"]
                 if p["definition"] == HEADROOM]
-    assert rows() == [("1.4.0", 0.07)]                 # one value, not two (newest: 1.4.0 since S3-COMP)
+    assert rows() == [("1.5.0", 0.07)]                 # one value, not two (newest: 1.5.0 since S3-LOSS)
     s.call("POST", f"/revisions/{rev}/milestones", 201, json={"lock_stage": "REQUIREMENTS_BASELINE"})
     problem(put(s, rev, old | {"value": v(0.2, "")}), 409, "LOCK_STAGE_PASSED")
     problem(put(s, rev, new | {"value": v(0.2, ""), "lock_stage": "NONE"}), 409, "LOCK_STAGE_PASSED")
-    assert rows() == [("1.4.0", 0.07)]
+    assert rows() == [("1.5.0", 0.07)]
 
 
 def test_n14_a_milestone_is_recorded_once_in_order_on_a_draft_only(stack, database):
@@ -906,8 +906,8 @@ def working_freeze(s, rev):
     return s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"})
 
 
-#: S3-PLAN merge: the newest params.core of a full install is 1.4.0 (S3-COMP; 1.3.0 S3-METH-A), which keeps the 1.2.0 ranges
-NEWEST_CORE = "1.4.0"
+#: the newest params.core of a full install is 1.5.0 (S3-LOSS; 1.4.0 S3-COMP; 1.3.0 S3-METH-A), which keeps the 1.2.0 ranges
+NEWEST_CORE = "1.5.0"
 
 
 def test_values_that_name_the_older_package_do_not_get_a_negative_requirement_past_the_range(stack, database):

@@ -75,6 +75,9 @@ from peep.analysis.evaluator import PeepEvaluator, check_constraint
 from peep.analysis.evaluator import values as V
 from peep.analysis.evaluator.engine import DESIGN_WIDE, EVALUATOR_VERSION
 from peep.analysis.methods import resolve_entry, verify_kernel
+from peep.analysis.methods.curve_input import INTERPOLATOR, is_curve_input
+from peep.analysis.methods.curve_input import kernel_value as curve_kernel_value
+from peep.analysis.methods.curve_input import mismatch as curve_mismatch
 from peep.analysis.plan import PLANNER_VERSION
 from peep.analysis.planner import PLAN_VERSION, resolve_bind
 from peep.db.session import as_module, unit_of_work
@@ -106,6 +109,15 @@ class _Inputs:
     sources: dict[str, Any]
     findings: list[str]
     op_keys: list[str]
+    curves: dict[str, Any] = field(default_factory=dict)     # S3-LOSS: component curves read by kernels (DR-068)
+
+
+def input_document(inputs: _Inputs) -> dict[str, Any]:
+    """The run's input snapshot (hashed, stored in the evidence): the bindings and their sources, and — only when a
+    resolved method reads a component curve (S3-LOSS, DR-068) — the curve documents, so a replay from the evidence has
+    the very curves the run used. Runs without curve inputs hash exactly as before."""
+    doc = {"bindings": inputs.raw, "sources": inputs.sources}
+    return doc | {"curves": inputs.curves} if inputs.curves else doc
 
 
 @dataclass(frozen=True)
@@ -153,6 +165,9 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
                             "operating points)")
     # S3-COMP (DR-066): spec facts of assigned components, read through as DATASHEET values (none without assignments)
     read_through.bind_component_data(c, revision, raw, sources, findings)
+    # S3-LOSS (DR-068): the component curves the resolved methods read (none without curve inputs)
+    curves: dict[str, Any] = {}
+    read_through.bind_component_curves(c, revision, _resolutions(c, revision), curves, sources, findings)
     with as_module(c, "peep_wp2"):
         reqs = {r.id: r for r in wp2_req.list_requirements(c, revision)}
     for rid, stage, idef, ibind in sorted(c.execute(
@@ -174,7 +189,7 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
         if value is not None:
             raw[bkey] = value
         sources[bkey] = {"requirement": req.key}
-    return _Inputs(raw, sources, findings, op_keys)
+    return _Inputs(raw, sources, findings, op_keys, curves)
 
 
 # ---------------------------------------------------------------------- methods
@@ -285,6 +300,18 @@ def run_methods_v1(inputs: _Inputs, resolutions, ports: dict[str, list[str]] | N
     return rows, findings, None, fidelities
 
 
+def _curve_entry(inputs: _Inputs, io: dict[str, Any], key: str, bkey: str, findings: list[str]) -> Any:
+    """The bound component curve of one curve input: None (no assignment: UNKNOWN), a status, or the document; a curve
+    whose axes, value or recorded conditions do not fit the input is MISSING_COMPONENT_DATA with a finding."""
+    entry = inputs.curves.get(key)
+    if entry is not None and "document" in entry:
+        bad = curve_mismatch(io, entry["document"])
+        if bad:
+            findings.append(f"{read_through.MISSING}: {bkey} input {io['name']} ({key}): {bad}")
+            return {"status": read_through.MISSING}
+    return entry
+
+
 def _lookup(inputs: _Inputs, key: str, ck: str) -> Any:
     layer = inputs.raw["__contexts__"].get(ck, {}) if ck != DESIGN_WIDE else {}
     return layer.get(key, inputs.raw.get(key))
@@ -374,10 +401,17 @@ def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | 
         keys = {i["name"]: planner.binding(stage, i) for i in man["inputs"]}
         origin = {n: f"from {plan.producers[k]}" if k in plan.producers else f"binding {k}" for n, k in keys.items()}
         raws = {n: [_lookup(inputs, k, ck) for ck in ctx_list] for n, k in keys.items()}
-        kin = {i["name"]: [_kernel_value(r, i) for r in raws[i["name"]]] for i in man["inputs"]}
+        for i in man["inputs"]:                     # component curves (S3-LOSS, DR-068): one entry for every context
+            if is_curve_input(i):
+                raws[i["name"]] = [_curve_entry(inputs, i, keys[i["name"]], bkey, findings)] * len(ctx_list)
+        kin = {i["name"]: [curve_kernel_value(r) if is_curve_input(i) else _kernel_value(r, i)
+                           for r in raws[i["name"]]] for i in man["inputs"]}
         res = resolve_entry(man["implementation"]["entry"])(kin)
         status = [_combine(man, {n: raws[n][i] for n in raws}, {n: kin[n][i] for n in kin}, res.status[i], origin)
                   for i in range(len(ctx_list))]
+        if res.notes:                               # why the kernel withheld or flagged a context (S3-LOSS)
+            status = [(st, why or (res.notes[i] or None) if st == res.status[i] else why)
+                      for i, (st, why) in enumerate(status)]
         for out in man["outputs"]:
             okey = planner.binding(stage, out)
             entered = [ck for ck in ctx_list if _lookup(inputs, okey, ck) is not None]
@@ -728,11 +762,33 @@ def plan_document(c, revision: UUID, inputs: _Inputs, resolutions, version: int 
         return doc
     p = plan or planner.plan(planner.nodes_of(resolutions))
     doc = {"plan_version": version} | doc | {"methods": planner.order_document(p)}
+    curves = component_curves(inputs, resolutions)
+    if curves:                                      # S3-LOSS (DR-068): only plans that read a curve carry the key
+        doc["component_curves"] = curves
     if p.cycles:
         doc["dependency_cycles"] = [list(x) for x in p.cycles]
     if p.conflicts:
         doc["output_conflicts"] = [{"binding": b, "methods": list(ks)} for b, ks in p.conflicts]
     return doc
+
+
+def component_curves(inputs: _Inputs, resolutions) -> list[dict[str, Any]]:
+    """Every component curve input of the resolved methods with the curve it was given: component revision, curve key,
+    designator, curve digest and the section D content hash of the position (or the status / UNKNOWN). In the plan
+    document, so the plan of a run names exactly which curves it used (S3-LOSS acceptance 6)."""
+    out = []
+    for b, stage, method, man in resolutions:
+        for io in man.get("inputs", []):
+            if is_curve_input(io):
+                key = planner.binding(stage, io)
+                src = inputs.sources.get(key) or {}
+                entry = inputs.curves.get(key)
+                out.append({"binding_key": b, "method": method, "input": io["name"], "binding": key,
+                            "component_revision": src.get("component_revision"), "curve": io["curve"],
+                            "designator": io.get("designator", "TYP"), "curve_sha256": src.get("curve_sha256"),
+                            "content_hash": src.get("content_hash"),
+                            "status": "UNKNOWN" if entry is None else entry.get("status", "BOUND")})
+    return out
 
 
 def _plan_document_v1(c, revision: UUID, inputs: _Inputs, resolutions) -> dict[str, Any]:
@@ -771,7 +827,7 @@ def snapshot(c, revision: UUID) -> tuple[str, str]:
     the plan carries the rule signatures instead (PR-S2RUNB-008)."""
     inputs = gather_inputs(c, revision)
     res = _resolutions(c, revision)
-    return (sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}),
+    return (sha256_hex(input_document(inputs)),
             sha256_hex(plan_document(c, revision, inputs, res)))
 
 
@@ -815,7 +871,7 @@ class RunServiceImpl:
             if order.cycles:                                     # D.11.2: refused, nothing is written
                 raise cycle_refusal(order)
             # frozen copies before the methods write their outputs into the bindings (PR-S2RUNB-001)
-            input_doc = json.loads(canonical_json({"bindings": inputs.raw, "sources": inputs.sources}))
+            input_doc = json.loads(canonical_json(input_document(inputs)))
             input_hash = sha256_hex(input_doc)
             fmt = PLAN_VERSION                                   # the format this software stores (2)
             plan_doc = json.loads(canonical_json(plan_document(c, revision, inputs, res, fmt, order)))
@@ -829,6 +885,8 @@ class RunServiceImpl:
                 manifest |= {"planner": PLANNER_VERSION, "plan_version": fmt}
             else:
                 manifest["evaluator"] = EV_V1.version
+            if inputs.curves:                                    # S3-LOSS: the interpolator the kernels were given
+                manifest["curve_interpolator"] = INTERPOLATOR
             outputs, mfind, failure, fids = execute_methods(inputs, res, stage_port_names(c, revision), fmt)
             stale, _ = allocation_findings(c, revision)          # stale or no longer compiling instances (DR-059)
             # a plan document of the 1.0.0 shape carries neither (only the test FIXTURE that rebuilds a run
@@ -1016,7 +1074,7 @@ def stale_list(c, revision: UUID, run: UUID) -> list[str]:
     r = c.execute("SELECT input_snapshot_hash, plan_hash, outputs_artifact_id FROM wp5.calculation_run WHERE id = %s",
                   (run,)).fetchone()
     inputs = gather_inputs(c, revision)
-    now = json.loads(canonical_json({"bindings": inputs.raw, "sources": inputs.sources}))
+    now = json.loads(canonical_json(input_document(inputs)))
     out: list[str] = []
     if sha256_hex(now) != r[0].strip():
         then = _run_inputs_document(c, r[2])
@@ -1029,6 +1087,7 @@ def stale_list(c, revision: UUID, run: UUID) -> list[str]:
                 for ck, layer in b.get("__contexts__", {}).items():
                     f.update({(k, ck): v for k, v in layer.items()})
                 f.update({(k, "source"): v for k, v in doc["sources"].items()})
+                f.update({(k, "curve"): v for k, v in doc.get("curves", {}).items()})
                 return f
             a, b = flat(then), flat(now)
             for key in sorted(set(a) | set(b)):
@@ -1266,7 +1325,7 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
     fmt: Any = evidence_plan_version(doc) if doc is not None else None
     inputs = gather_inputs(c, revision)
     report["inputs_from"] = "frozen content"
-    if sha256_hex({"bindings": inputs.raw, "sources": inputs.sources}) != in_hash:
+    if sha256_hex(input_document(inputs)) != in_hash:
         doc = _run_inputs_document(c, art)
         if doc is None and status == "FAILED":       # a FAILED run stored no evidence: nothing to compare (PR-S2REL-013)
             report.update(result="NO_STORED_OUTPUT", inputs_from="none")
@@ -1278,7 +1337,7 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
             report["differences"].append("the run's input snapshot is neither the frozen content nor stored in its evidence")
             return report
         inputs = _Inputs(json.loads(json.dumps(doc["bindings"])), json.loads(json.dumps(doc["sources"])), [],
-                         sorted(doc["bindings"].get("__contexts__", {})))
+                         sorted(doc["bindings"].get("__contexts__", {})), json.loads(json.dumps(doc.get("curves", {}))))
         report["inputs_from"] = "run evidence (inputs changed after this run)"
     res = _resolutions(c, revision)
     # a run is replayed in the plan format it was stored in (DR-065): runs of S2 carry no plan version and are
@@ -1317,6 +1376,9 @@ def replay_run(c, revision: UUID, run: UUID) -> dict[str, Any]:
             return report
         report["planned_by"] = LEGACY_PLANNER
     kernels = {b: man["implementation"]["source_sha256"] for b, _, _, man in res}
+    if inputs.curves and manifest.get("curve_interpolator") != INTERPOLATOR:      # DR-062 item 2: listed, still run
+        report["differences"].append(f"curve interpolator differs from the run manifest: "
+                                     f"{manifest.get('curve_interpolator')} vs {INTERPOLATOR}")
     if manifest.get("kernels", {}) != kernels:
         report["differences"].append(f"kernel hashes differ from the run manifest: {manifest.get('kernels')} vs {kernels}")
     outputs, _, failure, _ = execute_methods(inputs, res, stage_port_names(c, revision), fmt)
