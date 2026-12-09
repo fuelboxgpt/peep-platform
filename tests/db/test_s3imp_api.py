@@ -349,7 +349,11 @@ def test_a_malformed_preview_request_is_refused(stack, changes):
 
 
 def test_the_impact_of_an_unknown_revision_is_not_found(stack):
-    problem(stack.client.get(f"/api/v1/revisions/{uuid.uuid4()}/impact"), 404, "REVISION_NOT_FOUND")
+    """404 before 422: an unknown revision is REVISION_NOT_FOUND even when changes is missing (PR-S2ST-009 sweep)."""
+    s = stack
+    problem(s.client.get(f"/api/v1/revisions/{uuid.uuid4()}/impact"), 404, "REVISION_NOT_FOUND")
+    problem(s.client.get(f"/api/v1/revisions/{uuid.uuid4()}/impact-preview"), 404, "REVISION_NOT_FOUND")
+    problem(s.client.get(f"/api/v1/revisions/{design(s)}/impact-preview"), 422, "REQ_SCHEMA_INVALID")
 
 
 # ================================================================== acceptance 9: runs without fingerprints

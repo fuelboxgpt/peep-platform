@@ -35,7 +35,7 @@ cache alone: every report is computed afresh (DR-067 item 4).
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -469,12 +469,15 @@ class ImpactServiceImpl:
             self._known(c, revision)
             return compute(c, revision)
 
-    def preview(self, ctx: CallContext, revision: UUID, changes: Iterable[ChangeSpec]
-                ) -> tuple[ImpactReport, dict[UUID, RunStaleness]]:
+    def preview(self, ctx: CallContext, revision: UUID, changes: Callable[[], Iterable[ChangeSpec]]
+                ) -> tuple[ImpactReport, dict[UUID, RunStaleness], list[ChangeSpec]]:
+        """``changes`` is called after the revision is found, so an unknown revision is REVISION_NOT_FOUND before a
+        malformed change is REQ_SCHEMA_INVALID."""
         ctx.with_budget(30).check("preview_impact")
         with self._uow() as c:
             self._known(c, revision)
-            return preview(c, revision, list(changes))
+            specs = list(changes())
+            return (*preview(c, revision, specs), specs)
 
     def before_save(self, ctx: CallContext, revision: UUID) -> ImpactReport | None:
         """The staleness before a save, or None when there is nothing to compare (no run, or not a DRAFT)."""

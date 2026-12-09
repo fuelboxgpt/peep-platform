@@ -125,14 +125,18 @@ def impact_report(revision_id: UUID, s: SessionDep) -> ImpactReportOut:
 @router.get("/revisions/{revision_id}/impact-preview", response_model=ImpactPreviewOut, tags=["analysis"],
             summary="Which current results a change would make stale; writes nothing (NEW, S3-IMP; N.2, P.4)")
 def impact_preview(revision_id: UUID, s: SessionDep,
-                   changes: Annotated[str, Query(max_length=100_000, description=(
-                       'JSON array of {"path", "definition", "context"} (1 to 200), URL-encoded'))]) -> ImpactPreviewOut:
-    try:
-        raw = json.loads(changes)
-    except ValueError as e:
-        raise PortError("REQ_SCHEMA_INVALID", "changes is not JSON", details={"field": "changes"}) from e
-    specs = imp.parse_changes(raw)
-    rep, would = _impact(s).preview(s.ctx, revision_id, specs)
+                   changes: Annotated[str | None, Query(max_length=100_000, description=(
+                       'Required. JSON array of {"path", "definition", "context"} (1 to 200), URL-encoded'))] = None
+                   ) -> ImpactPreviewOut:
+    def specs_of() -> list[imp.ChangeSpec]:              # parsed after the revision is found (404 before 422)
+        if changes is None:
+            raise PortError("REQ_SCHEMA_INVALID", "the query parameter changes is required", details={"field": "changes"})
+        try:
+            raw = json.loads(changes)
+        except ValueError as e:
+            raise PortError("REQ_SCHEMA_INVALID", "changes is not JSON", details={"field": "changes"}) from e
+        return imp.parse_changes(raw)
+    rep, would, specs = _impact(s).preview(s.ctx, revision_id, specs_of)
     runs = [_run_out(r) for r in would.values()]
     return ImpactPreviewOut(revision_id=revision_id, revision_state=rep.revision_state,
                             changes=[ChangeOut(path=c.path, definition=c.definition, context=c.context) for c in specs],

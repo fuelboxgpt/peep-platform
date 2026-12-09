@@ -6362,15 +6362,22 @@
             }
           },
           {
-            "description": "JSON array of {\"path\", \"definition\", \"context\"} (1 to 200), URL-encoded",
+            "description": "Required. JSON array of {\"path\", \"definition\", \"context\"} (1 to 200), URL-encoded",
             "in": "query",
             "name": "changes",
-            "required": true,
+            "required": false,
             "schema": {
-              "description": "JSON array of {\"path\", \"definition\", \"context\"} (1 to 200), URL-encoded",
-              "maxLength": 100000,
-              "title": "Changes",
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 100000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. JSON array of {\"path\", \"definition\", \"context\"} (1 to 200), URL-encoded",
+              "title": "Changes"
             }
           }
         ],
