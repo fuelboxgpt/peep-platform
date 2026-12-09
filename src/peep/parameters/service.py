@@ -67,7 +67,7 @@ def _keys_free(c, revision, *, envelope: str | None = None, contexts: Sequence[s
     taken += [("named point", r[0]) for r in c.execute(
         "SELECT legacy_key FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = ANY(%s) ORDER BY 1",
         (revision, list(legacy))).fetchall()]
-    if design_wide and c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s "
+    if design_wide and ("operating context", "DESIGN_WIDE") not in taken and c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s "
                                  "AND context_type = 'DESIGN_WIDE'", (revision,)).fetchone():
         taken.append(("operating context", "DESIGN_WIDE"))
     if taken:

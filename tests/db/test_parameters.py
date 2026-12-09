@@ -110,8 +110,11 @@ def test_r02_env_inv_001_and_design_wide(p):
     assert rows[-1][:3] == ("ENV-INV-001/OP-010", "OP-010", "OPERATING_POINT")
     assert all(set(v.values()) == {"UNKNOWN"} for k, _, t, v in rows if t == "OPERATING_POINT")
     assert ("DESIGN_WIDE", None, "DESIGN_WIDE", {}) in rows
-    with pytest.raises(psycopg.errors.UniqueViolation):
+    # PR-S3ST-004 (S3 stage review): a second DESIGN_WIDE context is RESOURCE_EXISTS (was an unhandled UniqueViolation)
+    with pytest.raises(PortError) as e:
         p.p.create_context(p.ctx, p.rev, "DESIGN_WIDE", "DESIGN_WIDE", {})
+    assert_code(e, "RESOURCE_EXISTS")
+    assert e.value.details["keys"] == ["DESIGN_WIDE"]
 
 
 def test_r02_context_variables_must_be_operating(p):
