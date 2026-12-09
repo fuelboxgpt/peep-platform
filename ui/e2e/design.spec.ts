@@ -118,7 +118,7 @@ test("full design flow through the page: structure, parameters, submit, freeze, 
   await page.getByRole("button", { name: "Check RELEASE conditions" }).click();                  // S2-REL: nothing stored
   await expect(page.getByRole("status", { name: "RELEASE conditions" })).toContainText("P9 Verification evidence");
   await page.getByRole("button", { name: "Freeze (WORKING)" }).click();
-  await expect(page.getByText("Freeze passed.")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Freeze result" })).toContainText("Freeze passed: frozen as WORKING; recorded assessment UNKNOWN");
   await expect(page.getByRole("group", { name: "Design" })).toContainText("FROZEN");
   await page.getByRole("button", { name: "Replay and verify" }).click();                         // S2-REL replay
   await expect(page.getByRole("status", { name: "Replay report" })).toContainText("Nothing to replay");
@@ -455,8 +455,8 @@ test("S2 chain through the page: requirement, allocation, plan, operating points
   await expect(release).toContainText("P8 Assessment FEASIBLE (SOFT failures waived): met");
   await expect(release.getByRole("note", { name: "What the verdict covers" })).toContainText(/covers allocated rules only.*TC-06 at sys\/inverter\[1\]/);
   await page.getByRole("button", { name: "Freeze (WORKING)" }).click();
-  await expect(page.getByText("Freeze passed.")).toBeVisible();
-  const frozenBox = page.locator("#lifecycle .result").filter({ hasText: "Freeze passed." });
+  const frozenBox = page.getByRole("status", { name: "Freeze result" });
+  await expect(frozenBox).toContainText("Freeze passed: frozen as WORKING; recorded assessment PASS (the run is FEASIBLE and current).");
   await expect(frozenBox.getByRole("note", { name: "What the verdict covers" })).toContainText(/covers allocated rules only.*TC-06 at sys\/inverter\[1\]/);
   await expect(page.getByLabel("Run at the freeze")).toContainText("current");
   await expect(page.getByLabel("Run at the freeze")).toContainText("recorded assessment PASS");
@@ -598,7 +598,7 @@ test("declared first: FEASIBLE at the first run, replay reproduced, and the run 
   await page.getByRole("button", { name: "Submit for review" }).click();
   await done(page, "Submit");
   await page.getByRole("button", { name: "Freeze (WORKING)" }).click();
-  await expect(page.getByText("Freeze passed.")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Freeze result" })).toContainText("recorded assessment PASS");
   await expect(page.getByLabel("Run at the freeze")).toContainText("recorded assessment PASS");
   await page.getByRole("button", { name: "Replay and verify" }).click();
   await expect(page.getByRole("status", { name: "Replay report" })).toContainText("Reproduced: every calculation gave exactly its stored result.");

@@ -20,6 +20,7 @@ import { extras, isDecimal, quantity, readAssessment, Refusal, show, type Alloca
   type Run } from "./design/s2";
 import { Structure } from "./design/Structure";
 import { RevisionPage } from "./pages/Revision";
+import { App } from "./App";
 
 const RID = "11111111-1111-4111-8111-111111111111";
 const RUN = "22222222-2222-4222-8222-222222222222";
@@ -1413,7 +1414,9 @@ describe("PR-UI02-009 and S2-ST: evidence links, assessment reasons and what the
       { precondition: "P9", passed: false, findings: ["no verification plan"] }] }] });
     render(<Lifecycle rev={rev({ state: "IN_REVIEW" })} w={w} />);
     fireEvent.click(screen.getByText("Freeze (WORKING)"));
-    const frozen = (await screen.findByText("Freeze passed.")).parentElement!;
+    const frozen = await screen.findByRole("status", { name: "Freeze result" });
+    expect(frozen.querySelector("strong")!.textContent).toBe("Freeze passed: frozen as WORKING; recorded assessment PASS (the run is FEASIBLE and current).");
+    expect(frozen.className).toBe("result ok");
     const note = within(frozen).getByRole("note", { name: "What the verdict covers" });
     expect(note.textContent).toContain(`the verdict covers allocated rules only; HARD rules of the pinned topologies that were not evaluated: TC-06 at ${STAGE}`);
     expect(frozen.querySelector("ul.conditions")!.textContent).toContain(COV_LINE);
@@ -1631,5 +1634,190 @@ describe("milestones (lock stages, S2-ST)", () => {
     expect((await screen.findByRole("table", { name: "Milestones" })).textContent).toContain("SOMETHING_NEW");
     expect(screen.queryByRole("form", { name: "Record a milestone" })).toBeNull();
     expect(screen.getByText(/The design is not in draft, so no milestone can be recorded/)).toBeTruthy();
+  });
+});
+
+
+// ================================================================== review round 2 (REVIEW_claude_UI02_r2.md)
+describe("PR-UI02-014: changing the address to another design", () => {
+  afterEach(() => { window.location.hash = ""; });
+  it("shows and requests nothing of the previous design while the next one loads", async () => {
+    const SECOND = "66666666-6666-4666-8666-666666666666";
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => { release = r; });
+    const routes = pageRoutes();
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      const path = url.replace("/api/v1", "").replace(/[?&]limit=200/, "");
+      seen.push(path);
+      if (path === "/session") return new Response(JSON.stringify({ user_id: RID, tenant_id: RID, organisation_id: RID, display_name: "u",
+        auth_mode: "LOCAL_SINGLE_USER" }), { status: 200 });
+      if (path === `/revisions/${SECOND}`) { await slow; return new Response(JSON.stringify(rev({ revision_id: SECOND })), { status: 200 }); }
+      const hit = routes[`${init.method ?? "GET"} ${path}`] ?? routes[path];
+      if (!hit || typeof hit === "function") return new Response(JSON.stringify(problem("RESOURCE_NOT_FOUND", path)), { status: 404 });
+      return new Response(JSON.stringify(hit[1]), { status: hit[0] });
+    }));
+    window.localStorage.setItem(`peep.run.${RID}`, JSON.stringify({ id: RUN, version: 4 }));
+    window.location.hash = `#/revisions/${RID}`;
+    render(<App />);
+    await waitFor(() => expect(chainStep(/^5\. Run: done, Completed, FEASIBLE/)).toBeTruthy());
+    expect(screen.getByRole("group", { name: "Design" }).textContent).toContain(RID.slice(0, 8));
+    seen.length = 0;
+    window.location.hash = `#/revisions/${SECOND}`;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await waitFor(() => expect(seen).toContain(`/revisions/${SECOND}`));
+    // the previous design is gone at once: no title block, no chain, no run; nothing of it is asked for
+    expect(screen.queryByRole("group", { name: "Design" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Design chain" })).toBeNull();
+    expect(screen.queryByRole("status", { name: "Assessment" })).toBeNull();
+    expect(document.body.textContent).not.toContain(RID.slice(0, 8));
+    expect(seen.filter((x) => x.includes(RID))).toEqual([]);
+    release();
+    await waitFor(() => expect(screen.getByRole("group", { name: "Design" }).textContent).toContain(SECOND.slice(0, 8)));
+  });
+});
+
+describe("PR-UI02-015 / -019 / -021: batch banner, own reference, settled answers", () => {
+  it("a batch with a refusal shows no \"done\" banner: the refusal and what was declared before it", async () => {
+    const T = ["A", "B"].map((ph) => `${STAGE}/leg[${ph}]/S_hi.TH_CASE`);
+    const notices: string[] = [];
+    const writer = { ...w, run: async <X,>(what: string, call: (m: string) => Promise<X>) => {
+      const out = await call('"rev-5"');
+      if (out !== undefined) notices.push(what + ": done.");                     // the page writer's rule
+      return out;
+    } };
+    serve({ "/topologies": [200, { ...page([]), system_root_types: [] }], [`/revisions/${RID}/stages`]: [200, page(STAGES)],
+      [`/revisions/${RID}/not-connected`]: [200, []],
+      [`POST /revisions/${RID}/not-connected`]: (init) => {
+        const t = JSON.parse(init.body as string).terminal_path as string;
+        return t === "sys/nowhere.X" ? refuse("TERMINAL_NOT_FOUND", "terminal sys/nowhere.X not found")
+          : [201, { id: t, revision_id: RID, terminal_path: t, reason: "r", declared_by: RID }, { ETag: '"rev-6"' }];
+      } });
+    render(<Structure rev={rev()} w={writer} version={4} elements={loaded([el("DESIGN_OBJECT", "sys", "sys.root"), ...ELEMENTS])} />);
+    const form = await screen.findByRole("form", { name: "Declare terminals not connected" });
+    for (const t of [...T, "sys/nowhere.X"]) {
+      fireEvent.change(within(form).getByLabelText(/^Another terminal/), { target: { value: t } });
+      fireEvent.change(within(form).getByLabelText(/^Reason/), { target: { value: "FIXTURE: r" } });
+      fireEvent.click(within(form).getByRole("button", { name: "Declare not connected" }));
+      await waitFor(() => expect(sent("POST").length).toBeGreaterThan(0));
+    }
+    await screen.findByText(/Terminal sys\/nowhere\.X was not declared\./);
+    expect(notices).toEqual(["Not-connected declaration: done.", "Not-connected declaration: done."]);   // the third gave no banner
+    expect(screen.getByText("Nothing was declared.")).toBeTruthy();
+    expect((within(form).getByLabelText(/^Reason/) as HTMLInputElement).maxLength).toBe(2000);
+  });
+
+  it("a batch of three with the last refused gives no banner and names the two declared", async () => {
+    const notices: string[] = [];
+    const writer = { ...w, run: async <X,>(what: string, call: (m: string) => Promise<X>) => {
+      const out = await call('"rev-5"'); if (out !== undefined) notices.push(what + ": done."); return out; } };
+    const T = ["A", "B"].map((ph) => `${STAGE}/leg[${ph}]/S_hi.TH_CASE`);
+    const findings = T.map((t) => ({ code: "CV-02", severity: "ERROR", element_path: t, message: "m" }));
+    serve({ "/topologies": [200, { ...page([]), system_root_types: [] }], [`/revisions/${RID}/stages`]: [200, page(STAGES)],
+      [`/revisions/${RID}/not-connected`]: [200, []],
+      [`POST /revisions/${RID}/structure:validate`]: [200, { revision_id: RID, findings }, { ETag: '"rev-5"' }],
+      [`POST /revisions/${RID}/not-connected`]: (init) => {
+        const t = JSON.parse(init.body as string).terminal_path as string;
+        return t === "sys/nowhere.X" ? refuse("TERMINAL_NOT_FOUND", "terminal sys/nowhere.X not found")
+          : [201, { id: t, revision_id: RID, terminal_path: t, reason: "r", declared_by: RID }, { ETag: '"rev-6"' }];
+      } });
+    const roots = loaded([el("DESIGN_OBJECT", "sys", "sys.root"), ...ELEMENTS]);
+    const view = render(<Structure rev={rev()} w={writer} version={4} elements={roots} />);
+    fireEvent.click(await screen.findByText("Check the structure"));
+    await waitFor(() => expect(sent("POST")).toHaveLength(1));
+    notices.length = 0;
+    view.rerender(<Structure rev={rev({ version: 5 })} w={writer} version={5} elements={roots} />);
+    const form = await screen.findByRole("form", { name: "Declare terminals not connected" });
+    fireEvent.click(within(form).getByText("Select all"));
+    fireEvent.change(within(form).getByLabelText(/^Another terminal/), { target: { value: "sys/nowhere.X" } });
+    fireEvent.change(within(form).getByLabelText(/^Reason/), { target: { value: "FIXTURE: r" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Declare 3 terminals not connected" }));
+    await screen.findByText(/Terminal sys\/nowhere\.X was not declared\./);
+    expect(notices).toEqual([]);                                                     // was "3 not-connected declarations: done."
+    expect(screen.getByText(`Declared before the refusal (2): ${T.join(", ")}. The terminals after it were not sent.`)).toBeTruthy();
+  });
+
+  it("typing the design's own run reference keeps the version the page started it at", async () => {
+    window.localStorage.setItem(`peep.run.${RID}`, JSON.stringify({ id: RUN, version: 4 }));
+    serve(pageRoutes());
+    render(<RevisionPage id={RID} />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Run and evidence/ }));
+    await screen.findByRole("status", { name: "Assessment" });
+    await openRunByReference(RUN);
+    await waitFor(() => expect(chainStep(/^5\. Run: done, Completed, FEASIBLE/)).toBeTruthy());
+    expect(recall(RID)).toEqual({ id: RUN, version: 4 });
+    expect(screen.getByRole("status", { name: "Is the run current?" }).textContent).toContain("Design unchanged since this run (version 4).");
+  });
+
+  it("U2: while a newly opened run loads, the earlier reference's refusal is not shown under it", async () => {
+    const SLOW = "55555555-5555-4555-8555-555555555555";
+    const routes = pageRoutes();
+    routes[`/runs/${RUN}`] = refuse("INTERNAL_ERROR", "internal error");
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      const path = url.replace("/api/v1", "").replace(/[?&]limit=200/, "");
+      if (path === `/runs/${SLOW}`) return new Promise<Response>(() => {});           // never answers
+      const hit = routes[`${init.method ?? "GET"} ${path}`] ?? routes[path];
+      if (!hit || typeof hit === "function") return new Response(JSON.stringify(problem("RESOURCE_NOT_FOUND", path)), { status: 404 });
+      return new Response(JSON.stringify(hit[1]), { status: hit[0] });
+    }));
+    window.localStorage.setItem(`peep.run.${RID}`, JSON.stringify({ id: RUN, version: 4 }));
+    render(<RevisionPage id={RID} />);
+    fireEvent.click(await screen.findByRole("tab", { name: /Run and evidence/ }));
+    expect((await screen.findByRole("alert")).textContent).toContain(`Run ${RUN} could not be read.`);
+    await openRunByReference(SLOW);
+    await waitFor(() => expect(screen.getByText("Loading the run…")).toBeTruthy());
+    expect(screen.queryByText(new RegExp(`Run ${SLOW} could not be read`))).toBeNull();
+    expect(document.getElementById("run")!.textContent).not.toContain("INTERNAL_ERROR");
+  });
+
+  it("U17: in review, a new design version asks P7 again and the chain follows the new answer", async () => {
+    window.localStorage.setItem(`peep.run.${RID}`, JSON.stringify({ id: RUN, version: 5 }));
+    let version = 5;
+    let checks = 0;
+    const routes = pageRoutes() as Record<string, Hit | ((init: RequestInit) => Hit)>;
+    routes[`/revisions/${RID}`] = () => [200, rev({ state: "IN_REVIEW", version, etag: `"rev-${version}"` })];
+    routes[`/revisions/${RID}/release-check`] = () => {
+      checks += 1;
+      return [200, { revision_id: RID, passed: false, preconditions: [{ precondition: "P7", passed: version === 5,
+        findings: [version === 5 ? `run ${RUN} is current` : `STALE: plan changed since run ${RUN}`] }] }];
+    };
+    serve(routes);
+    render(<RevisionPage id={RID} />);
+    await waitFor(() => expect(chainStep(/^5\. Run: done, Completed, FEASIBLE/)).toBeTruthy());
+    expect(checks).toBe(1);
+    version = 6;                                                                     // same state, new version
+    fireEvent.click(await screen.findByText("Reload"));
+    await waitFor(() => expect(chainStep(/^5\. Run: needs attention, Completed, FEASIBLE; PEEP check P7 is NOT met/)).toBeTruthy());
+    expect(checks).toBe(2);
+  });
+});
+
+describe("PR-UI02-018: the freeze headline carries the recorded assessment", () => {
+  const freezeWith = (assessment: string | null, basis: string) => serve({ [`POST /revisions/${RID}:freeze`]: [200, { revision_id: RID,
+    freeze_class: "WORKING", passed: true, content_hash: "c", lockfile_hash: "l", preconditions: [{ precondition: "P1", passed: true, findings: [] }],
+    assessment, assessment_basis: basis, run_id: RUN, run_current: true }, { ETag: '"rev-5"' }] });
+
+  it("an INCOMPLETE run: headline says recorded assessment UNKNOWN, amber, never green", async () => {
+    freezeWith("UNKNOWN", `run ${RUN} assessment INCOMPLETE (current)`);
+    render(<Lifecycle rev={rev({ state: "IN_REVIEW" })} w={w} />);
+    fireEvent.click(screen.getByText("Freeze (WORKING)"));
+    const box = await screen.findByRole("status", { name: "Freeze result" });
+    expect(box.querySelector("strong")!.textContent).toBe(
+      "Freeze passed: frozen as WORKING; recorded assessment UNKNOWN (the run is INCOMPLETE, stale or missing; see the basis below).");
+    expect(box.className).toBe("result open");
+    expect(box.textContent).toContain("A WORKING freeze does not need a FEASIBLE assessment");
+    expect(within(box).getByLabelText("Run at the freeze").textContent).toContain("assessment INCOMPLETE (current)");
+  });
+
+  it("FAIL and a word the page does not know are amber too; only PASS is green", async () => {
+    for (const [a, cls] of [["FAIL", "result open"], ["SOMETHING", "result open"], [null, "result open"], ["PASS", "result ok"]] as const) {
+      freezeWith(a, "b");
+      render(<Lifecycle rev={rev({ state: "IN_REVIEW" })} w={w} />);
+      fireEvent.click(screen.getByText("Freeze (WORKING)"));
+      const box = await screen.findByRole("status", { name: "Freeze result" });
+      expect(box.className, String(a)).toBe(cls);
+      expect(box.querySelector("strong")!.textContent).toContain(`recorded assessment ${a ?? "none"}`);
+      cleanup();
+    }
   });
 });

@@ -130,10 +130,14 @@ function Workspace({ r, w, reload }: { r: Revision; w: Writer; reload: () => voi
     setVisited((v) => (v.has(t) ? v : new Set(v).add(t)));
     if (anchor) window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView?.({ block: "start" }), 0);
   }, []);
+  // a reference typed or named again keeps the version this page started it at (PR-UI02-019)
+  const keepVersion = useCallback((x: Remembered) => {
+    setShown((s) => (x.version === null && s && s.id === x.id ? s : x));
+  }, []);
   const openRun = useCallback((id: string) => {
-    setShown((s) => ({ id, version: s && s.id === id ? s.version : null }));
+    keepVersion({ id, version: null });
     open("run", "run");
-  }, [open]);
+  }, [open, keepVersion]);
   // The browser memory: a reference is stored only after PEEP answered that the run is this design's, and an entry PEEP
   // answers 404 for is removed. A foreign or unknown reference never replaces the design's own (PR-UI02-006).
   const gone = run.error instanceof ApiError && run.error.code === "RESOURCE_NOT_FOUND";
@@ -195,7 +199,7 @@ function Workspace({ r, w, reload }: { r: Revision; w: Writer; reload: () => voi
       <div role="tabpanel" id="panel-run" aria-labelledby="tab-run" hidden={tab !== "run"}>
         {visited.has("run") && (
           <>
-            <RunPanel rev={r} remembered={remembered} run={run} onRun={setShown} onBack={back} fit={fit} check={check}
+            <RunPanel rev={r} remembered={remembered} run={run} onRun={keepVersion} onBack={back} fit={fit} check={check}
               onOpenEvidence={() => open("run", "evidence")} onOpenReview={() => open("review", "lifecycle")}
               onOpenStructure={() => open("structure", "structure")} />
             <EvidencePanel runId={ownId} evidence={evidence} />

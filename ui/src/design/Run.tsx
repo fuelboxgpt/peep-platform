@@ -183,8 +183,8 @@ function RunView({ rev, run, fit, check, onOpenEvidence, onOpenReview, onOpenStr
         {a.counts && <div className="small">Rule results: {Object.entries(a.counts).map(([k, v]) => `${k} ${show(v)}`).join(" · ")}</div>}
         {a.reasons.length > 0 && <><div className="small">Reasons ({a.reasons.length}):</div><ul>{a.reasons.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
         {structural && (
-          <div className="small">A structural finding is closed in the structure: connect the terminal, or declare it "not connected"
-            with a reason{onOpenStructure && <> (<button className="link" onClick={onOpenStructure}>open the structure</button>)</>}.
+          <div className="small">A structural finding is closed in the structure: connect the terminal, or, if it is in no net,
+            declare it "not connected" with a reason (a terminal that is in a net cannot be declared){onOpenStructure && <> (<button className="link" onClick={onOpenStructure}>open the structure</button>)</>}.
             Then run again.</div>
         )}
         <CoverageNote coverage={run.assessment_coverage} />

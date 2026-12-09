@@ -260,7 +260,8 @@ class NotConnectedIn(Strict):
     """Declare one terminal NOT_CONNECTED, with the reason (NEW, task UI-02; S2ST-N-04 PROPOSED; S1 §7.2 I-8
     ``declare_not_connected``). The reason is the engineer's statement; it is never defaulted."""
     terminal_path: str = Field(min_length=1, description="Terminal path, e.g. sys/inverter[1]/leg[A]/S_hi.TH_CASE")
-    reason: str = Field(min_length=1, pattern=r"\S", description="Why the terminal is left unconnected")
+    reason: str = Field(min_length=1, max_length=2000, pattern=r"\S", description=(
+        "Why the terminal is left unconnected; at most 2000 characters (UI02-N-21, PROPOSED); stored trimmed"))
 
 
 class NotConnectedOut(BaseModel):

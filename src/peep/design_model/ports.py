@@ -106,7 +106,8 @@ class StructureService(Protocol):
     def declare_not_connected(self, ctx: CallContext, revision: DesignRevisionId, terminal_path: str,
                               reason: str) -> EntityRef:
         """One declaration per terminal, with a reason. A terminal that is already declared and an empty reason are
-        refused with a catalogued code (new with task UI-02; before, the database refused them). Timeout: 10 s.
+        refused with a catalogued code (new with task UI-02; before, the database refused them); so is a terminal that is
+        a member of a net (BINDING_EXISTS). Timeout: 10 s.
         Errors: TERMINAL_NOT_FOUND, PATH_SYNTAX, RESOURCE_EXISTS, REQ_SCHEMA_INVALID, REVISION_NOT_EDITABLE,
         REVISION_FROZEN, REVISION_CONFLICT, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """

@@ -106,6 +106,9 @@ function StageCounts({ stages }: { stages: StageRecord[] }) {
  *  A required terminal that is in no net keeps the assessment INCOMPLETE (finding CV-02) until it is connected or
  *  declared here with a reason. The reason is the engineer's statement and is never filled in by the page. The
  *  terminals offered are the CV-02 findings of the structure check shown above that have no declaration yet. */
+/** PEEP's limit for the reason of a declaration (UI02-N-21, PROPOSED). */
+export const REASON_MAX = 2000;
+
 export function NotConnectedPart({ rev, w, editable, declared, findings }: { rev: Revision; w: Writer; editable: boolean;
   declared: Loaded<NotConnected[]>; findings: Finding[] | null }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -121,7 +124,7 @@ export function NotConnectedPart({ rev, w, editable, declared, findings }: { rev
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setRefused(null);
-    const why = reason.trim();
+    const why = reason.trim().slice(0, REASON_MAX);
     if (chosen.length === 0 || !why) return;
     const done: string[] = [];
     await w.run(chosen.length === 1 ? "Not-connected declaration" : `${chosen.length} not-connected declarations`, async (ifMatch) => {
@@ -135,7 +138,9 @@ export function NotConnectedPart({ rev, w, editable, declared, findings }: { rev
         } catch (err) {
           if (err instanceof ApiError && err.code === "REVISION_CONFLICT") throw err;       // the page's conflict message and reload
           setRefused({ error: err as Error, at: t, done: [...done] });
-          return done.length > 0 ? done : undefined;         // PEEP's refusal is shown here, next to the form
+          // PEEP's refusal is shown here, next to the form, with what was declared before it; no "done" banner for a
+          // batch that was not done (PR-UI02-015). The writer reloads anyway, so the declared ones are listed
+          return undefined;
         }
       }
       setPicked(new Set());
@@ -180,7 +185,7 @@ export function NotConnectedPart({ rev, w, editable, declared, findings }: { rev
             <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="e.g. sys/inverter[1]/leg[A]/S_hi.TH_CASE" /></label>
           <label className="stack"><span className="small muted">Reason: why {chosen.length > 1 ? "these terminals are" : "the terminal is"} left
             unconnected (required; stored with each declaration)</span>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+            <input value={reason} maxLength={REASON_MAX} onChange={(e) => setReason(e.target.value)} /></label>
           <button type="submit" disabled={w.busy || chosen.length === 0 || !reason.trim()}>
             {chosen.length > 1 ? `Declare ${chosen.length} terminals not connected` : "Declare not connected"}</button>
           {chosen.length > 0 && !reason.trim() && <span className="small muted"> Give the reason first.</span>}

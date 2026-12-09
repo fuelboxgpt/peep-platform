@@ -190,8 +190,12 @@ def test_a_repeated_envelope_name_is_a_conflict_not_an_internal_error(stack):
     # a point's short name is unique in the design (it is the legacy key): a second envelope reusing it was 500 too
     body = problem(envelope(s, rev, "ENV-2", {"OP2": {}, "OP9": {}}), 409, "RESOURCE_EXISTS")
     assert body["details"]["names"] == ["OP2"] and (etag(s, rev), contexts(s, rev)) == before
+    # PR-UI02-017: the point key of a context made without an envelope also clashes
+    assert s.client.post(f"/api/v1/revisions/{rev}/contexts",
+                         json={"context_type": "OPERATING_POINT", "key": "ENV-3/OPX", "variables": {}}).status_code == 201
+    problem(envelope(s, rev, "ENV-3", {"OPX": {}}), 409, "RESOURCE_EXISTS")
     assert envelope(s, rev, "ENV-2", {"OP9": {}}).status_code == 201
-    assert contexts(s, rev) == ["DESIGN_WIDE", "ENV-2/OP9", "ENV-RUN/OP1", "ENV-RUN/OP2"]
+    assert contexts(s, rev) == ["DESIGN_WIDE", "ENV-2/OP9", "ENV-3/OPX", "ENV-RUN/OP1", "ENV-RUN/OP2"]
 
 
 def test_a_repeated_context_key_is_a_conflict_not_an_internal_error(stack):
@@ -205,3 +209,40 @@ def test_a_repeated_context_key_is_a_conflict_not_an_internal_error(stack):
         got = problem(s.client.post(f"/api/v1/revisions/{rev}/contexts", json=body), 409, "RESOURCE_EXISTS")
         assert body["key"] in got["detail"] and got["user_message"] == "A context with this code already exists"
     assert (etag(s, rev), contexts(s, rev)) == before == (before[0], ["DESIGN_WIDE", "ENV-A/OP1"])
+
+
+# ================================================================== review round 2 (REVIEW_claude_UI02_r2.md)
+def test_a_terminal_in_a_net_cannot_be_declared_not_connected(stack):
+    """PR-UI02-016: F_topology T-3 "exactly one net or a NOT_CONNECTED declaration". Before, 201 and a dead end."""
+    s = stack
+    _, rev = setup(s, thermal_nc=False)
+    before = etag(s, rev)
+    body = problem(declare(s, rev, "sys/dclink[1].N"), 409, "BINDING_EXISTS")
+    assert "is a member of a net" in body["detail"] and body["element_path"] == "sys/dclink[1].N"
+    assert etag(s, rev) == before and s.call("GET", f"/revisions/{rev}/not-connected", 200) == []
+    out = run(s, rev)                                                 # the verdict has no new CV-02 reason
+    assert out["assessment_reasons"] == CV02
+
+
+def test_the_reason_is_stored_trimmed_and_has_a_length_limit(stack):
+    """PR-UI02-021 (B4, c): the route stores the trimmed reason; more than 2000 characters is refused (UI02-N-21)."""
+    s = stack
+    _, rev = ready13(s)
+    r = declare(s, rev, THERMAL[0], f"  {REASON}  ")
+    assert r.status_code == 201 and r.json()["reason"] == REASON
+    (only,) = s.call("GET", f"/revisions/{rev}/not-connected", 200)
+    assert only["reason"] == REASON
+    problem(declare(s, rev, THERMAL[1], "x" * 2001), 422, "REQ_SCHEMA_INVALID")
+    assert declare(s, rev, THERMAL[1], "x" * 2000).status_code == 201
+
+
+def test_an_envelope_point_that_clashes_with_an_existing_context_is_a_conflict(stack):
+    """PR-UI02-017: a context ENV-Z/OP1 made through POST …/contexts (no short name stored) made the envelope a 500."""
+    s = stack
+    _, rev = ready13(s)
+    point = {"context_type": "OPERATING_POINT", "key": "ENV-Z/OP1", "variables": {}}
+    assert s.client.post(f"/api/v1/revisions/{rev}/contexts", json=point).status_code == 201
+    before = etag(s, rev), contexts(s, rev)
+    body = problem(envelope(s, rev, "ENV-Z", {"OP1": {}, "OP2": {}}), 409, "RESOURCE_EXISTS")
+    assert body["details"]["names"] == ["ENV-Z/OP1"]
+    assert (etag(s, rev), contexts(s, rev)) == before

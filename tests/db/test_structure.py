@@ -277,9 +277,26 @@ def test_r11_th_case_reported_until_declared_not_connected(s1):
 
 def test_r11_nc_and_in_a_net_is_a_finding(s1):
     s1.inst()
-    s1.svc.declare_not_connected(s1.ctx, s1.rev, "sys/inverter[1]/leg[A]/S_hi.HV", "test")
+    term = "sys/inverter[1]/leg[A]/S_hi.HV"
+    # UI-02 (PR-UI02-016, PROPOSED): the service now refuses to declare a terminal that is in a net (F_topology T-3)
+    with pytest.raises(PortError) as e:
+        s1.svc.declare_not_connected(s1.ctx, s1.rev, term, "test")
+    assert_code(e, "BINDING_EXISTS")
+    # the structure check still reports such a pair when it is stored (for example a declaration made before the
+    # guard existed): the row is written as WP4A directly
+    (obj, otype, tdef), = s1.q("SELECT o.id, o.object_type_id, t.id FROM wp4a.design_object o JOIN wp4a.terminal_def t "
+                               "ON t.object_type_id = o.object_type_id WHERE o.design_revision_id = %s "
+                               "AND o.path = 'sys/inverter[1]/leg[A]/S_hi' AND t.name = 'HV'", (s1.rev,))
+    did = uuid.uuid4()
+    with unit_of_work(s1.conn, "peep_wp4a", s1.tenant) as c:         # entity and subtype in one transaction (deferred check)
+        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,'TERMINAL_NC_DECLARATION',true,'CONTENT',%s)", (s1.tenant, did, s1.rev))
+        c.execute("INSERT INTO wp4a.terminal_nc_declaration (tenant_id, id, design_revision_id, design_object_id, "
+                  "object_type_id, terminal_def_id, terminal_index, reason, actor_id) "
+                  "VALUES (%s,%s,%s,%s,%s,%s,'','FIXTURE: stored before the guard',%s)",
+                  (s1.tenant, did, s1.rev, obj, otype, tdef, s1.world.user))
     f = s1.svc.validate_structure(s1.ctx, s1.rev).findings
-    assert any(x.code == "CV-02" and x.element_path == "sys/inverter[1]/leg[A]/S_hi.HV" for x in f)
+    assert any(x.code == "CV-02" and x.element_path == term and "member of a net" in x.message for x in f)
 
 
 def test_r11_unknown_terminal(s1):

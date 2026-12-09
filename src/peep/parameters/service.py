@@ -311,6 +311,12 @@ class ParameterServiceImpl:
             taken = [r[0] for r in c.execute(
                 "SELECT legacy_key FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = ANY(%s) "
                 "ORDER BY 1", (revision, list(named_points))).fetchall()]
+            clash = [r[0] for r in c.execute(
+                "SELECT key FROM wp3.operating_context WHERE design_revision_id = %s AND key = ANY(%s) ORDER BY 1",
+                (revision, [f"{key}/{n}" for n in named_points])).fetchall()]
+            if clash:                                             # PR-UI02-017: a context made through POST …/contexts
+                raise PortError("RESOURCE_EXISTS", f"context {', '.join(clash)} already exists in this revision",
+                                details={"kind": "context", "names": clash})
             if taken:                                             # a point's short name is unique in the revision (0004)
                 raise PortError("RESOURCE_EXISTS", f"operating point name {', '.join(taken)} is already used in this "
                                 "revision", details={"kind": "operating point", "names": taken})

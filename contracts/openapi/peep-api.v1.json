@@ -1582,7 +1582,8 @@
         "description": "Declare one terminal NOT_CONNECTED, with the reason (NEW, task UI-02; S2ST-N-04 PROPOSED; S1 §7.2 I-8\n``declare_not_connected``). The reason is the engineer's statement; it is never defaulted.",
         "properties": {
           "reason": {
-            "description": "Why the terminal is left unconnected",
+            "description": "Why the terminal is left unconnected; at most 2000 characters (UI02-N-21, PROPOSED); stored trimmed",
+            "maxLength": 2000,
             "minLength": 1,
             "pattern": "\\S",
             "title": "Reason",

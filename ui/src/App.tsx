@@ -99,7 +99,9 @@ function Routes() {
     case "project": return <ProjectPage id={r.id} />;
     case "product": return <ProductPage id={r.id} />;
     case "variant": return <VariantPage id={r.id} />;
-    case "revision": return <RevisionPage id={r.id} />;
+    // keyed by the design: nothing of the previous design stays on screen or is requested once the address names
+    // another (PR-UI02-014)
+    case "revision": return <RevisionPage key={r.id} id={r.id} />;
     case "packages": return <PackagesPage />;
     default: return <div className="card"><h2>Page not found</h2><p><a href={href.projects()}>Go to the projects</a></p></div>;
   }

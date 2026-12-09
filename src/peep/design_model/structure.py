@@ -831,6 +831,12 @@ class StructureServiceImpl:
             if not reason.strip():                                # the table refuses it too; a plain refusal, not a 500
                 raise PortError("REQ_SCHEMA_INVALID", "a NOT_CONNECTED declaration needs a reason",
                                 details={"field": "reason"})
+            if c.execute("SELECT 1 FROM wp4a.net_membership WHERE design_object_id = %s AND terminal_def_id = %s "
+                         "AND terminal_index = %s", (obj, tdef, tidx)).fetchone():
+                # PR-UI02-016 (PROPOSED): F_topology T-3 "exactly one net or a NOT_CONNECTED declaration"; a connected
+                # terminal is refused before the insert (an existing catalogued code; a dedicated one is an owner choice)
+                raise PortError("BINDING_EXISTS", f"terminal {terminal_path_} is a member of a net; it cannot be declared "
+                                "NOT_CONNECTED", element_path=terminal_path_, details={"element_path": terminal_path_})
             if c.execute("SELECT 1 FROM wp4a.terminal_nc_declaration WHERE design_object_id = %s AND terminal_def_id = %s "
                          "AND terminal_index = %s", (obj, tdef, tidx)).fetchone():
                 # one declaration per terminal (UNIQUE in 0003); UI-02 (S2ST-N-04, PROPOSED): a repeat is a refusal

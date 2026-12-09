@@ -32,6 +32,10 @@ export function Conditions({ items, blocking }: { items: Precondition[]; blockin
 }
 
 const WORKING_REPORTED = new Set(["P6", "P7"]);
+/** What the recorded freeze assessment says about the run (S1 §4.9: PASS / FAIL / UNKNOWN from FEASIBLE / INFEASIBLE /
+ *  INCOMPLETE, stale or missing). A word without an entry is shown as it is. */
+const RECORDED_WORDS: Record<string, string> = { PASS: " (the run is FEASIBLE and current)", FAIL: " (the run is INFEASIBLE)",
+  UNKNOWN: " (the run is INCOMPLETE, stale or missing; see the basis below)" };
 
 /** Submit, return, reject and WORKING freeze, as the state allows (OD-03 lifecycle; GC-06: you freeze your own design).
  * The RELEASE check shows P1–P9 without freezing: a RELEASE freeze needs a second person (GC-06; OD-TEN-4 / V.4). */
@@ -110,8 +114,12 @@ export function Lifecycle({ rev, w, onFreeze, onOpenRun }: { rev: Revision; w: W
         new design from it on the variant page.</p>}
       {rev.state === "REJECTED" && <p>Rejected. It can no longer change; start a new design on the variant page.</p>}
       {freeze && (
-        <div className={"result " + (freeze.passed ? "ok" : "bad")} role="status">
-          <strong>{freeze.passed ? "Freeze passed." : "Freeze not passed."}</strong>
+        <div className={"result " + (!freeze.passed ? "bad" : freeze.assessment === "PASS" ? "ok" : "open")} role="status"
+          aria-label="Freeze result">
+          <strong>{freeze.passed ? `Freeze passed: frozen as ${freeze.freeze_class}` : "Freeze not passed."}
+            {freeze.passed && <>; recorded assessment {freeze.assessment ?? "none"}{RECORDED_WORDS[freeze.assessment ?? ""] ?? ""}.</>}</strong>
+          {freeze.passed && freeze.assessment !== "PASS" && <div className="small">A WORKING freeze does not need a FEASIBLE
+            assessment; it records what PEEP found. The design is not shown as good.</div>}
           <Coverage items={freeze.preconditions} />
           <Conditions items={freeze.preconditions} blocking={(p) => freeze.freeze_class !== "WORKING" || !WORKING_REPORTED.has(p)} />
           <FreezeRun freeze={freeze} onOpenRun={onOpenRun} />
