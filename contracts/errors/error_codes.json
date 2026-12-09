@@ -189,6 +189,18 @@
       "user_message": "{definition} at {context_key} is set by the envelope generator"
     },
     {
+      "code": "GENERATED_BINDING_UNRESOLVED",
+      "http_status": null,
+      "retryable": "no",
+      "meaning": "Run finding, not a request error: a binding stored with a generated operating point no longer resolves to a bindable of the revision (no active path, alias or merged net); the point reads UNKNOWN there, never the DESIGN_WIDE value",
+      "owner": "WP3",
+      "source": "Rev 3.0 B.5, E.6 (S3-ENV, DR-071 item 2, PR-S3ENV-001); catalogued at integration (S3-INT)",
+      "http_mapping": "NEW",
+      "surface": "FINDING",
+      "severity": "ERROR",
+      "user_message": "Generated binding {definition}@{path} of {context_key} no longer resolves; the point reads UNKNOWN"
+    },
+    {
       "code": "GENERATOR_POINT_LIMIT",
       "http_status": 422,
       "retryable": "no",

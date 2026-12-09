@@ -52,10 +52,10 @@ OI-090,"Loss and ripple methods for SPWM_3H, SVPWM and DPWM60",WP5 owner,S3 exit
 OI-088,"Ambient temperature is a stage parameter, not an operating-context variable",WP5 owner,S3-ENV,OPEN
 OI-089,Heatsink limit T_h ≤ heatsink limit (G-08 item 9) is not built,WP5 owner,S3-SEL,OPEN
 OI-110,"Margin of the derating rule is entered, not from rules.derating",WP3 owner,S3 exit,OPEN
-OI-111,Topology lineage and loss-method resolution after S3-THERM,Integration author,S3 integration,OPEN
+OI-111,Topology lineage and loss-method resolution after S3-THERM,Integration author,S3 integration,CLOSED — PROPOSED (S3-INT): merged topology topo.inverters 2.12.0 / topology 1.12.0 built on both lines (OI-097); the draft re-run of designs on topo.inverters 2.7.0 (^1.0 now resolving to methods.losses 1.1.0) is stated in tasks/S3-INT/RESULT_r1.md for the release notes
 OI-095,WP5 reads WP4A topology constraints directly,WP4A owner,S3,OPEN — DEFERRED (S3-COMP review rounds 1–2)
 OI-096,"A draft run reads the live component-library rows, not the section D content hash",WP5 owner,S3-IMP,OPEN — DEFERRED (S3-COMP review rounds 1–2)
-OI-097,Package versions of the parallel S3 tasks,Lead at merge,S3 merge,OPEN — PROPOSED (S3-MAG)
+OI-097,Package versions of the parallel S3 tasks,Lead at merge,S3 merge,"CLOSED — PROPOSED (S3-INT): topo.inverters 2.12.0 / topology 1.12.0 built by tools/packages/build_s3int_packages.py from the published 2.6.0, 2.10.0 and 2.11.0 files; tests/contracts/test_s3int_packages.py checks that 1.12.0 keeps every binding, slot, object type and constraint of 1.11.0 and 1.10.0 (except 1.10.0's two 1.5.0 bindings that S3-LOSS replaced); 2.10.0 and 2.11.0 stay published"
 OI-098,Steinmetz validity domain and B_sat are not checked,WP5 owner + MOD-07 owner,before real cores (S3-Q2),OPEN — PROPOSED (S3-MAG)
 OI-099,Winding AC resistance (Dowell) not built,WP5 owner,S4,OPEN — PROPOSED (S3-MAG)
 OI-100,The G-11 constraint 10·f_out < f_r < f_sw/2 is not a rule,WP5 owner,S3 exit,OPEN — PROPOSED (S3-MAG)
@@ -65,3 +65,4 @@ OI-131,"ENUM ranges and collapse exclusions (""mode BATTERY ⇒ V_in irrelevant"
 OI-132,Variables of hand-made named points are not read by runs,Owner,S3 exit,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
 OI-133,The point limit (1000 per envelope) has no source value,WP3 owner,S3-SEL,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
 OI-134,Two entered-value rules not applied to generated values,WP3 owner,S3 exit,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
+OI-140,Per-result staleness of a method that reads every operating context,WP5 owner,S3 stage review,OPEN — found at integration (S3-INT); owner question

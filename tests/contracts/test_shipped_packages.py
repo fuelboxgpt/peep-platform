@@ -20,8 +20,8 @@ def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     # S3-METH-A added params.core 1.3.0, five method packages, topo.inverters 2.5.0 and topo.dclinks 1.1.0;
     # S3-COMP added params.core 1.4.0 and topo.inverters 2.6.0; S3-LOSS params.core 1.5.0, methods.losses 1.0.0 and
     # topo.inverters 2.7.0; S3-THERM params.core 1.6.0, methods.losses 1.1.0, methods.thermal 1.0.0, topo.inverters 2.11.0;
-    # S3-MAG params.magnetics 1.0.0, methods.magnetics 1.0.0 and topo.inverters 2.10.0
-    assert len(good) == 30 and problems == []
+    # S3-MAG params.magnetics 1.0.0, methods.magnetics 1.0.0 and topo.inverters 2.10.0; S3-INT the merged topo.inverters 2.12.0
+    assert len(good) == 31 and problems == []
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:
         assert p.get("label"), p["package"]
