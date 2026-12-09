@@ -131,7 +131,9 @@ export type ReplayRun = { run_id: string; idempotency_key: string; result: strin
   named_by_freeze?: boolean };
 export type Replay = { id: string; revision_id: string; outcome: string; lockfile_hash: string | null;
   integrity: { lockfile_hash_ok: boolean | null; package_hashes_ok: boolean | null; structure_hashes_ok: boolean | null;
-    content_hash_ok: boolean | null; method_hashes_ok: boolean | null; mismatches: string[] };
+    content_hash_ok: boolean | null; method_hashes_ok: boolean | null;
+    /** Stored results and evidence give each run's output hash (S2-ST, PR-S2ST-004); absent on older reports. */
+    stored_results_ok?: boolean | null; mismatches: string[] };
   runtime: { pinned: Record<string, unknown> | null; now: Record<string, unknown>; differences: string[]; information: string[];
     note: string | null };
   runs: ReplayRun[]; created_at: string };

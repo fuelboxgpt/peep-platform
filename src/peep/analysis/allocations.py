@@ -39,8 +39,11 @@ from uuid import UUID
 import psycopg
 
 from peep.db.session import as_module, unit_of_work
-from peep.parameters.units import UnitError, same_dimension
+from peep.parameters import revision_port as wp3_port
+from peep.parameters.definitions import range_violation, show_range
+from peep.parameters.units import UnitError, convert, same_dimension
 from peep.revision import lockfile as wp2_lockfile
+from peep.revision import milestones as wp2_milestones
 from peep.revision import requirements as wp2_req
 from peep.revision import state_port as wp2
 from peep.shared.actors import ActorKind
@@ -87,6 +90,38 @@ class AllocationInfo:
     instance: ConstraintInstanceInfo
     findings: tuple[str, ...]            # blocking findings (P1 fails), then notes
     blocking: tuple[bool, ...]           # one flag per finding (PR-S2RUNA-001: no substring matching)
+
+
+def resolve_bind(stage: str, bind: str) -> str:
+    """The element path of a ``self`` / ``self:PORT`` bind at a stage."""
+    return stage if bind == "self" else f"{stage}:{bind.split(':', 1)[1]}"
+
+
+def locked_input(c, revision: UUID, stage_path: str, definition: str, bind: str) -> tuple[str, str] | None:
+    """(lock stage, passed milestone) when an ENTERED value of ``definition`` at this input (in any context) is locked
+    by a milestone recorded on the revision, else None (AIB §8.2; S1 T2-19). Call as ``peep_wp5``."""
+    with as_module(c, "peep_wp2"):
+        passed = wp2_milestones.passed(c, revision)
+    if passed is None:
+        return None
+    path = resolve_bind(stage_path, bind)
+    with as_module(c, "peep_wp3"):
+        stages = [ls for p, k, _, ls in wp3_port.lock_stages(c, revision) if p == path and k == definition]
+    hit = sorted((ls for ls in stages if wp2_milestones.locked(ls, passed)), key=wp2_milestones.ORDER.index)
+    return (hit[0], passed) if hit else None
+
+
+def _refuse_locked_input(c, revision: UUID, stage_path: str, definition: str, bind: str, what: str) -> None:
+    """PR-S2ST-015 (PROPOSED, S2ST-N-10): a requirement allocated to an input replaces the value entered there
+    (DR-057 item 2). Once a milestone locks that entered value, nothing may change what the calculation reads in its
+    place: LOCK_STAGE_PASSED, as for the value itself (AIB §8.2 "can change only through a change request")."""
+    hit = locked_input(c, revision, stage_path, definition, bind)
+    if hit:
+        raise PortError("LOCK_STAGE_PASSED",
+                        f"{definition} at {resolve_bind(stage_path, bind)} is locked at {hit[0]} and the milestone "
+                        f"{hit[1]} is recorded on this revision; {what} would change the value the calculation uses, "
+                        "which needs a change request",
+                        details={"definition": definition, "lock_stage": hit[0], "milestone": hit[1]})
 
 
 def method_bind(bind: str) -> str:
@@ -141,6 +176,10 @@ class AllocationServiceImpl:
                 req = wp2_req.requirement_by_key(c, revision, spec.requirement)
             if req is None:
                 raise PortError("RESOURCE_NOT_FOUND", f"requirement {spec.requirement} not found in this revision")
+            _refuse_locked_input(c, revision, spec.stage_path, spec.input_definition, spec.input_bind,
+                                 f"allocating requirement {spec.requirement} to it")
+            # the definitions this allocation reads, in the version a draft is to use (PR-S2ST-013 option a)
+            adopt_definitions(c, self.tenant, revision, (spec.input_definition, spec.checked_definition))
             key, definition, inputs = compile_allocation(c, revision, spec, req)
             self._conflict(c, revision, spec, req.id)          # DIRECT or DERIVED: one source per input
             dup = c.execute(
@@ -166,6 +205,7 @@ class AllocationServiceImpl:
                                        spec.checked_definition, spec.checked_bind, spec.comparator, spec.severity))
             self._register(c, "CONSTRAINT_INSTANCE", iid, revision)
             _insert_instance(c, self.tenant, revision, iid, aid, spec.stage_path, key, definition, inputs)
+            adopt_definitions(c, self.tenant, revision)        # every parameter the new instance reads
             return next(a for a in _infos(c, revision) if a.id == aid)
 
     def delete(self, ctx: CallContext, revision: UUID, allocation: UUID) -> None:
@@ -173,6 +213,10 @@ class AllocationServiceImpl:
         self._human(ctx)
         with self._uow() as c:
             self._editable(c, revision, ctx)
+            row = c.execute("SELECT stage_path, input_definition, input_bind FROM req.requirement_allocation "
+                            "WHERE id = %s AND design_revision_id = %s", (allocation, revision)).fetchone()
+            if row:                                            # PR-S2ST-015: the locked value would count again
+                _refuse_locked_input(c, revision, *row, "removing the requirement allocated to it")
             if not c.execute("DELETE FROM req.requirement_allocation WHERE id = %s AND design_revision_id = %s "
                              "RETURNING id", (allocation, revision)).fetchone():
                 raise PortError("RESOURCE_NOT_FOUND", f"allocation {allocation} not found in this revision")
@@ -236,35 +280,172 @@ class _Def:
     applies_to: list[str]
     package_version_id: UUID
     value_forms: tuple[str, ...] = ()
+    validity: dict[str, Any] | None = None       # declared validity range in ``unit`` (S2-ST; OI-063)
+    package: str = ""                            # "package_id version" of the defining package, for messages
 
 
-def _definition(c, revision: UUID, key: str) -> _Def:
-    """The parameter definition the revision uses: a version from a package pinned in lockfile section A first
-    (PR-S2RUNA-005); if none is pinned yet, as WP3 picks it (own tenant before SYSTEM, then the highest version)."""
+def _definitions(c, revision: UUID, key: str) -> tuple[_Def, _Def, set[UUID]]:
+    """(the definition the revision uses, the newest visible definition, the package ids pinned in section A).
+
+    *Uses*: a version from a package pinned in lockfile section A first (PR-S2RUNA-005); if none is pinned yet, as WP3
+    picks it. *Newest*: as WP3 picks for a new value — own tenant before SYSTEM, then the highest version."""
     with as_module(c, "peep_wp2"):
         pinned = wp2_lockfile.pinned_package_ids(c, revision)
-    rows = c.execute("SELECT d.unit, d.bindable_kind, d.applies_to, p.version, d.tenant_id IS NULL, p.id, d.value_forms "
+    rows = c.execute("SELECT d.unit, d.bindable_kind, d.applies_to, p.version, d.tenant_id IS NULL, p.id, d.value_forms, "
+                     "d.content->'validity', p.package_id "
                      "FROM wp3.parameter_definition_version d JOIN wp2.package_version p ON p.id = d.package_version_id "
                      "WHERE d.key = %s", (key,)).fetchall()
     if not rows:
         raise PortError("DEFINITION_NOT_FOUND", f"parameter definition {key} is not visible")
-    rows.sort(key=lambda r: (r[5] not in pinned, r[4], [-int(x) for x in r[3].split(".")]))
-    unit, kind, applies, _, _, pv, forms = rows[0]
-    return _Def(key, unit or "", kind, list(applies or []), pv, tuple(forms or ()))
+
+    def make(r) -> _Def:
+        unit, kind, applies, ver, _, pv, forms, validity, pkg = r
+        return _Def(key, unit or "", kind, list(applies or []), pv, tuple(forms or ()), validity or None, f"{pkg} {ver}")
+
+    def rank(r):
+        return (r[4], [-int(x) for x in r[3].split(".")])
+    return (make(min(rows, key=lambda r: (r[5] not in pinned, *rank(r)))), make(min(rows, key=rank)), pinned)
+
+
+def _definition(c, revision: UUID, key: str) -> _Def:
+    """The parameter definition the revision uses: a version from a package pinned in lockfile section A first
+    (PR-S2RUNA-005); if none is pinned yet, as WP3 picks it (own tenant before SYSTEM, then the highest version).
+    This is what a run, a freeze and a replay read, so a frozen revision keeps the definitions it pinned (S1 T2-01)."""
+    return _definitions(c, revision, key)[0]
+
+
+def _ranged(c, revision: UUID, key: str) -> _Def:
+    """The definition whose validity range a WRITE is checked against (PR-S2ST-013): the one the revision uses when it
+    declares a range, otherwise the newest visible version when that one does. So a requirement allocated or edited in
+    a design that still pins an older parameter package obeys the range declared since, as a value entry does (WP3
+    ``_ranged``). Never used by a run or a replay: those read ``_definition`` only."""
+    used, newest, _ = _definitions(c, revision, key)
+    return used if used.validity or not newest.validity else newest
+
+
+def _target(c, revision: UUID, key: str) -> tuple[_Def, bool, bool]:
+    """(the definition a DRAFT is to use for ``key``, whether its package is pinned in section A, whether it differs
+    from the one in use because it brings a validity range). PR-S2ST-013 option (a): when the version in use declares
+    no range and the newest visible version does, the newest is the target."""
+    used, newest, pinned = _definitions(c, revision, key)
+    adopt = not used.validity and bool(newest.validity) and newest.package_version_id != used.package_version_id
+    target = newest if adopt else used
+    return target, target.package_version_id in pinned, adopt
+
+
+def _params(node: Any) -> Iterator[str]:
+    """Every parameter key an expression tree names."""
+    if isinstance(node, dict):
+        if isinstance(node.get("param"), str):
+            yield node["param"]
+        for v in node.values():
+            yield from _params(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _params(v)
+
+
+def rule_definition_keys(c, revision: UUID, extra: tuple[str | None, ...] = ()) -> list[str]:
+    """The parameter definitions the revision's rules and allocations read: every parameter of every constraint
+    instance, and the input and checked definitions of every allocation (plus ``extra``), in code-point order."""
+    keys = {k for k in extra if k}
+    for (definition,) in c.execute("SELECT definition FROM wp5.constraint_instance WHERE design_revision_id = %s",
+                                   (revision,)).fetchall():
+        keys |= set(_params(definition))
+    for idef, cdef in c.execute("SELECT input_definition, checked_definition FROM req.requirement_allocation "
+                                "WHERE design_revision_id = %s", (revision,)).fetchall():
+        keys |= {k for k in (idef, cdef) if k}
+    return sorted(keys)
+
+
+def _targets(c, revision: UUID, extra: tuple[str | None, ...] = ()) -> list[tuple[str, _Def, bool, bool]]:
+    out = []
+    for k in rule_definition_keys(c, revision, extra):
+        try:
+            out.append((k, *_target(c, revision, k)))
+        except PortError:
+            continue                                   # an unknown parameter is the type check's finding
+    return out
+
+
+def referenced_packages(c, revision: UUID) -> set[UUID]:
+    """WP5's part of "the packages the revision's content references" (WP2 pins them at submit and P1 checks them at
+    freeze): the package of every parameter definition the rules and allocations read, in the version a DRAFT is to
+    use (``_target``). Call as ``peep_wp5``."""
+    return {d.package_version_id for _, d, _, _ in _targets(c, revision)}
+
+
+def adopt_definitions(c, tenant: UUID, revision: UUID, extra: tuple[str | None, ...] = ()) -> list[str]:
+    """DRAFT only (PR-S2ST-013 option a, PROPOSED S2ST-N-11): pin in lockfile section A the package of every parameter
+    definition the rules and allocations read. Where the version in use declares no validity range and the newest
+    visible version does, that newest version is pinned, so the run, the freeze and every replay read the same range
+    from then on (``_definition`` prefers the highest pinned version). Returns one NOTE line per adopted range.
+    Call as ``peep_wp5`` inside a transaction that holds the revision."""
+    notes = []
+    for k, d, is_pinned, adopt in _targets(c, revision, extra):
+        if is_pinned:
+            continue
+        with as_module(c, "peep_wp2"):
+            wp2_lockfile.pin_packages(c, tenant, revision, d.package_version_id)
+        if adopt:
+            notes.append(f"NOTE: {k}: the permitted range ({show_range(d.validity, d.unit)}) declared by {d.package} "
+                         "now applies to this design; that package is recorded in lockfile section A")
+    return notes
+
+
+def unadopted_ranges(c, revision: UUID) -> list[str]:
+    """Blocking findings for a revision that can no longer adopt (IN_REVIEW): a newer visible version of a definition
+    its rules read declares a validity range the revision has not recorded. It must go back to draft, where the next
+    run, allocation or submit records the package (PR-S2ST-013, -023)."""
+    return [f"{k}: {d.package} declares a permitted range ({show_range(d.validity, d.unit)}) that this design has not "
+            "recorded in its lockfile, so it cannot be frozen as it is; return the design to draft and submit it "
+            "again (submitting, an allocation or a run records the package)"
+            for k, d, is_pinned, adopt in _targets(c, revision) if adopt and not is_pinned]
+
+
+def range_finding(d: _Def, value: float, unit: str | None) -> str | None:
+    """Text of a validity-range violation of ``value`` for definition ``d``, or None (PR-S2ST-003; OI-063). A unit of
+    another dimension is not this check's finding (UNIT_DIMENSION_MISMATCH and the type check report it)."""
+    if not d.validity:
+        return None
+    try:
+        bad = range_violation(convert(float(value), unit, d.unit), d.validity)
+    except (UnitError, TypeError, ValueError):
+        return None
+    if bad is None:
+        return None
+    return f"{d.key} = {float(value):g} {unit or ''}".rstrip() + f" is outside its declared validity range ({show_range(d.validity, d.unit)})"
+
+
+def _requirement_range(d: _Def, req: wp2_req.Requirement) -> None:
+    """A requirement value allocated to an input obeys the input's validity range (PR-S2ST-003)."""
+    if req.unknown or req.value is None:
+        return
+    bad = range_finding(d, req.value, req.unit)
+    if bad:
+        raise PortError("PARAM_RANGE_VIOLATION", f"requirement {req.key}: {bad}",
+                        details={"definition": d.key, "requirement": req.key, "value": req.value,
+                                 "unit": req.unit or "", "range": f"range ({show_range(d.validity, d.unit)})",
+                                 "validity": d.validity, "validity_unit": d.unit})
+
+
+def stage_ports(c, tr: UUID) -> tuple[str, dict[str, str]]:
+    """(root object type key, port name -> port type key) of a topology revision's stage object."""
+    root, root_key = c.execute("SELECT o.id, o.key FROM wp4a.topology_revision r JOIN wp4a.object_type o "
+                               "ON o.id = r.root_object_type_id WHERE r.id = %s", (tr,)).fetchone()
+    return root_key, dict(c.execute("SELECT d.name, t.key FROM wp4a.port_def d JOIN wp4a.port_type t "
+                                    "ON t.id = d.port_type_id WHERE d.object_type_id = %s", (root,)).fetchall())
 
 
 def _check_bind(c, tr: UUID, d: _Def, bind: str) -> None:
     """The bind must reach a port of the stage's root object (or the root itself) to which the definition applies:
     bindable kind and ``applies_to`` (object type for ``self``, port type for ``self:PORT``) (PR-S2RUNA-004)."""
-    root, root_key = c.execute("SELECT o.id, o.key FROM wp4a.topology_revision r JOIN wp4a.object_type o "
-                               "ON o.id = r.root_object_type_id WHERE r.id = %s", (tr,)).fetchone()
+    root_key, ports = stage_ports(c, tr)
     if bind == "self":
         if d.bindable_kind != "DESIGN_OBJECT" or root_key not in d.applies_to:
             raise PortError("ALLOCATION_TARGET_INVALID", f"{d.key} does not apply to the stage object {root_key}",
                             details={"definition": d.key, "bind": bind})
         return
-    ports = dict(c.execute("SELECT d.name, t.key FROM wp4a.port_def d JOIN wp4a.port_type t ON t.id = d.port_type_id "
-                           "WHERE d.object_type_id = %s", (root,)).fetchall())
     name = bind.split(":", 1)[1]
     if name not in ports:
         raise PortError("ALLOCATION_TARGET_INVALID", f"the stage object {root_key} has no port {name}",
@@ -303,6 +484,7 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
     d_in = _definition(c, revision, spec.input_definition)
     if req.unit is not None:                                  # known or UNKNOWN: a given unit is checked (PR-S2RUNA-002)
         _dims(req.unit, d_in.unit, spec.input_definition)
+    _requirement_range(_ranged(c, revision, spec.input_definition), req)     # the newest declared range (PR-S2ST-013)
     source = {"requirement": req.key}
     if spec.kind == "DIRECT":
         (rules,), = c.execute("SELECT constraints FROM wp4a.topology_revision WHERE id = %s", (tr,)).fetchall()
@@ -441,6 +623,28 @@ def remove_for_requirement(c, revision: UUID, requirement_id: UUID) -> int:
                          "RETURNING id", (revision, requirement_id)).fetchall())
 
 
+def check_requirement_lock(c, revision: UUID, req: wp2_req.Requirement, what: str) -> None:
+    """LOCK_STAGE_PASSED when the requirement is allocated to an input whose entered value a recorded milestone locks:
+    WP2 calls this before it changes the value of, or deletes, such a requirement (PR-S2ST-015). Call as ``peep_wp5``."""
+    for sp, idef, ibind in c.execute("SELECT stage_path, input_definition, input_bind FROM req.requirement_allocation "
+                                     "WHERE design_revision_id = %s AND requirement_id = %s ORDER BY 1, 2, 3",
+                                     (revision, req.id)).fetchall():
+        _refuse_locked_input(c, revision, sp, idef, ibind, f"{what} requirement {req.key}")
+
+
+def check_requirement_ranges(c, revision: UUID, req: wp2_req.Requirement) -> None:
+    """PARAM_RANGE_VIOLATION when the requirement's (new) value is outside the validity range of an input it is
+    allocated to: WP2 calls this before it stores a changed requirement (PR-S2ST-003). Call as ``peep_wp5``."""
+    for (idef,) in c.execute("SELECT DISTINCT input_definition FROM req.requirement_allocation "
+                             "WHERE design_revision_id = %s AND requirement_id = %s ORDER BY 1",
+                             (revision, req.id)).fetchall():
+        try:
+            d = _ranged(c, revision, idef)             # the newest declared range (PR-S2ST-013)
+        except PortError:
+            continue                                   # the allocation finding reports a missing definition
+        _requirement_range(d, req)
+
+
 def serialise(c, revision: UUID) -> list[dict[str, Any]]:
     """Allocations by requirement key and target, with the compiled instance's key and hash (no row UUIDs)."""
     return [{"requirement": a.requirement, "kind": a.spec.kind, "stage_path": a.spec.stage_path,
@@ -461,4 +665,8 @@ def allocation_findings(c, revision: UUID) -> tuple[list[str], list[str]]:
     for a in _infos(c, revision):
         for b, t in zip(a.blocking, a.findings, strict=True):
             (blocking if b else notes).append(t)
+    with as_module(c, "peep_wp2"):
+        state = wp2.revision_state(c, revision)
+    if state == "IN_REVIEW":                           # a DRAFT adopts at its next run, allocation or submit
+        blocking += unadopted_ranges(c, revision)
     return blocking, notes

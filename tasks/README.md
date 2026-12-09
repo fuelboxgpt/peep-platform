@@ -8,7 +8,7 @@
 |---|---|---|
 | Owner | Parvez | Approves task packets, takes decisions, merges to `main`. The only role that can mark anything APPROVED. |
 | Author | Claude | Writes deliverables on the task branch; writes the result report; responds to every review finding. |
-| Independent reviewer | ChatGPT / Codex | Reviews the packet before work starts and the deliverables after; writes review records; never edits deliverables. |
+| Independent reviewer | ~~ChatGPT / Codex~~ A separate independent Claude agent that has not seen the authoring work, per task and per whole stage (DR-061, owner decision of 2026-12-09) | Reviews the packet before work starts and the deliverables after; writes review records; never edits deliverables. |
 
 ## Lifecycle of one task
 
@@ -32,7 +32,7 @@
 
 - Nothing reaches `main` without the owner's merge.
 - Status words: PROPOSED until the owner records APPROVED. An AI review never approves.
-- Review contract: outcomes, severities, coverage statuses and closure values follow the EWO design §8.3 (see the task packet §0). Finding IDs: `CX-<task>-P-<nnn>` (packet review), `CX-<task>-D-<nnn>` (deliverable review), `CL-<task>-<nnn>` (author self-findings). Every finding gets a response: ACCEPTED, REJECTED (with justification) or DEFERRED (with owner and gate).
+- Review contract: outcomes, severities, coverage statuses and closure values follow the EWO design §8.3 (see the task packet §0). Finding IDs: `CX-<task>-P-<nnn>` (packet review), `CX-<task>-D-<nnn>` (deliverable review), `CL-<task>-<nnn>` (author self-findings); reviews by an independent Claude agent use `PR-<task>-<nnn>` (as in use since CL-07), the S2 stage review `PR-S2ST-<nnn>` (DR-061). Every finding gets a response: ACCEPTED, REJECTED (with justification) or DEFERRED (with owner and gate).
 - The reviewer writes only `REVIEW_*` files; the author never edits them.
 - CI must be green on the branch before the result report is written.
 - Reports are claims. Evidence (files, test output, commit hashes) must be referenced.
@@ -46,14 +46,22 @@
   - **A working web UI** is built within the 30 days, from S2 on, alongside the API.
   - **Parallel agents** may author independent tasks (for example CL-04b, the OD-01 engine comparison, CL-09) on their own branches under the same rules, including step 6a.
 - Owner decisions of 2026-12-05, answered before 23:52 IST (question card in the Claude session; git time of commit `fede301`; Codex budget limited until its monthly reset):
-  - **Review strategy.** Every task gets an independent Claude review (step 6a, an agent that has not seen the authoring work, on its own worktree) as its review gate before the owner merges. Codex reviews once per phase: one full review of S1 now, one full review of S2 at the end of S2. The author still gives the owner complete, paste-ready prompts. An AI review never approves (V.4); the owner merges.
+  - **Review strategy.** Every task gets an independent Claude review (step 6a, an agent that has not seen the authoring work, on its own worktree) as its review gate before the owner merges. ~~Codex reviews once per phase: one full review of S1 now, one full review of S2 at the end of S2.~~ (Replaced by DR-061, 2026-12-09: the review of a whole stage is done by a separate independent Claude agent, review only; the S1 stage review by Codex stands as history.) The author still gives the owner complete, paste-ready prompts. An AI review never approves (V.4); the owner merges.
   - **Author self-check before any review (mandatory).** Before handing a task to any reviewer the author records in the result report that:
     1. every requirement in the task packet was checked against its source text (quote the clause or decision ID); a requirement that cannot be met is put to the owner as a question before the review, never listed as a "gap" or deferred by a scope note;
     2. every claim and every NEW item in the result report was checked line by line against the code and tests;
     3. every test goes through the real public path (service, database, API), not a helper called by hand; a fix is proved by a test that fails without it;
     4. owner decisions (GA…GF items, OD-…, N-…) are applied word for word;
     5. each defect class found is swept across the codebase, and the sweep is reported.
-- Owner decision of 2026-12-06 (question card in the Claude session, after the S1-R merge) — **stage-end Codex review loop:**
-  when the once-per-stage Codex review finds defects, the author fixes them on a fix branch (`task/<stage>-CX`) with the
-  self-check, an independent Claude agent checks the fixes (step 6a), the owner merges, then Codex re-checks only the
-  fixed findings. At most 3 rounds, then the owner decides. The checkpoint passes when Codex accepts or the owner decides.
+- ~~Owner decision of 2026-12-06 (question card in the Claude session, after the S1-R merge) — **stage-end Codex review loop:**~~
+  ~~when the once-per-stage Codex review finds defects, the author fixes them on a fix branch (`task/<stage>-CX`) with the~~
+  ~~self-check, an independent Claude agent checks the fixes (step 6a), the owner merges, then Codex re-checks only the~~
+  ~~fixed findings. At most 3 rounds, then the owner decides. The checkpoint passes when Codex accepts or the owner decides.~~
+  (Replaced by the next item.)
+- Owner decision of 2026-12-09 (chat instruction; **DR-061**, APPROVED) — **stage reviews by an independent Claude agent:**
+  from S2 on, the review of a whole stage is done by a separate independent Claude agent (review only, no memory of the
+  authoring), not by Codex. Per-task reviews stay as they are (independent Claude agent until ACCEPT). The stage-review
+  loop is unchanged in form: findings → fix branch → author self-check → owner merge → the stage
+  reviewer re-checks the fixed findings; at most 3 rounds, then the owner decides. Findings are numbered
+  `PR-S2ST-nnn`. The S1 stage review by Codex (accepted, PR #17) stands as history. The
+  checkpoint passes when the stage reviewer accepts or the owner decides.

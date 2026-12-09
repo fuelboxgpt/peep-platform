@@ -8,6 +8,7 @@ publishing transaction; the scope trigger seals it to that transaction.
 from __future__ import annotations
 
 import json
+import math
 import uuid
 from typing import Any
 
@@ -59,9 +60,42 @@ def semantic_errors(pkg: dict[str, Any]) -> list[tuple[str, str]]:
                          f"{d['behaviour']} parameters are {allowed}, not {d['configurability']} (Rev 1.1 §8.3, E.8)"))
         if forms - S1_FORMS:
             errs.append((path + ".value_forms", f"{sorted(forms - S1_FORMS)} are not supported in S1 (artefact store, N-86)"))
+        rng = d.get("validity")
+        if rng is not None:                                     # NEW (S2-ST, OI-063): a range needs a numeric form
+            if not forms & _NUMERIC:
+                errs.append((path + ".validity", "a validity range is only meaningful for SCALAR or INTERVAL values"))
+            if "min_exclusive" in rng and "min" not in rng or "max_exclusive" in rng and "max" not in rng:
+                errs.append((path + ".validity", "min_exclusive / max_exclusive need their limit"))
+            if "min" in rng and "max" in rng and (rng["min"] > rng["max"] or (
+                    rng["min"] == rng["max"] and (rng.get("min_exclusive") or rng.get("max_exclusive")))):
+                errs.append((path + ".validity", "the validity range is empty"))
         if d["configurability"] == "FIXED":
             errs.append((path + ".configurability", "FIXED needs a fixed level, which definitions do not carry in S1"))
     return errs
+
+
+def range_violation(value: float, validity: dict[str, Any] | None) -> str | None:
+    """None when ``value`` (in the definition's canonical unit) is inside the declared validity range, otherwise the
+    violated limit as text (PARAM_RANGE_VIOLATION; OI-063, PR-S2ST-003). NaN is outside every range."""
+    if not validity:
+        return None
+    if math.isnan(value):
+        return "not a number"
+    lo, hi = validity.get("min"), validity.get("max")
+    if lo is not None and (value < lo or (value == lo and validity.get("min_exclusive"))):
+        return f"{'>' if validity.get('min_exclusive') else '>='} {lo:g}"
+    if hi is not None and (value > hi or (value == hi and validity.get("max_exclusive"))):
+        return f"{'<' if validity.get('max_exclusive') else '<='} {hi:g}"
+    return None
+
+
+def show_range(validity: dict[str, Any], unit: str) -> str:
+    parts = []
+    if "min" in validity:
+        parts.append(f"{'>' if validity.get('min_exclusive') else '>='} {validity['min']:g}")
+    if "max" in validity:
+        parts.append(f"{'<' if validity.get('max_exclusive') else '<='} {validity['max']:g}")
+    return " and ".join(parts) + (f" {unit}" if unit else "")
 
 
 def project(conn, pkg: dict[str, Any], package_version_id: uuid.UUID) -> None:

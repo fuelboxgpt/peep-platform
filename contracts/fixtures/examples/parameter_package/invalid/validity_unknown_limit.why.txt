@@ -1,0 +1,1 @@
+validity takes only min, max, min_exclusive and max_exclusive (S2-ST, OI-063); 'minimum' is not a limit name

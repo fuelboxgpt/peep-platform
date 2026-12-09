@@ -187,12 +187,15 @@ class RevisionService(Protocol):
 
     def list_replays(self, ctx: CallContext, revision: DesignRevisionId) -> list[ReplayReport]:
         """The revision's replay reports, newest first. Timeout: 5 s.
-        Errors: DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        Errors: REVISION_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def record_milestone(self, ctx: CallContext, revision: DesignRevisionId, lock_stage: str) -> None:
-        """S2. Timeout: 10 s.
-        Errors: LOCK_STAGE_PASSED, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """Record that the design passed a lock-stage milestone (S1 §7.2 I-1; AIB §8.2; N-14). DRAFT only. From then
+        on WP3 refuses a write to a value whose lock stage is at or before it (LOCK_STAGE_PASSED). Timeout: 10 s.
+        Errors: LOCK_STAGE_PASSED (this or a later milestone is already recorded), REVISION_NOT_EDITABLE,
+        REVISION_FROZEN, REVISION_NOT_FOUND, REVISION_CONFLICT, REQ_SCHEMA_INVALID, STATUS_NOT_PERMITTED,
+        DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
