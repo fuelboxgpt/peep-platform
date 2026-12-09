@@ -141,14 +141,22 @@ def fixture_packages(tag, methods, bindings, *, version, constraints=()):
 
 
 def chain_values(pf=0.95, v_dc=750.0, esr_mohm=15.0, point="OP1"):
-    """100 kW, 415 V, PF 0.95; V_dc 750 V (AS-02, entered as ASSUMED: no DC-source method is planned); FIXTURE ESR."""
+    """100 kW, 415 V, PF 0.95; V_dc 750 V (AS-02, entered as ASSUMED: no DC-source method is planned); FIXTURE ESR;
+    SPWM (entered with the point OP1; other designs add ``SPWM``)."""
     vals = [param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(100, "kW")),
             param(AC, "port.ac_3ph.v_ll_rms", "DESIGN_WIDE", v(415)),
             param(DC, "port.dc_bus.esr", "DESIGN_WIDE", v(esr_mohm, "mohm")),
             assumed(DC, "port.dc_bus.v_dc", op(point), v(v_dc))]
     if pf is not None:
         vals.append(param(AC, "port.ac_3ph.pf", op(point), v(pf, "")))
+    if point == "OP1":
+        vals.append(SPWM)
     return vals
+
+
+#: the ripple closed form is SPWM: the stage's modulation is a required input (PR-S3LOSS-001)
+SPWM = param(STAGE, "inv.vsi2l.stage.modulation", "DESIGN_WIDE", {"form": "ENUM", "value": "SPWM"},
+             configurability="SELECTABLE")
 
 
 # ================================================================== acceptance 1 and 4: dependency order, chained example
@@ -330,7 +338,7 @@ def test_g01_vectors_through_an_api_run(stack):
     for name, (p, pu, vll, vu, pf) in cases.items():
         vals += [param(AC, "port.ac_3ph.p", op(name), v(p, pu)), param(AC, "port.ac_3ph.v_ll_rms", op(name), v(vll, vu)),
                  param(AC, "port.ac_3ph.pf", op(name), v(pf, ""))]
-    put(s, rev, *vals)
+    put(s, rev, *vals, SPWM)
     planned(s, rev, k("AC_LINE_CURRENT"), k("AC_POWER"))
     out = run(s, rev)
     o = outputs(s, out["id"])
@@ -399,7 +407,7 @@ def test_g03_vectors_through_an_api_run(stack):
     for name, (m, pf) in pts.items():
         vals += [assumed(AC, "port.ac_3ph.i_l_rms", op(name), v(100, "A")), assumed(STAGE, "inv.vsi2l.stage.m", op(name), v(m, "")),
                  param(AC, "port.ac_3ph.pf", op(name), v(pf, ""))]
-    put(s, rev, *vals)
+    put(s, rev, *vals, SPWM)
     planned(s, rev, k("DC_LINK_HOLDUP", LINK), k("DC_LINK_PRECHARGE", LINK), k("DC_LINK_RIPPLE_CURRENT"))
     out = run(s, rev)
     o = outputs(s, out["id"])
@@ -422,7 +430,7 @@ def test_unknown_pf_is_unknown_down_the_chain_and_m_above_one_is_not_applicable(
     s = stack
     rev = design(s, points=("OK", "NOPF", "LOWDC"))
     put(s, rev, *chain_values(point="OK"), *chain_values(pf=None, point="NOPF")[3:],
-        *chain_values(v_dc=500.0, point="LOWDC")[3:])
+        *chain_values(v_dc=500.0, point="LOWDC")[3:], SPWM)
     planned(s, rev, *(k(a) for a in CHAIN))
     out = run(s, rev)
     o = outputs(s, out["id"])

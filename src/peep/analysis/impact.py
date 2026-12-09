@@ -8,7 +8,8 @@ from differ from the inputs S would supply"; "Staleness is evaluated by comparin
 result over the envelope). For every result one row per thing it read:
 
 * VALUE — an entered or requirement value read in a context: hash of the value the run reads there (the context layer,
-  else the DESIGN_WIDE value; absent = UNKNOWN) together with its source (requirement or parameter);
+  else the DESIGN_WIDE value; absent = UNKNOWN) together with its source (requirement or parameter); for a
+  component-curve input (S3-LOSS) the source alone, which carries the curve digest and the component revision;
 * PRODUCED — a value produced by another method of the same plan (``planner.Plan.producers``): hash of the producer's
   binding key; whether the produced value is stale is the producer's own staleness (P.2 ST-2 "transitively");
 * PLAN — the result's plan entry: method key@version and kernel hash; for a rule its definition hash, instance inputs,
@@ -46,6 +47,7 @@ from psycopg.types.json import Jsonb
 from peep.analysis import planner
 from peep.analysis import runs as R
 from peep.analysis.evaluator.engine import DESIGN_WIDE
+from peep.analysis.methods.curve_input import is_curve_input
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
 from peep.parameters import revision_port as wp3_port
@@ -122,7 +124,10 @@ def fingerprint_rows(inputs: R._Inputs, plan: planner.Plan, rules: Sequence[Rule
     out: list[InputRow] = []
     for n in plan.order:
         plan_fp = sha256_hex({"method": n.method, "kernel": n.manifest["implementation"]["source_sha256"]})
-        keys = sorted({planner.binding(n.stage, i) for i in n.manifest.get("inputs", []) if i.get("definition")})
+        # a component-curve input (S3-LOSS) has no definition: its source carries the curve digest, the component
+        # revision and the section D content hash, so its VALUE row changes with the curve (PR-S3IMP-010, PR-S3LOSS-005)
+        keys = sorted({planner.binding(n.stage, i) for i in n.manifest.get("inputs", [])
+                       if i.get("definition") or is_curve_input(i)})
         for ck in ctx_list:
             out.append(InputRow("METHOD", n.binding_key, ck, "PLAN", "plan", "", None, plan_fp))
             out += [_input_row("METHOD", n.binding_key, ck, k, ck, inputs, producers, n.binding_key) for k in keys]
@@ -140,30 +145,10 @@ def fingerprint_rows(inputs: R._Inputs, plan: planner.Plan, rules: Sequence[Rule
     return out
 
 
-ENVELOPE_AGGREGATIONS = ("max_over", "min_over")
-
-
-def aggregates_over_envelope(node: Any) -> bool:
-    """Whether a rule expression contains an aggregation over the operating envelope (``max_over`` / ``min_over``)."""
-    if isinstance(node, dict):
-        return node.get("call") in ENVELOPE_AGGREGATIONS or any(aggregates_over_envelope(v) for v in node.values())
-    if isinstance(node, list):
-        return any(aggregates_over_envelope(v) for v in node)
-    return False
-
-
-def rule_read_contexts(ck: str | None, agg: bool, op_keys: Sequence[str]) -> list[str]:
-    """The contexts a rule result reads its leaves in, as the evaluator reads them (PR-S3IMP-001):
-
-    * a result over the envelope (``ck`` None) is evaluated at DESIGN_WIDE (``check_constraint(…, DESIGN_WIDE)``): a
-      leaf outside an aggregation reads the DESIGN_WIDE value only (``Bindings.lookup(key, None)``), a leaf inside one
-      reads every operating point (layer, else DESIGN_WIDE) — so DESIGN_WIDE and every point;
-    * a result per context reads its own context, and — when the rule aggregates over the envelope — every point too.
-    The superset is safe: a context read that does not change the result can only give a false stale."""
-    points = list(op_keys) or [DESIGN_WIDE]
-    if ck is None:
-        return list(dict.fromkeys([DESIGN_WIDE, *points]))
-    return list(dict.fromkeys([ck, *points])) if agg else [ck]
+# moved to ``runs`` (PR-S3IMP-009): the run's range check and the fingerprints use one function
+ENVELOPE_AGGREGATIONS = R.ENVELOPE_AGGREGATIONS
+aggregates_over_envelope = R.aggregates_over_envelope
+rule_read_contexts = R.rule_read_contexts
 
 
 def state_rows(c, revision: UUID) -> tuple[R._Inputs, list[InputRow]]:

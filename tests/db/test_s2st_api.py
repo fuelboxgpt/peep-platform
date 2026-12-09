@@ -468,7 +468,11 @@ def test_a_rule_reading_an_out_of_range_headroom_is_error_and_the_assessment_inc
         method_out_of_range(op) for op in (OP1, OP2)]
     r = tc05(results(s, out["id"]))
     assert (r["result"], r["code"], r["margin"]) == ("ERROR", "PARAM_RANGE_VIOLATION", None)
+    # the envelope rule reads headroom at DESIGN_WIDE (outside its aggregation), so that context is checked too
+    # (PR-S3IMP-009); the points read the DESIGN_WIDE value as well
     assert r["explanation"]["trace"] == [
+        (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
+         "context DESIGN_WIDE)"),
         (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
         f"context {OP1})"),
         (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "

@@ -41,6 +41,8 @@ WORKSHEET = {"TV-G01-001", "TV-G01-002", "TV-G01-003", "TV-G01-004", "TV-G01-005
 
 
 def one(method: str, **inputs):
+    if method == "ripple.dc_current_2l":                 # S3-LOSS PR-S3LOSS-001: the modulation is a required input
+        inputs = {"modulation": "SPWM"} | inputs
     r = KERNEL[method]({k: [v] for k, v in inputs.items()})
     return r.status[0], {k: v[0] for k, v in r.outputs.items()}
 

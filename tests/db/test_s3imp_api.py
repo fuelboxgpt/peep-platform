@@ -627,3 +627,74 @@ def test_a_changed_component_assignment_stales_only_the_results_that_read_its_da
     reasons = tc03_results(s, out["id"])[SWITCHES[2]]["stale_reasons"]
     assert reasons and all(f"pos.switch.v_block_rated@{SWITCHES[2]}" in x for x in reasons)
     assert s.call("GET", f"/runs/{out['id']}", 200)["staleness"]["current"] is False
+
+
+# ================================================================== PR-S3IMP-009: the range check reads what the evaluator reads
+def _probe_rule(key, predicate, mode):
+    return {"key": key, "version": "1.0.0", "kind": "PARAMETRIC", "scope_kind": "STAGE",
+            "scope_selector": {"call": "objects", "args": [], "filter": {"role": "STAGE", "within": "stage"}},
+            "predicate": predicate, "context_mode": mode, "severity": "HARD",
+            "justification": {"text": "FIXTURE test rule (PR-S3IMP-009)", "sources": ["FIXTURE"]},
+            "source_kind": "TOPOLOGY"}
+
+
+def _over(kind, definition):
+    return {"call": kind, "args": [{"lambda": {"var": "ctx", "body": {"param": definition, "bind": "self:DC_IN"}}}]}
+
+
+def test_a_value_outside_a_range_published_after_its_entry_never_gives_pass(stack):
+    """PR-S3IMP-009 (review probe RANGE2). A value entered before a newer params.core declares a validity range is not
+    checked again at entry (PR-S2ST-013: a DRAFT reads the newest version), so the run's range check must look at
+    every context the evaluator reads:
+
+    Both rules are instantiated by a requirement v_dc_lo = 700 V allocated to them.
+
+    * TC-84, over the envelope: ``v_dc_hi ≥ max_over(v_dc_lo)``. ``v_dc_hi`` is read outside the aggregation, at
+      DESIGN_WIDE (900 V), although both points override it with 800 V. After the range 0…850 V: ERROR
+      PARAM_RANGE_VIOLATION naming DESIGN_WIDE (before the fix: PASS on 900 V);
+    * TC-85, EACH_CONTEXT and aggregating: ``v_dc_lo ≤ max_over(v_dc_hi)`` with ``v_dc_hi`` 900 V at HIGH and 800 V at
+      LOW. The LOW result reads HIGH through the aggregation, so it is ERROR as well (before the fix: PASS at LOW)."""
+    import copy
+
+    from peep.knowledge.loader import load_file
+
+    from .api_support import FIX
+    from .test_s3plan_api import REQ_M, STAGE, fixture_packages, publish
+    s = stack
+    dc = f"{STAGE}:DC_IN"
+    tc84 = _probe_rule("TC-84", {"op": "ge", "args": [{"param": "port.dc_bus.v_dc_hi", "bind": "self:DC_IN"},
+                                                      _over("max_over", "port.dc_bus.v_dc_lo")]},
+                       "WORST_CASE_OVER_ENVELOPE")
+    tc85 = _probe_rule("TC-85", {"op": "le", "args": [{"param": "port.dc_bus.v_dc_lo", "bind": "self:DC_IN"},
+                                                      _over("max_over", "port.dc_bus.v_dc_hi")]}, "EACH_CONTEXT")
+    revs = {}
+    for version, rule, hi in ((41, tc84, {"DESIGN_WIDE": 900, op("HIGH"): 800, op("LOW"): 800}),
+                              (42, tc85, {op("HIGH"): 900, op("LOW"): 800})):
+        packages, inv = fixture_packages(f"range{version}", [], {}, version=version, constraints=[rule])
+        publish(s, *packages)
+        rev = design(s, points=("HIGH", "LOW"), inv=inv)
+        put(s, rev, param(dc, "port.dc_bus.v_dc_lo", op("HIGH"), v(700)), param(dc, "port.dc_bus.v_dc_lo", op("LOW"), v(500)),
+            *(param(dc, "port.dc_bus.v_dc_hi", ck, v(x)) for ck, x in hi.items()))
+        req = f"REQ-RANGE-{version}"           # a requirement allocated to the rule instantiates it (v_dc_lo = 700 V)
+        assert s.client.post(f"/api/v1/revisions/{rev}/requirements", json=REQ_M | {"key": req, "value": 700}
+                             ).status_code == 201
+        r = s.client.post(f"/api/v1/revisions/{rev}/allocations", json={
+            "requirement": req, "kind": "DIRECT", "stage_path": STAGE, "constraint_key": rule["key"],
+            "input_definition": "port.dc_bus.v_dc_lo", "input_bind": "self:DC_IN"})
+        assert r.status_code == 201, r.text
+        before = {(r["constraint_key"], r["context_key"]): r["result"] for r in results(s, run(s, rev)["id"])["results"]}
+        assert set(before.values()) == {"PASS"}, before
+        revs[rule["key"]] = rev
+    doc = copy.deepcopy(load_file(FIX / "params.core@1.5.0.json"))
+    doc["version"], doc["label"] = "1.9.1", "FIXTURE params.core 1.9.1 (PR-S3IMP-009 test): v_dc_hi with a range"
+    (d,) = [d for d in doc["definitions"] if d["key"] == "port.dc_bus.v_dc_hi"]
+    assert not d.get("validity")
+    d["validity"] = {"min": 0, "max": 850}
+    publish(s, doc)
+    (r84,) = results(s, run(s, revs["TC-84"])["id"])["results"]
+    assert (r84["result"], r84["code"]) == ("ERROR", "PARAM_RANGE_VIOLATION"), r84
+    assert any("context DESIGN_WIDE" in x for x in r84["explanation"]["trace"]), r84["explanation"]["trace"]
+    r85 = {r["context_key"]: r for r in results(s, run(s, revs["TC-85"])["id"])["results"]}
+    assert {ck: (r["result"], r["code"]) for ck, r in r85.items()} == {
+        op("HIGH"): ("ERROR", "PARAM_RANGE_VIOLATION"), op("LOW"): ("ERROR", "PARAM_RANGE_VIOLATION")}
+    assert any(f"context {op('HIGH')}" in x for x in r85[op("LOW")]["explanation"]["trace"])

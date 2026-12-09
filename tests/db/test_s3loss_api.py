@@ -50,10 +50,18 @@ def stack(database):
     return Stack(database, uuid.uuid4().hex[:6])
 
 
-def loss_values(point="OP1", p_kw=100.0, pf=0.95, v_dc=750.0, t_j=125.0, t_jd=125.0, skip=()):
-    """100 kW, 415 V, PF 0.95, V_dc 750 V (ASSUMED), f_sw 16 kHz; T_j of every transistor and diode entered as ASSUMED
-    values per operating point (DERIVED definitions: SG-ET of S3-THERM gives them later)."""
+def modulation(mod):
+    """The stage's modulation scheme (ENUM, DESIGN_WIDE, SELECTABLE): a required input of the G-07 methods and of the
+    ripple closed form (PR-S3LOSS-001)."""
+    return param(STAGE, "inv.vsi2l.stage.modulation", "DESIGN_WIDE", {"form": "ENUM", "value": mod},
+                 configurability="SELECTABLE")
+
+
+def loss_values(point="OP1", p_kw=100.0, pf=0.95, v_dc=750.0, t_j=125.0, t_jd=125.0, skip=(), mod="SPWM"):
+    """100 kW, 415 V, PF 0.95, V_dc 750 V (ASSUMED), f_sw 16 kHz, SPWM; T_j of every transistor and diode entered as
+    ASSUMED values per operating point (DERIVED definitions: SG-ET of S3-THERM gives them later)."""
     vals = [param(AC, "port.ac_3ph.v_ll_rms", "DESIGN_WIDE", v(415)),
+            modulation(mod) if mod and point == "OP1" else None,
             param(STAGE, "inv.vsi2l.stage.f_sw", "DESIGN_WIDE", v(16, "kHz"), behaviour="DESIGN_VARIABLE"),
             param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(p_kw, "kW")) if point == "OP1" else None,
             assumed(DC, "port.dc_bus.v_dc", op(point), v(v_dc)), param(AC, "port.ac_3ph.pf", op(point), v(pf, ""))]
@@ -307,7 +315,11 @@ def _frozen_losses(s):
     ("UPDATE comp.curve SET document = jsonb_set(document, '{value,values,6,1}', '0.07') "
      "WHERE component_revision_id = %s AND key = 'e_sw_vs_ic_tj'"),
     ("UPDATE comp.curve SET document = jsonb_set(document, '{extrapolation}', '\"CLAMP\"') "
-     "WHERE component_revision_id = %s AND key = 'v_ce_vs_ic_tj'")], ids=["curve value", "curve policy"])
+     "WHERE component_revision_id = %s AND key = 'v_ce_vs_ic_tj'"),
+    ("UPDATE comp.curve SET document = jsonb_set(document, '{conditions,V_CE,value}', '800') "
+     "WHERE component_revision_id = %s AND key = 'e_sw_vs_ic_tj'"),
+    "DELETE FROM comp.curve WHERE component_revision_id = %s AND key = 'v_f_vs_if_tj'"],
+    ids=["curve value", "curve policy", "test condition", "deleted curve"])
 def test_replay_reproduces_the_losses_and_a_changed_curve_quarantines_the_revision(stack, database, tamper):
     s = stack
     ids, rev, out, old = _frozen_losses(s)
@@ -326,6 +338,9 @@ def test_replay_reproduces_the_losses_and_a_changed_curve_quarantines_the_revisi
     body = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
     assert any("section D" in m for m in body["details"]["mismatches"]), body["details"]["mismatches"]
     problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")      # quarantined
+    with psycopg.connect(database) as conn:                    # PR-S3LOSS-003 g: one security event, not one per call
+        assert conn.execute("SELECT count(*) FROM platform.audit_event WHERE action = "
+                            "'SECURITY:LOCKFILE_INTEGRITY_FAILURE' AND object_id = %s", (rev,)).fetchone()[0] == 1
 
 
 def test_another_part_at_one_position_makes_the_run_stale(stack):
@@ -340,6 +355,130 @@ def test_another_part_at_one_position_makes_the_run_stale(stack):
     s.call("POST", f"/revisions/{rev}:submit", 200)
     f = freeze(s, rev)
     assert f["run_current"] is False and f"latest run {first['id']} is stale" in f["assessment_basis"], f
+
+
+# ================================================================== review round 1 (PR-S3LOSS-001…006, PR-S3IMP-010)
+def test_a_modulation_other_than_spwm_is_not_applicable_and_an_unentered_one_is_unknown(stack):
+    """PR-S3LOSS-001: the G-07 waveform model and the G-03 ripple closed form are SPWM. DPWM60 (offered by the topology
+    as a selectable stage parameter) gives MODEL_NOT_APPLICABLE with a finding naming it — never the SPWM numbers;
+    an unentered modulation gives UNKNOWN_INPUT (never defaulted); SPWM gives the G-07 example values."""
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    rev = loss_design(s, parts=dict.fromkeys(SWITCHES, ids[IGBT]), values=loss_values(mod="DPWM60"))
+    planned(s, rev, *(k(a) for a in (*LOSS, "DC_LINK_RIPPLE_CURRENT")))
+    out = run(s, rev)
+    o = outs(s, out["id"])
+    gated = ("DEVICE_CURRENT_WAVEFORMS", "CONDUCTION_LOSS", "SWITCHING_LOSS", "DC_LINK_RIPPLE_CURRENT")
+    for (a, name, ck), r in o.items():
+        if a in gated or a == "DEVICE_LOSS_TOTALS":
+            assert (r["status"], r["value"]) == ("MODEL_NOT_APPLICABLE", None), (a, name, r)
+        else:                                                 # line current and modulation index do not depend on it
+            assert r["status"] == "OK", (a, name, r)
+    for a in gated:
+        assert any(f.startswith(f"{STAGE}::{a} ") and "MODEL_NOT_APPLICABLE" in f and "modulation DPWM60" in f
+                   for f in out["findings"]), (a, out["findings"])
+    # not entered: UNKNOWN_INPUT for the same four, nothing computed as SPWM
+    put(s, rev, {k_: x for k_, x in modulation("DPWM60").items() if k_ != "value"}
+        | {"status": "UNKNOWN", "missing_data_reason": "FIXTURE: not chosen yet"})
+    o = outs(s, run(s, rev)["id"])
+    assert {o[(a, n, c)]["status"] for (a, n, c) in o if a in gated} == {"UNKNOWN_INPUT"}
+    # SPWM: the G-07 example values
+    put(s, rev, modulation("SPWM"))
+    o = outs(s, run(s, rev)["id"])
+    assert {r["status"] for r in o.values()} == {"OK"}
+    assert round(o[("SWITCHING_LOSS", "p_sw_t_a_hi", "OP1")]["value"], 2) == 263.69
+
+
+def test_a_part_with_a_typ_and_a_max_curve_of_one_key_binds_the_typ_curve(stack):
+    """PR-S3LOSS-003 a (planted defect F02): the designator is part of the match; the MAX curve beside the TYP one is
+    not a second candidate."""
+    s = stack
+    both = igbt_variant(s, "FIX-TYPMAX", extra_curves=[("e_sw_vs_ic_tj", curve_doc("e_sw_vs_ic_tj", designator="MAX"))])
+    rev = loss_design(s, parts=dict.fromkeys(SWITCHES, both))
+    out = run(s, rev)
+    o = outs(s, out["id"])
+    assert {r["status"] for r in o.values()} == {"OK"}, [f for f in out["findings"] if "MISSING" in f][:2]
+    assert round(o[("SWITCHING_LOSS", "p_sw_t_a_hi", "OP1")]["value"], 2) == 263.69
+    rows = [r for r in plan_of(s, out["id"])["component_curves"] if r["curve"] == "e_sw_vs_ic_tj"]
+    assert len(rows) == 6 and {(r["status"], r["designator"]) for r in rows} == {("BOUND", "TYP")}
+
+
+def test_a_curve_with_the_right_axes_but_another_value_quantity_is_missing_component_data(stack):
+    """PR-S3LOSS-003 e (planted defect F06): the value quantity is checked as well as the axes."""
+    s = stack
+    wrong = curve_doc("v_f_vs_if_tj")
+    wrong["value"] = dict(wrong["value"], name="V_CE")
+    part = igbt_variant(s, "FIX-VFQTY", curves={"v_f_vs_if_tj": wrong})
+    rev = loss_design(s, parts=dict.fromkeys(SWITCHES, part))
+    out = run(s, rev)
+    o = outs(s, out["id"])
+    assert {o[(a, n, c)]["status"] for (a, n, c) in o if a == "CONDUCTION_LOSS"} == {"MISSING_COMPONENT_DATA"}
+    assert any("v_f_vs_if_tj gives V_CE" in f for f in out["findings"]), out["findings"]
+    assert {o[(a, n, c)]["status"] for (a, n, c) in o if a == "SWITCHING_LOSS"} == {"OK"}
+
+
+def test_the_curve_digest_is_the_same_in_two_tenants(database):
+    """PR-S3LOSS-003 b (planted defect F04): the recorded curve digest covers the curve, not the tenant's datasheet row
+    id, so the same FIXTURE entry gives the same digest in another tenant."""
+    got = []
+    for _ in range(2):
+        s = Stack(database, uuid.uuid4().hex[:6])
+        ids = load_api(s, only=[IGBT])
+        info = s.call("GET", f"/component-revisions/{ids[IGBT]}", 200)
+        assert all("datasheet" in c["document"]["source"] for c in info["curves"])      # a row id is there to drop
+        rev = loss_design(s, parts=dict.fromkeys(SWITCHES, ids[IGBT]))
+        out = run(s, rev)
+        got.append(sorted((r["binding"], r["curve_sha256"]) for r in plan_of(s, out["id"])["component_curves"]))
+    assert got[0] == got[1] and len(got[0]) == 24 and all(d for _, d in got[0])
+
+
+def test_replay_on_another_curve_interpolator_lists_the_difference(stack, monkeypatch):
+    """PR-S3LOSS-003 c (planted defect F03): DR-062 item 2 — a replay on other software lists the difference; the
+    interpolator the kernels are given is part of the run manifest."""
+    from peep.analysis import runs as wp5_runs
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    rev = loss_design(s, parts=dict.fromkeys(SWITCHES, ids[IGBT]))
+    out = run(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    monkeypatch.setattr(wp5_runs, "INTERPOLATOR", "peep-curves 9.9.9 (FIXTURE: another interpolator)")
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    diffs = next(r for r in rp["runs"] if r["run_id"] == out["id"])["differences"]
+    assert any("curve interpolator differs" in d and "9.9.9" in d for d in diffs), diffs
+
+
+def test_a_changed_curve_stales_exactly_the_results_that_read_it(stack, database):
+    """PR-S3IMP-010 / PR-S3LOSS-005 (planted defect F05): a curve of the assigned part changes in a DRAFT while every
+    fact stays the same. Per result (impact engine): the switching losses that read the curve and the totals built on
+    them are stale, in every point; the line current, modulation index, waveform and conduction losses are current.
+    Run level: the stale list names the changed curve inputs."""
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    rev = loss_design(s, points=("OP1", "OP2"), parts=dict.fromkeys(SWITCHES, ids[IGBT]),
+                      values=loss_values() + loss_values("OP2", pf=0.9, v_dc=700.0))
+    out = run(s, rev)
+    assert not any(o["calc_stale"] for o in results(s, out["id"])["method_outputs"])
+    with psycopg.connect(database) as conn:
+        conn.execute("SET session_replication_role = replica")
+        assert conn.execute("UPDATE comp.curve SET document = jsonb_set(document, '{value,values,6,1}', '0.07') "
+                            "WHERE component_revision_id = %s AND key = 'e_sw_vs_ic_tj'", (ids[IGBT],)).rowcount == 1
+    rows = results(s, out["id"])["method_outputs"]
+    stale = {(o["binding_key"].split("::")[1], o["output"], o["context_key"].split("/")[-1]) for o in rows
+             if o["calc_stale"]}
+    want = {(a, o["output"], o["context_key"].split("/")[-1]) for o in rows
+            for a in [o["binding_key"].split("::")[1]] if a in ("SWITCHING_LOSS", "DEVICE_LOSS_TOTALS")}
+    assert stale == want and len(want) == 2 * (12 + 19)
+    sw = next(o for o in rows if o["output"] == "p_sw_t_b_lo" and o["context_key"].endswith("OP2"))
+    assert any(f"curve:e_sw_vs_ic_tj:TYP@{STAGE}/leg[B]/S_lo" in r for r in sw["stale_reasons"]), sw["stale_reasons"]
+    # run level (the freeze itself is refused by P1: a locked part's content changed): the release check lists P7
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    p7 = next(p for p in s.call("GET", f"/revisions/{rev}/release-check", 200)["preconditions"]
+              if p["precondition"] == "P7")
+    assert not p7["passed"]
+    named = [x for x in p7["findings"] if "curve:e_sw_vs_ic_tj:TYP@" in x]
+    assert {x.split("@", 1)[1].split(" ")[0] for x in named} == set(SWITCHES), p7["findings"]
+    assert any("(curve) changed" in x for x in named) and any("(source) changed" in x for x in named)
 
 
 # ================================================================== acceptance 11: older designs are not disturbed

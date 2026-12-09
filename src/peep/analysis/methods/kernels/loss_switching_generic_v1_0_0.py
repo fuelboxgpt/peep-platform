@@ -23,6 +23,13 @@ T_j is an input (entered now; SG-ET of G-08 later, G-07 item 7). G-07 item 9: a 
 maximum or a T_j outside its temperatures is OUT_OF_MODEL_RANGE: FORBIDDEN extrapolation (default) → no loss of the
 context is given (all outputs withheld); a declared CLAMP or LINEAR → values kept and flagged (D.11.3).
 
+Modulation (PR-S3LOSS-001, DR-068 item 11; changed before the first owner publication, DR-065 precedent): one
+switching event in every carrier period is continuous PWM, and the G-07 waveform model it rests on is SPWM (DPWM
+clamps each leg for a third of the period; SVPWM and SPWM_3H are outside the G-07 model and not validated here), so
+the stage's modulation scheme is a required ENUM input. SPWM → computed; SPWM_3H, SVPWM or DPWM60 →
+MODEL_NOT_APPLICABLE with a note naming the scheme; not entered → UNKNOWN_INPUT (never defaulted); any other value →
+INVALID_INPUT. The modulation is checked before the other inputs. Any later change is a new version.
+
 Errors: I_L < 0, V_dc ≤ 0, f_sw ≤ 0, k_v < 0 or n not a whole number ≥ 1 → PARAM_RANGE_VIOLATION; a curve without its
 reference-voltage condition (or with V_ref ≤ 0) → MISSING_COMPONENT_DATA; NaN/inf → INVALID_INPUT; a missing input →
 UNKNOWN_INPUT; a catalogued upstream status passes through. Standard library only; sums with ``math.fsum``.
@@ -41,6 +48,24 @@ SCALARS = ("i_l_rms", "v_dc", "f_sw")
 PER_POSITION = ("e_sw", "e_rr", "k_v", "k_vd", "t_j", "t_jd", "n")
 CURVES = ("e_sw", "e_rr")
 OUTPUTS = tuple(f"{q}_{p}" for p in POSITIONS for q in ("p_sw_t", "p_rr_d"))
+SUPPORTED_MODULATION = "SPWM"
+OTHER_MODULATIONS = ("SPWM_3H", "SVPWM", "DPWM60")
+
+
+def _modulation(v):
+    """(status, note) of the modulation input: (None, None) for SPWM."""
+    if v is None:
+        return "UNKNOWN_INPUT", None
+    if not isinstance(v, str):
+        return "INVALID_INPUT", None
+    if v == SUPPORTED_MODULATION:
+        return None, None
+    if v in UPSTREAM:
+        return v, None
+    if v in OTHER_MODULATIONS:
+        return "MODEL_NOT_APPLICABLE", (f"modulation {v}: the G-07 waveform model is sine-triangle PWM without third "
+                                        f"harmonic (SPWM); {v} is not computed by this method")
+    return "INVALID_INPUT", f"modulation {v!r} is not a modulation scheme of this model"
 
 
 def _value(v, curve):
@@ -59,12 +84,25 @@ def _currents(i_pk, shift):
     return [i_pk * math.cos(2.0 * math.pi * ((k - shift) % N) / N) for k in range(N)]
 
 
+
+def _idle_out_of_range(curve, axis, t_j, notes, where):
+    """G-07 item 9 for a device that carries no current in this context (PR-S3LOSS-006): its loss is 0 W, but its T_j
+    is still checked against the curve's temperatures, at the curve's lowest current. True when the curve withholds
+    (FORBIDDEN); a declared CLAMP or LINEAR keeps the 0 W and flags it (the note)."""
+    v, st, note = curve.evaluate({axis: curve.axis_range(axis)[0], "T_j": t_j})
+    if st != "OK":
+        if note and f"{where}: {note}" not in notes:
+            notes.append(f"{where}: {note}")
+        return v is None
+    return False
+
 def _loss(currents, positive, curve, axis, t_j, n, scale, f_sw, notes, where):
     """Switching loss of one device commutating the samples of one current sign; None when the curve withholds."""
-    terms = []
+    terms, seen = [], False
     for i in currents:
         if i == 0 or (i > 0) != positive:
             continue
+        seen = True
         e, st, note = curve.evaluate({axis: abs(i) / n, "T_j": t_j})
         if st != "OK":
             if note and f"{where}: {note}" not in notes:
@@ -72,6 +110,8 @@ def _loss(currents, positive, curve, axis, t_j, n, scale, f_sw, notes, where):
             if e is None:
                 return None
         terms.append(e)
+    if not seen and _idle_out_of_range(curve, axis, t_j, notes, where):
+        return None
     return f_sw * math.fsum(terms) / N * scale
 
 
@@ -114,22 +154,22 @@ def _one(vals):
 
 
 def compute(inputs):
-    """Inputs, one entry per context: ``i_l_rms`` [A rms], ``v_dc`` [V], ``f_sw`` [Hz] and per position p in
+    """Inputs, one entry per context: ``modulation`` (ENUM), ``i_l_rms`` [A rms], ``v_dc`` [V], ``f_sw`` [Hz] and per position p in
     a_hi … c_lo: ``e_sw_p``, ``e_rr_p`` (curves), ``k_v_p``, ``k_vd_p`` [1], ``t_j_p``, ``t_jd_p`` [degC], ``n_p`` [1]."""
     names = list(SCALARS) + [f"{q}_{p}" for p in POSITIONS for q in PER_POSITION]
     curve_names = {f"{q}_{p}" for p in POSITIONS for q in CURVES}
     n_ctx = len(inputs[names[0]])
-    if any(len(inputs[k]) != n_ctx for k in names):
+    if any(len(inputs[k]) != n_ctx for k in (*names, "modulation")):
         raise ValueError("every input needs one value per context")
     cols = {o: [] for o in OUTPUTS}
     status, notes = [], []
     for c in range(n_ctx):
-        vals, s = {}, None
+        vals, (s, mod_note) = {}, _modulation(inputs["modulation"][c])
         for k in names:
             v, e = _value(inputs[k][c], k in curve_names)
             vals[k] = v
             s = s or e
-        res, note = None, None
+        res, note = None, mod_note
         if s is None:
             s, res, note = _one(vals)
         if res is not None and not all(x is not None and math.isfinite(x) for x in res.values()):

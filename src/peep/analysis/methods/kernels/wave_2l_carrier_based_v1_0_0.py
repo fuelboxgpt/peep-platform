@@ -12,6 +12,13 @@ devices of the position together):
 
     I_avg = (1/N) Σ d_k·|i_k|,  I_rms = √((1/N) Σ d_k·i_k²)     over the samples where the device conducts
 
+Modulation (PR-S3LOSS-001, DR-068 item 11; changed before the first owner publication, DR-065 precedent): the model
+above is sine-triangle PWM without third harmonic, so the stage's modulation scheme is a required ENUM input. SPWM →
+computed; SPWM_3H, SVPWM or DPWM60 (a zero-sequence term in the duty, or a clamped leg) → MODEL_NOT_APPLICABLE with a
+note naming the scheme; not entered → UNKNOWN_INPUT (never defaulted); any other value → INVALID_INPUT. The modulation is
+checked before the other inputs, so a scheme the model does not cover is reported as such whatever else is missing.
+Any later change is a new version.
+
 Inputs: Î = √2·I_L,rms (sinusoidal current, G-07 item 4); φ = arccos PF (only cos φ enters these averages for SPWM
 without third harmonic); m. Closed forms (verification oracles, G-07): I_avg,T = Î(1/(2π) + m cos φ/8),
 I_rms,T² = Î²(1/8 + m cos φ/(3π)), the diode with the opposite sign; I_avg,T + I_avg,D = Î/π (TV-G07-004).
@@ -21,7 +28,8 @@ leaves [0, 1]: overmodulation is not this model); NaN/inf → INVALID_INPUT; a m
 upstream status passes through. Standard library only. Sums with ``math.fsum`` (order-independent, so the six
 positions give equal numbers for equal waveforms).
 
-Returns ``(outputs, status)``: ``{"i_avg_t_a_hi": (...), ...}`` (4 quantities × 6 positions), one status per context.
+Returns ``(outputs, status, notes)``: ``{"i_avg_t_a_hi": (...), ...}`` (4 quantities × 6 positions), one status and one
+note (or None) per context.
 """
 
 import math
@@ -32,6 +40,24 @@ QUANTITIES = ("i_avg_t", "i_rms_t", "i_avg_d", "i_rms_d")
 UPSTREAM = ("SOLVER_NOT_CONVERGED", "MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE", "UNKNOWN_INPUT", "INVALID_INPUT",
             "PARAM_RANGE_VIOLATION", "MISSING_COMPONENT_DATA")
 OUTPUTS = tuple(f"{q}_{p}" for p in POSITIONS for q in QUANTITIES)
+SUPPORTED_MODULATION = "SPWM"
+OTHER_MODULATIONS = ("SPWM_3H", "SVPWM", "DPWM60")
+
+
+def _modulation(v):
+    """(status, note) of the modulation input: (None, None) for SPWM."""
+    if v is None:
+        return "UNKNOWN_INPUT", None
+    if not isinstance(v, str):
+        return "INVALID_INPUT", None
+    if v == SUPPORTED_MODULATION:
+        return None, None
+    if v in UPSTREAM:
+        return v, None
+    if v in OTHER_MODULATIONS:
+        return "MODEL_NOT_APPLICABLE", (f"modulation {v}: the G-07 waveform model is sine-triangle PWM without third "
+                                        f"harmonic (SPWM); {v} is not computed by this method")
+    return "INVALID_INPUT", f"modulation {v!r} is not a modulation scheme of this model"
 
 
 def _number(v):
@@ -85,15 +111,15 @@ def _one(i_l, pf, m):
 
 
 def compute(inputs):
-    """Inputs, one entry per context: ``i_l_rms`` [A rms], ``pf`` [1], ``m`` [1]."""
+    """Inputs, one entry per context: ``modulation`` (ENUM), ``i_l_rms`` [A rms], ``pf`` [1], ``m`` [1]."""
     names = ("i_l_rms", "pf", "m")
     n = len(inputs[names[0]])
-    if any(len(inputs[k]) != n for k in names):
+    if any(len(inputs[k]) != n for k in (*names, "modulation")):
         raise ValueError("every input needs one value per context")
     cols = {o: [] for o in OUTPUTS}
-    status = []
+    status, notes = [], []
     for c in range(n):
-        vals, s = [], None
+        vals, (s, note) = [], _modulation(inputs["modulation"][c])
         for k in names:
             v, e = _number(inputs[k][c])
             vals.append(v)
@@ -106,4 +132,5 @@ def compute(inputs):
         for o in OUTPUTS:
             cols[o].append(res[o] if s is None else None)
         status.append(s or "OK")
-    return {o: tuple(v) for o, v in cols.items()}, tuple(status)
+        notes.append(note)
+    return {o: tuple(v) for o, v in cols.items()}, tuple(status), tuple(notes)

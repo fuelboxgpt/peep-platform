@@ -51,6 +51,7 @@ from __future__ import annotations
 import json
 import platform as _platform
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -203,9 +204,16 @@ def _resolutions(c, revision: UUID) -> list[tuple[str, str, str, dict[str, Any]]
 
 
 def _kernel_value(raw: Any, inp: dict[str, Any]) -> Any:
-    """A binding value in the form and unit the kernel input expects; a catalogued status passes as its name."""
+    """A binding value in the form and unit the kernel input expects; a catalogued status passes as its name.
+
+    ENUM (PR-S3LOSS-001, DR-068 item 11): the entered value (a plain string, as ``binding_values`` gives it) passes as
+    it is when the manifest lists it; another string or form is INVALID_INPUT. The kernel decides what a value means
+    (for example MODEL_NOT_APPLICABLE for a modulation scheme its model does not cover)."""
     if raw is None:
         return None
+    if inp.get("form") == "ENUM" and not (isinstance(raw, dict) and "status" in raw):
+        ok = isinstance(raw, str) and raw in inp.get("enum_values", [raw])
+        return raw if ok else "INVALID_INPUT"
     if isinstance(raw, dict):
         if "status" in raw:
             return raw["status"]
@@ -594,6 +602,32 @@ def _all_params(node: Any):
             yield from _all_params(v)
 
 
+ENVELOPE_AGGREGATIONS = ("max_over", "min_over")
+
+
+def aggregates_over_envelope(node: Any) -> bool:
+    """Whether a rule expression contains an aggregation over the operating envelope (``max_over`` / ``min_over``)."""
+    if isinstance(node, dict):
+        return node.get("call") in ENVELOPE_AGGREGATIONS or any(aggregates_over_envelope(v) for v in node.values())
+    if isinstance(node, list):
+        return any(aggregates_over_envelope(v) for v in node)
+    return False
+
+
+def rule_read_contexts(ck: str | None, agg: bool, op_keys: Sequence[str]) -> list[str]:
+    """The contexts a rule result reads its leaves in, as the evaluator reads them (PR-S3IMP-001):
+
+    * a result over the envelope (``ck`` None) is evaluated at DESIGN_WIDE (``check_constraint(…, DESIGN_WIDE)``): a
+      leaf outside an aggregation reads the DESIGN_WIDE value only (``Bindings.lookup(key, None)``), a leaf inside one
+      reads every operating point (layer, else DESIGN_WIDE) — so DESIGN_WIDE and every point;
+    * a result per context reads its own context, and — when the rule aggregates over the envelope — every point too.
+    The superset is safe: a context read that does not change the result can only give a false stale."""
+    points = list(op_keys) or [DESIGN_WIDE]
+    if ck is None:
+        return list(dict.fromkeys([DESIGN_WIDE, *points]))
+    return list(dict.fromkeys([ck, *points])) if agg else [ck]
+
+
 def _flagged(inputs: _Inputs, used: list[str], ctx_keys: list[str]) -> list[str]:
     """OUT_OF_MODEL_RANGE warnings of the values a rule reads in ``ctx_keys`` (OI-066; D.11.3)."""
     return [f"{OOMR}: {k} in {ck} lies outside its model's validity range; the value was used"
@@ -611,11 +645,14 @@ def check_rules(c, revision: UUID, inputs: _Inputs, ev: PeepEvaluator = EV) -> l
         b = bindings.scoped(stage)
         each = definition.get("context_mode") == "EACH_CONTEXT"
         used = sorted({f"{p}@{resolve_bind(stage, bd)}" for p, bd in _leaves(definition)})
+        agg = aggregates_over_envelope(definition)
         for ck in ((inputs.op_keys or [DESIGN_WIDE]) if each else [None]):
+            # the contexts the evaluator reads the rule's leaves in (PR-S3IMP-009): DESIGN_WIDE and every point for a
+            # result over the envelope, the own point (and every point when the rule aggregates) for EACH_CONTEXT
+            read_ctx = rule_read_contexts(ck, agg, inputs.op_keys)
             # defence in depth (PR-S2ST-003): an input outside its declared validity range is never evaluated into
             # PASS or FAIL; the rule is ERROR and the assessment INCOMPLETE
-            bad = _range_errors(c, revision, definition, stage, inputs,
-                                [ck] if ck else (inputs.op_keys or [DESIGN_WIDE]), read)
+            bad = _range_errors(c, revision, definition, stage, inputs, read_ctx, read)
             row = {"instance_id": iid, "constraint_key": key, "stage_path": stage, "definition_hash": dhash,
                    "severity": definition.get("severity", "HARD"), "context_key": ck}
             if bad:
@@ -634,7 +671,7 @@ def check_rules(c, revision: UUID, inputs: _Inputs, ev: PeepEvaluator = EV) -> l
                 "inputs": {k: inputs.sources.get(k, {"parameter": True}) for k in used}}
             if r.deciding_branches:
                 explanation["deciding_branches"] = list(r.deciding_branches)
-            warnings = _flagged(inputs, used, [ck] if ck else (inputs.op_keys or [DESIGN_WIDE]))
+            warnings = _flagged(inputs, used, read_ctx)
             if warnings:
                 explanation["warnings"] = warnings
             out.append(row | {

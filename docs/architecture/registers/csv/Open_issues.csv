@@ -48,3 +48,4 @@ OI-084,Validity range of the switching-energy voltage law,WP5 owner,S3 exit,OPEN
 OI-085,eff.stage from device losses,WP5 owner,S3 exit,OPEN — S3-LOSS gives inv.vsi2l.stage.p_semis and does not wire eff.stage (G-12 gives no method form)
 OI-086,Discrete diode positions are not read by the G-07 loss methods,WP5 owner,S4,OPEN
 OI-087,One status per context for all outputs of a method,WP5 owner,S3-THERM,OPEN
+OI-090,"Loss and ripple methods for SPWM_3H, SVPWM and DPWM60",WP5 owner,S3 exit,OPEN — S3-LOSS refuses them (PROPOSED)
