@@ -53,3 +53,5 @@ OI-088,"Ambient temperature is a stage parameter, not an operating-context varia
 OI-089,Heatsink limit T_h ≤ heatsink limit (G-08 item 9) is not built,WP5 owner,S3-SEL,OPEN
 OI-110,"Margin of the derating rule is entered, not from rules.derating",WP3 owner,S3 exit,OPEN
 OI-111,Topology lineage and loss-method resolution after S3-THERM,Integration author,S3 integration,OPEN
+OI-095,WP5 reads WP4A topology constraints directly,WP4A owner,S3,OPEN — DEFERRED (S3-COMP review rounds 1–2)
+OI-096,"A draft run reads the live component-library rows, not the section D content hash",WP5 owner,S3-IMP,OPEN — DEFERRED (S3-COMP review rounds 1–2)

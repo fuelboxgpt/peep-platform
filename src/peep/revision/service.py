@@ -783,7 +783,8 @@ class RevisionServiceImpl:
             integrity = {"lockfile_hash_ok": None, "package_hashes_ok": None, "structure_hashes_ok": None,
                          "content_hash_ok": None, "method_hashes_ok": None, "component_hashes_ok": None,
                          "stored_results_ok": None,
-                         "mismatches": [f"{e.code}: {e}"], "stopped": e.code}
+                         # one item per path, as for the other tamper cases, and no doubled code prefix (PR-S3COMP-022)
+                         "mismatches": list(e.details.get("mismatches") or [str(e)]), "stopped": e.code}
             integrity["structure_hashes_ok" if e.code == "STRUCTURE_HASH_MISMATCH" else "lockfile_hash_ok"] = False
         if ver is not None:
             integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
@@ -933,5 +934,5 @@ class RevisionServiceImpl:
             except PortError as e:
                 for path, *_ in plan["stages"]:
                     out.setdefault(path, None)
-                out["__error__"] = f"{e.code}: {e}"
+                out["__error__"] = str(e)                   # str(e) is "CODE: message" (PR-S3COMP-022 sweep)
         return out

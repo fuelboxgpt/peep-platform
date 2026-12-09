@@ -455,7 +455,8 @@ def test_replay_quarantines_a_revision_whose_pinned_component_data_changed(stack
         conn.execute(TAMPER[case], (ids[IGBT],))
     body = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
     want = "no longer exists" if case == "revision deleted" else "no longer gives the pinned content hash"
-    assert any("section D" in m and want in m for m in body["details"]["mismatches"]), body["details"]["mismatches"]
+    # one list item per path, starting with "section D" (no doubled LOCKFILE_INTEGRITY_FAILURE prefix, PR-S3COMP-022)
+    assert any(m.startswith("section D ") and want in m for m in body["details"]["mismatches"]), body["details"]["mismatches"]
     (bad, _) = s.call("GET", f"/revisions/{rev}/replays", 200)
     assert bad["outcome"] == "INTEGRITY_FAILURE"
     assert bad["integrity"]["component_hashes_ok"] is (None if case == "revision deleted" else False)
@@ -670,3 +671,148 @@ def test_read_through_reads_the_declared_designator_and_refuses_an_ambiguous_cho
     (esr,) = [f for f in o["findings"] if f.startswith(f"MISSING_COMPONENT_DATA: pos.cap_bank.esr@{CAP}")]
     assert "2 facts that match esr" in esr and "esr TYP = 0.06 ohm at f = 100 Hz" in esr \
         and "esr TYP = 0.03 ohm at f = 10000 Hz" in esr
+
+
+# ================================================================== review round 2 (PR-S3COMP-017, -018, -020)
+APPROVE_SQL = ("UPDATE comp.component_revision SET approval = 'APPROVED_FOR_DESIGN', approved_by = %s, "
+               "approved_at = now(), version = version + 1 WHERE id = %s")
+
+
+def test_the_database_makes_fixture_inherited_and_new_revisions_open(stack):
+    """PR-S3COMP-017: as the module role ``peep_wp6`` (the app login), a non-FIXTURE child of a FIXTURE parent cannot
+    be inserted, and a component revision cannot be inserted LOCKED or APPROVED (so the approval check of the trigger
+    always runs on an UPDATE)."""
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    _, real = new_part(s, "FIX-R2-REAL", mfr="REAL-LIKE", fixture=False)
+    with psycopg.connect(s.dsn) as conn:
+        with unit_of_work(conn, "peep_wp6", s.tenant) as u:
+            comp_id, ds_id = u.execute("SELECT component_id, datasheet_id FROM comp.component_revision WHERE id = %s",
+                                       (ids[IGBT],)).fetchone()
+            mfr = u.execute("SELECT id FROM comp.manufacturer WHERE key = 'FIXTURE-MFR'").fetchone()[0]
+            rcomp, rds = u.execute("SELECT component_id, datasheet_id FROM comp.component_revision WHERE id = %s",
+                                   (real["id"],)).fetchone()
+        rev_sql = ("INSERT INTO comp.component_revision (tenant_id, id, component_id, spec_revision, datasheet_id, "
+                   "fixture, created_by) VALUES (%s,%s,%s,%s,%s,%s,%s)")
+        refused = {
+            "non-FIXTURE revision of a FIXTURE component": (rev_sql, (s.tenant, uuid.uuid4(), comp_id, "Z9", ds_id,
+                                                                      False, uuid.uuid4())),
+            "non-FIXTURE component of the FIXTURE manufacturer": (
+                ("INSERT INTO comp.component (tenant_id, id, manufacturer_id, mpn, mpn_normalised, component_class, "
+                 "component_type, fixture) VALUES (%s,%s,%s,'R2X','R2X','CAPACITOR','FILM_CAPACITOR',false)"),
+                (s.tenant, uuid.uuid4(), mfr)),
+            "non-FIXTURE datasheet of a FIXTURE component": (
+                ("INSERT INTO comp.datasheet (tenant_id, id, component_id, revision_label, sha256, retrieved_on, fixture) "
+                 "VALUES (%s,%s,%s,'r9',%s,'2026-12-09',false)"), (s.tenant, uuid.uuid4(), comp_id, "d" * 64)),
+            "FIXTURE revision of a non-FIXTURE component": (rev_sql, (s.tenant, uuid.uuid4(), rcomp, "Z8", rds, True,
+                                                                      uuid.uuid4()))}
+        for sql, args in refused.values():
+            with pytest.raises(psycopg.errors.ForeignKeyViolation), unit_of_work(conn, "peep_wp6", s.tenant) as u:
+                u.execute(sql, args)
+        born = {"LOCKED and APPROVED": ("'LOCKED'", "'APPROVED_FOR_DESIGN'", "%s", "now()", "%s", "now()", 1),
+                "LOCKED": ("'LOCKED'", "'NONE'", "%s", "now()", "NULL", "NULL", 1),
+                "at version 2": ("'OPEN'", "'NONE'", "NULL", "NULL", "NULL", "NULL", 2)}
+        for what, (state, appr, h, lat, by, at, ver) in born.items():
+            args = [s.tenant, uuid.uuid4(), rcomp, rds] + (["c" * 64] if h == "%s" else []) + [uuid.uuid4()] \
+                + ([uuid.uuid4()] if by == "%s" else [])
+            sql = ("INSERT INTO comp.component_revision (tenant_id, id, component_id, spec_revision, datasheet_id, "
+                   f"state, approval, content_hash, locked_at, fixture, created_by, approved_by, approved_at, version) "
+                   f"VALUES (%s,%s,%s,'G2',%s,{state},{appr},{h},{lat},false,%s,{by},{at},{ver})")
+            with pytest.raises(PortError) as e, unit_of_work(conn, "peep_wp6", s.tenant) as u:
+                u.execute(sql, args)
+            assert e.value.code == "STATUS_NOT_PERMITTED", what
+        # control: the same rows with the inherited flag and the OPEN start are accepted
+        with unit_of_work(conn, "peep_wp6", s.tenant) as u:
+            u.execute(rev_sql, (s.tenant, uuid.uuid4(), comp_id, "Z9", ds_id, True, uuid.uuid4()))
+            u.execute(rev_sql, (s.tenant, uuid.uuid4(), rcomp, "Z8", rds, False, uuid.uuid4()))
+
+
+def test_the_approval_trigger_reads_the_latest_review(stack):
+    """PR-S3COMP-020 (a), N08: VERIFIED, then REVIEW_REQUIRED on one fact: the latest record counts and the database
+    refuses the approval; the opposite order is accepted (the human check itself is the service's, DR-066 item 4)."""
+    s = stack
+    with psycopg.connect(s.dsn) as conn:
+        for order, refused in ((("VERIFIED_FROM_DATASHEET", "REVIEW_REQUIRED"), True),
+                               (("REVIEW_REQUIRED", "VERIFIED_FROM_DATASHEET"), False)):
+            _, r = new_part(s, f"FIX-R2-{'REF' if refused else 'OK'}", mfr="REAL-LIKE", fixture=False)
+            fid = fact(s, r["id"], "c_rated", 100, "uF", designator="NOM").json()["id"]
+            s.call("POST", f"/component-revisions/{r['id']}:lock", 200)
+            with unit_of_work(conn, "peep_wp6", s.tenant) as u:
+                for st in order:
+                    u.execute("INSERT INTO comp.review (tenant_id, id, component_revision_id, spec_fact_id, status, "
+                              "actor_id, actor_kind) VALUES (%s,%s,%s,%s,%s,%s,'USER')",
+                              (s.tenant, uuid.uuid4(), r["id"], fid, st, uuid.uuid4()))
+            if refused:
+                with pytest.raises(PortError) as e, unit_of_work(conn, "peep_wp6", s.tenant) as u:
+                    u.execute(APPROVE_SQL, (uuid.uuid4(), r["id"]))
+                assert e.value.code == "STATUS_NOT_PERMITTED"
+            else:
+                with unit_of_work(conn, "peep_wp6", s.tenant) as u:
+                    u.execute(APPROVE_SQL, (uuid.uuid4(), r["id"]))
+                assert s.call("GET", f"/component-revisions/{r['id']}", 200)["approval"] == "APPROVED_FOR_DESIGN"
+
+
+def test_read_through_honours_declared_conditions_and_reads_t_j_max_as_max(stack):
+    """PR-S3COMP-020 (b), (c), N05, N20: a definition declaring ``conditions`` (ESR at f = 10 kHz, FIXTURE test
+    PARAMETER package) reads the 10 kHz fact of a capacitor that has ESR at 100 Hz and 10 kHz; ``pos.switch.t_j_max``
+    reads the MAX fact (175 °C), not the TYP one (150 °C)."""
+    s = stack
+    rev = tc03_design(s)
+    publish(s, {"package": "test.params_rtcond", "version": "1.0.0", "package_type": "PARAMETER", "change_class": "MINOR",
+                "label": "FIXTURE test package (S3-COMP review round 2)", "definitions": [
+                    {"key": "pos.cap_bank.esr_10khz", "bindable_kind": "DESIGN_OBJECT", "applies_to": ["pos.cap_bank"],
+                     "quantity_identity": "cap_bank.esr_10khz", "unit": "ohm", "value_forms": ["SCALAR"],
+                     "contexts": ["DESIGN_WIDE"], "behaviour": "CONSTRAINT", "configurability": "NOT_SETTABLE",
+                     "source": "FIXTURE test definition", "label": "FIXTURE: ESR of the bank at 10 kHz",
+                     "read_through": {"fact": "esr", "conditions": {"f": {"value": 10, "unit": "kHz"}},
+                                      "parallel": "DIVIDE"}}]})
+    _, sw = new_part(s, "FIX-SW-TJ", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    fact(s, sw["id"], "t_j_max", 150, "degC", designator="TYP")
+    fact(s, sw["id"], "t_j_max", 175, "degC", designator="MAX")
+    s.call("POST", f"/component-revisions/{sw['id']}:lock", 200)
+    _, cap = new_part(s, "FIX-CAP-COND")
+    fact(s, cap["id"], "esr", 60, "mohm", conditions={"f": {"value": 100, "unit": "Hz"}})
+    fact(s, cap["id"], "esr", 30, "mohm", conditions={"f": {"value": 10, "unit": "kHz"}})
+    s.call("POST", f"/component-revisions/{cap['id']}:lock", 200)
+    assign(s, rev, SWITCHES[0], sw["id"])
+    assign(s, rev, CAP, cap["id"], 2)
+    o = run(s, rev)
+    b = s.call("GET", f"/runs/{o['id']}/evidence", 200)["document"]["inputs"]["bindings"]
+    assert b[f"pos.switch.t_j_max@{SWITCHES[0]}"]["qty"]["value"] == pytest.approx(175)
+    assert b[f"pos.cap_bank.esr_10khz@{CAP}"] == {"qty": {"value": pytest.approx(0.015), "unit": "ohm"}}   # 30 mΩ / 2
+    assert b[f"pos.cap_bank.esr@{CAP}"] == {"status": "MISSING_COMPONENT_DATA"}         # no frequency declared
+
+
+def test_ports_curve_returns_exactly_one_and_reports_several(stack):
+    """PR-S3COMP-018 / -020 (d), N18: MOD-07's ``curve`` port with 0, 1 and 2 matches, a selecting condition and a
+    selecting designator; several matches raise MISSING_COMPONENT_DATA with the candidates; the round-1 positional
+    signature still works."""
+    from peep.components import ports as comp_port
+    s = stack
+    _, o = new_part(s, "FIX-R2CRV", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    rid = o["id"]
+    base = {"axes": [{"name": "I_C", "unit": "A", "values": [0, 100, 200]}],
+            "value": {"name": "E_sw", "unit": "mJ", "values": [0, 10, 30]},
+            "source": {"page": 2, "figure": "F1"}, "digitisation": {"method": "manual"}}
+    v600, v300 = {"V_CE": {"value": 600, "unit": "V"}}, {"V_CE": {"value": 300, "unit": "V"}}
+    for key, kw in (("e_one", {"conditions": v600}), ("e_two", {"conditions": v600}), ("e_two", {"conditions": v300}),
+                    ("e_des", {"designator": "TYP"}), ("e_des", {"designator": "MAX"})):
+        s.call("POST", f"/component-revisions/{rid}/curves", 201, json={"key": key, "curve": base | kw})
+    s.call("POST", f"/component-revisions/{rid}:lock", 200)
+    c600 = {"V_CE": {"value": 600.0, "unit": "V"}}
+    with psycopg.connect(s.dsn) as conn, unit_of_work(conn, "peep_wp6", s.tenant) as c:
+        assert comp_port.curve(c, rid, "e_missing") is None                                     # none
+        assert comp_port.curve(c, rid, "e_one")["conditions"] == c600                           # one
+        assert comp_port.curve(c, rid, "e_one", {"V_CE": {"value": 300.0, "unit": "V"}}) is None
+        assert comp_port.curve(c, rid, "e_two", c600)["conditions"] == c600                     # condition selects
+        assert comp_port.curve(c, rid, "e_des", designator="MAX")["designator"] == "MAX"        # designator selects
+        assert comp_port.curve(c, rid, "e_des", None, "TYP")["designator"] == "TYP"
+        assert comp_port.curve(c, rid, "e_one", designator="MAX") is None
+        for key, want in (("e_two", {("TYP", 300.0), ("TYP", 600.0)}), ("e_des", {("MAX", None), ("TYP", None)})):
+            with pytest.raises(PortError) as e:                                                 # several: never a choice
+                comp_port.curve(c, rid, key)
+            assert e.value.code == "MISSING_COMPONENT_DATA" and e.value.details["key"] == key
+            assert {(x["designator"], x["conditions"].get("V_CE", {}).get("value")) for x in e.value.details["candidates"]} \
+                == want
+        assert len(comp_port.curve_candidates(c, rid, "e_des")) == 2
+        assert len(comp_port.curve_candidates(c, rid, "e_des", designator="TYP")) == 1

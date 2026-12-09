@@ -53,7 +53,7 @@ def _value(rt: dict[str, Any], info, multiplicity: int, unit: str) -> tuple[floa
     try:
         v = convert(found[0].value, found[0].unit, unit)
     except UnitError:
-        return None, f"{info.reference} fact {rt['fact']} in {found[1]!r} does not convert to {unit!r}"
+        return None, f"{info.reference} fact {rt['fact']} in {found[0].unit!r} does not convert to {unit!r}"
     mode = rt.get("parallel", "PER_DEVICE")
     return (v * multiplicity if mode == "SUM" else v / multiplicity if mode == "DIVIDE" else v), None
 

@@ -30,7 +30,8 @@ CREATE TABLE comp.manufacturer (
   fixture     boolean NOT NULL,                     -- FIXTURE: illustrative, not a real manufacturer
   created_at  timestamptz NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, key),
-  UNIQUE (tenant_id, id)
+  UNIQUE (tenant_id, id),
+  UNIQUE (tenant_id, id, fixture)                   -- children inherit the flag through their keys (PR-S3COMP-017)
 );
 
 -- H.3: component = (manufacturer, normalised MPN)
@@ -47,9 +48,13 @@ CREATE TABLE comp.component (
   fixture         boolean NOT NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (tenant_id, manufacturer_id) REFERENCES comp.manufacturer(tenant_id, id),
+  -- PR-S3COMP-017: a component is FIXTURE exactly when its manufacturer is (inherited in the database, not only by
+  -- the service)
+  FOREIGN KEY (tenant_id, manufacturer_id, fixture) REFERENCES comp.manufacturer(tenant_id, id, fixture),
   UNIQUE (tenant_id, manufacturer_id, mpn_normalised),
   UNIQUE (tenant_id, id),
-  UNIQUE (tenant_id, id, manufacturer_id)
+  UNIQUE (tenant_id, id, manufacturer_id),
+  UNIQUE (tenant_id, id, fixture)
 );
 
 -- H.3: "Ordering-code aliases map to one component"
@@ -74,6 +79,7 @@ CREATE TABLE comp.datasheet (
   source_url     text CHECK (source_url IS NULL OR length(source_url) BETWEEN 1 AND 2000),
   fixture        boolean NOT NULL,
   FOREIGN KEY (tenant_id, component_id) REFERENCES comp.component(tenant_id, id),
+  FOREIGN KEY (tenant_id, component_id, fixture) REFERENCES comp.component(tenant_id, id, fixture),   -- PR-S3COMP-017
   UNIQUE (tenant_id, component_id, revision_label),
   UNIQUE (tenant_id, id, component_id)
 );
@@ -102,6 +108,7 @@ CREATE TABLE comp.component_revision (
   CHECK ((approval = 'APPROVED_FOR_DESIGN') = (approved_by IS NOT NULL)),
   CHECK (approval = 'NONE' OR NOT fixture),           -- FIXTURE data is never approved for design (DR-066)
   FOREIGN KEY (tenant_id, datasheet_id, component_id) REFERENCES comp.datasheet(tenant_id, id, component_id),
+  FOREIGN KEY (tenant_id, component_id, fixture) REFERENCES comp.component(tenant_id, id, fixture),   -- PR-S3COMP-017
   UNIQUE (tenant_id, component_id, spec_revision),
   UNIQUE (tenant_id, id)
 );
@@ -111,6 +118,16 @@ CREATE FUNCTION comp.tr_revision_guard() RETURNS trigger
 BEGIN
   IF TG_OP = 'DELETE' THEN
     PERFORM platform.raise_code('COMPONENT_REVISION_LOCKED', 'component revisions are never deleted');
+  END IF;
+  -- PR-S3COMP-017: a new revision starts OPEN, unapproved, unhashed, at version 1, so locking and approval (and the
+  -- approval check below) always go through an UPDATE
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.state <> 'OPEN' OR NEW.approval <> 'NONE' OR NEW.content_hash IS NOT NULL OR NEW.locked_at IS NOT NULL
+       OR NEW.approved_by IS NOT NULL OR NEW.approved_at IS NOT NULL OR NEW.version <> 1 THEN
+      PERFORM platform.raise_code('STATUS_NOT_PERMITTED',
+                                  'a component revision is created OPEN and unapproved at version 1');
+    END IF;
+    RETURN NEW;
   END IF;
   IF (NEW.tenant_id, NEW.id, NEW.component_id, NEW.spec_revision, NEW.datasheet_id, NEW.fixture, NEW.created_by,
       NEW.created_at) IS DISTINCT FROM (OLD.tenant_id, OLD.id, OLD.component_id, OLD.spec_revision, OLD.datasheet_id,
@@ -226,7 +243,7 @@ BEGIN
   RETURN NEW;
 END $$;
 
-CREATE TRIGGER tr_guard BEFORE UPDATE OR DELETE ON comp.component_revision FOR EACH ROW EXECUTE FUNCTION comp.tr_revision_guard();
+CREATE TRIGGER tr_guard BEFORE INSERT OR UPDATE OR DELETE ON comp.component_revision FOR EACH ROW EXECUTE FUNCTION comp.tr_revision_guard();
 CREATE TRIGGER tr_open_only BEFORE INSERT OR UPDATE OR DELETE ON comp.spec_fact FOR EACH ROW EXECUTE FUNCTION comp.tr_content_open_only();
 CREATE TRIGGER tr_open_only BEFORE INSERT OR UPDATE OR DELETE ON comp.curve FOR EACH ROW EXECUTE FUNCTION comp.tr_content_open_only();
 CREATE TRIGGER tr_locked_only BEFORE INSERT ON comp.review FOR EACH ROW EXECUTE FUNCTION comp.tr_review_locked_only();
