@@ -130,12 +130,20 @@ def normalise(raw: Any) -> dict[str, Any]:
         out: dict[str, Any] = {"lo": lo, "hi": hi, "unit": r["unit"]}
         if r.get("binds") is not None:
             b = r["binds"]
-            if not isinstance(b, dict) or set(b) != {"definition", "path"} or \
-                    not all(isinstance(b[k], str) and 0 < len(b[k]) <= 400 for k in b):
-                raise _bad(f"{where}.binds", "a binding is {\"definition\": <key>, \"path\": <element path>}")
-            out["binds"] = {"definition": b["definition"].split("@", 1)[0], "path": b["path"]}
+            if not isinstance(b, dict) or set(b) - {"definition", "path", "version"} or not {"definition", "path"} <= set(b) \
+                    or not all(isinstance(b[k], str) and 0 < len(b[k]) <= 400 for k in b):
+                raise _bad(f"{where}.binds", "a binding is {\"definition\": <key or key@version>, \"path\": <element path>}")
+            if "version" in b:                           # the stored form: key and version apart
+                b = {"definition": f"{b['definition']}@{b['version']}", "path": b["path"]}
+            key_, _, ver = b["definition"].partition("@")
+            if ver and not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", ver):
+                raise _bad(f"{where}.binds.definition", f"{b['definition']!r}: a version is MAJOR.MINOR.PATCH")
+            out["binds"] = {"definition": key_, "path": b["path"]} | ({"version": ver} if ver else {})
         ranges[name] = out
-    gens_raw = raw.get("generators", [])
+    if "generators" not in raw:                          # PR-S3ENV-004: {} must not clear the envelope by accident
+        raise _bad("generation.generators", "at least one generator is required; send \"generators\": [] to remove "
+                   "every generated point, or no body to regenerate the stored specification")
+    gens_raw = raw["generators"]
     if not isinstance(gens_raw, list):
         raise _bad("generation.generators", "a list of generators is required")
     gens: list[dict[str, Any]] = []

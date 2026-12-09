@@ -301,8 +301,9 @@ class GenerationIn(Strict):
     ranges: dict[str, dict[str, Any]] = Field(
         default_factory=dict, description='Per operating variable: {"lo": number|null, "hi": number|null, "unit": str, '
         '"binds": {"definition": key, "path": element path}?}; null is an UNKNOWN bound (never defaulted)')
-    generators: list[dict[str, Any]] = Field(
-        default_factory=list, description='{"key", "kind": "CORNERS", "variables": [...], "exclude": [{var: "lo"|"hi"}]} | '
+    generators: list[dict[str, Any]] | None = Field(
+        None, description='Required (an empty list removes every generated point; no body regenerates the stored '
+        'specification). Each: {"key", "kind": "CORNERS", "variables": [...], "exclude": [{var: "lo"|"hi"}]} | '
         '{"key", "kind": "SWEEP", "variables": {var: {"steps": n} | {"values": [...]}}, "exclude": [{var: number}]} | '
         '{"key", "kind": "NAMED", "points": {NAME: {var: number|null}}}')
     max_points: int | None = Field(None, description="At most this many points (1…1000; default the platform limit 1000)")
@@ -377,6 +378,17 @@ class ImpactSummaryOut(BaseModel):
     newly_stale_constraint_results: int = Field(description="rule results that this save made stale")
     completeness: str = Field(description="COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4)")
     preview: str = Field(description="the impact report of the revision (GET)")
+
+
+class EnvelopeSummaryOut(BaseModel):
+    """One envelope of a revision without its points (PR-S3ENV-007: bounded list; the points are on GET /envelopes/{id})."""
+    id: UUID
+    revision_id: UUID
+    key: str
+    variables: dict[str, Any]
+    generation: dict[str, Any] | None
+    generated_points: int = Field(description="number of generated operating points")
+    named_points: list[str] = Field(description="keys of the envelope's hand-made named points")
 
 
 class GenerationOut(BaseModel):

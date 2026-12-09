@@ -98,3 +98,31 @@ def test_version_is_the_hash_of_the_normalised_specification():
     assert G.version(G.normalise(a)) == G.version(G.normalise(b))
     b["ranges"]["p_out"]["hi"] = 99
     assert G.version(G.normalise(a)) != G.version(G.normalise(b))
+
+
+def test_values_differing_in_the_seventh_digit_are_two_points():
+    """M01: the key keeps 12 significant digits."""
+    raw = spec(S={"kind": "SWEEP", "variables": {"p_out": {"values": [60.0000001, 60.0000002]}}})
+    assert len(set(keys(raw))) == 2
+
+
+def test_both_bounds_unknown_give_two_corners_with_their_own_keys():
+    """M06: an UNKNOWN corner's key carries its bound position."""
+    raw = spec(C={"kind": "CORNERS", "variables": ["p_out"]})
+    raw["ranges"]["p_out"] = {"lo": None, "hi": None, "unit": "kW"}
+    pts = G.points("ENV", G.normalise(raw))
+    assert len({p.key for p in pts}) == 2 and sorted(p.coordinates["p_out"].at for p in pts) == ["hi", "lo"]
+
+
+def test_an_exclusion_of_either_bound_removes_the_point_of_a_degenerate_range():
+    """M07: on a lo = hi range the single value is both bounds."""
+    raw = spec(C={"kind": "CORNERS", "variables": ["p_out"], "exclude": [{"p_out": "hi"}]})
+    raw["ranges"]["p_out"] = {"lo": 80, "hi": 80, "unit": "kW"}
+    assert keys(raw) == []
+
+
+def test_a_specification_needs_its_generators_key():
+    with pytest.raises(PortError) as e:
+        G.normalise({"ranges": {}})
+    assert e.value.details["field"] == "generation.generators"
+    assert G.normalise({"ranges": {}, "generators": []})["generators"] == []

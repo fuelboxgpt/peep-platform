@@ -90,8 +90,10 @@
    results, impact, freeze, replay, lockfile verification, child draft). Exceptions, stated: tampering writes to the
    database directly (as tampering does); `test_a_revision_without_a_generation_specification_serialises_as_before`
    calls WP3's port as `peep_wp3` to look at the serialised rows (no route shows the content document); the AI-actor
-   refusal calls the service (the API has no AI identity); the pure generator tests call the module. Every mechanism
-   fails its test when removed (§5).
+   refusal calls the service (the API has no AI identity); the pure generator tests call the module. Each of the 15
+   mutations of §5 fails its test. **Corrected after review (PR-S3ENV-005):** the claim "every mechanism fails its test
+   when removed" was too strong — seven planted defects of the reviewer (M01, M04, M06, M07, M08, M13, M18) survived;
+   each now has a test (`RESPONSE_r1.md` §3).
 4. **Owner decisions word for word.** DR-058 item 3 (no change of a frozen revision): generation refused, frozen-CONTENT
    trigger. DR-062 item 2 (replay on other software runs and must reproduce): another generator version is not a
    finding by itself, the points must reproduce. DR-057 item 2 (an allocated requirement is the binding, never the

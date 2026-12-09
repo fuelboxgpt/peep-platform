@@ -28,6 +28,7 @@ from uuid import UUID
 import psycopg
 
 from peep.db.session import as_module, unit_of_work
+from peep.design_model.element_port import element_paths
 from peep.design_model.ports import ParameterValue
 from peep.parameters import envelope_generators as G
 from peep.parameters.service import ParameterReadsImpl, ParameterServiceImpl
@@ -127,12 +128,17 @@ class EnvelopeGenerationImpl:
                 continue
             where = f"generation.ranges.{var}.binds"
             try:
-                d = svc._definition(c, b["definition"], revision)
+                # PR-S3ENV-003: a requested version is honoured (as for an entered value), never dropped
+                d = svc._definition(c, b["definition"] + (f"@{b['version']}" if b.get("version") else ""), revision)
                 bid, kind, element = svc._bindable(c, revision, b["path"])
                 svc._check_target(d, kind, element, "OPERATING_POINT")
             except PortError as e:
                 e.details = {**e.details, "field": where}
                 raise
+            # PR-S3ENV-001: the stored binding names the bindable's current path (an alias or a merged net's old path
+            # never reaches the record), so the run keys the value as it keys entered values
+            with as_module(c, "peep_wp4a"):
+                b["path"] = element_paths(c, revision)[bid]
             if d.behaviour != "INPUT":
                 raise PortError("CONFIGURABILITY_VIOLATION",
                                 f"{where}: {d.key} is a {d.behaviour} quantity; a generated operating point sets INPUT "
@@ -141,14 +147,15 @@ class EnvelopeGenerationImpl:
                 raise PortError("VALUE_FORM_MISMATCH", f"{where}: {d.key} takes {d.value_forms}, not a number",
                                 details={"field": where})
             out[var] = (d, bid)
-        EnvelopeGenerationImpl._locks(c, revision, out)
         return out
 
     @staticmethod
-    def _locks(c, revision: UUID, bound: dict[str, Any]) -> None:
-        """N-14 / PR-S2ST-015 for generated values: once a milestone is recorded, a binding that carries a value locked
-        at or before it is not set per point by a generator (that would be a new value next to the locked one, which
-        changes only through a change request). LOCK_STAGE_PASSED otherwise."""
+    def _locks(c, revision: UUID, bound: dict[str, Any], changed: dict[str, list[str]]) -> None:
+        """N-14 / PR-S2ST-015 for generated values: once a milestone is recorded, a generator may not add or change a
+        per-point value of a binding that carries a value locked at or before it (a new value next to the locked one
+        changes only through a change request). Unchanged values pass (PR-S3ENV-002). ``changed``: variable -> point
+        keys where this regeneration adds or changes that variable's coordinate. LOCK_STAGE_PASSED otherwise."""
+        bound = {v: x for v, x in bound.items() if changed.get(v)}
         if not bound:
             return
         with as_module(c, "peep_wp2"):
@@ -163,8 +170,10 @@ class EnvelopeGenerationImpl:
             if (dkey, bid) in pairs and wp2_milestones.locked(stage, passed):
                 raise PortError("LOCK_STAGE_PASSED",
                                 f"{dkey} is locked at {stage} and the milestone {passed} is recorded on this revision; "
-                                f"generator values for it (variable {pairs[(dkey, bid)]}) need a change request",
+                                f"new or changed generator values for it (variable {pairs[(dkey, bid)]}, at "
+                                f"{', '.join(changed[pairs[(dkey, bid)]][:5])}) need a change request",
                                 details={"definition": dkey, "lock_stage": stage, "milestone": passed,
+                                         "points": changed[pairs[(dkey, bid)]],
                                          "field": f"generation.ranges.{pairs[(dkey, bid)]}.binds"})
 
     @staticmethod
@@ -238,6 +247,13 @@ class EnvelopeGenerationImpl:
                                     "which carry entered parameter values; delete or move those values first",
                                     details={"points": used})
             self._no_entered_bound_values(c, revision, [old[k][0] for k in kept], bound)
+            changed_vars: dict[str, list[str]] = {}
+            for k in added + kept:
+                was = old[k][2]["coordinates"] if k in old else {}
+                for var, co in G.record(env_key, env_version, new_spec, new[k])[1]["coordinates"].items():
+                    if var in bound and was.get(var) != co:
+                        changed_vars.setdefault(var, []).append(k)
+            self._locks(c, revision, bound, changed_vars)
             gen_of = {k: g["generator"] for k, (_, _, g) in old.items()} | {k: p.generator for k, p in new.items()}
             why = G.reasons(old_spec, new_spec, added, removed, gen_of)
             if removed:

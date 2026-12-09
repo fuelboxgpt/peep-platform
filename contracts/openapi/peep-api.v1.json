@@ -1707,6 +1707,66 @@
         "title": "EnvelopeOut",
         "type": "object"
       },
+      "EnvelopeSummaryOut": {
+        "description": "One envelope of a revision without its points (PR-S3ENV-007: bounded list; the points are on GET /envelopes/{id}).",
+        "properties": {
+          "generated_points": {
+            "description": "number of generated operating points",
+            "title": "Generated Points",
+            "type": "integer"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "named_points": {
+            "description": "keys of the envelope's hand-made named points",
+            "items": {
+              "type": "string"
+            },
+            "title": "Named Points",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": true,
+            "title": "Variables",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "key",
+          "variables",
+          "generation",
+          "generated_points",
+          "named_points"
+        ],
+        "title": "EnvelopeSummaryOut",
+        "type": "object"
+      },
       "EvidenceLinkOut": {
         "properties": {
           "binding_key": {
@@ -2178,13 +2238,20 @@
         "description": "N.2 ``POST /envelopes/{id}:generate`` body (NEW form, S3-ENV, DR-071 PROPOSED): the envelope's generation\nspecification. Checked field by field by the service (422 REQ_SCHEMA_INVALID naming the field).",
         "properties": {
           "generators": {
-            "description": "{\"key\", \"kind\": \"CORNERS\", \"variables\": [...], \"exclude\": [{var: \"lo\"|\"hi\"}]} | {\"key\", \"kind\": \"SWEEP\", \"variables\": {var: {\"steps\": n} | {\"values\": [...]}}, \"exclude\": [{var: number}]} | {\"key\", \"kind\": \"NAMED\", \"points\": {NAME: {var: number|null}}}",
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Generators",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required (an empty list removes every generated point; no body regenerates the stored specification). Each: {\"key\", \"kind\": \"CORNERS\", \"variables\": [...], \"exclude\": [{var: \"lo\"|\"hi\"}]} | {\"key\", \"kind\": \"SWEEP\", \"variables\": {var: {\"steps\": n} | {\"values\": [...]}}, \"exclude\": [{var: number}]} | {\"key\", \"kind\": \"NAMED\", \"points\": {NAME: {var: number|null}}}",
+            "title": "Generators"
           },
           "max_points": {
             "anyOf": [
@@ -8992,7 +9059,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/EnvelopeOut"
+                    "$ref": "#/components/schemas/EnvelopeSummaryOut"
                   },
                   "title": "Response List Envelopes Api V1 Revisions  Revision Id  Envelopes Get",
                   "type": "array"
@@ -9024,7 +9091,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "The revision's operating envelopes with their generated points, by key (NEW S3-ENV)",
+        "summary": "The revision's operating envelopes by key, with specification and point count (NEW S3-ENV)",
         "tags": [
           "parameters"
         ]

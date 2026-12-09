@@ -570,7 +570,7 @@ def test_a_revision_without_a_generation_specification_serialises_as_before(stac
         doc = wp3_port.serialise(c, rev)
         assert [len(e) for e in doc["operating_envelopes"]] == [2]
         assert sorted(len(x) for x in doc["operating_contexts"]) == [5, 5, 5]
-        assert wp3_port.generated_bindings(c, rev) == [] and wp3_port.generation_findings(c, rev) == []
+        assert wp3_port.generated_bindings(c, rev) == ([], []) and wp3_port.generation_findings(c, rev) == []
     generate(s, rev, SWEEP_D14)
     with psycopg.connect(database) as conn, unit_of_work(conn, "peep_wp3", s.tenant) as c:
         doc = wp3_port.serialise(c, rev)
@@ -598,7 +598,9 @@ def test_generation_is_tenant_scoped_checks_if_match_and_reads_back(stack, datab
     env = s.call("GET", f"/envelopes/{eid}", 200)
     assert env["generation"]["spec"] == G.normalise(SWEEP_D14) and len(env["points"]) == 30
     assert env["generation"]["version"] == G.version(G.normalise(SWEEP_D14))
-    assert s.call("GET", f"/revisions/{rev}/envelopes", 200) == [env]
+    (summary,) = s.call("GET", f"/revisions/{rev}/envelopes", 200)
+    assert summary == {k_: env[k_] for k_ in ("id", "revision_id", "key", "variables", "generation", "named_points")} | {
+        "generated_points": 30}                                  # PR-S3ENV-007: no points in the list
     # an AI actor may not generate (it may only propose, N-01) — checked in the service
     from peep.parameters.generation import EnvelopeGenerationImpl
     from peep.shared.actors import Actor, ActorKind
@@ -626,3 +628,187 @@ def test_after_a_milestone_a_generator_cannot_set_a_locked_value_per_point(stack
     assert (e["details"]["definition"], e["details"]["field"]) == ("port.ac_3ph.p", "generation.ranges.p_out.binds")
     unbound = {"ranges": {"p_out": rng(70, 100, "kW")}, "generators": spec["generators"]}
     assert len(keys(generate(s, rev, unbound))) == 2                 # a label only: not a value, allowed
+
+
+# ================================================================== review round 1 (PR-S3ENV-001…005)
+def _input_net(s, version):
+    """FIXTURE params.core with net.dc_rail.v_dc as an INPUT that takes OPERATING_POINT values (no shipped INPUT net
+    definition exists; reviewer probe A)."""
+    doc = copy.deepcopy(load_file(FIX / "params.core@1.4.0.json"))
+    doc["version"], doc["label"] = version, "FIXTURE S3-ENV review: net.dc_rail.v_dc as INPUT"
+    (d,) = [x for x in doc["definitions"] if x["key"] == "net.dc_rail.v_dc"]
+    d["behaviour"], d["configurability"], d["contexts"] = "INPUT", "ENTERED", ["DESIGN_WIDE", "OPERATING_POINT"]
+    publish(s, doc)
+
+
+def _nets(database, rev):
+    with psycopg.connect(database) as c:
+        active = [r[0] for r in c.execute("SELECT net_path FROM wp4a.net_instance WHERE design_revision_id = %s AND "
+                                          "merged_into IS NULL AND domain_kind = 'DC_RAIL_POS'", (rev,)).fetchall()]
+        aliases = [r[0] for r in c.execute("SELECT alias_path FROM wp4a.net_alias WHERE design_revision_id = %s",
+                                           (rev,)).fetchall()]
+    return active, aliases
+
+
+def _layers(s, run_id, key):
+    """{point: value read under ``key``} from the run's input snapshot (evidence document)."""
+    doc = s.call("GET", f"/runs/{run_id}/evidence", 200)["document"]["inputs"]["bindings"]["__contexts__"]
+    return {ck: layer.get(key) for ck, layer in doc.items() if ck != op("OP1")}
+
+
+NET_DEF = "net.dc_rail.v_dc"
+
+
+def test_a_net_bound_by_an_alias_path_is_keyed_by_its_current_path(stack, database):
+    """PR-S3ENV-001: a net is found by an alias path too; the generated value must be keyed as entered values are, by
+    the net's current path — otherwise the point silently reads the DESIGN_WIDE value."""
+    s = stack
+    _input_net(s, "1.9.7")
+    rev = design(s)
+    active, aliases = _nets(database, rev)
+    alias = next(a for a in aliases if a.endswith("#P") and a not in active)
+    put(s, rev, param(active[0], NET_DEF, "DESIGN_WIDE", v(650)))
+    spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": alias})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
+    body = generate(s, rev, spec)
+    assert body["envelope"]["generation"]["spec"]["ranges"]["v_in_min"]["binds"]["path"] == active[0]
+    out = run(s, rev)
+    got = _layers(s, out["id"], f"{NET_DEF}@{active[0]}")
+    assert sorted(x["qty"]["value"] for x in got.values()) == [500.0, 700.0]
+    assert not [f for f in out["findings"] if "GENERATED_BINDING_UNRESOLVED" in f]
+    r = put(s, rev, param(active[0], NET_DEF, keys(body)[0], v(600)), status=409)
+    assert r.json()["code"] == "GENERATED_VALUE_CONFLICT"
+
+
+def test_a_net_merged_after_generation_still_receives_the_generated_values(stack, database):
+    """PR-S3ENV-001: a port binding that merges the bound net after generation changes the net's current path; the run
+    keys the generated values by the merged net's path, and regeneration rewrites the stored path."""
+    from .test_api import F_S1, draft, element
+    from .test_api import key as idem
+    from .test_s3plan_api import DCL11, INV14, LINK
+    s = stack
+    _input_net(s, "1.9.8")
+    _, rev = draft(s)
+    s.call("POST", f"/revisions/{rev}/system-root", 201, json={"root_type_key": "sys.product_root",
+                                                              "package_ref": "sys.roots@1.0.0"})
+    s.call("POST", f"/revisions/{rev}/stages", 201, headers=idem(), json={"stage_path": STAGE, "topology": INV14,
+                                                                          "configuration": F_S1})
+    s.call("POST", f"/revisions/{rev}/stages", 201, headers=idem(), json={"stage_path": LINK, "topology": DCL11,
+                                                                          "configuration": {}})
+    s.call("POST", f"/revisions/{rev}/contexts", 201, json={"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"})
+    s.call("POST", f"/revisions/{rev}/envelopes", 201, json={"key": ENV, "variables": {}, "named_points": {"OP1": {}}})
+    before = f"{STAGE}#P"
+    spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": before})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
+    generate(s, rev, spec)
+    first = run(s, rev)
+    assert sorted(x["qty"]["value"] for x in _layers(s, first["id"], f"{NET_DEF}@{before}").values()) == [500.0, 700.0]
+    s.call("POST", f"/revisions/{rev}/port-bindings", 201,
+           json={"port_a": element(s, rev, f"{LINK}:DC_2W")["id"], "port_b": element(s, rev, f"{STAGE}:DC_IN")["id"]})
+    (now,) = _nets(database, rev)[0]
+    assert now != before
+    second = run(s, rev)
+    assert sorted(x["qty"]["value"] for x in _layers(s, second["id"], f"{NET_DEF}@{now}").values()) == [500.0, 700.0]
+    assert set(_layers(s, second["id"], f"{NET_DEF}@{before}").values()) == {None}
+    assert s.call("GET", f"/runs/{first['id']}", 200)["staleness"]["current"] is False
+    body = generate(s, rev, None)                                   # the stored path is brought up to date
+    assert body["changed"] and body["envelope"]["generation"]["spec"]["ranges"]["v_in_min"]["binds"]["path"] == now
+
+
+def test_a_requested_definition_version_is_honoured_and_pinned(stack):
+    """PR-S3ENV-003 (key@version honoured, as for entered values) and M08 (the bound definition's package is pinned in
+    lockfile section A at generation, before any run)."""
+    s = stack
+    rev = design(s)
+    for ver in ("1.9.2", "1.9.3"):                       # 1.9.3 is newer: a dropped version would resolve to it
+        doc = copy.deepcopy(load_file(FIX / "params.core@1.4.0.json"))
+        doc["version"], doc["label"] = ver, "FIXTURE S3-ENV review: another params.core version"
+        publish(s, doc)
+    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", {"definition": "port.ac_3ph.pf@1.9.2", "path": AC})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}]}
+    body = generate(s, rev, spec)
+    assert body["envelope"]["generation"]["spec"]["ranges"]["power_factor"]["binds"] == {
+        "definition": "port.ac_3ph.pf", "path": AC, "version": "1.9.2"}
+    spec["ranges"]["power_factor"]["binds"]["definition"] = "port.ac_3ph.pf@9.9.9"
+    problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 404, "DEFINITION_NOT_FOUND")
+    spec["ranges"]["power_factor"]["binds"]["definition"] = "port.ac_3ph.pf@latest"
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 422, "REQ_SCHEMA_INVALID")
+    assert e["details"]["field"] == "generation.ranges.power_factor.binds.definition"
+    # no parameter value uses 1.9.2: only the generation pin brings it into section A (the header is written at submit)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    a = {(x["package_id"], x["version"]) for x in s.call("GET", f"/revisions/{rev}/lockfile", 200)["A"]}
+    assert ("params.core", "1.9.2") in a and ("params.core", "1.9.3") not in a
+
+
+def test_a_specification_without_generators_is_refused_and_an_explicit_empty_list_clears(stack):
+    """PR-S3ENV-004: ``{}`` meant as "regenerate" must not delete every point."""
+    s = stack
+    rev = design(s)
+    generate(s, rev, SWEEP_D14)
+    for body in ({}, {"ranges": SWEEP_D14["ranges"]}):
+        e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=body), 422,
+                    "REQ_SCHEMA_INVALID")
+        assert e["details"]["field"] == "generation.generators"
+    assert len(gen_points(s, rev)) == 30
+    cleared = generate(s, rev, {"ranges": SWEEP_D14["ranges"], "generators": []})
+    assert (len(cleared["removed"]), cleared["envelope"]["points"]) == (30, [])
+    # M18: a remove-only regeneration records its reasons
+    last = cleared["envelope"]["generation"]["last_regeneration"]
+    assert last["added"] == [] and len(last["removed"]) == 30
+    assert set(last["reasons"].values()) == {"removed: generator S removed"}
+
+
+def test_after_a_milestone_unchanged_locked_values_may_be_regenerated(stack):
+    """PR-S3ENV-002: only added or changed values of a locked binding are refused."""
+    s = stack
+    rev = design(s)
+    locked = param(AC, "port.ac_3ph.p", "DESIGN_WIDE", v(100, "kW")) | {"lock_stage": "REQUIREMENTS_BASELINE"}
+    put(s, rev, locked)
+    spec = {"ranges": {"p_out": rng(80, 100, "kW", P_BIND), "ambient_temperature": rng(0, 40, "degC")},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["p_out"]}]}
+    first = keys(generate(s, rev, spec))
+    s.call("POST", f"/revisions/{rev}/milestones", 201, json={"lock_stage": "REQUIREMENTS_BASELINE"})
+    assert generate(s, rev, None)["changed"] is False                                  # no-op
+    spec["generators"].append({"key": "T", "kind": "SWEEP", "variables": {"ambient_temperature": {"steps": 2}}})
+    body = generate(s, rev, spec)                                                       # unrelated generator
+    assert set(first) <= set(keys(body)) and len(body["added"]) == 2
+    spec["generators"].append({"key": "N", "kind": "NAMED", "points": {"HALF": {"p_out": 90}}})
+    e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 409, "LOCK_STAGE_PASSED")
+    assert e["details"]["points"] == [f"{ENV}/HALF"]                                   # a new value is refused
+
+
+def test_an_entered_value_at_another_element_of_a_generated_point_is_accepted(stack):
+    """M04: the conflict check compares the element too — the same definition at another port is not the generated
+    binding (v_dc_lo bound at the inverter's DC_IN, entered at the DC link's DC_2W)."""
+    from .test_s3plan_api import LINK
+    s = stack
+    rev = design(s)
+    spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": "port.dc_bus.v_dc_lo", "path": DC})},
+            "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
+    pt = keys(generate(s, rev, spec))[0]
+    put(s, rev, param(f"{LINK}:DC_2W", "port.dc_bus.v_dc_lo", pt, v(600)))
+    r = put(s, rev, param(DC, "port.dc_bus.v_dc_lo", pt, v(600)), status=409)
+    assert r.json()["code"] == "GENERATED_VALUE_CONFLICT"
+
+
+def test_a_generated_context_that_the_specification_does_not_give_is_a_finding(stack, database):
+    """M13: verification lists a stored generated point that the specification no longer gives."""
+    s = stack
+    rev, _ = _frozen_sweep(s)
+    cid = uuid.uuid4()
+    with psycopg.connect(database) as c:
+        tenant, env_id, gen = c.execute(
+            "SELECT o.tenant_id, o.envelope_id, o.generation FROM wp3.operating_context o WHERE o.design_revision_id = %s "
+            "AND o.generation IS NOT NULL ORDER BY key LIMIT 1", (rev,)).fetchone()
+        for t in ("platform.entity", "wp3.operating_context"):
+            c.execute(f"ALTER TABLE {t} DISABLE TRIGGER USER")
+        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,'OPERATING_CONTEXT',true,'CONTENT',%s)", (tenant, cid, rev))
+        c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, envelope_id, key, "
+                  "variables, generation) VALUES (%s,%s,%s,'OPERATING_POINT',%s,%s,'{}',%s)",
+                  (tenant, cid, rev, env_id, f"{ENV}/S-000000000000", json.dumps(gen)))
+        for t in ("platform.entity", "wp3.operating_context"):
+            c.execute(f"ALTER TABLE {t} ENABLE TRIGGER USER")
+    ver = s.call("POST", f"/revisions/{rev}/lockfile:verify", 200)
+    assert f"GENERATED_POINTS: envelope {ENV}: stored point {ENV}/S-000000000000 is not given by the specification" \
+        in ver["mismatches"]

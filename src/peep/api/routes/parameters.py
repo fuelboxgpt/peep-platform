@@ -26,6 +26,7 @@ from peep.api.models import (
     EntityOut,
     EnvelopeIn,
     EnvelopeOut,
+    EnvelopeSummaryOut,
     GeneratedPointOut,
     GenerationIn,
     GenerationOut,
@@ -121,10 +122,12 @@ def generate_envelope(envelope_id: UUID, s: RevisionWriteDep, response: Response
                          reasons=r.reasons, changed=r.changed, impact=ImpactSummaryOut(**summary))
 
 
-@router.get("/revisions/{revision_id}/envelopes", response_model=list[EnvelopeOut],
-            summary="The revision's operating envelopes with their generated points, by key (NEW S3-ENV)")
-def list_envelopes(revision_id: UUID, s: SessionDep) -> list[EnvelopeOut]:
-    return [_envelope_out(v) for v in EnvelopeGenerationImpl(s.conn, s.tenant).list(s.ctx, revision_id)]
+@router.get("/revisions/{revision_id}/envelopes", response_model=list[EnvelopeSummaryOut],
+            summary="The revision's operating envelopes by key, with specification and point count (NEW S3-ENV)")
+def list_envelopes(revision_id: UUID, s: SessionDep) -> list[EnvelopeSummaryOut]:
+    return [EnvelopeSummaryOut(id=v.id, revision_id=v.revision, key=v.key, variables=v.variables, generation=v.generation,
+                               generated_points=len(v.points), named_points=v.named_points)
+            for v in EnvelopeGenerationImpl(s.conn, s.tenant).list(s.ctx, revision_id)]
 
 
 @router.get("/envelopes/{envelope_id}", response_model=EnvelopeOut,

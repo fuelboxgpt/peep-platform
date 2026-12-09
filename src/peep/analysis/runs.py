@@ -154,7 +154,8 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
     # S3-ENV (DR-071): the bound coordinates of generated operating points, in their point's layer; an UNKNOWN
     # coordinate is an explicit None there, so the point reads UNKNOWN and never the DESIGN_WIDE value (B.5)
     with as_module(c, "peep_wp3"):
-        generated = wp3_port.generated_bindings(c, revision)
+        generated, gen_findings = wp3_port.generated_bindings(c, revision)
+    findings += gen_findings
     for path, key, ckey, v in generated:
         raw["__contexts__"][ckey][f"{key}@{path}"] = v
     # S3-COMP (DR-066): spec facts of assigned components, read through as DATASHEET values (none without assignments)

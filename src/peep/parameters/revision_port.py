@@ -153,20 +153,34 @@ def binding_values(c, revision: UUID) -> list[tuple[str, str, str, Any]]:
     return sorted(out, key=lambda r: (r[0], r[1], r[2]))
 
 
-def generated_bindings(c, revision: UUID) -> list[tuple[str, str, str, Any]]:
-    """(element path, definition key, context key, binding value) of every bound coordinate of every generated
-    operating point (S3-ENV, DR-071), for a calculation run: SCALAR ``{"qty": {value, unit}}`` in the range's unit, or
-    None for an UNKNOWN coordinate — the run puts None into the point's layer, so the point reads UNKNOWN and never the
-    DESIGN_WIDE value (B.5; CLAUDE.md). Empty for a revision without generated points. Call as ``peep_wp3``."""
-    out = []
+def generated_bindings(c, revision: UUID) -> tuple[list[tuple[str, str, str, Any]], list[str]]:
+    """((element path, definition key, context key, binding value) of every bound coordinate of every generated
+    operating point, findings) — S3-ENV, DR-071, for a calculation run. SCALAR ``{"qty": {value, unit}}`` in the range's
+    unit, or None for an UNKNOWN coordinate: the run puts None into the point's layer, so the point reads UNKNOWN and
+    never the DESIGN_WIDE value (B.5; CLAUDE.md). The stored path is resolved to its bindable and the value keyed by the
+    bindable's current path, as ``binding_values`` keys entered values (an alias, or a net merged after generation,
+    still reaches the methods and rules: PR-S3ENV-001); a stored path that no longer names an element is a finding and
+    its points read UNKNOWN there, never the DESIGN_WIDE value. Empty for a revision without generated points. Call as
+    ``peep_wp3``."""
+    from peep.design_model.element_port import canonical_path
+    out, findings, now = [], [], {}
     for ckey, gen in c.execute("SELECT key, generation FROM wp3.operating_context WHERE design_revision_id = %s "
-                               "AND generation IS NOT NULL", (revision,)).fetchall():
-        for co in gen["coordinates"].values():
+                               "AND generation IS NOT NULL ORDER BY key", (revision,)).fetchall():
+        for var, co in sorted(gen["coordinates"].items()):
             b = co.get("binds")
-            if b:
-                v = None if co["value"] is None else {"qty": {"value": float(co["value"]), "unit": co["unit"] or ""}}
-                out.append((b["path"], b["definition"], ckey, v))
-    return sorted(out, key=lambda r: (r[0], r[1], r[2]))
+            if not b:
+                continue
+            if b["path"] not in now:
+                with as_module(c, "peep_wp4a"):
+                    now[b["path"]] = canonical_path(c, revision, b["path"])
+            path = now[b["path"]]
+            v = None if co["value"] is None else {"qty": {"value": float(co["value"]), "unit": co["unit"] or ""}}
+            if path is None:
+                findings.append(f"GENERATED_BINDING_UNRESOLVED: {b['definition']}@{b['path']} of {ckey} (variable {var}) "
+                                "names no element of the revision; the point reads it as UNKNOWN")
+                path, v = b["path"], None
+            out.append((path, b["definition"], ckey, v))
+    return sorted(out, key=lambda r: (r[0], r[1], r[2])), findings
 
 
 def generation_findings(c, revision: UUID) -> list[str]:
@@ -189,9 +203,11 @@ def generation_findings(c, revision: UUID) -> list[str]:
             out += [f"generated operating point {k} has no generation specification on envelope {env}" for k in sorted(have)]
             continue
         try:
-            spec = G.normalise(gen["spec"])
-            if spec != gen["spec"] or G.version(spec) != gen["version"]:
+            # PR-S3ENV-008: the stored version must be the hash of the specification AS STORED; the points are
+            # regenerated from it without requiring that today's normal form equals the stored one (E-10)
+            if G.version(gen["spec"]) != gen["version"]:
                 out.append(f"envelope {env}: the stored generation version is not the hash of its specification")
+            spec = G.normalise(gen["spec"])
             pts = {p.key: G.record(env, gen["version"], spec, p) for p in G.points(env, spec)}
         except (PortError, KeyError, TypeError, ValueError) as e:   # a stored specification that no longer generates
             out.append(f"envelope {env}: the stored generation specification does not regenerate ({e})")
