@@ -153,17 +153,25 @@ def binding_values(c, revision: UUID) -> list[tuple[str, str, str, Any]]:
     return sorted(out, key=lambda r: (r[0], r[1], r[2]))
 
 
-def generated_bindings(c, revision: UUID) -> tuple[list[tuple[str, str, str, Any]], list[str]]:
-    """((element path, definition key, context key, binding value) of every bound coordinate of every generated
-    operating point, findings) — S3-ENV, DR-071, for a calculation run. SCALAR ``{"qty": {value, unit}}`` in the range's
-    unit, or None for an UNKNOWN coordinate: the run puts None into the point's layer, so the point reads UNKNOWN and
-    never the DESIGN_WIDE value (B.5; CLAUDE.md). The stored path is resolved to its bindable and the value keyed by the
-    bindable's current path, as ``binding_values`` keys entered values (an alias, or a net merged after generation,
-    still reaches the methods and rules: PR-S3ENV-001); a stored path that no longer names an element is a finding and
-    its points read UNKNOWN there, never the DESIGN_WIDE value. Empty for a revision without generated points. Call as
-    ``peep_wp3``."""
+def generated_bindings(c, revision: UUID) -> tuple[list[tuple[str, str, str, Any]], list[str], list[tuple[str, str]]]:
+    """(bindings, findings, unresolved) of the generated operating points, for a calculation run (S3-ENV, DR-071).
+
+    *bindings*: (element path, definition key, context key, binding value) of every bound coordinate: SCALAR
+    ``{"qty": {value, unit}}`` in the range's unit, or None for an UNKNOWN coordinate — the run puts None into the
+    point's layer, so the point reads UNKNOWN and never the DESIGN_WIDE value (B.5; CLAUDE.md). The stored path is
+    resolved to its bindable and the value keyed by the bindable's current path, as ``binding_values`` keys entered values
+    (an alias, or a net merged after generation, still reaches the methods and rules: PR-S3ENV-001). Two coordinates
+    of one point that land on the same binding are a finding and the point reads UNKNOWN there — the last value never
+    silently wins (PR-S3ENV-010).
+    *unresolved*: (definition key, context key) of a coordinate whose stored path names no element any more: the run
+    reads that definition as UNKNOWN at that point wherever it is read (PR-S3ENV-012), and *findings* says so.
+    Empty for a revision without generated points. Call as ``peep_wp3``."""
     from peep.design_model.element_port import canonical_path
-    out, findings, now = [], [], {}
+    out: dict[tuple[str, str, str], Any] = {}
+    seen: dict[tuple[str, str, str], list[str]] = {}
+    findings: list[str] = []
+    unresolved: list[tuple[str, str]] = []
+    now: dict[str, str | None] = {}
     for ckey, gen in c.execute("SELECT key, generation FROM wp3.operating_context WHERE design_revision_id = %s "
                                "AND generation IS NOT NULL ORDER BY key", (revision,)).fetchall():
         for var, co in sorted(gen["coordinates"].items()):
@@ -174,13 +182,22 @@ def generated_bindings(c, revision: UUID) -> tuple[list[tuple[str, str, str, Any
                 with as_module(c, "peep_wp4a"):
                     now[b["path"]] = canonical_path(c, revision, b["path"])
             path = now[b["path"]]
-            v = None if co["value"] is None else {"qty": {"value": float(co["value"]), "unit": co["unit"] or ""}}
             if path is None:
                 findings.append(f"GENERATED_BINDING_UNRESOLVED: {b['definition']}@{b['path']} of {ckey} (variable {var}) "
-                                "names no element of the revision; the point reads it as UNKNOWN")
-                path, v = b["path"], None
-            out.append((path, b["definition"], ckey, v))
-    return sorted(out, key=lambda r: (r[0], r[1], r[2])), findings
+                                f"names no element of the revision; {b['definition']} is read as UNKNOWN at {ckey} "
+                                "(regenerate the envelope)")
+                unresolved.append((b["definition"], ckey))
+                continue
+            k = (path, b["definition"], ckey)
+            seen.setdefault(k, []).append(var)
+            out[k] = None if co["value"] is None else {"qty": {"value": float(co["value"]), "unit": co["unit"] or ""}}
+    for k, variables in sorted(seen.items()):
+        if len(variables) > 1:
+            findings.append(f"GENERATED_BINDING_DUPLICATE: {k[1]}@{k[0]} at {k[2]} is set by {', '.join(variables)}; "
+                            "read as UNKNOWN there")
+            out[k] = None
+    return sorted(((p, d, ck, v) for (p, d, ck), v in out.items()), key=lambda r: (r[0], r[1], r[2])), findings, \
+        sorted(set(unresolved))
 
 
 def generation_findings(c, revision: UUID) -> list[str]:

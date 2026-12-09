@@ -34,6 +34,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from peep.parameters.definitions import version_form_error
 from peep.parameters.units import UnitError, parse_unit, to_si
 from peep.shared.canonical import non_finite_path, sha256_hex
 from peep.shared.errors import PortError
@@ -135,9 +136,9 @@ def normalise(raw: Any) -> dict[str, Any]:
                 raise _bad(f"{where}.binds", "a binding is {\"definition\": <key or key@version>, \"path\": <element path>}")
             if "version" in b:                           # the stored form: key and version apart
                 b = {"definition": f"{b['definition']}@{b['version']}", "path": b["path"]}
+            if (bad_ver := version_form_error(b["definition"])):          # PR-S3ENV-016 (shared with entered values)
+                raise _bad(f"{where}.binds.definition", bad_ver)
             key_, _, ver = b["definition"].partition("@")
-            if ver and not re.match(r"^[0-9]+\.[0-9]+\.[0-9]+$", ver):
-                raise _bad(f"{where}.binds.definition", f"{b['definition']!r}: a version is MAJOR.MINOR.PATCH")
             out["binds"] = {"definition": key_, "path": b["path"]} | ({"version": ver} if ver else {})
         ranges[name] = out
     if "generators" not in raw:                          # PR-S3ENV-004: {} must not clear the envelope by accident

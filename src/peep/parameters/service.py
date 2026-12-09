@@ -22,7 +22,14 @@ import psycopg
 from peep.db.session import as_module, to_port_error, unit_of_work
 from peep.design_model import element_port as wp4a
 from peep.design_model.ports import ParameterAttributes, ParameterValue, ParameterWrite
-from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES, range_violation, show_range
+from peep.parameters.definitions import (
+    CONFIGURABILITY,
+    S1_FORMS,
+    STATUSES,
+    range_violation,
+    show_range,
+    version_form_error,
+)
 from peep.parameters.units import UnitError, convert, same_dimension
 from peep.revision import lockfile as wp2_lockfile
 from peep.revision import milestones as wp2_milestones
@@ -103,6 +110,8 @@ class ParameterServiceImpl:
 
     @staticmethod
     def _definition(c, key: str, revision: UUID | None = None) -> Definition:
+        if (bad := version_form_error(key)):                     # PR-S3ENV-016: key@ and malformed versions are 422
+            raise PortError("REQ_SCHEMA_INVALID", bad, details={"field": "definition"})
         k, _, ver = key.partition("@")
         rows = c.execute(
             "SELECT d.id, d.key, d.package_version_id, d.bindable_kind, d.applies_to, d.quantity_identity, d.unit, d.value_forms, "
@@ -547,6 +556,8 @@ def move_net_parameters(c, revision: UUID, old_net: UUID | None, new_net: UUID) 
     context at an overlapping location under another bindable kind (a port whose terminals now sit on the merged net).
     """
     if old_net is not None:
+        from peep.parameters.generation import merge_clash  # S3-ENV PR-S3ENV-011: generated values too
+        merge_clash(c, revision, old_net, new_net)
         clash = c.execute(
             # the same definition KEY, whatever version each value was written with (S2ST-N-09; PR-S2ST-013 sweep)
             "SELECT d.key FROM wp3.parameter_instance a JOIN wp3.parameter_definition_version d "
