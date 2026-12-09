@@ -165,6 +165,13 @@ def gather_inputs(c, revision: UUID) -> _Inputs:
         else:
             findings.append(f"NOTE: {bkey} in context {ckey} is not read by an S2 run (only DESIGN_WIDE and "
                             "operating points)")
+    # S3-ENV (DR-071): the bound coordinates of generated operating points, in their point's layer; an UNKNOWN
+    # coordinate is an explicit None there, so the point reads UNKNOWN and never the DESIGN_WIDE value (B.5)
+    with as_module(c, "peep_wp3"):
+        generated, gen_findings = wp3_port.generated_bindings(c, revision)
+    findings += gen_findings
+    for path, key, ckey, v in generated:
+        raw["__contexts__"][ckey][f"{key}@{path}"] = v
     # S3-COMP (DR-066): spec facts of assigned components, read through as DATASHEET values (none without assignments)
     read_through.bind_component_data(c, revision, raw, sources, findings)
     # S3-LOSS (DR-068): the component curves the resolved methods read (none without curve inputs)

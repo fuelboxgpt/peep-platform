@@ -1074,6 +1074,19 @@
             ],
             "title": "Envelope Key"
           },
+          "generation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Generation record of a generated point (S3-ENV); null for a hand-made context",
+            "title": "Generation"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1631,6 +1644,129 @@
         "title": "EnvelopeIn",
         "type": "object"
       },
+      "EnvelopeOut": {
+        "properties": {
+          "generation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "spec, version (the envelope version, E.6), generator_version, last_regeneration; null without one",
+            "title": "Generation"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "named_points": {
+            "description": "keys of the envelope's hand-made named points",
+            "items": {
+              "type": "string"
+            },
+            "title": "Named Points",
+            "type": "array"
+          },
+          "points": {
+            "description": "generated operating points, by key",
+            "items": {
+              "$ref": "#/components/schemas/GeneratedPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": true,
+            "title": "Variables",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "key",
+          "variables",
+          "generation",
+          "points",
+          "named_points"
+        ],
+        "title": "EnvelopeOut",
+        "type": "object"
+      },
+      "EnvelopeSummaryOut": {
+        "description": "One envelope of a revision without its points (PR-S3ENV-007: bounded list; the points are on GET /envelopes/{id}).",
+        "properties": {
+          "generated_points": {
+            "description": "number of generated operating points",
+            "title": "Generated Points",
+            "type": "integer"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "named_points": {
+            "description": "keys of the envelope's hand-made named points",
+            "items": {
+              "type": "string"
+            },
+            "title": "Named Points",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": true,
+            "title": "Variables",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "key",
+          "variables",
+          "generation",
+          "generated_points",
+          "named_points"
+        ],
+        "title": "EnvelopeSummaryOut",
+        "type": "object"
+      },
       "EvidenceLinkOut": {
         "properties": {
           "binding_key": {
@@ -2059,6 +2195,142 @@
           "lockfile_hash"
         ],
         "title": "FreezeOut",
+        "type": "object"
+      },
+      "GeneratedPointOut": {
+        "properties": {
+          "generation": {
+            "additionalProperties": true,
+            "description": "generator, kind, envelope_version, generator_version, coordinates",
+            "title": "Generation",
+            "type": "object"
+          },
+          "generator": {
+            "title": "Generator",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": true,
+            "title": "Variables",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "generator",
+          "kind",
+          "variables",
+          "generation"
+        ],
+        "title": "GeneratedPointOut",
+        "type": "object"
+      },
+      "GenerationIn": {
+        "additionalProperties": false,
+        "description": "N.2 ``POST /envelopes/{id}:generate`` body (NEW form, S3-ENV, DR-071 PROPOSED): the envelope's generation\nspecification. Checked field by field by the service (422 REQ_SCHEMA_INVALID naming the field).",
+        "properties": {
+          "generators": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required (an empty list removes every generated point; no body regenerates the stored specification). Each: {\"key\", \"kind\": \"CORNERS\", \"variables\": [...], \"exclude\": [{var: \"lo\"|\"hi\"}]} | {\"key\", \"kind\": \"SWEEP\", \"variables\": {var: {\"steps\": n} | {\"values\": [...]}}, \"exclude\": [{var: number}]} | {\"key\", \"kind\": \"NAMED\", \"points\": {NAME: {var: number|null}}}",
+            "title": "Generators"
+          },
+          "max_points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "At most this many points (1…1000; default the platform limit 1000)",
+            "title": "Max Points"
+          },
+          "ranges": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "description": "Per operating variable: {\"lo\": number|null, \"hi\": number|null, \"unit\": str, \"binds\": {\"definition\": key, \"path\": element path}?}; null is an UNKNOWN bound (never defaulted)",
+            "title": "Ranges",
+            "type": "object"
+          }
+        },
+        "title": "GenerationIn",
+        "type": "object"
+      },
+      "GenerationOut": {
+        "description": "Result of ``POST /envelopes/{id}:generate`` (S3-ENV): the envelope, what changed and why, and what it made stale.",
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "envelope": {
+            "$ref": "#/components/schemas/EnvelopeOut"
+          },
+          "impact": {
+            "$ref": "#/components/schemas/ImpactSummaryOut"
+          },
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "point key -> why it was added or removed",
+            "title": "Reasons",
+            "type": "object"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "envelope",
+          "added",
+          "removed",
+          "kept",
+          "reasons",
+          "changed",
+          "impact"
+        ],
+        "title": "GenerationOut",
         "type": "object"
       },
       "HealthOut": {
@@ -6686,6 +6958,151 @@
         ]
       }
     },
+    "/api/v1/envelopes/{envelope_id}": {
+      "get": {
+        "operationId": "get_envelope_api_v1_envelopes__envelope_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "An operating envelope with its generation specification and generated points (NEW S3-ENV)",
+        "tags": [
+          "parameters"
+        ]
+      }
+    },
+    "/api/v1/envelopes/{envelope_id}:generate": {
+      "post": {
+        "operationId": "generate_envelope_api_v1_envelopes__envelope_id__generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Envelope Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GenerationIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Store the envelope's generation specification and (re)generate its operating points (N.2; S3-ENV)",
+        "tags": [
+          "parameters"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_api_v1_health_get",
@@ -8622,6 +9039,63 @@
       }
     },
     "/api/v1/revisions/{revision_id}/envelopes": {
+      "get": {
+        "operationId": "list_envelopes_api_v1_revisions__revision_id__envelopes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnvelopeSummaryOut"
+                  },
+                  "title": "Response List Envelopes Api V1 Revisions  Revision Id  Envelopes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "The revision's operating envelopes by key, with specification and point count (NEW S3-ENV)",
+        "tags": [
+          "parameters"
+        ]
+      },
       "post": {
         "operationId": "create_envelope_api_v1_revisions__revision_id__envelopes_post",
         "parameters": [

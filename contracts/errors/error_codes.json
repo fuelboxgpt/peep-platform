@@ -153,6 +153,54 @@
       "user_message": "{variable} is not an operating variable"
     },
     {
+      "code": "ENVELOPE_RANGE_UNKNOWN",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "A generator needs a range bound that is UNKNOWN (a grid cannot be placed in a range with an UNKNOWN bound); the bound is never defaulted",
+      "owner": "WP3",
+      "source": "Rev 3.0 E.6, B.5 (S3-ENV, DR-071)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Generator {generator}: the range of {variable} has an UNKNOWN bound"
+    },
+    {
+      "code": "GENERATED_POINT_IN_USE",
+      "http_status": 409,
+      "retryable": "after_reload",
+      "meaning": "A regeneration would delete generated operating points that carry entered parameter values",
+      "owner": "WP3",
+      "source": "Rev 3.0 E.6 (S3-ENV, DR-071)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Operating points {points} carry entered values and would be removed"
+    },
+    {
+      "code": "GENERATED_VALUE_CONFLICT",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "An entered value at a generated operating point would compete with the value its generator sets for the same binding",
+      "owner": "WP3",
+      "source": "Rev 3.0 E.6, E.9 (S3-ENV, DR-071)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{definition} at {context_key} is set by the envelope generator"
+    },
+    {
+      "code": "GENERATOR_POINT_LIMIT",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "The envelope generators would create more operating points than the limit (platform 1000 per envelope, or the specification max_points)",
+      "owner": "WP3",
+      "source": "S3-ENV (DR-071, NEW)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "The generators would create {points} operating points; the limit is {limit}"
+    },
+    {
       "code": "COPY_VERIFICATION_FAILED",
       "http_status": 500,
       "retryable": "no",

@@ -294,6 +294,40 @@ class ContextsOut(BaseModel):
     contexts: list[EntityOut]
 
 
+class GenerationIn(Strict):
+    """N.2 ``POST /envelopes/{id}:generate`` body (NEW form, S3-ENV, DR-071 PROPOSED): the envelope's generation
+    specification. Checked field by field by the service (422 REQ_SCHEMA_INVALID naming the field)."""
+
+    ranges: dict[str, dict[str, Any]] = Field(
+        default_factory=dict, description='Per operating variable: {"lo": number|null, "hi": number|null, "unit": str, '
+        '"binds": {"definition": key, "path": element path}?}; null is an UNKNOWN bound (never defaulted)')
+    generators: list[dict[str, Any]] | None = Field(
+        None, description='Required (an empty list removes every generated point; no body regenerates the stored '
+        'specification). Each: {"key", "kind": "CORNERS", "variables": [...], "exclude": [{var: "lo"|"hi"}]} | '
+        '{"key", "kind": "SWEEP", "variables": {var: {"steps": n} | {"values": [...]}}, "exclude": [{var: number}]} | '
+        '{"key", "kind": "NAMED", "points": {NAME: {var: number|null}}}')
+    max_points: int | None = Field(None, description="At most this many points (1…1000; default the platform limit 1000)")
+
+
+class GeneratedPointOut(BaseModel):
+    key: str
+    generator: str
+    kind: str
+    variables: dict[str, Any]
+    generation: dict[str, Any] = Field(description="generator, kind, envelope_version, generator_version, coordinates")
+
+
+class EnvelopeOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    key: str
+    variables: dict[str, Any]
+    generation: dict[str, Any] | None = Field(
+        description="spec, version (the envelope version, E.6), generator_version, last_regeneration; null without one")
+    points: list[GeneratedPointOut] = Field(description="generated operating points, by key")
+    named_points: list[str] = Field(description="keys of the envelope's hand-made named points")
+
+
 class ValueIn(Strict):
     """N.2: ``{"form": "SCALAR", "value": 415, "unit": "V"}``. INTERVAL uses ``lo``/``hi``; BOOLEAN and ENUM ``value``."""
 
@@ -344,6 +378,28 @@ class ImpactSummaryOut(BaseModel):
     newly_stale_constraint_results: int = Field(description="rule results that this save made stale")
     completeness: str = Field(description="COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4)")
     preview: str = Field(description="the impact report of the revision (GET)")
+
+
+class EnvelopeSummaryOut(BaseModel):
+    """One envelope of a revision without its points (PR-S3ENV-007: bounded list; the points are on GET /envelopes/{id})."""
+    id: UUID
+    revision_id: UUID
+    key: str
+    variables: dict[str, Any]
+    generation: dict[str, Any] | None
+    generated_points: int = Field(description="number of generated operating points")
+    named_points: list[str] = Field(description="keys of the envelope's hand-made named points")
+
+
+class GenerationOut(BaseModel):
+    """Result of ``POST /envelopes/{id}:generate`` (S3-ENV): the envelope, what changed and why, and what it made stale."""
+    envelope: EnvelopeOut
+    added: list[str]
+    removed: list[str]
+    kept: list[str]
+    reasons: dict[str, str] = Field(description="point key -> why it was added or removed")
+    changed: bool
+    impact: ImpactSummaryOut
 
 
 class ParametersOut(BaseModel):
@@ -431,6 +487,8 @@ class ContextOut(BaseModel):
     legacy_key: str | None
     envelope_key: str | None
     variables: dict[str, Any] = Field(description="Operating variables; an undefined one is the string \"UNKNOWN\"")
+    generation: dict[str, Any] | None = Field(None, description="Generation record of a generated point (S3-ENV); null "
+                                              "for a hand-made context")
 
 
 class ContextPage(BaseModel):

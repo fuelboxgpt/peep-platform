@@ -60,3 +60,8 @@ OI-098,Steinmetz validity domain and B_sat are not checked,WP5 owner + MOD-07 ow
 OI-099,Winding AC resistance (Dowell) not built,WP5 owner,S4,OPEN — PROPOSED (S3-MAG)
 OI-100,The G-11 constraint 10·f_out < f_r < f_sw/2 is not a rule,WP5 owner,S3 exit,OPEN — PROPOSED (S3-MAG)
 OI-101,Output inductor and candidate cores are not connected and are in the structure,WP4A owner,S6,OPEN — PROPOSED (S3-MAG)
+OI-130,"PROFILE generator (weighted mission profile, E.6)",WP3 owner,S4,"OPEN — PROPOSED (S3-ENV): refused with a clear message, pending owner answer"
+OI-131,"ENUM ranges and collapse exclusions (""mode BATTERY ⇒ V_in irrelevant"")",WP3 owner,S4,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
+OI-132,Variables of hand-made named points are not read by runs,Owner,S3 exit,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
+OI-133,The point limit (1000 per envelope) has no source value,WP3 owner,S3-SEL,"OPEN — PROPOSED (S3-ENV, pending owner answer)"
+OI-134,Two entered-value rules not applied to generated values,WP3 owner,S3 exit,"OPEN — PROPOSED (S3-ENV, pending owner answer)"

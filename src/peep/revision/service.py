@@ -722,6 +722,11 @@ class RevisionServiceImpl:
                 content_ok = content_mod.content_hash(c, revision, row[0].strip()) == row[1].strip()
                 if not content_ok:
                     mism.append("content_hash differs from a recomputation of the stored content")
+            with as_module(c, "peep_wp3"):                      # S3-ENV (DR-071): generated points regenerate
+                gen_find = wp3_port.generation_findings(c, revision)
+            if gen_find:
+                content_ok = False
+                mism.extend(f"GENERATED_POINTS: {m}" for m in gen_find)
             ctx.check("verify_lockfile")
         replay = self._replay_hashes(ctx, revision, row[2])
         if "__error__" in replay:
