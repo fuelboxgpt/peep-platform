@@ -8,7 +8,7 @@
 | Author | Claude, 2026-12-09 |
 | Status | Claims of the author. Every choice is PROPOSED (DR-067, `DECISIONS.md` I-01…I-06). DR-033 itself waits for the owner (S3-Q4) |
 | Numbers | Migration **0020** (down_revision 0014; to be re-pointed at merge when 0015…0019 land first). **DR-067**, **RC-096, RC-097**, **OI-082, OI-083** (lead's numbering note: S3-COMP uses OI-076…079, RC-093…095, DR-066, 0016; S3-PLAN's rows are OI-080, OI-081). OI-072 CLOSED — PROPOSED, RC-088 updated |
-| Test result | See §6 |
+| Test result | `PEEP_REQUIRE_DB=1 pytest -q`: **2554 passed, 267 skipped, 0 failed** (base S3-PLAN ef1e149: 2526 passed, 267 skipped); ruff (CI scope) clean; OpenAPI file regenerated and equal to the served schema |
 
 ## 1. What was built
 
@@ -105,4 +105,4 @@ document); a run can be non-current with no stale result — reported, tested. R
 
 ## 6. Test result
 
-Filled in after the full run (see the commit that adds this report and the lead report).
+`PEEP_REQUIRE_DB=1 python3 -m pytest -q` on the final tree (PostgreSQL 16): **2554 passed, 267 skipped, 0 failed** in 447 s (the skips are those of the base). A first full run found one failure, `test_s2st_api.py::test_every_get_route_answers_404_for_an_unknown_id` (the preview answered 422 for a missing `changes` before checking the revision); fixed (404 before 422) and tested in `test_the_impact_of_an_unknown_revision_is_not_found`. `ruff check src tests migrations tools spikes`: All checks passed. `python -m peep.api.openapi --check`: up to date.
