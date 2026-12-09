@@ -192,3 +192,16 @@ def test_a_repeated_envelope_name_is_a_conflict_not_an_internal_error(stack):
     assert body["details"]["names"] == ["OP2"] and (etag(s, rev), contexts(s, rev)) == before
     assert envelope(s, rev, "ENV-2", {"OP9": {}}).status_code == 201
     assert contexts(s, rev) == ["DESIGN_WIDE", "ENV-2/OP9", "ENV-RUN/OP1", "ENV-RUN/OP2"]
+
+
+def test_a_repeated_context_key_is_a_conflict_not_an_internal_error(stack):
+    """Sweep of PR-UI02-012: ``POST /revisions/{id}/contexts`` with a key the design already has was a database error."""
+    s = stack
+    _, rev = ready13(s)                                               # has the DESIGN_WIDE context
+    point = {"context_type": "OPERATING_POINT", "key": "ENV-A/OP1", "variables": {}}
+    assert s.client.post(f"/api/v1/revisions/{rev}/contexts", json=point).status_code == 201
+    before = etag(s, rev), contexts(s, rev)
+    for body in (point, {"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE", "variables": {}}):
+        got = problem(s.client.post(f"/api/v1/revisions/{rev}/contexts", json=body), 409, "RESOURCE_EXISTS")
+        assert body["key"] in got["detail"] and got["user_message"] == "A context with this code already exists"
+    assert (etag(s, rev), contexts(s, rev)) == before == (before[0], ["DESIGN_WIDE", "ENV-A/OP1"])

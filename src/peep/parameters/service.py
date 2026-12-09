@@ -273,6 +273,10 @@ class ParameterServiceImpl:
             raise PortError("CONTEXT_UNDEFINED", f"bad context key {key!r}")
         with self._uow() as c:
             self._editable(c, revision, ctx)
+            if c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s AND key = %s",
+                         (revision, key)).fetchone():             # PR-UI02-012 sweep: was a database error (500)
+                raise PortError("RESOURCE_EXISTS", f"context {key} already exists in this revision",
+                                details={"kind": "context"})
             vars_ = self._check_variables(c, variables)
             cid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)

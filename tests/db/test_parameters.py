@@ -109,8 +109,14 @@ def test_r02_env_inv_001_and_design_wide(p):
     assert rows[-1][:3] == ("ENV-INV-001/OP-010", "OP-010", "OPERATING_POINT")
     assert all(set(v.values()) == {"UNKNOWN"} for k, _, t, v in rows if t == "OPERATING_POINT")
     assert ("DESIGN_WIDE", None, "DESIGN_WIDE", {}) in rows
-    with pytest.raises(psycopg.errors.UniqueViolation):
+    # a second DESIGN_WIDE context is refused by the service with a catalogued code (PR-UI02-012 sweep, PROPOSED: before,
+    # the raw UniqueViolation reached the caller and the HTTP edge answered INTERNAL_ERROR) …
+    with pytest.raises(PortError) as e:
         p.p.create_context(p.ctx, p.rev, "DESIGN_WIDE", "DESIGN_WIDE", {})
+    assert_code(e, "RESOURCE_EXISTS")
+    # … and the database constraint that guarded it before is still there (GB-03: one DESIGN_WIDE context per revision)
+    assert p.q("SELECT contype FROM pg_constraint WHERE conname = 'operating_context_design_revision_id_key_key' "
+               "AND conrelid = 'wp3.operating_context'::regclass") == [("u",)]
 
 
 def test_r02_context_variables_must_be_operating(p):

@@ -105,16 +105,16 @@ class StructureService(Protocol):
 
     def declare_not_connected(self, ctx: CallContext, revision: DesignRevisionId, terminal_path: str,
                               reason: str) -> EntityRef:
-        """One declaration per terminal, with a reason. Timeout: 10 s.
-        Errors: TERMINAL_NOT_FOUND, PATH_SYNTAX, RESOURCE_EXISTS (the terminal is already declared; NEW, task UI-02),
-        REQ_SCHEMA_INVALID (empty reason), REVISION_NOT_EDITABLE, REVISION_FROZEN, REVISION_CONFLICT,
-        DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """One declaration per terminal, with a reason. A terminal that is already declared and an empty reason are
+        refused with a catalogued code (new with task UI-02; before, the database refused them). Timeout: 10 s.
+        Errors: TERMINAL_NOT_FOUND, PATH_SYNTAX, RESOURCE_EXISTS, REQ_SCHEMA_INVALID, REVISION_NOT_EDITABLE,
+        REVISION_FROZEN, REVISION_CONFLICT, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def list_not_connected(self, ctx: CallContext, revision: DesignRevisionId) -> list[Any]:
-        """Every NOT_CONNECTED declaration of the revision: id, terminal path, reason, actor (NEW, task UI-02;
-        S2ST-N-04 PROPOSED). Read only. Timeout: 5 s.
+        """Every declaration of the revision (id, terminal path, reason, actor), sorted by path. Read only. New with
+        task UI-02 (proposal S2ST-N-04, not approved). Timeout: 5 s.
         Errors: REVISION_NOT_FOUND, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
@@ -212,17 +212,20 @@ class ParameterService(Protocol):
 
     def create_context(self, ctx: CallContext, revision: DesignRevisionId, context_type: str, key: str,
                        variables: dict[str, Any]) -> ContextRef:
-        """Timeout: 10 s.
-        Errors: CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """A badly formed key is refused as undefined; a key the revision already has is refused as existing (the
+        second is new with task UI-02, review finding 012, not approved). Timeout: 10 s.
+        Errors: CONTEXT_UNDEFINED, RESOURCE_EXISTS, CONTEXT_VARIABLE_NOT_OPERATING, REVISION_NOT_EDITABLE,
+        DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
     def create_envelope(self, ctx: CallContext, revision: DesignRevisionId, key: str, variables: dict[str, Any],
                         named_points: dict[str, dict[str, Any]]) -> Sequence[ContextRef]:
-        """Timeout: 30 s.
-        Errors: CONTEXT_VARIABLE_NOT_OPERATING, CONTEXT_UNDEFINED (bad envelope key or point name), RESOURCE_EXISTS
-        (envelope key already used in the revision), REQ_SCHEMA_INVALID (no point) — the last three NEW, PR-UI02-012,
-        PROPOSED — REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """A badly formed envelope key or point name is refused as undefined; an envelope key or a point name the
+        revision already has is refused as existing; an envelope without points is refused (these three are new with
+        task UI-02, review finding 012, not approved). Timeout: 30 s.
+        Errors: CONTEXT_VARIABLE_NOT_OPERATING, CONTEXT_UNDEFINED, RESOURCE_EXISTS, REQ_SCHEMA_INVALID,
+        REVISION_NOT_EDITABLE, DEADLINE_EXCEEDED, OPERATION_CANCELLED
         """
         ...
 
