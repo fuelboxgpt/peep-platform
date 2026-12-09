@@ -396,10 +396,10 @@ def adopt_definitions(c, tenant: UUID, revision: UUID, extra: tuple[str | None, 
 def unadopted_ranges(c, revision: UUID) -> list[str]:
     """Blocking findings for a revision that can no longer adopt (IN_REVIEW): a newer visible version of a definition
     its rules read declares a validity range the revision has not recorded. It must go back to draft, where the next
-    run records the package (PR-S2ST-013)."""
+    run, allocation or submit records the package (PR-S2ST-013, -023)."""
     return [f"{k}: {d.package} declares a permitted range ({show_range(d.validity, d.unit)}) that this design has not "
-            "recorded in its lockfile, so it cannot be frozen as it is; return the design to draft and run it again "
-            "(the run records the package)"
+            "recorded in its lockfile, so it cannot be frozen as it is; return the design to draft and submit it "
+            "again (submitting, an allocation or a run records the package)"
             for k, d, is_pinned, adopt in _targets(c, revision) if adopt and not is_pinned]
 
 
