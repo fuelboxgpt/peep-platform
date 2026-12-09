@@ -407,8 +407,7 @@ def test_unknown_pf_is_unknown_down_the_chain_and_m_above_one_is_not_applicable(
     assert [(st[(a, "LOWDC")]["status"], st[(a, "LOWDC")]["value"]) for a in CHAIN[2:]] == [
         ("MODEL_NOT_APPLICABLE", None), ("MODEL_NOT_APPLICABLE", None)]
     f = out["findings"]
-    assert f"{k('AC_LINE_CURRENT')} i_l in {op('NOPF')}: UNKNOWN_INPUT (input pf is UNKNOWN (no value at port.ac_3ph.pf@{AC}))" \
-        not in f                                              # other points have a PF: the origin says "value at"
+    assert f"{k('AC_LINE_CURRENT')} i_l in {op('NOPF')}: UNKNOWN_INPUT (input pf is UNKNOWN (binding port.ac_3ph.pf@{AC}))" in f
     assert (f"{k('DC_LINK_RIPPLE_CURRENT')} i_c_rms in {op('NOPF')}: UNKNOWN_INPUT (input i_out is UNKNOWN "
             f"(from {k('AC_LINE_CURRENT')}))") in f
     assert f"{k('DC_LINK_RIPPLE_CURRENT')} i_c_rms in {op('LOWDC')}: MODEL_NOT_APPLICABLE" in f

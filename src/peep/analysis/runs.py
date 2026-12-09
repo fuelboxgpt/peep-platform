@@ -340,9 +340,7 @@ def run_plan(inputs: _Inputs, plan: planner.Plan, ports: dict[str, list[str]] | 
             return rows, findings, f"{bkey}: {method}: {bad}", fidelities
         fidelities.append(man["fidelity"])                     # required by the manifest schema (DR-015)
         keys = {i["name"]: planner.binding(stage, i) for i in man["inputs"]}
-        origin = {n: (f"from {plan.producers[k]}" if k in plan.producers else f"no value at {k}"
-                      if all(_lookup(inputs, k, ck) is None for ck in ctx_list) else f"value at {k}")
-                  for n, k in keys.items()}
+        origin = {n: f"from {plan.producers[k]}" if k in plan.producers else f"binding {k}" for n, k in keys.items()}
         raws = {n: [_lookup(inputs, k, ck) for ck in ctx_list] for n, k in keys.items()}
         kin = {i["name"]: [_kernel_value(r, i) for r in raws[i["name"]]] for i in man["inputs"]}
         res = resolve_entry(man["implementation"]["entry"])(kin)
