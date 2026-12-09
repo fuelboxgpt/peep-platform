@@ -120,6 +120,28 @@ def out(name, definition, bind, unit):
 I_L_IN = scalar("i_l_rms", "port.ac_3ph.i_l_rms", "port:AC_OUT", "A")
 PF_IN = scalar("pf", "port.ac_3ph.pf", "port:AC_OUT", "")
 M_IN = scalar("m", "inv.vsi2l.stage.m", "self", "")
+MODULATIONS = ["SPWM", "SPWM_3H", "SVPWM", "DPWM60"]       # params.core inv.vsi2l.stage.modulation (WP4A §8.5)
+#: PR-S3LOSS-001 (DR-068 item 11): the G-07 waveform model and the G-03 ripple closed form are SPWM; the stage's
+#: modulation is a required ENUM input: SPWM computed, the other schemes MODEL_NOT_APPLICABLE, unentered UNKNOWN_INPUT
+MOD_IN = {"name": "modulation", "definition": "inv.vsi2l.stage.modulation", "bind": "self", "form": "ENUM",
+          "required": True, "enum_values": MODULATIONS}
+MOD_ASSUMPTION = ("Modulation: SPWM only (G-07 waveform model, F.12 lists SPWM, SPWM_3H, SVPWM, DPWM for this analysis); "
+                  "the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → MODEL_NOT_APPLICABLE, "
+                  "not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)")
+
+
+def modulation_vectors(prefix, base, what):
+    """DERIVED vectors of the modulation rule (PR-S3LOSS-001): SPWM computes (the base vectors), every other scheme is
+    MODEL_NOT_APPLICABLE, an unentered modulation is UNKNOWN_INPUT."""
+    out_ = [vec(f"{prefix}{k:02d}", base | {"modulation": mod}, {"status": "MODEL_NOT_APPLICABLE"},
+                f"DERIVED negative (PR-S3LOSS-001): modulation {mod} is not the SPWM model of {what}")
+            for k, mod in enumerate(("SVPWM", "DPWM60", "SPWM_3H"), start=1)]
+    out_.append(vec(f"{prefix}04", base | {"modulation": None}, {"status": "UNKNOWN_INPUT"},
+                    "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"))
+    out_.append(vec(f"{prefix}05", base | {"modulation": "DPWM60", "i_l_rms": None}, {"status": "MODEL_NOT_APPLICABLE"},
+                    "DERIVED: the modulation is checked first: a scheme the model does not cover is reported as such "
+                    "whatever else is missing"))
+    return out_
 COMMON_ERRORS = ["UNKNOWN_INPUT", "INVALID_INPUT", "PARAM_RANGE_VIOLATION"]
 
 
@@ -133,6 +155,10 @@ def fixture_curves() -> dict:
     no_ref["conditions"] = {}
     no_ref["source"] = dict(no_ref["source"], note="FIXTURE vector curve: the E_sw curve without its V_CE test condition")
     out_["FIX_ESW_NO_VREF"] = no_ref
+    zero = copy.deepcopy(by["e_sw_vs_ic_tj"])
+    zero["conditions"] = dict(zero["conditions"], V_CE=dict(zero["conditions"]["V_CE"], value=0.0))
+    zero["source"] = dict(zero["source"], note="FIXTURE vector curve: the E_sw curve with its V_CE test condition 0 V")
+    out_["FIX_ESW_VREF_0"] = zero
     return out_
 
 
@@ -170,7 +196,7 @@ def wave_method() -> dict:
     ia_d = ipk * (1 / (2 * math.pi) - M * PF / 8)
     ir_t = ipk * math.sqrt(1 / 8 + M * PF / (3 * math.pi))
     ir_d = ipk * math.sqrt(1 / 8 - M * PF / (3 * math.pi))
-    base = {"i_l_rms": r6(I_L), "pf": PF, "m": r6(M)}
+    base = {"modulation": "SPWM", "i_l_rms": r6(I_L), "pf": PF, "m": r6(M)}
     vectors = [
         vec("TV-G07-004", base, {"outputs": {"i_avg_t_a_hi": r6(ia_t), "i_avg_d_a_hi": r6(ia_d),
                                              "i_avg_t_c_lo": r6(ia_t), "i_avg_d_c_lo": r6(ia_d)}},
@@ -184,32 +210,34 @@ def wave_method() -> dict:
         vec("TV-G07-S3L-W02", base, {"outputs": {"i_rms_t_a_hi": r6(ir_t), "i_rms_d_a_hi": r6(ir_d)}},
             "DERIVED: G-07 closed forms I_rms² = Î²(1/8 ± m cos φ/(3π)) (integrals of the G-07 waveform model), "
             "tolerance 0.5 %", tol=r6(0.005 * ir_d)),
-        vec("TV-G07-S3L-W03", {"i_l_rms": 100.0, "pf": 0.0, "m": 0.8},
+        vec("TV-G07-S3L-W03", {"modulation": "SPWM", "i_l_rms": 100.0, "pf": 0.0, "m": 0.8},
             {"outputs": {"i_avg_t_a_hi": r6(100 * math.sqrt(2) / (2 * math.pi)),
                          "i_avg_d_a_hi": r6(100 * math.sqrt(2) / (2 * math.pi))}},
             "DERIVED boundary: PF 0 (cos φ = 0) gives equal transistor and diode currents Î/(2π)", tol=0.01),
-        vec("TV-G07-S3L-W04", {"i_l_rms": 100.0, "pf": 0.9, "m": 0.0},
+        vec("TV-G07-S3L-W04", {"modulation": "SPWM", "i_l_rms": 100.0, "pf": 0.9, "m": 0.0},
             {"outputs": {"i_avg_t_a_hi": r6(100 * math.sqrt(2) / (2 * math.pi)),
                          "i_rms_t_a_hi": r6(100 * math.sqrt(2) * math.sqrt(1 / 8))}},
             "DERIVED boundary: m = 0 (duty ½ everywhere): I_avg = Î/(2π), I_rms = Î/√8 for both devices", tol=0.01),
-        vec("TV-G07-S3L-W05", {"i_l_rms": 100.0, "pf": 0.9, "m": 1.05}, {"status": "MODEL_NOT_APPLICABLE"},
+        vec("TV-G07-S3L-W05", {"modulation": "SPWM", "i_l_rms": 100.0, "pf": 0.9, "m": 1.05}, {"status": "MODEL_NOT_APPLICABLE"},
             "DERIVED negative: m > 1 (overmodulation) is not the SPWM waveform model"),
-        vec("TV-G07-S3L-W06", {"i_l_rms": 100.0, "pf": None, "m": 0.9}, {"status": "UNKNOWN_INPUT"},
+        vec("TV-G07-S3L-W06", {"modulation": "SPWM", "i_l_rms": 100.0, "pf": None, "m": 0.9}, {"status": "UNKNOWN_INPUT"},
             "DERIVED negative: a missing PF is UNKNOWN_INPUT, never defaulted"),
-        vec("TV-G07-S3L-W07", {"i_l_rms": 100.0, "pf": 1.1, "m": 0.9}, {"status": "PARAM_RANGE_VIOLATION"},
+        vec("TV-G07-S3L-W07", {"modulation": "SPWM", "i_l_rms": 100.0, "pf": 1.1, "m": 0.9}, {"status": "PARAM_RANGE_VIOLATION"},
             "DERIVED negative: PF > 1"),
-        vec("TV-G07-S3L-W08", {"i_l_rms": -1.0, "pf": 0.9, "m": 0.9}, {"status": "PARAM_RANGE_VIOLATION"},
+        vec("TV-G07-S3L-W08", {"modulation": "SPWM", "i_l_rms": -1.0, "pf": 0.9, "m": 0.9}, {"status": "PARAM_RANGE_VIOLATION"},
             "DERIVED negative: negative current"),
-        vec("TV-G07-S3L-W09", {"i_l_rms": 100.0, "pf": 0.9, "m": "MODEL_NOT_APPLICABLE"},
+        vec("TV-G07-S3L-W09", {"modulation": "SPWM", "i_l_rms": 100.0, "pf": 0.9, "m": "MODEL_NOT_APPLICABLE"},
             {"status": "MODEL_NOT_APPLICABLE"}, "DERIVED: an upstream status passes through"),
+        *modulation_vectors("TV-G07-S3L-WM", base, "the G-07 waveform"),
     ]
     kfile = KERNELS / "wave_2l_carrier_based_v1_0_0.py"
     return {"method": "wave.2l_carrier_based", "version": "1.0.0", "status": "DRAFT", "kind": "WAVEFORM",
             "fidelity": "L3", "applies_to": {"object_type": "inv.vsi2l.stage"}, "axis": "context",
-            "inputs": [I_L_IN, PF_IN, M_IN], "outputs": outs,
-            "dimensional_signature": "i_avg[A], i_rms[A] = f(i_l_rms[A], pf[1], m[1])",
+            "inputs": [MOD_IN, I_L_IN, PF_IN, M_IN], "outputs": outs,
+            "dimensional_signature": "i_avg[A], i_rms[A] = f(modulation[enum], i_l_rms[A], pf[1], m[1])",
             "assumptions": ["Switching-cycle averaging, f_sw ≫ f₁; sinusoidal current; dead time neglected (G-07 items 2, 4)",
                             "Sine-triangle PWM without third harmonic: d(θ) = ½(1 + m cos θ) (G-07 waveform model)",
+                            MOD_ASSUMPTION,
                             "N = 720 samples over 2π (G-07 item 8)",
                             "Balanced three-phase operation: legs B and C shifted by 2π/3 and 4π/3",
                             "Î = √2·I_L,rms; φ = arccos PF (only cos φ enters the averages)",
@@ -223,7 +251,7 @@ def wave_method() -> dict:
 
 
 def conduction_method() -> dict:
-    ins = [I_L_IN, PF_IN, M_IN]
+    ins = [MOD_IN, I_L_IN, PF_IN, M_IN]
     for p in POS:
         ins += [curve(f"v_ce_{p}", "v_ce_vs_ic_tj", BIND[p], {"I_C": "A", "T_j": "degC"}, {"V_CE": "V"}),
                 curve(f"v_f_{p}", "v_f_vs_if_tj", BIND[p], {"I_F": "A", "T_j": "degC"}, {"V_F": "V"}),
@@ -232,7 +260,7 @@ def conduction_method() -> dict:
                 scalar(f"n_{p}", "pos.switch.n_parallel", BIND[p], "")]
     outs = [out(f"{q}_{p}", f"pos.switch.{q}", BIND[p], "W") for p in POS for q in ("p_cond_t", "p_cond_d")]
     curves = pp(v_ce="FIX_VCE", v_f="FIX_VF")
-    base = {"i_l_rms": r6(I_L), "pf": PF, "m": r6(M)} | curves | pp(t_j=125.0, t_jd=125.0, n=1)
+    base = {"modulation": "SPWM", "i_l_rms": r6(I_L), "pf": PF, "m": r6(M)} | curves | pp(t_j=125.0, t_jd=125.0, n=1)
     t125, d125 = closed_cond(I_L, M, PF, 125, 125)
     t2, d2 = closed_cond(I_L, M, PF, 125, 125, n=2)
     t25, d25 = closed_cond(I_L, M, PF, 25, 25)
@@ -266,17 +294,24 @@ def conduction_method() -> dict:
             "DERIVED negative: 1.5 parallel devices"),
         vec("TV-G07-S3L-C09", base | {"m": 1.02}, {"status": "MODEL_NOT_APPLICABLE"},
             "DERIVED negative: m > 1 is not the SPWM waveform model"),
+        *modulation_vectors("TV-G07-S3L-CM", base, "the G-07 conduction loss"),
+        vec("TV-G07-S3L-C10", base | {"i_l_rms": 0.0, "t_jd_c_hi": 160.0}, {"status": "OUT_OF_MODEL_RANGE"},
+            "DERIVED negative (G-07 item 9, PR-S3LOSS-006): no current, so the loss is 0 W, but T_j,D = 160 °C is "
+            "outside the curve temperatures (25…150 °C): OUT_OF_MODEL_RANGE, FORBIDDEN → no value"),
+        vec("TV-G07-S3L-C11", base | {"i_l_rms": 0.0}, {"outputs": {"p_cond_t_a_hi": 0.0, "p_cond_d_c_lo": 0.0}},
+            "DERIVED boundary: no current, T_j inside the curve temperatures: 0 W, OK", tol=1e-12),
     ]
     kfile = KERNELS / "loss_conduction_generic_v1_0_0.py"
     return {"method": "loss.conduction_generic", "version": "1.0.0", "status": "DRAFT", "kind": "WAVEFORM",
             "fidelity": "L3", "applies_to": {"object_type": "inv.vsi2l.stage"}, "axis": "context",
             "inputs": ins, "outputs": outs,
-            "dimensional_signature": "p_cond[W] = f(i_l_rms[A], pf[1], m[1], V_CE(I_C[A], T_j[degC])[V], "
+            "dimensional_signature": "p_cond[W] = f(modulation[enum], i_l_rms[A], pf[1], m[1], V_CE(I_C[A], T_j[degC])[V], "
                                      "V_F(I_F[A], T_j[degC])[V], t_j[degC], n[1])",
             "assumptions": [("Switching-cycle-averaged conduction, f_sw ≫ f₁; sinusoidal current; dead time neglected "
                             "(G-07 items 2, 4)"),
                             "On-state characteristic from the device curve at T_j (no dynamic saturation, D.3.1)",
                             "Sine-triangle PWM without third harmonic; N = 720 samples over 2π (G-07 item 8)",
+                            MOD_ASSUMPTION,
                             ("Balanced three-phase operation; co-packed diode (its curves are on the switch position's "
                             "component)"),
                             "n equal parallel devices share the current equally (OD-08 a); outputs are per device",
@@ -289,7 +324,8 @@ def conduction_method() -> dict:
 
 
 def switching_method() -> dict:
-    ins = [I_L_IN, scalar("v_dc", "port.dc_bus.v_dc", "port:DC_IN", "V"), scalar("f_sw", "inv.vsi2l.stage.f_sw", "self", "Hz")]
+    ins = [MOD_IN, I_L_IN, scalar("v_dc", "port.dc_bus.v_dc", "port:DC_IN", "V"),
+           scalar("f_sw", "inv.vsi2l.stage.f_sw", "self", "Hz")]
     for p in POS:
         ins += [curve(f"e_sw_{p}", "e_sw_vs_ic_tj", BIND[p], {"I_C": "A", "T_j": "degC"}, {"E_sw": "J"}, ["V_CE"]),
                 curve(f"e_rr_{p}", "e_rr_vs_if_tj", BIND[p], {"I_F": "A", "T_j": "degC"}, {"E_rr": "J"}, ["V_R"]),
@@ -299,7 +335,7 @@ def switching_method() -> dict:
                 scalar(f"t_jd_{p}", "pos.switch.t_j_diode", BIND[p], "degC"),
                 scalar(f"n_{p}", "pos.switch.n_parallel", BIND[p], "")]
     outs = [out(f"{q}_{p}", f"pos.switch.{q}", BIND[p], "W") for p in POS for q in ("p_sw_t", "p_rr_d")]
-    base = ({"i_l_rms": r6(I_L), "v_dc": 750.0, "f_sw": 16000.0} | pp(e_sw="FIX_ESW", e_rr="FIX_ERR")
+    base = ({"modulation": "SPWM", "i_l_rms": r6(I_L), "v_dc": 750.0, "f_sw": 16000.0} | pp(e_sw="FIX_ESW", e_rr="FIX_ERR")
             | pp(k_v=1.0, k_vd=1.0, t_j=125.0, t_jd=125.0, n=1))
     t, d = closed_sw(I_L, 750, 16e3, 125, 125)
     t2, d2 = closed_sw(I_L, 750, 16e3, 125, 125, n=2)
@@ -340,12 +376,19 @@ def switching_method() -> dict:
             "DERIVED negative: f_sw = 0"),
         vec("TV-G07-S3L-S12", base | {"k_v_c_lo": None}, {"status": "UNKNOWN_INPUT"},
             "DERIVED negative: an unknown voltage exponent is UNKNOWN_INPUT, never defaulted"),
+        vec("TV-G07-S3L-S13", base | {"e_sw_b_lo": "FIX_ESW_VREF_0"}, {"status": "MISSING_COMPONENT_DATA"},
+            "DERIVED negative (D.8, PR-S3LOSS-003 f): a switching-energy curve whose reference voltage V_CE is 0 V "
+            "cannot be scaled by (V/V_ref)^k_v"),
+        *modulation_vectors("TV-G07-S3L-SM", base, "the G-07 switching loss"),
+        vec("TV-G07-S3L-S14", base | {"i_l_rms": 0.0, "t_j_a_lo": 160.0}, {"status": "OUT_OF_MODEL_RANGE"},
+            "DERIVED negative (G-07 item 9, PR-S3LOSS-006): no current, so the loss is 0 W, but T_j = 160 °C is "
+            "outside the curve temperatures (25…150 °C): OUT_OF_MODEL_RANGE, FORBIDDEN → no value"),
     ]
     kfile = KERNELS / "loss_switching_generic_v1_0_0.py"
     return {"method": "loss.switching_generic", "version": "1.0.0", "status": "DRAFT", "kind": "WAVEFORM",
             "fidelity": "L3", "applies_to": {"object_type": "inv.vsi2l.stage"}, "axis": "context",
             "inputs": ins, "outputs": outs,
-            "dimensional_signature": "p_sw[W] = f(i_l_rms[A], v_dc[V], f_sw[Hz], E_sw(I_C[A], T_j[degC])[J], "
+            "dimensional_signature": "p_sw[W] = f(modulation[enum], i_l_rms[A], v_dc[V], f_sw[Hz], E_sw(I_C[A], T_j[degC])[J], "
                                      "E_rr(I_F[A], T_j[degC])[J], k_v[1], t_j[degC], n[1])",
             "assumptions": [("One switching event per carrier period and commutation; f_sw ≫ f₁; sinusoidal current "
                             "(G-07 items 2, 4)"),
@@ -354,13 +397,15 @@ def switching_method() -> dict:
                             ("Validity range checked on current and T_j (G-07 item 9); the voltage law has no range in "
                             "the data (RC-099)"),
                             "N = 720 samples over 2π (G-07 item 8); neither PF nor m enters the full-period mean",
+                            MOD_ASSUMPTION,
                             "No gate-resistance correction (the curves are at the datasheet R_g; G-07 data requirements)",
                             "n equal parallel devices share the current equally (OD-08 a); outputs are per device",
                             "T_j is an input (entered value now; SG-ET of G-08 later, G-07 item 7)"],
             "numerical_policy": {"dtype": "float64", "reproducibility_class": "DETERMINISTIC", "tolerance": TOL},
-            "errors": COMMON_ERRORS + ["OUT_OF_MODEL_RANGE", "MISSING_COMPONENT_DATA"],
+            "errors": COMMON_ERRORS + ["MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE", "MISSING_COMPONENT_DATA"],
             "test_vectors": vectors,
-            "vector_curves": {k: v for k, v in fixture_curves().items() if k in ("FIX_ESW", "FIX_ERR", "FIX_ESW_NO_VREF")},
+            "vector_curves": {k: v for k, v in fixture_curves().items()
+                              if k in ("FIX_ESW", "FIX_ERR", "FIX_ESW_NO_VREF", "FIX_ESW_VREF_0")},
             "implementation": {"entry": "peep.analysis.methods.kernels.loss_switching_generic_v1_0_0:compute",
                                "source_sha256": sha(kfile)}, "sources": SOURCES}
 
@@ -420,16 +465,51 @@ def methods_losses() -> dict:
             "methods": [wave_method(), conduction_method(), switching_method(), total_method()]}
 
 
+# ------------------------------------------------------------------ methods.dclink 1.0.0 (in place)
+def methods_dclink() -> dict:
+    """``methods.dclink`` 1.0.0 with the modulation input of ``ripple.dc_current_2l`` (PR-S3LOSS-001 sweep): the G-03
+    closed form is SPWM. Changed in place before the first owner publication (DR-065 precedent, lead instruction of
+    2026-12-09; any later change is a new version). Idempotent: the rest of the file is kept as it is."""
+    pkg = json.loads((FIX / "methods.dclink@1.0.0.json").read_text())
+    m = next(x for x in pkg["methods"] if x["method"] == "ripple.dc_current_2l")
+    m["inputs"] = [MOD_IN] + [i for i in m["inputs"] if i["name"] != "modulation"]
+    m["dimensional_signature"] = "i_c_rms[A] = f(modulation[enum], i_out[A], m[1], pf[1])"
+    note = ("Modulation: SPWM only (G-03 item 4); the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → "
+            "MODEL_NOT_APPLICABLE, not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)")
+    m["assumptions"] = [a for a in m["assumptions"] if not a.startswith("Modulation:")]
+    m["assumptions"].insert(1, note)
+    vecs = [v for v in m["test_vectors"] if not v["id"].startswith("TV-G03-S3L-")]
+    for v in vecs:
+        v["inputs"] = {"modulation": "SPWM", **{k: x for k, x in v["inputs"].items() if k != "modulation"}}
+    base = {"modulation": "SPWM", "i_out": 146.442681, "m": 0.90359, "pf": 0.95}
+    vecs += [vec(f"TV-G03-S3L-{k:02d}", base | {"modulation": mod}, {"status": "MODEL_NOT_APPLICABLE"},
+                 f"DERIVED negative (PR-S3LOSS-001): modulation {mod} is not the SPWM closed form of G-03")
+             for k, mod in enumerate(("SVPWM", "DPWM60", "SPWM_3H"), start=1)]
+    vecs.append(vec("TV-G03-S3L-04", base | {"modulation": None}, {"status": "UNKNOWN_INPUT"},
+                    "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"))
+    m["test_vectors"] = vecs
+    m["implementation"]["source_sha256"] = sha(KERNELS / "ripple_dc_current_2l_v1_0_0.py")
+    marker = " Changed before the first owner publication (S3-LOSS"
+    pkg["label"] = pkg["label"].split(marker)[0] + marker + (
+        ", PR-S3LOSS-001, DR-068 item 11; DR-065 precedent): ripple.dc_current_2l reads the stage's modulation (SPWM "
+        "only). Any later change is a new version.")
+    return pkg
+
+
 # ------------------------------------------------------------------ topo.inverters 2.7.0
 def topo_inverters() -> dict:
     pkg = copy.deepcopy(json.loads((FIX / "topo.inverters@2.6.0.json").read_text()))
     pkg["version"] = "2.7.0"
     pkg["label"] = pkg["label"] + (
         " Version 2.7.0 (S3-LOSS, DR-068; PROPOSED): topology inv.vsi2l/3w 1.6.0 binds the G-07 analyses to the "
-        "methods of methods.losses 1.0.0: DEVICE_CURRENT_WAVEFORMS → wave.2l_carrier_based ^1.0 (was ^2.0, a version "
-        "no package defines), CONDUCTION_LOSS → loss.conduction_generic ^1.0 (was the capability loss.conduction; "
+        "methods of methods.losses 1.0.0: DEVICE_CURRENT_WAVEFORMS → wave.2l_carrier_based ^1.0 (was ^2.0, the "
+        "contract example's range; no package defines it), CONDUCTION_LOSS → loss.conduction_generic ^1.0 (was the capability loss.conduction; "
         "capability matching is not built), new SWITCHING_LOSS → loss.switching_generic ^1.0 and DEVICE_LOSS_TOTALS → "
-        "loss.position_total ^1.0. Nothing else changed.")
+        "loss.position_total ^1.0. Nothing else changed. The topology package example of the contracts "
+        "(contracts/fixtures/examples/topology_package/valid/topo_inverters.json) binds wave.2l_carrier_based ^2.0 "
+        "and the capability loss.conduction; no package defines either, so 2.7.0 departs from the example (RC-105). "
+        "Before the first owner publication (DR-068 item 11): the loss methods and ripple.dc_current_2l read the "
+        "stage modulation (SPWM only).")
     t = pkg["topologies"][0]
     t["revision"] = "1.6.0"
     keep = []
@@ -450,7 +530,7 @@ def topo_inverters() -> dict:
 
 def main() -> None:
     for name, pkg in ((f"params.core@{CORE}", params_core()), ("methods.losses@1.0.0", methods_losses()),
-                      ("topo.inverters@2.7.0", topo_inverters())):
+                      ("methods.dclink@1.0.0", methods_dclink()), ("topo.inverters@2.7.0", topo_inverters())):
         (FIX / f"{name}.json").write_text(json.dumps(pkg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print("wrote", name)
 

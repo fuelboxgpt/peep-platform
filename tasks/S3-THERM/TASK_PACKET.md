@@ -21,7 +21,7 @@ As `tasks/README.md` (EWO §8.3). Independent review findings `PR-S3THERM-nnn`; 
 | Convergence record (group, members, unknowns, policy, per context: status, iterations, method, switch, residual history) in the hashed output document and the evidence; rebuilt by the integrity check; reproduced by replay | A new table (the record rides in the content-addressed evidence; no migration) |
 | `thermal.foster_network` 1.0.0 (G-08): steady-state network T_h = T_amb + R_th,ha Σ P_pos, T_c = T_h + R_th,ch (P_T + P_D), T_j,T = T_c + R_th,jc,T P_T, T_j,D = T_c + R_th,jc,D P_D per position; solver policy of SG-ET from G-08 item 8 (ω 0.7, 0.01 K, 100 iterations, Broyden fallback); coupled loss method versions 1.1.0 (same frozen kernels) | Heatsink design, T_h limit rule (no heatsink data), `rules.derating` package |
 | T_j limit (G-08 item 9; N-09 second half, OI-071): T_j ≤ T_j,max − derating margin per switch position, transistor and diode, each operating point; UNKNOWN where T_j depends on an unknown PF | Derating margin from a published rules package (entered stage value here, as k_v in S3-COMP C-12) |
-| Packages: `params.core` 1.6.0 (definitions only), `methods.losses` 1.1.0, `methods.thermal` 1.0.0, `topo.inverters` 2.8.0 | Discrete diodes, unequal heatsinks |
+| Packages: `params.core` 1.6.0 (definitions only), `methods.losses` 1.1.0, `methods.thermal` 1.0.0, `topo.inverters` 2.11.0 | Discrete diodes, unequal heatsinks |
 
 ## 2. Acceptance criteria
 

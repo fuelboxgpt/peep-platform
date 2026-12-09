@@ -1,6 +1,6 @@
 """Build the S3-THERM fixture packages (task S3-THERM, DR-069): params.core 1.6.0, methods.losses 1.1.0 (the loss
 methods of 1.0.0 with the SG-ET coupling declared; same frozen kernels), methods.thermal 1.0.0 (G-08
-thermal.foster_network with the SG-ET solver policy) and topo.inverters 2.8.0. Run from the repository root:
+thermal.foster_network with the SG-ET solver policy) and topo.inverters 2.11.0. Run from the repository root:
 ``python3 tools/packages/build_s3therm_packages.py``. Deterministic; the files are committed and checked by the loader.
 
 SRC: G-08 (equations, item 8 policy ω 0.7 / 0.01 K / 100 iterations / Broyden fallback, item 9 limit), D.14.2 (FIXTURE
@@ -225,14 +225,14 @@ def tj_rule(key, param, label):
 
 def topo_inverters() -> dict:
     pkg = copy.deepcopy(json.loads((FIX / "topo.inverters@2.7.0.json").read_text()))
-    pkg["version"] = "2.8.0"
+    pkg["version"] = "2.11.0"
     pkg["label"] = pkg["label"] + (
-        " Version 2.8.0 (S3-THERM, DR-069; PROPOSED): topology inv.vsi2l/3w 1.7.0 binds JUNCTION_TEMPERATURE → "
+        " Version 2.11.0 (S3-THERM, DR-069; PROPOSED; numbered after the 2.8.x and 2.9.x versions that test fixtures publish and 2.10.0 of S3-MAG): topology inv.vsi2l/3w 1.11.0 binds JUNCTION_TEMPERATURE → "
         "thermal.foster_network ^1.0 (G-08; owner of solver group SG-ET), takes the coupled loss methods ^1.1 "
         "(CONDUCTION_LOSS, SWITCHING_LOSS, DEVICE_LOSS_TOTALS), and adds the OBJECT-scoped rules thermal.tj_limit_t and "
         "thermal.tj_limit_d (G-08 item 9; N-09 second half). Nothing else changed.")
     t = pkg["topologies"][0]
-    t["revision"] = "1.7.0"
+    t["revision"] = "1.11.0"
     newer = {"CONDUCTION_LOSS": "loss.conduction_generic", "SWITCHING_LOSS": "loss.switching_generic",
              "DEVICE_LOSS_TOTALS": "loss.position_total"}
     bindings = []
@@ -251,7 +251,7 @@ def topo_inverters() -> dict:
 
 def main() -> None:
     for name, pkg in (("params.core@1.6.0", params_core()), ("methods.losses@1.1.0", coupled_losses()),
-                      ("methods.thermal@1.0.0", methods_thermal()), ("topo.inverters@2.8.0", topo_inverters())):
+                      ("methods.thermal@1.0.0", methods_thermal()), ("topo.inverters@2.11.0", topo_inverters())):
         (FIX / f"{name}.json").write_text(json.dumps(pkg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print("wrote", name)
 

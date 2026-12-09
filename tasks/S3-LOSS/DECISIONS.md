@@ -2,7 +2,7 @@
 
 **Status of every row: PROPOSED — built to the recommended option, pending owner answer.** Nothing here is approved.
 Design record: `docs/adr/DR-068.md`. Register rows: DR-068, RC-098, RC-099, RC-100, OI-084, OI-085, OI-086, OI-087,
-OD-08 (status note).
+OD-08 (status note); review round 1: RC-102 (L-13), RC-103 (L-01), RC-104 (L-04, L-12), RC-105 (bindings, L-01), OI-090.
 
 Plain names: a *curve* is a datasheet graph stored as numbers (for example the on-state voltage against current at three
 temperatures); a *position* is one switch place of the inverter (six: upper and lower in legs A, B, C); a *device* is
@@ -22,6 +22,7 @@ one part at a position (several when parts are paralleled); T_j is the junction 
 | L-10 | **Efficiency from device losses** (OI-085) | (a) not wired now: G-12 says losses come from G-07 but gives no method form; the stage semiconductor total is available; (b) a new method η = P_out/(P_out + ΣP_loss) | **(a) built** (nothing wired) | (b): you confirm the formula and which losses count | |
 | L-11 | **One missing part at one position** (OI-087) | (a) the method gives no losses at any position for that operating point (one status per operating point, D.4); (b) losses for the other five positions | **(a) built** | (b): per-output status in the method framework | |
 | L-12 | **Switching energy: curve or single numbers** | (a) the energy-versus-current-and-temperature curve, scaled to the DC voltage by the D.8 law; the single datasheet numbers (E_sw at 300 A, 600 V, 125 °C; temperature coefficient) serve as the independent check; (b) only the single numbers (the D.8 default formula) | **(a) built**: exact for the linear FIXTURE device; for a real, curved characteristic the curve is used as it is | (b): no current/temperature range check; curved characteristics approximated | |
+| L-13 | **Modulation schemes other than sine-triangle PWM** (review PR-S3LOSS-001; RC-102, OI-090). The loss calculation and the DC-link ripple formula know only the basic sine-triangle modulation (SPWM); the inverter lets a designer choose three others | (a) refuse the other schemes with a clear "not applicable" result and a finding until methods for them exist; an unchosen modulation is "unknown"; (b) build the SVPWM / third-harmonic / DPWM variants now | **(a) built** (review round 1). `methods.losses` and `methods.dclink` 1.0.0 changed in place before first owner publication (DR-065 precedent, lead instruction); any later change is a new version | (b): new waveform, loss and ripple methods per scheme (more S3 work) | |
 
 ## Not decided here
 

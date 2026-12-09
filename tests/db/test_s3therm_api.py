@@ -25,7 +25,7 @@ from .test_s3loss_api import POS, curve_doc, igbt_variant, loss_values, outs
 from .test_s3plan_api import STAGE, design, k, op, plan_of, planned, publish, put
 
 pytestmark = pytest.mark.db
-INV17 = "inv.vsi2l/3w@1.7.0"                                   # topo.inverters@2.8.0 (S3-THERM)
+INV17 = "inv.vsi2l/3w@1.11.0"                                   # topo.inverters@2.11.0 (S3-THERM)
 ANALYSES = ("AC_LINE_CURRENT", "MODULATION_INDEX", "DEVICE_CURRENT_WAVEFORMS", "CONDUCTION_LOSS", "SWITCHING_LOSS",
             "DEVICE_LOSS_TOTALS", "JUNCTION_TEMPERATURE")
 GROUP = ("CONDUCTION_LOSS", "SWITCHING_LOSS", "DEVICE_LOSS_TOTALS", "JUNCTION_TEMPERATURE")
@@ -123,14 +123,14 @@ def _budget_packages(max_iter=3, group="SG-ET", tag="budget"):
             if io.get("coupling"):
                 io["coupling"] = group
     mt["package"], mt["label"] = f"test.methods_{tag}", f"FIXTURE test package (S3-THERM {tag})"
-    topo = copy.deepcopy(load_file(FIX / "topo.inverters@2.8.0.json"))
-    topo["version"], topo["label"] = f"2.9.{max_iter}", f"FIXTURE test package (S3-THERM {tag})"
+    topo = copy.deepcopy(load_file(FIX / "topo.inverters@2.11.0.json"))
+    topo["version"], topo["label"] = f"2.12.{max_iter}", f"FIXTURE test package (S3-THERM {tag})"
     t = topo["topologies"][0]
-    t["revision"] = f"1.9.{max_iter}"
+    t["revision"] = f"1.12.{max_iter}"
     for b in t["method_bindings"]:
         if b["analysis"] == "JUNCTION_TEMPERATURE":
             b["candidates"] = [{"method": m["method"]}]
-    return [mt, topo], f"inv.vsi2l/3w@1.9.{max_iter}"
+    return [mt, topo], f"inv.vsi2l/3w@1.12.{max_iter}"
 
 
 def test_tv_g08_n2_an_iteration_budget_of_three_is_solver_not_converged_and_never_feasible(stack):
@@ -262,3 +262,28 @@ def test_when_one_member_withholds_no_output_of_the_group_survives_in_that_conte
     o = outs(s, out["id"])
     assert {(r["status"], r["value"]) for (a, _, _), r in o.items() if a in GROUP} == {("OUT_OF_MODEL_RANGE", None)}
     assert out["assessment"] != "FEASIBLE"
+
+
+def test_a_changed_input_of_the_thermal_loop_stales_t_j_every_group_member_and_the_t_j_rules(stack):
+    """P.2 ST-2 with a solver group (S3-IMP fingerprints; DR-069): T_amb is read only by thermal.foster_network, but the
+    loss methods read its T_j and it reads their totals, so a changed T_amb stales every member of SG-ET and the T_j
+    limit results in that context — whatever order the impact engine visits the cycle in. The waveform and the line
+    current do not read the loop: they stay current. Back to the run's value: nothing is stale."""
+    s = stack
+    ids = load_api(s, only=[IGBT])
+    rev = thermal_design(s, dict.fromkeys(SWITCHES, ids[IGBT]))
+    out = run(s, rev)
+
+    def stale():
+        res = results(s, out["id"])
+        return ({(o["binding_key"].split("::")[1], o["output"]) for o in res["method_outputs"] if o["calc_stale"]},
+                {(r["constraint_key"], r["stage_path"]) for r in res["results"] if r.get("calc_stale")})
+    assert stale() == (set(), set())
+    put(s, rev, param(STAGE, "inv.vsi2l.stage.t_amb", op("OP1"), v(45, "degC")))
+    outs_stale, rules_stale = stale()
+    analyses = {a for a, _ in outs_stale}
+    assert analyses == set(GROUP), analyses
+    assert len(outs_stale) == len([1 for (a, _, _) in outs(s, out["id"]) if a in GROUP])
+    assert len(rules_stale) == 12                                           # both T_j rules at six switches
+    put(s, rev, param(STAGE, "inv.vsi2l.stage.t_amb", op("OP1"), v(40, "degC")))
+    assert stale() == (set(), set())

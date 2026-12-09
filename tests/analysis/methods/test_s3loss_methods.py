@@ -74,7 +74,7 @@ def oracle_switching(i_pk, v_dc, f_sw, t_t, t_d, k_v=None, k_vd=None):
 
 
 def cond_inputs(i_l, pf, m, t_t=125.0, t_d=125.0, n=1, v_ce=None, v_f=None):
-    inp = {"i_l_rms": [i_l], "pf": [pf], "m": [m]}
+    inp = {"modulation": ["SPWM"], "i_l_rms": [i_l], "pf": [pf], "m": [m]}
     for p in POS:
         inp |= {f"v_ce_{p}": [v_ce or vector_curve(CURVES["v_ce_vs_ic_tj"])],
                 f"v_f_{p}": [v_f or vector_curve(CURVES["v_f_vs_if_tj"])],
@@ -83,7 +83,7 @@ def cond_inputs(i_l, pf, m, t_t=125.0, t_d=125.0, n=1, v_ce=None, v_f=None):
 
 
 def sw_inputs(i_l, v_dc, f_sw, t_t=125.0, t_d=125.0, n=1, k_v=1.0, k_vd=1.0, e_sw=None, e_rr=None):
-    inp = {"i_l_rms": [i_l], "v_dc": [v_dc], "f_sw": [f_sw]}
+    inp = {"modulation": ["SPWM"], "i_l_rms": [i_l], "v_dc": [v_dc], "f_sw": [f_sw]}
     for p in POS:
         inp |= {f"e_sw_{p}": [e_sw or vector_curve(CURVES["e_sw_vs_ic_tj"])],
                 f"e_rr_{p}": [e_rr or vector_curve(CURVES["e_rr_vs_if_tj"])],
@@ -203,7 +203,7 @@ def test_the_worksheet_example_values_and_n_720():
 def test_tv_g07_004_average_currents_add_up_to_i_peak_over_pi_at_every_position(point):
     i_l, pf, m = point[:3]
     i_pk = math.sqrt(2) * i_l
-    w = KERNEL["wave.2l_carrier_based"]({"i_l_rms": [i_l], "pf": [pf], "m": [m]})
+    w = KERNEL["wave.2l_carrier_based"]({"modulation": ["SPWM"], "i_l_rms": [i_l], "pf": [pf], "m": [m]})
     for p in POS:
         assert first(w, f"i_avg_t_{p}") + first(w, f"i_avg_d_{p}") == pytest.approx(i_pk / math.pi, rel=1e-3)
         assert first(w, f"i_avg_t_{p}") == pytest.approx(i_pk * (1 / (2 * math.pi) + m * pf / 8), rel=5e-3)
@@ -214,7 +214,7 @@ def test_tv_g07_004_average_currents_add_up_to_i_peak_over_pi_at_every_position(
 def test_conduction_with_the_waveform_statistics_is_v0_i_avg_plus_r_i_rms_squared():
     """Consistency of the two G-07 methods: with the piecewise-linear model, P_cond = v0·I_avg + r·I_rms² exactly."""
     i_l, pf, m = POINTS[0][:3]
-    w = KERNEL["wave.2l_carrier_based"]({"i_l_rms": [i_l], "pf": [pf], "m": [m]})
+    w = KERNEL["wave.2l_carrier_based"]({"modulation": ["SPWM"], "i_l_rms": [i_l], "pf": [pf], "m": [m]})
     c = KERNEL["loss.conduction_generic"](cond_inputs(i_l, pf, m, 100.0, 80.0))
     for p in POS:
         assert first(c, f"p_cond_t_{p}") == pytest.approx(
@@ -287,7 +287,8 @@ def test_kernels_are_vectorised_and_an_unknown_or_upstream_status_stays_in_its_c
     both["v_f_b_hi"][0] = "MISSING_COMPONENT_DATA"
     r = KERNEL["loss.conduction_generic"](both)
     assert r.status == ("MISSING_COMPONENT_DATA", "UNKNOWN_INPUT")
-    w = KERNEL["wave.2l_carrier_based"]({"i_l_rms": [i_l, i_l], "pf": [pf, None], "m": [m, m]})
+    w = KERNEL["wave.2l_carrier_based"]({"modulation": ["SPWM"] * 2, "i_l_rms": [i_l, i_l], "pf": [pf, None],
+                                          "m": [m, m]})
     assert w.status == ("OK", "UNKNOWN_INPUT") and w.outputs["i_avg_t_a_hi"][1] is None
     s = KERNEL["loss.switching_generic"]({k: v * 2 for k, v in sw_inputs(i_l, 750.0, 16e3).items()} | {
         "f_sw": [16e3, float("nan")]})

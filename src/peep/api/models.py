@@ -335,8 +335,22 @@ class WrittenOut(BaseModel):
     context: str
 
 
+class ImpactSummaryOut(BaseModel):
+    """N.2 example ``impact {stale_runs, stale_constraint_results, preview}`` (RC-088 option c; NEW, S3-IMP, PROPOSED)."""
+    stale_runs: int = Field(description="runs of the revision with at least one CALC_STALE result after the save")
+    stale_outputs: int
+    stale_constraint_results: int
+    newly_stale_outputs: int = Field(description="method outputs that this save made stale")
+    newly_stale_constraint_results: int = Field(description="rule results that this save made stale")
+    completeness: str = Field(description="COMPLETE, or INCOMPLETE when a run has no input fingerprints (P.4)")
+    preview: str = Field(description="the impact report of the revision (GET)")
+
+
 class ParametersOut(BaseModel):
     written: list[WrittenOut]
+    impact: ImpactSummaryOut | None = Field(None, description=(
+        "What the save made stale (NEW, S3-IMP, PROPOSED; N.2 example, RC-088). Null only when the impact could not "
+        "be computed; the save itself is committed either way"))
 
 
 class TicketIn(Strict):
@@ -666,6 +680,75 @@ class AllocationPage(BaseModel):
 
 
 # ---------------------------------------------------------------------- calculation runs (S2-RUN-b)
+class RunStalenessOut(BaseModel):
+    current: bool = Field(description=("run level (S2, unchanged): the run's input snapshot and plan hash equal the "
+                                       "revision's now; a run with a stale result is never current"))
+    fingerprinted: bool = Field(description="the run stored input fingerprints (false: stored before S3-IMP)")
+    stale_outputs: int
+    stale_constraint_results: int
+    revision_state: str
+
+
+class StaleOutputOut(BaseModel):
+    binding_key: str
+    output: str
+    definition: str
+    context_key: str
+    reasons: list[str]
+
+
+class StaleResultOut(BaseModel):
+    id: UUID
+    constraint_instance_id: UUID
+    constraint_key: str
+    stage_path: str
+    context_key: str | None
+    reasons: list[str]
+
+
+class ImpactRunOut(BaseModel):
+    run_id: UUID
+    status: str
+    current: bool
+    fingerprinted: bool
+    stale_outputs: list[StaleOutputOut]
+    stale_constraint_results: list[StaleResultOut]
+
+
+class ImpactReportOut(BaseModel):
+    """Computational impact (P.4 ``computational``; NEW, S3-IMP, PROPOSED)."""
+    revision_id: UUID
+    revision_state: str
+    state_fingerprint: str | None = Field(description="hash of every input fingerprint the revision supplies now")
+    completeness: str
+    note: str | None = None
+    stale_runs: int
+    stale_outputs: int
+    stale_constraint_results: int
+    by_definition: list[dict] = Field(description="stale method outputs counted per output definition (P.4)")
+    runs: list[ImpactRunOut]
+
+
+class ChangeOut(BaseModel):
+    path: str
+    definition: str
+    context: str
+
+
+class ImpactPreviewOut(BaseModel):
+    """What the changes would make stale among the results that are current now (P.4 ``preview_impact``; N.2
+    ``GET /revisions/{id}/impact-preview``; read-only; NEW, S3-IMP, PROPOSED)."""
+    revision_id: UUID
+    revision_state: str
+    changes: list[ChangeOut]
+    completeness: str
+    note: str | None = None
+    would_stale_runs: int
+    would_stale_outputs: int
+    would_stale_constraint_results: int
+    runs: list[ImpactRunOut]
+
+
 class RunOut(BaseModel):
     id: UUID
     revision_id: UUID
@@ -687,6 +770,11 @@ class RunOut(BaseModel):
         "What the verdict covers (NEW, S2-ST, PROPOSED): scope ALLOCATED_RULES_ONLY and the HARD rules of the pinned "
         "topologies that no allocation instantiated, so they were not evaluated. Null for a FAILED run and for a run "
         "stored before migration 0014"))
+    staleness: RunStalenessOut | None = Field(None, description="Filled by GET /runs/{id} (NEW, S3-IMP, PROPOSED)")
+
+
+STALE_DOC = ("CALC_STALE (NEW, S3-IMP, PROPOSED; P.2): an input this result was computed from differs from what the "
+             "revision supplies now, or a result it read from is stale. False for a frozen revision (ST-8)")
 
 
 class RunOutputOut(BaseModel):
@@ -698,6 +786,8 @@ class RunOutputOut(BaseModel):
     value: float | None
     unit: str | None
     status: str
+    calc_stale: bool = Field(False, description=STALE_DOC)
+    stale_reasons: list[str] = Field(default_factory=list)
 
 
 class ConstraintResultOut(BaseModel):
@@ -714,6 +804,8 @@ class ConstraintResultOut(BaseModel):
     relative_margin: float | None
     governing_context_key: str | None
     explanation: dict
+    calc_stale: bool = Field(False, description=STALE_DOC)
+    stale_reasons: list[str] = Field(default_factory=list)
 
 
 class RunResultsOut(BaseModel):

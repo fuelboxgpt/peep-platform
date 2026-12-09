@@ -128,3 +128,10 @@ def method_pin_findings(c, revision: UUID, pins: dict[str, tuple[UUID, str]]) ->
     if used != {bk: mv for bk, (mv, _) in pins.items()}:
         out.append("the plan's method resolutions differ from lockfile section C")
     return out
+
+
+def drop_stale_cache(c, revision: UUID) -> int:
+    """WP5's port for WP2's freeze (PR-S3IMP-002): delete the revision's ``wp5.stale_index`` rows in the freeze
+    transaction, while the revision is still IN_REVIEW (the cache guard refuses changes once FROZEN). A frozen revision
+    is never staled (P.2 ST-8), so it keeps no cache rows. Returns the number of rows deleted. Call as ``peep_wp5``."""
+    return c.execute("DELETE FROM wp5.stale_index WHERE design_revision_id = %s", (revision,)).rowcount

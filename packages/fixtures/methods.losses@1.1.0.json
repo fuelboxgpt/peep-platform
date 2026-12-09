@@ -23,6 +23,19 @@
       "axis": "context",
       "inputs": [
         {
+          "name": "modulation",
+          "definition": "inv.vsi2l.stage.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
+        {
           "name": "i_l_rms",
           "definition": "port.ac_3ph.i_l_rms",
           "bind": "port:AC_OUT",
@@ -493,11 +506,12 @@
           "behaviour": "DERIVED"
         }
       ],
-      "dimensional_signature": "p_cond[W] = f(i_l_rms[A], pf[1], m[1], V_CE(I_C[A], T_j[degC])[V], V_F(I_F[A], T_j[degC])[V], t_j[degC], n[1])",
+      "dimensional_signature": "p_cond[W] = f(modulation[enum], i_l_rms[A], pf[1], m[1], V_CE(I_C[A], T_j[degC])[V], V_F(I_F[A], T_j[degC])[V], t_j[degC], n[1])",
       "assumptions": [
         "Switching-cycle-averaged conduction, f_sw ≫ f₁; sinusoidal current; dead time neglected (G-07 items 2, 4)",
         "On-state characteristic from the device curve at T_j (no dynamic saturation, D.3.1)",
         "Sine-triangle PWM without third harmonic; N = 720 samples over 2π (G-07 item 8)",
+        "Modulation: SPWM only (G-07 waveform model, F.12 lists SPWM, SPWM_3H, SVPWM, DPWM for this analysis); the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → MODEL_NOT_APPLICABLE, not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)",
         "Balanced three-phase operation; co-packed diode (its curves are on the switch position's component)",
         "n equal parallel devices share the current equally (OD-08 a); outputs are per device",
         "T_j is an input (entered value now; SG-ET of G-08 later, G-07 item 7)",
@@ -523,6 +537,7 @@
         {
           "id": "TV-G07-001",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -569,6 +584,7 @@
         {
           "id": "TV-G07-002",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -615,6 +631,7 @@
         {
           "id": "TV-G07-S3L-C01",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -661,6 +678,7 @@
         {
           "id": "TV-G07-S3L-C02",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -707,6 +725,7 @@
         {
           "id": "TV-G07-S3L-C03",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -753,6 +772,7 @@
         {
           "id": "TV-G07-S3L-C04",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -795,6 +815,7 @@
         {
           "id": "TV-G07-S3L-C05",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 300.0,
             "pf": 0.95,
             "m": 0.90359,
@@ -837,6 +858,7 @@
         {
           "id": "TV-G07-S3L-C06",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -879,6 +901,7 @@
         {
           "id": "TV-G07-S3L-C07",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -921,6 +944,7 @@
         {
           "id": "TV-G07-S3L-C08",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 0.90359,
@@ -963,6 +987,7 @@
         {
           "id": "TV-G07-S3L-C09",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "pf": 0.95,
             "m": 1.02,
@@ -1001,6 +1026,311 @@
             "status": "MODEL_NOT_APPLICABLE"
           },
           "source": "DERIVED negative: m > 1 is not the SPWM waveform model"
+        },
+        {
+          "id": "TV-G07-S3L-CM01",
+          "inputs": {
+            "modulation": "SVPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SVPWM is not the SPWM model of the G-07 conduction loss"
+        },
+        {
+          "id": "TV-G07-S3L-CM02",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation DPWM60 is not the SPWM model of the G-07 conduction loss"
+        },
+        {
+          "id": "TV-G07-S3L-CM03",
+          "inputs": {
+            "modulation": "SPWM_3H",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SPWM_3H is not the SPWM model of the G-07 conduction loss"
+        },
+        {
+          "id": "TV-G07-S3L-CM04",
+          "inputs": {
+            "modulation": null,
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"
+        },
+        {
+          "id": "TV-G07-S3L-CM05",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": null,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED: the modulation is checked first: a scheme the model does not cover is reported as such whatever else is missing"
+        },
+        {
+          "id": "TV-G07-S3L-C10",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 0.0,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 160.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9, PR-S3LOSS-006): no current, so the loss is 0 W, but T_j,D = 160 °C is outside the curve temperatures (25…150 °C): OUT_OF_MODEL_RANGE, FORBIDDEN → no value"
+        },
+        {
+          "id": "TV-G07-S3L-C11",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 0.0,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_cond_t_a_hi": 0.0,
+              "p_cond_d_c_lo": 0.0
+            }
+          },
+          "source": "DERIVED boundary: no current, T_j inside the curve temperatures: 0 W, OK",
+          "tolerance_abs": 1e-12
         }
       ],
       "vector_curves": {
@@ -1197,7 +1527,7 @@
       },
       "implementation": {
         "entry": "peep.analysis.methods.kernels.loss_conduction_generic_v1_0_0:compute",
-        "source_sha256": "5b4acaf5b7d86309fe2ea045b63d88b05d9a72aa7a62c9dfb0b9d2b2479e8381"
+        "source_sha256": "5f55ba8a5bf080c7b61f2297a2c4bf1fc70ffc2c36dd7adb953f7cbacd1e0fea"
       },
       "sources": [
         "Rev 3.0 Part G G-07",
@@ -1217,6 +1547,19 @@
       },
       "axis": "context",
       "inputs": [
+        {
+          "name": "modulation",
+          "definition": "inv.vsi2l.stage.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
         {
           "name": "i_l_rms",
           "definition": "port.ac_3ph.i_l_rms",
@@ -1820,12 +2163,13 @@
           "behaviour": "DERIVED"
         }
       ],
-      "dimensional_signature": "p_sw[W] = f(i_l_rms[A], v_dc[V], f_sw[Hz], E_sw(I_C[A], T_j[degC])[J], E_rr(I_F[A], T_j[degC])[J], k_v[1], t_j[degC], n[1])",
+      "dimensional_signature": "p_sw[W] = f(modulation[enum], i_l_rms[A], v_dc[V], f_sw[Hz], E_sw(I_C[A], T_j[degC])[J], E_rr(I_F[A], T_j[degC])[J], k_v[1], t_j[degC], n[1])",
       "assumptions": [
         "One switching event per carrier period and commutation; f_sw ≫ f₁; sinusoidal current (G-07 items 2, 4)",
         "Current and T_j dependence from the energy curve; voltage dependence by the D.8 scaling rule (V/V_ref)^k_v with V_ref the curve's recorded test condition and k_v from data",
         "Validity range checked on current and T_j (G-07 item 9); the voltage law has no range in the data (RC-099)",
         "N = 720 samples over 2π (G-07 item 8); neither PF nor m enters the full-period mean",
+        "Modulation: SPWM only (G-07 waveform model, F.12 lists SPWM, SPWM_3H, SVPWM, DPWM for this analysis); the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → MODEL_NOT_APPLICABLE, not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)",
         "No gate-resistance correction (the curves are at the datasheet R_g; G-07 data requirements)",
         "n equal parallel devices share the current equally (OD-08 a); outputs are per device",
         "T_j is an input (entered value now; SG-ET of G-08 later, G-07 item 7)",
@@ -1843,6 +2187,7 @@
         "UNKNOWN_INPUT",
         "INVALID_INPUT",
         "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE",
         "OUT_OF_MODEL_RANGE",
         "MISSING_COMPONENT_DATA"
       ],
@@ -1850,6 +2195,7 @@
         {
           "id": "TV-G07-003",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -1908,6 +2254,7 @@
         {
           "id": "TV-G07-S3L-S01",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -1966,6 +2313,7 @@
         {
           "id": "TV-G07-S3L-S02",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2024,6 +2372,7 @@
         {
           "id": "TV-G07-S3L-S03",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2082,6 +2431,7 @@
         {
           "id": "TV-G07-S3L-S04",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2140,6 +2490,7 @@
         {
           "id": "TV-G07-S3L-S05",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 600.0,
             "f_sw": 16000.0,
@@ -2198,6 +2549,7 @@
         {
           "id": "TV-G07-S3L-S06",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2256,6 +2608,7 @@
         {
           "id": "TV-G07-S3L-S07",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2310,6 +2663,7 @@
         {
           "id": "TV-G07-S3L-S08",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 300.0,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2364,6 +2718,7 @@
         {
           "id": "TV-G07-S3L-S09",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2418,6 +2773,7 @@
         {
           "id": "TV-G07-S3L-S10",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2472,6 +2828,7 @@
         {
           "id": "TV-G07-S3L-S11",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 0.0,
@@ -2526,6 +2883,7 @@
         {
           "id": "TV-G07-S3L-S12",
           "inputs": {
+            "modulation": "SPWM",
             "i_l_rms": 146.442681,
             "v_dc": 750.0,
             "f_sw": 16000.0,
@@ -2576,6 +2934,391 @@
             "status": "UNKNOWN_INPUT"
           },
           "source": "DERIVED negative: an unknown voltage exponent is UNKNOWN_INPUT, never defaulted"
+        },
+        {
+          "id": "TV-G07-S3L-S13",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW_VREF_0",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED negative (D.8, PR-S3LOSS-003 f): a switching-energy curve whose reference voltage V_CE is 0 V cannot be scaled by (V/V_ref)^k_v"
+        },
+        {
+          "id": "TV-G07-S3L-SM01",
+          "inputs": {
+            "modulation": "SVPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SVPWM is not the SPWM model of the G-07 switching loss"
+        },
+        {
+          "id": "TV-G07-S3L-SM02",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation DPWM60 is not the SPWM model of the G-07 switching loss"
+        },
+        {
+          "id": "TV-G07-S3L-SM03",
+          "inputs": {
+            "modulation": "SPWM_3H",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SPWM_3H is not the SPWM model of the G-07 switching loss"
+        },
+        {
+          "id": "TV-G07-S3L-SM04",
+          "inputs": {
+            "modulation": null,
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"
+        },
+        {
+          "id": "TV-G07-S3L-SM05",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": null,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED: the modulation is checked first: a scheme the model does not cover is reported as such whatever else is missing"
+        },
+        {
+          "id": "TV-G07-S3L-S14",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 0.0,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 160.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9, PR-S3LOSS-006): no current, so the loss is 0 W, but T_j = 160 °C is outside the curve temperatures (25…150 °C): OUT_OF_MODEL_RANGE, FORBIDDEN → no value"
         }
       ],
       "vector_curves": {
@@ -2873,11 +3616,111 @@
               "rel": 0.0
             }
           }
+        },
+        "FIX_ESW_VREF_0": {
+          "axes": [
+            {
+              "name": "I_C",
+              "unit": "A",
+              "interpolation": "LINEAR",
+              "values": [
+                0,
+                50,
+                100,
+                150,
+                200,
+                250,
+                300,
+                350,
+                400
+              ]
+            },
+            {
+              "name": "T_j",
+              "unit": "degC",
+              "interpolation": "LINEAR",
+              "values": [
+                25,
+                125,
+                150
+              ]
+            }
+          ],
+          "value": {
+            "name": "E_sw",
+            "unit": "J",
+            "values": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.007,
+                0.01,
+                0.01075
+              ],
+              [
+                0.014,
+                0.02,
+                0.0215
+              ],
+              [
+                0.021,
+                0.03,
+                0.03225
+              ],
+              [
+                0.028,
+                0.04,
+                0.043
+              ],
+              [
+                0.035,
+                0.05,
+                0.05375
+              ],
+              [
+                0.042,
+                0.06,
+                0.0645
+              ],
+              [
+                0.049,
+                0.07,
+                0.07525
+              ],
+              [
+                0.056,
+                0.08,
+                0.086
+              ]
+            ]
+          },
+          "extrapolation": "FORBIDDEN",
+          "designator": "TYP",
+          "conditions": {
+            "V_CE": {
+              "value": 0.0,
+              "unit": "V"
+            }
+          },
+          "source": {
+            "page": 4,
+            "figure": "Fig. 2 (FIXTURE)",
+            "note": "FIXTURE vector curve: the E_sw curve with its V_CE test condition 0 V"
+          },
+          "digitisation": {
+            "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+            "uncertainty": {
+              "rel": 0.0
+            }
+          }
         }
       },
       "implementation": {
         "entry": "peep.analysis.methods.kernels.loss_switching_generic_v1_0_0:compute",
-        "source_sha256": "315e6e327efffe3538eb6988e8965ba7e89a7c93e0c7d9dfc65daec765d132e0"
+        "source_sha256": "d07a35e4ecbc6b3948c9f015f8a800ae15f460abece88ab30079cc66ce9a7e32"
       },
       "sources": [
         "Rev 3.0 Part G G-07",

@@ -468,7 +468,11 @@ def test_a_rule_reading_an_out_of_range_headroom_is_error_and_the_assessment_inc
         method_out_of_range(op) for op in (OP1, OP2)]
     r = tc05(results(s, out["id"]))
     assert (r["result"], r["code"], r["margin"]) == ("ERROR", "PARAM_RANGE_VIOLATION", None)
+    # the envelope rule reads headroom at DESIGN_WIDE (outside its aggregation), so that context is checked too
+    # (PR-S3IMP-009); the points read the DESIGN_WIDE value as well
     assert r["explanation"]["trace"] == [
+        (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
+         "context DESIGN_WIDE)"),
         (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
         f"context {OP1})"),
         (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
@@ -1046,8 +1050,8 @@ def test_a_rule_without_a_method_checks_a_range_published_after_the_values_were_
     assert (review["revision_state"], review["assessment"], review["assessment_reasons"]) == \
         ("IN_REVIEW", "INCOMPLETE", [RANGE_ERROR])
     need = (f"{HEADROOM}: params.core 1.2.0 declares a permitted range (>= 0) that this design has not recorded in its "
-            "lockfile, so it cannot be frozen as it is; return the design to draft and run it again (the run records "
-            "the package)")
+            "lockfile, so it cannot be frozen as it is; return the design to draft and submit it again (submitting, an "
+            "allocation or a run records the package)")
     assert need in review["findings"] and params_core_pins(database, rev2) == ["1.1.0"]
     body = problem(working_freeze(s, rev2), 409, "FREEZE_POLICY_UNMET")
     assert body["details"]["failed"] == ["P1"]
