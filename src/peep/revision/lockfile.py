@@ -102,6 +102,11 @@ def referenced_packages(c, revision: UUID) -> set[UUID]:
         refs = wp4a_port.referenced_packages(c, revision)
     with as_module(c, "peep_wp3"):
         refs |= wp3_port.referenced_packages(c, revision)
+    # the parameter definitions the rules and allocations read, in the version a draft is to use: pinned at submit,
+    # and P1 refuses a freeze while one is missing (PR-S2ST-013)
+    from peep.analysis import allocations as wp5_alloc
+    with as_module(c, "peep_wp5"):
+        refs |= wp5_alloc.referenced_packages(c, revision)
     return refs
 
 

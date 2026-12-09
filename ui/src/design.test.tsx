@@ -190,7 +190,8 @@ describe("S2-REL screens", () => {
 
   it("replay shows the outcome, the integrity lines, software differences and each run", async () => {
     serve({ [`POST /revisions/${RID}:replay`]: [201, { id: RID, revision_id: RID, outcome: "REPRODUCED", lockfile_hash: "l",
-      integrity: { lockfile_hash_ok: true, package_hashes_ok: true, structure_hashes_ok: true, content_hash_ok: true, mismatches: [] },
+      integrity: { lockfile_hash_ok: true, package_hashes_ok: true, structure_hashes_ok: true, content_hash_ok: true,
+        method_hashes_ok: true, stored_results_ok: true, mismatches: [] },
       runtime: { pinned: {}, now: {}, differences: ["python: pinned 3.13.1, now 3.13.2"], information: [], note: null },
       runs: [{ run_id: "22222222-2222-4222-8222-222222222222", idempotency_key: "k", result: "REPRODUCED", inputs_from: "frozen content",
         stored_output_hash: "h", replay_output_hash: "h", differences: [] }], created_at: "2026-12-09T01:00:00Z" }] });
@@ -198,6 +199,7 @@ describe("S2-REL screens", () => {
     fireEvent.click(screen.getByText("Replay and verify"));
     const box = await screen.findByRole("status", { name: "Replay report" });
     expect(box.textContent).toContain("Reproduced: every calculation gave exactly its stored result.");
+    expect(box.textContent).toContain("Stored results and evidence: matches");
     expect(box.textContent).toContain("differs from the pinned versions (1)");
     expect(box.textContent).toContain("python: pinned 3.13.1, now 3.13.2");
     expect(screen.getByRole("table", { name: "Replayed runs" }).textContent).toContain("same result");
@@ -209,6 +211,16 @@ describe("S2-REL screens", () => {
     render(<Replay rev={rev({ state: "FROZEN", freeze_class: "WORKING" })} />);
     fireEvent.click(screen.getByText("Replay and verify"));
     expect((await screen.findByRole("alert")).textContent).toContain("quarantined for replay");
+  });
+
+  it("a replay refused because a stored result was changed says which run (S2-ST, PR-S2ST-004)", async () => {
+    serve({ [`POST /revisions/${RID}:replay`]: [409, { code: "LOCKFILE_INTEGRITY_FAILURE", status: 409,
+      detail: "revision failed integrity verification; quarantined for replay: run 2222: the stored results do not give the run's output_hash" }] });
+    render(<Replay rev={rev({ state: "FROZEN", freeze_class: "WORKING" })} />);
+    fireEvent.click(screen.getByText("Replay and verify"));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("the stored results do not give the run's output_hash");
+    expect(alert.textContent).toContain("The design is now quarantined for replay and a security event was recorded.");
   });
 
   it("replay is offered only for a frozen design", () => {

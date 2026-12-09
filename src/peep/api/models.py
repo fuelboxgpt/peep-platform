@@ -121,6 +121,18 @@ class FreezeIn(Strict):
     freeze_class: Literal["WORKING", "RELEASE"]
 
 
+class MilestoneIn(Strict):
+    """A lock-stage milestone of the design (NEW, S2-ST; S1 §7.2 I-1 record_milestone; AIB §8.2)."""
+    lock_stage: Literal["PRODUCT_CONFIGURATION", "REQUIREMENTS_BASELINE", "ARCHITECTURE_SELECTION", "DESIGN_FREEZE"]
+
+
+class MilestoneOut(BaseModel):
+    revision_id: UUID
+    lock_stage: str
+    recorded_by: UUID
+    recorded_at: datetime
+
+
 class PreconditionOut(BaseModel):
     precondition: str
     passed: bool
@@ -670,6 +682,10 @@ class RunOut(BaseModel):
     assessment: str | None
     assessment_reasons: list[str]
     counts: dict
+    assessment_coverage: dict | None = Field(None, description=(
+        "What the verdict covers (NEW, S2-ST, PROPOSED): scope ALLOCATED_RULES_ONLY and the HARD rules of the pinned "
+        "topologies that no allocation instantiated, so they were not evaluated. Null for a FAILED run and for a run "
+        "stored before migration 0014"))
 
 
 class RunOutputOut(BaseModel):
@@ -705,6 +721,18 @@ class RunResultsOut(BaseModel):
     results: list[ConstraintResultOut]
 
 
+class EvidenceLinkOut(BaseModel):
+    target_kind: str = Field(description="CONSTRAINT_RESULT or METHOD_OUTPUT")
+    result_id: UUID | None = None
+    binding_key: str | None = None
+    output: str | None = None
+    definition: str | None = None
+    element_path: str
+    element_kind: str
+    context_key: str | None = Field(None, description="null: one result over the envelope")
+    governing_context_key: str | None = None
+
+
 class EvidenceOut(BaseModel):
     id: UUID
     run_id: UUID
@@ -716,3 +744,6 @@ class EvidenceOut(BaseModel):
     size_bytes: int
     media_type: str
     document: dict = Field(description="The artefact (canonical JSON), re-hashed on read")
+    links: list[EvidenceLinkOut] = Field(default_factory=list, description=(
+        "What the evidence supports: each stored rule result and method output with its design element path and "
+        "operating context (NEW, S2-ST, PROPOSED; S1 T2-11 / P-24). Empty for evidence stored before migration 0014"))

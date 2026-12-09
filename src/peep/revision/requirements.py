@@ -61,6 +61,11 @@ class Requirement:
         return self.unknown_reason is not None
 
 
+def _same(v: Any) -> Any:
+    """A field value for comparison: numbers as floats (the database returns Decimal)."""
+    return float(v) if isinstance(v, int | float | Decimal) and not isinstance(v, bool) else v
+
+
 def _num(v: Any) -> float | None:
     return None if v is None else float(v)
 
@@ -180,10 +185,20 @@ class RequirementServiceImpl:
         with self._uow() as c:
             self._editable(c, revision, ctx)
             cur = self._one(c, revision, key)
+            from peep.analysis import allocations as wp5_alloc
+            reads = ("relation", "value", "lo", "hi", "unit", "unknown_reason")       # what a run reads of it
+            if any(_same(getattr(cur, k)) != _same(d[k]) for k in reads):
+                # PR-S2ST-015: the requirement stands in for a locked entered value; its value is locked with it
+                with as_module(c, "peep_wp5"):
+                    wp5_alloc.check_requirement_lock(c, revision, cur, "changing the value of")
             sets = ", ".join(f"{k} = %s" for k in FIELDS if k != "key")
             c.execute(f"UPDATE req.requirement SET {sets} WHERE id = %s",
                       (*[d[k] for k in FIELDS if k != "key"], cur.id))
-            return self._one(c, revision, key)
+            new = self._one(c, revision, key)
+            # a value allocated to an input obeys that input's validity range (PR-S2ST-003): WP5's port decides
+            with as_module(c, "peep_wp5"):
+                wp5_alloc.check_requirement_ranges(c, revision, new)
+            return new
 
     def delete(self, ctx: CallContext, revision: UUID, key: str) -> int:
         """Delete the requirement and, through WP5's port, its allocations and constraint instances; returns how many
@@ -196,6 +211,7 @@ class RequirementServiceImpl:
             self._editable(c, revision, ctx)
             cur = self._one(c, revision, key)
             with as_module(c, "peep_wp5"):
+                wp5_alloc.check_requirement_lock(c, revision, cur, "deleting")      # PR-S2ST-015
                 n = wp5_alloc.remove_for_requirement(c, revision, cur.id)
             c.execute("DELETE FROM req.requirement WHERE id = %s", (cur.id,))
             return n

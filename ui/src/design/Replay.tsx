@@ -78,6 +78,9 @@ export function Replay({ rev }: { rev: Revision }) {
             <li>Structure hashes: {ok(report.integrity.structure_hashes_ok)}</li>
             <li>Content hash: {ok(report.integrity.content_hash_ok)}</li>
             <li>Method hashes: {ok(report.integrity.method_hashes_ok)}</li>
+            <li>Stored results and evidence: {report.integrity.stored_results_ok == null
+              ? "not checked (verification stopped before the runs, or an older report)"
+              : ok(report.integrity.stored_results_ok)}</li>
             <li>Software: {report.runtime.note ? report.runtime.note
               : report.runtime.differences.length === 0 ? "same versions as pinned in the lockfile"
               : `differs from the pinned versions (${report.runtime.differences.length})`}</li>
