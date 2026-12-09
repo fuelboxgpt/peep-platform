@@ -56,7 +56,8 @@ def main() -> int:
     assert any(x["project_id"] == p["project_id"] for x in call(opener, "GET", "/projects")["items"])
     page = call(opener, "GET", "/packages?limit=200")         # PKG-01: the install step published the shipped packages
     pkgs = [x for x in page["items"] if x["scope"] == "TENANT"]
-    assert page["shipped_complete"] is True and len(pkgs) == 9 and all(x["fixture"] for x in pkgs), page   # 9 since S2-METH
+    shipped = len(list((ROOT / "packages" / "fixtures").glob("*@*.json")))   # one manifest per shipped package version (was a fixed 9)
+    assert page["shipped_complete"] is True and len(pkgs) == shipped and all(x["fixture"] for x in pkgs), page
     print(f"     {len(pkgs)} knowledge packages loaded, all marked FIXTURE")
     fresh = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     assert call(fresh, "GET", link, expect=401)["code"] == "UNAUTHENTICATED"
