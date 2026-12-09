@@ -34,3 +34,5 @@ OI-070,S1 T2-06 / P-16: TC-03 instantiated on the six switch positions,WP5 owner
 OI-071,S1 T2-08 / N-09: the junction-temperature limit is UNKNOWN wherever it depends on PF or Tj,WP5 owner,S3,"OPEN — PROPOSED deferral to S3 (S2-ST, tasks/S2/DECISIONS.md D-1 option b; pending owner answer). Stage review PR-S2ST-001 (e)"
 OI-072,S1 T2-09 / P-21: a changed input marks only the dependent results CALC_STALE,WP5 owner,S3,"OPEN — PROPOSED deferral to S3 (S2-ST, tasks/S2/DECISIONS.md D-1 option b; pending owner answer). Stage review PR-S2ST-001 (f)"
 OI-073,methods.modulation 1.0.0 still requires params.core 1.1.0,WP5 owner,S3,"OPEN — PROPOSED (S2-ST, pending owner answer)"
+OI-074,"What a replay does not verify: evidence fidelity and review status, run findings, runtime manifest, freeze check rows, earlier replay reports",WP2 owner + WP5 owner,Security stage (or S3),"OPEN — PROPOSED (S2-ST round 2, pending owner answer D-3)"
+OI-075,A method result that is not OK and that no rule reads does not change the assessment,WP5 owner,S3,"OPEN — PROPOSED question (S2-ST round 2, not built, pending owner answer)"

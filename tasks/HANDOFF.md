@@ -61,8 +61,8 @@ The dashboard "Reviews" table lists every round and its verdict.
 
 1. **S2-REVIEW** (new chat; S2-REL merged #32): whole-stage review by a separate independent Claude agent (DR-061), then S2 exit (gate GE). CL-08, CL-09, LC-01, FV-01 are not needed for the S2 exit (FV-01 before S4). OI-067 (DIRECT/DERIVED vs AIB §11) is inside S2-REL: the EWO repo attached read-only on 9 Dec (source PDFs in `projects/PEEP/source/baseline/`).
 2. Carry-overs: PR-UI01B-021 (shared element read / lazy panels), -022 (label clipping), PR-UI01A-007 (state re-check inside claim_edit), -009 (dev-tool upgrades; npm 10.9.9 'edgesOut' bug), -011 (`revision_token` body field, S2 stage review), -013 (degraded health hint); PR-UI01B-009 (option literal types), -011 (package-metadata joins, S2 stage review); operating-point screens in UI-02 (owner 8 Dec).
-3. DR-015 fidelity levels before S2-METH.
-4. Then S2-REL (gate GE), Claude S2 stage review at the end (DR-061).
+3. ~~DR-015 fidelity levels before S2-METH.~~ Done: DR-015 is APPROVED (owner, 2026-12-08) and S2-METH is merged.
+4. ~~Then S2-REL (gate GE), Claude S2 stage review at the end (DR-061).~~ Done: S2-REL is merged (#32); the S2 stage review is item 1.
 5. Follow-ups: FV-01 fixed internal values in paths (before S4); LC-01 lost-capabilities dispositions (with CL-08; closes D-16); P-01/P-02 storage proposals; one-shot migrate service (N-109 / PR-CL07B-006).
 
 ## 6. Process per build task

@@ -754,8 +754,8 @@ class RevisionServiceImpl:
             raise raise_it
         ctx.check("replay")
         with self._uow() as c:
-            named = c.execute("SELECT run_id FROM wp2.freeze_evaluation WHERE design_revision_id = %s AND passed",
-                              (revision,)).fetchone()
+            named = c.execute("SELECT run_id, run_current, assessment FROM wp2.freeze_evaluation "
+                              "WHERE design_revision_id = %s AND passed", (revision,)).fetchone()
             runs = []
             # the re-runs happen in a savepoint that is rolled back (packet §3; PR-S2REL-011): nothing of them survives
             with c.transaction(force_rollback=True), as_module(c, "peep_wp5"):
@@ -768,6 +768,12 @@ class RevisionServiceImpl:
             # stored results or evidence that do not give their run's output hash are an integrity failure of the
             # frozen revision: same quarantine and security audit event as a lockfile mismatch (PR-S2ST-004)
             bad = [d for r in runs if r["result"] == "INTEGRITY_FAILURE" for d in r["differences"]]
+            frozen_with = self._freeze_run_findings(c, named)     # PR-S2ST-016
+            for r in runs:
+                if frozen_with and r["named_by_freeze"] and r["result"] != "INTEGRITY_FAILURE":
+                    r.update(result="INTEGRITY_FAILURE", stored_results_ok=False, replay_output_hash=None)
+                    r["differences"] = list(r["differences"]) + frozen_with
+            bad += frozen_with
             integrity["stored_results_ok"] = not bad
             raise_it = None
             if bad:
@@ -780,6 +786,23 @@ class RevisionServiceImpl:
         if raise_it is not None:
             raise raise_it
         return self._replay_info(r)
+
+    @staticmethod
+    def _freeze_run_findings(c, named) -> list[str]:
+        """The passed freeze evaluation and the run it names must still agree (PR-S2ST-016): the freeze recorded
+        PASS, FAIL or UNKNOWN from that run's assessment when the run was current, and UNKNOWN otherwise
+        (``_freeze_assessment``). A run that now stores another assessment, or none (for example after its status was
+        set to FAILED and its records removed), was changed after the freeze."""
+        if not named or named[0] is None:
+            return []
+        run_id, current, recorded = named
+        stored = wp2_evidence.assessment_of(c, run_id)
+        expected = _FREEZE_ASSESSMENT.get(stored[0], "UNKNOWN") if current and stored else "UNKNOWN"
+        if recorded == expected:
+            return []
+        now = "assessment " + stored[0] if stored else "no assessment"
+        return [(f"run {run_id}: the freeze recorded assessment {recorded} from this run, but the run now stores "
+                 f"{now} (the run's records were changed after the freeze)")]
 
     def _quarantine(self, c, ctx: CallContext, revision: UUID, code: str, lf_hash: str | None,
                     integrity: dict[str, Any], rt: dict[str, Any], runs: list[dict[str, Any]]) -> PortError:
@@ -805,6 +828,8 @@ class RevisionServiceImpl:
             return "NOT_REPRODUCED"
         if any(r in ("PLAN_NOT_IN_FROZEN_CONTENT", "NO_STORED_OUTPUT") for r in results):
             return "PARTLY_REPLAYED"
+        if any(r not in ("REPRODUCED", "REPRODUCED_WITHIN_TOLERANCE") for r in results):
+            return "NOT_REPRODUCED"                  # a result this function does not know never counts as reproduced
         return "REPRODUCED_WITHIN_TOLERANCE" if "REPRODUCED_WITHIN_TOLERANCE" in results else "REPRODUCED"
 
     def _store_replay(self, c, ctx: CallContext, revision: UUID, outcome: str, lf_hash: str | None,
