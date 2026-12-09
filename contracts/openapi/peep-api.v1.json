@@ -1798,8 +1798,16 @@
             "type": "string"
           },
           "value": {
-            "title": "Value",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "a JSON number; text and true/false are refused (PR-S3COMP-013)",
+            "title": "Value"
           }
         },
         "required": [

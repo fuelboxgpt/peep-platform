@@ -120,11 +120,22 @@ def section_d(c, revision: UUID) -> list[dict[str, Any]]:
         return []
     from peep.components import ports as comp_port
     from peep.db.session import as_module
+    from peep.shared.errors import PortError
     out = []
+    missing = []
     with as_module(c, "peep_wp6"):
         for path, rid, n, h in pins:
-            ref = comp_port.pinnable(c, rid).reference
+            try:
+                ref = comp_port.pinnable(c, rid).reference
+            except PortError as e:                  # gone or unreadable: an integrity failure, never a 404 (PR-S3COMP-003)
+                if e.code != "RESOURCE_NOT_FOUND":
+                    raise
+                missing.append(f"section D {path}: pinned component revision {rid} no longer exists (content hash {h})")
+                continue
             out.append({"assignment_path": path, "component_revision": ref, "multiplicity": n, "content_hash": h})
+    if missing:
+        raise PortError("LOCKFILE_INTEGRITY_FAILURE", "; ".join(missing),
+                        details={"revision": str(revision), "mismatches": missing})
     return out
 
 

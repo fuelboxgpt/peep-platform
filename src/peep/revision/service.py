@@ -577,9 +577,12 @@ class RevisionServiceImpl:
         with as_module(c, "peep_wp6"):
             for path, (rid, _, h) in sorted(pins.items()):
                 now = comp_port.recomputed_hash(c, rid)
-                if now != h:
+                if now is None:
+                    f.append(f"section D {path}: pinned component revision {rid} no longer exists (content hash "
+                             f"{h[:12]}…)")
+                elif now != h:
                     f.append(f"section D {path}: the component revision's content no longer gives the pinned content "
-                             f"hash ({h[:12]}…, recomputed {now[:12] + '…' if now else 'nothing'})")
+                             f"hash ({h[:12]}…, recomputed {now[:12]}…)")
         return f
 
     @staticmethod

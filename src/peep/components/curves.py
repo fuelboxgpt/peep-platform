@@ -49,10 +49,13 @@ def typed_quantity(name: str, value: Any, unit: Any, what: str) -> float:
     if not _finite(value):
         raise PortError("REQ_SCHEMA_INVALID", f"{what}: {name} needs a finite number", details={"field": what})
     try:
-        return convert(float(value), unit if isinstance(unit, str) else None, canonical)
+        out = convert(float(value), unit if isinstance(unit, str) else None, canonical)
     except UnitError as e:
         raise PortError("UNIT_DIMENSION_MISMATCH", f"{what}: {name} in {unit!r}: {e}",
                         details={"unit": unit, "expected_dimension": canonical, "definition": name}) from e
+    if not math.isfinite(out):                 # finite after conversion too (PR-S3COMP-005)
+        raise PortError("REQ_SCHEMA_INVALID", f"{what}: {name} is not finite in {canonical}", details={"field": what})
+    return out
 
 
 def _shape_ok(values: Any, dims: list[int]) -> bool:
@@ -103,6 +106,8 @@ def normalise(doc: Any) -> dict[str, Any]:
     one = typed_quantity(vname, 1.0, val.get("unit"), "value")
     zero = typed_quantity(vname, 0.0, val.get("unit"), "value")
     values = _scale(val["values"], lambda v: zero + (one - zero) * float(v))       # affine (degC) safe
+    if not _shape_ok(values, dims):                                                 # finite after conversion
+        raise _bad("value.values are not finite in the canonical unit")
     policy = doc.get("extrapolation", "FORBIDDEN")
     if policy not in EXTRAPOLATION:
         raise _bad(f"extrapolation {policy!r} is not one of {', '.join(EXTRAPOLATION)}")
@@ -113,8 +118,14 @@ def normalise(doc: Any) -> dict[str, Any]:
     if extra:
         raise _bad(f"unknown fields {sorted(extra)}")
     dig = doc.get("digitisation")
-    if not isinstance(dig, dict) or not isinstance(dig.get("method"), str) or not dig["method"].strip():
-        raise _bad("digitisation: {\"method\": text, \"uncertainty\": {\"rel\": number} optional} is required (D.8)")
+    if not isinstance(dig, dict) or set(dig) - {"method", "uncertainty"} or not isinstance(dig.get("method"), str) \
+            or not dig["method"].strip():
+        raise _bad("digitisation: {\"method\": text, \"uncertainty\": {\"rel\": number ≥ 0, \"abs\": number ≥ 0}} "
+                   "(uncertainty optional) is required (D.8)")
+    unc = dig.get("uncertainty")
+    if unc is not None and (not isinstance(unc, dict) or not unc or set(unc) - {"rel", "abs"}
+                            or not all(_finite(x) and x >= 0 for x in unc.values())):
+        raise _bad("digitisation.uncertainty is {\"rel\": finite ≥ 0} and/or {\"abs\": finite ≥ 0} (D.8; PR-S3COMP-011)")
     return {"axes": out_axes, "value": {"name": vname, "unit": QUANTITIES[vname], "values": values},
             "extrapolation": policy, "designator": designator, "digitisation": dig}
 
@@ -130,6 +141,14 @@ def evaluate(doc: dict[str, Any], point: dict[str, float]) -> CurveValue:
     missing = [a["name"] for a in axes if a["name"] not in point]
     if missing:
         raise _bad(f"the point has no value for axis {', '.join(missing)}")
+    conds = doc.get("conditions") or {}
+    unknown = sorted(n for n in point if n not in {a["name"] for a in axes} and n not in conds)
+    if unknown:                                # PR-S3COMP-011: a coordinate the curve does not have is refused
+        raise _bad(f"{', '.join(unknown)} is neither an axis nor a condition of the curve")
+    other = [f"{n} = {point[n]:g} {conds[n]['unit']} (curve recorded at {conds[n]['value']:g})" for n in sorted(point)
+             if n in conds and not math.isclose(float(point[n]), float(conds[n]["value"]), rel_tol=1e-9, abs_tol=1e-12)]
+    if other:                                  # another value of a recorded condition: never answered silently
+        return CurveValue(None, OOMR, "; ".join(other) + " — the curve holds no data for these conditions")
     policy = doc.get("extrapolation", "FORBIDDEN")
     idx: list[tuple[int, float]] = []          # (lower grid index, weight of the upper neighbour) per axis
     outside: list[str] = []

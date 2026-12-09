@@ -54,8 +54,10 @@ def load_api(s, only=None):
     """Every FIXTURE device through the HTTP API, as a person enters it: MPN -> locked component revision id."""
     doc = fixtures.document()
     m = doc["manufacturer"]
-    if not any(x["key"] == m["key"] for x in s.call("GET", "/component-manufacturers", 200)["items"]):
+    existing = next((x for x in s.call("GET", "/component-manufacturers", 200)["items"] if x["key"] == m["key"]), None)
+    if existing is None:
         s.call("POST", "/component-manufacturers", 201, json=m)
+    assert existing is None or existing["fixture"], "FIXTURE devices only under a FIXTURE manufacturer (PR-S3COMP-001)"
     out = {}
     for d in doc["devices"]:
         if only and d["mpn"] not in only:
@@ -70,7 +72,7 @@ def load_api(s, only=None):
             s.call("POST", f"/component-revisions/{r['id']}/facts", 201, json={"conditions": {}, "unit": ""} | f)
         for x in d["curves"]:
             s.call("POST", f"/component-revisions/{r['id']}/curves", 201, json=x)
-        s.call("POST", f"/component-revisions/{r['id']}:lock", 200)
+        assert s.call("POST", f"/component-revisions/{r['id']}:lock", 200)["fixture"] is True
         out[d["mpn"]] = r["id"]
     return out
 
@@ -174,6 +176,15 @@ def test_a_fact_is_stored_in_its_canonical_unit_with_typed_conditions_and_its_so
     assert r2.status_code == 422                                         # free-text conditions refused (H.2)
     problem(fact(s, rid, "v0", 0.7, "V", source={"note": "no page"}, status=422), 422, "REQ_SCHEMA_INVALID")
     problem(fact(s, rid, "colour", 1, "", status=422), 422, "FACT_KEY_UNKNOWN")
+    # PR-S3COMP-005: finite after conversion (1e308 kV overflows) → 422, not a database error
+    problem(fact(s, rid, "v_block_rated", 1e308, "kV", designator="MAX", status=422), 422, "REQ_SCHEMA_INVALID")
+    problem(fact(s, rid, "v0", 0.7, "V", conditions={"I_C": {"value": 1e308, "unit": "kA"}}, status=422), 422,
+            "REQ_SCHEMA_INVALID")
+    # PR-S3COMP-013: text and true/false are not numbers; a negative thermal resistance is refused
+    assert fact(s, rid, "r_th_jc", "0.09", "K/W", designator="MAX", status=422).status_code == 422
+    assert fact(s, rid, "r_th_jc", True, "K/W", designator="MAX", status=422).status_code == 422
+    problem(fact(s, rid, "r_th_jc", -0.1, "K/W", designator="MAX", status=422), 422, "PARAM_RANGE_VIOLATION")
+    fact(s, rid, "tc_v0", -1.0, "mV/K")                                  # a negative coefficient stays allowed
     problem(fact(s, rid, "r_on", 3.08, "mohm", conditions={"T_j": {"value": 125, "unit": "degC"}}, status=409), 409,
             "RESOURCE_EXISTS")                                           # same key, designator and conditions
 
@@ -189,6 +200,17 @@ def test_the_h3_status_lifecycle_needs_a_human_and_never_approves_fixture_data(s
     problem(s.client.post(f"/api/v1/component-revisions/{rid}/reviews", json=body), 409, "COMPONENT_REVISION_OPEN")
     s.call("POST", f"/component-revisions/{rid}:lock", 200)
     problem(s.client.post(f"/api/v1/component-revisions/{rid}:approve"), 422, "STATUS_NOT_PERMITTED")   # pending
+    with psycopg.connect(s.dsn) as conn:
+        # PR-S3COMP-006: the database too refuses an approval while facts are unverified, even from the module role
+        with pytest.raises(PortError) as e, unit_of_work(conn, "peep_wp6", s.tenant) as u:
+            u.execute("UPDATE comp.component_revision SET approval = 'APPROVED_FOR_DESIGN', approved_by = %s, "
+                      "approved_at = now(), version = version + 1 WHERE id = %s", (uuid.uuid4(), rid))
+        assert e.value.code == "STATUS_NOT_PERMITTED"
+        # PR-S3COMP-004 (M18): a SERVICE actor never reviews
+        with pytest.raises(PortError) as e:
+            ComponentLibraryImpl(conn, s.tenant).review(svc_ctx(s, ActorKind.SERVICE), uuid.UUID(rid), "fact",
+                                                        uuid.UUID(fid), "VERIFIED_FROM_DATASHEET")
+        assert e.value.code == "STATUS_NOT_PERMITTED"
     with psycopg.connect(s.dsn) as conn, pytest.raises(PortError) as e:                     # an AI actor never
         ComponentLibraryImpl(conn, s.tenant).review(svc_ctx(s, ActorKind.AI), uuid.UUID(rid), "fact", uuid.UUID(fid),
                                                     "VERIFIED_FROM_DATASHEET")
@@ -272,6 +294,20 @@ def test_curves_interpolate_on_typed_axes_and_never_extrapolate_by_default(stack
     assert out == {"value": None, "unit": "J", "status": "OUT_OF_MODEL_RANGE", "note": out["note"]}
     assert "FORBIDDEN" in out["note"] and "I_C = 450" in out["note"]
     assert at(esw["id"], 300, 175)["status"] == "OUT_OF_MODEL_RANGE"
+
+    def at_vce(vce, extra=None):
+        return s.client.post(f"/api/v1/component-revisions/{ids[IGBT]}/curves/{esw['id']}:evaluate",
+                             json={"point": {"I_C": {"value": 300, "unit": "A"}, "T_j": {"value": 125, "unit": "degC"},
+                                             "V_CE": {"value": vce, "unit": "V"}} | (extra or {})})
+    # PR-S3COMP-011: a recorded condition with another value is never answered; an unknown coordinate is refused
+    assert at_vce(600).json()["value"] == pytest.approx(0.060)
+    assert at_vce(700).json() | {"note": None} == {"value": None, "unit": "J", "status": "OUT_OF_MODEL_RANGE", "note": None}
+    problem(at_vce(600, {"R_g": {"value": 2, "unit": "ohm"}}), 422, "REQ_SCHEMA_INVALID")
+    # PR-S3COMP-004 (M08): the curve of a LOCKED revision cannot be deleted, even by the module role
+    with psycopg.connect(s.dsn) as conn, pytest.raises(PortError) as e, \
+            unit_of_work(conn, "peep_wp6", s.tenant) as u:
+        u.execute("DELETE FROM comp.curve WHERE id = %s", (esw["id"],))
+    assert e.value.code == "COMPONENT_REVISION_LOCKED"
     # a CLAMP declared on another curve gives the edge value, still flagged
     _, r = new_part(s, "FIX-CLAMP", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
     doc = copy.deepcopy(esw["document"]) | {"extrapolation": "CLAMP"}
@@ -285,6 +321,11 @@ def test_curves_interpolate_on_typed_axes_and_never_extrapolate_by_default(stack
     problem(s.client.post(f"/api/v1/component-revisions/{r['id']}/curves", json={"key": "bad", "curve": bad}), 422,
             "REQ_SCHEMA_INVALID")                                         # not strictly increasing
     bad = copy.deepcopy(doc)
+    bad["value"]["unit"] = "GJ"
+    bad["value"]["values"] = [[1e300] * 3 for _ in bad["axes"][0]["values"]]
+    problem(s.client.post(f"/api/v1/component-revisions/{r['id']}/curves", json={"key": "bad", "curve": bad}), 422,
+            "REQ_SCHEMA_INVALID")                                         # PR-S3COMP-005: overflows in J
+    bad = copy.deepcopy(doc)
     bad["axes"][1]["name"] = "temperature"
     problem(s.client.post(f"/api/v1/component-revisions/{r['id']}/curves", json={"key": "bad", "curve": bad}), 422,
             "REQ_SCHEMA_INVALID")                                         # untyped axis
@@ -293,8 +334,9 @@ def test_curves_interpolate_on_typed_axes_and_never_extrapolate_by_default(stack
 # ================================================================== acceptance 6: assignments
 def test_assignment_rules_multiplicity_edit_check_and_copy(stack):
     s = stack
-    ids = load_api(s, only=[IGBT, CAPN])
+    ids = load_api(s, only=[IGBT, CAPN, DIODE])
     rev = tc03_design(s)
+    problem(assign(s, rev, SWITCHES[0], ids[DIODE], status=422), 422, "COMPONENT_ROLE_MISMATCH")  # M15: diode on a switch
     _, open_rev = new_part(s, "FIX-OPEN", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
     fact(s, open_rev["id"], "v_block_rated", 1200, "V", designator="MAX")
     problem(assign(s, rev, SWITCHES[0], open_rev["id"], status=409), 409, "COMPONENT_REVISION_OPEN")
@@ -339,6 +381,15 @@ def test_assignment_rules_multiplicity_edit_check_and_copy(stack):
                                                            for d in d_parent]
     s.call("DELETE", f"/revisions/{child}/component-assignments", 204, params={"path": CAP})
     assert [x["path"] for x in s.call("GET", f"/revisions/{child}/component-assignments", 200)["items"]] == [SWITCHES[0]]
+    # PR-S3COMP-004 (M17): unassign removes the section D pin, so a freeze of the child passes P1
+    with psycopg.connect(s.dsn) as conn, unit_of_work(conn, "peep_wp2", s.tenant) as u:
+        pins = u.execute("SELECT assignment_path FROM wp2.lockfile_component_pin WHERE design_revision_id = %s",
+                         (child,)).fetchall()
+    assert [p for (p,) in pins] == [SWITCHES[0]]
+    s.call("POST", f"/revisions/{child}:submit", 200)
+    assert s.call("GET", f"/revisions/{child}/lockfile", 200)["D"][0]["assignment_path"] == SWITCHES[0]
+    p1 = next(p for p in freeze(s, child)["preconditions"] if p["precondition"] == "P1")
+    assert p1["passed"] is True
 
 
 # ================================================================== acceptance 7: lockfile section D and freeze P1
@@ -376,7 +427,17 @@ def test_section_d_is_pinned_and_checked_at_freeze(stack, database):
 
 
 # ================================================================== acceptance 8: replay verifies section D
-def test_replay_quarantines_a_revision_whose_pinned_component_data_changed(stack, database):
+TAMPER = {
+    "fact": "UPDATE comp.spec_fact SET value = 1700 WHERE component_revision_id = %s AND key = 'v_block_rated'",
+    # PR-S3COMP-004 (M12): curves are inside the content hash
+    "curve": "UPDATE comp.curve SET document = jsonb_set(document, '{extrapolation}', '\"LINEAR\"') "
+             "WHERE component_revision_id = %s AND key = 'e_sw_vs_ic_tj'",
+    # PR-S3COMP-003: a pinned revision that no longer exists (foreign keys bypassed as a superuser would)
+    "revision deleted": "DELETE FROM comp.component_revision WHERE id = %s"}
+
+
+@pytest.mark.parametrize("case", sorted(TAMPER))
+def test_replay_quarantines_a_revision_whose_pinned_component_data_changed(stack, database, case):
     s = stack
     ids = load_api(s, only=[IGBT])
     rev = tc03_design(s)
@@ -388,12 +449,15 @@ def test_replay_quarantines_a_revision_whose_pinned_component_data_changed(stack
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
     assert rp["outcome"] == "REPRODUCED" and rp["integrity"]["component_hashes_ok"] is True
     assert rp["runs"][0]["replay_output_hash"] == out["output_hash"]
-    tamper(database, ("UPDATE comp.spec_fact SET value = 1700 WHERE component_revision_id = %s AND key = 'v_block_rated'",
-                      (ids[IGBT],)), table="comp.spec_fact")
+    with psycopg.connect(database) as conn:
+        conn.execute("SET session_replication_role = replica")            # triggers and foreign keys off
+        conn.execute(TAMPER[case], (ids[IGBT],))
     body = problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")
-    assert any("section D" in m and "content" in m for m in body["details"]["mismatches"])
+    want = "no longer exists" if case == "revision deleted" else "no longer gives the pinned content hash"
+    assert any("section D" in m and want in m for m in body["details"]["mismatches"]), body["details"]["mismatches"]
     (bad, _) = s.call("GET", f"/revisions/{rev}/replays", 200)
-    assert bad["outcome"] == "INTEGRITY_FAILURE" and bad["integrity"]["component_hashes_ok"] is False
+    assert bad["outcome"] == "INTEGRITY_FAILURE"
+    assert bad["integrity"]["component_hashes_ok"] is (None if case == "revision deleted" else False)
     problem(s.client.post(f"/api/v1/revisions/{rev}:replay"), 409, "LOCKFILE_INTEGRITY_FAILURE")      # quarantined
     with psycopg.connect(database) as conn:
         assert conn.execute("SELECT count(*) FROM platform.audit_event WHERE action = 'SECURITY:LOCKFILE_INTEGRITY_FAILURE' "
@@ -474,6 +538,11 @@ def test_tc03_is_evaluated_on_all_six_switch_positions(stack):
             409, "RESOURCE_EXISTS")
     problem(s.client.post(f"/api/v1/revisions/{rev}/rule-instances", json={"stage_path": STAGE, "constraint_key": "TC-05"}),
             422, "ALLOCATION_TARGET_INVALID")                             # STAGE-scoped: allocations instantiate it
+    # PR-S3COMP-004 (M16): rule-instance writes carry the revision If-Match check
+    problem(s.client.request("DELETE", f"/api/v1/revisions/{rev}/rule-instances", headers={"If-Match": '"rev-1"'},
+                             params={"stage_path": STAGE, "constraint_key": "TC-03"}), 409, "REVISION_CONFLICT")
+    problem(s.client.post(f"/api/v1/revisions/{rev}/rule-instances", headers={"If-Match": '"rev-1"'},
+                          json={"stage_path": STAGE, "constraint_key": "TC-03"}), 409, "REVISION_CONFLICT")
     # no component: UNKNOWN on every position (B.164)
     o = run(s, rev)
     assert {r["result"] for r in tc03_results(s, o["id"]).values()} == {"UNKNOWN"}
@@ -554,3 +623,49 @@ def test_the_fixture_devices_load_and_carry_the_listed_facts_and_curves(stack, d
     assert other.call("GET", f"/component-revisions/{api_ids[IGBT]}", 200)["content_hash"] == igbt["content_hash"]
 
 
+
+
+# ================================================================== review round 1 (PR-S3COMP-001, -002)
+def test_the_fixture_loader_refuses_a_manufacturer_not_marked_fixture(stack):
+    """PR-S3COMP-001: FIXTURE values are never loaded under a manufacturer that is not FIXTURE, so they can never be
+    approved as real data."""
+    s = stack
+    s.call("POST", "/component-manufacturers", 201, json={"key": "FIXTURE-MFR", "name": "not fixture", "fixture": False})
+    with psycopg.connect(s.dsn) as conn, pytest.raises(PortError) as e:
+        fixtures.load(conn, s.tenant, svc_ctx(s))
+    assert e.value.code == "STATUS_NOT_PERMITTED" and "not marked FIXTURE" in e.value.message
+    assert s.call("GET", "/components", 200)["items"] == []                    # nothing created, nothing approvable
+    with pytest.raises(AssertionError, match="PR-S3COMP-001"):
+        load_api(s, only=[IGBT])
+
+
+def test_read_through_reads_the_declared_designator_and_refuses_an_ambiguous_choice(stack):
+    """PR-S3COMP-002: the definition's designator decides (R_th,jc MAX, not TYP); when several facts still match
+    (ESR at two frequencies, no frequency declared) the run binds MISSING_COMPONENT_DATA and lists the candidates."""
+    s = stack
+    rev = tc03_design(s)
+    _, sw = new_part(s, "FIX-SW-TWO", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    fact(s, sw["id"], "r_th_jc", 0.08, "K/W", designator="TYP")
+    fact(s, sw["id"], "r_th_jc", 0.09, "K/W", designator="MAX")
+    fact(s, sw["id"], "v_block_rated", 1200, "V", designator="MAX")
+    fact(s, sw["id"], "v_block_rated", 1250, "V", designator="TYP")
+    fact(s, sw["id"], "t_j_max", 150, "degC", designator="MAX", conditions={"V_GE": {"value": 15, "unit": "V"}})
+    fact(s, sw["id"], "t_j_max", 175, "degC", designator="MAX", conditions={"V_GE": {"value": 20, "unit": "V"}})
+    s.call("POST", f"/component-revisions/{sw['id']}:lock", 200)
+    _, cap = new_part(s, "FIX-CAP-TWO")
+    fact(s, cap["id"], "esr", 60, "mohm", conditions={"f": {"value": 100, "unit": "Hz"}})
+    fact(s, cap["id"], "esr", 30, "mohm", conditions={"f": {"value": 10, "unit": "kHz"}})
+    fact(s, cap["id"], "c_rated", 470, "uF", designator="NOM")
+    s.call("POST", f"/component-revisions/{cap['id']}:lock", 200)
+    assign(s, rev, SWITCHES[0], sw["id"])
+    assign(s, rev, CAP, cap["id"])
+    o = run(s, rev)
+    b = s.call("GET", f"/runs/{o['id']}/evidence", 200)["document"]["inputs"]["bindings"]
+    assert b[f"pos.switch.r_th_jc@{SWITCHES[0]}"]["qty"]["value"] == pytest.approx(0.09)        # MAX declared
+    assert b[f"pos.switch.v_block_rated@{SWITCHES[0]}"]["qty"]["value"] == pytest.approx(1200)
+    assert b[f"pos.switch.t_j_max@{SWITCHES[0]}"] == {"status": "MISSING_COMPONENT_DATA"}         # two MAX conditions
+    assert b[f"pos.cap_bank.esr@{CAP}"] == {"status": "MISSING_COMPONENT_DATA"}
+    assert b[f"pos.cap_bank.c@{CAP}"]["qty"]["value"] == pytest.approx(470e-6)
+    (esr,) = [f for f in o["findings"] if f.startswith(f"MISSING_COMPONENT_DATA: pos.cap_bank.esr@{CAP}")]
+    assert "2 facts that match esr" in esr and "esr TYP = 0.06 ohm at f = 100 Hz" in esr \
+        and "esr TYP = 0.03 ohm at f = 10000 Hz" in esr

@@ -46,22 +46,19 @@ def revision(c, revision_id: UUID) -> RevisionInfo:
     return load_revision(c, revision_id)
 
 
-def fact_value(info: RevisionInfo, key: str, designator: str | None = None,
-               conditions: dict[str, Any] | None = None) -> tuple[float, str] | None:
-    """(value, canonical unit) of the fact ``key`` of a component revision, or None when it has none.
-
-    ``designator``: required designator, or None for the first of NOM, TYP, MAX, MIN present. ``conditions``: typed
-    conditions the fact must carry with equal values (canonical units); a fact with other conditions is not used. When
-    several facts match, the one with the fewest conditions is used, then the smallest condition hash (deterministic)."""
+def fact_candidates(info: RevisionInfo, key: str, designator: str | None = None,
+                    conditions: dict[str, Any] | None = None) -> list:
+    """Every fact ``key`` of a component revision that matches ``designator`` (None: any) and carries ``conditions``
+    (typed, canonical units; a fact may carry further conditions). The caller uses a fact only when exactly one matches:
+    never a choice by designator order or text order (PR-S3COMP-002, DR-066 item 8)."""
     want = conditions or {}
-    order = (designator,) if designator else ("NOM", "TYP", "MAX", "MIN")
-    for d in order:
-        found = [f for f in info.facts if f.key == key and f.designator == d
-                 and all(f.conditions.get(n) == q for n, q in want.items())]
-        if found:
-            f = min(found, key=lambda x: (len(x.conditions), sorted(x.conditions.items()).__repr__()))
-            return f.value, f.unit
-    return None
+    return [f for f in info.facts if f.key == key and (designator is None or f.designator == designator)
+            and all(f.conditions.get(n) == q for n, q in want.items())]
+
+
+def show_fact(f) -> str:
+    cond = ", ".join(f"{n} = {q['value']:g} {q['unit']}" for n, q in sorted(f.conditions.items()))
+    return f"{f.key} {f.designator} = {f.value:g} {f.unit}" + (f" at {cond}" if cond else "")
 
 
 def curve(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = None) -> dict[str, Any] | None:

@@ -22,6 +22,7 @@ per tenant (forced RLS), not revision-scoped.
 from __future__ import annotations
 
 import datetime as _dt
+import math
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -32,7 +33,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from peep.components import curves as C
-from peep.components.vocabulary import DESIGNATORS, TYPES, fact_unit
+from peep.components.vocabulary import DESIGNATORS, TYPES, fact_unit, non_negative
 from peep.db.session import unit_of_work
 from peep.parameters.units import UnitError, convert
 from peep.shared.actors import ActorKind
@@ -387,13 +388,19 @@ class ComponentLibraryImpl:
         if designator not in DESIGNATORS:
             raise PortError("REQ_SCHEMA_INVALID", f"designator {designator!r} is not one of {', '.join(DESIGNATORS)}",
                             details={"field": "designator"})
-        if not C._finite(value):
+        if not C._finite(value):                   # bool and text are refused too (PR-S3COMP-013)
             raise PortError("REQ_SCHEMA_INVALID", "value: a finite number", details={"field": "value"})
         try:
             v = convert(float(value), unit, canonical)
         except UnitError as e:
             raise PortError("UNIT_DIMENSION_MISMATCH", f"{key} in {unit!r}: {e}",
                             details={"unit": unit, "expected_dimension": canonical or "dimensionless", "definition": key}) from e
+        if not math.isfinite(v):                   # finite after conversion too (PR-S3COMP-005)
+            raise PortError("REQ_SCHEMA_INVALID", f"value: {key} is not finite in {canonical or 'dimensionless'}",
+                            details={"field": "value"})
+        if v < 0 and non_negative(key):            # PR-S3COMP-013: e.g. a negative R_th,jc is refused at entry
+            raise PortError("PARAM_RANGE_VIOLATION", f"{key} = {v:g} {canonical} is outside its range (>= 0)",
+                            details={"definition": key, "value": v, "range": ">= 0"})
         cond = conditions_of(conditions)
         with self._uow() as c:
             st = self._claim(c, ctx, revision, open_only=True)

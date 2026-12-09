@@ -2,7 +2,7 @@
 
 **Status of every row: PROPOSED — built to the recommended option, pending owner answer.** Nothing here is approved.
 Design record: `docs/adr/DR-066.md`. Register rows: DR-066, RC-093, RC-094, RC-095, OI-070 (now BUILT, PROPOSED),
-OI-076, OI-077, OI-078, OI-079, OD-08 (status note).
+OI-063 (k_v range, updated), OI-076, OI-077, OI-078, OI-079 (closed), OD-08 (status note).
 
 Plain names: a *component revision* is one datasheet edition of one part; a *fact* is one number from the datasheet
 (for example "rated blocking voltage 1200 V"); an *assignment* says "this part sits at this position of the design";
@@ -24,7 +24,9 @@ reads the number from the assigned part instead of a value someone typed in.
 | C-11 | **TC-03 on each switch (P-16, OI-070)** | (a) the topology's rule is placed once per switch position (six results, each with its own margin); (b) one rule over all switches (one result) | **(a) built**: `topo.inverters` 2.6.0 with TC-03; placing it is an explicit step (`POST /revisions/{id}/rule-instances`) | (b): one result; a failing switch is visible only in the trace | |
 | C-12 | **TC-03 inputs** | (a) entered: highest DC voltage at the DC input, derating factor k_v (0 < k_v ≤ 1) and overshoot voltage at the stage; the rated voltage is read from the part; (b) a derating rule package (`rules.derating`) | **(a) built** in `params.core` 1.4.0 (closes the range part of OI-063 for k_v) | (b): k_v comes from a published derating rule with its source | |
 | C-13 | **Edit check on library data** | (a) every change of a part revision raises its version; a request may send `If-Match: "comp-<n>"`; (b) no check | **(a) built** | (b): last write wins | |
-| C-14 | **Database migration number** (OI-079) | 0016 now, after 0014; 0015 is reserved for the parallel S3-PLAN fix | **0016**; when 0015 merges, one line (`down_revision`) changes | — | |
+| C-14 | **Database migration number** (OI-079, closed) | 0016 after 0014; the lead decided that no 0015 is created | **0016**, down_revision 0014 | — | |
+| C-15 | **Which value of a part is read when the datasheet gives several** (review PR-S3COMP-002, Q1). Example: ESR at 100 Hz and at 10 kHz, or a typical and a maximum thermal resistance | (a) each read-through definition names what it reads; ratings and limits read the MAX value (blocking voltage, maximum junction temperature, R_th,jc), nominal values NOM (current, capacitance); if still more than one value fits, the run reports "missing component data" and lists them; ESR names no frequency or temperature yet, so a part with several ESR values gives "missing component data" until you say which (or a loss method states its own conditions); (b) pick one by a fixed order | **(a) built** | (b): a silent choice; not recommended | |
+| C-16 | **Parallel current ratings** (review Q2) | (a) current ratings of equal parallel parts add up (perfect sharing) until a derating rule package exists; (b) refuse to add them | **(a) built**; a paralleling derating would come from `rules.derating` (H.6) | (b): `pos.switch.i_nom` stays per device | |
 
 ## Not decided here
 

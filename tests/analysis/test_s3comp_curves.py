@@ -62,6 +62,10 @@ def test_clamp_and_linear_only_by_declaration_and_still_flagged():
 
 @pytest.mark.parametrize("change, code", [
     (lambda d: d["axes"][0].update(values=[0, 200, 100]), "REQ_SCHEMA_INVALID"),
+    (lambda d: d["axes"][0].update(values=[0, 100, 100]), "REQ_SCHEMA_INVALID"),         # M02: duplicate point
+    (lambda d: d["digitisation"].update(uncertainty="big"), "REQ_SCHEMA_INVALID"),       # PR-S3COMP-011
+    (lambda d: d["digitisation"].update(uncertainty={"rel": -0.1}), "REQ_SCHEMA_INVALID"),
+    (lambda d: d["value"].update(unit="GV", values=[[1e300, 1], [1, 1], [1, 1]]), "REQ_SCHEMA_INVALID"),  # -005
     (lambda d: d["axes"][0].update(name="current"), "REQ_SCHEMA_INVALID"),
     (lambda d: d["axes"][0].update(unit="V"), "UNIT_DIMENSION_MISMATCH"),
     (lambda d: d["value"].update(values=[[1, 2]]), "REQ_SCHEMA_INVALID"),
@@ -110,3 +114,23 @@ def test_child_bind_reaches_a_descendant_position():
     assert resolve_bind("sys/dclink[1]", "self/cap_bank") == "sys/dclink[1]/cap_bank"
     assert resolve_bind("sys/inverter[1]", "self:DC_IN") == "sys/inverter[1]:DC_IN"
     assert resolve_bind("sys/inverter[1]/leg[A]/S_hi", "sys/inverter[1]:DC_IN") == "sys/inverter[1]:DC_IN"
+
+
+def test_a_point_is_checked_against_the_curve_axes_and_conditions():
+    """PR-S3COMP-011: an unknown coordinate is refused; a recorded condition at another value gives no value."""
+    doc = C.normalise(GRID | {"digitisation": {"method": "x", "uncertainty": {"rel": 0.02}}})
+    doc["conditions"] = {"V_GE": {"value": 15.0, "unit": "V"}}
+    assert C.evaluate(doc, {"I_C": 100, "T_j": 125, "V_GE": 15}).value == pytest.approx(1.008)
+    r = C.evaluate(doc, {"I_C": 100, "T_j": 125, "V_GE": 20})
+    assert (r.value, r.status) == (None, "OUT_OF_MODEL_RANGE") and "recorded at 15" in r.note
+    with pytest.raises(PortError):
+        C.evaluate(doc, {"I_C": 100, "T_j": 125, "R_g": 2})
+
+
+@pytest.mark.parametrize("bind", ["parent", "net:dc_plus"])
+def test_binds_that_runs_do_not_resolve_fail_the_run(bind):
+    """PR-S3COMP-010: parent and net: binds are refused (PATH_NOT_FOUND), never resolved to a literal path."""
+    from peep.analysis.runs import _bad_port
+    man = {"inputs": [{"name": "x", "definition": "pos.cap_bank.esr", "bind": bind}], "outputs": []}
+    assert _bad_port(man, "sys/dclink[1]", None).startswith("PATH_NOT_FOUND: input x binds " + bind)
+    assert _bad_port(man | {"inputs": [{"name": "x", "bind": "child:cap_bank"}]}, "sys/dclink[1]", None) is None

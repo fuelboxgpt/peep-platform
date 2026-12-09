@@ -3,7 +3,7 @@
   "version": "1.4.0",
   "package_type": "PARAMETER",
   "change_class": "MINOR",
-  "label": "S1 parameter definitions (S1 §4.5). Definitions SRC (Rev 1.1 §17.3; WP4A §8.5) as cited per definition; units, quantity identities, applies_to lists, default attributes and operating-variable names: FIXTURE where not stated in the sources. 'net.dc_rail.v_dc' and 'test.ac_3ph.i_out' are FIXTURE test definitions (S1 T1-25, T1-17). Version 1.1.0 (S2-METH, DR-055) adds the TC-05 / dc.min_voltage_2l inputs and output: port.ac_3ph.v_ll_rms_required, port.dc_bus.v_dc_lo, inv.vsi2l.stage.headroom (SRC: WP4A §11.4 TC-05 terms; G-04 items 5 and 9) and inv.vsi2l.stage.v_dc_min (G-04 output); units, contexts and attributes FIXTURE. Version 1.2.0 (S2-ST, stage review PR-S2ST-001 and -003; PROPOSED, pending the owner's answers D-1 and D-4): 'f_out' is no longer an operating variable (AIB Rev 1.1 §9.1: output frequency is configuration for a unit that runs at one selected frequency; S1 T2-18 / N-12a); validity ranges added to port.ac_3ph.v_ll_rms_required (> 0) and inv.vsi2l.stage.headroom (>= 0), the limits of the dc.min_voltage_2l validity domain (G-04). Version 1.3.0 (S3-METH-A; PROPOSED): inputs and outputs of the scalar methods of Part G G-01, G-02, G-03, G-04 (mod.index) and G-12 (SRC: item 5 'Inputs / outputs' of each method family); keys, units, contexts, applies_to lists and attributes FIXTURE where the sources do not state them. Rectifier source, ESR and chain-efficiency quantities are bound at the DC port they act on (no rectifier or capacitor data model before S3-COMP): FIXTURE placement. Reactive power is carried in VA (the unit library has no 'var'). No existing definition is changed. Version 1.4.0 (S3-COMP, DR-066; PROPOSED): read-through definitions (B.8: CONSTRAINT, NOT_SETTABLE, provenance DATASHEET, never entered) of the component positions pos.switch, pos.diode and pos.cap_bank, each naming the spec fact of the assigned component revision it reads and how parallel devices combine (OD-08 a, equal sharing); and the TC-03 inputs (F_topology TC-03: V_block,rated·k_v ≥ max_E(V_dc,hi) + V_overshoot): port.dc_bus.v_dc_hi, inv.vsi2l.stage.k_v_block (0 < k_v ≤ 1, OI-063) and inv.vsi2l.stage.v_overshoot (≥ 0). Keys, units, contexts and attributes FIXTURE where the sources do not state them. No existing definition is changed.",
+  "label": "S1 parameter definitions (S1 §4.5). Definitions SRC (Rev 1.1 §17.3; WP4A §8.5) as cited per definition; units, quantity identities, applies_to lists, default attributes and operating-variable names: FIXTURE where not stated in the sources. 'net.dc_rail.v_dc' and 'test.ac_3ph.i_out' are FIXTURE test definitions (S1 T1-25, T1-17). Version 1.1.0 (S2-METH, DR-055) adds the TC-05 / dc.min_voltage_2l inputs and output: port.ac_3ph.v_ll_rms_required, port.dc_bus.v_dc_lo, inv.vsi2l.stage.headroom (SRC: WP4A §11.4 TC-05 terms; G-04 items 5 and 9) and inv.vsi2l.stage.v_dc_min (G-04 output); units, contexts and attributes FIXTURE. Version 1.2.0 (S2-ST, stage review PR-S2ST-001 and -003; PROPOSED, pending the owner's answers D-1 and D-4): 'f_out' is no longer an operating variable (AIB Rev 1.1 §9.1: output frequency is configuration for a unit that runs at one selected frequency; S1 T2-18 / N-12a); validity ranges added to port.ac_3ph.v_ll_rms_required (> 0) and inv.vsi2l.stage.headroom (>= 0), the limits of the dc.min_voltage_2l validity domain (G-04). Version 1.3.0 (S3-METH-A; PROPOSED): inputs and outputs of the scalar methods of Part G G-01, G-02, G-03, G-04 (mod.index) and G-12 (SRC: item 5 'Inputs / outputs' of each method family); keys, units, contexts, applies_to lists and attributes FIXTURE where the sources do not state them. Rectifier source, ESR and chain-efficiency quantities are bound at the DC port they act on (no rectifier or capacitor data model before S3-COMP): FIXTURE placement. Reactive power is carried in VA (the unit library has no 'var'). No existing definition is changed. Version 1.4.0 (S3-COMP, DR-066; PROPOSED): read-through definitions (B.8: CONSTRAINT, NOT_SETTABLE, provenance DATASHEET, never entered) of the component positions pos.switch, pos.diode and pos.cap_bank, each naming the spec fact of the assigned component revision it reads, its designator (MAX for ratings and limits, NOM for nominal values; PR-S3COMP-002) and how parallel devices combine (OD-08 a, equal sharing); pos.cap_bank.esr names no designator or condition because no source states at which frequency and temperature it is read (owner question C-15): a part with several ESR facts gives MISSING_COMPONENT_DATA; and the TC-03 inputs (F_topology TC-03: V_block,rated·k_v ≥ max_E(V_dc,hi) + V_overshoot): port.dc_bus.v_dc_hi, inv.vsi2l.stage.k_v_block (0 < k_v ≤ 1, OI-063) and inv.vsi2l.stage.v_overshoot (≥ 0). Keys, units, contexts and attributes FIXTURE where the sources do not state them. No existing definition is changed.",
   "operating_variables": [
     "ambient_temperature",
     "power_factor",
@@ -954,7 +954,8 @@
       "source": "E.4 (read-through, DATASHEET, lockfile D); B.8; H.2 V_CES/V_DS,max",
       "label": "Rated blocking voltage of the assigned device (per device; parallel devices share the voltage)",
       "read_through": {
-        "fact": "v_block_rated"
+        "fact": "v_block_rated",
+        "designator": "MAX"
       }
     },
     {
@@ -977,6 +978,7 @@
       "label": "Nominal current of the position: device rating × multiplicity (equal sharing, OD-08 a)",
       "read_through": {
         "fact": "i_nom",
+        "designator": "NOM",
         "parallel": "SUM"
       }
     },
@@ -999,7 +1001,8 @@
       "source": "H.2 T_j,max; G-08 item 9",
       "label": "Maximum junction temperature of the assigned device",
       "read_through": {
-        "fact": "t_j_max"
+        "fact": "t_j_max",
+        "designator": "MAX"
       }
     },
     {
@@ -1021,7 +1024,8 @@
       "source": "H.2 R_th,jc; G-08 item 5",
       "label": "Junction-to-case thermal resistance per device",
       "read_through": {
-        "fact": "r_th_jc"
+        "fact": "r_th_jc",
+        "designator": "MAX"
       }
     },
     {
@@ -1065,7 +1069,8 @@
       "source": "H.2 V_RRM; B.8",
       "label": "Rated reverse voltage of the assigned diode",
       "read_through": {
-        "fact": "v_block_rated"
+        "fact": "v_block_rated",
+        "designator": "MAX"
       }
     },
     {
@@ -1087,7 +1092,8 @@
       "source": "H.2 R_th,jc; G-08 item 5",
       "label": "Junction-to-case thermal resistance per diode",
       "read_through": {
-        "fact": "r_th_jc"
+        "fact": "r_th_jc",
+        "designator": "MAX"
       }
     },
     {
@@ -1132,6 +1138,7 @@
       "label": "Capacitance of the bank: unit capacitance × multiplicity",
       "read_through": {
         "fact": "c_rated",
+        "designator": "NOM",
         "parallel": "SUM"
       }
     },
@@ -1177,7 +1184,8 @@
       "source": "H.2 V_rated (DC)",
       "label": "Rated DC voltage of the capacitors (per unit)",
       "read_through": {
-        "fact": "v_rated_dc"
+        "fact": "v_rated_dc",
+        "designator": "MAX"
       }
     },
     {
@@ -1200,6 +1208,7 @@
       "label": "Rated ripple current of the bank: unit rating × multiplicity",
       "read_through": {
         "fact": "i_ripple_rated",
+        "designator": "MAX",
         "parallel": "SUM"
       }
     },

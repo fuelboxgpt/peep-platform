@@ -26,7 +26,7 @@
      "unit": "V",
      "source": {
       "page": 1,
-      "note": "FIXTURE: 1,200 V class of the H.5 worked example"
+      "note": "FIXTURE, author-chosen: the 1,200 V class of the H.5 worked example (no worksheet value)"
      }
     },
     {
@@ -36,7 +36,7 @@
      "unit": "A",
      "source": {
       "page": 1,
-      "note": "FIXTURE: the worksheet's switching-energy reference current"
+      "note": "FIXTURE, author-chosen: the worksheet's switching-energy reference current (300 A) reused as a nominal rating; no worksheet rating"
      }
     },
     {
@@ -46,7 +46,7 @@
      "unit": "degC",
      "source": {
       "page": 1,
-      "note": "FIXTURE: H.4 example temperature (FIXTURE)"
+      "note": "FIXTURE, author-chosen: reuses the 175 °C test temperature of the H.4 R_DS(on) FIXTURE example; no source states a T_j,max"
      }
     },
     {
@@ -921,7 +921,7 @@
      "unit": "V",
      "source": {
       "page": 1,
-      "note": "FIXTURE: a 650 V class device, rejected by TC-03 in the H.5 worked example"
+      "note": "FIXTURE, author-chosen: the 650 V class rejected by TC-03 in the H.5 worked example"
      }
     },
     {
@@ -931,7 +931,7 @@
      "unit": "A",
      "source": {
       "page": 1,
-      "note": "FIXTURE"
+      "note": "FIXTURE, author-chosen: as the 1,200 V device (worksheet switching-energy reference current reused)"
      }
     },
     {
@@ -941,7 +941,7 @@
      "unit": "K/W",
      "source": {
       "page": 2,
-      "note": "FIXTURE"
+      "note": "FIXTURE, author-chosen: as the 1,200 V device (D.14.2 R_th,jc,T reused)"
      }
     }
    ],
@@ -967,7 +967,7 @@
      "unit": "V",
      "source": {
       "page": 1,
-      "note": "FIXTURE: V_RRM, 1,200 V class"
+      "note": "FIXTURE, author-chosen: V_RRM of the 1,200 V class (H.5 example; no worksheet value)"
      }
     },
     {
@@ -977,7 +977,7 @@
      "unit": "A",
      "source": {
       "page": 1,
-      "note": "FIXTURE"
+      "note": "FIXTURE, author-chosen: the worksheet's reverse-recovery reference current (300 A) reused as a nominal rating"
      }
     },
     {

@@ -5,7 +5,7 @@
 -- datasheet record, spec-fact status lifecycle); D.8 (curves); M_data wp2.lockfile_component_pin; N_contracts I-10
 -- ("component revisions immutable"); OD-08 option (a) (multiplicity on the assignment, S3-Q3 a).
 -- Rev 3.0 names most tables without columns: columns not in M_data are NEW (S3-COMP), PROPOSED (DR-066).
--- Number 0016: 0014 is S2-ST; 0015 is left to a parallel S3-PLAN fix branch.
+-- Number 0016 after 0014 (S2-ST): no 0015 is created (lead, 2026-12-09; OI-079 closed).
 -- Compatibility: EXPAND (new schema and tables; wp5.constraint_instance gains columns and its allocation becomes
 -- optional for TOPOLOGY_RULE instances only; existing rows keep their meaning). Forward-only (Rev 3.0 M.9).
 
@@ -123,6 +123,17 @@ BEGIN
   END IF;
   IF OLD.approval = 'APPROVED_FOR_DESIGN' AND NEW.approval <> OLD.approval THEN
     PERFORM platform.raise_code('COMPONENT_REVISION_LOCKED', 'an approval is not withdrawn by an update');
+  END IF;
+  -- H.3 APPROVED_FOR_DESIGN also in the database (PR-S3COMP-006): every fact and curve's latest review is
+  -- VERIFIED_FROM_DATASHEET or CHARACTERIZED
+  IF NEW.approval = 'APPROVED_FOR_DESIGN' AND OLD.approval = 'NONE' AND EXISTS (
+       SELECT 1 FROM (SELECT f.id FROM comp.spec_fact f WHERE f.component_revision_id = NEW.id
+                      UNION ALL SELECT k.id FROM comp.curve k WHERE k.component_revision_id = NEW.id) t
+        WHERE coalesce((SELECT r.status FROM comp.review r WHERE r.spec_fact_id = t.id OR r.curve_id = t.id
+                         ORDER BY r.seq DESC LIMIT 1), 'REVIEW_REQUIRED')
+              NOT IN ('VERIFIED_FROM_DATASHEET', 'CHARACTERIZED')) THEN
+    PERFORM platform.raise_code('STATUS_NOT_PERMITTED',
+                                format('component revision %s has facts or curves that are not verified', OLD.id));
   END IF;
   IF NEW.version <> OLD.version + 1 THEN
     PERFORM platform.raise_code('COMPONENT_REVISION_CONFLICT', 'every change raises the version by one');

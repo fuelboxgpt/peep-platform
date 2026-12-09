@@ -7,7 +7,9 @@ what it reads (``read_through``, NEW in the PARAMETER package format, PROPOSED):
 * ``{"fact": key, "designator": MIN|TYP|MAX|NOM (optional), "conditions": {typed} (optional),
   "parallel": "PER_DEVICE" | "SUM" | "DIVIDE"}`` — a spec fact of the assigned component revision; with ``SUM`` the
   value is multiplied by the multiplicity (capacitance, current rating of parallel devices), with ``DIVIDE`` divided by
-  it (ESR, on-state resistance), equal sharing per OD-08 (a); ``PER_DEVICE`` (default) leaves it as it is;
+  it (ESR, on-state resistance), equal sharing per OD-08 (a); ``PER_DEVICE`` (default) leaves it as it is. Exactly one
+  fact must match the declared designator and conditions; none or several (for example ESR at two frequencies when the
+  definition names no frequency) bind MISSING_COMPONENT_DATA with a finding that lists the candidates (PR-S3COMP-002);
 * ``{"assignment": "multiplicity"}`` — the number of parallel devices, so a method can share currents equally.
 
 For every component assignment (WP4A's port) and every read-through definition of a package pinned in lockfile
@@ -39,11 +41,15 @@ def _value(rt: dict[str, Any], info, multiplicity: int, unit: str) -> tuple[floa
     """(value in the definition's unit, reason when missing)."""
     if rt.get("assignment") == "multiplicity":
         return float(multiplicity), None
-    found = comp_port.fact_value(info, rt["fact"], rt.get("designator"), conditions_of(rt.get("conditions")))
-    if found is None:
+    found = comp_port.fact_candidates(info, rt["fact"], rt.get("designator"), conditions_of(rt.get("conditions")))
+    if not found:
         return None, f"{info.reference} has no fact {rt['fact']}" + (f" {rt['designator']}" if rt.get("designator") else "")
+    if len(found) > 1:                       # never chosen silently (PR-S3COMP-002): the definition must say which
+        return None, (f"{info.reference} has {len(found)} facts that match {rt['fact']}"
+                      + (f" {rt['designator']}" if rt.get("designator") else "") + " and the definition does not say "
+                      "which one to read: " + "; ".join(sorted(comp_port.show_fact(f) for f in found)))
     try:
-        v = convert(found[0], found[1], unit)
+        v = convert(found[0].value, found[0].unit, unit)
     except UnitError:
         return None, f"{info.reference} fact {rt['fact']} in {found[1]!r} does not convert to {unit!r}"
     mode = rt.get("parallel", "PER_DEVICE")

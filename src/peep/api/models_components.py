@@ -6,7 +6,7 @@ import datetime as _dt
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictInt
 
 from peep.api.models import Strict
 
@@ -96,7 +96,7 @@ class RevisionIn(Strict):
 class FactIn(Strict):
     key: str = Field(min_length=1, max_length=64, description="spec-fact key of peep.components.vocabulary")
     designator: Literal["MIN", "TYP", "MAX", "NOM"]
-    value: float
+    value: StrictInt | StrictFloat = Field(description="a JSON number; text and true/false are refused (PR-S3COMP-013)")
     unit: str = ""
     conditions: dict[str, QuantityIn] = Field(default_factory=dict, description="typed test conditions (H.2)")
     source: dict[str, Any] = Field(description="datasheet page (required), table or figure, region, note (H.3)")

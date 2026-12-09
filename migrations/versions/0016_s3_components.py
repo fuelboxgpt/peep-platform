@@ -1,7 +1,7 @@
 """0016 S3-COMP: component library, component assignments, lockfile section D, topology rule instances (DR-066)
 
 Revision ID: 0016
-Revises: 0014 (0015 is reserved for a parallel S3-PLAN fix branch; when it merges, set down_revision to "0015")
+Revises: 0014 (no 0015 is created: lead, 2026-12-09; OI-079 closed)
 Compatibility: EXPAND (new schema comp, new tables, new columns)
 """
 

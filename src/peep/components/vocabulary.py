@@ -95,6 +95,18 @@ def fact_unit(key: str) -> str | None:
     return None
 
 
+#: keys whose value cannot be negative (refused at entry, PR-S3COMP-013); temperatures, threshold voltages,
+#: temperature coefficients and Steinmetz coefficients may be negative or are left unchecked
+_NON_NEGATIVE = frozenset({
+    "v_block_rated", "i_nom", "q_g", "t_sc", "r_th_jc", "r_th_ch", "r_th_jc_diode", "r_th_sa", "r_ds_on", "r_on",
+    "r_on_diode", "e_sw_ref", "e_rr_ref", "c_rated", "c_tolerance", "v_rated_dc", "v_rated_ac", "i_ripple_rated", "esr",
+    "esl", "a_e", "l_e", "v_e", "a_w", "mlt", "al", "b_sat"})
+
+
+def non_negative(key: str) -> bool:
+    return key in _NON_NEGATIVE or bool(_FOSTER.match(key))
+
+
 #: typed test conditions and curve axes / values (H.2 "typed fields (T_j, T_c, V, I, R_g, f, V_GE)"; D.8 axes)
 QUANTITIES: dict[str, str] = {
     "T_j": "degC", "T_c": "degC", "T_a": "degC", "T_h": "degC", "T": "degC",

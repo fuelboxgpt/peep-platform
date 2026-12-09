@@ -208,7 +208,15 @@ def stage_port_names(c, revision: UUID) -> dict[str, list[str]]:
 
 def _bad_port(man: dict[str, Any], stage: str, ports: dict[str, list[str]] | None) -> str | None:
     """OI-065 (DR-056 item 3, S2M-N-15): every ``port:NAME`` bind of the method's inputs and outputs must name a port
-    of the stage object. A wrong name is a failure of the run (PATH_NOT_FOUND), never a silently UNKNOWN input."""
+    of the stage object. A wrong name is a failure of the run (PATH_NOT_FOUND), never a silently UNKNOWN input.
+    The binds ``parent`` and ``net:NAME`` (allowed by the package format, not built) fail the run the same way
+    (PR-S3COMP-010)."""
+    for kind in ("inputs", "outputs"):
+        for io in man[kind]:
+            bind = method_bind(io["bind"])
+            if not (bind == "self" or bind.startswith(("self:", "self/"))):
+                return (f"PATH_NOT_FOUND: {kind[:-1]} {io['name']} binds {io['bind']}, which runs do not resolve yet "
+                        "(built: self, port:NAME, child:SLOT)")
     if ports is None:
         return None
     for kind in ("inputs", "outputs"):
