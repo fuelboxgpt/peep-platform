@@ -206,14 +206,12 @@ def _resolutions(c, revision: UUID) -> list[tuple[str, str, str, dict[str, Any]]
 def _kernel_value(raw: Any, inp: dict[str, Any]) -> Any:
     """A binding value in the form and unit the kernel input expects; a catalogued status passes as its name.
 
-    ENUM (PR-S3LOSS-001, DR-068 item 11): the entered value (a plain string, as ``binding_values`` gives it) passes as
-    it is when the manifest lists it; another string or form is INVALID_INPUT. The kernel decides what a value means
-    (for example MODEL_NOT_APPLICABLE for a modulation scheme its model does not cover)."""
+    ENUM (PR-S3LOSS-001, DR-068 item 11): the entered value is a plain string (``binding_values``) and passes as it is
+    (the last line); entry already restricts it to the definition's enum values. The kernel decides what a value means
+    (for example MODEL_NOT_APPLICABLE for a modulation scheme its model does not cover; an unknown string is
+    INVALID_INPUT there), as ``dc.min_voltage_2l`` (G-04) does since S2."""
     if raw is None:
         return None
-    if inp.get("form") == "ENUM" and not (isinstance(raw, dict) and "status" in raw):
-        ok = isinstance(raw, str) and raw in inp.get("enum_values", [raw])
-        return raw if ok else "INVALID_INPUT"
     if isinstance(raw, dict):
         if "status" in raw:
             return raw["status"]
