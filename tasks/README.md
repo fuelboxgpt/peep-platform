@@ -65,3 +65,46 @@
   reviewer re-checks the fixed findings; at most 3 rounds, then the owner decides. Findings are numbered
   `PR-S2ST-nnn`. The S1 stage review by Codex (accepted, PR #17) stands as history. The
   checkpoint passes when the stage reviewer accepts or the owner decides.
+
+## Process from S4 (DR-074, owner decisions of 2026-12-10)
+
+This section governs every task from S4 on. Where it differs from the lifecycle table above, this section wins.
+
+**Who does what.** Agent definitions in `.claude/agents/`: `stage-planner` (Fable) writes the stage plan and the task
+briefs; `builder` (Opus) builds one task; `task-reviewer` (Opus) reviews one task independently and reads only the
+task's change set plus the files the changes touch; `stage-reviewer` (Fable) reviews the whole stage (DR-061). The lead
+chat runs on Opus. One new chat per task, started from the handoff and ended when the task is handed over; the
+dashboard is refreshed only when a task finishes.
+
+**Lifecycle of one S4+ task.**
+
+| Step | Who | Action | Record |
+|---|---|---|---|
+| 1 | stage-planner | Writes the task brief, with known bug types (one shared test each) and the owner-decision questions | `tasks/<ID>/TASK_BRIEF.md` (`templates/TASK_BRIEF_TEMPLATE.md`) |
+| 2 | Lead → owner | **Asks every owner decision of the brief on one question card before the task is built** (plain words, options with the recommended one first, impact of each) | answers in `tasks/<ID>/DECISIONS.md` and the brief |
+| 3 | builder | Writes each known bug type's shared test first (it fails or skips), then builds | commits on `task/<ID>` |
+| 4 | builder | **Pre-hand-over checks**: author self-check items 1–5 above; the probe types below that apply; the planted-bug check; the full suite once | `RESULT_rN.md` §"Pre-hand-over checks" |
+| 5 | task-reviewer | Independent review: validation runs, shared tests with their bug types planted, own probes, own planted defects (≥ 10), three author entries re-run | `REVIEW_claude_<ID>_rN.md` (`templates/REVIEW_TEMPLATE.md`) |
+| 6 | builder | Answers and fixes every finding; steps 4–5 repeat until ACCEPT (at most 3 rounds, then the owner decides) | `RESPONSE_rN.md` |
+| 7 | Owner | Answers any N-xx rows (card), merges ("Create a merge commit") | `DECISIONS.md`, merge commit |
+| 8 | Lead | Dashboard refresh once, handoff update, chat ends | — |
+
+**Probe types** (used by the builder before hand-over and by both reviewers). Each probe goes through the real public
+path (HTTP API, service, database) and its real output is quoted.
+
+| Probe | What it does |
+|---|---|
+| P1 Missing or UNKNOWN input | Remove, blank or set UNKNOWN each input the change reads; expect UNKNOWN / INCOMPLETE with the reason, never a default or a pass |
+| P2 Out of range / invalid | Values at, just outside and far outside validity ranges, NaN, wrong units, wrong types; expect the stated refusal or OUT_OF_MODEL_RANGE, never extrapolation |
+| P3 Change after the fact | Change an input, component, topology version or operating point after a run; expect the right results stale (and only those), and a new run to agree |
+| P4 Freeze and replay | Freeze, replay, then tamper the stored data (superuser, as the existing replay tests do); expect REPRODUCED or the stated NOT_REPRODUCED / integrity failure |
+| P5 Old data and upgrade | Data built with `main` before the task, upgraded with the task's migration and code; expect old designs and runs to read and replay unchanged |
+| P6 Boundaries of the API | Wrong tenant, wrong state (frozen, in review), repeated request, missing If-Match / Idempotency-Key, duplicate names; expect the documented error code |
+| P7 Hand re-derivation | Recompute one result of the change by hand or with an independent script from the source formula; expect agreement within the stated tolerance |
+| P8 Cross-feature seam | Use the change together with the neighbouring features it touches (envelopes, selection, solver groups, impact, lockfile); expect the combined behaviour the sources state |
+
+**Planted-bug check.** A planted defect is a single-line change in a fresh copy of the branch
+(`git archive HEAD | tar -x -C /tmp/plant-<n>`), run against the named tests. The builder plants at least one per known
+bug type and five more in the changed code; the task reviewer at least ten of its own; the stage reviewer at least
+twenty across features. Results are tabled KILLED / SURVIVED with the first failing test. A surviving defect that a test
+should catch gets a test (builder) or a finding (reviewer).
