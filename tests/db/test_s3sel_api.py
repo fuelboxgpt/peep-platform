@@ -420,7 +420,8 @@ def test_the_core_search_runs_as_a_selection_over_library_cores(stack):
     assert dc["winding_check"]["fits"] is True and op("OP1") in dc["winding_check"]["matching_contexts"]
     assert dl["winding_check"]["fits"] is False and dl["winding_check"]["matching_contexts"] == []
     assert dl["winding_check"]["per_context"][op("OP1")]["designed_turns"] == 23
-    # the CV-02 finding of the floating l_out is the design's own: reported to every candidate, never a rejection
+    # the CV-02 finding of l_out, in no net on topology 1.12.0 (connected from 1.14.0, DR-076), is the design's own:
+    # reported to every candidate, never a rejection
     assert any("DESIGN FINDING" in w and "CV-02" in w for w in dc["warnings"])
     assert design_view(s, rev) == before                                  # the positions are still empty in the design
     # apply writes l_out only, never the scratch-only candidate positions; a core whose G-10 winding differs from the
