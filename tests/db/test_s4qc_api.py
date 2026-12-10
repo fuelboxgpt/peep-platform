@@ -103,6 +103,9 @@ def test_run_never_writes_section_a(database):
     out = run(t, child)
     assert out["assessment"] == "INCOMPLETE" and snapshot(t, database, child) == before_child
     assert params_core_pins(database, child) == ["1.1.0"]
+    # KB-6 seam: the frozen parent still reads only its own pins (S1 T2-01): its replay reproduces
+    rp = t.call("POST", f"/revisions/{parent}:replay", 201)
+    assert rp["outcome"] == "REPRODUCED" and params_core_pins(database, parent) == ["1.1.0"]
 
 
 # ------------------------------------------------------------------ KB-2
