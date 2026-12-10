@@ -12,10 +12,20 @@ export type Problem = {
   details?: Record<string, unknown>;
 };
 
+/** A place the error catalogue could not fill is sent as a lone "?" ("A ? with this code already exists"; UI02-N-06). */
+const UNFILLED = /(^|\s)\?(?=\s|$|[.,;:])/;
+
+/** The first line of a refusal: PEEP's general message; when that message has unfilled places and PEEP also gave its
+ *  specific text (`detail`), the specific text instead (PR-UI02-008, PROPOSED until the catalogue is filled). */
+export function headline(p: Problem): string {
+  const general = p.user_message && !(UNFILLED.test(p.user_message) && p.detail) ? p.user_message : null;
+  return general || p.detail || p.code;
+}
+
 export class ApiError extends Error {
   readonly problem: Problem;
   constructor(problem: Problem) {
-    super(problem.user_message || problem.detail || problem.code);
+    super(headline(problem));
     this.problem = problem;
   }
   get code(): string {
@@ -118,8 +128,14 @@ export type TopologyPage = Page<Topology> & { system_root_types: RootType[] };
 export type StageRecord = { stage_path: string; topology_revision: string; outcome: string; structure_hash: string;
   instantiated_structure_hash: string | null; counts: Record<string, number> | null; findings: Finding[] };
 export type Finding = { code: string; severity: string; element_path: string | null; message: string };
+/** A terminal declared "not connected", with the engineer's reason (NEW, UI-02; S2ST-N-04 PROPOSED). */
+export type NotConnected = { id: string; revision_id: string; terminal_path: string; reason: string; declared_by: string };
+/** A lock-stage milestone recorded on a design (S2-ST; AIB §8.2). */
+export type Milestone = { revision_id: string; lock_stage: string; recorded_by: string; recorded_at: string };
 export type FreezeResult = { revision_id: string; freeze_class: string; passed: boolean;
-  preconditions: { precondition: string; passed: boolean; findings: string[] }[]; content_hash: string | null; lockfile_hash: string | null };
+  preconditions: { precondition: string; passed: boolean; findings: string[] }[]; content_hash: string | null; lockfile_hash: string | null;
+  // S2-RUN-b: the design's latest calculation run at the freeze, and what the freeze recorded about it
+  assessment?: string | null; assessment_basis?: string | null; run_id?: string | null; run_current?: boolean | null };
 export type Verification = { revision_id: string; lockfile_hash_ok: boolean; package_hashes_ok: boolean; structure_hashes_ok: boolean;
   content_hash_ok: boolean; method_hashes_ok: boolean; mismatches: string[] };
 

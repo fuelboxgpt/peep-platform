@@ -184,7 +184,7 @@ describe("S2-REL screens", () => {
       lockfile_hash: "l", preconditions: [cond("P1", true), cond("P7", false, ["STALE: input x changed since run R"])] }, { ETag: '"rev-5"' }] });
     render(<Lifecycle rev={rev({ state: "IN_REVIEW" })} w={w} />);
     fireEvent.click(screen.getByText("Freeze (WORKING)"));
-    expect((await screen.findByText("Freeze passed.")).parentElement!.textContent)
+    expect((await screen.findByRole("status", { name: "Freeze result" })).textContent)
       .toContain("P7 No stale calculation results: not met (reported, not blocking)");
   });
 

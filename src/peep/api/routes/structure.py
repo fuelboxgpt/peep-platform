@@ -1,6 +1,8 @@
 """MOD-05 design-structure routes. N.2: ``POST /revisions/{id}/stages`` (instantiate),
 ``POST /revisions/{id}/port-bindings``, ``GET /revisions/{id}/elements?path=…``. NEW: ``POST /revisions/{id}/system-root``
-(N-98) and ``POST /revisions/{id}/structure:validate`` (N-99), both needed before instantiate / submit (S1 §5)."""
+(N-98) and ``POST /revisions/{id}/structure:validate`` (N-99), both needed before instantiate / submit (S1 §5).
+NEW, task UI-02 (S2ST-N-04 option a, PROPOSED): ``POST`` / ``GET /revisions/{id}/not-connected`` — declare a terminal
+NOT_CONNECTED (S1 §7.2 I-8 ``declare_not_connected``) and list the declarations."""
 
 from __future__ import annotations
 
@@ -16,6 +18,8 @@ from peep.api.models import (
     ElementPage,
     EntityOut,
     FindingOut,
+    NotConnectedIn,
+    NotConnectedOut,
     StageIn,
     StageOut,
     StagePage,
@@ -92,6 +96,25 @@ def validate(revision_id: UUID, s: RevisionWriteDep, response: Response) -> Vali
     return ValidationOut(revision_id=r.revision, findings=[FindingOut(code=f.code, severity=f.severity,
                                                                       element_path=f.element_path, message=f.message)
                                                            for f in r.findings])
+
+
+@router.post("/revisions/{revision_id}/not-connected", status_code=201, response_model=NotConnectedOut,
+             summary="Declare a terminal NOT_CONNECTED with a reason; clears its CV-02 finding (NEW, UI-02; S2ST-N-04 "
+             "PROPOSED; S1 I-8 declare_not_connected)")
+def declare_not_connected(revision_id: UUID, body: NotConnectedIn, s: RevisionWriteDep, response: Response) -> NotConnectedOut:
+    rev = DesignRevisionId(revision_id)
+    with edited(response, revision_id):
+        r = _svc(s).declare_not_connected(s.ctx, rev, body.terminal_path, body.reason.strip())
+    return NotConnectedOut(id=r.id, revision_id=revision_id, terminal_path=body.terminal_path, reason=body.reason.strip(),
+                           declared_by=s.ctx.actor.id)
+
+
+@router.get("/revisions/{revision_id}/not-connected", response_model=list[NotConnectedOut],
+            summary="The NOT_CONNECTED declarations of a revision, sorted by terminal path (NEW, UI-02; S2ST-N-04 PROPOSED)")
+def list_not_connected(revision_id: UUID, s: SessionDep) -> list[NotConnectedOut]:
+    return [NotConnectedOut(id=d.id, revision_id=revision_id, terminal_path=d.terminal_path, reason=d.reason,
+                            declared_by=d.declared_by)
+            for d in _svc(s).list_not_connected(s.ctx, DesignRevisionId(revision_id))]
 
 
 @router.get("/revisions/{revision_id}/elements", response_model=ElementPage,

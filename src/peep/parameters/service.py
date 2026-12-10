@@ -50,6 +50,7 @@ PROVENANCE_KINDS = frozenset({"REQUIREMENT", "USER_ENTRY", "STANDARD", "DATASHEE
                               "CALCULATION", "SIMULATION", "MEASUREMENT", "ADOPTED_PROPOSAL"})
 _FORM_FIELDS = {"SCALAR": {"num"}, "INTERVAL": {"lo", "hi"}, "BOOLEAN": {"bool_val"}, "ENUM": {"enum_val"}}
 _KEY = re.compile(r"^[A-Z][A-Z0-9_-]*(/[A-Z][A-Z0-9_-]*)?$")
+_NAME = re.compile(r"^[A-Z][A-Z0-9_-]*$")              # an envelope key or a point name: one segment of a context key
 
 
 def _keys_free(c, revision, *, envelope: str | None = None, contexts: Sequence[str] = (), legacy: Sequence[str] = (),
@@ -61,20 +62,21 @@ def _keys_free(c, revision, *, envelope: str | None = None, contexts: Sequence[s
     if envelope is not None and c.execute("SELECT 1 FROM wp3.operating_envelope WHERE design_revision_id = %s "
                                           "AND key = %s", (revision, envelope)).fetchone():
         taken.append(("operating envelope", envelope))
-    taken += [("operating context", r[0]) for r in c.execute(
+    taken += [("context", r[0]) for r in c.execute(
         "SELECT key FROM wp3.operating_context WHERE design_revision_id = %s AND key = ANY(%s) ORDER BY 1",
         (revision, list(contexts))).fetchall()]
     taken += [("named point", r[0]) for r in c.execute(
         "SELECT legacy_key FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = ANY(%s) ORDER BY 1",
         (revision, list(legacy))).fetchall()]
-    if design_wide and ("operating context", "DESIGN_WIDE") not in taken and c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s "
+    if design_wide and ("context", "DESIGN_WIDE") not in taken and c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s "
                                  "AND context_type = 'DESIGN_WIDE'", (revision,)).fetchone():
-        taken.append(("operating context", "DESIGN_WIDE"))
+        taken.append(("context", "DESIGN_WIDE"))
     if taken:
         raise PortError("RESOURCE_EXISTS", "already used in this revision: "
                         + ", ".join(f"{kind} {k}" for kind, k in taken)
                         + " (a named-point name is unique in a revision, across envelopes)",
-                        details={"kind": taken[0][0], "keys": [k for _, k in taken]})
+                        details={"kind": taken[0][0], "keys": [k for _, k in taken],
+                                 "names": [k for _, k in taken]})        # "names": UI-02 (PR-UI02-012/017)
 
 
 @contextlib.contextmanager
@@ -348,8 +350,21 @@ class ParameterServiceImpl:
         point are UNKNOWN (S1 §4.5)."""
         ctx.with_budget(30).check("create_envelope")
         self._human(ctx, "create envelopes")
+        # PR-UI02-012 (PROPOSED): the names are checked here as create_context checks its key, so a bad or repeated
+        # name is a plain refusal and not a database error; an envelope without points is refused
+        if not _NAME.match(key):
+            raise PortError("CONTEXT_UNDEFINED", f"bad envelope key {key!r}", details={"context_key": key, "revision": revision})
+        if not named_points:
+            raise PortError("REQ_SCHEMA_INVALID", f"envelope {key} needs at least one operating point",
+                            details={"field": "named_points"})
+        for name in named_points:
+            if not _NAME.match(name):
+                raise PortError("CONTEXT_UNDEFINED", f"bad operating point name {name!r} in envelope {key}",
+                                details={"context_key": f"{key}/{name}", "revision": revision})
         with self._uow() as c:
             self._editable(c, revision, ctx)
+            # UI-02 (PR-UI02-012/017) and S3 (PR-S3ST-004) both checked repeated keys here; one check (_keys_free,
+            # below) now covers the envelope key, a context made through POST …/contexts and the named-point names
             env_vars = self._check_variables(c, variables)
             # PR-S3ST-004: a key or named-point name already used in the revision is RESOURCE_EXISTS naming it (as the
             # S3-ENV generator answers), never an unhandled unique violation (HTTP 500)

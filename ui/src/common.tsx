@@ -1,23 +1,31 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiError } from "./api";
 
-export type Loaded<T> = { data: T | null; error: ApiError | Error | null; loading: boolean; reload: () => void };
+export type Loaded<T> = { data: T | null; error: ApiError | Error | null; loading: boolean; reload: () => void;
+  /** The key whose answer `data` / `error` are. While a new key is loading, the previous key's answer is still held. */
+  forKey?: string | null };
 
 /** Load once per key; `reload` loads again. Old answers that arrive late are dropped. */
 export function useLoad<T>(load: () => Promise<T>, key: string): Loaded<T> {
-  const [state, setState] = useState<{ data: T | null; error: ApiError | Error | null; loading: boolean }>(
-    { data: null, error: null, loading: true });
+  const [state, setState] = useState<{ data: T | null; error: ApiError | Error | null; loading: boolean; forKey: string | null }>(
+    { data: null, error: null, loading: true, forKey: null });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
     setState((s) => ({ ...s, loading: true }));
-    load().then((data) => live && setState({ data, error: null, loading: false }),
-      (error: Error) => live && setState({ data: null, error, loading: false }));
+    load().then((data) => live && setState({ data, error: null, loading: false, forKey: key }),
+      (error: Error) => live && setState({ data: null, error, loading: false, forKey: key }));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { ...state, reload };
+}
+
+/** The answer for `key` only: while another key's answer is still held, this reads as "loading", so an answer is never
+ *  shown under a reference it was not given for (PR-UI02-001, -006). */
+export function settled<T>(l: Loaded<T>, key: string): Loaded<T> {
+  return l.forKey === key ? l : { data: null, error: null, loading: true, reload: l.reload, forKey: key };
 }
 
 export function ErrorBox({ error }: { error: ApiError | Error | null }) {
@@ -26,6 +34,8 @@ export function ErrorBox({ error }: { error: ApiError | Error | null }) {
   return (
     <div className="error" role="alert">
       <strong>{p ? p.code : "Error"}</strong>: {error.message}
+      {/* PEEP's specific text, when it differs from the general message (the general one can lack the names) */}
+      {p?.detail && p.detail !== error.message && <div>{p.detail}</div>}
       {p?.field_errors && p.field_errors.length > 0 && (
         <ul>{p.field_errors.map((f, i) => <li key={i}>{f.path}: {f.message}</li>)}</ul>
       )}
