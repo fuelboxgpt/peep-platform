@@ -103,8 +103,8 @@ vs WORKING, a wrong precondition of my own); each still fails on `main` at its p
 | KB-2 | `::test_draft_run_still_checks_the_newer_range` | yes | yes | `_reader` reads the pinned version | KILLED |
 | KB-3 | `::test_submit_after_run_keeps_run_current_and_freeze_passes` | yes | yes | plan range taken from the pinned version | KILLED |
 | KB-4 | `::test_allocation_and_submit_still_record_the_package` | yes | yes | allocation stops pinning; submit stops pinning | KILLED, KILLED |
-| KB-5 | `::test_run_findings_about_unrecorded_ranges` | yes | yes | note also in IN_REVIEW; old blocking wording | KILLED, KILLED |
-| KB-6 | `test_s2st_api.py::test_t2_01_…` (existing) | n/a (unchanged behaviour) | yes | frozen revision reads like a draft | SURVIVED T2-01 alone (its frozen pins already declare a range); KILLED by `test_a_new_draft_from_a_design_frozen_before_…` and, after adding a parent replay, by KB-1 |
+| KB-5 | `::test_run_findings_about_unrecorded_ranges` | yes | yes | note also in IN_REVIEW; old blocking wording; (round-1 fix, PR-S4QC-002) blocking lists only the first range | KILLED, KILLED, KILLED |
+| KB-6 | `test_s4qc_api.py::test_frozen_revision_reads_only_its_pins` (added in the round-1 fix, PR-S4QC-001) and the frozen-parent replay in KB-1; `test_s2st_api.py::test_t2_01_…` kept as regression | n/a (unchanged behaviour) | yes | frozen revision reads like a draft | SURVIVED T2-01 alone (its frozen pins already declare a range); KILLED by `test_a_new_draft_from_a_design_frozen_before_…`, by KB-1 (parent replay) and, round-1 fix, by `::test_frozen_revision_reads_only_its_pins` (`RESPONSE_r1.md` §3) |
 
 ### Probes run (P1…P8, `tasks/README.md`)
 
