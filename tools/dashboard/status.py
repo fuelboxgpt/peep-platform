@@ -321,8 +321,8 @@ GRAPH = [
     ("D-S3ST", "Your answers: S3 stage questions and all S3 task lists (approved 10 Dec)", "decision", "DONE", "", "S3"),
     ("S3X", "S3 Review Gate 2 (needs calibration data)", "milestone", "PLANNED", "S2X, S3M, D-S3Q, D-S3ST, IN-CAL, IN-COMP", "S3"),
     # S4
-    ("S4-QC", "Runs stop writing packages into the lockfile (Q-C b)", "task", "DONE", "S3M", "S4"),
-    ("S4-LOUT", "Output inductor connected in a new topology version (Q-7 a)", "task", "PLANNED", "S3M", "S4"),
+    ("S4-QC", "S4-QC Runs stop writing packages into the lockfile (Q-C b)", "task", "DONE", "S3M", "S4"),
+    ("S4-LOUT", "S4-LOUT Output inductor connected in a new topology version (Q-7 a)", "task", "PLANNED", "S3M", "S4"),
     ("S4-TOPO", "S4-TOPO NPC, T-type, rectifier, split link", "task", "PLANNED", "S3M, S4-QC", "S4"),
     ("S4-NP", "S4-NP DC_BUS_3W and NP balance", "task", "PLANNED", "S4-TOPO", "S4"),
     ("S4X", "S4 exit (new topologies without code change)", "milestone", "PLANNED", "S4-NP, S4-LOUT", "S4"),
