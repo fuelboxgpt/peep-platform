@@ -301,7 +301,8 @@ def _definitions(c, revision: UUID, key: str) -> tuple[_Def, _Def, set[UUID]]:
 def _definition(c, revision: UUID, key: str) -> _Def:
     """The parameter definition the revision uses: a version from a package pinned in lockfile section A first
     (PR-S2RUNA-005); if none is pinned yet, as WP3 picks it (own tenant before SYSTEM, then the highest version).
-    This is what a run, a freeze and a replay read, so a frozen revision keeps the definitions it pinned (S1 T2-01)."""
+    This is what a freeze and a replay read (a DRAFT or IN_REVIEW run reads ``_target``), so a frozen revision keeps
+    the definitions it pinned (S1 T2-01)."""
     return _definitions(c, revision, key)[0]
 
 
@@ -366,32 +367,40 @@ def referenced_packages(c, revision: UUID) -> set[UUID]:
     return {d.package_version_id for _, d, _, _ in _targets(c, revision)}
 
 
-def adopt_definitions(c, tenant: UUID, revision: UUID, extra: tuple[str | None, ...] = ()) -> list[str]:
-    """DRAFT only (PR-S2ST-013 option a, PROPOSED S2ST-N-11): pin in lockfile section A the package of every parameter
-    definition the rules and allocations read. Where the version in use declares no validity range and the newest
-    visible version does, that newest version is pinned, so the run, the freeze and every replay read the same range
-    from then on (``_definition`` prefers the highest pinned version). Returns one NOTE line per adopted range.
-    Call as ``peep_wp5`` inside a transaction that holds the revision."""
-    notes = []
-    for k, d, is_pinned, adopt in _targets(c, revision, extra):
-        if is_pinned:
-            continue
-        with as_module(c, "peep_wp2"):
-            wp2_lockfile.pin_packages(c, tenant, revision, d.package_version_id)
-        if adopt:
-            notes.append(f"NOTE: {k}: the permitted range ({show_range(d.validity, d.unit)}) declared by {d.package} "
-                         "now applies to this design; that package is recorded in lockfile section A")
-    return notes
+def adopt_definitions(c, tenant: UUID, revision: UUID, extra: tuple[str | None, ...] = ()) -> None:
+    """DRAFT allocations only (PR-S2ST-013 option a, PROPOSED S2ST-N-11; a run no longer calls it, DR-064 item 13):
+    pin in lockfile section A the package of every parameter definition the rules and allocations read. Where the
+    version in use declares no validity range and the newest visible version does, that newest version is pinned, so
+    later runs, the freeze and every replay read the same range (``_definition`` prefers the highest pinned version).
+    The allocation write raises the revision's version. Call as ``peep_wp5`` inside a transaction that holds the
+    revision."""
+    for _, d, is_pinned, _ in _targets(c, revision, extra):
+        if not is_pinned:
+            with as_module(c, "peep_wp2"):
+                wp2_lockfile.pin_packages(c, tenant, revision, d.package_version_id)
+
+
+def _unrecorded(c, revision: UUID) -> list[tuple[str, _Def]]:
+    """(key, definition) of every definition the rules and allocations read whose newer visible version declares a
+    validity range the revision has not recorded in lockfile section A (``_target``: adopt and not pinned)."""
+    return [(k, d) for k, d, is_pinned, adopt in _targets(c, revision) if adopt and not is_pinned]
+
+
+def unrecorded_range_notes(c, revision: UUID) -> list[str]:
+    """NOTE lines of a DRAFT run (S4-QC owner answer Q1 a, DR-064 item 13): one per newer permitted range the run
+    checks that the design has not recorded yet. The run records nothing; submit or an allocation records the package.
+    Read only. Call as ``peep_wp5``."""
+    return [f"NOTE: {k}: the permitted range ({show_range(d.validity, d.unit)}) declared by {d.package} is checked here; "
+            "it is recorded in the design when you submit or save an allocation" for k, d in _unrecorded(c, revision)]
 
 
 def unadopted_ranges(c, revision: UUID) -> list[str]:
-    """Blocking findings for a revision that can no longer adopt (IN_REVIEW): a newer visible version of a definition
-    its rules read declares a validity range the revision has not recorded. It must go back to draft, where the next
-    run, allocation or submit records the package (PR-S2ST-013, -023)."""
+    """Blocking findings for a revision that can no longer record packages (IN_REVIEW): a newer visible version of a
+    definition its rules read declares a validity range the revision has not recorded. It must go back to draft, where
+    submit or an allocation records the package (PR-S2ST-013, -023; a run does not, DR-064 item 13)."""
     return [f"{k}: {d.package} declares a permitted range ({show_range(d.validity, d.unit)}) that this design has not "
             "recorded in its lockfile, so it cannot be frozen as it is; return the design to draft and submit it "
-            "again (submitting, an allocation or a run records the package)"
-            for k, d, is_pinned, adopt in _targets(c, revision) if adopt and not is_pinned]
+            "again (submitting or saving an allocation records the package)" for k, d in _unrecorded(c, revision)]
 
 
 def range_finding(d: _Def, value: float, unit: str | None) -> str | None:
@@ -659,6 +668,6 @@ def allocation_findings(c, revision: UUID) -> tuple[list[str], list[str]]:
             (blocking if b else notes).append(t)
     with as_module(c, "peep_wp2"):
         state = wp2.revision_state(c, revision)
-    if state == "IN_REVIEW":                           # a DRAFT adopts at its next run, allocation or submit
+    if state == "IN_REVIEW":                           # a DRAFT records the package at submit or an allocation
         blocking += unadopted_ranges(c, revision)
     return blocking, notes

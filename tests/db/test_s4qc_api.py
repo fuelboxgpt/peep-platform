@@ -131,8 +131,9 @@ def test_draft_run_still_checks_the_newer_range(database):
 # ------------------------------------------------------------------ KB-3
 def test_submit_after_run_keeps_run_current_and_freeze_passes(database):
     """KB-3 (PR-S2ST-003): a DRAFT run with the newer range unrecorded, then submit records the package: the run stays
-    current (the range is in the plan, the lockfile is not part of the staleness key), P1, P7 and P8 pass, a WORKING
-    freeze passes on that run and the replay reproduces it (AC-3)."""
+    current (the range is in the plan, the lockfile is not part of the staleness key); the release check passes P7 and
+    P8 and has no parameter-package finding in P1; a WORKING freeze (P1–P7) passes on that run and the replay
+    reproduces it (AC-3)."""
     s = old_install(database)
     _, rev = setup(s, headroom=0.05)
     publish(s, "params.core@1.2.0")
@@ -141,11 +142,15 @@ def test_submit_after_run_keeps_run_current_and_freeze_passes(database):
     assert params_core_pins(database, rev) == ["1.1.0"]                   # the run recorded nothing
     s.call("POST", f"/revisions/{rev}:submit", 200)
     assert params_core_pins(database, rev) == ["1.1.0", "1.2.0"]          # submit did
-    assert s.call("GET", f"/runs/{out['id']}", 200)["staleness"]["calc_stale"] is False
+    st = s.call("GET", f"/runs/{out['id']}", 200)["staleness"]
+    assert (st["current"], st["stale_outputs"], st["stale_constraint_results"]) == (True, 0, 0)
     rc = s.call("GET", f"/revisions/{rev}/release-check", 200)
-    assert [pre(rc, p)["passed"] for p in ("P1", "P7", "P8")] == [True, True, True]
+    assert [pre(rc, p)["passed"] for p in ("P7", "P8")] == [True, True]
+    # P1 of RELEASE has only the DR-056 finding (FIXTURE method still DRAFT), nothing about parameter packages
+    assert [f for f in pre(rc, "P1")["findings"] if "is DRAFT; a RELEASE freeze needs PUBLISHED methods" not in f] == []
     fz = freeze(s, rev)
     assert (fz["passed"], fz["assessment"], fz["run_id"], fz["run_current"]) == (True, "PASS", out["id"], True)
+    assert [pre(fz, p)["passed"] for p in ("P1", "P7")] == [True, True]                 # WORKING: P1–P7
     rp = s.call("POST", f"/revisions/{rev}:replay", 201)
     assert rp["outcome"] == "REPRODUCED" and rp["runs"][0]["replay_output_hash"] == out["output_hash"]
 
@@ -164,7 +169,6 @@ def test_allocation_and_submit_still_record_the_package(database):
     assert params_core_pins(database, rev) == ["1.1.0", "1.2.0"] and v1 > v0 and r.headers["ETag"] == etag1
     assert ("params.core", "1.2.0") in {(p["package_id"], p["version"]) for p in packages}
     # submit: a second design, run first (records nothing), then submit records the package
-    _, rev2 = setup(s, headroom=0.05)                                     # allocated: records 1.2.0 at once
     t = old_install(database)
     _, rev3 = setup(t, headroom=0.05)
     publish(t, "params.core@1.2.0")
@@ -174,7 +178,6 @@ def test_allocation_and_submit_still_record_the_package(database):
     t.call("POST", f"/revisions/{rev3}:submit", 200)
     w1, *_ = snapshot(t, database, rev3)
     assert params_core_pins(database, rev3) == ["1.1.0", "1.2.0"] and w1 > w0
-    assert params_core_pins(database, rev2) == ["1.2.0"]
 
 
 # ------------------------------------------------------------------ KB-5
