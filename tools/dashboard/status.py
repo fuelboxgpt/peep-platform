@@ -29,7 +29,7 @@ PHASES = [
      "Full constraint evaluator (OD-01b), method package dc.min_voltage_2l with lockfile C, TC-05 with five result states, one CalculationRun, evidence, assessment, RELEASE freeze, replay with integrity check; plus REST API and first web UI (your decision of 5 Dec)", 3),
     ("S3", "Coupled engineering model", "weeks 18–36", 17, 36, "S2", "Review Gate 2 (REV §14)", "DONE",
      "Built and merged 10 Dec (PR #37): methods in dependency order, component library with lockfile D, impact engine, device losses, magnetics, generated operating points, electro-thermal solver, component selection, one integrated stack; stage review r2 ACCEPT. Conditional exit approved by you 10 Dec (Q-6 a); Review Gate 2 waits for calibration data (OD-13), an agreed tolerance and real datasheets. FIXTURE devices only", 4),
-    ("S4", "Generalisation: NPC, rectifier, split link", "after S3 (duration not stated)", 36, None, "S3", "NFR-010: new topologies without core code change", "NOT_STARTED",
+    ("S4", "Generalisation: NPC, rectifier, split link", "after S3 (duration not stated)", 36, None, "S3", "NFR-010: new topologies without core code change", "IN_PROGRESS",
      "dcl.split, inv.npc3l, T-type and rectifier packages, DC_BUS_3W, NP-balance method; NPC counts 22/114/12+24/102/14", 5),
     ("S5", "Hardening and migration", "parallel with S4 (duration not stated)", 36, None, "S3", "NFR-004…NFR-007 measured and met", "NOT_STARTED",
      "Replay test across a runtime upgrade (lockfile E itself built in S2-REL, DR-062), legacy WP3/WP13 migration (OD-05 decided before S5), benchmarks B-01…B-05, backup and restore drill, security hardening", 6),
@@ -59,6 +59,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
+    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT next"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
