@@ -1,6 +1,9 @@
 name: ci
 on:
+  # OPS-CI (owner request 2026-12-11): one run per change. Pull requests are tested when opened or updated; main is
+  # tested after each merge. A push to a branch without a pull request is no longer tested by itself.
   push:
+    branches: [main]
   pull_request:
 jobs:
   test:
@@ -19,16 +22,37 @@ jobs:
       PEEP_REQUIRE_DB: "1"                # database tests must run in CI, never skip
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2                  # a pull request is checked out as a merge commit: HEAD^1 is the base
+      # OPS-CI: a pull request that changes only records (tasks/, docs/, root *.md) runs the contract tests and the
+      # golden vectors instead of the full suite. Anything else, every push to main, or a file list that cannot be
+      # read runs the full suite (tools/ci/change_scope.sh).
+      - name: Decide the test scope
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            scope="$(bash tools/ci/change_scope.sh HEAD^1 HEAD)"
+          else
+            scope=full
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Test scope: $scope"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: ruff check src tests migrations tools
       - run: python -m peep.api.openapi --check
-      - run: pytest -q
+      - name: Full test suite
+        if: steps.scope.outputs.scope != 'records'
+        run: pytest -q
+      - name: Records-only change - contract tests and golden vectors
+        if: steps.scope.outputs.scope == 'records'
+        run: pytest -q tests/contracts tests/golden
       # GD-01 spike (owner answer Q5): install the optional CEL extra and run the spike tests and the quick
       # measurement; a missing engine fails here instead of skipping. Production dependencies are unchanged.
       - name: GD-01 spike tests (optional extra spike-gd01)
+        if: steps.scope.outputs.scope != 'records'
         env:
           PEEP_REQUIRE_SPIKE: "1"
         run: |
