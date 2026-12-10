@@ -92,3 +92,57 @@ used: DR-073, RC-150…153, OI-150, OI-151.
   second inverter in the test design; not added. The code path is unchanged since the r3 review, which found it correct.
 - PR-S3COMP-023 state half: not a one-line check (OI-151, S9).
 - Q-C (b): not built, as instructed.
+
+## 9. Merge of S3-SEL round-1 fixes
+
+| Item | Result |
+|---|---|
+| Merge | `task/S3-SEL` 03d571c (checked with `git ls-remote`) merged normally into `task/S3-ST-FIX` as a0e26e7 |
+| Conflicts | Registers only: `register_data.py` (two hunks: SEL's changed DR-072 next to DR-073; SEL's OI-147 next to OI-150/151), resolved by keeping every row of both sides; the generated files (`ADR.csv`, `Open_issues.csv`, `T_governance.md`, `PEEP_Registers.xlsx`) rebuilt with `build_registers.py`. ADR 73, OPEN 109, RECON 115, no duplicate ID. SEL's edits to RC-143, OI-143 and OI-145 merged without a conflict |
+| Migrations | 0024 (edited in place on SEL) merged without a conflict; one head, chain 0025 → 0024 → 0023 (`test_migration_heads.py` passes) |
+| `error_codes.json` | merged without a conflict: 110 codes, no duplicate; EDGE_TYPE_NOT_AUTHORABLE, SELECTION_RECORD_MISMATCH and WINDING_NOT_DESIGNED_FOR_CORE all present |
+| Count tests | no conflict; shipped package count 33 and migration head 0025 still pass |
+| Flux rule vs SEL objectives | They agree. `mag.flux_limit` (topology 1.13.0) reads `pos.inductor.b_pk` at `l_out` (from `mag.core_loss_igse` on the core placed there) and the stage's `l_f_b_max`; it does not read `l_core_*`. SEL places a candidate core at `l_out` (target) and at `l_core_*` (scratch), takes its objectives from `l_out` outputs, and compares the entered winding with the `l_core_*` design. On a 1.13.0 design, a candidate driven above B_max already fails SEL's screen twice: the core-loss output is OUT_OF_MODEL_RANGE (METHOD_OUTPUT_NOT_OK) and the HARD rule FAILs. SEL's tests use topology 1.12.0, which has no flux rule |
+
+**CV-02 at `l_out` (owner question Q-7).** Since S3-INT the output inductor's terminals A and B are required again
+(S3-MAG minor 011), but no topology version connects `l_out`. I checked this on the merged reference design
+(`test_s3int_api.reference`, a throwaway probe file that has been deleted):
+- As built, the verdict is INCOMPLETE with eight CV-02 findings: `l_out.A`, `l_out.B` and the six switch `TH_CASE` terminals.
+- With the `TH_CASE` terminals declared not connected, it is INCOMPLETE with exactly two reasons, the `l_out` CV-02 findings.
+- With those two declared not connected as well, it is FEASIBLE with no reason.
+
+So every design on topology 1.12.0 or 1.13.0 is INCOMPLETE because of the floating inductor alone, and my new
+method-result rule adds nothing there (all outputs OK). My new tests do not depend on it:
+- probe E1/E2 ends INFEASIBLE, which takes precedence;
+- the flux test checks the rule result, and INFEASIBLE for CORE-A;
+- the A1/A4 and per-status tests use topologies 1.6.0 and 1.11.0, which have no inductor.
+
+SEL's exception (SEL-04 / DR-072 item 4) shows this design-level finding to every candidate instead of rejecting them
+all. Recorded as Q-7 in `tasks/S3/DECISIONS.md`:
+- (a) connect `l_out` in a new reference topology version;
+- (b) make the terminals not required until a filter stage exists;
+- (c) keep SEL's exception.
+
+**Recommended: (a), with (c) kept until that version exists.** Nothing built; tests unchanged.
+
+**Full suite after the merge** (run once with `nice -n 10`, in chunks so that each part finishes inside the
+tool limit):
+
+| Part | Result |
+|---|---|
+| everything outside `tests/db` | 2183 passed, 267 skipped |
+| S1/UI DB files | 491 passed, 1 failed (see below) |
+| S2 DB files | 185 passed |
+| S3 COMP/ENV/IMP | 107 passed |
+| S3 INT/LOSS/MAG/PLAN | 90 passed |
+| S3 THERM/S3-ST | 43 passed |
+| S3-SEL, bench, shipped | 31 passed |
+
+- **Total:** 3,114 passed, 267 skipped, of 3,381 collected.
+- **The one failure** was `test_shipped.py::test_a_requirement_outside_the_directory_is_reported_by_name`. My chunk ran
+  `test_ui01b_api.py` before `test_shipped.py`, the opposite of the normal alphabetical order, and ui01b publishes a
+  SYSTEM `vocab.porttypes`, which that test does not expect. It passes alone and in its normal place (last part: 17 of
+  17). This is an ordering dependency in the tests, not caused by this branch.
+- PostgreSQL 5563 stopped once during the run; I restarted it and re-ran the affected part.
+- `ruff check src tests migrations tools`: all checks passed.
+- `python -m peep.api.openapi --check`: up to date.
