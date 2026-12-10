@@ -1,5 +1,7 @@
 # S2 stage review — decisions for the owner
 
+> **Owner answers 2026-12-10:** S2 exit declared — checkpoint GE PASSED. Q-C (b) is the first task of S4 (S4-QC). Recorded on `task/S3-records` (DR-074).
+
 **Owner answers received 2026-12-09 (~18:50 IST, question card in chat): every row APPROVED as recommended; D-6 = (b); Q-B = (b); Q-C = (b) and S2ST-N-12 = (b) are built in a follow-up task after PR #35 is merged; unconnected ports unchanged.** The text below was written while the rows were PROPOSED; the "Owner answer" column holds the decision.
 The stage reviewer (`REVIEW_claude_S2ST_r1.md`, 2026-12-09) listed D-1…D-7. The owner asked to get all questions at
 once at the end and to keep working, so the fix branch `task/S2-ST` was built to the recommended option of each.

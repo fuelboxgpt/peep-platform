@@ -48,6 +48,8 @@ ingestion by AI (MM-07.02 is built as manual, reviewed entry only — see questi
 
 ## 4. Owner questions (all at once; answer with the letters)
 
+> **Owner answers 2026-12-10:** S3-Q1…Q7 APPROVED as built (S3-Q4 approves DR-014 and DR-033; S3-Q3 option a closes OD-08; S3-Q1: Review Gate 2 stays open until calibration data exist). Recorded on `task/S3-records` (DR-074).
+
 **S3-Q1. Calibration product (OD-13).** S3's acceptance needs one real product with measured losses and junction
 temperatures.
 - (a) **Build S3 on FIXTURE data now; S3 exits "conditionally"; the calibration check is done when you supply the data, at the latest in S8 (Recommended).** Impact: keeps the 4 Jan plan; no loss/Tj number from PEEP may be called validated until then.
