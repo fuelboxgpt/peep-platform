@@ -7,6 +7,7 @@ WP2 calls these functions inside its own transaction after switching to ``peep_w
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -26,6 +27,7 @@ COPY_TABLES: tuple[tuple[str, str], ...] = (
     ("wp4a.terminal_nc_declaration", "id"),
     ("wp4a.structure_finding", "id"),
     ("wp4a.structure_operation", "idempotency_key"),
+    ("wp4a.component_assignment", "element_path"),                       # S3-COMP (MM-05.09)
 )
 
 
@@ -186,10 +188,54 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
     def srt(rows):
         return sorted(rows, key=lambda r: json.dumps(r, sort_keys=True, default=str))
 
-    return {"objects": srt(objects), "ports": srt(ports), "port_terminals": srt(port_terminals), "nets": srt(nets),
-            "memberships": srt(memberships), "net_aliases": srt(aliases), "port_bindings": srt(bindings),
-            "binding_endpoints": srt(endpoints), "nc_declarations": srt(nc), "structure_findings": srt(findings),
-            "structure_operations": srt(operations)}
+    out = {"objects": srt(objects), "ports": srt(ports), "port_terminals": srt(port_terminals), "nets": srt(nets),
+           "memberships": srt(memberships), "net_aliases": srt(aliases), "port_bindings": srt(bindings),
+           "binding_endpoints": srt(endpoints), "nc_declarations": srt(nc), "structure_findings": srt(findings),
+           "structure_operations": srt(operations)}
+    # component assignments (S3-COMP) only when present, so content hashes of revisions without them keep their value
+    rows = assignments(c, revision)
+    if rows:
+        from peep.components import ports as comp_port
+        with as_module(c, "peep_wp6"):
+            out["component_assignments"] = [[a.path, comp_port.pinnable(c, a.component_revision_id).reference,
+                                             a.multiplicity, a.current_sharing] for a in rows]
+    return out
+
+
+@dataclass(frozen=True)
+class Assignment:
+    path: str
+    object_type: str
+    component_role: str | None
+    component_revision_id: UUID
+    multiplicity: int
+    current_sharing: str
+
+
+def assignments(c, revision: UUID) -> list[Assignment]:
+    """The component assignments of the revision by path (MM-05.09; for WP5's read-through and WP2's section D)."""
+    return [Assignment(*r) for r in c.execute(
+        "SELECT a.element_path, t.key, sd.component_role, a.component_revision_id, a.multiplicity, a.current_sharing "
+        "FROM wp4a.component_assignment a JOIN wp4a.design_object o ON o.id = a.design_object_id "
+        "JOIN wp4a.object_type t ON t.id = o.object_type_id LEFT JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id "
+        "WHERE a.design_revision_id = %s ORDER BY a.element_path", (revision,)).fetchall()]
+
+
+def component_positions(c, revision: UUID) -> dict[str, str]:
+    """path -> component role of every LEAF design object whose slot has a component role (the positions a component
+    can be assigned to; S3-SEL selection requests, DR-072 item 3)."""
+    return {r[0]: r[1] for r in c.execute(
+        "SELECT o.path, sd.component_role FROM wp4a.design_object o JOIN wp4a.object_type t ON t.id = o.object_type_id "
+        "JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id WHERE o.design_revision_id = %s AND t.kind = 'LEAF' "
+        "AND sd.component_role IS NOT NULL ORDER BY o.path", (revision,)).fetchall()}
+
+
+def objects_with_role(c, revision: UUID, stage: str, roles: tuple[str, ...]) -> list[str]:
+    """Paths of the design objects of stage ``stage`` whose slot has one of ``roles`` (WP5's topology rule instances)."""
+    return [r[0] for r in c.execute(
+        "SELECT o.path FROM wp4a.design_object o JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id "
+        "WHERE o.design_revision_id = %s AND o.path LIKE %s AND sd.component_role = ANY(%s) ORDER BY o.path",
+        (revision, stage.replace("%", r"\%").replace("_", r"\_") + "/%", list(roles))).fetchall()]
 
 
 def switching_cells(c, revision: UUID) -> list[dict[str, Any]]:

@@ -90,6 +90,9 @@ def resolve_entry(entry: str) -> Callable[[Mapping[str, Sequence[Any]]], KernelR
     compute = getattr(importlib.import_module(module), fn)
 
     def run(inputs: Mapping[str, Sequence[Any]]) -> KernelResult:
-        outputs, status = compute(inputs)
-        return KernelResult(outputs=dict(outputs), status=tuple(status))
+        # ``(outputs, status)``, or ``(outputs, status, notes)`` with one note (or None) per context (S3-LOSS: why a
+        # context is OUT_OF_MODEL_RANGE); notes enter the run's findings, never a hash
+        res = compute(inputs)
+        notes = tuple(n or "" for n in res[2]) if len(res) > 2 else ()
+        return KernelResult(outputs=dict(res[0]), status=tuple(res[1]), notes=notes)
     return run

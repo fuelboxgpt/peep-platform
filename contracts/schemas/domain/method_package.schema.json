@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/contracts/schemas/domain/method_package.schema.json",
   "title": "Method package file (DRAFT 0.1.0, task S2-METH)",
-  "description": "METHOD knowledge package (Part D D.3: one versioned package holding one or more method manifests, each with its own version). Subset of the D.3.1 manifest needed by S2-METH; field set NEW (S2-METH, DR-055). Solver, uncertainty, component-curve and wheel-signature fields come with the tasks that need them. Projected into wp5.method_version by the package loader.",
+  "description": "METHOD knowledge package (Part D D.3: one versioned package holding one or more method manifests, each with its own version). Subset of the D.3.1 manifest needed by S2-METH; field set NEW (S2-METH, DR-055). Component-curve inputs NEW in S3-LOSS (DR-068). Solver, uncertainty and wheel-signature fields come with the tasks that need them. Projected into wp5.method_version by the package loader.",
   "type": "object",
   "additionalProperties": false,
   "required": ["package", "version", "package_type", "change_class", "methods"],
@@ -26,8 +26,8 @@
     "method_key": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"},
     "bind": {
       "type": "string",
-      "pattern": "^(self|parent|port:[A-Z][A-Z0-9_]*|net:[a-z][a-z0-9_]*)$",
-      "description": "Binding relative to the object the method is applied to (D.3.2; no global keys, C-4)"
+      "pattern": "^(self|parent|port:[A-Z][A-Z0-9_]*|net:[a-z][a-z0-9_]*|child:[A-Za-z][A-Za-z0-9_]{0,63}(\\[[A-Za-z0-9_,-]+\\])?(/[A-Za-z][A-Za-z0-9_]{0,63}(\\[[A-Za-z0-9_,-]+\\])?)*)$",
+      "description": "Binding relative to the object the method is applied to (D.3.2; no global keys, C-4). child:<slot path> (NEW, S3-COMP, DR-066, PROPOSED): a descendant position, e.g. child:cap_bank, whose read-through component data the method reads"
     },
     "io": {
       "type": "object",
@@ -37,7 +37,14 @@
         "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
         "definition": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$", "description": "Parameter definition key (from a required PARAMETER package)"},
         "bind": {"$ref": "#/$defs/bind"},
-        "form": {"enum": ["SCALAR", "ENUM"]},
+        "form": {"enum": ["SCALAR", "ENUM", "CURVE"], "description": "CURVE: a component-curve input (source component_curve; NEW, S3-LOSS, DR-068, PROPOSED)"},
+        "source": {"const": "component_curve", "description": "D.3.1 'source: component_curve': the input reads a datasheet curve of the component revision assigned at the bound position (lockfile section D) and names no definition (NEW, S3-LOSS, DR-068, PROPOSED)"},
+        "curve": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$", "description": "Key of the component curve (for example v_ce_vs_ic_tj)"},
+        "axes": {"type": "object", "minProperties": 1, "maxProperties": 4, "additionalProperties": {"type": "string"}, "description": "Typed axis quantities of the curve with their canonical units, for example {\"I_C\": \"A\", \"T_j\": \"degC\"}"},
+        "value": {"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": {"type": "string"}, "description": "Typed value quantity of the curve with its canonical unit"},
+        "conditions": {"type": "array", "uniqueItems": true, "items": {"type": "string"}, "description": "Typed test conditions of the curve the kernel reads (for example V_CE, the reference voltage of a switching-energy curve)"},
+        "designator": {"enum": ["MIN", "TYP", "MAX", "NOM"], "description": "Curve designator to read (default TYP)"},
+        "coupling": {"type": "string", "pattern": "^SG-[A-Z0-9][A-Z0-9-]*$", "description": "D.3.1 'coupling: SG-ET': the input or output takes part in this solver group; a cycle is a solver group only when every member declares it (D.11.2; NEW, S3-THERM, DR-069, PROPOSED)"},
         "unit": {"type": "string", "description": "Unit the kernel works in (Pint syntax; '' = dimensionless); checked against the definition at load (D.4)"},
         "required": {"type": "boolean", "default": true},
         "enum_values": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}},
@@ -82,6 +89,7 @@
                          "roles": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}}
         },
         "axis": {"const": "context", "description": "Vectorised over operating contexts (D.2)"},
+        "context_scope": {"enum": ["EACH_CONTEXT", "ENVELOPE"], "description": "Which operating contexts the value of one context depends on: EACH_CONTEXT (absent: the manifests published before S3-ST) reads its own context only; ENVELOPE reads every operating context of the run, for example a choice that must hold at every point (H.5). The impact engine fingerprints an ENVELOPE method's result with every context and the point list (NEW, S3-ST, PR-S3ST-002 / OI-140 a, PROPOSED)"},
         "inputs": {"type": "array", "items": {"$ref": "#/$defs/io"}},
         "outputs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/io"}},
         "dimensional_signature": {"type": "string", "minLength": 1},
@@ -103,6 +111,27 @@
         "errors": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
                    "description": "Catalogue codes the method can report per context"},
         "test_vectors": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/vector"}},
+        "solver_group": {
+          "type": "object", "additionalProperties": false,
+          "required": ["group", "unknowns", "method", "relaxation", "tol_abs", "max_iter", "initial_guess"],
+          "description": "D.3.2 'Solver requirements: unknowns, residual definition, initial guess policy, tolerance, iteration budget, relaxation': the policy of the solver group this method owns (NEW, S3-THERM, DR-069, PROPOSED)",
+          "properties": {
+            "group": {"type": "string", "pattern": "^SG-[A-Z0-9][A-Z0-9-]*$"},
+            "unknowns": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}, "description": "Names of this method's outputs that the other members read (the iteration variables x; the residual is Φ(x) − x)"},
+            "method": {"const": "FIXED_POINT_RELAXED"},
+            "relaxation": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "tol_abs": {"type": "number", "minimum": 0},
+            "tol_rel": {"type": "number", "minimum": 0},
+            "max_iter": {"type": "integer", "minimum": 1},
+            "initial_guess": {"type": "object", "additionalProperties": false, "required": ["input"],
+                              "properties": {"input": {"type": "string"}, "offset": {"type": "number"}, "source": {"type": "string"}}},
+            "fallback": {"type": "object", "additionalProperties": false, "required": ["method", "after_non_decreasing", "diverge_factor"],
+                         "properties": {"method": {"const": "BROYDEN"}, "after_non_decreasing": {"type": "integer", "minimum": 1},
+                                        "diverge_factor": {"type": "number", "exclusiveMinimum": 1}, "source": {"type": "string"}}},
+            "sources": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        "vector_curves": {"type": "object", "additionalProperties": {"type": "object"}, "description": "Curve documents (the component library's curve format) that the test vectors give to component-curve inputs by name (NEW, S3-LOSS, DR-068, PROPOSED)"},
         "implementation": {
           "type": "object", "additionalProperties": false, "required": ["entry", "source_sha256"],
           "properties": {"entry": {"type": "string", "pattern": "^peep\\.analysis\\.methods\\.kernels\\.[a-z][a-z0-9_]*:compute$",

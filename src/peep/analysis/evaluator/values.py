@@ -41,8 +41,10 @@ T, F = Truth.T, Truth.F
 # catalogue codes an upstream value may carry as its status (GD01-N-08, GD01-N-13)
 # catalogued upstream statuses; INVALID_INPUT and PARAM_RANGE_VIOLATION are method statuses passed through by runs
 # (S2-RUN-b, S2RB-N-06); UNKNOWN_INPUT is bound as UNKNOWN (no value), never as a status
+# MISSING_COMPONENT_DATA: an assigned component revision lacks a read-through fact (C.12 MOD-07; S3-COMP, DR-066)
 STATUS_CODES = frozenset({"SOLVER_NOT_CONVERGED", "MODEL_NOT_APPLICABLE", "OUT_OF_MODEL_RANGE", "INVALID_INPUT",
-                          "PARAM_RANGE_VIOLATION"})
+                          "PARAM_RANGE_VIOLATION", "MISSING_COMPONENT_DATA",
+                          "SOLVER_DIVERGED"})                   # D.6 failure state DIVERGED (S3-THERM, DR-069)
 
 ARITH = "EXPR_ARITHMETIC_ERROR"
 TYPE = "EXPR_TYPE_ERROR"
@@ -612,10 +614,10 @@ def static_limits(ast: Any) -> Err | None:
     return None
 
 
-def to_evaluation(v: Any, trace: list[str], governing: str | None = None) -> Evaluation:
+def to_evaluation(v: Any, trace: list[str], governing: str | None = None, deciding: tuple[str, ...] = ()) -> Evaluation:
     tr = tuple(trace)
     if isinstance(v, Truth):
-        return Evaluation(truth=v, value=None, error_code=None, trace=tr, governing_context=governing)
+        return Evaluation(truth=v, value=None, error_code=None, trace=tr, governing_context=governing, deciding=deciding)
     if v is UNK:      # nothing was decided, so no context decided it (PR-S2EVAL-015)
         return Evaluation(truth=Truth.U, value=None, error_code=None, trace=tr)
     if isinstance(v, Err):

@@ -1,0 +1,4848 @@
+{
+  "package": "methods.losses",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S3-LOSS (DR-068; PROPOSED). G-07 methods wave.2l_carrier_based, loss.conduction_generic, loss.switching_generic, and loss.position_total (device, position and stage sums of D.14.2). Device data are read from the component assigned at each switch position (lockfile section D): curves through component-curve inputs (D.3.1), k_v through read-through facts. Equations, assumptions, errors, N = 720 and golden vectors SRC (Rev 3.0 Part G G-07, Part D D.8; worksheets/); manifest field values the sources do not state (input bindings, keys of the device quantities) FIXTURE. Vector curves are the FIXTURE device's (worksheet SwitchModel data). No manufacturer data. Status DRAFT until the owner publishes it (DR-055 item 2).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.5.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "wave.2l_carrier_based",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "WAVEFORM",
+      "fidelity": "L3",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "modulation",
+          "definition": "inv.vsi2l.stage.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
+        {
+          "name": "i_l_rms",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "pf",
+          "definition": "port.ac_3ph.pf",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "m",
+          "definition": "inv.vsi2l.stage.m",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "i_avg_t_a_hi",
+          "definition": "pos.switch.i_avg_t",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_t_a_hi",
+          "definition": "pos.switch.i_rms_t",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_d_a_hi",
+          "definition": "pos.switch.i_avg_d",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_d_a_hi",
+          "definition": "pos.switch.i_rms_d",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_t_a_lo",
+          "definition": "pos.switch.i_avg_t",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_t_a_lo",
+          "definition": "pos.switch.i_rms_t",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_d_a_lo",
+          "definition": "pos.switch.i_avg_d",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_d_a_lo",
+          "definition": "pos.switch.i_rms_d",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_t_b_hi",
+          "definition": "pos.switch.i_avg_t",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_t_b_hi",
+          "definition": "pos.switch.i_rms_t",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_d_b_hi",
+          "definition": "pos.switch.i_avg_d",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_d_b_hi",
+          "definition": "pos.switch.i_rms_d",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_t_b_lo",
+          "definition": "pos.switch.i_avg_t",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_t_b_lo",
+          "definition": "pos.switch.i_rms_t",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_d_b_lo",
+          "definition": "pos.switch.i_avg_d",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_d_b_lo",
+          "definition": "pos.switch.i_rms_d",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_t_c_hi",
+          "definition": "pos.switch.i_avg_t",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_t_c_hi",
+          "definition": "pos.switch.i_rms_t",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_d_c_hi",
+          "definition": "pos.switch.i_avg_d",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_d_c_hi",
+          "definition": "pos.switch.i_rms_d",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_t_c_lo",
+          "definition": "pos.switch.i_avg_t",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_t_c_lo",
+          "definition": "pos.switch.i_rms_t",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_avg_d_c_lo",
+          "definition": "pos.switch.i_avg_d",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_rms_d_c_lo",
+          "definition": "pos.switch.i_rms_d",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "i_avg[A], i_rms[A] = f(modulation[enum], i_l_rms[A], pf[1], m[1])",
+      "assumptions": [
+        "Switching-cycle averaging, f_sw ≫ f₁; sinusoidal current; dead time neglected (G-07 items 2, 4)",
+        "Sine-triangle PWM without third harmonic: d(θ) = ½(1 + m cos θ) (G-07 waveform model)",
+        "Modulation: SPWM only (G-07 waveform model, F.12 lists SPWM, SPWM_3H, SVPWM, DPWM for this analysis); the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → MODEL_NOT_APPLICABLE, not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)",
+        "N = 720 samples over 2π (G-07 item 8)",
+        "Balanced three-phase operation: legs B and C shifted by 2π/3 and 4π/3",
+        "Î = √2·I_L,rms; φ = arccos PF (only cos φ enters the averages)",
+        "Per position: all parallel devices together; each of n equal devices carries 1/n (OD-08 a)",
+        "The sampled waveforms i(θ), d(θ) are not stored as an artefact; the loss methods rebuild the same 720-sample grid from the same inputs (RC-098)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-06
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G07-004",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "outputs": {
+              "i_avg_t_a_hi": 55.183406,
+              "i_avg_d_a_hi": 10.738962,
+              "i_avg_t_c_lo": 55.183406,
+              "i_avg_d_c_lo": 10.738962
+            }
+          },
+          "source": "worksheets TV-G07-004 (SRC): I_avg,T + I_avg,D = Î/π per position, tolerance 1e-3 of Î/π; expected values the G-07 closed forms Î(1/(2π) ± m cos φ/8) (sum Î/π = 65.922 A) at the G-07 example point (100 kW, 415 V, PF 0.95, V_dc 750 V)",
+          "tolerance_abs": 0.065922
+        },
+        {
+          "id": "TV-G07-S3L-W01",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "outputs": {
+              "i_rms_t_a_hi": 96.27,
+              "i_avg_t_a_hi": 55.18,
+              "i_rms_d_a_hi": 38.14,
+              "i_avg_d_a_hi": 10.74,
+              "i_rms_t_b_lo": 96.27,
+              "i_rms_d_b_lo": 38.14
+            }
+          },
+          "source": "G-07 example table (SRC): I_rms,T / I_avg,T 96.27 / 55.18 A, I_rms,D / I_avg,D 38.14 / 10.74 A; tolerance the table's rounding",
+          "tolerance_abs": 0.01
+        },
+        {
+          "id": "TV-G07-S3L-W02",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "outputs": {
+              "i_rms_t_a_hi": 96.269805,
+              "i_rms_d_a_hi": 38.142549
+            }
+          },
+          "source": "DERIVED: G-07 closed forms I_rms² = Î²(1/8 ± m cos φ/(3π)) (integrals of the G-07 waveform model), tolerance 0.5 %",
+          "tolerance_abs": 0.190713
+        },
+        {
+          "id": "TV-G07-S3L-W03",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 100.0,
+            "pf": 0.0,
+            "m": 0.8
+          },
+          "expect": {
+            "outputs": {
+              "i_avg_t_a_hi": 22.507908,
+              "i_avg_d_a_hi": 22.507908
+            }
+          },
+          "source": "DERIVED boundary: PF 0 (cos φ = 0) gives equal transistor and diode currents Î/(2π)",
+          "tolerance_abs": 0.01
+        },
+        {
+          "id": "TV-G07-S3L-W04",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 100.0,
+            "pf": 0.9,
+            "m": 0.0
+          },
+          "expect": {
+            "outputs": {
+              "i_avg_t_a_hi": 22.507908,
+              "i_rms_t_a_hi": 50.0
+            }
+          },
+          "source": "DERIVED boundary: m = 0 (duty ½ everywhere): I_avg = Î/(2π), I_rms = Î/√8 for both devices",
+          "tolerance_abs": 0.01
+        },
+        {
+          "id": "TV-G07-S3L-W05",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 100.0,
+            "pf": 0.9,
+            "m": 1.05
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative: m > 1 (overmodulation) is not the SPWM waveform model"
+        },
+        {
+          "id": "TV-G07-S3L-W06",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 100.0,
+            "pf": null,
+            "m": 0.9
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: a missing PF is UNKNOWN_INPUT, never defaulted"
+        },
+        {
+          "id": "TV-G07-S3L-W07",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 100.0,
+            "pf": 1.1,
+            "m": 0.9
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: PF > 1"
+        },
+        {
+          "id": "TV-G07-S3L-W08",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": -1.0,
+            "pf": 0.9,
+            "m": 0.9
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: negative current"
+        },
+        {
+          "id": "TV-G07-S3L-W09",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 100.0,
+            "pf": 0.9,
+            "m": "MODEL_NOT_APPLICABLE"
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED: an upstream status passes through"
+        },
+        {
+          "id": "TV-G07-S3L-WM01",
+          "inputs": {
+            "modulation": "SVPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SVPWM is not the SPWM model of the G-07 waveform"
+        },
+        {
+          "id": "TV-G07-S3L-WM02",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation DPWM60 is not the SPWM model of the G-07 waveform"
+        },
+        {
+          "id": "TV-G07-S3L-WM03",
+          "inputs": {
+            "modulation": "SPWM_3H",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SPWM_3H is not the SPWM model of the G-07 waveform"
+        },
+        {
+          "id": "TV-G07-S3L-WM04",
+          "inputs": {
+            "modulation": null,
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"
+        },
+        {
+          "id": "TV-G07-S3L-WM05",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": null,
+            "pf": 0.95,
+            "m": 0.90359
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED: the modulation is checked first: a scheme the model does not cover is reported as such whatever else is missing"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.wave_2l_carrier_based_v1_0_0:compute",
+        "source_sha256": "f57c19cc6ba118cd2ad124d975d72502e7084504e316cb5528b1689d32a0b8d9"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-07",
+        "Rev 3.0 Part D D.3.1, D.8, D.11.3",
+        "worksheets/peep_methods.py (G-07)"
+      ]
+    },
+    {
+      "method": "loss.conduction_generic",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "WAVEFORM",
+      "fidelity": "L3",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "modulation",
+          "definition": "inv.vsi2l.stage.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
+        {
+          "name": "i_l_rms",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "pf",
+          "definition": "port.ac_3ph.pf",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "m",
+          "definition": "inv.vsi2l.stage.m",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "v_ce_a_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_ce_vs_ic_tj",
+          "bind": "child:leg[A]/S_hi",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_CE": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "v_f_a_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_f_vs_if_tj",
+          "bind": "child:leg[A]/S_hi",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_F": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "t_j_a_hi",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_a_hi",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_a_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "v_ce_a_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_ce_vs_ic_tj",
+          "bind": "child:leg[A]/S_lo",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_CE": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "v_f_a_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_f_vs_if_tj",
+          "bind": "child:leg[A]/S_lo",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_F": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "t_j_a_lo",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_a_lo",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_a_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "v_ce_b_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_ce_vs_ic_tj",
+          "bind": "child:leg[B]/S_hi",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_CE": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "v_f_b_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_f_vs_if_tj",
+          "bind": "child:leg[B]/S_hi",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_F": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "t_j_b_hi",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_b_hi",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_b_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "v_ce_b_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_ce_vs_ic_tj",
+          "bind": "child:leg[B]/S_lo",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_CE": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "v_f_b_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_f_vs_if_tj",
+          "bind": "child:leg[B]/S_lo",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_F": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "t_j_b_lo",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_b_lo",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_b_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "v_ce_c_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_ce_vs_ic_tj",
+          "bind": "child:leg[C]/S_hi",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_CE": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "v_f_c_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_f_vs_if_tj",
+          "bind": "child:leg[C]/S_hi",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_F": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "t_j_c_hi",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_c_hi",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_c_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "v_ce_c_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_ce_vs_ic_tj",
+          "bind": "child:leg[C]/S_lo",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_CE": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "v_f_c_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "v_f_vs_if_tj",
+          "bind": "child:leg[C]/S_lo",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "V_F": "V"
+          },
+          "designator": "TYP",
+          "required": true
+        },
+        {
+          "name": "t_j_c_lo",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_c_lo",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_c_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "p_cond_t_a_hi",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_d_a_hi",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_t_a_lo",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_d_a_lo",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_t_b_hi",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_d_b_hi",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_t_b_lo",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_d_b_lo",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_t_c_hi",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_d_c_hi",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_t_c_lo",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_cond_d_c_lo",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "p_cond[W] = f(modulation[enum], i_l_rms[A], pf[1], m[1], V_CE(I_C[A], T_j[degC])[V], V_F(I_F[A], T_j[degC])[V], t_j[degC], n[1])",
+      "assumptions": [
+        "Switching-cycle-averaged conduction, f_sw ≫ f₁; sinusoidal current; dead time neglected (G-07 items 2, 4)",
+        "On-state characteristic from the device curve at T_j (no dynamic saturation, D.3.1)",
+        "Sine-triangle PWM without third harmonic; N = 720 samples over 2π (G-07 item 8)",
+        "Modulation: SPWM only (G-07 waveform model, F.12 lists SPWM, SPWM_3H, SVPWM, DPWM for this analysis); the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → MODEL_NOT_APPLICABLE, not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)",
+        "Balanced three-phase operation; co-packed diode (its curves are on the switch position's component)",
+        "n equal parallel devices share the current equally (OD-08 a); outputs are per device",
+        "T_j is an input (entered value now; SG-ET of G-08 later, G-07 item 7)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-06
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE",
+        "OUT_OF_MODEL_RANGE",
+        "MISSING_COMPONENT_DATA"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G07-001",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_cond_t_a_hi": 67.17344,
+              "p_cond_t_c_lo": 67.17344
+            }
+          },
+          "source": "worksheets TV-G07-001 (SRC): waveform equals the G-07 closed form within 0.5 % (FIXTURE IGBT/diode at T_j = 125 °C; 100 kW, PF 0.95, V_dc = 750 V); expected value the closed form, tolerance 0.5 % of it",
+          "tolerance_abs": 0.335867
+        },
+        {
+          "id": "TV-G07-002",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_cond_d_a_hi": 11.080318,
+              "p_cond_d_b_lo": 11.080318
+            }
+          },
+          "source": "worksheets TV-G07-002 (SRC): waveform equals the G-07 closed form within 0.5 % (FIXTURE IGBT/diode at T_j = 125 °C; 100 kW, PF 0.95, V_dc = 750 V); expected value the closed form, tolerance 0.5 % of it",
+          "tolerance_abs": 0.055402
+        },
+        {
+          "id": "TV-G07-S3L-C01",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_cond_t_a_hi": 67.17,
+              "p_cond_d_a_hi": 11.08
+            }
+          },
+          "source": "G-07 example table (SRC): P_cond,T 67.17 W, P_cond,D 11.08 W; tolerance the table's rounding",
+          "tolerance_abs": 0.01
+        },
+        {
+          "id": "TV-G07-S3L-C02",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 2,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 2,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 2,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 2,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 2,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 2
+          },
+          "expect": {
+            "outputs": {
+              "p_cond_t_a_hi": 26.450456,
+              "p_cond_d_a_hi": 4.783635
+            }
+          },
+          "source": "DERIVED: two equal devices in parallel (OD-08 a) each carry Î/2; per-device closed form at Î/2, tolerance 0.5 %",
+          "tolerance_abs": 0.023918
+        },
+        {
+          "id": "TV-G07-S3L-C03",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 25.0,
+            "t_jd_a_hi": 25.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 25.0,
+            "t_jd_a_lo": 25.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 25.0,
+            "t_jd_b_hi": 25.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 25.0,
+            "t_jd_b_lo": 25.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 25.0,
+            "t_jd_c_hi": 25.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 25.0,
+            "t_jd_c_lo": 25.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_cond_t_a_hi": 64.536051,
+              "p_cond_d_a_hi": 11.992832
+            }
+          },
+          "source": "DERIVED boundary: T_j = 25 °C, the lowest curve temperature; closed form with v₀(25 °C), r(25 °C) of the FIXTURE model, tolerance 0.5 %",
+          "tolerance_abs": 0.059964
+        },
+        {
+          "id": "TV-G07-S3L-C04",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 160.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9): T_j = 160 °C is above the curve temperatures (25…150 °C); extrapolation FORBIDDEN (D.8) — no value"
+        },
+        {
+          "id": "TV-G07-S3L-C05",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 300.0,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9): Î = 424 A is above the curve maximum 400 A; no value"
+        },
+        {
+          "id": "TV-G07-S3L-C06",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "MISSING_COMPONENT_DATA",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED negative (G-07 item 10): no curve → MISSING_COMPONENT_DATA passes through"
+        },
+        {
+          "id": "TV-G07-S3L-C07",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": null,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown junction temperature is UNKNOWN_INPUT, never defaulted"
+        },
+        {
+          "id": "TV-G07-S3L-C08",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1.5,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1.5,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1.5,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1.5,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1.5,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1.5
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: 1.5 parallel devices"
+        },
+        {
+          "id": "TV-G07-S3L-C09",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 1.02,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative: m > 1 is not the SPWM waveform model"
+        },
+        {
+          "id": "TV-G07-S3L-CM01",
+          "inputs": {
+            "modulation": "SVPWM",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SVPWM is not the SPWM model of the G-07 conduction loss"
+        },
+        {
+          "id": "TV-G07-S3L-CM02",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation DPWM60 is not the SPWM model of the G-07 conduction loss"
+        },
+        {
+          "id": "TV-G07-S3L-CM03",
+          "inputs": {
+            "modulation": "SPWM_3H",
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SPWM_3H is not the SPWM model of the G-07 conduction loss"
+        },
+        {
+          "id": "TV-G07-S3L-CM04",
+          "inputs": {
+            "modulation": null,
+            "i_l_rms": 146.442681,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"
+        },
+        {
+          "id": "TV-G07-S3L-CM05",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": null,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED: the modulation is checked first: a scheme the model does not cover is reported as such whatever else is missing"
+        },
+        {
+          "id": "TV-G07-S3L-C10",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 0.0,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 160.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9, PR-S3LOSS-006): no current, so the loss is 0 W, but T_j,D = 160 °C is outside the curve temperatures (25…150 °C): OUT_OF_MODEL_RANGE, FORBIDDEN → no value"
+        },
+        {
+          "id": "TV-G07-S3L-C11",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 0.0,
+            "pf": 0.95,
+            "m": 0.90359,
+            "v_ce_a_hi": "FIX_VCE",
+            "v_f_a_hi": "FIX_VF",
+            "v_ce_a_lo": "FIX_VCE",
+            "v_f_a_lo": "FIX_VF",
+            "v_ce_b_hi": "FIX_VCE",
+            "v_f_b_hi": "FIX_VF",
+            "v_ce_b_lo": "FIX_VCE",
+            "v_f_b_lo": "FIX_VF",
+            "v_ce_c_hi": "FIX_VCE",
+            "v_f_c_hi": "FIX_VF",
+            "v_ce_c_lo": "FIX_VCE",
+            "v_f_c_lo": "FIX_VF",
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_cond_t_a_hi": 0.0,
+              "p_cond_d_c_lo": 0.0
+            }
+          },
+          "source": "DERIVED boundary: no current, T_j inside the curve temperatures: 0 W, OK",
+          "tolerance_abs": 1e-12
+        }
+      ],
+      "vector_curves": {
+        "FIX_VCE": {
+          "axes": [
+            {
+              "name": "I_C",
+              "unit": "A",
+              "interpolation": "LINEAR",
+              "values": [
+                0,
+                50,
+                100,
+                150,
+                200,
+                250,
+                300,
+                350,
+                400
+              ]
+            },
+            {
+              "name": "T_j",
+              "unit": "degC",
+              "interpolation": "LINEAR",
+              "values": [
+                25,
+                125,
+                150
+              ]
+            }
+          ],
+          "value": {
+            "name": "V_CE",
+            "unit": "V",
+            "values": [
+              [
+                0.8,
+                0.7,
+                0.675
+              ],
+              [
+                0.91,
+                0.854,
+                0.84
+              ],
+              [
+                1.02,
+                1.008,
+                1.005
+              ],
+              [
+                1.13,
+                1.162,
+                1.17
+              ],
+              [
+                1.24,
+                1.316,
+                1.335
+              ],
+              [
+                1.35,
+                1.47,
+                1.5
+              ],
+              [
+                1.46,
+                1.624,
+                1.665
+              ],
+              [
+                1.57,
+                1.778,
+                1.83
+              ],
+              [
+                1.68,
+                1.932,
+                1.995
+              ]
+            ]
+          },
+          "extrapolation": "FORBIDDEN",
+          "designator": "TYP",
+          "conditions": {},
+          "source": {
+            "page": 3,
+            "figure": "Fig. 1 (FIXTURE)",
+            "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+          },
+          "digitisation": {
+            "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+            "uncertainty": {
+              "rel": 0.0
+            }
+          }
+        },
+        "FIX_VF": {
+          "axes": [
+            {
+              "name": "I_F",
+              "unit": "A",
+              "interpolation": "LINEAR",
+              "values": [
+                0,
+                50,
+                100,
+                150,
+                200,
+                250,
+                300,
+                350,
+                400
+              ]
+            },
+            {
+              "name": "T_j",
+              "unit": "degC",
+              "interpolation": "LINEAR",
+              "values": [
+                25,
+                125,
+                150
+              ]
+            }
+          ],
+          "value": {
+            "name": "V_F",
+            "unit": "V",
+            "values": [
+              [
+                0.9,
+                0.75,
+                0.7125
+              ],
+              [
+                0.98,
+                0.854,
+                0.8225
+              ],
+              [
+                1.06,
+                0.958,
+                0.9325
+              ],
+              [
+                1.14,
+                1.062,
+                1.0425
+              ],
+              [
+                1.22,
+                1.166,
+                1.1525
+              ],
+              [
+                1.3,
+                1.27,
+                1.2625
+              ],
+              [
+                1.38,
+                1.374,
+                1.3725
+              ],
+              [
+                1.46,
+                1.478,
+                1.4825
+              ],
+              [
+                1.54,
+                1.582,
+                1.5925
+              ]
+            ]
+          },
+          "extrapolation": "FORBIDDEN",
+          "designator": "TYP",
+          "conditions": {},
+          "source": {
+            "page": 5,
+            "figure": "Fig. 3 (FIXTURE)",
+            "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+          },
+          "digitisation": {
+            "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+            "uncertainty": {
+              "rel": 0.0
+            }
+          }
+        }
+      },
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.loss_conduction_generic_v1_0_0:compute",
+        "source_sha256": "a61cc99c52c3f67d588c7ed14b7910abd4b84bc39900b37fbdeddba2df4b6e23"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-07",
+        "Rev 3.0 Part D D.3.1, D.8, D.11.3",
+        "worksheets/peep_methods.py (G-07)"
+      ]
+    },
+    {
+      "method": "loss.switching_generic",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "WAVEFORM",
+      "fidelity": "L3",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "modulation",
+          "definition": "inv.vsi2l.stage.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
+        {
+          "name": "i_l_rms",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "v_dc",
+          "definition": "port.dc_bus.v_dc",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "f_sw",
+          "definition": "inv.vsi2l.stage.f_sw",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "e_sw_a_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_sw_vs_ic_tj",
+          "bind": "child:leg[A]/S_hi",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_sw": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_CE"
+          ]
+        },
+        {
+          "name": "e_rr_a_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_rr_vs_if_tj",
+          "bind": "child:leg[A]/S_hi",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_rr": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_R"
+          ]
+        },
+        {
+          "name": "k_v_a_hi",
+          "definition": "pos.switch.k_v_esw",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_vd_a_hi",
+          "definition": "pos.switch.k_v_err",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "t_j_a_hi",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_a_hi",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_a_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "e_sw_a_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_sw_vs_ic_tj",
+          "bind": "child:leg[A]/S_lo",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_sw": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_CE"
+          ]
+        },
+        {
+          "name": "e_rr_a_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_rr_vs_if_tj",
+          "bind": "child:leg[A]/S_lo",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_rr": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_R"
+          ]
+        },
+        {
+          "name": "k_v_a_lo",
+          "definition": "pos.switch.k_v_esw",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_vd_a_lo",
+          "definition": "pos.switch.k_v_err",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "t_j_a_lo",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_a_lo",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_a_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "e_sw_b_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_sw_vs_ic_tj",
+          "bind": "child:leg[B]/S_hi",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_sw": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_CE"
+          ]
+        },
+        {
+          "name": "e_rr_b_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_rr_vs_if_tj",
+          "bind": "child:leg[B]/S_hi",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_rr": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_R"
+          ]
+        },
+        {
+          "name": "k_v_b_hi",
+          "definition": "pos.switch.k_v_esw",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_vd_b_hi",
+          "definition": "pos.switch.k_v_err",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "t_j_b_hi",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_b_hi",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_b_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "e_sw_b_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_sw_vs_ic_tj",
+          "bind": "child:leg[B]/S_lo",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_sw": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_CE"
+          ]
+        },
+        {
+          "name": "e_rr_b_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_rr_vs_if_tj",
+          "bind": "child:leg[B]/S_lo",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_rr": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_R"
+          ]
+        },
+        {
+          "name": "k_v_b_lo",
+          "definition": "pos.switch.k_v_esw",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_vd_b_lo",
+          "definition": "pos.switch.k_v_err",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "t_j_b_lo",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_b_lo",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_b_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "e_sw_c_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_sw_vs_ic_tj",
+          "bind": "child:leg[C]/S_hi",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_sw": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_CE"
+          ]
+        },
+        {
+          "name": "e_rr_c_hi",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_rr_vs_if_tj",
+          "bind": "child:leg[C]/S_hi",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_rr": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_R"
+          ]
+        },
+        {
+          "name": "k_v_c_hi",
+          "definition": "pos.switch.k_v_esw",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_vd_c_hi",
+          "definition": "pos.switch.k_v_err",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "t_j_c_hi",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_c_hi",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_c_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "e_sw_c_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_sw_vs_ic_tj",
+          "bind": "child:leg[C]/S_lo",
+          "axes": {
+            "I_C": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_sw": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_CE"
+          ]
+        },
+        {
+          "name": "e_rr_c_lo",
+          "source": "component_curve",
+          "form": "CURVE",
+          "curve": "e_rr_vs_if_tj",
+          "bind": "child:leg[C]/S_lo",
+          "axes": {
+            "I_F": "A",
+            "T_j": "degC"
+          },
+          "value": {
+            "E_rr": "J"
+          },
+          "designator": "TYP",
+          "required": true,
+          "conditions": [
+            "V_R"
+          ]
+        },
+        {
+          "name": "k_v_c_lo",
+          "definition": "pos.switch.k_v_esw",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_vd_c_lo",
+          "definition": "pos.switch.k_v_err",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "t_j_c_lo",
+          "definition": "pos.switch.t_j",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "t_jd_c_lo",
+          "definition": "pos.switch.t_j_diode",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "degC",
+          "required": true
+        },
+        {
+          "name": "n_c_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "p_sw_t_a_hi",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_rr_d_a_hi",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_sw_t_a_lo",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_rr_d_a_lo",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_sw_t_b_hi",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_rr_d_b_hi",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_sw_t_b_lo",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_rr_d_b_lo",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_sw_t_c_hi",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_rr_d_c_hi",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_sw_t_c_lo",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_rr_d_c_lo",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "p_sw[W] = f(modulation[enum], i_l_rms[A], v_dc[V], f_sw[Hz], E_sw(I_C[A], T_j[degC])[J], E_rr(I_F[A], T_j[degC])[J], k_v[1], t_j[degC], n[1])",
+      "assumptions": [
+        "One switching event per carrier period and commutation; f_sw ≫ f₁; sinusoidal current (G-07 items 2, 4)",
+        "Current and T_j dependence from the energy curve; voltage dependence by the D.8 scaling rule (V/V_ref)^k_v with V_ref the curve's recorded test condition and k_v from data",
+        "Validity range checked on current and T_j (G-07 item 9); the voltage law has no range in the data (RC-099)",
+        "N = 720 samples over 2π (G-07 item 8); neither PF nor m enters the full-period mean",
+        "Modulation: SPWM only (G-07 waveform model, F.12 lists SPWM, SPWM_3H, SVPWM, DPWM for this analysis); the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → MODEL_NOT_APPLICABLE, not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)",
+        "No gate-resistance correction (the curves are at the datasheet R_g; G-07 data requirements)",
+        "n equal parallel devices share the current equally (OD-08 a); outputs are per device",
+        "T_j is an input (entered value now; SG-ET of G-08 later, G-07 item 7)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-06
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE",
+        "OUT_OF_MODEL_RANGE",
+        "MISSING_COMPONENT_DATA"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G07-003",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_sw_t_a_hi": 263.68947,
+              "p_sw_t_c_lo": 263.68947
+            }
+          },
+          "source": "worksheets TV-G07-003 (SRC): switching loss equals the G-07 closed form f_sw·E_ref·Î/(π I_ref)·(V_dc/V_ref)^k_v·(1 + α_E(T_j − T_ref)) within 0.5 % (FIXTURE IGBT, T_j 125 °C, 750 V, 16 kHz); tolerance 0.5 %",
+          "tolerance_abs": 1.318447
+        },
+        {
+          "id": "TV-G07-S3L-S01",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_sw_t_a_hi": 263.69,
+              "p_rr_d_a_hi": 79.11
+            }
+          },
+          "source": "G-07 example table (SRC): P_sw,T 263.69 W, P_rr,D 79.11 W; tolerance the table's rounding",
+          "tolerance_abs": 0.01
+        },
+        {
+          "id": "TV-G07-S3L-S02",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_rr_d_a_hi": 79.106841,
+              "p_rr_d_b_lo": 79.106841
+            }
+          },
+          "source": "DERIVED: the same closed form for the diode's reverse-recovery energy (FIXTURE diode), tolerance 0.5 %",
+          "tolerance_abs": 0.395534
+        },
+        {
+          "id": "TV-G07-S3L-S03",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 2,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 2,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 2,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 2,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 2,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 2
+          },
+          "expect": {
+            "outputs": {
+              "p_sw_t_a_hi": 131.844735,
+              "p_rr_d_a_hi": 39.55342
+            }
+          },
+          "source": "DERIVED: two equal devices in parallel (OD-08 a) each switch Î/2; per-device closed form, tolerance 0.5 %",
+          "tolerance_abs": 0.197767
+        },
+        {
+          "id": "TV-G07-S3L-S04",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 25.0,
+            "t_jd_a_hi": 25.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 25.0,
+            "t_jd_a_lo": 25.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 25.0,
+            "t_jd_b_hi": 25.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 25.0,
+            "t_jd_b_lo": 25.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 25.0,
+            "t_jd_c_hi": 25.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 25.0,
+            "t_jd_c_lo": 25.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_sw_t_a_hi": 184.582629,
+              "p_rr_d_a_hi": 47.464105
+            }
+          },
+          "source": "DERIVED boundary: T_j = 25 °C (lowest curve temperature); closed form with α_E of the FIXTURE model",
+          "tolerance_abs": 0.237321
+        },
+        {
+          "id": "TV-G07-S3L-S05",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 600.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_sw_t_a_hi": 210.951576,
+              "p_rr_d_a_hi": 63.285473
+            }
+          },
+          "source": "DERIVED boundary: V_dc = V_ref = 600 V, scaling factor 1",
+          "tolerance_abs": 0.316427
+        },
+        {
+          "id": "TV-G07-S3L-S06",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.3,
+            "k_vd_a_hi": 0.6,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.3,
+            "k_vd_a_lo": 0.6,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.3,
+            "k_vd_b_hi": 0.6,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.3,
+            "k_vd_b_lo": 0.6,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.3,
+            "k_vd_c_hi": 0.6,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.3,
+            "k_vd_c_lo": 0.6,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_sw_t_a_hi": 281.945905,
+              "p_rr_d_a_hi": 72.351916
+            }
+          },
+          "source": "DERIVED: voltage exponents 1.3 and 0.6 (D.8 scaling rule (V/V_ref)^k_v), tolerance 0.5 %",
+          "tolerance_abs": 0.36176
+        },
+        {
+          "id": "TV-G07-S3L-S07",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 170.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 170.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 170.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 170.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 170.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 170.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9): T_j,D = 170 °C above the curve temperatures; no value (FORBIDDEN, D.8)"
+        },
+        {
+          "id": "TV-G07-S3L-S08",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 300.0,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9): Î = 424 A above the curve maximum 400 A; no value"
+        },
+        {
+          "id": "TV-G07-S3L-S09",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW_NO_VREF",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED negative (D.8): a switching-energy curve without its reference voltage cannot be scaled"
+        },
+        {
+          "id": "TV-G07-S3L-S10",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "MISSING_COMPONENT_DATA",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED negative (G-07 item 10): no curve → MISSING_COMPONENT_DATA passes through"
+        },
+        {
+          "id": "TV-G07-S3L-S11",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 0.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: f_sw = 0"
+        },
+        {
+          "id": "TV-G07-S3L-S12",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": null,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown voltage exponent is UNKNOWN_INPUT, never defaulted"
+        },
+        {
+          "id": "TV-G07-S3L-S13",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW_VREF_0",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MISSING_COMPONENT_DATA"
+          },
+          "source": "DERIVED negative (D.8, PR-S3LOSS-003 f): a switching-energy curve whose reference voltage V_CE is 0 V cannot be scaled by (V/V_ref)^k_v"
+        },
+        {
+          "id": "TV-G07-S3L-SM01",
+          "inputs": {
+            "modulation": "SVPWM",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SVPWM is not the SPWM model of the G-07 switching loss"
+        },
+        {
+          "id": "TV-G07-S3L-SM02",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation DPWM60 is not the SPWM model of the G-07 switching loss"
+        },
+        {
+          "id": "TV-G07-S3L-SM03",
+          "inputs": {
+            "modulation": "SPWM_3H",
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SPWM_3H is not the SPWM model of the G-07 switching loss"
+        },
+        {
+          "id": "TV-G07-S3L-SM04",
+          "inputs": {
+            "modulation": null,
+            "i_l_rms": 146.442681,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"
+        },
+        {
+          "id": "TV-G07-S3L-SM05",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_l_rms": null,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 125.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED: the modulation is checked first: a scheme the model does not cover is reported as such whatever else is missing"
+        },
+        {
+          "id": "TV-G07-S3L-S14",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_l_rms": 0.0,
+            "v_dc": 750.0,
+            "f_sw": 16000.0,
+            "e_sw_a_hi": "FIX_ESW",
+            "e_rr_a_hi": "FIX_ERR",
+            "e_sw_a_lo": "FIX_ESW",
+            "e_rr_a_lo": "FIX_ERR",
+            "e_sw_b_hi": "FIX_ESW",
+            "e_rr_b_hi": "FIX_ERR",
+            "e_sw_b_lo": "FIX_ESW",
+            "e_rr_b_lo": "FIX_ERR",
+            "e_sw_c_hi": "FIX_ESW",
+            "e_rr_c_hi": "FIX_ERR",
+            "e_sw_c_lo": "FIX_ESW",
+            "e_rr_c_lo": "FIX_ERR",
+            "k_v_a_hi": 1.0,
+            "k_vd_a_hi": 1.0,
+            "t_j_a_hi": 125.0,
+            "t_jd_a_hi": 125.0,
+            "n_a_hi": 1,
+            "k_v_a_lo": 1.0,
+            "k_vd_a_lo": 1.0,
+            "t_j_a_lo": 160.0,
+            "t_jd_a_lo": 125.0,
+            "n_a_lo": 1,
+            "k_v_b_hi": 1.0,
+            "k_vd_b_hi": 1.0,
+            "t_j_b_hi": 125.0,
+            "t_jd_b_hi": 125.0,
+            "n_b_hi": 1,
+            "k_v_b_lo": 1.0,
+            "k_vd_b_lo": 1.0,
+            "t_j_b_lo": 125.0,
+            "t_jd_b_lo": 125.0,
+            "n_b_lo": 1,
+            "k_v_c_hi": 1.0,
+            "k_vd_c_hi": 1.0,
+            "t_j_c_hi": 125.0,
+            "t_jd_c_hi": 125.0,
+            "n_c_hi": 1,
+            "k_v_c_lo": 1.0,
+            "k_vd_c_lo": 1.0,
+            "t_j_c_lo": 125.0,
+            "t_jd_c_lo": 125.0,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED negative (G-07 item 9, PR-S3LOSS-006): no current, so the loss is 0 W, but T_j = 160 °C is outside the curve temperatures (25…150 °C): OUT_OF_MODEL_RANGE, FORBIDDEN → no value"
+        }
+      ],
+      "vector_curves": {
+        "FIX_ESW": {
+          "axes": [
+            {
+              "name": "I_C",
+              "unit": "A",
+              "interpolation": "LINEAR",
+              "values": [
+                0,
+                50,
+                100,
+                150,
+                200,
+                250,
+                300,
+                350,
+                400
+              ]
+            },
+            {
+              "name": "T_j",
+              "unit": "degC",
+              "interpolation": "LINEAR",
+              "values": [
+                25,
+                125,
+                150
+              ]
+            }
+          ],
+          "value": {
+            "name": "E_sw",
+            "unit": "J",
+            "values": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.007,
+                0.01,
+                0.01075
+              ],
+              [
+                0.014,
+                0.02,
+                0.0215
+              ],
+              [
+                0.021,
+                0.03,
+                0.03225
+              ],
+              [
+                0.028,
+                0.04,
+                0.043
+              ],
+              [
+                0.035,
+                0.05,
+                0.05375
+              ],
+              [
+                0.042,
+                0.06,
+                0.0645
+              ],
+              [
+                0.049,
+                0.07,
+                0.07525
+              ],
+              [
+                0.056,
+                0.08,
+                0.086
+              ]
+            ]
+          },
+          "extrapolation": "FORBIDDEN",
+          "designator": "TYP",
+          "conditions": {
+            "V_CE": {
+              "value": 600,
+              "unit": "V"
+            }
+          },
+          "source": {
+            "page": 4,
+            "figure": "Fig. 2 (FIXTURE)",
+            "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+          },
+          "digitisation": {
+            "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+            "uncertainty": {
+              "rel": 0.0
+            }
+          }
+        },
+        "FIX_ERR": {
+          "axes": [
+            {
+              "name": "I_F",
+              "unit": "A",
+              "interpolation": "LINEAR",
+              "values": [
+                0,
+                50,
+                100,
+                150,
+                200,
+                250,
+                300,
+                350,
+                400
+              ]
+            },
+            {
+              "name": "T_j",
+              "unit": "degC",
+              "interpolation": "LINEAR",
+              "values": [
+                25,
+                125,
+                150
+              ]
+            }
+          ],
+          "value": {
+            "name": "E_rr",
+            "unit": "J",
+            "values": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0018,
+                0.003,
+                0.0033
+              ],
+              [
+                0.0036,
+                0.006,
+                0.0066
+              ],
+              [
+                0.0054,
+                0.009,
+                0.0099
+              ],
+              [
+                0.0072,
+                0.012,
+                0.0132
+              ],
+              [
+                0.009,
+                0.015,
+                0.0165
+              ],
+              [
+                0.0108,
+                0.018,
+                0.0198
+              ],
+              [
+                0.0126,
+                0.021,
+                0.0231
+              ],
+              [
+                0.0144,
+                0.024,
+                0.0264
+              ]
+            ]
+          },
+          "extrapolation": "FORBIDDEN",
+          "designator": "TYP",
+          "conditions": {
+            "V_R": {
+              "value": 600,
+              "unit": "V"
+            }
+          },
+          "source": {
+            "page": 6,
+            "figure": "Fig. 4 (FIXTURE)",
+            "note": "worksheets/run_worksheets.py (G-07 FIXTURE IGBT/diode SwitchModel)"
+          },
+          "digitisation": {
+            "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+            "uncertainty": {
+              "rel": 0.0
+            }
+          }
+        },
+        "FIX_ESW_NO_VREF": {
+          "axes": [
+            {
+              "name": "I_C",
+              "unit": "A",
+              "interpolation": "LINEAR",
+              "values": [
+                0,
+                50,
+                100,
+                150,
+                200,
+                250,
+                300,
+                350,
+                400
+              ]
+            },
+            {
+              "name": "T_j",
+              "unit": "degC",
+              "interpolation": "LINEAR",
+              "values": [
+                25,
+                125,
+                150
+              ]
+            }
+          ],
+          "value": {
+            "name": "E_sw",
+            "unit": "J",
+            "values": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.007,
+                0.01,
+                0.01075
+              ],
+              [
+                0.014,
+                0.02,
+                0.0215
+              ],
+              [
+                0.021,
+                0.03,
+                0.03225
+              ],
+              [
+                0.028,
+                0.04,
+                0.043
+              ],
+              [
+                0.035,
+                0.05,
+                0.05375
+              ],
+              [
+                0.042,
+                0.06,
+                0.0645
+              ],
+              [
+                0.049,
+                0.07,
+                0.07525
+              ],
+              [
+                0.056,
+                0.08,
+                0.086
+              ]
+            ]
+          },
+          "extrapolation": "FORBIDDEN",
+          "designator": "TYP",
+          "conditions": {},
+          "source": {
+            "page": 4,
+            "figure": "Fig. 2 (FIXTURE)",
+            "note": "FIXTURE vector curve: the E_sw curve without its V_CE test condition"
+          },
+          "digitisation": {
+            "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+            "uncertainty": {
+              "rel": 0.0
+            }
+          }
+        },
+        "FIX_ESW_VREF_0": {
+          "axes": [
+            {
+              "name": "I_C",
+              "unit": "A",
+              "interpolation": "LINEAR",
+              "values": [
+                0,
+                50,
+                100,
+                150,
+                200,
+                250,
+                300,
+                350,
+                400
+              ]
+            },
+            {
+              "name": "T_j",
+              "unit": "degC",
+              "interpolation": "LINEAR",
+              "values": [
+                25,
+                125,
+                150
+              ]
+            }
+          ],
+          "value": {
+            "name": "E_sw",
+            "unit": "J",
+            "values": [
+              [
+                0.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.007,
+                0.01,
+                0.01075
+              ],
+              [
+                0.014,
+                0.02,
+                0.0215
+              ],
+              [
+                0.021,
+                0.03,
+                0.03225
+              ],
+              [
+                0.028,
+                0.04,
+                0.043
+              ],
+              [
+                0.035,
+                0.05,
+                0.05375
+              ],
+              [
+                0.042,
+                0.06,
+                0.0645
+              ],
+              [
+                0.049,
+                0.07,
+                0.07525
+              ],
+              [
+                0.056,
+                0.08,
+                0.086
+              ]
+            ]
+          },
+          "extrapolation": "FORBIDDEN",
+          "designator": "TYP",
+          "conditions": {
+            "V_CE": {
+              "value": 0.0,
+              "unit": "V"
+            }
+          },
+          "source": {
+            "page": 4,
+            "figure": "Fig. 2 (FIXTURE)",
+            "note": "FIXTURE vector curve: the E_sw curve with its V_CE test condition 0 V"
+          },
+          "digitisation": {
+            "method": "FIXTURE: sampled exactly from the worksheet's piecewise-linear model (no digitisation)",
+            "uncertainty": {
+              "rel": 0.0
+            }
+          }
+        }
+      },
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.loss_switching_generic_v1_0_0:compute",
+        "source_sha256": "2668e9c6b13f6ca8f2bf6fc9175179883be7889e7c200cd59f67734e41f5df75"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-07",
+        "Rev 3.0 Part D D.3.1, D.8, D.11.3",
+        "worksheets/peep_methods.py (G-07)"
+      ]
+    },
+    {
+      "method": "loss.position_total",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L3",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "p_cond_t_a_hi",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_sw_t_a_hi",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_cond_d_a_hi",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_rr_d_a_hi",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "n_a_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "p_cond_t_a_lo",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_sw_t_a_lo",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_cond_d_a_lo",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_rr_d_a_lo",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "n_a_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "p_cond_t_b_hi",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_sw_t_b_hi",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_cond_d_b_hi",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_rr_d_b_hi",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "n_b_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "p_cond_t_b_lo",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_sw_t_b_lo",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_cond_d_b_lo",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_rr_d_b_lo",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "n_b_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "p_cond_t_c_hi",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_sw_t_c_hi",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_cond_d_c_hi",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_rr_d_c_hi",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "n_c_hi",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "p_cond_t_c_lo",
+          "definition": "pos.switch.p_cond_t",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_sw_t_c_lo",
+          "definition": "pos.switch.p_sw_t",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_cond_d_c_lo",
+          "definition": "pos.switch.p_cond_d",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "p_rr_d_c_lo",
+          "definition": "pos.switch.p_rr_d",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "n_c_lo",
+          "definition": "pos.switch.n_parallel",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "p_t_a_hi",
+          "definition": "pos.switch.p_t",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_d_a_hi",
+          "definition": "pos.switch.p_d",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_pos_a_hi",
+          "definition": "pos.switch.p_loss",
+          "bind": "child:leg[A]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_t_a_lo",
+          "definition": "pos.switch.p_t",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_d_a_lo",
+          "definition": "pos.switch.p_d",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_pos_a_lo",
+          "definition": "pos.switch.p_loss",
+          "bind": "child:leg[A]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_t_b_hi",
+          "definition": "pos.switch.p_t",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_d_b_hi",
+          "definition": "pos.switch.p_d",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_pos_b_hi",
+          "definition": "pos.switch.p_loss",
+          "bind": "child:leg[B]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_t_b_lo",
+          "definition": "pos.switch.p_t",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_d_b_lo",
+          "definition": "pos.switch.p_d",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_pos_b_lo",
+          "definition": "pos.switch.p_loss",
+          "bind": "child:leg[B]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_t_c_hi",
+          "definition": "pos.switch.p_t",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_d_c_hi",
+          "definition": "pos.switch.p_d",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_pos_c_hi",
+          "definition": "pos.switch.p_loss",
+          "bind": "child:leg[C]/S_hi",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_t_c_lo",
+          "definition": "pos.switch.p_t",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_d_c_lo",
+          "definition": "pos.switch.p_d",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_pos_c_lo",
+          "definition": "pos.switch.p_loss",
+          "bind": "child:leg[C]/S_lo",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "p_semis",
+          "definition": "inv.vsi2l.stage.p_semis",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "p_t[W], p_d[W], p_pos[W], p_semis[W] = f(p_cond_t[W], p_sw_t[W], p_cond_d[W], p_rr_d[W], n[1])",
+      "assumptions": [
+        "P_T = P_cond,T + P_sw,T and P_D = P_cond,D + P_rr,D per device (D.14.2)",
+        "Position loss n·(P_T + P_D): n equal parallel devices (OD-08 a)",
+        "Method key not in Part G: the sums D.14.2 forms inside SG-ET, given as outputs for the thermal and efficiency methods (RC-100)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-09,
+          "abs": 1e-06
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G07-S3L-T01",
+          "inputs": {
+            "p_cond_t_a_hi": 67.17,
+            "p_sw_t_a_hi": 263.69,
+            "p_cond_d_a_hi": 11.08,
+            "p_rr_d_a_hi": 79.11,
+            "n_a_hi": 1,
+            "p_cond_t_a_lo": 67.17,
+            "p_sw_t_a_lo": 263.69,
+            "p_cond_d_a_lo": 11.08,
+            "p_rr_d_a_lo": 79.11,
+            "n_a_lo": 1,
+            "p_cond_t_b_hi": 67.17,
+            "p_sw_t_b_hi": 263.69,
+            "p_cond_d_b_hi": 11.08,
+            "p_rr_d_b_hi": 79.11,
+            "n_b_hi": 1,
+            "p_cond_t_b_lo": 67.17,
+            "p_sw_t_b_lo": 263.69,
+            "p_cond_d_b_lo": 11.08,
+            "p_rr_d_b_lo": 79.11,
+            "n_b_lo": 1,
+            "p_cond_t_c_hi": 67.17,
+            "p_sw_t_c_hi": 263.69,
+            "p_cond_d_c_hi": 11.08,
+            "p_rr_d_c_hi": 79.11,
+            "n_c_hi": 1,
+            "p_cond_t_c_lo": 67.17,
+            "p_sw_t_c_lo": 263.69,
+            "p_cond_d_c_lo": 11.08,
+            "p_rr_d_c_lo": 79.11,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_t_a_hi": 330.86,
+              "p_d_a_hi": 90.19,
+              "p_pos_a_hi": 421.05,
+              "p_semis": 2526.3
+            }
+          },
+          "source": "DERIVED from the G-07 example table (SRC values 67.17, 263.69, 11.08, 79.11 W): P_T = P_cond,T + P_sw,T, P_D = P_cond,D + P_rr,D (D.14.2), position n·(P_T + P_D), stage Σ over six positions",
+          "tolerance_abs": 1e-06
+        },
+        {
+          "id": "TV-G07-S3L-T02",
+          "inputs": {
+            "p_cond_t_a_hi": 67.17,
+            "p_sw_t_a_hi": 263.69,
+            "p_cond_d_a_hi": 11.08,
+            "p_rr_d_a_hi": 79.11,
+            "n_a_hi": 3,
+            "p_cond_t_a_lo": 67.17,
+            "p_sw_t_a_lo": 263.69,
+            "p_cond_d_a_lo": 11.08,
+            "p_rr_d_a_lo": 79.11,
+            "n_a_lo": 1,
+            "p_cond_t_b_hi": 67.17,
+            "p_sw_t_b_hi": 263.69,
+            "p_cond_d_b_hi": 11.08,
+            "p_rr_d_b_hi": 79.11,
+            "n_b_hi": 1,
+            "p_cond_t_b_lo": 67.17,
+            "p_sw_t_b_lo": 263.69,
+            "p_cond_d_b_lo": 11.08,
+            "p_rr_d_b_lo": 79.11,
+            "n_b_lo": 1,
+            "p_cond_t_c_hi": 67.17,
+            "p_sw_t_c_hi": 263.69,
+            "p_cond_d_c_hi": 11.08,
+            "p_rr_d_c_hi": 79.11,
+            "n_c_hi": 1,
+            "p_cond_t_c_lo": 67.17,
+            "p_sw_t_c_lo": 263.69,
+            "p_cond_d_c_lo": 11.08,
+            "p_rr_d_c_lo": 79.11,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "outputs": {
+              "p_t_a_hi": 330.86,
+              "p_pos_a_hi": 1263.15,
+              "p_semis": 3368.4
+            }
+          },
+          "source": "DERIVED: three equal devices at one position (OD-08 a): the position loss is 3 × the device loss",
+          "tolerance_abs": 1e-06
+        },
+        {
+          "id": "TV-G07-S3L-T03",
+          "inputs": {
+            "p_cond_t_a_hi": 67.17,
+            "p_sw_t_a_hi": 263.69,
+            "p_cond_d_a_hi": 11.08,
+            "p_rr_d_a_hi": 79.11,
+            "n_a_hi": 1,
+            "p_cond_t_a_lo": 67.17,
+            "p_sw_t_a_lo": 263.69,
+            "p_cond_d_a_lo": 11.08,
+            "p_rr_d_a_lo": 79.11,
+            "n_a_lo": 1,
+            "p_cond_t_b_hi": 67.17,
+            "p_sw_t_b_hi": -1.0,
+            "p_cond_d_b_hi": 11.08,
+            "p_rr_d_b_hi": 79.11,
+            "n_b_hi": 1,
+            "p_cond_t_b_lo": 67.17,
+            "p_sw_t_b_lo": 263.69,
+            "p_cond_d_b_lo": 11.08,
+            "p_rr_d_b_lo": 79.11,
+            "n_b_lo": 1,
+            "p_cond_t_c_hi": 67.17,
+            "p_sw_t_c_hi": 263.69,
+            "p_cond_d_c_hi": 11.08,
+            "p_rr_d_c_hi": 79.11,
+            "n_c_hi": 1,
+            "p_cond_t_c_lo": 67.17,
+            "p_sw_t_c_lo": 263.69,
+            "p_cond_d_c_lo": 11.08,
+            "p_rr_d_c_lo": 79.11,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative: a negative loss"
+        },
+        {
+          "id": "TV-G07-S3L-T04",
+          "inputs": {
+            "p_cond_t_a_hi": 67.17,
+            "p_sw_t_a_hi": 263.69,
+            "p_cond_d_a_hi": 11.08,
+            "p_rr_d_a_hi": 79.11,
+            "n_a_hi": 1,
+            "p_cond_t_a_lo": 67.17,
+            "p_sw_t_a_lo": 263.69,
+            "p_cond_d_a_lo": 11.08,
+            "p_rr_d_a_lo": 79.11,
+            "n_a_lo": 1,
+            "p_cond_t_b_hi": 67.17,
+            "p_sw_t_b_hi": 263.69,
+            "p_cond_d_b_hi": 11.08,
+            "p_rr_d_b_hi": 79.11,
+            "n_b_hi": 1,
+            "p_cond_t_b_lo": 67.17,
+            "p_sw_t_b_lo": 263.69,
+            "p_cond_d_b_lo": 11.08,
+            "p_rr_d_b_lo": 79.11,
+            "n_b_lo": 1,
+            "p_cond_t_c_hi": 67.17,
+            "p_sw_t_c_hi": 263.69,
+            "p_cond_d_c_hi": 11.08,
+            "p_rr_d_c_hi": 79.11,
+            "n_c_hi": 1,
+            "p_cond_t_c_lo": 67.17,
+            "p_sw_t_c_lo": 263.69,
+            "p_cond_d_c_lo": 11.08,
+            "p_rr_d_c_lo": "OUT_OF_MODEL_RANGE",
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "OUT_OF_MODEL_RANGE"
+          },
+          "source": "DERIVED: a withheld upstream loss passes its status on (no total without it)"
+        },
+        {
+          "id": "TV-G07-S3L-T05",
+          "inputs": {
+            "p_cond_t_a_hi": 67.17,
+            "p_sw_t_a_hi": 263.69,
+            "p_cond_d_a_hi": 11.08,
+            "p_rr_d_a_hi": 79.11,
+            "n_a_hi": 1,
+            "p_cond_t_a_lo": 67.17,
+            "p_sw_t_a_lo": 263.69,
+            "p_cond_d_a_lo": 11.08,
+            "p_rr_d_a_lo": 79.11,
+            "n_a_lo": null,
+            "p_cond_t_b_hi": 67.17,
+            "p_sw_t_b_hi": 263.69,
+            "p_cond_d_b_hi": 11.08,
+            "p_rr_d_b_hi": 79.11,
+            "n_b_hi": 1,
+            "p_cond_t_b_lo": 67.17,
+            "p_sw_t_b_lo": 263.69,
+            "p_cond_d_b_lo": 11.08,
+            "p_rr_d_b_lo": 79.11,
+            "n_b_lo": 1,
+            "p_cond_t_c_hi": 67.17,
+            "p_sw_t_c_hi": 263.69,
+            "p_cond_d_c_hi": 11.08,
+            "p_rr_d_c_hi": 79.11,
+            "n_c_hi": 1,
+            "p_cond_t_c_lo": 67.17,
+            "p_sw_t_c_lo": 263.69,
+            "p_cond_d_c_lo": 11.08,
+            "p_rr_d_c_lo": 79.11,
+            "n_c_lo": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unknown number of parallel devices is UNKNOWN_INPUT"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.loss_position_total_v1_0_0:compute",
+        "source_sha256": "9d1858007e117e99e5396e55e00e078c91ced9f96be1513d3a572f7b95928440"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-07, G-08",
+        "Rev 3.0 Part D D.14.2"
+      ]
+    }
+  ]
+}

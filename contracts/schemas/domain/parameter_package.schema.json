@@ -49,6 +49,18 @@
             "properties": {"min": {"type": "number"}, "max": {"type": "number"},
                            "min_exclusive": {"type": "boolean"}, "max_exclusive": {"type": "boolean"}},
             "description": "Validity range of a SCALAR or INTERVAL value in the definition's canonical unit (NEW, S2-ST, PROPOSED: OI-063, PR-S2ST-003). A value outside it is refused at entry with PARAM_RANGE_VIOLATION, and a rule that reads such a value returns ERROR. Same shape as a method's validity_domain entry, plus max_exclusive"
+          },
+          "read_through": {
+            "description": "NEW (S3-COMP, DR-066, PROPOSED): the value is read through from the component revision assigned to the design object (B.8, E.4 provenance DATASHEET), never entered. Either a spec fact of the assigned revision (fact key of peep.components.vocabulary; designator; typed conditions; parallel = how the multiplicity of equal parallel devices combines, OD-08 a) or the assignment's multiplicity. Only for DESIGN_OBJECT, SCALAR, NOT_SETTABLE definitions",
+            "oneOf": [
+              {"type": "object", "additionalProperties": false, "required": ["fact"],
+               "properties": {"fact": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+                              "designator": {"enum": ["MIN", "TYP", "MAX", "NOM"]},
+                              "conditions": {"type": "object", "additionalProperties": {"type": "object", "required": ["value", "unit"], "additionalProperties": false, "properties": {"value": {"type": "number"}, "unit": {"type": "string"}}}},
+                              "parallel": {"enum": ["PER_DEVICE", "SUM", "DIVIDE"]}}},
+              {"type": "object", "additionalProperties": false, "required": ["assignment"],
+               "properties": {"assignment": {"const": "multiplicity"}}}
+            ]
           }
         },
         "allOf": [

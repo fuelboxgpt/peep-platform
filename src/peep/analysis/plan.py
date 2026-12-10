@@ -15,7 +15,9 @@ Resolution modes (D.11.1):
 No candidate is METHOD_BINDING_UNRESOLVED as well. Capability candidates (``capability``) match no method yet: method
 manifests declare no capabilities in S2-METH. Methods with status RETIRED are not candidates; DRAFT methods are (the
 owner publishes them, DR-055 item 2; RELEASE checks come with S2-REL, S2M-N-05). A method's applicability expression is
-evaluated by the run planner (D.11.2, S2-RUN), not here. Every write is a DRAFT edit with the N-115 version check, and
+not evaluated here, and not yet by the run planner either (D.11.2 evaluate_applicability; RC-090): a resolved method
+whose manifest declares one fails the run with APPLICABILITY_NOT_EVALUATED and is a P1 freeze finding
+(``runs.applicability_not_evaluated``, PR-S3PLAN-004); no shipped manifest declares one. Every write is a DRAFT edit with the N-115 version check, and
 an AI actor may not write (N-01: AI only proposes).
 """
 
@@ -39,7 +41,11 @@ from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
 #: Version of the analysis planner and method resolution (D.11.1), pinned in lockfile section E (DR-062; S2REL-N-02).
-PLANNER_VERSION = "1.1.0"     # 1.1.0 (S2-ST): the plan covers structural findings, validity ranges, coverage
+# 1.1.0 (S2-ST): the plan covers structural findings, validity ranges, coverage. 2.0.0 (S3-PLAN, DR-065): methods run in
+# dependency order (peep.analysis.planner), plan document version 2, status propagation per D.11.3. 2.1.0 (S3-ST,
+# PR-S3ST-001): every planned method output that is not OK makes the assessment INCOMPLETE (DR-064 item 12, OI-075 b,
+# APPROVED); the plan document is unchanged, so a frozen design replays in its own format and lists the version.
+PLANNER_VERSION = "2.1.0"
 
 _SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 

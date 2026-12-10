@@ -24,6 +24,30 @@ def find_bindable(c, revision: UUID, element_class: ElementClass, path: str) -> 
     return row[0] if row else None
 
 
+def resolve_bindable(c, revision: UUID, path: str) -> UUID | None:
+    """The id of the bindable that ``path`` names now (an object, a port, an active net, or a net alias; a net merged by
+    a binding resolves to the net it was merged into), or None (NEW, S3-ENV PR-S3ENV-001/013)."""
+    from peep.shared.paths import PathSyntaxError
+    from peep.shared.paths import parse as parse_path
+    try:
+        cls = parse_path(path).element_class
+    except PathSyntaxError:
+        return None
+    bid = find_bindable(c, revision, cls, path)
+    if bid is None:
+        return None
+    described = describe_bindable(c, revision, bid)
+    return None if described is None else described[0]
+
+
+def canonical_path(c, revision: UUID, path: str) -> str | None:
+    """The current path of the bindable that ``path`` names (``resolve_bindable``), or None when it names nothing (NEW,
+    S3-ENV PR-S3ENV-001: a value keyed by a typed path must be keyed by the bindable's current path, as entered values
+    are)."""
+    bid = resolve_bindable(c, revision, path)
+    return None if bid is None else element_paths(c, revision).get(bid)
+
+
 def describe_bindable(c, revision: UUID, bid: UUID) -> tuple[UUID, str, str] | None:
     """(id, kind, element key) of a bindable in the revision: object type key, port type key or net domain. A net that a
     binding merged resolves to the net it was merged into (PR-S1-001; ``merged_into`` is always the final net)."""

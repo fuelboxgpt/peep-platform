@@ -1,0 +1,939 @@
+{
+  "package": "params.core",
+  "version": "1.3.0",
+  "package_type": "PARAMETER",
+  "change_class": "MINOR",
+  "label": "S1 parameter definitions (S1 §4.5). Definitions SRC (Rev 1.1 §17.3; WP4A §8.5) as cited per definition; units, quantity identities, applies_to lists, default attributes and operating-variable names: FIXTURE where not stated in the sources. 'net.dc_rail.v_dc' and 'test.ac_3ph.i_out' are FIXTURE test definitions (S1 T1-25, T1-17). Version 1.1.0 (S2-METH, DR-055) adds the TC-05 / dc.min_voltage_2l inputs and output: port.ac_3ph.v_ll_rms_required, port.dc_bus.v_dc_lo, inv.vsi2l.stage.headroom (SRC: WP4A §11.4 TC-05 terms; G-04 items 5 and 9) and inv.vsi2l.stage.v_dc_min (G-04 output); units, contexts and attributes FIXTURE. Version 1.2.0 (S2-ST, stage review PR-S2ST-001 and -003; PROPOSED, pending the owner's answers D-1 and D-4): 'f_out' is no longer an operating variable (AIB Rev 1.1 §9.1: output frequency is configuration for a unit that runs at one selected frequency; S1 T2-18 / N-12a); validity ranges added to port.ac_3ph.v_ll_rms_required (> 0) and inv.vsi2l.stage.headroom (>= 0), the limits of the dc.min_voltage_2l validity domain (G-04). Version 1.3.0 (S3-METH-A; PROPOSED): inputs and outputs of the scalar methods of Part G G-01, G-02, G-03, G-04 (mod.index) and G-12 (SRC: item 5 'Inputs / outputs' of each method family); keys, units, contexts, applies_to lists and attributes FIXTURE where the sources do not state them. Rectifier source, ESR and chain-efficiency quantities are bound at the DC port they act on (no rectifier or capacitor data model before S3-COMP): FIXTURE placement. Reactive power is carried in VA (the unit library has no 'var'). No existing definition is changed.",
+  "operating_variables": [
+    "ambient_temperature",
+    "power_factor",
+    "v_in_min",
+    "v_in_max",
+    "v_battery",
+    "soc",
+    "overload_profile",
+    "p_out"
+  ],
+  "definitions": [
+    {
+      "key": "port.ac_3ph.v_ll_rms",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.v_ll_rms",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "Rev 1.1 §17.3; WP3 §3.1"
+    },
+    {
+      "key": "port.ac_3ph.pf",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.pf",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "Rev 1.1 §17.3"
+    },
+    {
+      "key": "port.dc_bus.v_dc",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.v_dc",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR",
+        "INTERVAL"
+      ],
+      "contexts": [
+        "OPERATING_POINT",
+        "ENVELOPE_AGGREGATE",
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "Rev 1.1 §17.3; WP4A §8.5"
+    },
+    {
+      "key": "net.dc_rail.v_dc",
+      "bindable_kind": "NET_INSTANCE",
+      "applies_to": [
+        "DC_RAIL_POS"
+      ],
+      "quantity_identity": "dc_bus.v_dc",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "label": "FIXTURE (S1 T1-25)"
+    },
+    {
+      "key": "inv.vsi2l.stage.f_sw",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.f_sw",
+      "unit": "Hz",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "WP4A §8.5"
+    },
+    {
+      "key": "inv.vsi2l.stage.t_dead",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.t_dead",
+      "unit": "s",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "DESIGN_VARIABLE",
+      "configurability": "ENTERED",
+      "source": "WP4A §8.5"
+    },
+    {
+      "key": "inv.vsi2l.stage.modulation",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.modulation",
+      "value_forms": [
+        "ENUM"
+      ],
+      "enum_values": [
+        "SPWM",
+        "SPWM_3H",
+        "SVPWM",
+        "DPWM60"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "SELECTABLE",
+      "source": "WP4A §8.5"
+    },
+    {
+      "key": "cell.halfbridge.i_rms",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "cell.halfbridge"
+      ],
+      "quantity_identity": "leg.i_rms",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "WP4A §8.5"
+    },
+    {
+      "key": "pos.switch.t_j",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "pos.switch"
+      ],
+      "quantity_identity": "switch.t_j",
+      "unit": "degC",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "Rev 1.1 §17.3; WP4A §8.5"
+    },
+    {
+      "key": "net.switching.dv_dt_max",
+      "bindable_kind": "NET_INSTANCE",
+      "applies_to": [
+        "SWITCHING_NODE"
+      ],
+      "quantity_identity": "node.dv_dt_max",
+      "unit": "V/s",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "ENVELOPE_AGGREGATE"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "Rev 1.1 §17.3; WP4A §8.5"
+    },
+    {
+      "key": "test.ac_3ph.i_out",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "test.ac.i_out",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "label": "FIXTURE (S1 T1-17)"
+    },
+    {
+      "key": "port.ac_3ph.v_ll_rms_required",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.v_ll_rms_required",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "WP4A §11.4 TC-05 (V_LL,req); G-04 item 5",
+      "label": "Required line-to-line RMS output voltage (an allocated requirement from S2-RUN on)",
+      "validity": {
+        "min": 0,
+        "min_exclusive": true
+      }
+    },
+    {
+      "key": "port.dc_bus.v_dc_lo",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.v_dc_lo",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "WP4A §11.4 TC-05 (V_dc,lo); G-02 item 13",
+      "label": "Lowest DC-link voltage in the context (e.g. minimum rectified input or end-of-discharge battery voltage)"
+    },
+    {
+      "key": "inv.vsi2l.stage.headroom",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.headroom",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "WP4A §11.4 TC-05 (headroom); G-04 item 5; AS-12",
+      "label": "Declared voltage headroom (fraction) of TC-05",
+      "validity": {
+        "min": 0
+      }
+    },
+    {
+      "key": "inv.vsi2l.stage.v_dc_min",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.v_dc_min",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-04 (dc.min_voltage_2l output)",
+      "label": "Minimum DC-link voltage for linear modulation (method output)"
+    },
+    {
+      "key": "port.ac_3ph.p",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.p",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-01 item 5 (P)",
+      "label": "Active power at the AC port"
+    },
+    {
+      "key": "port.ac_3ph.i_l_rms",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.i_l_rms",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-01 item 5 (I_L); ac.three_phase_current output",
+      "label": "Line current, RMS"
+    },
+    {
+      "key": "port.ac_3ph.s",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.s",
+      "unit": "VA",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-01 item 5 (S); ac.three_phase_power output",
+      "label": "Apparent power"
+    },
+    {
+      "key": "port.ac_3ph.q",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.q",
+      "unit": "VA",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-01 item 5 (Q); ac.three_phase_power output",
+      "label": "Reactive power magnitude (var, carried in VA)"
+    },
+    {
+      "key": "port.ac_3ph.eta_chain",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "AC_3PH_3W"
+      ],
+      "quantity_identity": "ac.eta_chain",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-12 (eff.chain output)",
+      "label": "Chain efficiency from the source up to this port"
+    },
+    {
+      "key": "inv.vsi2l.stage.m",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.m",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-04 item 5 (m); Part G common conventions",
+      "label": "Modulation index (phase-voltage fundamental peak over V_dc/2)"
+    },
+    {
+      "key": "inv.vsi2l.stage.eta",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.eta",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-12 (eff.stage output)",
+      "label": "Stage efficiency P_out/P_in"
+    },
+    {
+      "key": "inv.vsi2l.stage.p_loss",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "inv.vsi2l.stage"
+      ],
+      "quantity_identity": "stage.p_loss",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-12 (eff.stage output)",
+      "label": "Stage loss P_in − P_out"
+    },
+    {
+      "key": "port.dc_bus.p",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.p",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 item 5 (P); G-12 (P_in)",
+      "label": "DC power at the port"
+    },
+    {
+      "key": "port.dc_bus.i_ripple_rms",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.i_ripple_rms",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-03 item 5 (I_C,rms); ripple.dc_current_2l output",
+      "label": "RMS ripple current the port draws from the DC-link capacitor"
+    },
+    {
+      "key": "port.dc_bus.esr",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.esr",
+      "unit": "ohm",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 item 5 (ESR(f, T)); data requirement",
+      "label": "ESR of the DC-link capacitor bank on this bus at the dominant ripple frequency and temperature (entered until S3-COMP reads the capacitor's curve)"
+    },
+    {
+      "key": "port.dc_bus.p_esr",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.p_esr",
+      "unit": "W",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-03 item 5 (P_ESR); cap.esr_loss output",
+      "label": "ESR loss of the DC-link capacitor bank"
+    },
+    {
+      "key": "port.dc_bus.eta_chain_in",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.eta_chain_in",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-12 (efficiencies are INPUT/ASSUMED with provenance when no loss method is bound)",
+      "label": "Chain efficiency from the source up to this port (entered)"
+    },
+    {
+      "key": "port.dc_bus.src_v_ll_rms",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.src_v_ll_rms",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-02 item 5 (V_LL)",
+      "label": "Line-to-line RMS voltage of the three-phase source behind a six-pulse rectifier feeding this port"
+    },
+    {
+      "key": "port.dc_bus.src_f",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.src_f",
+      "unit": "Hz",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-02 item 5 (f)",
+      "label": "Frequency of the three-phase source behind the rectifier"
+    },
+    {
+      "key": "port.dc_bus.src_l_c",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.src_l_c",
+      "unit": "H",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-02 item 5 (L_c)",
+      "label": "Commutation (source) inductance per phase"
+    },
+    {
+      "key": "port.dc_bus.i_dc",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.i_dc",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-02 item 5 (I_d)",
+      "label": "Mean DC current at the port"
+    },
+    {
+      "key": "port.dc_bus.v_d0",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.v_d0",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-02 item 5 (V_d0); rec.six_pulse_diode output",
+      "label": "Ideal six-pulse average DC voltage (no overlap)"
+    },
+    {
+      "key": "port.dc_bus.v_peak",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.v_peak",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-02 item 5 (V̂); rec.six_pulse_diode output",
+      "label": "Capacitor-input peak-charging limit √2·V_LL"
+    },
+    {
+      "key": "port.dc_bus.v_overlap_drop",
+      "bindable_kind": "PORT_INSTANCE",
+      "applies_to": [
+        "DC_BUS_2W",
+        "DC_BUS_3W"
+      ],
+      "quantity_identity": "dc_bus.v_overlap_drop",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-02 equations; rec.six_pulse_with_overlap output",
+      "label": "Commutation-overlap voltage drop (3ωL_c/π)·I_d"
+    },
+    {
+      "key": "dcl.2w.stage.t_holdup",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.t_holdup",
+      "unit": "s",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 item 5 (Δt)",
+      "label": "Hold-up time"
+    },
+    {
+      "key": "dcl.2w.stage.v_holdup_start",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.v_holdup_start",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 item 5 (V₁)",
+      "label": "Bus voltage at the start of hold-up"
+    },
+    {
+      "key": "dcl.2w.stage.v_holdup_end",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.v_holdup_end",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 item 5 (V₂)",
+      "label": "Lowest bus voltage at the end of hold-up"
+    },
+    {
+      "key": "dcl.2w.stage.c_min_holdup",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.c_min_holdup",
+      "unit": "F",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-03 item 5 (C_min); dc.holdup output",
+      "label": "Minimum DC-link capacitance for hold-up"
+    },
+    {
+      "key": "dcl.2w.stage.v_precharge_source",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.v_precharge_source",
+      "unit": "V",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 precharge (V)",
+      "label": "Source voltage during precharge"
+    },
+    {
+      "key": "dcl.2w.stage.r_precharge",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.r_precharge",
+      "unit": "ohm",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 item 5 (R_pc)",
+      "label": "Precharge resistance"
+    },
+    {
+      "key": "dcl.2w.stage.c_dc",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.c_dc",
+      "unit": "F",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 item 5 (C)",
+      "label": "DC-link capacitance"
+    },
+    {
+      "key": "dcl.2w.stage.k_precharge",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.k_precharge",
+      "unit": "",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE"
+      ],
+      "behaviour": "INPUT",
+      "configurability": "ENTERED",
+      "source": "G-03 precharge (k)",
+      "label": "Fraction of the source voltage at which precharge ends"
+    },
+    {
+      "key": "dcl.2w.stage.precharge_i0",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.precharge_i0",
+      "unit": "A",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-03 item 5 (I₀); dc.precharge output",
+      "label": "Initial precharge current"
+    },
+    {
+      "key": "dcl.2w.stage.precharge_t",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.precharge_t",
+      "unit": "s",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-03 item 5 (t_x); dc.precharge output",
+      "label": "Time to reach the fraction k"
+    },
+    {
+      "key": "dcl.2w.stage.precharge_e_r",
+      "bindable_kind": "DESIGN_OBJECT",
+      "applies_to": [
+        "dcl.2w.stage"
+      ],
+      "quantity_identity": "dclink.precharge_e_r",
+      "unit": "J",
+      "value_forms": [
+        "SCALAR"
+      ],
+      "contexts": [
+        "DESIGN_WIDE",
+        "OPERATING_POINT"
+      ],
+      "behaviour": "DERIVED",
+      "configurability": "NOT_SETTABLE",
+      "source": "G-03 item 5 (E_R); dc.precharge output",
+      "label": "Energy dissipated in the precharge resistor up to k"
+    }
+  ]
+}

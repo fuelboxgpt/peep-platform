@@ -17,6 +17,7 @@ from typing import Any
 from uuid import UUID
 
 import psycopg
+from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
 from peep.analysis import revision_port as wp5_port
@@ -69,6 +70,7 @@ def _freeze_assessment(run) -> tuple[str, str]:
 WP2_COPY_TABLES: tuple[tuple[str, str], ...] = (
     ("wp2.lockfile_package_pin", "package_version_id"),
     ("wp2.lockfile_topology_pin", "stage_path"),
+    ("wp2.lockfile_component_pin", "assignment_path"),      # section D (S3-COMP)
 )
 COPY_ATTEMPTS = 3
 
@@ -212,7 +214,7 @@ class RevisionServiceImpl:
         with as_module(c, "peep_wp4a"):
             wp4a_port.copy_rows(c, self.tenant, source, target, id_map)
         ctx.check("create_draft")
-        for table, order in WP2_COPY_TABLES:                          # WP2's own tables: lockfile sections A and B
+        for table, order in WP2_COPY_TABLES:                          # WP2's own tables: lockfile sections A, B and D
             copy_table(c, table, order, source, target, id_map)
         copy_registry(c, self.tenant, source, target, id_map, "WP2")  # WP2's CONTENT: requirements (S2-RUN-a)
         copy_table(c, "req.requirement", "id", source, target, id_map)
@@ -380,6 +382,8 @@ class RevisionServiceImpl:
                       "passed, blocking, findings) VALUES (%s,%s,%s,%s,%s,%s,%s)",
                       (self.tenant, revision, eid, ch.precondition, ch.passed, blocking, Jsonb(list(ch.findings))))
         if passed:
+            with as_module(c, "peep_wp5"):                # PR-S3IMP-002: a frozen revision keeps no staleness cache
+                wp5_port.drop_stale_cache(c, revision)
             claim_edit(c, revision, None)                 # before the state change: TR-4 freezes the row once FROZEN
             self._transition(c, ctx, revision, "IN_REVIEW", "FROZEN")
             c.execute("UPDATE wp2.design_revision SET state = 'FROZEN', freeze_class = %s, frozen_at = now(), "
@@ -444,7 +448,8 @@ class RevisionServiceImpl:
         # what the verdict covers is said on every freeze result (PR-S2ST-002, D-2 option b)
         cov_line = wp5_runs.coverage_line(run.coverage) if run else None
         out.append((PreconditionResult("P5", True, tuple(p5 + open_findings + [run_line]
-                                                         + ([cov_line] if cov_line else []))), True))
+                                                         + ([cov_line] if cov_line else [])
+                                                         + self._unapproved_components(c, revision))), True))
         # P6: unconnected required terminals (CV-02) and, by GC-08, unbound required ports (PORT_UNBOUND, N-90);
         # reported for a WORKING freeze, blocking for RELEASE
         p6 = [f"{f[0]} {f[2]}" for f in fresh_sys if f[0] in ("CV-02", "PORT_UNBOUND")]
@@ -465,6 +470,7 @@ class RevisionServiceImpl:
                      "to draft and submit again")
         with as_module(c, "peep_wp5"):
             f += wp5_port.unpublished_methods(c, revision)
+        f += RevisionServiceImpl._unapproved_components(c, revision)     # H.3 (S3-COMP)
         if not f:
             return p1
         return PreconditionResult("P1", False, tuple(p1.findings) + tuple(f))
@@ -551,8 +557,58 @@ class RevisionServiceImpl:
         for st in sorted(set(current) & set(pinned)):
             if current[st] != pinned[st]["instantiated_structure_hash"]:
                 f.append(f"B {st}: instantiated_structure_hash differs from the stored structure")
-        # C per GC-01 (APPROVED): S1 has no analysis plan, so no binding is required and C is empty. D: no assignments.
+        # C per GC-01 (APPROVED): S1 has no analysis plan, so no binding is required and C is empty.
+        f += self._section_d_findings(c, revision)                  # D: the assignments, with their content (S3-COMP)
         return PreconditionResult("P1", not f, tuple(f)), stored
+
+    @staticmethod
+    def _section_d_findings(c, revision: UUID) -> list[str]:
+        """Section D equals the component assignments (path, component revision, multiplicity) and each pinned content
+        hash equals the one recomputed from the library rows (I-10; S3-COMP, DR-066). Call as ``peep_wp2``."""
+        from peep.components import ports as comp_port
+        pins = {p: (rid, n, h) for p, rid, n, h in lockfile.component_pins(c, revision)}
+        with as_module(c, "peep_wp4a"):
+            have = {a.path: (a.component_revision_id, a.multiplicity) for a in wp4a_port.assignments(c, revision)}
+        f = []
+        for path in sorted(set(pins) | set(have)):
+            if path not in pins:
+                f.append(f"section D has no pin for the component assignment at {path}")
+            elif path not in have:
+                f.append(f"section D pins {path}, which has no component assignment")
+            elif pins[path][:2] != have[path]:
+                f.append(f"section D pin of {path} differs from its component assignment")
+        with as_module(c, "peep_wp6"):
+            for path, (rid, _, h) in sorted(pins.items()):
+                now = comp_port.recomputed_hash(c, rid)
+                if now is None:
+                    f.append(f"section D {path}: pinned component revision {rid} no longer exists (content hash "
+                             f"{h[:12]}…)")
+                elif now != h:
+                    f.append(f"section D {path}: the component revision's content no longer gives the pinned content "
+                             f"hash ({h[:12]}…, recomputed {now[:12]}…)")
+        return f
+
+    @staticmethod
+    def _unapproved_components(c, revision: UUID) -> list[str]:
+        """Pinned component revisions that are not APPROVED_FOR_DESIGN (H.3: only those may be assigned in a design
+        intended for RELEASE freeze; in DRAFT and WORKING they are allowed and flagged)."""
+        from peep.components import ports as comp_port
+        out = []
+        pins = lockfile.component_pins(c, revision)
+        with as_module(c, "peep_wp4a"):
+            roles = {a.path: a.component_role for a in wp4a_port.assignments(c, revision)}
+        with as_module(c, "peep_wp6"):
+            for path, rid, _, _ in pins:
+                p = comp_port.pinnable(c, rid)
+                if p.approval != "APPROVED_FOR_DESIGN":
+                    # S3-MAG (PR-S3MAG-005, RC-109): a candidate core of the G-10 core search is a catalogue entry, not a
+                    # product part; the finding says so
+                    out.append(f"COMPONENT NOT APPROVED_FOR_DESIGN: {p.reference} at {path}"
+                               + (" (FIXTURE data)" if p.fixture else "")
+                               + (" — candidate core of the output-inductor core search (role CORE_CANDIDATE, a "
+                                  "catalogue entry of the design procedure, not a product part; RC-109)"
+                                  if roles.get(path) == "CORE_CANDIDATE" else ""))
+        return out
 
     @staticmethod
     def _p1_plan(c, revision: UUID, p1: PreconditionResult) -> PreconditionResult:
@@ -650,6 +706,8 @@ class RevisionServiceImpl:
             with as_module(c, "peep_wp5"):                        # section C: method hashes and resolutions (PR-S2REL-001)
                 method_find = wp5_port.method_pin_findings(c, revision, pins)
             mism.extend(method_find)
+            comp_find = [m for m in self._section_d_findings(c, revision) if "content" in m]   # D (S3-COMP)
+            mism.extend(comp_find)
             p2 = self._p2(c, revision)
             struct_ok = not doc["B"] or p2.passed
             if not struct_ok:
@@ -665,6 +723,11 @@ class RevisionServiceImpl:
                 content_ok = content_mod.content_hash(c, revision, row[0].strip()) == row[1].strip()
                 if not content_ok:
                     mism.append("content_hash differs from a recomputation of the stored content")
+            with as_module(c, "peep_wp3"):                      # S3-ENV (DR-071): generated points regenerate
+                gen_find = wp3_port.generation_findings(c, revision)
+            if gen_find:
+                content_ok = False
+                mism.extend(f"GENERATED_POINTS: {m}" for m in gen_find)
             ctx.check("verify_lockfile")
         replay = self._replay_hashes(ctx, revision, row[2])
         if "__error__" in replay:
@@ -674,7 +737,8 @@ class RevisionServiceImpl:
             if got != b["instantiated_structure_hash"]:
                 struct_ok = False
                 mism.append(f"{b['stage_path']}: re-instantiation gives instantiated_structure_hash {got}")
-        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok, not method_find)
+        return VerificationReport(revision, lf_ok, pkg_ok, struct_ok, tuple(mism), content_ok, not method_find,
+                                  not comp_find)
 
     # ------------------------------------------------------------------ S2-REL replay with integrity verification
     _REPLAY = ("SELECT id, design_revision_id, outcome, lockfile_hash, integrity, runtime, runs, created_at "
@@ -730,13 +794,16 @@ class RevisionServiceImpl:
             ver = None
             # the verification stopped: the failed part is false, the parts it never reached are null (PR-S2REL-015)
             integrity = {"lockfile_hash_ok": None, "package_hashes_ok": None, "structure_hashes_ok": None,
-                         "content_hash_ok": None, "method_hashes_ok": None, "stored_results_ok": None,
-                         "mismatches": [f"{e.code}: {e}"], "stopped": e.code}
+                         "content_hash_ok": None, "method_hashes_ok": None, "component_hashes_ok": None,
+                         "stored_results_ok": None,
+                         # one item per path, as for the other tamper cases, and no doubled code prefix (PR-S3COMP-022)
+                         "mismatches": list(e.details.get("mismatches") or [str(e)]), "stopped": e.code}
             integrity["structure_hashes_ok" if e.code == "STRUCTURE_HASH_MISMATCH" else "lockfile_hash_ok"] = False
         if ver is not None:
             integrity = {"lockfile_hash_ok": ver.lockfile_hash_ok, "package_hashes_ok": ver.package_hashes_ok,
                          "structure_hashes_ok": ver.structure_hashes_ok, "content_hash_ok": ver.content_hash_ok,
-                         "method_hashes_ok": ver.method_hashes_ok, "stored_results_ok": None,
+                         "method_hashes_ok": ver.method_hashes_ok, "component_hashes_ok": ver.component_hashes_ok,
+                         "stored_results_ok": None,
                          "mismatches": list(ver.mismatches)}
         with self._uow() as c:
             pinned = runtime.stored(c, revision)
@@ -745,7 +812,7 @@ class RevisionServiceImpl:
         rt = {"pinned": pinned, "now": now, "differences": diffs, "information": info,
               "note": None if pinned else "no runtime pins (frozen before OD-06)"}
         ok = all(integrity[k] for k in ("lockfile_hash_ok", "package_hashes_ok", "structure_hashes_ok", "content_hash_ok",
-                                        "method_hashes_ok"))
+                                        "method_hashes_ok", "component_hashes_ok"))
         if not ok:
             # the structure finding is the more specific one (S1 T2-15: an altered structure hash is STRUCTURE_HASH_MISMATCH)
             code = "STRUCTURE_HASH_MISMATCH" if integrity["structure_hashes_ok"] is False else "LOCKFILE_INTEGRITY_FAILURE"
@@ -880,5 +947,35 @@ class RevisionServiceImpl:
             except PortError as e:
                 for path, *_ in plan["stages"]:
                     out.setdefault(path, None)
-                out["__error__"] = f"{e.code}: {e}"
+                out["__error__"] = str(e)                   # str(e) is "CODE: message" (PR-S3COMP-022 sweep)
         return out
+
+
+# ---------------------------------------------------------------------- WP2's port for a selection scratch scope (S3-SEL)
+SCRATCH_VARIANT_PREFIX = "SCRATCH-SEL-"
+
+
+def scratch_copy(c, tenant: UUID, ctx: CallContext, source: UUID) -> UUID:
+    """A scratch DRAFT revision holding a copy of the DRAFT revision ``source`` (H.5 ``candidate_draft``; S3-SEL, DR-072
+    item 1), in a scratch variant of the same product (the variant allows one DRAFT). Call as ``peep_wp2`` inside the
+    selection service's transaction, which is always rolled back (``conn.transaction(force_rollback=True)``): the
+    scratch variant, revision and everything written to them never commit, so no scratch result can reach the design,
+    its freeze, its release check or replay. The copy is the S1 §6.3 copy through the owners' ports, verified (equal
+    paths, structure hashes and content by path or key); DERIVED or adopted values refuse it as for a child draft."""
+    if c.info.transaction_status != TransactionStatus.INTRANS:
+        raise RuntimeError("scratch_copy needs the selection service's open scratch transaction")
+    row = c.execute("SELECT r.state, v.product_id FROM wp2.design_revision r JOIN ws.product_variant v "
+                    "ON v.variant_id = r.variant_id WHERE r.id = %s", (source,)).fetchone()
+    if row is None:
+        raise PortError("REVISION_NOT_FOUND", f"design revision {source} not found")
+    if row[0] != "DRAFT":
+        raise PortError("REVISION_FROZEN" if row[0] in ("FROZEN", "SUPERSEDED") else "REVISION_NOT_EDITABLE",
+                        f"a selection evaluates candidates against a DRAFT revision (state {row[0]})")
+    variant, target = uuid.uuid4(), uuid.uuid4()
+    with as_module(c, "peep_ws"):
+        c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code) VALUES (%s,%s,%s,%s)",
+                  (tenant, variant, row[1], f"{SCRATCH_VARIANT_PREFIX}{variant.hex[:12].upper()}"))
+    c.execute("INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by) VALUES (%s,%s,%s,%s)",
+              (tenant, target, variant, ctx.actor.id))
+    RevisionServiceImpl(c, tenant)._copy(c, ctx, source, target)
+    return target

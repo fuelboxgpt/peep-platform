@@ -8,25 +8,35 @@ Checks at load (D.3.2, D.4): every input and output names a definition of a requ
 kind the definition binds to, and works in a unit of the definition's dimension; enum values are the definition's;
 outputs are DERIVED; listed errors are catalogued; the implementation entry resolves and its source hash matches;
 every test vector passes through the kernel (D.10: the vectors are the method's own acceptance).
+
+S3-LOSS (DR-068): an input may read a component curve (``source: component_curve``, D.3.1; ``curve_input``): it
+names no definition, binds ``self`` or ``child:<slot path>`` (a design object), names its curve key, its typed axes and
+value in their canonical units, and the typed test conditions it reads. Its test vectors give the curve by the name of
+an entry of the method's ``vector_curves`` (checked as the library checks a curve); any other text is a status.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import re
 import uuid
 from pathlib import Path
 from typing import Any
 
 from peep.analysis.evaluator import values as V
+from peep.components.curves import MAX_AXES
+from peep.components.vocabulary import DESIGNATORS, QUANTITIES
 from peep.parameters.units import UnitError
 from peep.shared.canonical import sha256_hex
 from peep.shared.errors import PortError
 
 from .base import STATUS_OK, KernelError, resolve_entry, verify_kernel
+from .curve_input import is_curve_input, vector_curve
 
 ROOT = Path(__file__).resolve().parents[4]
-_BIND_KIND = {"self": "DESIGN_OBJECT", "parent": "DESIGN_OBJECT", "port": "PORT_INSTANCE", "net": "NET_INSTANCE"}
+_BIND_KIND = {"self": "DESIGN_OBJECT", "parent": "DESIGN_OBJECT", "port": "PORT_INSTANCE", "net": "NET_INSTANCE",
+              "child": "DESIGN_OBJECT"}           # child:<slot path> (D.3.2; S3-COMP, DR-066)
 
 
 def _catalogue() -> set[str]:
@@ -70,6 +80,7 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
         for side in ("inputs", "outputs"):
             for ii, io in enumerate(m.get(side, [])):
                 _check_io(io, side, f"{mp}.{side}[{ii}]", defs, m, names, err)
+        _check_solver_group(m, mp, err)
         for code in m.get("errors", []):
             if code not in codes:
                 err(f"{mp}.errors", f"{code} is not in the error catalogue")
@@ -89,10 +100,65 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
     return errs
 
 
+def _check_solver_group(m, mp, err) -> None:
+    """D.3.2 solver requirements of a group owner (S3-THERM, DR-069): the group is one the method declares, the
+    unknowns are its own outputs, the initial guess reads one of its inputs."""
+    sg = m.get("solver_group")
+    own = {io.get("coupling") for side in ("inputs", "outputs") for io in m.get(side, [])} - {None}
+    if len(own) > 1:
+        err(f"{mp}", f"declares several solver groups {sorted(own)}; a method takes part in one")
+    if sg is None:
+        return
+    if sg["group"] not in own:
+        err(f"{mp}.solver_group.group", f"{sg['group']} is not declared by any coupling of the method's inputs or outputs")
+    outs = {o["name"] for o in m.get("outputs", [])}
+    for u in sg["unknowns"]:
+        if u not in outs:
+            err(f"{mp}.solver_group.unknowns", f"{u} is not an output of the method")
+    if sg["initial_guess"]["input"] not in {i["name"] for i in m.get("inputs", [])}:
+        err(f"{mp}.solver_group.initial_guess", f"{sg['initial_guess']['input']} is not an input of the method")
+
+
+def _check_curve_io(io, side, path, err) -> None:
+    """A component-curve input (D.3.1 ``source: component_curve``; S3-LOSS, DR-068)."""
+    if side != "inputs":
+        err(path, "a component curve can only be an input")
+    if io.get("definition") is not None:
+        err(path, "a component-curve input names no parameter definition (it reads the assigned component's curve)")
+    if io.get("form") != "CURVE":
+        err(path, "a component-curve input has the form CURVE")
+    bind = io.get("bind", "self")
+    if _BIND_KIND.get(bind.split(":", 1)[0]) != "DESIGN_OBJECT" or bind == "parent":
+        err(path, f"bind {bind} does not reach a component position (self or child:<slot path>)")
+    if not re.match(r"^[a-z][a-z0-9_]{0,63}$", io.get("curve") or ""):
+        err(path, "curve: the key of the component curve to read")
+    for field, size in (("axes", (1, MAX_AXES)), ("value", (1, 1))):
+        named = io.get(field)
+        if not isinstance(named, dict) or not size[0] <= len(named) <= size[1]:
+            err(path, f"{field}: {size[0]} to {size[1]} typed quantities with their units")
+            continue
+        for q, unit in named.items():
+            if QUANTITIES.get(q) is None:
+                err(path, f"{field}: {q!r} is not a typed quantity ({', '.join(sorted(QUANTITIES))})")
+            elif unit != QUANTITIES[q]:
+                err(path, f"{field}: {q} is given to kernels in its canonical unit {QUANTITIES[q]!r}, not {unit!r}")
+    for q in io.get("conditions", []):
+        if QUANTITIES.get(q) is None:
+            err(path, f"conditions: {q!r} is not a typed quantity")
+    if io.get("designator", "TYP") not in DESIGNATORS:
+        err(path, f"designator {io.get('designator')!r} is not one of {', '.join(DESIGNATORS)}")
+
+
 def _check_io(io, side, path, defs, m, names, err) -> None:
     if io["name"] in names:
         err(path, f"duplicate input/output name {io['name']}")
     names.add(io["name"])
+    if is_curve_input(io):
+        _check_curve_io(io, side, path, err)
+        return
+    if io.get("form") == "CURVE":
+        err(path, "the form CURVE needs source component_curve")
+        return
     key = io.get("definition")
     if key is None:
         err(path, "names no parameter definition (global keys are not allowed, C-4)")
@@ -123,9 +189,26 @@ def _check_io(io, side, path, defs, m, names, err) -> None:
         err(path, f"output {key} must be a DERIVED definition, not {d['behaviour']}")
 
 
+def vector_inputs(m: dict, vec: dict) -> dict[str, list[Any]]:
+    """The kernel inputs of one test vector as one context. A component-curve input names an entry of the method's
+    ``vector_curves``, given to the kernel as the run gives a curve (``curve_input.CurveInput``); any other value
+    (a status name, None) is passed as it is."""
+    curves = m.get("vector_curves") or {}
+    out: dict[str, list[Any]] = {}
+    for io in m["inputs"]:
+        x = vec["inputs"].get(io["name"])
+        if is_curve_input(io) and isinstance(x, str) and x in curves:
+            x = vector_curve(curves[x])
+        out[io["name"]] = [x]
+    return out
+
+
 def run_vector(kernel, m: dict, vec: dict) -> str | None:
     """Run one test vector as a single context; None when it matches."""
-    inputs = {io["name"]: [vec["inputs"].get(io["name"])] for io in m["inputs"]}
+    try:
+        inputs = vector_inputs(m, vec)
+    except PortError as e:
+        return f"vector curve refused: {e.message}"
     try:
         res = kernel(inputs)
     except Exception as e:  # noqa: BLE001 - a kernel fault is a load problem, reported, not raised

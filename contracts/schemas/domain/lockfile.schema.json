@@ -171,17 +171,32 @@
         "additionalProperties": false,
         "required": [
           "assignment_path",
-          "component_revision"
+          "component_revision",
+          "multiplicity",
+          "content_hash"
         ],
         "properties": {
           "assignment_path": {
             "$ref": "../common/path.schema.json"
           },
           "component_revision": {
-            "$ref": "../common/ids.schema.json#/$defs/package_version_ref"
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9_-]{1,39}:[A-Z0-9]+#[A-Za-z0-9][A-Za-z0-9._-]{0,39}$",
+            "description": "B.8 identity mfr:MPN#spec_revision (S3-COMP; was package_version_ref: a component revision is MOD-07 knowledge, not a package version; RC-093)"
+          },
+          "multiplicity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Equal parallel devices of the assignment (OD-08 a; NEW, S3-COMP)"
+          },
+          "content_hash": {
+            "$ref": "../common/ids.schema.json#/$defs/sha256",
+            "description": "SHA-256 of the component revision's content (identity, datasheet record, facts, curves), fixed when it was locked (I-10; NEW, S3-COMP; M_data names datasheet_sha256: RC-093)"
           }
         }
-      }
+      },
+      "description": "Component revision pins of the revision's component assignments (I-10; S3-COMP, DR-066)"
     },
     "E": {
       "type": "object",

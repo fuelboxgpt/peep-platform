@@ -1,8 +1,11 @@
 """MOD-05 parameter routes. N.2: ``PUT /revisions/{id}/parameters`` (batch upsert by (path, definition, context)),
 ``POST /revisions/{id}/envelopes``. NEW: ``POST /revisions/{id}/contexts`` (N-100; the DESIGN_WIDE context, GB-03).
-``POST /envelopes/{id}:generate`` is not served: S1 has no generator (owner question, RESULT CL-07b).
+``POST /envelopes/{id}:generate`` (N.2) is served from S3-ENV (DR-071, PROPOSED; was not served in S1, CL-07b OQ-3),
+with the NEW read ``GET /envelopes/{id}``.
 NEW reads for the web UI (task UI-01b, APPROVED owner 2026-12-08): ``GET /revisions/{id}/contexts`` (N-113),
-``GET /revisions/{id}/parameters`` (N-114), ``GET /parameter-definitions`` (N-121)."""
+``GET /revisions/{id}/parameters`` (N-114), ``GET /parameter-definitions`` (N-121).
+NEW (task S3-IMP, DR-067, PROPOSED; N.2 example, RC-088 option c): the ``PUT /parameters`` response carries ``impact``,
+what the save made stale (WP5's impact service, before and after the save)."""
 
 from __future__ import annotations
 
@@ -11,6 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
 
+from peep.analysis.impact import ImpactServiceImpl
 from peep.api.deps import PageDep, RevisionWriteDep, Session, SessionDep, edited, paginate
 from peep.api.models import (
     ContextIn,
@@ -21,6 +25,12 @@ from peep.api.models import (
     DefinitionPage,
     EntityOut,
     EnvelopeIn,
+    EnvelopeOut,
+    EnvelopeSummaryOut,
+    GeneratedPointOut,
+    GenerationIn,
+    GenerationOut,
+    ImpactSummaryOut,
     ParameterItemIn,
     ParameterOut,
     ParameterPage,
@@ -31,6 +41,7 @@ from peep.api.models import (
     WrittenOut,
 )
 from peep.design_model.ports import ParameterAttributes, ParameterValue, ParameterWrite
+from peep.parameters.generation import EnvelopeGenerationImpl, EnvelopeView
 from peep.parameters.service import ParameterReadsImpl, ParameterRow, ParameterServiceImpl
 from peep.shared.errors import PortError
 from peep.shared.ids import DesignRevisionId
@@ -91,14 +102,52 @@ def create_envelope(revision_id: UUID, body: EnvelopeIn, s: RevisionWriteDep, re
     return ContextsOut(contexts=[EntityOut(id=r.id, kind=r.kind.value, revision_id=r.revision) for r in refs])
 
 
+def _envelope_out(v: EnvelopeView) -> EnvelopeOut:
+    return EnvelopeOut(id=v.id, revision_id=v.revision, key=v.key, variables=v.variables, generation=v.generation,
+                       points=[GeneratedPointOut(**p.__dict__) for p in v.points], named_points=v.named_points)
+
+
+@router.post("/envelopes/{envelope_id}:generate", response_model=GenerationOut,
+             summary="Store the envelope's generation specification and (re)generate its operating points (N.2; S3-ENV)")
+def generate_envelope(envelope_id: UUID, s: RevisionWriteDep, response: Response,
+                      body: GenerationIn | None = None) -> GenerationOut:
+    gen = EnvelopeGenerationImpl(s.conn, s.tenant)
+    revision = gen.revision_of(s.ctx, envelope_id)             # 404 for an unknown or another tenant's envelope
+    impact = ImpactServiceImpl(s.conn, s.tenant)               # WP5 (S3-IMP): staleness before and after
+    before = impact.before_save(s.ctx, revision)
+    with edited(response, revision):
+        r = gen.generate(s.ctx, envelope_id, None if body is None else {k: x for k, x in body.model_dump(exclude_unset=True).items() if not (k == 'max_points' and x is None)})
+    summary = impact.after_save(s.ctx, revision, before, f"/api/v1/revisions/{revision}/impact")
+    return GenerationOut(envelope=_envelope_out(r.envelope), added=r.added, removed=r.removed, kept=r.kept,
+                         moved=r.moved, reasons=r.reasons, changed=r.changed, impact=ImpactSummaryOut(**summary))
+
+
+@router.get("/revisions/{revision_id}/envelopes", response_model=list[EnvelopeSummaryOut],
+            summary="The revision's operating envelopes by key, with specification and point count (NEW S3-ENV)")
+def list_envelopes(revision_id: UUID, s: SessionDep) -> list[EnvelopeSummaryOut]:
+    return [EnvelopeSummaryOut(id=v.id, revision_id=v.revision, key=v.key, variables=v.variables, generation=v.generation,
+                               generated_points=len(v.points), named_points=v.named_points)
+            for v in EnvelopeGenerationImpl(s.conn, s.tenant).list(s.ctx, revision_id)]
+
+
+@router.get("/envelopes/{envelope_id}", response_model=EnvelopeOut,
+            summary="An operating envelope with its generation specification and generated points (NEW S3-ENV)")
+def get_envelope(envelope_id: UUID, s: SessionDep) -> EnvelopeOut:
+    return _envelope_out(EnvelopeGenerationImpl(s.conn, s.tenant).get(s.ctx, envelope_id))
+
+
 @router.put("/revisions/{revision_id}/parameters", response_model=ParametersOut,
             summary="Batch upsert of parameter values by (path, definition, context), one transaction (N.2)")
 def put_parameters(revision_id: UUID, body: ParametersIn, s: RevisionWriteDep, response: Response) -> ParametersOut:
+    items = [_write(x, i) for i, x in enumerate(body.values)]
+    impact = ImpactServiceImpl(s.conn, s.tenant)               # WP5 (S3-IMP): staleness before and after the save
+    before = impact.before_save(s.ctx, revision_id)
     with edited(response, revision_id):
-        items = [_write(x, i) for i, x in enumerate(body.values)]
         refs = _svc(s).set_parameters(s.ctx, DesignRevisionId(revision_id), items)
+    summary = impact.after_save(s.ctx, revision_id, before, f"/api/v1/revisions/{revision_id}/impact")
     return ParametersOut(written=[WrittenOut(instance_id=r.id, path=x.path, definition=x.definition, context=x.context)
-                                  for r, x in zip(refs, body.values, strict=True)])
+                                  for r, x in zip(refs, body.values, strict=True)],
+                         impact=ImpactSummaryOut(**summary))
 
 
 def _reads(s: Session) -> ParameterReadsImpl:

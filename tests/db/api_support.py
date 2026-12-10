@@ -25,7 +25,22 @@ from peep.knowledge.loader import load_file, publish_package
 ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packages" / "fixtures"
 PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0", "sys.roots@1.0.0", "topo.dclinks@1.0.0",
-            "params.core@1.0.0", "params.core@1.1.0", "params.core@1.2.0", "topo.inverters@2.4.0", "methods.modulation@1.0.0"]   # S2-METH
+            "params.core@1.0.0", "params.core@1.1.0", "params.core@1.2.0", "topo.inverters@2.4.0", "methods.modulation@1.0.0",   # S2-METH
+            # S3-METH-A: scalar method packages, their definitions and the topology versions that bind them
+            "params.core@1.3.0", "methods.ac@1.0.0", "methods.modindex@1.0.0", "methods.dclink@1.0.0",
+            "methods.rectifier@1.0.0", "methods.efficiency@1.0.0", "topo.inverters@2.5.0", "topo.dclinks@1.1.0",
+            # S3-COMP: read-through definitions and TC-03 inputs; TC-03 on switch positions
+            "params.core@1.4.0", "topo.inverters@2.6.0",
+            # S3-LOSS: G-07 method package, its definitions and the topology version that binds it
+            "params.core@1.5.0", "methods.losses@1.0.0", "topo.inverters@2.7.0",
+            # S3-THERM: G-08 thermal method owning solver group SG-ET, coupled loss methods, T_j-limit rules
+            "params.core@1.6.0", "methods.losses@1.1.0", "methods.thermal@1.0.0", "topo.inverters@2.11.0",
+            # S3-MAG: magnetics and output-filter definitions, methods, and the topology version that attaches them
+            "params.magnetics@1.0.0", "methods.magnetics@1.0.0", "topo.inverters@2.10.0",
+            # S3-INT: the merged topology version (losses, SG-ET thermal loop, magnetics and filter)
+            "topo.inverters@2.12.0",
+            # S3-ST: the envelope core choice marked context_scope ENVELOPE (PR-S3ST-002); the flux-limit rule (Q-2)
+            "methods.magnetics@1.1.0", "topo.inverters@2.13.0"]
 APP_PASSWORD = "fixture-app-password-0123456789"      # FIXTURE: throwaway test database only
 BASE_URL = "http://127.0.0.1:8080"
 

@@ -104,7 +104,8 @@ def compare(pinned: dict[str, Any], now: dict[str, Any]) -> tuple[list[str], lis
 def run_runtime_differences(manifest: dict[str, Any], pinned: dict[str, Any], label: str = "pinned") -> list[str]:
     """Differences between a calculation run's runtime manifest (evaluator, unit library, Python) and section E.
 
-    The run manifest (S2-RUN-b) names the evaluator by its bare version and the unit library as ``pint <version>``."""
+    The run manifest (S2-RUN-b) names the evaluator by its bare version and the unit library as ``pint <version>``;
+    from S3-PLAN on it also names the planner by its bare version."""
     out = []
     ev = pinned["evaluator"].removeprefix("peep-evaluator ")
     if manifest.get("evaluator") != ev:
@@ -113,4 +114,8 @@ def run_runtime_differences(manifest: dict[str, Any], pinned: dict[str, Any], la
         out.append(f"unit_library: run {manifest.get('unit_library')}, {label} {pinned['unit_library']}")
     if manifest.get("python") != pinned["python"]:
         out.append(f"python: run {manifest.get('python')}, {label} {pinned['python']}")
+    # runs name the planner from S3-PLAN on (DR-065); a run stored before carries none and is not compared
+    pl = pinned["planner"].removeprefix("peep-planner ")
+    if "planner" in manifest and manifest["planner"] != pl:
+        out.append(f"planner: run {manifest['planner']}, {label} {pl}")
     return out

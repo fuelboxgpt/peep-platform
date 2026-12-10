@@ -135,11 +135,11 @@ def test_n14_a_newer_definition_version_does_not_get_round_the_lock(stack):
         return [(p["definition_version"], p["value"]["value"]) for p in
                 s.call("GET", f"/revisions/{rev}/parameters", 200, params={"limit": 200})["items"]
                 if p["definition"] == HEADROOM]
-    assert rows() == [("1.2.0", 0.07)]                                          # one value, not two
+    assert rows() == [("1.6.0", 0.07)]                 # one value, not two (newest: 1.6.0 since S3-THERM)
     s.call("POST", f"/revisions/{rev}/milestones", 201, json={"lock_stage": "REQUIREMENTS_BASELINE"})
     problem(put(s, rev, old | {"value": v(0.2, "")}), 409, "LOCK_STAGE_PASSED")
     problem(put(s, rev, new | {"value": v(0.2, ""), "lock_stage": "NONE"}), 409, "LOCK_STAGE_PASSED")
-    assert rows() == [("1.2.0", 0.07)]
+    assert rows() == [("1.6.0", 0.07)]
 
 
 def test_n14_a_milestone_is_recorded_once_in_order_on_a_draft_only(stack, database):
@@ -468,7 +468,11 @@ def test_a_rule_reading_an_out_of_range_headroom_is_error_and_the_assessment_inc
         method_out_of_range(op) for op in (OP1, OP2)]
     r = tc05(results(s, out["id"]))
     assert (r["result"], r["code"], r["margin"]) == ("ERROR", "PARAM_RANGE_VIOLATION", None)
+    # the envelope rule reads headroom at DESIGN_WIDE (outside its aggregation), so that context is checked too
+    # (PR-S3IMP-009); the points read the DESIGN_WIDE value as well
     assert r["explanation"]["trace"] == [
+        (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
+         "context DESIGN_WIDE)"),
         (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
         f"context {OP1})"),
         (f"PARAM_RANGE_VIOLATION: {HEADROOM} = -0.1 is outside its declared validity range (>= 0) (at {STAGE}, "
@@ -731,7 +735,10 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
     for method, path in sorted(ROUTE_MAP):
         if method != "GET" or "{" not in path or path.startswith("/assets"):
             continue
-        for name in ("revision_id", "run_id", "report_id", "variant_id", "product_id", "project_id", "key"):
+        for name in ("revision_id", "run_id", "report_id", "variant_id", "product_id", "project_id", "key",
+                     "component_id",                                      # S3-COMP library routes
+                     "envelope_id",                                       # S3-ENV envelope reads
+                     "selection_id"):                                     # S3-SEL selection reports
             path = path.replace("{" + name + "}", str(uuid.uuid4()))
         assert "{" not in path, path
         r = s.client.get(path)
@@ -882,7 +889,9 @@ def old_install(database):
     """FIXTURE: an install whose newest parameter package is params.core 1.1.0, which declares no validity range —
     the state of every install before S2-ST. ``publish(s, "params.core@1.2.0")`` is then the upgrade."""
     s = Stack(database, uuid.uuid4().hex[:6], publish=False)
-    publish(s, *[p for p in PACKAGES if p != "params.core@1.2.0"])
+    # S3-PLAN merge: only the packages of an install before S2-ST; params.core 1.3.0 (S3-METH-A) declares the range too
+    s2 = PACKAGES[:PACKAGES.index("methods.modulation@1.0.0") + 1]
+    publish(s, *[p for p in s2 if p != "params.core@1.2.0"])
     return s
 
 
@@ -901,6 +910,11 @@ def adopted(definition, rng):
 
 def working_freeze(s, rev):
     return s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"})
+
+
+#: the newest params.core of a full install is 1.6.0 (S3-THERM; 1.5.0 S3-LOSS; 1.4.0 S3-COMP; 1.3.0 S3-METH-A), which
+#: keeps the 1.2.0 ranges
+NEWEST_CORE = "1.6.0"
 
 
 def test_values_that_name_the_older_package_do_not_get_a_negative_requirement_past_the_range(stack, database):
@@ -934,12 +948,12 @@ def test_values_that_name_the_older_package_do_not_get_a_negative_requirement_pa
     # in range it allocates, and the allocation records the package that declares the range (option a)
     assert s.client.put(f"/api/v1/revisions/{rev}/requirements/REQ-AC-01", json=REQ | {"value": 415}).status_code == 200
     assert s.client.post(f"/api/v1/revisions/{rev}/allocations", json=DIRECT).status_code == 201
-    assert params_core_pins(database, rev) == ["1.1.0", "1.2.0"]
+    assert params_core_pins(database, rev) == ["1.1.0", NEWEST_CORE]
     problem(s.client.put(f"/api/v1/revisions/{rev}/requirements/REQ-AC-01", json=REQ | {"value": -415}),
             422, "PARAM_RANGE_VIOLATION")
     items = s.call("GET", f"/revisions/{rev}/parameters", 200, params={"limit": 200})["items"]
     assert {p["definition_version"] for p in items} == {"1.1.0"}           # the values still name the older version
-    # sweep: the service read finds the value by its definition key although the design now also pins 1.2.0
+    # sweep: the service read finds the value by its definition key although the design now also pins the newest
     from peep.parameters.service import ParameterServiceImpl
     from peep.shared.actors import Actor, ActorKind
     from peep.shared.context import CallContext
@@ -954,7 +968,7 @@ def test_values_that_name_the_older_package_do_not_get_a_negative_requirement_pa
     s.call("POST", f"/revisions/{rev}:submit", 200)
     assert freeze(s, rev)["assessment"] == "PASS"
     a = [(x["package_id"], x["version"]) for x in s.call("GET", f"/revisions/{rev}/lockfile", 200)["A"]]
-    assert ("params.core", "1.1.0") in a and ("params.core", "1.2.0") in a
+    assert ("params.core", "1.1.0") in a and ("params.core", NEWEST_CORE) in a
     assert s.call("POST", f"/revisions/{rev}:replay", 201)["outcome"] == "REPRODUCED"
 
 
@@ -1098,7 +1112,10 @@ def software_before_s2st(monkeypatch):
     real = runs.plan_document
     with monkeypatch.context() as m:
         m.setattr(plan_mod, "PLANNER_VERSION", "1.0.0")
-        m.setattr(runs, "plan_document", lambda c, rev, inputs, res: runs.plan_document_1_0(real(c, rev, inputs, res)))
+        # S3-PLAN: that software stored plan format 1 (no plan version in the run manifest, evaluator 1.0.0)
+        m.setattr(runs, "PLAN_VERSION", 1)
+        m.setattr(runs, "plan_document", lambda c, rev, inputs, res, *a, **k: runs.plan_document_1_0(
+            real(c, rev, inputs, res, 1)))
         m.setattr(runs, "out_of_range_outputs", lambda outputs: [])
         yield
 
@@ -1120,7 +1137,7 @@ def frozen_before_s2st(s, database, monkeypatch, **design):
     return rev, out, fz
 
 
-PLANNER_DIFF = ["planner: pinned peep-planner 1.0.0, now peep-planner 1.1.0"]
+PLANNER_DIFF = ["planner: pinned peep-planner 1.0.0, now peep-planner 2.1.0"]
 
 
 def test_a_design_frozen_by_planner_1_0_is_re_run_on_replay_and_reproduces(stack, database, monkeypatch):

@@ -1,0 +1,144 @@
+{
+  "label": "FIXTURE selection candidates (S3-SEL, DR-072). Illustrative variants DERIVED from the FIXTURE devices of fixture_devices.json by the factors stated per variant (a fact or curve value multiplied, or a fact set); NOT manufacturer data. Part numbers are fictitious (prefix FIX-). They exist to exercise the selection service: a dominated, a dominating, a trade-off, a tie, a T_j-limit failure, a non-converging loop and a second feasible core.",
+  "variants": [
+    {
+      "mpn": "FIX-IGBTMOD-1200-300-LSW",
+      "base": "FIX-IGBTMOD-1200-300",
+      "description": "FIXTURE selection candidate: the FIXTURE 1,200 V module with 10 % lower switching energy (E_sw curve and reference value x 0.9)",
+      "fact_scale": {
+        "e_sw_ref": 0.9
+      },
+      "curve_scale": {
+        "e_sw_vs_ic_tj": 0.9
+      },
+      "spec_revision": "A",
+      "datasheet": {
+        "revision_label": "FIX-IGBTMOD-1200-300-LSW rev A",
+        "sha256": "94a44b35d6c1283f15ceaf30f1e35a1cb2707c400596387ffb5cda18214391c1",
+        "retrieved_on": "2026-12-09",
+        "source_url": null
+      }
+    },
+    {
+      "mpn": "FIX-IGBTMOD-1200-300-LSW-TWIN",
+      "base": "FIX-IGBTMOD-1200-300",
+      "description": "FIXTURE selection candidate: identical data to FIX-IGBTMOD-1200-300-LSW under another part number (tie-break case)",
+      "fact_scale": {
+        "e_sw_ref": 0.9
+      },
+      "curve_scale": {
+        "e_sw_vs_ic_tj": 0.9
+      },
+      "spec_revision": "A",
+      "datasheet": {
+        "revision_label": "FIX-IGBTMOD-1200-300-LSW-TWIN rev A",
+        "sha256": "50225cbbb3abd11d4bb453d6aebcfec5d70021c08b0238bd9a55bab5c50fff2f",
+        "retrieved_on": "2026-12-09",
+        "source_url": null
+      }
+    },
+    {
+      "mpn": "FIX-IGBTMOD-1200-300-LSW150",
+      "base": "FIX-IGBTMOD-1200-300",
+      "description": "FIXTURE selection candidate: 20 % lower switching energy (x 0.8) but a 150 degC junction rating (lower loss, smaller T_j margin)",
+      "fact_scale": {
+        "e_sw_ref": 0.8
+      },
+      "curve_scale": {
+        "e_sw_vs_ic_tj": 0.8
+      },
+      "fact_set": {
+        "t_j_max": 150
+      },
+      "spec_revision": "A",
+      "datasheet": {
+        "revision_label": "FIX-IGBTMOD-1200-300-LSW150 rev A",
+        "sha256": "38503d533d13bbd6a5a589dd289ce63390f406dd628aa7b90e8aa2ee6fc85ab7",
+        "retrieved_on": "2026-12-09",
+        "source_url": null
+      }
+    },
+    {
+      "mpn": "FIX-IGBTMOD-1200-300-HRTH",
+      "base": "FIX-IGBTMOD-1200-300",
+      "description": "FIXTURE selection candidate: thermal resistances x 1.3 (hotter, slightly more loss: dominated)",
+      "fact_scale": {
+        "r_th_jc": 1.3,
+        "r_th_jc_diode": 1.3,
+        "foster_r_1": 1.3,
+        "foster_r_2": 1.3,
+        "foster_r_3": 1.3,
+        "foster_r_4": 1.3,
+        "foster_diode_r_1": 1.3,
+        "foster_diode_r_2": 1.3,
+        "foster_diode_r_3": 1.3,
+        "foster_diode_r_4": 1.3
+      },
+      "spec_revision": "A",
+      "datasheet": {
+        "revision_label": "FIX-IGBTMOD-1200-300-HRTH rev A",
+        "sha256": "9db70d3901695d16c41bb0224e8a6c635c7283d0e7d71ef93a75db0cfacba8de",
+        "retrieved_on": "2026-12-09",
+        "source_url": null
+      }
+    },
+    {
+      "mpn": "FIX-IGBTMOD-1200-300-TJ125",
+      "base": "FIX-IGBTMOD-1200-300",
+      "description": "FIXTURE selection candidate: a 125 degC junction rating (fails the T_j limit T_j,max - margin at the reference point)",
+      "fact_set": {
+        "t_j_max": 125
+      },
+      "spec_revision": "A",
+      "datasheet": {
+        "revision_label": "FIX-IGBTMOD-1200-300-TJ125 rev A",
+        "sha256": "6685cd9a740f070cf6d0af38ffc511467a1cfee21f86c36b1fe72140e6dee3e4",
+        "retrieved_on": "2026-12-09",
+        "source_url": null
+      }
+    },
+    {
+      "mpn": "FIX-IGBTMOD-1200-300-RUNAWAY",
+      "base": "FIX-IGBTMOD-1200-300",
+      "description": "FIXTURE selection candidate: thermal resistances x 4 (the electro-thermal loop leaves the curves: not converged)",
+      "fact_scale": {
+        "r_th_jc": 4.0,
+        "r_th_jc_diode": 4.0,
+        "foster_r_1": 4.0,
+        "foster_r_2": 4.0,
+        "foster_r_3": 4.0,
+        "foster_r_4": 4.0,
+        "foster_diode_r_1": 4.0,
+        "foster_diode_r_2": 4.0,
+        "foster_diode_r_3": 4.0,
+        "foster_diode_r_4": 4.0
+      },
+      "spec_revision": "A",
+      "datasheet": {
+        "revision_label": "FIX-IGBTMOD-1200-300-RUNAWAY rev A",
+        "sha256": "cdcb740b94e22654955d151b44946b66fddc61adeea4ade1812f574b504c6b67",
+        "retrieved_on": "2026-12-09",
+        "source_url": null
+      }
+    },
+    {
+      "mpn": "FIX-CORE-C-L",
+      "base": "FIX-CORE-C",
+      "description": "FIXTURE selection candidate: a larger core derived from FIX-CORE-C (A_e x 1.25, A_w x 1.25, MLT x 1.15, V_e x 1.4, R_th,sa x 0.85)",
+      "fact_scale": {
+        "a_e": 1.25,
+        "a_w": 1.25,
+        "mlt": 1.15,
+        "v_e": 1.4,
+        "r_th_sa": 0.85
+      },
+      "spec_revision": "A",
+      "datasheet": {
+        "revision_label": "FIX-CORE-C-L rev A",
+        "sha256": "14a6cc68d0d0c8f9d9c05bf3096de5ee318e9c0751669b55afa47c0cf22268b3",
+        "retrieved_on": "2026-12-09",
+        "source_url": null
+      }
+    }
+  ]
+}

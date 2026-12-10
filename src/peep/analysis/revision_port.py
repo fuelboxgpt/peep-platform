@@ -53,7 +53,9 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
 
 def plan_findings(c, revision: UUID) -> list[str]:
     """Freeze findings of the plan: analyses without a method resolution (METHOD_BINDING_UNRESOLVED; D.11.1, N-11),
-    and resolved methods whose frozen kernel file no longer has the pinned hash (review PR-S2METH-001)."""
+    resolved methods whose frozen kernel file no longer has the pinned hash (review PR-S2METH-001), an undeclared
+    dependency cycle between resolved methods and two methods that produce the same binding (S3-PLAN, D.11.2), and a
+    resolved method that declares an applicability expression, which is not evaluated yet (PR-S3PLAN-004)."""
     out = [f"{sp}::{key} has no method resolution (METHOD_BINDING_UNRESOLVED)" for sp, key in c.execute(
         "SELECT r.stage_path, r.analysis_key FROM wp5.analysis_request r LEFT JOIN wp5.method_resolution m "
         "ON m.analysis_request_id = r.id WHERE r.design_revision_id = %s AND m.id IS NULL "
@@ -65,7 +67,22 @@ def plan_findings(c, revision: UUID) -> list[str]:
         problem = verify_kernel(manifest["implementation"])
         if problem:
             out.append(f"{sp}::{key}: {problem}")
+    from peep.analysis import planner, runs
+    out += [f"{b}: {m}: {runs.APPLICABILITY_TEXT}" for b, _, m, man in runs._resolutions(c, revision)
+            if runs.applicability_not_evaluated(man)]                         # PR-S3PLAN-004
+    p = planner.plan(planner.nodes_of(runs._resolutions(c, revision)))
+    if p.cycles:                                     # D.11.2: an undeclared cycle cannot be run, so not frozen either
+        out.append(runs.cycle_refusal(p).message.replace("Nothing was run. ", "") + " (DEPENDENCY_CYCLE)")
+    out += [f"{b} is an output of {' and '.join(ks)}; one binding has one producing method (DUPLICATE_QUANTITY_BINDING)"
+            for b, ks in p.conflicts]
+    from peep.analysis import rule_instances  # OBJECT-scoped topology rule instances (S3-COMP, P-16)
+    out += rule_instances.findings(c, revision)
     return out
+
+
+def serialise_rule_instances(c, revision: UUID) -> list[dict[str, Any]]:
+    from peep.analysis.rule_instances import serialise as ser
+    return ser(c, revision)
 
 
 def resolutions(c, revision: UUID) -> dict[str, UUID]:
@@ -111,3 +128,10 @@ def method_pin_findings(c, revision: UUID, pins: dict[str, tuple[UUID, str]]) ->
     if used != {bk: mv for bk, (mv, _) in pins.items()}:
         out.append("the plan's method resolutions differ from lockfile section C")
     return out
+
+
+def drop_stale_cache(c, revision: UUID) -> int:
+    """WP5's port for WP2's freeze (PR-S3IMP-002): delete the revision's ``wp5.stale_index`` rows in the freeze
+    transaction, while the revision is still IN_REVIEW (the cache guard refuses changes once FROZEN). A frozen revision
+    is never staled (P.2 ST-8), so it keeps no cache rows. Returns the number of rows deleted. Call as ``peep_wp5``."""
+    return c.execute("DELETE FROM wp5.stale_index WHERE design_revision_id = %s", (revision,)).rowcount

@@ -136,6 +136,12 @@
         }
       }
     },
+    "derived_inputs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$"},
+      "description": "Parameter definitions the rule reads that must be computed by a method of the run; an entered value gives UNKNOWN (N-09: the junction-temperature limit is UNKNOWN where it depends on an unknown T_j). NEW (S3-THERM, PR-S3THERM-006, PROPOSED)"
+    },
     "source_kind": {
       "enum": [
         "TOPOLOGY",

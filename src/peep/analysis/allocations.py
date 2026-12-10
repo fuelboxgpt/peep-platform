@@ -38,6 +38,7 @@ from uuid import UUID
 
 import psycopg
 
+from peep.analysis.planner import method_bind, resolve_bind
 from peep.db.session import as_module, unit_of_work
 from peep.parameters import revision_port as wp3_port
 from peep.parameters.definitions import range_violation, show_range
@@ -92,11 +93,6 @@ class AllocationInfo:
     blocking: tuple[bool, ...]           # one flag per finding (PR-S2RUNA-001: no substring matching)
 
 
-def resolve_bind(stage: str, bind: str) -> str:
-    """The element path of a ``self`` / ``self:PORT`` bind at a stage."""
-    return stage if bind == "self" else f"{stage}:{bind.split(':', 1)[1]}"
-
-
 def locked_input(c, revision: UUID, stage_path: str, definition: str, bind: str) -> tuple[str, str] | None:
     """(lock stage, passed milestone) when an ENTERED value of ``definition`` at this input (in any context) is locked
     by a milestone recorded on the revision, else None (AIB §8.2; S1 T2-19). Call as ``peep_wp5``."""
@@ -122,11 +118,6 @@ def _refuse_locked_input(c, revision: UUID, stage_path: str, definition: str, bi
                         f"{hit[1]} is recorded on this revision; {what} would change the value the calculation uses, "
                         "which needs a change request",
                         details={"definition": definition, "lock_stage": hit[0], "milestone": hit[1]})
-
-
-def method_bind(bind: str) -> str:
-    """Method manifests write ``port:X``; rule expressions and allocations write ``self:X`` (OI-065, S2R-N-05)."""
-    return "self:" + bind[5:] if bind.startswith("port:") else bind
 
 
 def _leaves(node: Any) -> Iterator[tuple[str, str]]:
@@ -515,11 +506,12 @@ def compile_allocation(c, revision: UUID, spec: AllocationSpec,
         raise PortError("METHOD_BINDING_UNRESOLVED", f"{binding_key} has no method resolution; resolve it first",
                         details={"binding_key": binding_key, "candidates": []})
     inputs = [i for i in manifest["inputs"]
-              if i["definition"] == spec.input_definition and method_bind(i["bind"]) == spec.input_bind]
+              if i.get("definition") == spec.input_definition and method_bind(i["bind"]) == spec.input_bind]
     if not inputs:
         raise PortError("ALLOCATION_TARGET_INVALID", f"method {mk}@{mv} has no input {spec.input_definition} at "
                         f"{spec.input_bind}", details={"inputs": sorted(f"{i['definition']}@{method_bind(i['bind'])}"
-                                                                       for i in manifest["inputs"])})
+                                                                       for i in manifest["inputs"]
+                                                                       if i.get("definition"))})
     _check_bind(c, tr, d_in, spec.input_bind)
     outs = [o for o in manifest["outputs"] if o.get("form") == "SCALAR"]
     if len(outs) != 1 or len(manifest["outputs"]) != 1:

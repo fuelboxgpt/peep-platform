@@ -1,0 +1,735 @@
+{
+  "package": "methods.dclink",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S3-METH-A (PROPOSED). Methods dc.holdup, ripple.dc_current_2l, cap.esr_loss and dc.precharge (G-03). ESR and component values in the vectors are FIXTURE. Equations, assumptions, errors and golden vectors SRC (Rev 3.0 Part G; worksheets/); manifest field values the sources do not state (kind, tolerances, input bindings, object type) FIXTURE. No manufacturer data. Status DRAFT until the owner publishes it (DR-055 item 2). Changed before the first owner publication (S3-LOSS, PR-S3LOSS-001, DR-068 item 11; DR-065 precedent): ripple.dc_current_2l reads the stage's modulation (SPWM only). Any later change is a new version.",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.3.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "dc.holdup",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "dcl.2w.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "p",
+          "definition": "port.dc_bus.p",
+          "bind": "port:DC_2W",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "t_hold",
+          "definition": "dcl.2w.stage.t_holdup",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "s",
+          "required": true
+        },
+        {
+          "name": "v_start",
+          "definition": "dcl.2w.stage.v_holdup_start",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "v_end",
+          "definition": "dcl.2w.stage.v_holdup_end",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "c_min",
+          "definition": "dcl.2w.stage.c_min_holdup",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "F",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "c_min[F] = f(p[W], t_hold[s], v_start[V], v_end[V])",
+      "assumptions": [
+        "Constant power P drawn during the hold-up time (G-03 hold-up)",
+        "Only the capacitor energy between V₁ and V₂ supplies the load"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G03-001",
+          "inputs": {
+            "p": 100000,
+            "t_hold": 0.002,
+            "v_start": 750,
+            "v_end": 650
+          },
+          "expect": {
+            "outputs": {
+              "c_min": 0.002857142857
+            }
+          },
+          "tolerance_abs": 1e-08,
+          "source": "worksheets TV-G03-001 (SRC, G-03; FIXTURE operating data)"
+        },
+        {
+          "id": "TV-G03-S3A-01",
+          "inputs": {
+            "p": 100000,
+            "t_hold": 0.002,
+            "v_start": 650,
+            "v_end": 650
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: V₁ must exceed V₂"
+        },
+        {
+          "id": "TV-G03-S3A-02",
+          "inputs": {
+            "p": 100000,
+            "t_hold": null,
+            "v_start": 750,
+            "v_end": 650
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        },
+        {
+          "id": "TV-G03-S3A-03",
+          "inputs": {
+            "p": 10000,
+            "t_hold": 0,
+            "v_start": 750,
+            "v_end": 600
+          },
+          "expect": {
+            "outputs": {
+              "c_min": 0
+            }
+          },
+          "tolerance_abs": 1e-15,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): Δt = 0 gives C = 2·P·Δt/(V_start² − V_end²) = 0"
+        },
+        {
+          "id": "TV-G03-S3A-04",
+          "inputs": {
+            "p": 0,
+            "t_hold": 0.01,
+            "v_start": 750,
+            "v_end": 600
+          },
+          "expect": {
+            "outputs": {
+              "c_min": 0
+            }
+          },
+          "tolerance_abs": 1e-15,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): P = 0 gives C = 0"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.dc_holdup_v1_0_0:compute",
+        "source_sha256": "1e778e99381ff952c90193d4e980fe86d0426d5d02fe40ae16a42ec045cdfece"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-03",
+        "worksheets/peep_methods.py holdup_capacitance"
+      ]
+    },
+    {
+      "method": "ripple.dc_current_2l",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "modulation",
+          "definition": "inv.vsi2l.stage.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
+        {
+          "name": "i_out",
+          "definition": "port.ac_3ph.i_l_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "m",
+          "definition": "inv.vsi2l.stage.m",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "pf",
+          "definition": "port.ac_3ph.pf",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "i_c_rms",
+          "definition": "port.dc_bus.i_ripple_rms",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "i_c_rms[A] = f(modulation[enum], i_out[A], m[1], pf[1])",
+      "assumptions": [
+        "Two-level VSI, sine-triangle PWM without third harmonic (G-03 item 4)",
+        "Modulation: SPWM only (G-03 item 4); the stage's modulation is a required input: SPWM_3H, SVPWM, DPWM60 → MODEL_NOT_APPLICABLE, not entered → UNKNOWN_INPUT (PR-S3LOSS-001, RC-102)",
+        "f_sw ≫ f₁; sinusoidal phase currents (G-03 item 4)",
+        "Ideal stiff source supplying only the mean DC current (G-03 item 4)",
+        "Only cos²φ enters: the input is the power-factor magnitude in [0, 1]"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G03-002",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 146.442681,
+            "m": 0.90359,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "i_c_rms": 82.75
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G03-002 (SRC, G-03 example: 82.75 A; the independent numerical oracle gives the same within 1 %)"
+        },
+        {
+          "id": "TV-G03-003-1",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 100,
+            "m": 0.3,
+            "pf": 1.0
+          },
+          "expect": {
+            "outputs": {
+              "i_c_rms": 55.879059
+            }
+          },
+          "tolerance_abs": 0.558791,
+          "source": "worksheets TV-G03-003 m=0.3 pf=1.0 (SRC): expected value from the independent numerical oracle dclink_cap_rms_numeric (n_theta=1800); tolerance 1 % of it"
+        },
+        {
+          "id": "TV-G03-003-2",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 100,
+            "m": 0.6,
+            "pf": 0.8
+          },
+          "expect": {
+            "outputs": {
+              "i_c_rms": 57.412458
+            }
+          },
+          "tolerance_abs": 0.574125,
+          "source": "worksheets TV-G03-003 m=0.6 pf=0.8 (SRC): expected value from the independent numerical oracle dclink_cap_rms_numeric (n_theta=1800); tolerance 1 % of it"
+        },
+        {
+          "id": "TV-G03-003-3",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 100,
+            "m": 0.9,
+            "pf": 0.5
+          },
+          "expect": {
+            "outputs": {
+              "i_c_rms": 51.805598
+            }
+          },
+          "tolerance_abs": 0.518056,
+          "source": "worksheets TV-G03-003 m=0.9 pf=0.5 (SRC): expected value from the independent numerical oracle dclink_cap_rms_numeric (n_theta=1800); tolerance 1 % of it"
+        },
+        {
+          "id": "TV-G03-003-4",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 100,
+            "m": 1.0,
+            "pf": 0.0
+          },
+          "expect": {
+            "outputs": {
+              "i_c_rms": 52.503517
+            }
+          },
+          "tolerance_abs": 0.525035,
+          "source": "worksheets TV-G03-003 m=1.0 pf=0.0 (SRC): expected value from the independent numerical oracle dclink_cap_rms_numeric (n_theta=1800); tolerance 1 % of it"
+        },
+        {
+          "id": "TV-G03-S3A-11",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 100,
+            "m": 1.05,
+            "pf": 0.9
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative vector: m > 1 is MODEL_NOT_APPLICABLE for the SPWM closed form (G-03 item 10)"
+        },
+        {
+          "id": "TV-G03-S3A-12",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 100,
+            "m": 0.9,
+            "pf": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: a missing PF is UNKNOWN_INPUT, never defaulted"
+        },
+        {
+          "id": "TV-G03-S3A-13",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 100,
+            "m": 0.9,
+            "pf": 1.1
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: PF outside [0, 1]"
+        },
+        {
+          "id": "TV-G03-S3A-14",
+          "inputs": {
+            "modulation": "SPWM",
+            "i_out": 0,
+            "m": 0.9036,
+            "pf": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "i_c_rms": 0
+            }
+          },
+          "tolerance_abs": 1e-12,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): I_out = 0 gives I_C,rms = I_out·√(…) = 0"
+        },
+        {
+          "id": "TV-G03-S3L-01",
+          "inputs": {
+            "modulation": "SVPWM",
+            "i_out": 146.442681,
+            "m": 0.90359,
+            "pf": 0.95
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SVPWM is not the SPWM closed form of G-03"
+        },
+        {
+          "id": "TV-G03-S3L-02",
+          "inputs": {
+            "modulation": "DPWM60",
+            "i_out": 146.442681,
+            "m": 0.90359,
+            "pf": 0.95
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation DPWM60 is not the SPWM closed form of G-03"
+        },
+        {
+          "id": "TV-G03-S3L-03",
+          "inputs": {
+            "modulation": "SPWM_3H",
+            "i_out": 146.442681,
+            "m": 0.90359,
+            "pf": 0.95
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative (PR-S3LOSS-001): modulation SPWM_3H is not the SPWM closed form of G-03"
+        },
+        {
+          "id": "TV-G03-S3L-04",
+          "inputs": {
+            "modulation": null,
+            "i_out": 146.442681,
+            "m": 0.90359,
+            "pf": 0.95
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative: an unentered modulation is UNKNOWN_INPUT, never defaulted to SPWM"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.ripple_dc_current_2l_v1_0_0:compute",
+        "source_sha256": "cb125e37351a742e7092e644d92996f09896b357ca0d997d70c2fd518c58e513"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-03 (Kolar & Round closed form)",
+        "worksheets/peep_methods.py dclink_cap_rms_2l_spwm, dclink_cap_rms_numeric"
+      ]
+    },
+    {
+      "method": "cap.esr_loss",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "i_c_rms",
+          "definition": "port.dc_bus.i_ripple_rms",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        },
+        {
+          "name": "esr",
+          "definition": "port.dc_bus.esr",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "ohm",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "p_esr",
+          "definition": "port.dc_bus.p_esr",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "W",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "p_esr[W] = f(i_c_rms[A], esr[ohm])",
+      "assumptions": [
+        "One ESR value at the dominant ripple frequency (about 2·f_sw for 2L SPWM) and the capacitor temperature (G-03)",
+        "Choosing ESR from the capacitor's ESR(f, T) curve is a data requirement (G-03), not part of this method"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G03-ESR",
+          "inputs": {
+            "i_c_rms": 82.75205,
+            "esr": 0.015
+          },
+          "expect": {
+            "outputs": {
+              "p_esr": 102.7
+            }
+          },
+          "tolerance_abs": 0.05,
+          "source": "worksheets results G03 ESR_loss_at_15mOhm = 102.7 W (SRC, G-03 example; FIXTURE ESR 15 mΩ)"
+        },
+        {
+          "id": "TV-G03-S3A-21",
+          "inputs": {
+            "i_c_rms": 82.75,
+            "esr": -0.001
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: ESR < 0"
+        },
+        {
+          "id": "TV-G03-S3A-22",
+          "inputs": {
+            "i_c_rms": 82.75,
+            "esr": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: a missing ESR is UNKNOWN_INPUT (never invented)"
+        },
+        {
+          "id": "TV-G03-S3A-23",
+          "inputs": {
+            "i_c_rms": "MODEL_NOT_APPLICABLE",
+            "esr": 0.015
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative vector: an upstream status passes through"
+        },
+        {
+          "id": "TV-G03-S3A-24",
+          "inputs": {
+            "i_c_rms": 82.75,
+            "esr": 0
+          },
+          "expect": {
+            "outputs": {
+              "p_esr": 0
+            }
+          },
+          "tolerance_abs": 1e-12,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): ESR = 0 is accepted (only ESR < 0 is refused); P = I²·ESR = 0"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.cap_esr_loss_v1_0_0:compute",
+        "source_sha256": "68ddd7109783cf3f869054f1acaaf8855fa25271fedcbba8a01798b6865407e9"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-03",
+        "worksheets/peep_methods.py esr_loss"
+      ]
+    },
+    {
+      "method": "dc.precharge",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "dcl.2w.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v",
+          "definition": "dcl.2w.stage.v_precharge_source",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "r",
+          "definition": "dcl.2w.stage.r_precharge",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "ohm",
+          "required": true
+        },
+        {
+          "name": "c",
+          "definition": "dcl.2w.stage.c_dc",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "F",
+          "required": true
+        },
+        {
+          "name": "k",
+          "definition": "dcl.2w.stage.k_precharge",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "i_0",
+          "definition": "dcl.2w.stage.precharge_i0",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "t_k",
+          "definition": "dcl.2w.stage.precharge_t",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "s",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "e_r",
+          "definition": "dcl.2w.stage.precharge_e_r",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "J",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "i_0[A], t_k[s], e_r[J] = f(v[V], r[ohm], c[F], k[1])",
+      "assumptions": [
+        "Ideal source V, one resistor R, one capacitor C initially discharged (G-03 precharge)",
+        "The resistor pulse-energy rating and the contactor ratings are constraints with data requirements (G-03), not part of this method"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G03-004",
+          "inputs": {
+            "v": 750,
+            "r": 20,
+            "c": 0.003,
+            "k": 0.95
+          },
+          "expect": {
+            "outputs": {
+              "i_0": 37.5,
+              "t_k": 0.17974,
+              "e_r": 841.640625
+            }
+          },
+          "tolerance_abs": 0.0001,
+          "source": "worksheets TV-G03-004 (SRC: t95 = 0.17974 s) and results G03 (I₀ 37.5 A; E_R 841.640625 J, printed as 842 J); FIXTURE component values"
+        },
+        {
+          "id": "TV-G03-S3A-31",
+          "inputs": {
+            "v": 750,
+            "r": 20,
+            "c": 0.003,
+            "k": 1.0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: k = 1 is never reached"
+        },
+        {
+          "id": "TV-G03-S3A-32",
+          "inputs": {
+            "v": 750,
+            "r": 0,
+            "c": 0.003,
+            "k": 0.95
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: R ≤ 0"
+        },
+        {
+          "id": "TV-G03-S3A-33",
+          "inputs": {
+            "v": 750,
+            "r": 20,
+            "c": null,
+            "k": 0.95
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.dc_precharge_v1_0_0:compute",
+        "source_sha256": "f29f627e3b6580ce091af39e6e0419f4ff41106fae29c6f3da6797ff26e11464"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-03",
+        "worksheets/peep_methods.py precharge"
+      ]
+    }
+  ]
+}

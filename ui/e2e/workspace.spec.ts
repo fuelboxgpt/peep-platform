@@ -76,7 +76,9 @@ test("workspace flow, FIXTURE badge, edit check, sign out", async ({ page }) => 
   await expect(page.getByRole("group", { name: "Design" }).getByTitle(/Changes with every edit/)).toHaveText("3");  // version 3 after two edits
 
   await page.getByRole("link", { name: "Knowledge packages" }).click();
-  await expect(page.getByText("topo.inverters", { exact: true })).toHaveCount(2);   // 2.3.0 and 2.4.0 (S2-METH)
+  // one row per shipped topo.inverters version (2.3.0 … 2.13.0 after S3); the count grows with every stage, so the
+  // check is that the package family is listed, not a fixed number (same lesson as the CI stack count, d8b63bd)
+  await expect(page.getByText("topo.inverters", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("methods.modulation", { exact: true })).toBeVisible();   // the first METHOD package
 
   await page.getByRole("button", { name: "Sign out" }).click();

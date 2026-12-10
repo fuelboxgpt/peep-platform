@@ -1,0 +1,133 @@
+{
+  "package": "methods.modindex",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S3-METH-A (PROPOSED). Method mod.index (G-04), in its own package: dc.min_voltage_2l@1.0.0 stays in methods.modulation@1.0.0, because a method version belongs to exactly one package version (S2M-N-13). Equations, assumptions, errors and golden vectors SRC (Rev 3.0 Part G; worksheets/); manifest field values the sources do not state (kind, tolerances, input bindings, object type) FIXTURE. No manufacturer data. Status DRAFT until the owner publishes it (DR-055 item 2).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.3.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "mod.index",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "inv.vsi2l.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v_ll",
+          "definition": "port.ac_3ph.v_ll_rms",
+          "bind": "port:AC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "v_dc",
+          "definition": "port.dc_bus.v_dc",
+          "bind": "port:DC_IN",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "m",
+          "definition": "inv.vsi2l.stage.m",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "m[1] = f(v_ll[V], v_dc[V])",
+      "assumptions": [
+        "Phase-leg fundamental peak m·V_dc/2 (G-04 item 2)",
+        "Ideal switches; no dead-time or device-drop compensation (G-04 item 4)",
+        "The value is returned whatever its size: the linear range of the chosen modulation is the consumer's check (G-03 item 10, TC-05)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G04-M-750",
+          "inputs": {
+            "v_ll": 415,
+            "v_dc": 750
+          },
+          "expect": {
+            "outputs": {
+              "m": 0.9036
+            }
+          },
+          "tolerance_abs": 0.0001,
+          "source": "worksheets results G03 m_at_750V = 0.9036 (SRC, G-04 example)"
+        },
+        {
+          "id": "TV-G04-S3A-01",
+          "inputs": {
+            "v_ll": 415,
+            "v_dc": 500
+          },
+          "expect": {
+            "outputs": {
+              "m": 1.355384
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "DERIVED: 2√2·415/(√3·500) = 1.355384 (over-modulated; the value is still returned)"
+        },
+        {
+          "id": "TV-G04-S3A-02",
+          "inputs": {
+            "v_ll": 415,
+            "v_dc": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: V_dc ≤ 0"
+        },
+        {
+          "id": "TV-G04-S3A-03",
+          "inputs": {
+            "v_ll": 415,
+            "v_dc": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.mod_index_v1_0_0:compute",
+        "source_sha256": "0f1c7a179734cd1dccef77c74a36e4699c4e0a7e4722348a0b15f22e36b546d4"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-04",
+        "worksheets/peep_methods.py modulation_index"
+      ]
+    }
+  ]
+}

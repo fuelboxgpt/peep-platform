@@ -24,3 +24,18 @@ def emitted() -> dict[str, set[str]]:
 def test_every_emitted_code_is_catalogued():
     missing = {c: sorted(f) for c, f in emitted().items() if c not in CATALOGUE}
     assert not missing, missing
+
+
+RUN_FINDING = re.compile(r'findings\.append\(\s*f?"([A-Z][A-Z0-9_]{3,}):')
+PLAIN_PREFIXES = {"NOTE", "FAILED"}                    # free-text run notes, not codes
+
+
+def test_every_coded_run_finding_is_catalogued():
+    """S3-INT: run findings written as "CODE: text" (e.g. GENERATED_BINDING_UNRESOLVED, S3-ENV) are catalogued too."""
+    found: dict[str, set[str]] = {}
+    for f in (ROOT / "src").rglob("*.py"):
+        for code in RUN_FINDING.findall(f.read_text(encoding="utf-8")):
+            found.setdefault(code, set()).add(str(f.relative_to(ROOT)))
+    assert "GENERATED_BINDING_UNRESOLVED" in found
+    missing = {c: sorted(f) for c, f in found.items() if c not in CATALOGUE | PLAIN_PREFIXES}
+    assert not missing, missing

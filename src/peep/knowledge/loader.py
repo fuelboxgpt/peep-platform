@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -347,7 +348,27 @@ def semantic_errors(pkg: dict[str, Any], required: dict[str, dict]) -> list[tupl
             for p in mode.get("flow", {}):
                 if p not in ports:
                     err(f"{tp}.operating_modes[{mi}].flow", f"{p} is not a port of {top['root']}")
+        # PR-S3THERM-012: a derived input that the rule does not read would silently switch the N-09 guard off (an
+        # entered value would be evaluated again): every entry must be a parameter the rule's expression reads
+        for ci, con in enumerate(top.get("constraints", [])):
+            reads = {p for p in _params({k: v for k, v in con.items() if k not in ("derived_inputs", "justification")})}
+            for di, d in enumerate(con.get("derived_inputs") or []):
+                if d not in reads:
+                    err(f"{tp}.constraints[{ci}].derived_inputs[{di}]",
+                        f"{d} is not a parameter that rule {con.get('key')} reads ({', '.join(sorted(reads)) or 'none'})")
     return errs
+
+
+def _params(node) -> Iterator[str]:
+    """Every parameter key a rule expression reads (``{"param": …}`` leaves, lambda bodies included)."""
+    if isinstance(node, dict):
+        if isinstance(node.get("param"), str):
+            yield node["param"]
+        for v in node.values():
+            yield from _params(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _params(v)
 
 
 def _check_index(expr, domain, own_index, path, idx, err, allow_star):

@@ -8,7 +8,9 @@ same transaction (S1 §6.4). Requirement IDs refer to tasks/CL-11d/TASK_PACKET.m
 
 from __future__ import annotations
 
+import contextlib
 import json
+import math
 import re
 import uuid
 from collections.abc import Sequence
@@ -21,13 +23,21 @@ import psycopg
 from peep.db.session import as_module, to_port_error, unit_of_work
 from peep.design_model import element_port as wp4a
 from peep.design_model.ports import ParameterAttributes, ParameterValue, ParameterWrite
-from peep.parameters.definitions import CONFIGURABILITY, S1_FORMS, STATUSES, range_violation, show_range
+from peep.parameters.definitions import (
+    CONFIGURABILITY,
+    S1_FORMS,
+    STATUSES,
+    range_violation,
+    show_range,
+    version_form_error,
+)
 from peep.parameters.units import UnitError, convert, same_dimension
 from peep.revision import lockfile as wp2_lockfile
 from peep.revision import milestones as wp2_milestones
 from peep.revision import state_port as wp2
 from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
+from peep.shared.canonical import non_finite_path
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 from peep.shared.ids import BindableRef, ContextRef, DesignRevisionId, EntityKind, EntityRef
@@ -41,6 +51,42 @@ PROVENANCE_KINDS = frozenset({"REQUIREMENT", "USER_ENTRY", "STANDARD", "DATASHEE
 _FORM_FIELDS = {"SCALAR": {"num"}, "INTERVAL": {"lo", "hi"}, "BOOLEAN": {"bool_val"}, "ENUM": {"enum_val"}}
 _KEY = re.compile(r"^[A-Z][A-Z0-9_-]*(/[A-Z][A-Z0-9_-]*)?$")
 _NAME = re.compile(r"^[A-Z][A-Z0-9_-]*$")              # an envelope key or a point name: one segment of a context key
+
+
+def _keys_free(c, revision, *, envelope: str | None = None, contexts: Sequence[str] = (), legacy: Sequence[str] = (),
+               design_wide: bool = False) -> None:
+    """RESOURCE_EXISTS naming what is taken when an envelope key, a context key, a named-point name (the legacy key,
+    unique per revision) or the one DESIGN_WIDE context is already used in the revision (PR-S3ST-004; the unique keys
+    of wp3.operating_envelope and wp3.operating_context, migration 0004)."""
+    taken: list[tuple[str, str]] = []
+    if envelope is not None and c.execute("SELECT 1 FROM wp3.operating_envelope WHERE design_revision_id = %s "
+                                          "AND key = %s", (revision, envelope)).fetchone():
+        taken.append(("operating envelope", envelope))
+    taken += [("context", r[0]) for r in c.execute(
+        "SELECT key FROM wp3.operating_context WHERE design_revision_id = %s AND key = ANY(%s) ORDER BY 1",
+        (revision, list(contexts))).fetchall()]
+    taken += [("named point", r[0]) for r in c.execute(
+        "SELECT legacy_key FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = ANY(%s) ORDER BY 1",
+        (revision, list(legacy))).fetchall()]
+    if design_wide and ("context", "DESIGN_WIDE") not in taken and c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s "
+                                 "AND context_type = 'DESIGN_WIDE'", (revision,)).fetchone():
+        taken.append(("context", "DESIGN_WIDE"))
+    if taken:
+        raise PortError("RESOURCE_EXISTS", "already used in this revision: "
+                        + ", ".join(f"{kind} {k}" for kind, k in taken)
+                        + " (a named-point name is unique in a revision, across envelopes)",
+                        details={"kind": taken[0][0], "keys": [k for _, k in taken],
+                                 "names": [k for _, k in taken]})        # "names": UI-02 (PR-UI02-012/017)
+
+
+@contextlib.contextmanager
+def _exists_on_conflict(kind: str, key: str):
+    """Backstop for a concurrent insert that passed ``_keys_free``: a unique violation is RESOURCE_EXISTS."""
+    try:
+        yield
+    except psycopg.errors.UniqueViolation as e:
+        raise PortError("RESOURCE_EXISTS", f"{kind} {key} is already used in this revision",
+                        details={"kind": kind, "keys": [key]}) from e
 
 
 @dataclass(frozen=True)
@@ -102,6 +148,8 @@ class ParameterServiceImpl:
 
     @staticmethod
     def _definition(c, key: str, revision: UUID | None = None) -> Definition:
+        if (bad := version_form_error(key)):                     # PR-S3ENV-016: key@ and malformed versions are 422
+            raise PortError("REQ_SCHEMA_INVALID", bad, details={"field": "definition"})
         k, _, ver = key.partition("@")
         rows = c.execute(
             "SELECT d.id, d.key, d.package_version_id, d.bindable_kind, d.applies_to, d.quantity_identity, d.unit, d.value_forms, "
@@ -206,6 +254,11 @@ class ParameterServiceImpl:
             raise PortError("VALUE_FORM_MISMATCH", "an interval needs lo <= hi")
         if value.value_form == "ENUM" and value.enum_val is not None and value.enum_val not in (d.enum_values or []):
             raise PortError("VALUE_FORM_MISMATCH", f"{value.enum_val!r} is not one of {d.enum_values}")
+        for name in ("num", "lo", "hi"):                       # CL-S3PLAN-001: NaN and infinity are not values
+            x = getattr(value, name)
+            if x is not None and not isinstance(x, bool) and not math.isfinite(float(x)):
+                raise PortError("REQ_SCHEMA_INVALID", f"{d.key}: {x} is not a finite number; a value that is not known "
+                                "is entered as UNKNOWN with a reason, never as NaN or infinity")
         has_number = any(v is not None for v in (value.num, value.lo, value.hi))
         if value.value_form in _NUMERIC and has_number and not same_dimension(value.unit, d.unit):
             raise PortError("UNIT_DIMENSION_MISMATCH",
@@ -252,7 +305,14 @@ class ParameterServiceImpl:
         return {r[0] for r in c.execute("SELECT name FROM wp3.operating_variable WHERE package_version_id = ANY(%s)",
                                         (ids,))}
 
-    def _check_variables(self, c, variables: dict[str, Any]) -> dict[str, Any]:
+    def _check_variables(self, c, variables: dict[str, Any], where: str = "variables") -> dict[str, Any]:
+        # N-12 / PR-S3PLAN-002: a non-finite number is refused at entry on every write path of a context's variables
+        # (a context, an envelope and each named point), as for parameter values; it never reaches the database
+        bad_num = non_finite_path(variables, where)
+        if bad_num:
+            raise PortError("REQ_SCHEMA_INVALID", f"{bad_num} is not a finite number (NaN and Infinity are refused); a "
+                            "variable that is not known is left out or sent as null (UNKNOWN)",
+                            details={"field": bad_num})
         allowed = self._operating_variables(c)
         bad = sorted(set(variables) - allowed)
         if bad:
@@ -273,15 +333,14 @@ class ParameterServiceImpl:
             raise PortError("CONTEXT_UNDEFINED", f"bad context key {key!r}")
         with self._uow() as c:
             self._editable(c, revision, ctx)
-            if c.execute("SELECT 1 FROM wp3.operating_context WHERE design_revision_id = %s AND key = %s",
-                         (revision, key)).fetchone():             # PR-UI02-012 sweep: was a database error (500)
-                raise PortError("RESOURCE_EXISTS", f"context {key} already exists in this revision",
-                                details={"kind": "context"})
             vars_ = self._check_variables(c, variables)
+            _keys_free(c, revision, contexts=[key], design_wide=context_type == "DESIGN_WIDE")
             cid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
-            c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, key, variables) "
-                      "VALUES (%s,%s,%s,%s,%s,%s)", (self.tenant, cid, revision, context_type, key, json.dumps(vars_)))
+            with _exists_on_conflict("operating context", key):
+                c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, key, "
+                          "variables) VALUES (%s,%s,%s,%s,%s,%s)",
+                          (self.tenant, cid, revision, context_type, key, json.dumps(vars_)))
         return ContextRef(cid, EntityKind.OPERATING_CONTEXT, revision)
 
     @audits_frozen_writes()
@@ -304,35 +363,27 @@ class ParameterServiceImpl:
                                 details={"context_key": f"{key}/{name}", "revision": revision})
         with self._uow() as c:
             self._editable(c, revision, ctx)
-            if c.execute("SELECT 1 FROM wp3.operating_envelope WHERE design_revision_id = %s AND key = %s",
-                         (revision, key)).fetchone():
-                raise PortError("RESOURCE_EXISTS", f"operating envelope {key} already exists in this revision",
-                                details={"kind": "operating envelope"})
-            taken = [r[0] for r in c.execute(
-                "SELECT legacy_key FROM wp3.operating_context WHERE design_revision_id = %s AND legacy_key = ANY(%s) "
-                "ORDER BY 1", (revision, list(named_points))).fetchall()]
-            clash = [r[0] for r in c.execute(
-                "SELECT key FROM wp3.operating_context WHERE design_revision_id = %s AND key = ANY(%s) ORDER BY 1",
-                (revision, [f"{key}/{n}" for n in named_points])).fetchall()]
-            if clash:                                             # PR-UI02-017: a context made through POST …/contexts
-                raise PortError("RESOURCE_EXISTS", f"context {', '.join(clash)} already exists in this revision",
-                                details={"kind": "context", "names": clash})
-            if taken:                                             # a point's short name is unique in the revision (0004)
-                raise PortError("RESOURCE_EXISTS", f"operating point name {', '.join(taken)} is already used in this "
-                                "revision", details={"kind": "operating point", "names": taken})
+            # UI-02 (PR-UI02-012/017) and S3 (PR-S3ST-004) both checked repeated keys here; one check (_keys_free,
+            # below) now covers the envelope key, a context made through POST …/contexts and the named-point names
             env_vars = self._check_variables(c, variables)
+            # PR-S3ST-004: a key or named-point name already used in the revision is RESOURCE_EXISTS naming it (as the
+            # S3-ENV generator answers), never an unhandled unique violation (HTTP 500)
+            _keys_free(c, revision, envelope=key, contexts=[f"{key}/{n}" for n in sorted(named_points)],
+                       legacy=sorted(named_points))
             eid = uuid.uuid4()
             self._register(c, EntityKind.OPERATING_ENVELOPE, eid, revision)       # R-08 (CX-CL-11d-D-001)
-            c.execute("INSERT INTO wp3.operating_envelope (tenant_id, id, design_revision_id, key, variables) VALUES (%s,%s,%s,%s,%s)",
-                      (self.tenant, eid, revision, key, json.dumps(env_vars)))
+            with _exists_on_conflict("operating envelope", key):
+                c.execute("INSERT INTO wp3.operating_envelope (tenant_id, id, design_revision_id, key, variables) "
+                          "VALUES (%s,%s,%s,%s,%s)", (self.tenant, eid, revision, key, json.dumps(env_vars)))
             refs = []
             for name, point in sorted(named_points.items()):
-                pv = {k: "UNKNOWN" for k in env_vars} | self._check_variables(c, point)
+                pv = {k: "UNKNOWN" for k in env_vars} | self._check_variables(c, point, f"named_points.{name}")
                 cid = uuid.uuid4()
                 self._register(c, EntityKind.OPERATING_CONTEXT, cid, revision)
-                c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, envelope_id, key, "
-                          "legacy_key, variables) VALUES (%s,%s,%s,'OPERATING_POINT',%s,%s,%s,%s)",
-                          (self.tenant, cid, revision, eid, f"{key}/{name}", name, json.dumps(pv)))
+                with _exists_on_conflict("operating point", f"{key}/{name}"):
+                    c.execute("INSERT INTO wp3.operating_context (tenant_id, id, design_revision_id, context_type, "
+                              "envelope_id, key, legacy_key, variables) VALUES (%s,%s,%s,'OPERATING_POINT',%s,%s,%s,%s)",
+                              (self.tenant, cid, revision, eid, f"{key}/{name}", name, json.dumps(pv)))
                 refs.append(ContextRef(cid, EntityKind.OPERATING_CONTEXT, revision))
         return refs
 
@@ -383,6 +434,9 @@ class ParameterServiceImpl:
         bid, kind, element = self._bindable(c, revision, bindable)
         cid, ctype, _ = self._context(c, revision, context)
         self._check_target(d, kind, element, ctype)
+        from peep.parameters.generation import entered_value_conflict, generated_overlap  # S3-ENV (DR-071)
+        entered_value_conflict(c, self, revision, cid, d.key, bid)
+        generated_overlap(c, self, revision, cid, d.quantity_identity, bid, kind)     # PR-S3ENV-017 (ii)
         self._check_value(d, value, complete=a.epistemic_status != "UNKNOWN", ranged=self._ranged(c, d))
         unknown = a.epistemic_status == "UNKNOWN"
         has_value = value is not None and any(getattr(value, f) is not None
@@ -563,6 +617,8 @@ def move_net_parameters(c, revision: UUID, old_net: UUID | None, new_net: UUID) 
     context at an overlapping location under another bindable kind (a port whose terminals now sit on the merged net).
     """
     if old_net is not None:
+        from peep.parameters.generation import merge_clash  # S3-ENV PR-S3ENV-011: generated values too
+        merge_clash(c, revision, old_net, new_net)
         clash = c.execute(
             # the same definition KEY, whatever version each value was written with (S2ST-N-09; PR-S2ST-013 sweep)
             "SELECT d.key FROM wp3.parameter_instance a JOIN wp3.parameter_definition_version d "
@@ -607,6 +663,10 @@ def recheck_quantity_overlaps(c, revision: UUID, nets: list[UUID]) -> None:
             "WHERE design_revision_id = %s ORDER BY context_id, quantity_identity, bindable_id", (revision,)).fetchall():
         loc = ParameterServiceImpl._location(c, bid, kind)
         groups.setdefault((ctx_id, qi), []).append((bid, kind, loc))
+    # PR-S3ENV-017 (iii): the generated coordinates of the revision's points take part like entered values (E.9)
+    from peep.parameters.generation import generated_bindings
+    for ctx_id, _, bid, kind, qi in generated_bindings(c, ParameterServiceImpl, revision):
+        groups.setdefault((ctx_id, qi), []).append((bid, kind, ParameterServiceImpl._location(c, bid, kind)))
     for (ctx_id, qi), vals in groups.items():
         if len(vals) < 2 or not any(v[2] & touched for v in vals):
             continue
@@ -629,6 +689,7 @@ class ContextInfo:
     legacy_key: str | None
     envelope_key: str | None
     variables: dict[str, Any]          # undefined operating variables are the string "UNKNOWN" (S1 §4.5), never filled in
+    generation: dict[str, Any] | None = None     # S3-ENV (DR-071): the generation record of a generated point
 
 
 @dataclass(frozen=True)
@@ -687,7 +748,8 @@ class ParameterReadsImpl:
         ctx.with_budget(5).check("list_contexts")
         with self._uow() as c:
             self._revision(c, revision)
-            rows = c.execute("SELECT o.id, o.key, o.context_type, o.legacy_key, e.key, o.variables FROM wp3.operating_context o "
+            rows = c.execute("SELECT o.id, o.key, o.context_type, o.legacy_key, e.key, o.variables, o.generation "
+                             "FROM wp3.operating_context o "
                              "LEFT JOIN wp3.operating_envelope e ON e.id = o.envelope_id WHERE o.design_revision_id = %s "
                              "ORDER BY (o.context_type <> 'DESIGN_WIDE'), o.key", (revision,)).fetchall()
         return [ContextInfo(*r) for r in rows]
