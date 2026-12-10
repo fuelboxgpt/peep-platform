@@ -1,0 +1,49 @@
+# Line endings: every text file is stored and checked out with LF, on every OS.
+# This overrides Git for Windows' core.autocrlf=true, which converts LF to CRLF on checkout.
+# Why it matters: method kernels (src/peep/analysis/methods/kernels/*.py) are pinned by the SHA-256 of their bytes in
+# their package manifest. A CRLF checkout changes those bytes, and the knowledge loader then refuses the method package
+# with "kernel file of ... changed (sha256 ...)". Docker builds copy the working tree, so the image gets the same bytes.
+* text=auto eol=lf
+
+# Named explicitly so they stay LF even if Git's text detection ever guesses wrong.
+*.py   text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.sql  text eol=lf
+*.toml text eol=lf
+*.ini  text eol=lf
+*.mako text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.sh   text eol=lf
+*.ps1  text eol=lf
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.js   text eol=lf
+*.css  text eol=lf
+*.html text eol=lf
+*.svg  text eol=lf
+*.mmd  text eol=lf
+*.dot  text eol=lf
+*.txt  text eol=lf
+*.csv  text eol=lf
+Dockerfile text eol=lf
+
+# Exception: the register CSVs are written by build_registers.py with the csv module's CRLF line ends and are committed
+# that way. Git must keep their bytes exactly as committed (no conversion either way).
+docs/architecture/registers/csv/*.csv -text
+
+# Binary files: never converted, never diffed as text.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.xlsx binary
+*.docx binary
+*.zip  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.otf  binary
