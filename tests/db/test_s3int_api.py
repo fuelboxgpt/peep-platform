@@ -80,10 +80,11 @@ def values():
             param(STAGE, "inv.vsi2l.stage.t_amb", op("OP1"), v(40, "degC"))]
 
 
-def reference(s):
-    """The merged reference inverter: parts assigned, analyses planned, rules instantiated, points generated."""
-    ids = load_api(s, only=[IGBT, *CORES])
-    rev = design(s, inv=INV112)
+def reference(s, inv=INV112, ids=None):
+    """The merged reference inverter: parts assigned, analyses planned, rules instantiated, points generated. ``inv``
+    and ``ids`` (S4-LOUT): the same design on another topology revision, in a tenant whose library is already loaded."""
+    ids = ids or load_api(s, only=[IGBT, *CORES])
+    rev = design(s, inv=inv)
     put(s, rev, *values())
     for path in SWITCHES:
         assign(s, rev, path, ids[IGBT])
