@@ -7,7 +7,7 @@
 | Written by | the lead (Opus), 2026-12-10. `stage-planner` not run for this task: the change is one owner decision already taken (DR-064 item 13), small and inside S2 code |
 | Built by / reviewed by | builder (Opus) / task-reviewer (Opus), each in its own agent |
 | Register ID ranges | DR-075; OI-152…154; RC-154…156; no migration expected (0026 reserved, unused unless needed) |
-| Brief status | DRAFT — the builder starts only when §3 is answered |
+| Brief status | OWNER DECISIONS ANSWERED (2026-12-10, question card) |
 
 ## 1. Scope
 
@@ -54,8 +54,8 @@ Sources: AIB §6.3 (P1, P7, P8); S1 §4.6 (section A content); DR-064 item 13; P
 
 | Q | Question in plain words | Options (recommended first) | Impact of each | Owner answer (date) |
 |---|---|---|---|---|
-| Q1 | A newer parameter package sets a permitted range (e.g. "headroom must be ≥ 0"); a draft design has not recorded it yet. The run already checks against the newer range. Today the run records it and says so. After the change the run no longer records it. What should the run tell the engineer? | (a) A note on the run: "the permitted range … from package … is checked here; it is recorded in the design when you submit or save an allocation"; (b) say nothing on the run | (a) the engineer knows why the range applies and when it is fixed in the design; one line per range, no effect on the verdict. (b) quieter, but a range appears on results with no explanation until submit | |
-| Q2 | Until a draft records the package, a still newer published package could change the range again, and the next run would check against that one (the earlier run is then shown as out of date, correctly). Today the first run "locks in" the range | (a) Accept: in draft the range follows the newest published package until submit or an allocation records it; (b) make draft runs read only recorded packages (the newer range would then be missed in draft runs and only show at submit) | (a) safe: results always use the newest range and stale runs are flagged; small change. (b) draft results could pass a check that submit then fails — not recommended | |
+| Q1 | A newer parameter package sets a permitted range (e.g. "headroom must be ≥ 0"); a draft design has not recorded it yet. The run already checks against the newer range. Today the run records it and says so. After the change the run no longer records it. What should the run tell the engineer? | (a) A note on the run: "the permitted range … from package … is checked here; it is recorded in the design when you submit or save an allocation"; (b) say nothing on the run | (a) the engineer knows why the range applies and when it is fixed in the design; one line per range, no effect on the verdict. (b) quieter, but a range appears on results with no explanation until submit | **(a)** — owner, 2026-12-10 |
+| Q2 | Until a draft records the package, a still newer published package could change the range again, and the next run would check against that one (the earlier run is then shown as out of date, correctly). Today the first run "locks in" the range | (a) Accept: in draft the range follows the newest published package until submit or an allocation records it; (b) make draft runs read only recorded packages (the newer range would then be missed in draft runs and only show at submit) | (a) safe: results always use the newest range and stale runs are flagged; small change. (b) draft results could pass a check that submit then fails — not recommended | **(a)** — owner, 2026-12-10 |
 
 ## 4. Known bug types — one shared test each
 
