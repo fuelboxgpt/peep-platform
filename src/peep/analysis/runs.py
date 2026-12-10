@@ -4,7 +4,7 @@ One run of a design revision, synchronous in S2:
 
 0. **Definitions.** A DRAFT or IN_REVIEW run reads the parameter definition a draft is to use: the pinned version,
    or the newest visible one where only that declares a validity range (PR-S2ST-013 a). A run never writes lockfile
-   section A (DR-064 item 13, S4-QC, DR-075 PROPOSED): allocations and submit record the packages and raise the
+   section A (DR-064 item 13, S4-QC, DR-075 APPROVED): allocations and submit record the packages and raise the
    revision's version. A DRAFT run states each such range it checks that the design has not recorded yet (S4-QC owner
    answer Q1 a); an IN_REVIEW revision cannot be frozen until it has been back in draft. A replay of a frozen revision
    reads the pinned definitions only.

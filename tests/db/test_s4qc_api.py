@@ -1,5 +1,5 @@
 """S4-QC: a calculation run no longer records parameter packages in lockfile section A (DR-064 item 13; PR-S2ST-020;
-DR-075, PROPOSED). Shared tests of the task brief's known bug types KB-1…KB-5, through HTTP against PostgreSQL.
+DR-075, APPROVED 2026-12-10). Shared tests of the task brief's known bug types KB-1…KB-6, through HTTP against PostgreSQL.
 
 Owner answers 2026-12-10: Q1 (a) a DRAFT run states each newer permitted range it checks that the design has not
 recorded yet, and when it will be recorded; Q2 (a) in draft the range follows the newest published package until submit
@@ -187,8 +187,8 @@ def test_allocation_and_submit_still_record_the_package(database):
 def test_run_findings_about_unrecorded_ranges(database):
     """KB-5: a DRAFT run states each newer range it checks that the design has not recorded, in the Q1 (a) words, on
     every run until submit or an allocation records it; never the old "recorded in lockfile section A" line; no note
-    when nothing is unrecorded; an IN_REVIEW run carries the blocking finding with the corrected wording and no note
-    (AC-5)."""
+    when nothing is unrecorded; an IN_REVIEW run and its release check carry one blocking finding per unrecorded range, with the corrected
+    wording, and no note (AC-5; PR-S4QC-002)."""
     s = old_install(database)
     _, rev = setup(s, headroom=-0.1, resolved=False)
     _, rev2 = setup(s, headroom=-0.1, resolved=False)
@@ -202,9 +202,11 @@ def test_run_findings_about_unrecorded_ranges(database):
     # IN_REVIEW: blocking, corrected wording, no note
     review = run(s, rev2)
     assert review["revision_state"] == "IN_REVIEW"
-    assert blocking(HEADROOM, ">= 0") in review["findings"]
+    blocks = [blocking(HEADROOM, ">= 0"), blocking(V_REQ, "> 0 V")]                  # every range, not the first only
+    assert [f for f in review["findings"] if "declares a permitted range" in f] == blocks
     assert not [f for f in review["findings"] if "is checked here" in f or "or a run records" in f]
-    assert blocking(HEADROOM, ">= 0") in pre(s.call("GET", f"/revisions/{rev2}/release-check", 200), "P1")["findings"]
+    p1 = pre(s.call("GET", f"/revisions/{rev2}/release-check", 200), "P1")["findings"]
+    assert [f for f in p1 if "declares a permitted range" in f] == blocks
     # recorded by submit: no note any more (back in draft)
     s.call("POST", f"/revisions/{rev}:submit", 200)
     s.call("POST", f"/revisions/{rev}:return", 200, json={"comments": "FIXTURE: continue in draft"})
@@ -216,3 +218,25 @@ def test_run_findings_about_unrecorded_ranges(database):
     publish(t, "params.core@1.2.0")
     assert t.client.post(f"/api/v1/revisions/{rev3}/allocations", json=DIRECT).status_code == 201
     assert not [f for f in run(t, rev3)["findings"] if "permitted range" in f]
+
+
+# ------------------------------------------------------------------ KB-6
+def test_frozen_revision_reads_only_its_pins(database):
+    """KB-6 (S1 T2-01; PR-S2ST-013 plant B; PR-S4QC-001): a design frozen on params.core 1.1.0 (no ranges) with a value
+    the later range forbids (headroom -0.1) keeps reading only its own pins after params.core 1.2.0 is published: its
+    replay reproduces the frozen run's output, nothing is pinned, and the newer range does not reach it (no finding).
+    A frozen revision that read like a draft would take 1.2.0's range and the replay would differ."""
+    s = old_install(database)
+    _, rev = setup(s, headroom=-0.1, resolved=False)
+    out = run(s, rev)
+    r = tc05(results(s, out["id"]))
+    assert r["code"] != "PARAM_RANGE_VIOLATION"                           # 1.1.0 declares no range
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    assert freeze(s, rev)["passed"] is True
+    publish(s, "params.core@1.2.0")
+    before = params_core_pins(database, rev)
+    assert before == ["1.1.0"]
+    rp = s.call("POST", f"/revisions/{rev}:replay", 201)
+    assert rp["outcome"] == "REPRODUCED"
+    assert [x["replay_output_hash"] for x in rp["runs"]] == [out["output_hash"]]
+    assert params_core_pins(database, rev) == before

@@ -310,7 +310,7 @@ def _ranged(c, revision: UUID, key: str) -> _Def:
     """The definition whose validity range a WRITE is checked against (PR-S2ST-013): the one the revision uses when it
     declares a range, otherwise the newest visible version when that one does. So a requirement allocated or edited in
     a design that still pins an older parameter package obeys the range declared since, as a value entry does (WP3
-    ``_ranged``). Never used by a run or a replay: those read ``_definition`` only."""
+    ``_ranged``). Not used by a run: a DRAFT or IN_REVIEW run reads ``_target``, a replay ``_definition``."""
     used, newest, _ = _definitions(c, revision, key)
     return used if used.validity or not newest.validity else newest
 
