@@ -2,7 +2,21 @@ import { useState } from "react";
 import { ApiError, get, newKey, PRECONDITION_LABEL, send, type FreezeResult, type Precondition, type ReleaseCheck,
   type Revision } from "../api";
 import { ErrorBox } from "../common";
+import { coverageLines } from "./s2";
 import type { Writer } from "./writer";
+
+/** What the verdict covers, as PEEP wrote it in a freeze result or a release check (S2-ST, D-2 option b): shown on its
+ *  own so it is not missed among the conditions. Nothing is shown when PEEP wrote no such line. */
+export function Coverage({ items }: { items: Precondition[] }) {
+  const cov = coverageLines(items.flatMap((p) => p.findings));
+  if (cov.length === 0) return null;
+  return (
+    <div className="coverage" role="note" aria-label="What the verdict covers">
+      <strong>What the assessment covers (PEEP's words):</strong>
+      <ul>{cov.map((x, i) => <li key={i}>{x}</li>)}</ul>
+    </div>
+  );
+}
 
 /** One freeze condition with its plain name and findings. */
 export function Conditions({ items, blocking }: { items: Precondition[]; blocking: (p: string) => boolean }) {
@@ -18,10 +32,15 @@ export function Conditions({ items, blocking }: { items: Precondition[]; blockin
 }
 
 const WORKING_REPORTED = new Set(["P6", "P7"]);
+/** What the recorded freeze assessment says about the run (S1 §4.9: PASS / FAIL / UNKNOWN from FEASIBLE / INFEASIBLE /
+ *  INCOMPLETE, stale or missing). A word without an entry is shown as it is. */
+const RECORDED_WORDS: Record<string, string> = { PASS: " (the run is FEASIBLE and current)", FAIL: " (the run is INFEASIBLE)",
+  UNKNOWN: " (the run is INCOMPLETE, stale or missing; see the basis below)" };
 
 /** Submit, return, reject and WORKING freeze, as the state allows (OD-03 lifecycle; GC-06: you freeze your own design).
  * The RELEASE check shows P1–P9 without freezing: a RELEASE freeze needs a second person (GC-06; OD-TEN-4 / V.4). */
-export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
+export function Lifecycle({ rev, w, onFreeze, onOpenRun }: { rev: Revision; w: Writer; onFreeze?: (r: FreezeResult) => void;
+  onOpenRun?: (runId: string) => void }) {
   const [note, setNote] = useState("");
   const [release, setRelease] = useState<ReleaseCheck | null>(null);
   const [releaseError, setReleaseError] = useState<Error | null>(null);
@@ -37,6 +56,7 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
       try {
         const r = await send<FreezeResult>("POST", `${base}:freeze`, { ifMatch, idempotencyKey: key, body: { freeze_class: "WORKING" } });
         setFreeze(r.body);
+        onFreeze?.(r.body);
         return r;
       } catch (e) {
         if (e instanceof ApiError && Array.isArray(e.problem.details?.failed)) {
@@ -94,9 +114,15 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
         new design from it on the variant page.</p>}
       {rev.state === "REJECTED" && <p>Rejected. It can no longer change; start a new design on the variant page.</p>}
       {freeze && (
-        <div className={"result " + (freeze.passed ? "ok" : "bad")} role="status">
-          <strong>{freeze.passed ? "Freeze passed." : "Freeze not passed."}</strong>
+        <div className={"result " + (!freeze.passed ? "bad" : freeze.assessment === "PASS" ? "ok" : "open")} role="status"
+          aria-label="Freeze result">
+          <strong>{freeze.passed ? `Freeze passed: frozen as ${freeze.freeze_class}` : "Freeze not passed."}
+            {freeze.passed && <>; recorded assessment {freeze.assessment ?? "none"}{RECORDED_WORDS[freeze.assessment ?? ""] ?? ""}.</>}</strong>
+          {freeze.passed && freeze.assessment !== "PASS" && <div className="small">A WORKING freeze does not need a FEASIBLE
+            assessment; it records what PEEP found. The design is not shown as good.</div>}
+          <Coverage items={freeze.preconditions} />
           <Conditions items={freeze.preconditions} blocking={(p) => freeze.freeze_class !== "WORKING" || !WORKING_REPORTED.has(p)} />
+          <FreezeRun freeze={freeze} onOpenRun={onOpenRun} />
         </div>
       )}
       <ErrorBox error={releaseError} />
@@ -105,6 +131,7 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
           <strong>{release.passed ? "All RELEASE conditions are met." : "RELEASE conditions not met."}</strong>
           <p className="small">Nothing was frozen or stored. A RELEASE freeze needs a second person to approve it (the approver
             cannot be the author); with one local user it waits until a second reviewer exists.</p>
+          <Coverage items={release.preconditions} />
           <Conditions items={release.preconditions} blocking={() => true} />
         </div>
       )}
@@ -116,5 +143,18 @@ export function Lifecycle({ rev, w }: { rev: Revision; w: Writer }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** What the freeze recorded about the design's latest calculation run (S2-RUN-b), with a way to open that run. */
+function FreezeRun({ freeze, onOpenRun }: { freeze: FreezeResult; onOpenRun?: (runId: string) => void }) {
+  if (!freeze.run_id) return <p className="small" aria-label="Run at the freeze">Calculation run at the freeze: none (the design had no run).</p>;
+  return (
+    <p className="small" aria-label="Run at the freeze">
+      Calculation run at the freeze: <span className="mono">{freeze.run_id.slice(0, 8)}</span>,{" "}
+      {freeze.run_current === true ? "current" : freeze.run_current === false ? "STALE" : "currency not reported"}
+      {freeze.assessment && <>; recorded assessment {freeze.assessment}{freeze.assessment_basis ? ` (${freeze.assessment_basis})` : ""}</>}.{" "}
+      {onOpenRun && <button className="link" onClick={() => onOpenRun(freeze.run_id as string)}>Open the run</button>}
+    </p>
   );
 }

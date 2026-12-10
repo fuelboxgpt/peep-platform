@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { getAll, send, type Context, type Definition, type Element, type Parameter, type Revision } from "../api";
-import { ErrorBox, Value, useLoad } from "../common";
+import { ErrorBox, Value, useLoad, type Loaded } from "../common";
+import { isDecimal } from "./s2";
 import type { Writer } from "./writer";
 
 // E.8 statuses a person can enter today. CALCULATED, SIMULATED, MEASURED and VERIFIED need a run or evidence record (S2),
@@ -21,13 +22,20 @@ export function showValue(v: Parameter["value"]): string | null {
   return `${v.value}${v.unit ? " " + v.unit : ""}`;
 }
 
-/** Contexts and the parameter grid of the selected context; entry form offers only definitions valid for the element. */
-export function Parameters({ rev, w, version }: { rev: Revision; w: Writer; version: number }) {
-  const ctxs = useLoad(() => getAll<Context>(`/revisions/${rev.revision_id}/contexts`), `ctx:${rev.revision_id}:${version}`);
+/** Contexts and the parameter grid of the selected context; entry form offers only definitions valid for the element.
+ *  `contexts` and `elements` may be given by the page, which then reads each list once for all panels (PR-UI01B-021). */
+export function Parameters({ rev, w, version, contexts, elements }: { rev: Revision; w: Writer; version: number;
+  contexts?: Loaded<Context[]>; elements?: Loaded<Element[]> }) {
+  const own = useLoad(() => (contexts ? Promise.resolve([] as Context[]) : getAll<Context>(`/revisions/${rev.revision_id}/contexts`)),
+    `ctx:${rev.revision_id}:${version}:${contexts ? "shared" : "own"}`);
+  const ctxs = contexts ?? own;
   const [sel, setSel] = useState<string | null>(null);
   const current = sel ?? ctxs.data?.[0]?.key ?? null;
   const params = useLoad(() => (current ? getAll<Parameter>(`/revisions/${rev.revision_id}/parameters?context=${encodeURIComponent(current)}`)
     : Promise.resolve([] as Parameter[])), `par:${rev.revision_id}:${version}:${current}`);
+  // only values of the selected context: while another context is being read, the earlier context's rows are not shown
+  // under the new name (same class as PR-UI02-001)
+  const shownParams = params.data && params.data.every((p) => p.context === current) ? params.data : null;
   const editable = rev.state === "DRAFT";
   const hasDesignWide = ctxs.data?.some((c) => c.context_type === "DESIGN_WIDE") ?? false;
 
@@ -48,12 +56,12 @@ export function Parameters({ rev, w, version }: { rev: Revision; w: Writer; vers
           </select>
         </label>
       )}
-      {current && params.data && (
-        params.data.length === 0 ? <p className="muted small">No values in {current} yet.</p> : (
+      {current && shownParams && (
+        shownParams.length === 0 ? <p className="muted small">No values in {current} yet.</p> : (
           <div className="hscroll"><table className="list">
             <thead><tr><th>Element</th><th>Parameter</th><th>Value</th><th>Status</th><th>Source / reason</th></tr></thead>
             <tbody>
-              {params.data.map((p) => (
+              {shownParams.map((p) => (
                 <tr key={p.id}>
                   <td><code><Value v={p.path} /></code></td>
                   <td>{p.definition}<div className="small muted">{p.behaviour}</div></td>
@@ -67,16 +75,18 @@ export function Parameters({ rev, w, version }: { rev: Revision; w: Writer; vers
           </table></div>
         )
       )}
-      {editable && current && <EntryForm rev={rev} w={w} context={current} version={version}
+      {editable && current && <EntryForm rev={rev} w={w} context={current} version={version} elements={elements}
         contextType={ctxs.data?.find((c) => c.key === current)?.context_type ?? ""} existing={params.data ?? []} />}
     </div>
   );
 }
 
-function EntryForm({ rev, w, context, contextType, version, existing }: { rev: Revision; w: Writer; context: string;
-  contextType: string; version: number; existing: Parameter[] }) {
+function EntryForm({ rev, w, context, contextType, version, existing, elements: shared }: { rev: Revision; w: Writer; context: string;
+  contextType: string; version: number; existing: Parameter[]; elements?: Loaded<Element[]> }) {
   const defs = useLoad(() => getAll<Definition>("/parameter-definitions"), "definitions");
-  const els = useLoad(() => getAll<Element>(`/revisions/${rev.revision_id}/elements`), `pel:${rev.revision_id}:${version}`);
+  const ownEls = useLoad(() => (shared ? Promise.resolve([] as Element[]) : getAll<Element>(`/revisions/${rev.revision_id}/elements`)),
+    `pel:${rev.revision_id}:${version}:${shared ? "shared" : "own"}`);
+  const els = shared ?? ownEls;
   const [elId, setElId] = useState("");
   const [defKey, setDefKey] = useState("");
   const [status, setStatus] = useState("");
@@ -121,9 +131,9 @@ function EntryForm({ rev, w, context, contextType, version, existing }: { rev: R
     e.preventDefault();
     setLocal(null);
     if (!def || !el?.path) return;
-    if (!unknown && theForm === "SCALAR" && (num.trim() === "" || Number.isNaN(Number(num))))
+    if (!unknown && theForm === "SCALAR" && !isDecimal(num))
       return setLocal(new Error("Enter a number, or choose status UNKNOWN."));
-    if (!unknown && theForm === "INTERVAL" && (lo.trim() === "" || hi.trim() === "" || Number.isNaN(Number(lo)) || Number.isNaN(Number(hi))))
+    if (!unknown && theForm === "INTERVAL" && (!isDecimal(lo) || !isDecimal(hi)))
       return setLocal(new Error("Enter both ends of the interval."));
     const item = {
       path: el.path, definition: `${def.key}@${def.package_version}`, context, behaviour: def.behaviour,

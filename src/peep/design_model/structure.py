@@ -57,6 +57,16 @@ class ElementInfo:
     topology: str | None               # stage roots only: the topology reference they were instantiated from
     merged_into: UUID | None           # nets merged by a binding: the net they now belong to
 
+@dataclass(frozen=True)
+class NotConnectedInfo:
+    """Read model of one NOT_CONNECTED declaration (NEW, task UI-02; S2ST-N-04 PROPOSED)."""
+
+    id: UUID
+    terminal_path: str
+    reason: str
+    declared_by: UUID
+
+
 @dataclass
 class Obj:
     id: UUID
@@ -818,6 +828,20 @@ class StructureServiceImpl:
         with self._uow() as c:
             self._revision_state(c, revision, ctx)
             obj, tdef, tidx, otype = self._terminal(c, revision, terminal_path_)
+            if not reason.strip():                                # the table refuses it too; a plain refusal, not a 500
+                raise PortError("REQ_SCHEMA_INVALID", "a NOT_CONNECTED declaration needs a reason",
+                                details={"field": "reason"})
+            if c.execute("SELECT 1 FROM wp4a.net_membership WHERE design_object_id = %s AND terminal_def_id = %s "
+                         "AND terminal_index = %s", (obj, tdef, tidx)).fetchone():
+                # PR-UI02-016 (PROPOSED): F_topology T-3 "exactly one net or a NOT_CONNECTED declaration"; a connected
+                # terminal is refused before the insert (an existing catalogued code; a dedicated one is an owner choice)
+                raise PortError("BINDING_EXISTS", f"terminal {terminal_path_} is a member of a net; it cannot be declared "
+                                "NOT_CONNECTED", element_path=terminal_path_, details={"element_path": terminal_path_})
+            if c.execute("SELECT 1 FROM wp4a.terminal_nc_declaration WHERE design_object_id = %s AND terminal_def_id = %s "
+                         "AND terminal_index = %s", (obj, tdef, tidx)).fetchone():
+                # one declaration per terminal (UNIQUE in 0003); UI-02 (S2ST-N-04, PROPOSED): a repeat is a refusal
+                raise PortError("RESOURCE_EXISTS", f"terminal {terminal_path_} is already declared NOT_CONNECTED",
+                                element_path=terminal_path_, details={"kind": "NOT_CONNECTED declaration"})
             did = uuid.uuid4()
             self._register(c, EntityKind.TERMINAL_NC_DECLARATION, did, revision)
             c.execute("INSERT INTO wp4a.terminal_nc_declaration (tenant_id, id, design_revision_id, design_object_id, "
@@ -830,6 +854,21 @@ class StructureServiceImpl:
             self._refresh_connection_findings(c, revision, [opath])
         return EntityRef(did, EntityKind.TERMINAL_NC_DECLARATION, revision)
 
+    def list_not_connected(self, ctx: CallContext, revision: DesignRevisionId) -> list[NotConnectedInfo]:
+        """Every NOT_CONNECTED declaration of the revision with its terminal path and reason, sorted by path (NEW,
+        task UI-02, S2ST-N-04 PROPOSED). Read only. Timeout: 5 s. Errors: REVISION_NOT_FOUND."""
+        ctx.with_budget(5).check("list_not_connected")
+        with self._uow() as c:
+            with as_module(c, "peep_wp2"):
+                if revision_state(c, revision) is None:
+                    raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
+            rows = c.execute(
+                "SELECT x.id, o.path, t.name, x.terminal_index, x.reason, x.actor_id FROM wp4a.terminal_nc_declaration x "
+                "JOIN wp4a.design_object o ON o.id = x.design_object_id JOIN wp4a.terminal_def t ON t.id = x.terminal_def_id "
+                "WHERE x.design_revision_id = %s", (revision,)).fetchall()
+        out = [NotConnectedInfo(r[0], f"{r[1]}.{r[2]}" + (f"[{r[3]}]" if r[3] else ""), r[4], r[5]) for r in rows]
+        return sorted(out, key=lambda x: x.terminal_path)
+
     @staticmethod
     def _terminal(c, revision, path: str):
         try:
@@ -837,16 +876,19 @@ class StructureServiceImpl:
         except PathSyntaxError as e:
             raise PortError("PATH_SYNTAX", str(e)) from e
         if p.element_class != ElementClass.TERMINAL:
-            raise PortError("TERMINAL_NOT_FOUND", f"{path} is not a terminal path")
+            raise PortError("TERMINAL_NOT_FOUND", f"{path} is not a terminal path",
+                            element_path=path)
         row = c.execute("SELECT o.id, t.id, t.index_domain_id, o.object_type_id FROM wp4a.design_object o "
                         "JOIN wp4a.terminal_def t ON t.object_type_id = o.object_type_id "
                         "WHERE o.design_revision_id = %s AND o.path = %s AND t.name = %s",
                         (revision, p.object_path, p.element.name)).fetchone()
         if not row:
-            raise PortError("TERMINAL_NOT_FOUND", f"terminal {path} not found")
+            raise PortError("TERMINAL_NOT_FOUND", f"terminal {path} not found",
+                            element_path=path)
         idx = ",".join(p.element.indices)
         if bool(row[2]) != bool(idx):
-            raise PortError("TERMINAL_NOT_FOUND", f"terminal {path}: index {'missing' if row[2] else 'not expected'}")
+            raise PortError("TERMINAL_NOT_FOUND", f"terminal {path}: index {'missing' if row[2] else 'not expected'}",
+                            element_path=path)
         return row[0], row[1], idx, row[3]
 
     # ------------------------------------------------------------------ I-2 path resolver
