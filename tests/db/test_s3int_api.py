@@ -170,7 +170,8 @@ def test_the_merged_reference_inverter_runs_every_s3_feature_together_and_replay
     mag = [r for r in rules if r["constraint_key"] == MAG_RULE]
     assert {r["context_key"] for r in mag} == set(contexts) and {r["result"] for r in mag} == {"PASS"}
     assert all(f"inv.vsi2l.stage.l_f_core_choice_envelope@{STAGE}" in r["explanation"]["inputs"] for r in mag)
-    # PR-S3MAG-011: the floating output inductor is reported by CV-02, the candidate positions are not
+    # PR-S3MAG-011: the output inductor, in no net on 1.12.0 (connected from 1.14.0, DR-076), is reported by CV-02;
+    # the candidate positions are not
     cv02 = [r for r in out["assessment_reasons"] if "CV-02" in r]
     assert any(f"{L_OUT}.A" in r or f"{L_OUT}:A" in r for r in cv02), cv02
     assert any(f"{L_OUT}.B" in r or f"{L_OUT}:B" in r for r in cv02), cv02

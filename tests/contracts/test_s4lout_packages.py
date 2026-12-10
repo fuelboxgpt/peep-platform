@@ -116,7 +116,7 @@ def test_topology_1_14_0_is_1_13_0_plus_the_inductor_in_the_ac_path():
 
 
 def test_the_stage_type_is_listed_after_the_types_its_nets_reference():
-    """N-01 (PROPOSED), OI-156: the loader projects object types in file order and resolves a net member's terminal
+    """S4LOUT-N-01 (PROPOSED), OI-155: the loader projects object types in file order and resolves a net member's terminal
     when it projects the composite, so the stage must follow pos.inductor (a stage first fails publication)."""
     keys = [o["key"] for o in _new()["object_types"]]
     assert keys.index("inv.vsi2l.stage") > keys.index("pos.inductor")

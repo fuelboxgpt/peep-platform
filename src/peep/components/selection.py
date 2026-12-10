@@ -27,7 +27,11 @@ rule, position, context, margin); a HARD rule is UNKNOWN or ERROR (with its code
 criterion has no result; any method output is not OK (UNKNOWN_INPUT, MISSING_COMPONENT_DATA, OUT_OF_MODEL_RANGE,
 PARAM_RANGE_VIOLATION, …); any solver-group context did not converge; an objective cannot be computed; the evaluation
 itself raised (``EVALUATION_ERROR``). The screen covers the whole run, not only the target positions: a candidate can
-change results anywhere downstream, and UNKNOWN is never defaulted. SOFT rule failures are kept as warnings.
+change results anywhere downstream, and UNKNOWN is never defaulted. SOFT rule failures are kept as warnings. A
+structural finding the design itself has before any part is placed (CV-02, STRUCTURE_UNDETERMINED) cannot be the
+candidate's: it is reported to every candidate as a design finding, not a rejection (DR-072 item 4, a general rule kept
+by the owner, S4-LOUT Q3 (a)). On topology inv.vsi2l/3w 1.12.0 / 1.13.0 the output inductor ``l_out`` is in no net and
+gives two such findings; 1.14.0 connects it (DR-076), so those designs no longer have them.
 
 **Ranking** (``rank``). Pareto front over the objectives of the feasible candidates; a candidate is dominated when
 another is no worse in every objective and better in one (exact comparison of the stored floats). Equal objective vectors
