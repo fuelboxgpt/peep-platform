@@ -258,7 +258,7 @@ DECISIONS = [
     ("N-30…N-43", "Topology knowledge rules (N-40 recorded as a deviation from WP4A §16.3)", "CL-11b", "APPROVED", "—", "DONE", 14),
 ]
 
-# id, label, kind (task / gate / decision / milestone / input), status (DONE / ACTIVE / BLOCKING / PLANNED), depends_on, phase
+# id, label, kind (task / gate / decision / milestone / input), status (DONE / ACTIVE / BLOCKING / CONDITIONAL / PLANNED), depends_on, phase
 # S2–S9 rows are phase work packages from Part S (not yet task packets); IN-* rows are real-world inputs
 GRAPH = [
     # S0 / S1 detail (tasks with task packets)
@@ -319,7 +319,7 @@ GRAPH = [
     ("S3REV", "S3-REVIEW stage review accepted; PR #37 merged 10 Dec", "task", "DONE", "S3-IMP, S3-ENV, S3-SEL", "S3"),
     ("S3M", "S3 built and merged (PR #37, conditional exit)", "milestone", "DONE", "S3REV", "S3"),
     ("D-S3ST", "Your answers: S3 stage questions and all S3 task lists (approved 10 Dec)", "decision", "DONE", "", "S3"),
-    ("S3X", "S3 Review Gate 2 (needs calibration data)", "milestone", "PLANNED", "S2X, S3M, D-S3Q, D-S3ST, IN-CAL, IN-COMP", "S3"),
+    ("S3X", "S3X Review Gate 2: conditional, waiting for real data (calibration data OD-13, agreed tolerance, real datasheets)", "milestone", "CONDITIONAL", "S2X, S3M, D-S3Q, D-S3ST, IN-CAL, IN-COMP", "S3"),
     # S4
     ("S4-QC", "S4-QC Runs stop writing packages into the lockfile (Q-C b)", "task", "DONE", "S3M", "S4"),
     ("S4-LOUT", "S4-LOUT Output inductor connected in a new topology version (Q-7 a)", "task", "PLANNED", "S3M", "S4"),
@@ -513,7 +513,8 @@ if __name__ == "__main__":
           TASKS, [{"label": "Steps", "value": " → ".join(STEPS)}])
     write(out, "gates.json", ["gate", "needed_before", "items", "approved", "total", "status", "open_items"], GATES)
     write(out, "decisions.json", ["item", "title", "raised_in", "status", "needed_by", "urgency", "count"], DECISIONS)
-    # The map colours only DONE / ACTIVE / BLOCKING / PLANNED. IN_PROGRESS rows were drawn as plain "planned" boxes all
+    # The map colours DONE / ACTIVE / BLOCKING / CONDITIONAL / PLANNED (CONDITIONAL: passed in part, waiting for real
+    # data; S3 Review Gate 2, owner 11 Dec). IN_PROGRESS rows were drawn as plain "planned" boxes all
     # through S3 (found 10 Dec); translate here so a task under way always shows as in progress.
     graph_rows = [(*r[:3], "ACTIVE" if r[3] == "IN_PROGRESS" else r[3], *r[4:]) for r in GRAPH]
     write(out, "graph.json", ["id", "label", "kind", "status", "depends_on", "phase"], graph_rows)
