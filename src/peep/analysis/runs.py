@@ -2,10 +2,12 @@
 
 One run of a design revision, synchronous in S2:
 
-0. **Definitions.** A DRAFT first records (pins in lockfile section A) the package of every parameter definition its
-   rules read; where the pinned version declares no validity range and the newest visible one does, the newest is
-   taken (PR-S2ST-013 a, PROPOSED). An IN_REVIEW revision reads the same definitions without recording them and cannot
-   be frozen until it has been back in draft. A replay of a frozen revision reads the pinned definitions only.
+0. **Definitions.** A DRAFT or IN_REVIEW run reads the parameter definition a draft is to use: the pinned version,
+   or the newest visible one where only that declares a validity range (PR-S2ST-013 a). A run never writes lockfile
+   section A (DR-064 item 13, S4-QC, DR-075 APPROVED): allocations and submit record the packages and raise the
+   revision's version. A DRAFT run states each such range it checks that the design has not recorded yet (S4-QC owner
+   answer Q1 a); an IN_REVIEW revision cannot be frozen until it has been back in draft. A replay of a frozen revision
+   reads the pinned definitions only.
 1. **Inputs.** Lock the revision FOR SHARE (DRAFT or IN_REVIEW only, Q-17). Parameter values from WP3's port: a
    DESIGN_WIDE value at the top level, an OPERATING_POINT value in that context's layer; a parameter without a value is
    absent (UNKNOWN, never defaulted). Every allocated requirement then gives its input (DR-057 item 2): the binding of
@@ -66,11 +68,11 @@ from peep.analysis.allocations import (
     _definition,
     _leaves,
     _target,
-    adopt_definitions,
     allocation_findings,
     method_bind,
     range_finding,
     stage_ports,
+    unrecorded_range_notes,
 )
 from peep.analysis.evaluator import PeepEvaluator, check_constraint
 from peep.analysis.evaluator import values as V
@@ -641,9 +643,10 @@ def _reader(c, revision: UUID):
     FROZEN or SUPERSEDED (a replay): the version pinned in lockfile section A, so a frozen revision keeps the
     definitions and ranges it was frozen with whatever is published later (S1 T2-01). DRAFT or IN_REVIEW: the version a
     draft is to use (``allocations._target``) — the pinned one, or the newest visible one when the pinned one declares
-    no validity range and the newest does. A DRAFT run has pinned that package before it reads (``adopt_definitions``),
-    so both rules give the same answer there; an IN_REVIEW revision cannot change its lockfile, reads the range all
-    the same, and cannot be frozen until it has been back in draft (``allocations.unadopted_ranges``, P1)."""
+    no validity range and the newest does. A run does not record that package (DR-064 item 13, S4-QC): until submit or
+    an allocation records it, a DRAFT reads the range of the newest published package (owner answer Q2 a) and the run
+    says so (``allocations.unrecorded_range_notes``); an IN_REVIEW revision reads the range all the same and cannot be
+    frozen until it has been back in draft (``allocations.unadopted_ranges``, P1)."""
     with as_module(c, "peep_wp2"):
         live = wp2.revision_state(c, revision) in ("DRAFT", "IN_REVIEW")
     cache: dict[str, Any] = {}
@@ -1115,10 +1118,10 @@ class RunServiceImpl:
                 return self._info(c, old[0]), False              # also after a freeze (PR-S2RUNB-003)
             wp2.runnable(revision, state)
             started = datetime.now(UTC)
-            # PR-S2ST-013 option a: a DRAFT records (pins in section A) the parameter definitions its rules read, and
-            # takes the newest one where the pinned one declares no validity range. An IN_REVIEW revision cannot change
-            # its lockfile: there the pinned definitions are read and ``allocation_findings`` reports what is missing.
-            adopted = adopt_definitions(c, self.tenant, revision) if state == "DRAFT" else []
+            # A run records nothing in lockfile section A (DR-064 item 13, S4-QC): it reads the definitions a draft is
+            # to use (``_reader``), and a DRAFT run notes each newer range it checks that the design has not recorded
+            # yet (owner answer Q1 a); IN_REVIEW: ``allocation_findings`` reports it as blocking.
+            unrecorded = unrecorded_range_notes(c, revision) if state == "DRAFT" else []
             inputs = gather_inputs(c, revision)
             res = _resolutions(c, revision)
             order = planner.plan(planner.nodes_of(res))
@@ -1147,7 +1150,7 @@ class RunServiceImpl:
             # as planner 1.0.0 stored it produces one here; PR-S2ST-014)
             unresolved, cov = plan_doc.get("unresolved_analyses", []), plan_doc.get("coverage")
             findings = (inputs.findings + stale + [f"{x}: in the plan but not resolved; not run" for x in unresolved]
-                        + mfind + adopted)
+                        + mfind + unrecorded)
             if cov and cov["unevaluated_hard_rules"]:            # stated on the run (PR-S2ST-002); the verdict stands
                 findings.append("NOTE: " + coverage_line(cov))
             rid = uuid.uuid4()

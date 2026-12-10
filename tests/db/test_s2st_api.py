@@ -903,9 +903,10 @@ def params_core_pins(database, rev):
             "WHERE l.design_revision_id = %s AND p.package_id = 'params.core'", (rev,)).fetchall())
 
 
-def adopted(definition, rng):
-    return (f"NOTE: {definition}: the permitted range ({rng}) declared by params.core 1.2.0 now applies to this design; "
-            "that package is recorded in lockfile section A")
+def unrecorded(definition, rng):
+    """S4-QC (DR-064 item 13, owner answer Q1 a): a DRAFT run checks a newer range without recording its package."""
+    return (f"NOTE: {definition}: the permitted range ({rng}) declared by params.core 1.2.0 is checked here; it is "
+            "recorded in the design when you submit or save an allocation")
 
 
 def working_freeze(s, rev):
@@ -987,18 +988,20 @@ def test_a_draft_made_before_the_range_was_published_is_not_feasible_with_a_nega
     assert params_core_pins(database, rev) == ["1.1.0"]
     publish(s, "params.core@1.2.0")                                     # the upgrade, through the knowledge loader
     out = run(s, rev)
-    # option (a): the draft takes the range of the newer package, records the package, and the rule is ERROR
-    assert params_core_pins(database, rev) == ["1.1.0", "1.2.0"]
+    # option (a): the draft takes the range of the newer package and the rule is ERROR; since S4-QC (DR-064 item 13)
+    # the run does not record the package, submit does
+    assert params_core_pins(database, rev) == ["1.1.0"]
     assert (out["status"], out["assessment"], out["counts"]["PASS"], out["counts"]["ERROR"]) == \
         ("COMPLETED_WITH_FINDINGS", "INCOMPLETE", 0, 1)
     assert out["assessment_reasons"] == [RANGE_ERROR, method_out_of_range(OP1), method_out_of_range(OP2)]
-    assert adopted(HEADROOM, ">= 0") in out["findings"] and adopted(V_REQ, "> 0 V") in out["findings"]
+    assert unrecorded(HEADROOM, ">= 0") in out["findings"] and unrecorded(V_REQ, "> 0 V") in out["findings"]
     r = tc05(results(s, out["id"]))
     assert (r["result"], r["code"], r["margin"]) == ("ERROR", "PARAM_RANGE_VIOLATION", None)
     assert out["plan_hash"] != before["plan_hash"]                       # the earlier run is stale: the range is in the plan
     items = s.call("GET", f"/revisions/{rev}/parameters", 200, params={"limit": 200})["items"]
     assert {(p["definition_version"], p["value"]["value"]) for p in items if p["definition"] == HEADROOM} == {("1.1.0", -0.1)}
     s.call("POST", f"/revisions/{rev}:submit", 200)
+    assert params_core_pins(database, rev) == ["1.1.0", "1.2.0"]       # recorded by submit (S4-QC)
     p8 = pre(s.call("GET", f"/revisions/{rev}/release-check", 200), "P8")
     assert not p8["passed"] and p8["findings"][0].startswith("assessment is INCOMPLETE")
     fz = freeze(s, rev)
@@ -1041,10 +1044,10 @@ def test_a_rule_without_a_method_checks_a_range_published_after_the_values_were_
     assert (first["status"], first["assessment"]) == ("COMPLETED", "FEASIBLE")      # no range is known to this install
     s.call("POST", f"/revisions/{rev2}:submit", 200)
     publish(s, "params.core@1.2.0")
-    # DRAFT: the next run adopts the range
+    # DRAFT: the next run checks the range; it does not record the package (S4-QC, DR-064 item 13)
     out = run(s, rev)
     assert (out["assessment"], out["assessment_reasons"], out["counts"]["PASS"]) == ("INCOMPLETE", [RANGE_ERROR], 0)
-    assert adopted(HEADROOM, ">= 0") in out["findings"] and params_core_pins(database, rev) == ["1.1.0", "1.2.0"]
+    assert unrecorded(HEADROOM, ">= 0") in out["findings"] and params_core_pins(database, rev) == ["1.1.0"]
     # IN_REVIEW: the run made before the upgrade is stale; a new run is ERROR; the freeze is refused on P1
     rc = s.call("GET", f"/revisions/{rev2}/release-check", 200)
     assert not pre(rc, "P7")["passed"] and not pre(rc, "P1")["passed"]
@@ -1052,18 +1055,19 @@ def test_a_rule_without_a_method_checks_a_range_published_after_the_values_were_
     assert (review["revision_state"], review["assessment"], review["assessment_reasons"]) == \
         ("IN_REVIEW", "INCOMPLETE", [RANGE_ERROR])
     need = (f"{HEADROOM}: params.core 1.2.0 declares a permitted range (>= 0) that this design has not recorded in its "
-            "lockfile, so it cannot be frozen as it is; return the design to draft and submit it again (submitting, an "
-            "allocation or a run records the package)")
+            "lockfile, so it cannot be frozen as it is; return the design to draft and submit it again (submitting or "
+            "saving an allocation records the package)")
     assert need in review["findings"] and params_core_pins(database, rev2) == ["1.1.0"]
     body = problem(working_freeze(s, rev2), 409, "FREEZE_POLICY_UNMET")
     assert body["details"]["failed"] == ["P1"]
     assert need in pre(s.call("GET", f"/revisions/{rev2}/release-check", 200), "P1")["findings"]
-    # back in draft the run records the package; it is the same plan the IN_REVIEW run was made with
+    # back in draft the run is the same plan the IN_REVIEW run was made with; submit records the package (S4-QC)
     s.call("POST", f"/revisions/{rev2}:return", 200, json={"comments": "FIXTURE: record the newer parameter package"})
     again = run(s, rev2)
     assert again["plan_hash"] == review["plan_hash"] and again["assessment"] == "INCOMPLETE"
-    assert params_core_pins(database, rev2) == ["1.1.0", "1.2.0"]
+    assert params_core_pins(database, rev2) == ["1.1.0"] and unrecorded(HEADROOM, ">= 0") in again["findings"]
     s.call("POST", f"/revisions/{rev2}:submit", 200)
+    assert params_core_pins(database, rev2) == ["1.1.0", "1.2.0"]
     assert freeze(s, rev2)["assessment"] == "UNKNOWN"
     by = {x["run_id"]: x["result"] for x in s.call("POST", f"/revisions/{rev2}:replay", 201)["runs"]}
     assert by == {first2["id"]: "PLAN_NOT_IN_FROZEN_CONTENT", review["id"]: "REPRODUCED", again["id"]: "REPRODUCED"}
@@ -1071,7 +1075,8 @@ def test_a_rule_without_a_method_checks_a_range_published_after_the_values_were_
 
 def test_a_new_draft_from_a_design_frozen_before_the_range_was_published_is_not_feasible(database):
     """Reviewer probe 3 (round 2): the normal way to continue work on a frozen design. The frozen parent keeps what it
-    pinned and replays unchanged (S1 T2-01); its child draft takes the newer range at its first run. It was FEASIBLE,
+    pinned and replays unchanged (S1 T2-01); its child draft checks the newer range at its first run (and records it
+    at submit, S4-QC). It was FEASIBLE,
     TC-05 PASS with margin 86.119, P8 passed and a WORKING freeze PASS."""
     s = old_install(database)
     var, rev = setup(s, headroom=-0.1, resolved=False)
@@ -1090,8 +1095,9 @@ def test_a_new_draft_from_a_design_frozen_before_the_range_was_published_is_not_
     r = tc05(results(s, new["id"]))
     assert (new["assessment"], new["assessment_reasons"]) == ("INCOMPLETE", [RANGE_ERROR])
     assert (r["result"], r["code"], r["margin"]) == ("ERROR", "PARAM_RANGE_VIOLATION", None)
-    assert params_core_pins(database, child) == ["1.1.0", "1.2.0"]
+    assert params_core_pins(database, child) == ["1.1.0"]                # the run records nothing (S4-QC)
     s.call("POST", f"/revisions/{child}:submit", 200)
+    assert params_core_pins(database, child) == ["1.1.0", "1.2.0"]       # submit does
     assert not pre(s.call("GET", f"/revisions/{child}/release-check", 200), "P8")["passed"]
     assert freeze(s, child)["assessment"] == "UNKNOWN"
     # the frozen parent is untouched by all of this
