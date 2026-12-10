@@ -19,6 +19,13 @@ decide it.
 2. WSL 2: in an administrator PowerShell, `wsl --install`, then restart.
 3. Docker Desktop for Windows, WSL 2 back end. Start it once and wait until it says "Engine running".
 4. Git for Windows. Clone the repository, e.g. `git clone https://github.com/fuelboxgpt/peep-platform C:\PEEP\peep-platform`.
+   Line endings: the repository's `.gitattributes` makes Git check out every text file with LF, whatever your
+   `core.autocrlf` setting; nothing to set. This matters because method kernels are pinned by the SHA-256 of their
+   bytes, and a CRLF copy is refused with `kernel file of … changed (sha256 …)` (seen on the owner's PC, 2026-12-10).
+   **A clone made before `.gitattributes` existed keeps its CRLF files after `git pull`.** Fix it once, after
+   committing or stashing any changes of your own (the second command discards uncommitted changes to tracked files):
+   `git rm -r --cached -q .` then `git reset --hard`, then `docker compose up -d --build` so the image gets the LF files.
+   Check: `git ls-files --eol src/peep/analysis/methods/kernels` shows `w/lf` on every line.
 
 ## 2. Install configuration (once per install)
 
