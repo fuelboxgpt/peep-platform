@@ -9,4 +9,6 @@
 
 ## Builder proposals (N-xx)
 
-(none yet)
+| N | Choice the brief did not settle | Options | Built | Impact | Status |
+|---|---|---|---|---|---|
+| S4QC-N-01 | Exact words of the IN_REVIEW blocking finding after "return the design to draft and submit it again" (the brief asks only for "corrected wording") | (a) "(submitting or saving an allocation records the package)"; (b) drop the bracket | (a) — names the two writes that record the package, in the same words as the Q1 note | Text only; no effect on P1, the verdict or any hash | PROPOSED |

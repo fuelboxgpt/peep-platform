@@ -75,3 +75,4 @@ OI-146,"Pre-evaluation rating screen (H.5 stress_envelope, derating_rules)",MOD-
 OI-147,Unit of a temperature margin,WP5 owner,S3 exit,"OPEN — APPROVED as built (owner, 2026-12-10; S3-SEL review observation)"
 OI-150,Pin maps and footprints of a component (I-10 'pin maps'; I-13),MOD-07 owner,S6,"OPEN — DEFERRED to S6 in writing (S3-ST, 2026-12-10, PR-S3ST-003; PROPOSED) — accepted with the S3 exit (owner, 2026-12-10, Q-6 a: S3 done as built)"
 OI-151,An OPEN component revision can be locked and approved in one SQL UPDATE (PR-S3COMP-023),MOD-07 owner,S9,"OPEN — half built (S3-ST, 2026-12-10: migration 0025 CHECK approved_at); the state check DEFERRED to S9, PROPOSED — accepted with the S3 exit (owner, 2026-12-10, Q-6 a: S3 done as built)"
+OI-152,A run is shown current while one of its rule results is stale (seen in S4-QC probe P8),WP5 owner,S4,"OPEN — found by S4-QC, 2026-12-10, PROPOSED"
