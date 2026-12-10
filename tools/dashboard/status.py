@@ -59,7 +59,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
-    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT next"),
+    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan next"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -158,6 +158,8 @@ TASKS = [
      "Records only, no product code: DR-065…074, DR-014, DR-033 APPROVED; OI-069 to S5; builder / task-reviewer (Opus), stage-planner / stage-reviewer (Fable); full suite run once", 35),
     ("S4-QC", "Calculation runs stop writing parameter packages into the lockfile (your Q-C b)", "S4", "S4 build", "MERGED", 5, "#39", 3153, "S3-records", "Merged 11 Dec in PR #39; your answers Q1–Q4, N-01/02, DR-075 approved",
      "A run no longer changes the lockfile or edit counter; submit and allocations still record packages; draft run notes each newer range not yet recorded. Review r1 2 minor fixed, r2 ACCEPT; new open items OI-152, OI-153", 36),
+    ("S4-LOUT", "Output inductor connected into the AC path in a new topology version 1.14 (your Q-7 a)", "S4", "S4 build", "MERGED", 5, "#41", 3169, "S4-QC", "Done 11 Dec, PR #41 (you are merging it; treated as merged); your answers Q1–Q4, N-01, DR-076 approved",
+     "Topology 1.14: inductor between each leg midpoint and the AC output; no 'not connected' findings at the inductor; magnetics results unchanged; old designs untouched. Review r1 ACCEPT with observations; new open items OI-154 (switch-case terminals), OI-155 (loader order), OI-156 (phase letter check)", 37),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -200,6 +202,8 @@ DECISIONS = [
     ("S2-QC", "S2 follow-up task building your answer Q-C (b): first task of S4 (your decision 10 Dec)", "S2 stage review r3", "APPROVED", "—", "DONE", 1),
     ("S3-Q7", "Output inductor: connect it in a new topology version (your decision 10 Dec, Q-7 a); a small task in S4", "S3 stage review", "APPROVED", "—", "DONE", 1),
     ("MODE-1012", "Usage saving: a new chat per task, dashboard refreshed at task end, Opus instead of Fable", "owner, 10 Dec", "APPROVED", "—", "DONE", 3),
+    ("S4LOUT-Q", "S4-LOUT: one inductor position for 3 phases; old designs untouched; selection rule kept; stage plan after the merge; loader workaround N-01; records incl. DR-076", "owner, 11 Dec", "APPROVED", "—", "DONE", 6),
+    ("MERGE-41", "PR #40 (line endings) merged; PR #41 (S4-LOUT) treated as merged; next: S4 stage plan (stage planner) in a new chat", "S4-LOUT", "APPROVED", "—", "DONE", 1),
     ("MERGE-38", "PR #38 (records + S4 process) and PR #39 (S4-QC) merged; next task S4-LOUT in a new chat", "S4-QC", "APPROVED", "—", "DONE", 1),
     ("S4QC-Q", "S4-QC: run note per unrecorded newer range; draft follows the newest package (also when it loosens a range); note text kept; N-01, N-02, DR-075", "owner, 10 Dec", "APPROVED", "—", "DONE", 1),
     ("MERGE-36-37", "PR #36 (UI-02) and PR #37 (whole S3) merged", "10 Dec", "APPROVED", "—", "DONE", 2),
@@ -322,7 +326,7 @@ GRAPH = [
     ("S3X", "S3X Review Gate 2: conditional, waiting for real data (calibration data OD-13, agreed tolerance, real datasheets)", "milestone", "CONDITIONAL", "S2X, S3M, D-S3Q, D-S3ST, IN-CAL, IN-COMP", "S3"),
     # S4
     ("S4-QC", "S4-QC Runs stop writing packages into the lockfile (Q-C b)", "task", "DONE", "S3M", "S4"),
-    ("S4-LOUT", "S4-LOUT Output inductor connected in a new topology version (Q-7 a)", "task", "PLANNED", "S3M", "S4"),
+    ("S4-LOUT", "S4-LOUT Output inductor connected in a new topology version (Q-7 a)", "task", "DONE", "S3M", "S4"),
     ("S4-TOPO", "S4-TOPO NPC, T-type, rectifier, split link", "task", "PLANNED", "S3M, S4-QC", "S4"),
     ("S4-NP", "S4-NP DC_BUS_3W and NP balance", "task", "PLANNED", "S4-TOPO", "S4"),
     ("S4X", "S4 exit (new topologies without code change)", "milestone", "PLANNED", "S4-NP, S4-LOUT", "S4"),
