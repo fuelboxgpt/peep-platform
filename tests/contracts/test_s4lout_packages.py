@@ -101,6 +101,9 @@ def test_topology_1_14_0_is_1_13_0_plus_the_inductor_in_the_ac_path():
     assert all(t["required"] is True for t in ind["terminals"])
     assert {k: v for k, v in ind.items() if k not in ("terminals", "label")} == \
         {k: v for k, v in ot["pos.inductor"].items() if k not in ("terminals", "label")}
+    # the type's own label describes the connected terminals, not "not yet in a net" (planted defect 12)
+    assert "not yet in a net" in ot["pos.inductor"]["label"] and "not yet in a net" not in ind["label"]
+    assert "A[p] (bridge side) and B[p] (output side)" in ind["label"] and "MID[p] and OUT[p]" in ind["label"]
     # the stage: only the nets change; the slot l_out stays one un-indexed OUTPUT_INDUCTOR slot
     so, sn = ot["inv.vsi2l.stage"], nt["inv.vsi2l.stage"]
     assert {k: v for k, v in sn.items() if k != "nets"} == {k: v for k, v in so.items() if k != "nets"}
