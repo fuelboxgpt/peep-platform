@@ -5,5 +5,10 @@
 - Never invent manufacturer data or standard clause values. Test data are labelled FIXTURE.
 - UNKNOWN is never defaulted; out-of-validity results are reported, never extrapolated silently.
 - Each module (`src/peep/<module>`) owns its tables; other modules use its ports, never its tables.
-- `pytest -q` must pass before every commit; the worksheets in `worksheets/` are golden vectors.
+- Tests before every commit (DR-087, owner answer OPS-CI-FAST Q3 a): a commit that touches anything outside the records list
+  must pass the full suite, `pytest -q`, or in parallel `bash tools/ci/run_tests.sh [workers]` (pytest-xdist, then the
+  tests marked `serial`). The records list (`tools/ci/change_scope.sh`): files under `tasks/`, `docs/` or
+  `tools/dashboard/`, and any `*.md`. A records-only commit runs `pytest -q tests/contracts tests/golden` and
+  `python3 tools/dashboard/status.py <tmp-dir>` instead, and says so in the commit message. The worksheets in
+  `worksheets/` are golden vectors.
 - Commit messages: imperative, reference the increment and IDs (e.g. `S1: entity registry (DR-010)`).

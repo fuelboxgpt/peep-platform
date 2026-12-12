@@ -80,3 +80,4 @@ OI-153,The allocation pin loop is not tested with definitions from two parameter
 OI-154,The switch-case terminals TH_CASE are in no net on the reference designs (no heatsink connection model),WP4A owner,S4,"OPEN — found by S4-LOUT, 2026-12-11; APPROVED (owner, 2026-12-11, S4-LOUT end-of-task card)"
 OI-155,Package publication fails with a TypeError when a composite type is listed before a same-package type its nets or ports reference,WP2/WP4A owner,S4,"OPEN — found by S4-LOUT, 2026-12-11; APPROVED (owner, 2026-12-11, S4-LOUT end-of-task card)"
 OI-156,Declaring a terminal NOT_CONNECTED accepts and stores an index value that is not in the index domain (S4-LOUT review PR-S4LOUT-001),WP4A owner,S4,"OPEN — found by S4-LOUT review, 2026-12-11; APPROVED (owner, 2026-12-11, S4-LOUT end-of-task card)"
+OI-202,Three knowledge tests depend on the order of the tests before them (PR-S4LOUT-006),Lead,S5 entry,"OPEN — recorded by OPS-CI-FAST, 2026-12-13"

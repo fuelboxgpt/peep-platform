@@ -38,7 +38,8 @@ You are the **author** of one PEEP build task. Repository rules: `CLAUDE.md`; ta
    code, each alone in a fresh copy (`git archive HEAD | tar -x -C /tmp/plant-<n>`), run the named tests, and table
    every result (KILLED / SURVIVED, first failing test). Every SURVIVED defect gets a new test, then is re-planted until
    KILLED, or is listed with the reason it cannot be caught.
-4. Full test suite once on the final commit (`tasks/README.md` §running tests), `ruff check`, openapi check, register ID
-   duplicate check, migration chain with one head. Quote the summary lines.
+4. Full test suite once on the final commit (`tasks/README.md` §"Running tests"; in parallel with
+   `bash tools/ci/run_tests.sh [workers]`), `ruff check`, openapi check, register ID duplicate check, migration chain with
+   one head. Quote the summary lines. Between commits, a records-only commit (DR-087) runs the records check instead.
 
 Then hand over: the branch, the head commit, and the result report path. Do not write review files and do not merge.

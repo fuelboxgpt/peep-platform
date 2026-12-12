@@ -19,7 +19,7 @@
 | 2a | Author | Answers each packet finding | `tasks/<ID>/RESPONSE_PACKET_r<n>.md` |
 | 3 | Author | Revises the packet if needed | Packet revision history |
 | 4 | Owner | Approves the packet (`Packet status: APPROVED`, name, date) | Packet header |
-| 5 | Author | Produces the deliverables on the same branch; runs `pytest -q` | Commits on `task/<ID>` |
+| 5 | Author | Produces the deliverables on the same branch; runs the tests ("Running tests" below) | Commits on `task/<ID>` |
 | 6 | Author | Writes the result report (claims, not approval), including a **requirement checklist**: every rule in the cited source sections maps to an implementing file and a test, or is listed as a gap | `tasks/<ID>/RESULT_r<n>.md` |
 | 6a | Pre-reviewer | An independent Claude agent that has not seen the authoring work reviews the deliverables against the same sources and writes findings. The author fixes or answers each finding before step 7 | `tasks/<ID>/PREREVIEW_claude_r<n>.md` |
 | 7 | Reviewer | Reviews the deliverables against the acceptance criteria | `tasks/<ID>/REVIEW_<reviewer>_r<n>.md` |
@@ -108,3 +108,25 @@ path (HTTP API, service, database) and its real output is quoted.
 bug type and five more in the changed code; the task reviewer at least ten of its own; the stage reviewer at least
 twenty across features. Results are tabled KILLED / SURVIVED with the first failing test. A surviving defect that a test
 should catch gets a test (builder) or a finding (reviewer).
+
+## Running tests (DR-087, owner answers OPS-CI-FAST Q1–Q3 a, 2026-12-13)
+
+**Records list** (`tools/ci/change_scope.sh`): files under `tasks/`, `docs/` or `tools/dashboard/`, and any `*.md`
+(so `*.svg` drawings under `tasks/` and `docs/` too). Everything else is code.
+
+| Commit or pull request | Local check before the commit | CI on the pull request |
+|---|---|---|
+| Touches anything outside the records list | The full suite: `pytest -q`, or in parallel `bash tools/ci/run_tests.sh [workers]` | `ci / test`: ruff, openapi check, `bash tools/ci/run_tests.sh auto`, the GD-01 spike; `ci / ui`; `ci / stack` |
+| Records only | `pytest -q tests/contracts tests/golden` and `python3 tools/dashboard/status.py <tmp-dir>` (about 5 s); the commit message says so | `ci / test`: ruff, openapi check, the same two commands; `ui`, `stack` and the GD-01 spike are skipped |
+| Push to `main` | — | everything |
+
+**Parallel runs.** `tools/ci/run_tests.sh [workers]` runs every test not marked `serial` with pytest-xdist (`-n`,
+default `auto`; each worker gets its own fresh database, and every change the tests make to the cluster-wide roles —
+`alembic upgrade head`, the `peep_app` login — runs under one PostgreSQL advisory lock, `cluster_role_lock` in
+`tests/db/conftest.py`), then the tests marked `serial` in a session of their own.
+A new test that changes cluster-wide state (roles, logins, cluster settings) takes that lock, or is marked `serial`
+when it must not overlap other tests at all (for example a role made unsafe for a moment), as is a test that depends on
+the order of the tests before it; a serial test selected inside an xdist worker stops the run with a usage error, so plain
+`pytest -n …` over the database tests needs `-m "not serial"` and a second `-m serial` run. The two summary lines
+together are the suite's count; they must equal a serial `pytest -q`. On a shared machine use `nice` and a worker
+count that leaves room for others (`-n 2` on 4 CPUs).
