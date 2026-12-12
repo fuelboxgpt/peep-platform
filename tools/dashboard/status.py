@@ -18,6 +18,7 @@ ME = Path(__file__).read_text(encoding="utf-8")
 STEPS = ["Build", "Independent review", "Rework", "Your decisions", "Your merge"]
 PLAN_START = "2026-12-05"  # day 0 of the 30-day plan (owner target: everything within one month)
 M = 4.345  # weeks per month
+TESTS_S4PLAN = 3169  # full suite on the S4-PLAN tree, 12 Dec: 3169 passed, 267 skipped
 
 # id, name, planned window (Part S text), start_wk, end_wk (None = not stated), depends_on, exit gate, status, scope, order
 PHASES = [
@@ -59,7 +60,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
-    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan next"),
+    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan written 12 Dec, your card answered (all recommended); PR #44 waits for your merge (after PR #43); T2 drawing and N1 formula wait for your confirmation"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -160,6 +161,18 @@ TASKS = [
      "A run no longer changes the lockfile or edit counter; submit and allocations still record packages; draft run notes each newer range not yet recorded. Review r1 2 minor fixed, r2 ACCEPT; new open items OI-152, OI-153", 36),
     ("S4-LOUT", "Output inductor connected into the AC path in a new topology version 1.14 (your Q-7 a)", "S4", "S4 build", "MERGED", 5, "#41", 3169, "S4-QC", "Done 11 Dec, PR #41 (you are merging it; treated as merged); your answers Q1–Q4, N-01, DR-076 approved",
      "Topology 1.14: inductor between each leg midpoint and the AC output; no 'not connected' findings at the inductor; magnetics results unchanged; old designs untouched. Review r1 ACCEPT with observations; new open items OI-154 (switch-case terminals), OI-155 (loader order), OI-156 (phase letter check)", 37),
+    ("OPS-LF", "LF line endings on every checkout (.gitattributes) + Windows guide note", "S4", "S4 build", "MERGED", 5, "#40", None, "", "Merged 11 Dec in PR #40",
+     "Operations only: keeps LF line endings so package hashes match on Windows", 38),
+    ("OPS-CI", "One CI run per change; records-only pull requests run contract tests and golden vectors", "S4", "S4 build", "MERGED", 5, "#42", None, "OPS-LF", "Merged 11 Dec in PR #42",
+     "Operations only: CI workflow; no product code", 39),
+    ("S4-PLAN", "S4 stage plan + briefs S4-TOPO and S4-NP; your card answered 12 Dec (all recommended)", "S4", "S4 build", "IN_REVIEW", 4, "#44", TESTS_S4PLAN, "S4-LOUT", "Your merge: PR #43 first, then PR #44; your confirmation of T2 (active NPC / T-type drawing) and N1 (neutral-point formula)",
+     "Records only: S4 plan (10 tasks, register ranges DR-077…085), briefs S4-TOPO and S4-NP with your answers, plan review r1 ACCEPT_WITH_FIXES (all fixed), T2/N1 proposal (PROPOSED). Dashboard and handoff updated", 40),
+    ("S4-LDR", "Loader fix OI-155: two-pass loading of package types (your S4-TOPO Q3 a)", "S4", "S4 build", "PLANNED", 0, "", None, "S4-PLAN", "Brief written when it starts (your S-1 a)",
+     "Small core task before S4-TOPO so that S4-TOPO stays packages only", 41),
+    ("S4-TOPO", "Diode-clamped NPC and split DC link as packages only (no core code change)", "S4", "S4 build", "PLANNED", 0, "", None, "S4-LDR", "Brief answered 12 Dec (Q1–Q8 all a); starts after PR #44",
+     "pos.clamp, cell.npc3l, inv.npc3l/diode_clamped 1.0.0, dcl.split 1.0.0 (3W and 2W ports); F.14 counts 22/114/12+24/102/14; guard: no file under src/ or migrations/", 42),
+    ("S4-NP", "3-level methods: minimum DC voltage, NPC blocking (TC-04), neutral-point balance (TC-08)", "S4", "S4 build", "PLANNED", 0, "", None, "S4-TOPO", "Brief answered 12 Dec (Q1–Q6 all a); N1 formula needs your confirmation before code",
+     "dc.min_voltage_3l, stress.blocking_npc + TC-04, np.balance_3l + TC-08 (HARD); first FEASIBLE/INCOMPLETE verdict on the NPC reference design", 43),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -202,6 +215,10 @@ DECISIONS = [
     ("S2-QC", "S2 follow-up task building your answer Q-C (b): first task of S4 (your decision 10 Dec)", "S2 stage review r3", "APPROVED", "—", "DONE", 1),
     ("S3-Q7", "Output inductor: connect it in a new topology version (your decision 10 Dec, Q-7 a); a small task in S4", "S3 stage review", "APPROVED", "—", "DONE", 1),
     ("MODE-1012", "Usage saving: a new chat per task, dashboard refreshed at task end, Opus instead of Fable", "owner, 10 Dec", "APPROVED", "—", "DONE", 3),
+    ("T2-N1", "Confirm T2 (active NPC and T-type structure, counts, interlocks: points T2-1…T2-5) and N1 (neutral-point ripple formula, source Pou et al. 2005: points N1-1…N1-4) — tasks/S4-entry/T2_N1_PROPOSAL.md", "S4-PLAN", "OPEN", "Before S4-VAR structure / S4-NP code", "NOW", 9),
+    ("MERGE-44", "Merge PR #43 (dashboard, status/s2-stage-review) first, then PR #44 (S4 stage plan); both 'Create a merge commit'", "S4-PLAN", "OPEN", "Before S4-LDR", "NOW", 2),
+    ("S4PLAN-Q", "S4 card: S4-TOPO Q1–Q8, S4-NP Q1–Q6, S-1 — all recommended options (a), 12 Dec 20:28 IST", "owner, 12 Dec", "APPROVED", "—", "DONE", 15),
+    ("STATUS-MERGE", "status/s2-stage-review: merge into main (your answer 12 Dec 20:28 IST) — PR #43 opened", "owner, 12 Dec", "APPROVED", "—", "DONE", 1),
     ("S4LOUT-Q", "S4-LOUT: one inductor position for 3 phases; old designs untouched; selection rule kept; stage plan after the merge; loader workaround N-01; records incl. DR-076", "owner, 11 Dec", "APPROVED", "—", "DONE", 6),
     ("MERGE-41", "PR #40 (line endings) merged; PR #41 (S4-LOUT) treated as merged; next: S4 stage plan (stage planner) in a new chat", "S4-LOUT", "APPROVED", "—", "DONE", 1),
     ("MERGE-38", "PR #38 (records + S4 process) and PR #39 (S4-QC) merged; next task S4-LOUT in a new chat", "S4-QC", "APPROVED", "—", "DONE", 1),
@@ -327,9 +344,19 @@ GRAPH = [
     # S4
     ("S4-QC", "S4-QC Runs stop writing packages into the lockfile (Q-C b)", "task", "DONE", "S3M", "S4"),
     ("S4-LOUT", "S4-LOUT Output inductor connected in a new topology version (Q-7 a)", "task", "DONE", "S3M", "S4"),
-    ("S4-TOPO", "S4-TOPO NPC, T-type, rectifier, split link", "task", "PLANNED", "S3M, S4-QC", "S4"),
-    ("S4-NP", "S4-NP DC_BUS_3W and NP balance", "task", "PLANNED", "S4-TOPO", "S4"),
-    ("S4X", "S4 exit (new topologies without code change)", "milestone", "PLANNED", "S4-NP, S4-LOUT", "S4"),
+    ("S4-PLAN", "S4-PLAN Stage plan + briefs S4-TOPO / S4-NP (PR #44, waits for your merge)", "task", "ACTIVE", "S4-LOUT", "S4"),
+    ("D-S4PLAN", "Your S4 card answers (all recommended, 12 Dec)", "decision", "DONE", "", "S4"),
+    ("D-T2N1", "D-T2N1 Your confirmation: T2 drawing (active NPC, T-type) and N1 neutral-point formula", "decision", "BLOCKING", "S4-PLAN", "S4"),
+    ("S4-LDR", "S4-LDR Loader fix OI-155 (two-pass loading)", "task", "PLANNED", "S4-PLAN, D-S4PLAN", "S4"),
+    ("S4-TOPO", "S4-TOPO Diode-clamped NPC + split DC link as packages", "task", "PLANNED", "S4-LDR", "S4"),
+    ("S4-NP", "S4-NP 3L methods: min DC voltage, TC-04, NP balance TC-08", "task", "PLANNED", "S4-TOPO, D-T2N1", "S4"),
+    ("S4-NPCW", "S4-NPCW NPC current waveforms and losses", "task", "PLANNED", "S4-NP", "S4"),
+    ("S4-REC", "S4-REC Rectifier packages (G-02 complete)", "task", "PLANNED", "S4-TOPO", "S4"),
+    ("S4-VAR", "S4-VAR Active NPC and T-type (to the T2 drawing)", "task", "PLANNED", "S4-NP, D-T2N1", "S4"),
+    ("S4-BAT", "S4-BAT / S4-DCDC Battery and DC-DC methods (G-05, G-06)", "task", "PLANNED", "S4-TOPO", "S4"),
+    ("S4-FIX", "S4-FIX Carry-overs OI-152, OI-153, OI-156, test isolation, vsi2l strings", "task", "PLANNED", "S4-PLAN", "S4"),
+    ("S4REV", "S4-REVIEW stage review (DR-061)", "task", "PLANNED", "S4-NPCW, S4-REC, S4-VAR, S4-BAT, S4-FIX", "S4"),
+    ("S4X", "S4 exit (new topologies without code change, NFR-010)", "milestone", "PLANNED", "S4REV, S4-LOUT, S4-QC", "S4"),
     # S5
     ("OD-LIB-1", "OD-LIB-1 Your decision: vocabulary governance (deferred to S5)", "decision", "BLOCKING", "", "S5"),
     ("OD-LIB-2", "OD-LIB-2 Your decision: block maturity", "decision", "BLOCKING", "", "S5"),
@@ -459,6 +486,7 @@ REVIEWS = [
     ("S2-EVAL", "Claude review r1", "Independent Claude", 0, 4, 8, 6, "ACCEPT_WITH_CHANGES", 49),
     ("S2-EVAL", "Claude review r2", "Independent Claude", 0, 0, 4, 1, "ACCEPT_WITH_CHANGES", 50),
     ("S2-EVAL", "Claude review r3", "Independent Claude", 0, 0, 0, 1, "ACCEPT", 51),
+    ("S4-PLAN", "Claude review r1 (plan; verdict ACCEPT_WITH_FIXES)", "Independent Claude", 0, 1, 5, 4, "ACCEPT_WITH_CHANGES", 86),
 ]
 
 
