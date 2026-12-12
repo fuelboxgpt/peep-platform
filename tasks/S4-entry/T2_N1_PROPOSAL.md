@@ -1,8 +1,8 @@
-# S4 — T2 drawing and N1 neutral-point formula (PROPOSED, for owner confirmation before any code)
+# S4 — T2 drawing and N1 neutral-point formula (APPROVED 2026-12-13)
 
 | Field | Value |
 |---|---|
-| Status | **PROPOSED** — waits for the owner's confirmation (gate in `DECISIONS.md` "T2 / N1 gates") |
+| Status | **APPROVED by the owner 2026-12-13 ~01:10 IST** (all points T2-1…T2-5, N1-1…N1-4 as written; `DECISIONS.md`). Was PROPOSED 2026-12-12 |
 | Written by | Claude (lead), 2026-12-12, Claude Code session …AJew |
 | T2 governs | S4-VAR structure (S4-TOPO Q1 (a), Q2 (a): unsourced variants drafted by Claude, owner approves the drawing before build) |
 | N1 governs | `np.balance_3l` 1.0.0 in S4-NP (S4-NP Q1 (a), Q6 (a): published analytic model, named by Claude, confirmed by the owner before build) |

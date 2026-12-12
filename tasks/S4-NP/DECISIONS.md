@@ -12,3 +12,7 @@ Asked on one question card before the build (2026-12-12, `tasks/README.md` §"Pr
 | Q6 | **(a)** | sine carrier modulation, phase disposition only; others MODEL_NOT_APPLICABLE |
 
 Proposals the builder makes while building (N-xx) are added below and asked on a card at the end of the task.
+
+**Q1 source confirmed (owner, 2026-12-13 ~01:10 IST):** N1 of `tasks/S4-entry/T2_N1_PROPOSAL.md` §2, points N1-1…N1-4
+APPROVED (`tasks/S4-entry/DECISIONS.md`). The builder implements `np.balance_3l` 1.0.0 to that formula and validity
+domain; DR-078 cites it.
