@@ -662,10 +662,26 @@ def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[
     def type_id(key):
         return type_ids.get(key) or _id_of(conn, "object_type", origin_ids[idx.type_origin[key]], key)
 
-    def terminal_id(tid, name):
-        return conn.execute("SELECT id FROM wp4a.terminal_def WHERE object_type_id=%s AND name=%s", (tid, name)).fetchone()[0]
+    type_keys = {v: k for k, v in type_ids.items()}
 
-    for t in pkg.get("object_types", []):
+    def terminal_id(tid, name, path):
+        """The stored terminal row of a port or net member. The checks have resolved ``name`` on the type's content, so
+        a missing row means stored rows and stored content disagree (a tampered required package): a typed refusal
+        with the member's path, never a raw error (OI-155 Q2 (a), DR-084)."""
+        rows = conn.execute("SELECT id FROM wp4a.terminal_def WHERE object_type_id=%s AND name=%s", (tid, name)).fetchall()
+        if len(rows) != 1:
+            owner = type_keys.get(tid)
+            if owner is None:                  # a type of a required package
+                row = conn.execute("SELECT key FROM wp4a.object_type WHERE id=%s", (tid,)).fetchone()
+                owner = row[0] if row else str(tid)
+            raise PortError("PACKAGE_SCHEMA_INVALID", f"terminal {name} of {owner} resolved to {len(rows)} stored rows",
+                            details={"problems": [(path, f"terminal {name} of {owner} has no stored row")]})
+        return rows[0][0]
+
+    types = pkg.get("object_types", [])
+    # Pass 1 (OI-155, DR-084): the terminals of every type of the package, so that pass 2 can resolve a port or net
+    # member on a type listed later in the file. Terminals inside one type: referenced terminals first.
+    for t in types:
         tid = type_ids[t["key"]]
         tids = {x["name"]: uuid.uuid4() for x in t["terminals"]}
         pending = list(t["terminals"])
@@ -684,6 +700,10 @@ def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[
                      tids.get(x.get("reference")), tids.get(x.get("internal_tie")), x.get("isolation_group")))
                 inserted.add(x["name"])
                 pending.remove(x)
+    # Pass 2: per type its slots, ports with their members, nets with their members, switching states and transitions.
+    for ti, t in enumerate(types):
+        tp = f"$.object_types[{ti}]"
+        tid = type_ids[t["key"]]
         slot_ids = {}
         for sl in t.get("slots", []):
             slot_ids[sl["name"]] = uuid.uuid4()
@@ -697,7 +717,7 @@ def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[
         def owner_of(slot_name, _tid=tid, _child=slot_child):
             return _tid if slot_name is None else _child[slot_name]
 
-        for port in t.get("ports", []):
+        for pi, port in enumerate(t.get("ports", [])):
             pid = uuid.uuid4()
             ins("INSERT INTO wp4a.port_def (id, package_version_id, object_type_id, name, port_type_id, index_domain_id, "
                 "power_flow, optional) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -706,11 +726,12 @@ def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[
             for r, ref in port["members"].items():
                 slot_name, s_idx, term_name, t_idx = _PORTMEMBER.match(ref).groups()
                 owner = owner_of(slot_name)
+                term = terminal_id(owner, term_name, f"{tp}.ports[{pi}].members.{r}")
                 ins("INSERT INTO wp4a.port_def_terminal (package_version_id, port_def_id, owner_type_id, member_role, "
                     "member_slot_def_id, member_slot_index_expr, member_object_type_id, terminal_def_id, terminal_index_expr) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (pv, pid, tid, r, slot_ids.get(slot_name), s_idx, owner, terminal_id(owner, term_name), t_idx))
-        for net in t.get("nets", []):
+                    (pv, pid, tid, r, slot_ids.get(slot_name), s_idx, owner, term, t_idx))
+        for ni, net in enumerate(t.get("nets", [])):
             nid = uuid.uuid4()
             pattern = f"{net['name']}[p]" if net.get("index") else net["name"]     # WP4A §16.3 name_pattern 'MID[p]'
             ins("INSERT INTO wp4a.net_def (id, package_version_id, composite_type_id, name_pattern, index_variable, "
@@ -722,10 +743,11 @@ def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[
                 selfp, slot_name, s_idx, term_name, t_idx = _TERMREF.match(ref).groups()
                 sname = None if selfp else slot_name
                 owner = owner_of(sname)
+                term = terminal_id(owner, term_name, f"{tp}.nets[{ni}].members[{o - 1}]")
                 ins("INSERT INTO wp4a.net_def_member (id, package_version_id, net_def_id, composite_type_id, slot_def_id, "
                     "slot_index_expr, member_object_type_id, terminal_def_id, terminal_index_expr, ordinal) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                    (uuid.uuid4(), pv, nid, tid, slot_ids.get(sname), s_idx, owner, terminal_id(owner, term_name), t_idx, o))
+                    (uuid.uuid4(), pv, nid, tid, slot_ids.get(sname), s_idx, owner, term, t_idx, o))
         for st in t.get("switching_states", []):
             ins("INSERT INTO wp4a.switching_state_def (id, package_version_id, cell_type_id, state_key, class, hazard, "
                 "gate_vector, output_connection, conduction_paths) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
