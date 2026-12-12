@@ -24,7 +24,7 @@ import uuid
 import psycopg
 import pytest
 
-from peep.db.session import release_unit_of_work, unit_of_work
+from peep.db.session import unit_of_work
 from peep.knowledge.loader import load_file, package_hashes, publish_package
 from peep.knowledge.shipped import SHIPPED_DIR, publish_shipped, read_directory
 from peep.shared.canonical import sha256_hex
@@ -461,7 +461,7 @@ def test_start_up_loads_a_stage_first_package_and_the_stage_is_the_same(database
 
 
 # ================================================================== P6 boundaries (probe, kept as tests)
-def test_publication_boundaries_in_the_other_order(conn, sql, world, database):
+def test_publication_boundaries_in_the_other_order(conn, sql, database):
     t = tenant_with_requirements(conn, sql)
     (pub,) = publish(conn, t, pkg_of(INV))
     before = rows_of_tenant(database, t)
@@ -476,18 +476,8 @@ def test_publication_boundaries_in_the_other_order(conn, sql, world, database):
     seen = sql("peep_wp4a", other, "SELECT count(*) FROM wp4a.object_type WHERE package_version_id = %s",
                (pub.package_version_id,), fetch=True)
     assert seen == [(0,)]                                   # another tenant does not see the rows
-    # SYSTEM publication (peep_release) of a stage-first FIXTURE copy under a test-only id (requirements as SYSTEM)
-    sysid = f"fx.s4ldr.sys{uuid.uuid4().hex[:6]}"
-    fx = stage_first()
-    fx["package"], fx["version"], fx["topologies"][0]["key"] = sysid, "1.0.0", f"fx.ldr.sys{uuid.uuid4().hex[:6]}"
-    fx["label"] = "FIXTURE S4-LDR SYSTEM stage-first copy (test only)"
-    with release_unit_of_work(conn) as c:
-        for r in REQS:
-            if not c.execute("SELECT 1 FROM wp2.package_version WHERE tenant_id IS NULL AND package_id || '@' || version "
-                             "= %s", (r,)).fetchone():
-                publish_package(c, pkg_of(r), publisher=world.user, tenant_id=None, system=True)
-        spub = publish_package(c, fx, publisher=world.user, tenant_id=None, system=True)
-    assert digest(snapshot(database, spub.package_version_id))[0] == RECORDED_214[0]
+    # SYSTEM publication (peep_release) of a stage-first copy is a probe of the result report only: SYSTEM rows persist in
+    # the session database and test_knowledge.py::test_r03_* fails when any SYSTEM terminal row exists (PR-S4LOUT-006)
 
 
 # ================================================================== P7 hand count of the stage-first copy
