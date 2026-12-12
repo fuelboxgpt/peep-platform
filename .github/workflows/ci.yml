@@ -6,7 +6,30 @@ on:
     branches: [main]
   pull_request:
 jobs:
+  scope:
+    # OPS-CI (2026-12-11), widened by OPS-CI-FAST (DR-087, owner answer Q1 a, 2026-12-13): a pull request that changes
+    # only records (tasks/, docs/, tools/dashboard/, any *.md) runs the contract tests, the golden vectors and the
+    # dashboard generator instead of the full suite, and skips the GD-01 spike, `ui` and `stack`. Anything else, an
+    # empty or unreadable file list, and every push to main run everything (tools/ci/change_scope.sh).
+    runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2                  # a pull request is checked out as a merge commit: HEAD^1 is the base
+      - name: Decide the test scope
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            scope="$(bash tools/ci/change_scope.sh HEAD^1 HEAD)"
+          else
+            scope=full
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Test scope: $scope"
   test:
+    needs: scope
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -22,37 +45,26 @@ jobs:
       PEEP_REQUIRE_DB: "1"                # database tests must run in CI, never skip
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2                  # a pull request is checked out as a merge commit: HEAD^1 is the base
-      # OPS-CI: a pull request that changes only records (tasks/, docs/, root *.md) runs the contract tests and the
-      # golden vectors instead of the full suite. Anything else, every push to main, or a file list that cannot be
-      # read runs the full suite (tools/ci/change_scope.sh).
-      - name: Decide the test scope
-        id: scope
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            scope="$(bash tools/ci/change_scope.sh HEAD^1 HEAD)"
-          else
-            scope=full
-          fi
-          echo "scope=$scope" >> "$GITHUB_OUTPUT"
-          echo "Test scope: $scope"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: ruff check src tests migrations tools
       - run: python -m peep.api.openapi --check
-      - name: Full test suite
-        if: steps.scope.outputs.scope != 'records'
-        run: pytest -q
-      - name: Records-only change - contract tests and golden vectors
-        if: steps.scope.outputs.scope == 'records'
-        run: pytest -q tests/contracts tests/golden
+      # OPS-CI-FAST (DR-087, owner answer Q2 a): the suite runs in parallel (pytest-xdist, one fresh database per
+      # worker; the migration runs under one advisory lock, tests/db/conftest.py), then the tests marked `serial`.
+      - name: Full test suite (parallel part, then the tests marked serial)
+        if: needs.scope.outputs.scope != 'records'
+        run: bash tools/ci/run_tests.sh auto
+      - name: Records-only change - contract tests, golden vectors and the dashboard generator
+        if: needs.scope.outputs.scope == 'records'
+        run: |
+          pytest -q tests/contracts tests/golden
+          python tools/dashboard/status.py "$RUNNER_TEMP/dash"
       # GD-01 spike (owner answer Q5): install the optional CEL extra and run the spike tests and the quick
       # measurement; a missing engine fails here instead of skipping. Production dependencies are unchanged.
       - name: GD-01 spike tests (optional extra spike-gd01)
-        if: steps.scope.outputs.scope != 'records'
+        if: needs.scope.outputs.scope != 'records'
         env:
           PEEP_REQUIRE_SPIKE: "1"
         run: |
@@ -62,6 +74,8 @@ jobs:
           python -m spikes.gd01.harness.measure --quick --out /tmp/gd01_quick.json
   ui:
     # UI-01a (packet §4 criterion 7): lint, type check, unit tests and the production build of the web UI
+    needs: scope
+    if: needs.scope.outputs.scope != 'records'     # OPS-CI-FAST (Q1 a): skipped on a records-only pull request
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -80,6 +94,8 @@ jobs:
       - run: npm run build
   stack:
     # DEP-01 (packet criterion 8): the install steps on a clean Linux runner, as far as they apply off Windows.
+    needs: scope
+    if: needs.scope.outputs.scope != 'records'     # OPS-CI-FAST (Q1 a): skipped on a records-only pull request
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

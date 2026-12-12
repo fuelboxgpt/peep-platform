@@ -15,7 +15,18 @@ ROOT = Path(__file__).resolve().parents[2]
 DSN = os.environ.get("PEEP_TEST_DSN")
 
 
+@pytest.hookimpl(trylast=True)       # after `-m` has deselected items
 def pytest_collection_modifyitems(config, items):
+    # OPS-CI-FAST (DR-087): tests marked `serial` change cluster-wide roles or depend on the order of the tests before
+    # them in one session; they run in a session of their own after the parallel part (tools/ci/run_tests.sh), never
+    # inside a pytest-xdist worker.
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        serial = [i.nodeid for i in items if i.get_closest_marker("serial")]
+        if serial:
+            raise pytest.UsageError(
+                f"{len(serial)} tests marked 'serial' were selected in a pytest-xdist worker (first: {serial[0]}). "
+                "Run the full suite with `bash tools/ci/run_tests.sh [workers]`, or add -m 'not serial' to the "
+                "parallel run and run -m serial without -n afterwards.")
     if DSN:
         return
     if os.environ.get("PEEP_REQUIRE_DB") == "1":
@@ -44,20 +55,52 @@ def sqlalchemy_url(dsn: str) -> str:
     return url.render_as_string(hide_password=False)
 
 
-@pytest.fixture(scope="session")
-def database():
-    """Create a fresh database, run `alembic upgrade head` on it, drop it afterwards."""
+# OPS-CI-FAST (DR-087, owner answer Q2 a): one PostgreSQL advisory lock serialises every change the tests make to the
+# cluster-wide roles, across test sessions on the same cluster (pytest-xdist workers, or several agents' runs).
+#  - `alembic upgrade head` of each session's fresh database: migration 0001 creates the roles with check-then-create
+#    and re-grants their memberships; two sessions migrating at the same moment on a fresh cluster could both see
+#    "no role" and one would fail with a duplicate role. Under the lock the first session creates the roles and every
+#    other session migrates only after them. Held for the whole upgrade (about 0.6 s) so that a later migration that
+#    creates a role the same way is covered too.
+#  - `ALTER ROLE peep_app LOGIN PASSWORD …` (`api_support.app_login`, `deploy.prepare` in the tests): two sessions doing
+#    it at the same moment fail with "tuple concurrently updated".
+# The lock lives in the admin database of PEEP_TEST_DSN (advisory locks are per database) and is released when its
+# connection closes, even if the process dies. Nothing under migrations/ or src/ changes.
+MIGRATION_LOCK = 0x5045_4550_4D49_4701          # "PEEPMIG" + 1: the advisory lock key, a signed 64-bit value
+
+
+@contextmanager
+def cluster_role_lock(admin_dsn: str | None = None):
+    """Hold the cluster-role lock (MIGRATION_LOCK) for the duration of the block."""
+    with psycopg.connect(admin_dsn or DSN, autocommit=True) as lock:
+        lock.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_LOCK,))
+        try:
+            yield
+        finally:
+            lock.execute("SELECT pg_advisory_unlock(%s)", (MIGRATION_LOCK,))
+
+
+def migrate_new_database(admin_dsn: str, name: str) -> str:
+    """Create database `name` and run `alembic upgrade head` on it under the cluster-role lock; return its DSN."""
     from alembic import command
     from alembic.config import Config
 
-    name = f"peep_test_{uuid.uuid4().hex[:8]}"
-    with psycopg.connect(DSN, autocommit=True) as admin:
+    with psycopg.connect(admin_dsn, autocommit=True) as admin:
         admin.execute(f'CREATE DATABASE "{name}"')
-    dsn = _with_db(DSN, name)
+    dsn = _with_db(admin_dsn, name)
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
     os.environ["PEEP_DATABASE_URL"] = sqlalchemy_url(dsn)
-    command.upgrade(cfg, "head")
+    with cluster_role_lock(admin_dsn):
+        command.upgrade(cfg, "head")
+    return dsn
+
+
+@pytest.fixture(scope="session")
+def database():
+    """Create a fresh database, run `alembic upgrade head` on it (under the cluster-role lock), drop it afterwards."""
+    name = f"peep_test_{uuid.uuid4().hex[:8]}"
+    dsn = migrate_new_database(DSN, name)
     yield dsn
     with psycopg.connect(DSN, autocommit=True) as admin:
         admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
