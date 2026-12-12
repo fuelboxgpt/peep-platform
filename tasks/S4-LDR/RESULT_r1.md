@@ -89,11 +89,13 @@ None (round 1).
    `unit_of_work(conn, "peep_wp2", tenant)`, through start-up loading `publish_shipped`, or acts through the HTTP API
    (`api_support.Stack`: instantiate, validate, run, submit, freeze, replay, lockfile). Rows are read back from the
    database (superuser read, natural keys only). The fix is proved by tests that failed without it: on the unchanged
-   loader (`d7890aa`, `src/` = `28a630b`) 8 of 10 DB tests failed — KB-1, KB-2, KB-5, KB-7, P6, P7 with
-   `TypeError: 'NoneType' object is not subscriptable` (`src/peep/knowledge/loader.py:666`), KB-6 in its tamper half
-   with the same TypeError (its AC-7 half passed), KB-8 as `ShippedProblem(file='topo.inverters@2.14.0.json', …,
-   code='LOAD_ERROR', message="TypeError: 'NoneType' object is not subscriptable")`; KB-3, KB-4 and the file-hash test
-   passed (they are "nothing else moved" guards, their values recorded from that code).
+   loader (`d7890aa`, `src/` = `28a630b`) 7 of 10 DB tests failed (corrected in round 1,
+   PR-S4LDR-001; the first count of 8 came from a draft whose P6 test still published SYSTEM packages) — KB-1, KB-2,
+   KB-5, KB-7, P7 with `TypeError: 'NoneType' object is not subscriptable` (`src/peep/knowledge/loader.py:666`), KB-6
+   in its tamper half with the same TypeError (its AC-7 half passed), KB-8 as
+   `ShippedProblem(file='topo.inverters@2.14.0.json', …, code='LOAD_ERROR', message="TypeError: 'NoneType' object is
+   not subscriptable")`; KB-3, the P6 boundaries test (both its refusals, PACKAGE_IMMUTABLE and FORBIDDEN, come before
+   the projection), the file-hash test and KB-4 passed (guards whose values were recorded from that code).
 4. **Owner decisions word for word.** Q1 (a): "S4-LDR uses DR-084, OI-192…193, RC-192…193, no migration; S4-FIX gets
    DR-086 and keeps OI-194…196, RC-194…196, migration 0029" → DR-084 used; no OI/RC row was needed (none created);
    `S4_PLAN.md` §4 S4-FIX row now reads DR-086 / OI-194…196 / RC-194…196 / 0029. Q2 (a): "a member terminal with no
