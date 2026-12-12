@@ -1,42 +1,57 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-09 ~13:15 IST (S2 stage review ACCEPT → PR #35 waits for the owner; UI-02 r2 review, S3-COMP rework, S3-IMP + S3-PLAN r2 review running).
+Last updated: 2026-12-12 (Claude Code session …AJew: `task/S4-PLAN` pushed with its PR into main; status PR #43 opened; T2 drawing and N1 formula PROPOSED in `tasks/S4-entry/T2_N1_PROPOSAL.md`, waiting for owner confirmation).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-09 13:15 IST) — read this first
+## 0. Latest state (2026-12-12, after the push) — read this first
 
-**WARNING — only one chat may drive the work.** Two chats were live at once on 9 Dec 11:09–11:45: a second chat
-started from this handoff, restarted the same jobs, noticed this chat's pushes at 11:27 and stood down without pushing
-(its leftovers were local only). The leading chat is session …CFxj9jDpWxrCHfbam. **Before starting agents in a new
-chat, run `git ls-remote --heads origin` and compare with the table below; if heads are newer, another session is
-live — ask the owner which chat leads.**
+**Lead chat:** the owner's Claude Duet channel "peep-platform" wrote the S4 plan (12 Dec) but could not push. On
+12 Dec the owner then started Claude Code session …AJew ("S4-PLAN state recreation") and asked it to recreate and push
+`task/S4-PLAN`, open the PRs and show T2/N1. The owner pasted the Duet chat's diff, and the session applied it
+unchanged on `789e54d`. Rule from the owner still holds: work only in `fuelboxgpt/peep-platform`; nothing committed,
+pushed or opened as a PR without the owner's explicit OK. Before starting work in a new chat, run `git ls-remote --heads origin` and compare with the table
+below; if heads are newer, another session is live — ask the owner which chat leads.
 
-**Owner instruction 9 Dec 06:17 (replaces the 06:08 "one agent at a time, ask first" rule):** use parallel agents
-where justified, take the whole of S3 after S2, continue from this handoff; 06:28: continue without interruption while
-the owner is away. Nothing merges without the owner; S2 exit and gate GE are declared only by him.
+**main = `789e54d`** (merge of PR #42, 11 Dec). Open pull requests (12 Dec, REST API): **#43** `status/s2-stage-review` → main and **#44** `task/S4-PLAN` → main. Both wait for the owner's merge. All other task branches are merged.
 
-Work runs in worktrees under /tmp (`/tmp/wt-<task>`), each with its own PostgreSQL (ports 5551–5555). A new chat
-gets a fresh machine: add the repo, clone, fetch the task branches, recreate worktrees and databases, run with
-`PYTHONPATH=<worktree>/src`. Uncommitted work never survives a new chat — commit and push every green increment.
-The 5-hour usage limit stopped all agents at ~07:45; they resumed at 11:06 with their saved context.
+| Item | State |
+|---|---|
+| S0–S2 | done; S2 exit declared by the owner 10 Dec (checkpoint GE passed) |
+| S3 | merged (PR #37) and records (PR #38, DR-065…074); **conditional exit** approved 10 Dec (Q-6 a): Review Gate 2 waits for calibration data (OD-13), an agreed tolerance and real datasheets |
+| PR #39 S4-QC | merged — runs stop recording parameter packages (DR-075); new OI-152, OI-153 |
+| PR #40 OPS-LF | merged — LF line endings (.gitattributes) |
+| PR #41 S4-LOUT | merged — output inductor connected in inv.vsi2l/3w 1.14.0 (DR-076); new OI-154, OI-155, OI-156 |
+| PR #42 OPS-CI | merged 11 Dec — one CI run per change; records-only PRs run contract tests and golden vectors |
+| `status/s2-stage-review` | 22 dashboard-only commits after PR #34 (only `tools/dashboard/status.py`, +97 −55: phase S2/S3 DONE, S4 IN_PROGRESS, task rows to S4-LOUT, decisions closed). Merges cleanly into main. Owner said **merge into main** (12 Dec 20:28 IST) → **PR #43** opened 12 Dec; owner merges |
+| **S4 stage plan** | **PROPOSED, branch `task/S4-PLAN` (12 Dec)**: `tasks/S4-entry/S4_PLAN.md`, `tasks/S4-TOPO/TASK_BRIEF.md` (answered), `tasks/S4-NP/TASK_BRIEF.md` (answered). Owner card answered 12 Dec 20:28 IST: **all recommended options (a)** for S4-TOPO Q1–Q8, S4-NP Q1–Q6, S-1 (answers in each `DECISIONS.md`). **Pushed 12 Dec, PR #44 into main**; owner merges after #43 |
+| **T2 / N1** | **PROPOSED, waiting for owner confirmation** — `tasks/S4-entry/T2_N1_PROPOSAL.md` (+ `T2A_anpc.svg`, `T2B_ttype.svg`): T2 = active NPC (`cell.anpc3l`, S5/S6 active clamps) and T-type (`inv.ttype3l/common_emitter`) structure, counts and interlocks (interlocks checked by enumerating every gate combination); N1 = ΔV_np,pp = m·Î·K(φ)/(ω₁·C_NP), source Pou et al. IEEE TIE 2005, closed form derived by Claude and checked by an independent script (not yet against the paper text). Points T2-1…T2-5 and N1-1…N1-4 to confirm. No code before confirmation |
 
-| Branch | Head (pushed) | State |
-|---|---|---|
-| `task/S2-ST` → **PR #35** | `fe4e7d1` | **S2 stage review done: round 3 ACCEPT** (`tasks/S2/REVIEW_claude_S2ST_r3.md`, `RESULT_r3.md`). 2,342 passed + 267 skipped. Waits for the owner: answers in `tasks/S2/DECISIONS.md` (D-1…D-7, S2ST-N-01…12, Q-4 of r2, Q-B, Q-C) and the merge. S2 exit + gate GE only after that |
-| `task/UI-02` | `99faab2` | Rework r1 done + S2-ST 3e094c1 merged by the lead (2,369 passed; vitest 123). Independent review r2 running. Needs a merge of S2-ST `fe4e7d1` (tests/text only) before its PR |
-| `task/S3-PLAN` | `ef1e149` | Review r1 ACCEPT (4 minor) → fixed (`RESPONSE_r1.md`), S2-ST 3e094c1 merged, own OI rows renumbered OI-080/081. 2,526 passed. Short r2 check running |
-| `task/S3-IMP` (on S3-PLAN) | `d6b1262` | Impact engine v1 built: per-result CALC_STALE by input fingerprints, impact summary on parameter save, `GET /revisions/{id}/impact` + preview. Migration **0020** (down_revision 0014), DR-067, RC-096/097, OI-082/083, I-01…I-06. 2,554 passed. Review r1 running |
-| `task/S3-COMP` (on S3-PLAN 0c9d556) | `f7f9e8b` | Component library built (2,558 passed): comp tables, D.8 curves, assignments with multiplicity, lockfile section D, read-through, TC-03 on six switches, FIXTURE devices. Migration **0016** (down 0014), DR-066, RC-093…095, OI-076…079. **Review r1 REWORK_REQUIRED** (3 major: FIXTURE could be approved; ambiguous fact picked silently; deleted pinned part not quarantined) — author fixing, then merges S3-PLAN ef1e149 |
+**Carried open items (S4):** OI-152 (run shown current with a stale result), OI-153 (pin loop untested with two
+parameter packages), OI-154 (TH_CASE in no net), OI-155 (loader type order — S4-TOPO Q3), OI-156 (NOT_CONNECTED
+accepts an index outside the domain). Review observations for the S4 stage review: PR-S4LOUT-004 (RC-154: inductor
+drop ~+2 % bridge voltage, m 0.904 → 0.921), PR-S4LOUT-005 (P1 gives UNKNOWN_INPUT, not MISSING_COMPONENT_DATA —
+applied in the new briefs), PR-S4LOUT-006 (`test_knowledge.py` r03/r04/r06 order-dependent, also on main).
 
-**Merge-order notes:** S3-COMP 0016 and S3-IMP 0020 both point at 0014 → whichever lands second must set its
-`down_revision` to the other (one line), else alembic has two heads. Register number ranges: S2-ST OI-074/075;
-S3-COMP OI-076…079, RC-093…095, DR-066; S3-PLAN OI-080/081, RC-090…092, DR-065; S3-IMP OI-082/083, RC-096/097, DR-067.
+**Source gaps found by the S4 plan** (never invented; see `S4_PLAN.md` §2): 3W/2W port binding not built (S4-TOPO Q8); no structure for active NPC / T-type /
+`dcl.split`; no formula for `np.balance_3l`; WP4A test text (AT-02, AT-06, AT-17, NT-04/05/09–11) not in the repo;
+the string `vsi2l` in product code in four places (one in code: `selection.py` `inv.vsi2l.stage.l_f_a_cu`).
 
-Plan for the rest of S3 (packet `tasks/S3-entry/S3_PLAN_AND_PACKET.md` §3): after S3-PLAN review → S3-MAG, S3-ENV,
-S3-IMP in parallel; after S3-COMP → S3-LOSS → S3-THERM → S3-SEL; then the S3 stage review. Every open owner
-question (D-1…D-7, S2ST-N-01…10, UI02-N-*, S3-Q1…Q6, S3-PLAN N-01…N-12) is built to the recommended option and is
-PROPOSED. S3 uses FIXTURE devices only: no loss/Tj number is validated until real datasheets and a calibration
-product (OD-13) arrive.
+**Owner instructions 12 Dec 20:28 IST:** merge `status/s2-stage-review` into main; push `task/S4-PLAN` and open its PR; update this handoff after every step; show the T2 drawing (active NPC / T-type) and the N1 neutral-point formula for confirmation before any code. **Done 12 Dec (session …AJew):** status PR #43 opened; `task/S4-PLAN` pushed and PR #44 opened; T2/N1 written up for
+confirmation. `task/S4-PLAN` contains a merge of `status/s2-stage-review` (`9b4acaf`, normal merge commit) and then the
+dashboard update (`tools/dashboard/status.py`: S4-PLAN row, OPS-LF/OPS-CI rows, S4 task map S4-PLAN…S4-REVIEW,
+decisions T2-N1 and MERGE-44 open, S4 card answers recorded). Merge order: **PR #43 first, then PR #44**; either order
+merges without conflicts, because #44 already contains #43's commits.
+
+**Owner instruction 12 Dec (this session):** after every task or stage update, update `tools/dashboard/status.py`; with
+every PR or gate, give exact step-by-step merge instructions (PR title and URL, merge method, branch deletion,
+post-merge sync commands).
+
+**Next step:** owner confirms T2/N1 (record the answers in `tasks/S4-entry/DECISIONS.md`) and merges #43 and the
+#44 → S4-LDR (OI-155 loader fix, owner Q3 a) → S4-TOPO built (builder) → S4-NP (its Q1 source = N1, once confirmed). Register ranges reserved:
+S4-TOPO DR-077, OI-157…161, RC-157…161; S4-NP DR-078, OI-162…166, RC-162…166 (rest in `S4_PLAN.md` §4).
+
+**Session note (12 Dec):** the Duet chat could read but not push (git proxy 403, API "not enabled"). Claude Code
+session …AJew has push access to `fuelboxgpt/peep-platform` and the REST API (GraphQL still blocked).
 
 ## 1. What PEEP is and who does what
 
@@ -74,7 +89,7 @@ the owner's answers word for word). Links: `https://github.com/fuelboxgpt/peep-p
 
 main = S0 + S1 complete; S2-entry (#18); GD-01 (#19, DR-050); CL-04b (#20); CL-07b REST API + Docker stack (#21);
 UI-01a (#25), UI-01b (#26), S2-EVAL (#27), S2-METH (#28), S2-RUN-a (#29), S2-RUN-b (#30), S2-REL (#32), status (#33).
-Open status PR branch `status/s2-stage-review` (dashboard generator + earlier handoff) — waiting for the owner.
+Status branch `status/s2-stage-review` (dashboard generator) — PR #34 merged 9 Dec; 22 later commits in PR #43 (opened 12 Dec).
 Checkpoint GE: 4 of 4 decided (Q-12, Q-13, Q-17 DR-058; OD-06 DR-062); passes at S2 exit.
 Owner checks: PT-01, PT-02 passed (8 Dec); PT-03…PT-09 open. Carry-overs: PR-UI01A-007, -009, -013; PR-UI01B-009;
 FV-01 (before S4); LC-01 (with CL-08); P-01/P-02; one-shot migrate service (N-109); OI-068…073 (S3).
