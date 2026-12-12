@@ -65,7 +65,7 @@ Highest IDs on `main` `789e54d`: DR-076, OI-156, RC-154 (RC-155/156 reserved by 
 | S4-REC | DR-080 | OI-172…176 | RC-172…176 | 0028 reserved |
 | S4-VAR | DR-081 | OI-177…181 | RC-177…181 | — |
 | S4-BAT / S4-DCDC | DR-082 / DR-083 | OI-182…191 | RC-182…191 | — |
-| S4-FIX | DR-084 | OI-192…196 | RC-192…196 | 0029 reserved |
+| S4-FIX | DR-086 (DR-084 taken by S4-LDR, owner answer S4-LDR Q1 (a), 2026-12-13; OI-192…193 and RC-192…193 with it) | OI-194…196 | RC-194…196 | 0029 reserved |
 | S4-ST | DR-085 | OI-197…201 | RC-197…201 | — |
 
 Package versions reserved: topo.cells 1.5.0, topo.inverters 2.15.0 (vsi2l unchanged at 1.14.0 + `inv.npc3l/diode_clamped` 1.0.0), topo.dclinks 1.2.0 (`dcl.split` 1.0.0), params.core 1.7.0 (S4-TOPO, NPC configuration), params.core 1.8.0 + methods.npc 1.0.0 + topo.inverters 2.16.0 if new NPC method bindings need it (S4-NP).
