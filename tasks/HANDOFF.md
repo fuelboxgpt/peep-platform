@@ -1,9 +1,9 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-12 (Claude Code session …AJew: `task/S4-PLAN` pushed with its PR into main; status PR #43 opened; T2 drawing and N1 formula PROPOSED in `tasks/S4-entry/T2_N1_PROPOSAL.md`, waiting for owner confirmation).
+Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-12, after the push) — read this first
+## 0. Latest state (2026-12-13 ~01:40 IST) — read this first
 
 **Lead chat:** the owner's Claude Duet channel "peep-platform" wrote the S4 plan (12 Dec) but could not push. On
 12 Dec the owner then started Claude Code session …AJew ("S4-PLAN state recreation") and asked it to recreate and push
@@ -12,7 +12,7 @@ unchanged on `789e54d`. Rule from the owner still holds: work only in `fuelboxgp
 pushed or opened as a PR without the owner's explicit OK. Before starting work in a new chat, run `git ls-remote --heads origin` and compare with the table
 below; if heads are newer, another session is live — ask the owner which chat leads.
 
-**main = `789e54d`** (merge of PR #42, 11 Dec). Open pull requests (12 Dec, REST API): **#43** `status/s2-stage-review` → main and **#44** `task/S4-PLAN` → main. Both wait for the owner's merge. All other task branches are merged.
+**main = `28a630b`** (merge of PR #44, 13 Dec 01:09 IST; PR #43 merged 12 Dec 21:39 IST). Open pull requests: the records PR of `task/S4-records` (T2/N1 approvals, S4-LDR brief, OPS-CI-FAST proposal, dashboard, this handoff) once opened. All other task branches are merged.
 
 | Item | State |
 |---|---|
@@ -22,9 +22,9 @@ below; if heads are newer, another session is live — ask the owner which chat 
 | PR #40 OPS-LF | merged — LF line endings (.gitattributes) |
 | PR #41 S4-LOUT | merged — output inductor connected in inv.vsi2l/3w 1.14.0 (DR-076); new OI-154, OI-155, OI-156 |
 | PR #42 OPS-CI | merged 11 Dec — one CI run per change; records-only PRs run contract tests and golden vectors |
-| `status/s2-stage-review` | 22 dashboard-only commits after PR #34 (only `tools/dashboard/status.py`, +97 −55: phase S2/S3 DONE, S4 IN_PROGRESS, task rows to S4-LOUT, decisions closed). Merges cleanly into main. Owner said **merge into main** (12 Dec 20:28 IST) → **PR #43** opened 12 Dec; owner merges |
-| **S4 stage plan** | **PROPOSED, branch `task/S4-PLAN` (12 Dec)**: `tasks/S4-entry/S4_PLAN.md`, `tasks/S4-TOPO/TASK_BRIEF.md` (answered), `tasks/S4-NP/TASK_BRIEF.md` (answered). Owner card answered 12 Dec 20:28 IST: **all recommended options (a)** for S4-TOPO Q1–Q8, S4-NP Q1–Q6, S-1 (answers in each `DECISIONS.md`). **Pushed 12 Dec, PR #44 into main**; owner merges after #43 |
-| **T2 / N1** | **PROPOSED, waiting for owner confirmation** — `tasks/S4-entry/T2_N1_PROPOSAL.md` (+ `T2A_anpc.svg`, `T2B_ttype.svg`): T2 = active NPC (`cell.anpc3l`, S5/S6 active clamps) and T-type (`inv.ttype3l/common_emitter`) structure, counts and interlocks (interlocks checked by enumerating every gate combination); N1 = ΔV_np,pp = m·Î·K(φ)/(ω₁·C_NP), source Pou et al. IEEE TIE 2005, closed form derived by Claude and checked by an independent script (not yet against the paper text). Points T2-1…T2-5 and N1-1…N1-4 to confirm. No code before confirmation |
+| `status/s2-stage-review` | 22 dashboard-only commits after PR #34 (only `tools/dashboard/status.py`, +97 −55: phase S2/S3 DONE, S4 IN_PROGRESS, task rows to S4-LOUT, decisions closed). Merges cleanly into main. **Merged 12 Dec (PR #43)** |
+| **S4 stage plan** | **PROPOSED, branch `task/S4-PLAN` (12 Dec)**: `tasks/S4-entry/S4_PLAN.md`, `tasks/S4-TOPO/TASK_BRIEF.md` (answered), `tasks/S4-NP/TASK_BRIEF.md` (answered). Owner card answered 12 Dec 20:28 IST: **all recommended options (a)** for S4-TOPO Q1–Q8, S4-NP Q1–Q6, S-1 (answers in each `DECISIONS.md`). **Merged 13 Dec (PR #44)** |
+| **T2 / N1** | **APPROVED by the owner 13 Dec ~01:10 IST** (all of T2-1…T2-5, N1-1…N1-4 as written; `tasks/S4-entry/DECISIONS.md`) — `tasks/S4-entry/T2_N1_PROPOSAL.md` (+ `T2A_anpc.svg`, `T2B_ttype.svg`): T2 = active NPC (`cell.anpc3l`, S5/S6 active clamps) and T-type (`inv.ttype3l/common_emitter`) structure, counts and interlocks (interlocks checked by enumerating every gate combination); N1 = ΔV_np,pp = m·Î·K(φ)/(ω₁·C_NP), source Pou et al. IEEE TIE 2005, closed form derived by Claude and checked by an independent script (not yet against the paper text). T2 is used by S4-VAR, N1 by S4-NP (DR-081 / DR-078 cite them) |
 
 **Carried open items (S4):** OI-152 (run shown current with a stale result), OI-153 (pin loop untested with two
 parameter packages), OI-154 (TH_CASE in no net), OI-155 (loader type order — S4-TOPO Q3), OI-156 (NOT_CONNECTED
@@ -46,9 +46,17 @@ merges without conflicts, because #44 already contains #43's commits.
 every PR or gate, give exact step-by-step merge instructions (PR title and URL, merge method, branch deletion,
 post-merge sync commands).
 
-**Next step:** owner confirms T2/N1 (record the answers in `tasks/S4-entry/DECISIONS.md`) and merges #43 and the
-#44 → S4-LDR (OI-155 loader fix, owner Q3 a) → S4-TOPO built (builder) → S4-NP (its Q1 source = N1, once confirmed). Register ranges reserved:
-S4-TOPO DR-077, OI-157…161, RC-157…161; S4-NP DR-078, OI-162…166, RC-162…166 (rest in `S4_PLAN.md` §4).
+**13 Dec (session …AJew):** owner merged #43 and #44, approved T2/N1 (recorded in `tasks/S4-entry/DECISIONS.md`,
+`tasks/S4-NP/DECISIONS.md`), and asked for (1) the OPS-CI-FAST proposal, (2) the dashboard and handoff updated, (3) the
+next task with its gate questions before any code. On `task/S4-records`: `tasks/S4-LDR/TASK_BRIEF.md` (written by
+the stage-planner agent, DRAFT, owner card Q1–Q3 open) and `tasks/OPS-CI-FAST/PROPOSAL.md` (PROPOSED, card Q1–Q3
+open; measured: full suite 35 min serial, 14 min with `pytest -n 4` on a fresh cluster, contract + golden check 4 s).
+
+**Next step:** owner answers the S4-LDR card and the OPS-CI-FAST card, and merges the `task/S4-records` PR → S4-LDR
+built by the `builder` agent on `task/S4-LDR` (OI-155 two-pass loader fix, `src/peep/knowledge/loader.py` only) →
+task-reviewer → owner merge → S4-TOPO → S4-NP (N1 approved). OPS-CI-FAST can be built in parallel with S4-LDR if
+approved. Register ranges reserved: S4-LDR per its Q1; S4-TOPO DR-077, OI-157…161, RC-157…161; S4-NP DR-078,
+OI-162…166, RC-162…166 (rest in `S4_PLAN.md` §4).
 
 **Session note (12 Dec):** the Duet chat could read but not push (git proxy 403, API "not enabled"). Claude Code
 session …AJew has push access to `fuelboxgpt/peep-platform` and the REST API (GraphQL still blocked).
