@@ -11,6 +11,7 @@ rows to it). The commit check reads the S4-LDR commits from git and is skipped o
 from __future__ import annotations
 
 import hashlib
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -120,14 +121,25 @@ def _git(*args: str) -> str:
 def test_s4ldr_commits_touch_only_the_loader_under_src():
     """KB-4 / AC-5: the files changed by the task's own commits (subject ``S4-LDR: …``): under ``src/`` only the loader,
     nothing under ``packages/``, ``tools/packages/``, ``migrations/`` or ``contracts/``."""
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed here")
     try:
-        commits = _git("log", "--format=%H", "--grep=^S4-LDR:", "HEAD").split()
-    except (OSError, subprocess.CalledProcessError) as e:
-        pytest.skip(f"no git history here: {e}")
+        shallow = _git("rev-parse", "--is-shallow-repository").strip() == "true"
+    except subprocess.CalledProcessError as e:
+        if "not a git repository" in (e.stderr or ""):
+            pytest.skip("not a git checkout (e.g. a git-archive copy)")
+        raise
+    commits = _git("log", "--format=%H", "--grep=^S4-LDR:", "HEAD").split()   # any git error fails (PR-S4LDR-002)
+    if shallow:
+        # a shallow checkout (CI: two commits deep) may cut the task's history; a boundary commit has no parent here,
+        # so its diff would be the whole tree. Skip only when the S4-LDR commits are absent or cut.
+        cut = set(Path(_git("rev-parse", "--git-path", "shallow").strip()).read_text().split())
+        if not commits or cut & set(commits):
+            pytest.skip("shallow checkout without the complete S4-LDR history")
     if not commits:
-        pytest.skip("the S4-LDR commits are not in this checkout (shallow clone)")
+        pytest.fail("full history but no commit with subject 'S4-LDR:' found")
     changed = set()
     for c in commits:
-        changed |= set(_git("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", c).split())
+        changed |= set(_git("diff-tree", "--no-commit-id", "--name-only", "-r", c).split())
     assert {p for p in changed if p.startswith("src/")} <= ALLOWED_SRC, sorted(changed)
     assert not [p for p in changed if p.startswith(FORBIDDEN_PREFIXES)], sorted(changed)

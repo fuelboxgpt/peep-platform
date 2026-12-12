@@ -343,8 +343,17 @@ def test_a_missing_terminal_is_refused_with_a_path_never_a_type_error(conn, sql,
         st["ports"][2]["members"]["ctrl"] = "leg[p].GZ"              # GATE_HI: a port member case
         t = tenant_with_requirements(conn, sql)
         before = rows_of_tenant(database, t)
-        with pytest.raises(PortError) as exc:
-            publish(conn, t, bad)
+
+        class Rollback(Exception):
+            pass
+
+        # before any row is written: looked at inside the caller's unit, before its rollback (PR-S4LDR-004)
+        with pytest.raises(Rollback), unit_of_work(conn, "peep_wp2", t) as u:
+            with pytest.raises(PortError) as exc:
+                publish_package(u, bad, publisher=uuid.uuid4(), tenant_id=t)
+            assert u.execute("SELECT count(*) FROM wp2.package_version WHERE tenant_id = %s AND package_id = %s AND "
+                             "version = %s", (t, bad["package"], bad["version"])).fetchone()[0] == 0
+            raise Rollback
         assert_code(exc, "PACKAGE_SCHEMA_INVALID")
         got = problems_of(exc)
         assert (f"$.object_types[{si}].nets[2].members[1]", "terminal ZZ is not defined on l_out") in got

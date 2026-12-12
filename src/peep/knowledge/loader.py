@@ -662,6 +662,7 @@ def _project(conn, pkg, pv, idx: Index, origin_ids, tops, scope_tenant) -> dict[
     def type_id(key):
         return type_ids.get(key) or _id_of(conn, "object_type", origin_ids[idx.type_origin[key]], key)
 
+    # defensive only: after pass 1 a missing row belongs to a required package (PR-S4LDR-006)
     type_keys = {v: k for k, v in type_ids.items()}
 
     def terminal_id(tid, name, path):
