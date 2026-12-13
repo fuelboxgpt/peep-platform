@@ -155,7 +155,10 @@ class TopologyCatalogueImpl:
                 "SELECT o.id, o.key, p.package_id, p.version, coalesce(p.content->>'label', '') FROM wp4a.object_type o "
                 "JOIN wp2.package_version p ON p.id = o.package_version_id WHERE o.kind = 'COMPOSITE' "
                 "AND NOT EXISTS (SELECT 1 FROM wp4a.topology_revision tr WHERE tr.root_object_type_id = o.id) "
-                "AND NOT EXISTS (SELECT 1 FROM wp4a.slot_def s WHERE s.child_type_id = o.id) "
+                # S4-TOPO (owner answer of 2026-12-13, option 1): a slot child by key in any package version, so a
+                # newer package's copy of a cell type (topo.cells 1.5.0 cell.halfbridge) is not offered as a root
+                "AND NOT EXISTS (SELECT 1 FROM wp4a.slot_def s JOIN wp4a.object_type c ON c.id = s.child_type_id "
+                "WHERE c.key = o.key) "
                 "ORDER BY o.key, p.package_id, p.version, (o.tenant_id IS NULL)").fetchall()
             out, seen = [], set()
             for r in rows:

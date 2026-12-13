@@ -122,6 +122,10 @@ def test_topology_list_from_the_loaded_packages_only(stack):
     assert by_ref["dcl/2w@1.0.0"]["index_domains"] == [] and by_ref["dcl/2w@1.0.0"]["config_options"] == []
     assert any(r["key"] == "sys.product_root" and r["package_ref"] == "sys.roots@1.0.0" for r in page["system_root_types"])
     assert not any(r["key"] in ("inv.vsi2l.stage", "dcl.2w.stage") for r in page["system_root_types"])   # topology roots are not
+    # S4-TOPO CI fix (option 1): a cell type is a slot child in every package version that carries it, so the copy in
+    # topo.cells 1.5.0 is not offered; with the shipped set the product root is the only system root
+    assert not any(r["key"].startswith(("cell.", "pos.")) for r in page["system_root_types"]), page["system_root_types"]
+    assert [(r["key"], r["package_ref"]) for r in page["system_root_types"]] == [("sys.product_root", "sys.roots@1.0.0")]
 
 
 def test_a_topology_from_the_list_instantiates_as_listed(stack):

@@ -14,3 +14,22 @@ Asked on one question card before the build (2026-12-12, `tasks/README.md` §"Pr
 | Q8 | **(a)** | dcl.split offers a DC_BUS_3W and a DC_BUS_2W port; general 3W/2W binding rule recorded as an open issue |
 
 Proposals the builder makes while building (N-xx) are added below and asked on a card at the end of the task.
+
+## Pre-build answers (2026-12-13 21:08 IST)
+
+Asked in the chat after the pre-build check of 13 Dec (four gaps the brief did not cover). Owner answer: "1b 2a 3a 4a".
+
+| # | Question | Owner answer | What is built |
+|---|---|---|---|
+| 1 | Clamp diodes need a component role the core does not have | **(b)** | one entry `"CLAMP_PATH": frozenset({"DIODE"})` in `src/peep/design_model/assignments.py`, the one named exception to Q7 |
+| 2 | Optional NP_SENSE port needs a sensing port type | **(a)** | NP_SENSE left out of 1.0.0; OI-157 |
+| 3 | The brief's `git diff base..HEAD` guard breaks after a merge of main | **(a)** | guard over the commits whose subject starts `S4-TOPO:` (as S4LDR-N-01) |
+| 4 | Builder and reviewer as separate agents | **(a)** | build and review one after the other in this chat; the review says it is not independent; the full suite runs in CI only |
+
+## Builder proposals (N-xx, for the end-of-task card)
+
+| N | Proposal | Recommended |
+|---|---|---|
+| S4TOPO-N-01 | Write every one of the ten prohibited gate vectors as its own PROHIBITED state (the loader needs complete vectors), hazard DC_CAPACITOR_SHORT where S1+S3 or S2+S4 are on, otherwise UNEQUAL_VOLTAGE_SHARING | (a) as built |
+| S4TOPO-N-02 | topo.inverters 2.15.0 and topo.dclinks 1.2.0 hold only the new topologies, because a topology revision can be published only once (PACKAGE_IMMUTABLE) | (a) as built |
+| S4TOPO-N-03 | Slot position class (outer, inner, clamp) written in the slot label, because the schema has no such attribute; OI-159 | (a) as built |

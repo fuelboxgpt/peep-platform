@@ -35,6 +35,8 @@ from peep.shared.errors import PortError
 ROLE_TYPES: dict[str, frozenset[str]] = {
     "CONTROLLED_SWITCH": frozenset({"IGBT_MODULE", "IGBT", "SI_MOSFET", "SIC_MOSFET"}),
     "REVERSE_PATH_DIODE": frozenset({"DIODE"}),
+    # S4-TOPO (DR-077, PROPOSED; owner answer 1b of 2026-12-13): the clamp positions Dc1, Dc2 of the diode-clamped NPC
+    "CLAMP_PATH": frozenset({"DIODE"}),
     "CAPACITOR_BANK": frozenset({"FILM_CAPACITOR", "ELECTROLYTIC_CAPACITOR", "CERAMIC_CAPACITOR"}),
     # S3-MAG (DR-070, PROPOSED): the output inductor and the candidate cores of the G-10 core search (D.14.3)
     "OUTPUT_INDUCTOR": frozenset({"MAGNETIC_CORE", "INDUCTOR"}),
