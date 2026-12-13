@@ -293,7 +293,10 @@ def test_every_shipped_package_projects_as_before(database):
         got[ref] = (counts, sha, content_hash, structure_hash)
         if ref in golden:
             assert (golden[ref]["content_hash"], golden[ref]["structure_hash"]) == (content_hash, structure_hash), ref
-    assert len(got) == len(read_directory(SHIPPED_DIR)[0]) == len(RECORDED_SHIPPED)
+    # every shipped file publishes; the 34 recorded from 28a630b keep their rows and hashes. Packages added after
+    # S4-LDR (S4-TOPO: params.core 1.7.0, topo.cells 1.5.0, topo.dclinks 1.2.0, topo.inverters 2.15.0) have no
+    # "before" and are checked by their own task's tests, so the recorded set is a subset, not the whole directory.
+    assert len(got) == len(read_directory(SHIPPED_DIR)[0]) and set(RECORDED_SHIPPED) <= set(got)
     for ref, want in RECORDED_SHIPPED.items():
         assert got[ref] == tuple(want), ref
 

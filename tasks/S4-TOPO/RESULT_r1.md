@@ -44,3 +44,20 @@ assignment test fails with the CLAMP_PATH line removed (mutation run 13 Dec).
 ## Not done
 
 NP_SENSE (OI-157), 3W/2W general rule (OI-158), position_class as data (OI-159), 3-level methods (S4-NP).
+
+## CI fix after PR #49 (2026-12-13 ~22:30 IST)
+
+CI `ci / test` on PR #49 failed in four tests that assumed the shipped set before S4-TOPO. No product code changed;
+only test expectations:
+
+| Test | Cause | Change |
+|---|---|---|
+| `tests/db/test_s2st_api.py::test_n14_a_newer_definition_version_does_not_get_round_the_lock` | newest `params.core` hardcoded as 1.6.0 | expects 1.7.0 |
+| `tests/db/test_s2st_api.py::test_values_that_name_the_older_package_do_not_get_a_negative_requirement_past_the_range` | `NEWEST_CORE = "1.6.0"` | `NEWEST_CORE = "1.7.0"` |
+| `tests/db/test_s3comp_api.py::test_section_d_is_pinned_and_checked_at_freeze` | lockfile section A expected `params.core` 1.6.0 | expects 1.7.0 |
+| `tests/db/test_s4ldr_loader.py::test_every_shipped_package_projects_as_before` | asserted the shipped directory holds exactly the 34 packages recorded from `28a630b` (now 38) | the 34 recorded packages must still project as recorded; the directory may hold more. The four S4-TOPO packages are checked by S4-TOPO's own tests |
+
+Run here against local PostgreSQL: contracts, golden, the three files above and `tests/db/test_s4topo_api.py`:
+623 passed; the three version tests failed on `f7e8b23` without the change (reproduced). ruff clean. The full suite
+was not run here; CI runs it. `ci / stack` could not be reproduced here (the image build needs npm through the
+sandbox proxy); its log is needed to tell whether it has the same cause.

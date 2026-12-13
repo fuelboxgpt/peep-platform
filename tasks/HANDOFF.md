@@ -3,7 +3,16 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-13 ~22:30 IST) — read this first
+## 0. Latest state (2026-12-13 ~22:45 IST) — read this first
+
+**13 Dec ~22:30 IST, CI fix (Duet channel "peep-platform"):** PR #49 (`task/S4-TOPO`, head `f7e8b23`) failed
+`ci / test` in four tests that assumed the pre-S4-TOPO shipped set: newest `params.core` hardcoded as 1.6.0 in
+`tests/db/test_s2st_api.py` (two tests, incl. `NEWEST_CORE`) and `tests/db/test_s3comp_api.py`, and the exact count of
+34 shipped packages in `tests/db/test_s4ldr_loader.py` (now 38; changed to "the 34 recorded still project as recorded").
+Test expectations only, no `src/` change; noted in `tasks/S4-TOPO/RESULT_r1.md` ("CI fix after PR #49"). 623 targeted
+tests passed locally. `ci / stack` not reproduced here (needs its log). **Next:** owner applies the patch
+`S4-TOPO-ci-fix/S4-TOPO-ci-fix.patch` on `task/S4-TOPO`, pushes, CI re-runs on PR #49; send the `ci / stack` log if it
+still fails; then merge → answers S4TOPO-N-01…03 → S4-NP.
 
 **13 Dec ~22:30 IST (Duet channel "peep-platform", no Claude Code / Cowork, no sub-agents, no local full suite):**
 main = `a327518` (PR #48, the PR #47 records, merged by the owner). **S4-TOPO built** on `task/S4-TOPO` (three commits on `a327518`). Owner answers:
