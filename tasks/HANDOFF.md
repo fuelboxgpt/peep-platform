@@ -3,7 +3,15 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-13 ~23:55 IST) — read this first
+## 0. Latest state (2026-12-14 ~00:30 IST) — read this first
+
+**14 Dec ~00:30 IST (Duet channel "peep-platform", records only):** main = `0ebe4ef` (**PR #49 S4-TOPO merged** by the
+owner, merge commit, with CI fix 1 `760371b` test expectations and CI fix 2 `edbcf78` system-root list by key, owner
+option 1). This handoff and `tools/dashboard/status.py` record S4-TOPO MERGED #49 and MERGE-S4TOPO done; live
+dashboard data uploaded. **Next:** owner answers **S4TOPO-N-01…03** (builder proposals, recommended (a) as built),
+then the **S4-NP** pre-build check (brief Q1–Q6 (a); N1 formula approved 13 Dec; name the NP model source first,
+N1 a); no S4-NP code before the owner's go-ahead. OI-157 (NP_SENSE / ANALOG_SENSE), OI-158, OI-159 stay open. The
+Duet chat still cannot push (git proxy 403).
 
 **13 Dec ~23:55 IST, CI fix 2 (Duet channel "peep-platform"):** `ci / stack` on PR #49 failed in Playwright
 (`design.spec.ts:168`, `:501`) because `/topologies` offered `cell.halfbridge (topo.cells@1.5.0)` as a system root
