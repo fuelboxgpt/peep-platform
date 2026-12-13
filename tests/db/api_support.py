@@ -44,7 +44,9 @@ PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0",
             # S3-ST: the envelope core choice marked context_scope ENVELOPE (PR-S3ST-002); the flux-limit rule (Q-2)
             "methods.magnetics@1.1.0", "topo.inverters@2.13.0",
             # S4-LOUT: the output inductor connected into the AC path (DR-076)
-            "topo.inverters@2.14.0"]
+            "topo.inverters@2.14.0",
+            # S4-TOPO: the three-level diode-clamped NPC and the split DC link as packages (DR-077)
+            "topo.cells@1.5.0", "params.core@1.7.0", "topo.inverters@2.15.0", "topo.dclinks@1.2.0"]
 APP_PASSWORD = "fixture-app-password-0123456789"      # FIXTURE: throwaway test database only
 BASE_URL = "http://127.0.0.1:8080"
 

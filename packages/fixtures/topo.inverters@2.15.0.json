@@ -1,0 +1,211 @@
+{
+  "package": "topo.inverters",
+  "version": "2.15.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "SRC WP4A §17.2 (excerpt) and §8.1–8.4, with these documented changes: stage terminal nature POWER from WP4A §8.2 (not in the §17.2 excerpt); indexed terminal AC[p] written as name AC with index PHASE and indexed net MID[p] as name MID with index PHASE (projected name_pattern 'MID[p]'); GATE_HI[p]/GATE_LO[p] owned by the stage with member slot paths: GC-04 (APPROVED). FIXTURE: CS[p], C_dec and VS_DC slots omitted (no types defined in WP4A; 0 instances in F-S1); constraint TC-03 omitted (needs the v_block_rated device data, OI-063); TC-05 added in 2.4.0 (S2-METH, DR-055) in the S2 AST (envelope minimum min_over, k_mod with RC-031 exact coefficients), without applicability: the topology is an inverter, so WP4A's 'stage kind = INVERTER' always holds (S2M-N-03); TC-06 kept; vocab.roles not required (roles are strings in S1); exact versions instead of ^ ranges Version 2.4.0 (S2-METH, DR-055): analysis binding DC_LINK_MIN_VOLTAGE → dc.min_voltage_2l ^1.0 and constraint TC-05. Version 2.5.0 (S3-METH-A, PROPOSED): analysis bindings AC_LINE_CURRENT → ac.three_phase_current, AC_POWER → ac.three_phase_power, MODULATION_INDEX → mod.index, DC_LINK_ESR_LOSS → cap.esr_loss, DC_SOURCE_RECTIFIER_IDEAL → rec.six_pulse_diode, DC_SOURCE_VOLTAGE → rec.six_pulse_with_overlap, STAGE_EFFICIENCY → eff.stage, CHAIN_EFFICIENCY → eff.chain (all ^1.0; analysis keys NEW, FIXTURE names). Structure and constraints unchanged from 2.4.0. Version 2.6.0 (S3-COMP, DR-066; PROPOSED): TC-03 added (F_topology TC-03, scope position, HARD): V_block,rated·k_v ≥ max_E(V_dc,hi) + V_overshoot, OBJECT scope over the CONTROLLED_SWITCH positions of the stage; 'stage' binds are compiled to the stage path when the rule is instantiated per position (P-16, OI-070). Topology revision inv.vsi2l/3w@1.5.0. Version 2.7.0 (S3-LOSS, DR-068; PROPOSED): topology inv.vsi2l/3w 1.6.0 binds the G-07 analyses to the methods of methods.losses 1.0.0: DEVICE_CURRENT_WAVEFORMS → wave.2l_carrier_based ^1.0 (was ^2.0, the contract example's range; no package defines it), CONDUCTION_LOSS → loss.conduction_generic ^1.0 (was the capability loss.conduction; capability matching is not built), new SWITCHING_LOSS → loss.switching_generic ^1.0 and DEVICE_LOSS_TOTALS → loss.position_total ^1.0. Nothing else changed. The topology package example of the contracts (contracts/fixtures/examples/topology_package/valid/topo_inverters.json) binds wave.2l_carrier_based ^2.0 and the capability loss.conduction; no package defines either, so 2.7.0 departs from the example (RC-105). Before the first owner publication (DR-068 item 11): the loss methods and ripple.dc_current_2l read the stage modulation (SPWM only). Version 2.11.0 (S3-THERM, DR-069; PROPOSED; numbered after the 2.8.x and 2.9.x versions that test fixtures publish and 2.10.0 of S3-MAG): topology inv.vsi2l/3w 1.11.0 binds JUNCTION_TEMPERATURE → thermal.foster_network ^1.0 (G-08; owner of solver group SG-ET), takes the coupled loss methods ^1.1 (CONDUCTION_LOSS, SWITCHING_LOSS, DEVICE_LOSS_TOTALS), and adds the OBJECT-scoped rules thermal.tj_limit_t and thermal.tj_limit_d (G-08 item 9; N-09 second half). Nothing else changed. Version 2.10.0 (S3-MAG, DR-070; PROPOSED): topology inv.vsi2l/3w 1.10.0 adds to the stage the output-inductor position l_out (pos.inductor, role OUTPUT_INDUCTOR) and three candidate-core positions l_core_1…3 (pos.core_candidate, role CORE_CANDIDATE; design-procedure positions of the G-10 core search, not product parts — DECISIONS M-02), and binds OUTPUT_FILTER → filter.lc_standalone ^1.0 (F.12), OUTPUT_INDUCTOR_DESIGN → mag.inductor_design ^1.0, OUTPUT_INDUCTOR_CORE_LOSS → mag.core_loss_igse ^1.0 and OUTPUT_INDUCTOR_WINDING_LOSS → mag.winding_loss ^1.0. Version numbers 2.7.0/2.8.0 are left to the parallel S3 tasks and 2.9.x is used by test fixtures (OI-097). Their connection into the AC path is not modelled (no nets; OI-101). Nothing else changed. Version 2.12.0 (S3-INT, integration of S3-LOSS, S3-THERM and S3-MAG; PROPOSED): topology inv.vsi2l/3w 1.12.0 is 2.11.0 / 1.11.0 (losses, SG-ET thermal loop, T_j-limit rules) plus everything 2.10.0 / 1.10.0 added to 2.6.0 (pos.inductor, pos.core_candidate, slots l_out and l_core_1…3, OUTPUT_FILTER, OUTPUT_INDUCTOR_DESIGN, OUTPUT_INDUCTOR_CORE_LOSS, OUTPUT_INDUCTOR_WINDING_LOSS, OUTPUT_INDUCTOR_CORE_CHOICE and the rule mag.core_choice). DEVICE_CURRENT_WAVEFORMS and CONDUCTION_LOSS are bound as in 1.11.0. The output inductor's terminals A and B are required again (PR-S3MAG-011). Numbered after 2.10.0 and 2.11.0, which stay published; 2.8.x and 2.9.x are left to test fixtures (OI-097, OI-111). Version 2.13.0 (S3-ST, owner question Q-2 built to the recommendation; PROPOSED): topology inv.vsi2l/3w 1.13.0 is 2.12.0 / 1.12.0 plus the HARD rule mag.flux_limit at the output inductor (B̂ ≤ B_max per operating point, G-10 item 9; B̂ derived by mag.core_loss_igse). The core-loss OUT_OF_MODEL_RANGE flag above B_max is kept. 2.12.0 stays published. Version 2.14.0 (S4-LOUT, DR-076; PROPOSED): topology inv.vsi2l/3w 1.14.0 is 2.13.0 / 1.13.0 plus the connection of the output inductor into the AC path (S3 stage review Q-7 (a), DR-074 item 5). pos.inductor gets per-phase terminals A[p] (bridge side) and B[p] (output side), index PHASE, required; the slot l_out stays one position for the three phases (owner answer Q1 (a), 2026-12-11), so the magnetics methods, mag.flux_limit, selection and the inductor's parameter definitions are unchanged. Nets: MID[p] (SWITCHING_NODE) = leg[p].MID + l_out.A[p], keeping its name; new OUT[p] (AC_PHASE) = self.AC[p] + l_out.B[p]. The stage's terminals, ports, slots, constraints and method bindings are unchanged; the inductor voltage drop is not part of the modulation index (G-04 item 4). 2.13.0 and 2.12.0 stay published; designs on 1.12.0 / 1.13.0 keep their structure (Q2 (a)). Version 2.15.0 (S4-TOPO, DR-077; PROPOSED): adds topology inv.npc3l/diode_clamped 1.0.0, the three-phase three-level diode-clamped NPC of Rev 3.0 F.14 (owner answers Q1–Q8 (a) of 2026-12-12), built from topo.cells 1.5.0 cell.npc3l. A topology revision is published once, so inv.vsi2l/3w 1.14.0 stays in 2.14.0 and is not repeated here (S4TOPO-N-02). Method bindings: OUTPUT_FILTER only (filter.lc_standalone via AC_OUT, F.12 'shared'); loss, thermal and 3L methods come with S4-NPCW and S4-NP.",
+  "requires": [
+    {
+      "package_id": "topo.cells",
+      "version": "1.5.0"
+    },
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.1.0"
+    }
+  ],
+  "object_types": [
+    {
+      "key": "inv.npc3l.stage",
+      "kind": "COMPOSITE",
+      "label": "Stage root of inv.npc3l/diode_clamped (Rev 3.0 F.14 object hierarchy). Ports DC_IN (DC_BUS_3W: P, NP, N), AC_OUT (AC_3PH_3W) and GATE_S1…GATE_S4 per phase (12). The optional NP_SENSE port of F.14 is not in 1.0.0: vocab.porttypes 1.1.0 has no sensing port type (owner answer 2a, 2026-12-13). S4-TOPO, DR-077, PROPOSED",
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "NP",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "AC",
+          "nature": "POWER",
+          "boundary": true,
+          "index": "PHASE"
+        }
+      ],
+      "ports": [
+        {
+          "name": "DC_IN",
+          "type": "DC_BUS_3W",
+          "members": {
+            "pos": "P",
+            "np": "NP",
+            "neg": "N"
+          },
+          "power_flow": "BIDIR"
+        },
+        {
+          "name": "AC_OUT",
+          "type": "AC_3PH_3W",
+          "members": {
+            "a": "AC[A]",
+            "b": "AC[B]",
+            "c": "AC[C]"
+          },
+          "power_flow": "BIDIR"
+        },
+        {
+          "name": "GATE_S1",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S1",
+            "ref": "leg[p].GR_S1"
+          }
+        },
+        {
+          "name": "GATE_S2",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S2",
+            "ref": "leg[p].GR_S2"
+          }
+        },
+        {
+          "name": "GATE_S3",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S3",
+            "ref": "leg[p].GR_S3"
+          }
+        },
+        {
+          "name": "GATE_S4",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S4",
+            "ref": "leg[p].GR_S4"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "name": "leg",
+          "type": "cell.npc3l",
+          "index": "PHASE",
+          "ordinal": 1
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "leg[*].P"
+          ]
+        },
+        {
+          "name": "NP",
+          "domain": "DC_RAIL_MID",
+          "potential": "NP",
+          "members": [
+            "self.NP",
+            "leg[*].NP"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "leg[*].N"
+          ]
+        },
+        {
+          "name": "MID",
+          "index": "PHASE",
+          "domain": "SWITCHING_NODE",
+          "members": [
+            "self.AC[p]",
+            "leg[p].MID"
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "key": "f_sw",
+          "quantity": "frequency",
+          "default_role": "DESIGN_VARIABLE"
+        },
+        {
+          "key": "t_dead",
+          "quantity": "time",
+          "default_role": "DESIGN_VARIABLE"
+        },
+        {
+          "key": "t_seq",
+          "quantity": "time",
+          "default_role": "DESIGN_VARIABLE"
+        }
+      ]
+    }
+  ],
+  "topologies": [
+    {
+      "key": "inv.npc3l",
+      "conversion_function": "DC_AC",
+      "family": "VSI",
+      "level_count": 3,
+      "isolation": "NONE",
+      "power_flow_capability": "BI",
+      "variant": "diode_clamped",
+      "revision": "1.0.0",
+      "change_class": "MINOR",
+      "root": "inv.npc3l.stage",
+      "operating_modes": [
+        {
+          "key": "INVERTING",
+          "flow": {
+            "DC_IN": "IN",
+            "AC_OUT": "OUT"
+          }
+        },
+        {
+          "key": "REGENERATING",
+          "flow": {
+            "DC_IN": "OUT",
+            "AC_OUT": "IN"
+          }
+        }
+      ],
+      "constraints": [],
+      "method_bindings": [
+        {
+          "analysis": "OUTPUT_FILTER",
+          "required": false,
+          "candidates": [
+            {
+              "method": "filter.lc_standalone",
+              "version": "^1.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
