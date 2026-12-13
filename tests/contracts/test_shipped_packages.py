@@ -23,8 +23,9 @@ def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     # S3-MAG params.magnetics 1.0.0, methods.magnetics 1.0.0 and topo.inverters 2.10.0; S3-INT the merged topo.inverters 2.12.0;
     # S3-ST methods.magnetics 1.1.0 (PR-S3ST-002) and topo.inverters 2.13.0 (Q-2); S4-LOUT topo.inverters 2.14.0 (DR-076);
     # S4-TOPO topo.cells 1.5.0, topo.inverters 2.15.0, topo.dclinks 1.2.0 and params.core 1.7.0 (DR-077)
-    # S4-NP params.core 1.8.0, methods.npc 1.0.0 and topo.inverters 2.16.0 (DR-078)
-    assert len(good) == 41 and problems == []
+    # S4-NP params.core 1.8.0, methods.npc 1.0.0 and topo.inverters 2.16.0 (DR-078); S4-NPCW params.core 1.9.0,
+    # methods.npc 1.1.0 and topo.inverters 2.17.0 (DR-079)
+    assert len(good) == 44 and problems == []
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:
         assert p.get("label"), p["package"]

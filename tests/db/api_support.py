@@ -48,7 +48,9 @@ PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0",
             # S4-TOPO: the three-level diode-clamped NPC and the split DC link as packages (DR-077)
             "topo.cells@1.5.0", "params.core@1.7.0", "topo.inverters@2.15.0", "topo.dclinks@1.2.0",
             # S4-NP: the three-level DC-link methods, their definitions and the NPC topology version that binds them
-            "params.core@1.8.0", "methods.npc@1.0.0", "topo.inverters@2.16.0"]
+            "params.core@1.8.0", "methods.npc@1.0.0", "topo.inverters@2.16.0",
+            # S4-NPCW: the NPC loss, thermal and ripple methods and the NPC topology revision that binds them (DR-079)
+            "params.core@1.9.0", "methods.npc@1.1.0", "topo.inverters@2.17.0"]
 
 def newest(package_id: str) -> str:
     """The newest version of ``package_id`` in a full install, read from PACKAGES, never hardcoded (S4-NP decision 5a)."""
