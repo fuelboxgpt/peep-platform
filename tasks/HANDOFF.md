@@ -3,7 +3,21 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~00:30 IST) — read this first
+## 0. Latest state (2026-12-14 ~02:30 IST) — read this first
+
+**14 Dec ~02:30 IST, S4-NP built (Duet channel "peep-platform", no Claude Code / Cowork, no sub-agents, no local full
+suite):** `task/S4-NP` on the PR #49 records commit `ee4692e` (main `0ebe4ef`). Owner pre-build answers **1a 2a 3a 4a
+5a** (14 Dec 00:39 IST, `tasks/S4-NP/DECISIONS.md`). New versions only: `params.core` 1.8.0 (12 definitions),
+`methods.npc` 1.0.0 (`dc.min_voltage_3l`, `stress.blocking_npc`, `np.balance_3l`, DRAFT), `topo.inverters` 2.16.0
+(inv.npc3l/diode_clamped **1.1.0**: TC-04 on 12 switches, `npc.tc04_clamp` on 6 clamps, TC-05, TC-08 HARD by
+requirement allocation). Three new frozen kernels, no other `src/` change; independent worksheet
+`worksheets/np_balance_3l_check.py`; builder `tools/packages/build_s4np_packages.py`; tests
+`tests/contracts/test_s4np_packages.py`, `test_s4np_vectors.py`, `tests/db/test_s4np_api.py`. Older tests read the
+newest params.core with `tests/db/api_support.newest()` (answer 5a). 681 targeted tests passed here. Records: DR-078
+PROPOSED (`docs/adr/DR-078.md`, registers rebuilt), OI-159 moved to S4-NPCW, RESULT_r1, review r1 (not independent)
+ACCEPT_WITH_OBSERVATIONS. **Next:** owner fetches the bundle `S4-NP-r1/S4-NP-r1.bundle`, pushes `task/S4-NP` (it
+carries the records commit `ee4692e`, so push that first or open one PR for both), opens the PR, merges after CI;
+then answers S4TOPO-N-01…03 and S4NP-N-01…05; next task S4-NPCW.
 
 **14 Dec ~00:30 IST (Duet channel "peep-platform", records only):** main = `0ebe4ef` (**PR #49 S4-TOPO merged** by the
 owner, merge commit, with CI fix 1 `760371b` test expectations and CI fix 2 `edbcf78` system-root list by key, owner

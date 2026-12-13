@@ -23,7 +23,7 @@ from peep.shared.actors import Actor, ActorKind
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
-from .api_support import FIX, Stack, problem
+from .api_support import FIX, Stack, newest, problem
 from .test_s2rel_api import freeze, tamper
 from .test_s2runb_api import param, results, run, v
 from .test_s3plan_api import DC, LINK, STAGE, assumed, design, method_copy, op, planned, publish, put
@@ -405,8 +405,8 @@ def test_section_d_is_pinned_and_checked_at_freeze(stack, database):
     assert [d["assignment_path"] for d in lf["D"]] == sorted(SWITCHES)
     comp = s.call("GET", f"/component-revisions/{ids[IGBT]}", 200)
     assert {d["content_hash"] for d in lf["D"]} == {comp["content_hash"]}
-    # the assignment pins the newest PARAMETER package with read-through definitions (1.7.0 since S4-TOPO; R_th,ch 1.6.0)
-    assert ("params.core", "1.7.0") in {(x["package_id"], x["version"]) for x in lf["A"]}
+    # the assignment pins the newest PARAMETER package with read-through definitions (read, not hardcoded: S4-NP 5a)
+    assert ("params.core", newest("params.core")) in {(x["package_id"], x["version"]) for x in lf["A"]}
     from .test_s2meth_api import lockfile_validator
     lockfile_validator().validate(lf)
     v1 = s.call("POST", f"/revisions/{rev}/lockfile:verify", 200)

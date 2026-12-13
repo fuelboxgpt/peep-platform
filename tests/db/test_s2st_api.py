@@ -21,7 +21,7 @@ from peep.db.session import unit_of_work
 from peep.knowledge.loader import load_file, publish_package
 from peep.shared.canonical import canonical_json, sha256_hex
 
-from .api_support import FIX, PACKAGES, Stack, problem
+from .api_support import FIX, PACKAGES, Stack, newest, problem
 from .test_api import F_S1, F_SW, V_LL, draft, key
 from .test_s2meth_api import INV13, KEY, STAGE, plan, ready13, resolve, structure13
 from .test_s2rel_api import freeze, frozen, pre, tamper
@@ -135,11 +135,11 @@ def test_n14_a_newer_definition_version_does_not_get_round_the_lock(stack):
         return [(p["definition_version"], p["value"]["value"]) for p in
                 s.call("GET", f"/revisions/{rev}/parameters", 200, params={"limit": 200})["items"]
                 if p["definition"] == HEADROOM]
-    assert rows() == [("1.7.0", 0.07)]                 # one value, not two (newest: 1.7.0 since S4-TOPO)
+    assert rows() == [(NEWEST_CORE, 0.07)]             # one value, not two (the newest params.core)
     s.call("POST", f"/revisions/{rev}/milestones", 201, json={"lock_stage": "REQUIREMENTS_BASELINE"})
     problem(put(s, rev, old | {"value": v(0.2, "")}), 409, "LOCK_STAGE_PASSED")
     problem(put(s, rev, new | {"value": v(0.2, ""), "lock_stage": "NONE"}), 409, "LOCK_STAGE_PASSED")
-    assert rows() == [("1.7.0", 0.07)]
+    assert rows() == [(NEWEST_CORE, 0.07)]
 
 
 def test_n14_a_milestone_is_recorded_once_in_order_on_a_draft_only(stack, database):
@@ -913,9 +913,9 @@ def working_freeze(s, rev):
     return s.client.post(f"/api/v1/revisions/{rev}:freeze", headers=key(), json={"freeze_class": "WORKING"})
 
 
-#: the newest params.core of a full install is 1.7.0 (S4-TOPO; 1.6.0 S3-THERM; 1.5.0 S3-LOSS; 1.4.0 S3-COMP; 1.3.0
-#: S3-METH-A), which keeps the 1.2.0 ranges
-NEWEST_CORE = "1.7.0"
+#: the newest params.core of a full install (1.8.0 since S4-NP; 1.7.0 S4-TOPO; 1.6.0 S3-THERM; 1.5.0 S3-LOSS; 1.4.0
+#: S3-COMP; 1.3.0 S3-METH-A), which keeps the 1.2.0 ranges; read from PACKAGES, not hardcoded (S4-NP decision 5a)
+NEWEST_CORE = newest("params.core")
 
 
 def test_values_that_name_the_older_package_do_not_get_a_negative_requirement_past_the_range(stack, database):
