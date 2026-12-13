@@ -565,14 +565,18 @@ def test_an_in_review_revision_is_stale_when_a_newer_definition_brings_a_range(s
 
     from peep.knowledge.loader import load_file
 
-    from .api_support import FIX
+    from .api_support import FIX, newest
     from .test_s3plan_api import publish
     s = stack
     rev = _or_design(s)
     out = run(s, rev)
     s.call("POST", f"/revisions/{rev}:submit", 200)
     doc = copy.deepcopy(load_file(FIX / "params.core@1.4.0.json"))
-    doc["version"], doc["label"] = "1.9.0", "FIXTURE params.core 1.9.0 (S3-IMP test): v_dc_lo with a validity range"
+    # The next unused minor version after the newest shipped params.core, never hardcoded: S4-NPCW shipped 1.9.0,
+    # which this FIXTURE used to take (PACKAGE_IMMUTABLE in CI).
+    major, minor, _ = (int(n) for n in newest("params.core").split("."))
+    version = f"{major}.{minor + 1}.0"
+    doc["version"], doc["label"] = version, f"FIXTURE params.core {version} (S3-IMP test): v_dc_lo with a validity range"
     for d in doc.get("definitions", doc.get("parameters", [])):
         if d["key"] == "port.dc_bus.v_dc_lo":
             d["validity"] = {"min": 0, "max": 600}

@@ -52,3 +52,11 @@ full suite (DR-087): CI runs `tools/ci/run_tests.sh auto` on the pull request.
 
 OI-167 (discrete reverse path), OI-168 (type-scoped structural rules not instantiable; TC-06); S4NPCW-N-01…05 on the
 end-of-task card.
+
+## CI fix 1 (14 Dec ~03:10 IST)
+
+CI on the pushed branch: 3,374 passed, 1 failed. `tests/db/test_s3imp_api.py::test_an_in_review_revision_is_stale_when_a_newer_definition_brings_a_range`
+published a FIXTURE `params.core@1.9.0`, which S4-NPCW now ships (`PACKAGE_IMMUTABLE`). The FIXTURE version is now the
+next unused minor after the newest shipped `params.core` (`api_support.newest`), so 1.10.0 today. A grep of `tests/`
+found no other test that publishes `params.core` 1.9.0 (the other FIXTURE copies use 1.9.1, 1.9.9 and 1.9.4x/1.9.76,
+which no shipped package uses). Local: `tests/db/test_s3imp_api.py`, contracts and golden 678 passed. Test change only.

@@ -3,7 +3,13 @@
 Last updated: 2026-12-14 ~03:30 IST (Duet channel "peep-platform": S4-NPCW built on `task/S4-NPCW`, owner push, PR and N-01…05 open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~03:30 IST) — read this first
+## 0. Latest state (2026-12-14 ~03:10 IST) — read this first
+
+**14 Dec ~03:10 IST (S4-NPCW CI fix 1):** CI on `task/S4-NPCW` had 1 failure: `test_s3imp_api.py` published a FIXTURE
+`params.core@1.9.0`, now shipped by S4-NPCW. The FIXTURE now takes the next unused minor after the newest shipped
+`params.core`. Commit on `6899bdb`; bundle `/mnt/project-files/S4-NPCW-ci-fix/S4-NPCW-ci-fix.bundle`. Local
+`test_s3imp_api.py` + contracts + golden 678 passed. Note: the other FIXTURE copies at 1.9.x will sit below a future
+shipped `params.core` 1.10.0; a later task that ships 1.10.0 should check them. **Next:** owner push, CI, merge.
 
 **14 Dec ~03:30 IST (Duet channel "peep-platform", S4-NPCW built):** main = `66fde26` (PR #52, the PR #51 records, merged).
 Owner pre-build card 01:49 IST: **Q1–Q7 all (a)**. **S4-NPCW** built on `task/S4-NPCW` (two commits on `66fde26`):
