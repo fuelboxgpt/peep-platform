@@ -61,7 +61,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
-    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO built 13 Dec (your answers 1b 2a 3a 4a), review r1 in the Duet chat, PR #49 open, CI fixes (tests + system-root list, your option 1) wait for your push"),
+    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); next: your answers S4TOPO-N-01…03, then the S4-NP pre-build check"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -172,7 +172,7 @@ TASKS = [
      "Two-pass package projection in src/peep/knowledge/loader.py only; a missing terminal row is refused with PACKAGE_SCHEMA_INVALID and a path (Q2 a); DR-084 PROPOSED, OI-155 closure PROPOSED. Review r1 ACCEPT_WITH_OBSERVATIONS (1 minor fixed, 5 observations; 002 and 004 tightened). Your answers Q1–Q3 and S4LDR-N-01 all (a)", 41),
     ("OPS-CI-FAST", "Faster CI and local checks: records-only changes skip the full suite; parallel tests (pytest-xdist)", "S4", "S4 build", "MERGED", 5, "#47", None, "OPS-CI", "Merged 13 Dec in PR #47 (merge commit)",
      "Operations only: wider records-only scope (tools/dashboard, *.md, *.svg), pytest -n auto with roles created once, records-only local rule (DR-087, OI-202). Review r1 in the Duet chat ACCEPT_WITH_FIXES: PR-OPSCIF-001, -002 fixed, 003–005 observations. Registers rebuilt on main after PR #46", 44),
-    ("S4-TOPO", "Diode-clamped NPC and split DC link as packages (one core line: CLAMP_PATH, your answer 1b)", "S4", "S4 build", "IN_REVIEW", 4, "#49", None, "S4-LDR", "PR #49 open; CI fixes (test expectations; system-root list core fix, your option 1) wait for your push, then CI and your merge",
+    ("S4-TOPO", "Diode-clamped NPC and split DC link as packages (one core line: CLAMP_PATH, your answer 1b)", "S4", "S4 build", "MERGED", 5, "#49", None, "S4-LDR", "Merged 13 Dec in PR #49 (merge commit), with CI fixes 1 and 2 (system-root list, your option 1)",
      "topo.cells 1.5.0 (pos.clamp, cell.npc3l), topo.inverters 2.15.0 (inv.npc3l/diode_clamped 1.0.0), topo.dclinks 1.2.0 (dcl/split 1.0.0, DC_3W + DC_2W), params.core 1.7.0; F.14 counts 22/114/12+24/102/14 by hand and through the API; DR-077 PROPOSED, OI-157…159. Review r1 in the Duet chat (not independent, your answer 4a) ACCEPT_WITH_OBSERVATIONS: 001 fixed, 002–004 observations. Builder proposals S4TOPO-N-01…03 for your card", 42),
     ("S4-NP", "3-level methods: minimum DC voltage, NPC blocking (TC-04), neutral-point balance (TC-08)", "S4", "S4 build", "PLANNED", 0, "", None, "S4-TOPO", "Brief answered 12 Dec (Q1–Q6 all a); N1 formula needs your confirmation before code",
      "dc.min_voltage_3l, stress.blocking_npc + TC-04, np.balance_3l + TC-08 (HARD); first FEASIBLE/INCOMPLETE verdict on the NPC reference design", 43),
@@ -226,7 +226,7 @@ DECISIONS = [
     ("MERGE-S4LDR", "PR #46 (S4-LDR) merged by you 13 Dec with a merge commit", "S4-LDR", "APPROVED", "—", "DONE", 1),
     ("S4TOPO-PB", "S4-TOPO pre-build: clamp role line in the core (1b), NP_SENSE left out (2a), guard over S4-TOPO: commits (3a), build and review in the chat (4a) — 13 Dec 21:08 IST", "S4-TOPO", "APPROVED", "—", "DONE", 4),
     ("S4TOPO-N", "S4-TOPO builder proposals S4TOPO-N-01…03 (ten full prohibited vectors, new versions hold only the new topologies, position class in the slot label)", "S4-TOPO", "OPEN", "(a) as built", "OPEN", 3),
-    ("MERGE-S4TOPO", "Push task/S4-TOPO, open its PR, merge after CI (merge commit)", "S4-TOPO", "OPEN", "—", "OPEN", 1),
+    ("MERGE-S4TOPO", "PR #49 (S4-TOPO) merged by you 13 Dec with a merge commit, after CI fixes 1 and 2", "S4-TOPO", "APPROVED", "—", "DONE", 1),
     ("OPSCIF-FIX", "OPS-CI-FAST review fixes PR-OPSCIF-001, -002 — OK given 13 Dec 18:33 IST, built", "OPS-CI-FAST", "APPROVED", "—", "DONE", 2),
     ("MERGE-47", "Merge PR #47 (OPS-CI-FAST) into main (merge commit) — merged by you 13 Dec", "OPS-CI-FAST", "APPROVED", "—", "DONE", 1),
     ("MERGE-44", "PR #43 (dashboard) and PR #44 (S4 stage plan) merged by you 12–13 Dec with merge commits", "S4-PLAN", "APPROVED", "—", "DONE", 2),
@@ -363,7 +363,7 @@ GRAPH = [
     ("D-S4LDR", "D-S4LDR Your card answers on the S4-LDR brief and S4LDR-N-01 (all a, 13 Dec)", "decision", "DONE", "S4-PLAN", "S4"),
     ("S4-LDR", "S4-LDR Loader fix OI-155 (two-pass loading; merged PR #46)", "task", "DONE", "S4-PLAN, D-S4PLAN, D-S4LDR", "S4"),
     ("OPS-CI-FAST", "OPS-CI-FAST Faster CI: records-only scope, parallel tests (PR #47)", "task", "DONE", "S4-PLAN", "S4"),
-    ("S4-TOPO", "S4-TOPO Diode-clamped NPC + split DC link as packages", "task", "IN_PROGRESS", "S4-LDR", "S4"),
+    ("S4-TOPO", "S4-TOPO Diode-clamped NPC + split DC link as packages (merged PR #49)", "task", "DONE", "S4-LDR", "S4"),
     ("S4-NP", "S4-NP 3L methods: min DC voltage, TC-04, NP balance TC-08", "task", "PLANNED", "S4-TOPO, D-T2N1", "S4"),
     ("S4-NPCW", "S4-NPCW NPC current waveforms and losses", "task", "PLANNED", "S4-NP", "S4"),
     ("S4-REC", "S4-REC Rectifier packages (G-02 complete)", "task", "PLANNED", "S4-TOPO", "S4"),
