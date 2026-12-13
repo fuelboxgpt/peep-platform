@@ -1,9 +1,20 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~03:30 IST (Duet channel "peep-platform": PR #53 S4-NPCW merged; next the S4-REC pre-build check).
+Last updated: 2026-12-14 ~04:15 IST (Duet channel "peep-platform": S4-REC built on task/S4-REC; owner to push, open the PR and merge).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~03:30 IST) — read this first
+## 0. Latest state (2026-12-14 ~04:15 IST) — read this first
+
+**14 Dec ~04:15 IST (Duet channel "peep-platform", S4-REC built):** owner pre-build card 03:28 IST: **Q1–Q7 all (a)**.
+**S4-REC** built on `task/S4-REC` (two commits on the PR #53 records commit `b60abc5`; that commit is on main through PR #54, main `cc19f42`):
+`params.core` 1.10.0 (5 definitions: `port.ac_3ph.l_c`, `rec.afe.modulation`, `rec.afe.headroom`, `rec.afe.v_ll_in`,
+`rec.afe.v_dc_min`), `methods.rectifier` 1.1.0 (`rec.six_pulse_diode` / `rec.six_pulse_with_overlap` 1.1.0 on
+`rec.b6.stage` with the frozen kernels; `rec.afe_boost` 1.0.0 unbound), new `topo.rectifiers` 1.0.0 (`cell.diode_leg`,
+`rec.b6.stage`, topology `rec.b6/diode` 1.0.0, HARD rule `rec.tc01_dc_out`). No `src/` change. Records `tasks/S4-REC/`
+(TASK_BRIEF, DECISIONS with Q1–Q7 and S4REC-N-01…04, RESULT_r1, REVIEW r1 not independent), `docs/adr/DR-080.md`,
+OI-172…175 opened. FIXTURE `params.core` copies in tests moved to 1.99.x. Targeted tests 900+ passed; CI runs the
+full suite. Bundle `/mnt/project-files/S4-REC-r1/S4-REC-r1.bundle`. **Next:** owner push, PR, merge; answers
+S4REC-N-01…04 and S4NPCW-N-01…05; then the next S4_PLAN task.
 
 **14 Dec ~03:30 IST (Duet channel "peep-platform", records only):** main = `4713d19` (**PR #53 S4-NPCW merged** by the
 owner, merge commit, with CI fix 1 `ac532bb`). This handoff and `tools/dashboard/status.py` record S4-NPCW MERGED #53;

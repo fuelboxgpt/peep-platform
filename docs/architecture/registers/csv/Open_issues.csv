@@ -85,4 +85,8 @@ OI-158,General rule for binding 3-wire and 2-wire DC bus ports,Lead,S4 exit,"OPE
 OI-159,Slots have no position_class attribute in the package schema,Lead,S4-NPCW,"CLOSED — PROPOSED (S4-NPCW, DR-079, owner answer Q2 a, 2026-12-14): the NPC methods bind each position by its slot path (child:leg[X]/S1…S4, Dc1, Dc2), so no position_class attribute is needed; earlier OPEN — recorded by S4-TOPO, moved to S4-NPCW by S4-NP answer 3a"
 OI-167,A discrete reverse path (reverse_path_impl DISCRETE) is not refused by the NPC loss methods,WP5 owner,S4 exit,"OPEN — recorded by S4-NPCW, 2026-12-14"
 OI-168,"Structural rules scoped by object type cannot be instantiated (TC-06, 2-level and NPC)",WP5 owner,S4 exit,"OPEN — recorded by S4-NPCW, 2026-12-14"
+OI-172,Rectifier diode positions take no component,WP5 owner,S4 exit,"OPEN — recorded by S4-REC, 2026-12-14"
+OI-173,The system root has no AC input,WP5 owner,S4 exit,"OPEN — recorded by S4-REC, 2026-12-14"
+OI-174,No value passes across a port binding to the inverter's TC-05,WP5 owner,S4 exit,"OPEN — recorded by S4-REC, 2026-12-14"
+OI-175,Bridge diode losses and junction temperatures are not modelled,WP5 owner,S4 exit,"OPEN — recorded by S4-REC, 2026-12-14"
 OI-202,Three knowledge tests depend on the order of the tests before them (PR-S4LOUT-006),Lead,S5 entry,"OPEN — recorded by OPS-CI-FAST, 2026-12-13"
