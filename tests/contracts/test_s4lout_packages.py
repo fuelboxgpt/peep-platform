@@ -119,8 +119,10 @@ def test_topology_1_14_0_is_1_13_0_plus_the_inductor_in_the_ac_path():
 
 
 def test_the_stage_type_is_listed_after_the_types_its_nets_reference():
-    """S4LOUT-N-01 (PROPOSED), OI-155: the loader projects object types in file order and resolves a net member's terminal
-    when it projects the composite, so the stage must follow pos.inductor (a stage first fails publication)."""
+    """S4LOUT-N-01 (PROPOSED), OI-155: the published 2.14.0 file lists the stage after pos.inductor because the loader of
+    S4-LOUT projected each type's terminals together with the type, so a stage listed first failed publication. Since
+    S4-LDR (DR-084, two-pass projection) any type order publishes (``tests/db/test_s4ldr_loader.py``); this guard stays
+    (owner answer S4-LDR Q3 (a)) because a published file is never edited and its build script must keep reproducing it."""
     keys = [o["key"] for o in _new()["object_types"]]
     assert keys.index("inv.vsi2l.stage") > keys.index("pos.inductor")
 

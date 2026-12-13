@@ -19,6 +19,7 @@ STEPS = ["Build", "Independent review", "Rework", "Your decisions", "Your merge"
 PLAN_START = "2026-12-05"  # day 0 of the 30-day plan (owner target: everything within one month)
 M = 4.345  # weeks per month
 TESTS_S4PLAN = 3169  # full suite on the S4-PLAN tree, 12 Dec: 3169 passed, 267 skipped
+TESTS_S4LDR = 3182  # full suite on task/S4-LDR f92c15f, 13 Dec: 3182 passed, 267 skipped
 
 # id, name, planned window (Part S text), start_wk, end_wk (None = not stated), depends_on, exit gate, status, scope, order
 PHASES = [
@@ -60,7 +61,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
-    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; next: S4-LDR loader fix (brief and card), OPS-CI-FAST proposal"),
+    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix built and reviewed (r1 ACCEPT_WITH_OBSERVATIONS), PR open for your merge 13 Dec; OPS-CI-FAST built, review next; then S4-TOPO"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -167,9 +168,9 @@ TASKS = [
      "Operations only: CI workflow; no product code", 39),
     ("S4-PLAN", "S4 stage plan + briefs S4-TOPO and S4-NP; your card answered 12 Dec (all recommended)", "S4", "S4 build", "MERGED", 5, "#43 #44", TESTS_S4PLAN, "S4-LOUT", "Merged 13 Dec (PR #43 then #44); T2 and N1 approved by you 13 Dec",
      "Records only: S4 plan (10 tasks, register ranges DR-077…085), briefs S4-TOPO and S4-NP with your answers, plan review r1 ACCEPT_WITH_FIXES (all fixed), T2/N1 proposal (PROPOSED). Dashboard and handoff updated", 40),
-    ("S4-LDR", "Loader fix OI-155: two-pass loading of package types (your S4-TOPO Q3 a)", "S4", "S4 build", "PLANNED", 0, "", None, "S4-PLAN", "Your card answers on the S4-LDR brief (tasks/S4-LDR/TASK_BRIEF.md §3)",
-     "Small core task before S4-TOPO so that S4-TOPO stays packages only", 41),
-    ("OPS-CI-FAST", "Faster CI and local checks: records-only changes skip the full suite; parallel tests (pytest-xdist)", "S4", "S4 build", "PLANNED", 0, "", None, "OPS-CI", "Your answers on the proposal (tasks/OPS-CI-FAST/PROPOSAL.md)",
+    ("S4-LDR", "Loader fix OI-155: two-pass loading of package types (your S4-TOPO Q3 a)", "S4", "S4 build", "IN_REVIEW", 4, "PR to main (opened 13 Dec)", TESTS_S4LDR, "S4-PLAN", "Your merge of the S4-LDR pull request",
+     "Two-pass package projection in src/peep/knowledge/loader.py only; a missing terminal row is refused with PACKAGE_SCHEMA_INVALID and a path (Q2 a); DR-084 PROPOSED, OI-155 closure PROPOSED. Review r1 ACCEPT_WITH_OBSERVATIONS (1 minor fixed, 5 observations; 002 and 004 tightened). Your answers Q1–Q3 and S4LDR-N-01 all (a)", 41),
+    ("OPS-CI-FAST", "Faster CI and local checks: records-only changes skip the full suite; parallel tests (pytest-xdist)", "S4", "S4 build", "IN_PROGRESS", 1, "", None, "OPS-CI", "Independent review (in the Duet chat, no sub-agent), then register rebuild after the S4-LDR merge and its PR",
      "Operations only: wider records-only scope (tools/dashboard, *.md, *.svg), pytest -n auto with roles created once, records-only local rule. Measured locally before proposing", 44),
     ("S4-TOPO", "Diode-clamped NPC and split DC link as packages only (no core code change)", "S4", "S4 build", "PLANNED", 0, "", None, "S4-LDR", "Brief answered 12 Dec (Q1–Q8 all a); starts after PR #44",
      "pos.clamp, cell.npc3l, inv.npc3l/diode_clamped 1.0.0, dcl.split 1.0.0 (3W and 2W ports); F.14 counts 22/114/12+24/102/14; guard: no file under src/ or migrations/", 42),
@@ -218,8 +219,11 @@ DECISIONS = [
     ("S3-Q7", "Output inductor: connect it in a new topology version (your decision 10 Dec, Q-7 a); a small task in S4", "S3 stage review", "APPROVED", "—", "DONE", 1),
     ("MODE-1012", "Usage saving: a new chat per task, dashboard refreshed at task end, Opus instead of Fable", "owner, 10 Dec", "APPROVED", "—", "DONE", 3),
     ("T2-N1", "T2 (active NPC and T-type structure, counts, interlocks: T2-1…T2-5) and N1 (neutral-point ripple formula, Pou et al. 2005: N1-1…N1-4) — approved by you 13 Dec", "S4-PLAN", "APPROVED", "—", "DONE", 9),
-    ("S4LDR-Q", "S4-LDR loader fix: your answers on its card (register numbers, typed refusal for a missing terminal, the S4-LOUT order test)", "S4-LDR", "OPEN", "Before S4-LDR is built", "NOW", 3),
-    ("OPSCIFAST-Q", "OPS-CI-FAST: records-only scope, parallel tests in CI, records-only local rule (changes the CLAUDE.md test rule)", "OPS-CI-FAST", "OPEN", "Before the next code PR", "NOW", 3),
+    ("S4LDR-Q", "S4-LDR loader fix: register numbers, typed refusal for a missing terminal, the S4-LOUT order test — all (a), 13 Dec 01:33 IST", "S4-LDR", "APPROVED", "—", "DONE", 3),
+    ("S4LDR-N", "S4-LDR builder proposal S4LDR-N-01 (lasting 'only the loader changed' check) — (a) as built, 13 Dec 17:57 IST", "S4-LDR", "APPROVED", "—", "DONE", 1),
+    ("OPSCIFAST-Q", "OPS-CI-FAST: records-only scope, parallel tests in CI, records-only local rule — all (a), 13 Dec 01:33 IST", "OPS-CI-FAST", "APPROVED", "—", "DONE", 3),
+    ("OPSCIF-N", "OPS-CI-FAST builder proposals OPSCIF-N-01…N-07 (run_tests.sh, role lock, serial marks, rename-safe scope, records PR lint, scope job, any *.md) — all (a), 13 Dec 17:57 IST", "OPS-CI-FAST", "APPROVED", "—", "DONE", 7),
+    ("MERGE-S4LDR", "Merge the S4-LDR pull request into main (merge commit)", "S4-LDR", "OPEN", "Before S4-TOPO and the OPS-CI-FAST register rebuild", "NOW", 1),
     ("MERGE-44", "PR #43 (dashboard) and PR #44 (S4 stage plan) merged by you 12–13 Dec with merge commits", "S4-PLAN", "APPROVED", "—", "DONE", 2),
     ("S4PLAN-Q", "S4 card: S4-TOPO Q1–Q8, S4-NP Q1–Q6, S-1 — all recommended options (a), 12 Dec 20:28 IST", "owner, 12 Dec", "APPROVED", "—", "DONE", 15),
     ("STATUS-MERGE", "status/s2-stage-review: merge into main (your answer 12 Dec 20:28 IST) — PR #43 opened", "owner, 12 Dec", "APPROVED", "—", "DONE", 1),
@@ -351,9 +355,9 @@ GRAPH = [
     ("S4-PLAN", "S4-PLAN Stage plan + briefs S4-TOPO / S4-NP (merged PR #44)", "task", "DONE", "S4-LOUT", "S4"),
     ("D-S4PLAN", "Your S4 card answers (all recommended, 12 Dec)", "decision", "DONE", "", "S4"),
     ("D-T2N1", "D-T2N1 T2 drawing and N1 formula approved by you (13 Dec)", "decision", "DONE", "S4-PLAN", "S4"),
-    ("D-S4LDR", "D-S4LDR Your card answers on the S4-LDR brief", "decision", "BLOCKING", "S4-PLAN", "S4"),
-    ("S4-LDR", "S4-LDR Loader fix OI-155 (two-pass loading)", "task", "PLANNED", "S4-PLAN, D-S4PLAN, D-S4LDR", "S4"),
-    ("OPS-CI-FAST", "OPS-CI-FAST Faster CI: records-only scope, parallel tests", "task", "PLANNED", "S4-PLAN", "S4"),
+    ("D-S4LDR", "D-S4LDR Your card answers on the S4-LDR brief and S4LDR-N-01 (all a, 13 Dec)", "decision", "DONE", "S4-PLAN", "S4"),
+    ("S4-LDR", "S4-LDR Loader fix OI-155 (two-pass loading; PR open)", "task", "IN_PROGRESS", "S4-PLAN, D-S4PLAN, D-S4LDR", "S4"),
+    ("OPS-CI-FAST", "OPS-CI-FAST Faster CI: records-only scope, parallel tests (built, review next)", "task", "IN_PROGRESS", "S4-PLAN", "S4"),
     ("S4-TOPO", "S4-TOPO Diode-clamped NPC + split DC link as packages", "task", "PLANNED", "S4-LDR", "S4"),
     ("S4-NP", "S4-NP 3L methods: min DC voltage, TC-04, NP balance TC-08", "task", "PLANNED", "S4-TOPO, D-T2N1", "S4"),
     ("S4-NPCW", "S4-NPCW NPC current waveforms and losses", "task", "PLANNED", "S4-NP", "S4"),
@@ -493,6 +497,7 @@ REVIEWS = [
     ("S2-EVAL", "Claude review r2", "Independent Claude", 0, 0, 4, 1, "ACCEPT_WITH_CHANGES", 50),
     ("S2-EVAL", "Claude review r3", "Independent Claude", 0, 0, 0, 1, "ACCEPT", 51),
     ("S4-PLAN", "Claude review r1 (plan; verdict ACCEPT_WITH_FIXES)", "Independent Claude", 0, 1, 5, 4, "ACCEPT_WITH_CHANGES", 86),
+    ("S4-LDR", "Claude review r1", "Independent Claude", 0, 0, 1, 5, "ACCEPT_WITH_OBSERVATIONS", 87),
 ]
 
 
