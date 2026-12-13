@@ -3,7 +3,25 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-13 ~19:50 IST) — read this first
+## 0. Latest state (2026-12-13 ~22:30 IST) — read this first
+
+**13 Dec ~22:30 IST (Duet channel "peep-platform", no Claude Code / Cowork, no sub-agents, no local full suite):**
+main = `a327518` (PR #48, the PR #47 records, merged by the owner). **S4-TOPO built** on `task/S4-TOPO` (three commits on `a327518`). Owner answers:
+brief Q1–Q8 (a) of 12 Dec, pre-build **1b 2a 3a 4a** of 13 Dec 21:08 IST (one core line `CLAMP_PATH -> DIODE` in
+`src/peep/design_model/assignments.py`; NP_SENSE left out, OI-157; guard over `S4-TOPO:` commits; build and review in
+the chat). New versions only: `topo.cells` 1.5.0, `topo.inverters` 2.15.0 (inv.npc3l/diode_clamped 1.0.0),
+`topo.dclinks` 1.2.0 (dcl/split 1.0.0, DC_3W + DC_2W), `params.core` 1.7.0; builder
+`tools/packages/build_s4topo_packages.py`; tests `tests/contracts/test_s4topo_packages.py`, `tests/db/test_s4topo_api.py`.
+F.14 counts 22/114/12+24/102/12/14 confirmed by hand and through the API. Records: DR-077 PROPOSED (`docs/adr/DR-077.md`),
+OI-157…159, `tasks/S4-TOPO/DECISIONS.md` (pre-build answers, builder proposals S4TOPO-N-01…03 for the end-of-task
+card), `RESULT_r1.md`, `REVIEW_claude_S4TOPO_r1.md` (ACCEPT_WITH_OBSERVATIONS, **not independent**; 001 fixed).
+Run here: contracts+golden, the new DB file, `test_s2rel_switching.py`, `test_s4lout_api.py` against local
+PostgreSQL. **The full suite was not run here**; CI runs it on the PR. **Next:** owner pushes the bundle
+(`S4-TOPO-r1/S4-TOPO-r1.bundle`), opens the S4-TOPO PR, merges
+after CI; answers S4TOPO-N-01…03 → **S4-NP** (name the NP model source for the owner first, N1 a). The Duet chat
+still cannot push (git proxy 403).
+
+### Earlier state (2026-12-13 ~19:50 IST)
 
 **13 Dec ~19:50 IST (Duet channel "peep-platform"):** main = `1dba409` (**PR #47 OPS-CI-FAST merged** by the owner,
 merge commit). Records-only update in the Duet chat: this handoff and `tools/dashboard/status.py` (OPS-CI-FAST MERGED
