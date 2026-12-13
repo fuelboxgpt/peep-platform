@@ -1,9 +1,15 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~03:30 IST (Duet channel "peep-platform": S4-NPCW built on `task/S4-NPCW`, owner push, PR and N-01…05 open).
+Last updated: 2026-12-14 ~03:30 IST (Duet channel "peep-platform": PR #53 S4-NPCW merged; next the S4-REC pre-build check).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~03:10 IST) — read this first
+## 0. Latest state (2026-12-14 ~03:30 IST) — read this first
+
+**14 Dec ~03:30 IST (Duet channel "peep-platform", records only):** main = `4713d19` (**PR #53 S4-NPCW merged** by the
+owner, merge commit, with CI fix 1 `ac532bb`). This handoff and `tools/dashboard/status.py` record S4-NPCW MERGED #53;
+live dashboard uploaded. Owner answers **S4NPCW-N-01…05** (all recommended a) are still open. **Next:** the
+**S4-REC** pre-build check (S4_PLAN row 6: rectifier topology, `rec.afe_boost`; DR-080, OI-172…176, RC-172…176,
+migration 0028 reserved). No S4-REC code before the owner's answers.
 
 **14 Dec ~03:10 IST (S4-NPCW CI fix 1):** CI on `task/S4-NPCW` had 1 failure: `test_s3imp_api.py` published a FIXTURE
 `params.core@1.9.0`, now shipped by S4-NPCW. The FIXTURE now takes the next unused minor after the newest shipped
