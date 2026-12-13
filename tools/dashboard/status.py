@@ -61,7 +61,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
-    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); S4-NP merged 14 Dec (PR #51, records PR #52); S4TOPO-N-01…03 and S4NP-N-01…05 approved as built; S4-NPCW pre-build Q1–Q7 all (a) 14 Dec; S4-NPCW built 14 Dec, waiting for your push, PR and answers S4NPCW-N-01…05"),
+    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); S4-NP merged 14 Dec (PR #51, records PR #52); S4TOPO-N-01…03 and S4NP-N-01…05 approved as built; S4-NPCW pre-build Q1–Q7 all (a) 14 Dec; S4-NPCW merged 14 Dec (PR #53, with CI fix 1); S4NPCW-N-01…05 open; next: the S4-REC pre-build check"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -176,7 +176,7 @@ TASKS = [
      "topo.cells 1.5.0 (pos.clamp, cell.npc3l), topo.inverters 2.15.0 (inv.npc3l/diode_clamped 1.0.0), topo.dclinks 1.2.0 (dcl/split 1.0.0, DC_3W + DC_2W), params.core 1.7.0; F.14 counts 22/114/12+24/102/14 by hand and through the API; DR-077 PROPOSED, OI-157…159. Review r1 in the Duet chat (not independent, your answer 4a) ACCEPT_WITH_OBSERVATIONS: 001 fixed, 002–004 observations. Builder proposals S4TOPO-N-01…03 for your card", 42),
     ("S4-NP", "3-level methods: minimum DC voltage, NPC blocking (TC-04), neutral-point balance (TC-08)", "S4", "S4 build", "MERGED", 5, "#51", None, "S4-TOPO", "Merged 14 Dec in PR #51 (merge commit); N-01…05 approved as built",
      "params.core 1.8.0, methods.npc 1.0.0 (dc.min_voltage_3l, stress.blocking_npc, np.balance_3l), topo.inverters 2.16.0 (inv.npc3l/diode_clamped 1.1.0: TC-04 on 12 switches, npc.tc04_clamp on 6 clamps, TC-05, TC-08 HARD); three new frozen kernels, no core change; NPC reference design FEASIBLE; DR-078 PROPOSED. Review r1 in the Duet chat (not independent) ACCEPT_WITH_OBSERVATIONS: 4 observations. Builder proposals S4NP-N-01…05 approved by you 14 Dec", 43),
-    ("S4-NPCW", "NPC current waveforms, losses, junction temperatures and DC-link ripple", "S4", "S4 build", "IN_REVIEW", 3, "", 766, "S4-NP", "Your push of CI fix 1 (test_s3imp FIXTURE version), CI, the merge and S4NPCW-N-01…05",
+    ("S4-NPCW", "NPC current waveforms, losses, junction temperatures and DC-link ripple", "S4", "S4 build", "MERGED", 5, "#53", 766, "S4-NP", "Merged 14 Dec in PR #53 (merge commit, with CI fix 1); your answers S4NPCW-N-01…05 still open",
      "params.core 1.9.0 (21 definitions), methods.npc 1.1.0 (wave.npc3l_carrier_based, loss.conduction_npc3l, loss.switching_npc3l, loss.position_total_npc3l, thermal.foster_network_npc3l, ripple.dc_current_3l), topo.inverters 2.17.0 (inv.npc3l/diode_clamped 1.2.0: T_j limits on switches, diodes and clamps, TC-06); six new frozen kernels, no core change; OI-159 closed by slot path (DR-079 PROPOSED); OI-167 DISCRETE, OI-168 TC-06 not instantiable; NPC chain FEASIBLE with SG-ET converged. Review r1 in the Duet chat (not independent) ACCEPT_WITH_OBSERVATIONS", 44),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
@@ -234,7 +234,7 @@ DECISIONS = [
     ("MERGE-S4NP", "PR #51 (S4-NP) merged by you 14 Dec with a merge commit", "S4-NP", "APPROVED", "—", "DONE", 1),
     ("S4NPCW-PB", "S4-NPCW pre-build Q1–Q7 all (a): six methods, OI-159 closed by slot path, new NPC kernels, SPWM PD only, co-packed only, T_j rules + TC-06 in 1.2.0, build and review in the chat — 14 Dec 01:49 IST", "S4-NPCW", "APPROVED", "—", "DONE", 7),
     ("S4NPCW-N", "S4-NPCW builder proposals S4NPCW-N-01…05 (operating point inside the methods, DISCRETE as OI-167, TC-06 not instantiable as OI-168, E_sw not split, which analyses are required)", "S4-NPCW", "OPEN", "(a) as built", "OPEN", 5),
-    ("MERGE-S4NPCW", "Push task/S4-NPCW, open its PR, merge after CI (merge commit)", "S4-NPCW", "OPEN", "—", "OPEN", 1),
+    ("MERGE-S4NPCW", "PR #53 (S4-NPCW) merged by you 14 Dec with a merge commit", "S4-NPCW", "APPROVED", "—", "DONE", 1),
     ("OPSCIF-FIX", "OPS-CI-FAST review fixes PR-OPSCIF-001, -002 — OK given 13 Dec 18:33 IST, built", "OPS-CI-FAST", "APPROVED", "—", "DONE", 2),
     ("MERGE-47", "Merge PR #47 (OPS-CI-FAST) into main (merge commit) — merged by you 13 Dec", "OPS-CI-FAST", "APPROVED", "—", "DONE", 1),
     ("MERGE-44", "PR #43 (dashboard) and PR #44 (S4 stage plan) merged by you 12–13 Dec with merge commits", "S4-PLAN", "APPROVED", "—", "DONE", 2),
@@ -373,7 +373,7 @@ GRAPH = [
     ("OPS-CI-FAST", "OPS-CI-FAST Faster CI: records-only scope, parallel tests (PR #47)", "task", "DONE", "S4-PLAN", "S4"),
     ("S4-TOPO", "S4-TOPO Diode-clamped NPC + split DC link as packages (merged PR #49)", "task", "DONE", "S4-LDR", "S4"),
     ("S4-NP", "S4-NP 3L methods: min DC voltage, TC-04, NP balance TC-08 (merged PR #51)", "task", "DONE", "S4-TOPO, D-T2N1", "S4"),
-    ("S4-NPCW", "S4-NPCW NPC losses, thermal and ripple (built, in review)", "task", "IN_PROGRESS", "S4-NP", "S4"),
+    ("S4-NPCW", "S4-NPCW NPC losses, thermal and ripple (merged PR #53)", "task", "DONE", "S4-NP", "S4"),
     ("S4-REC", "S4-REC Rectifier packages (G-02 complete)", "task", "PLANNED", "S4-TOPO", "S4"),
     ("S4-VAR", "S4-VAR Active NPC and T-type (to the T2 drawing)", "task", "PLANNED", "S4-NP, D-T2N1", "S4"),
     ("S4-BAT", "S4-BAT / S4-DCDC Battery and DC-DC methods (G-05, G-06)", "task", "PLANNED", "S4-TOPO", "S4"),
