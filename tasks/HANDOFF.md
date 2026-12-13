@@ -3,7 +3,16 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~02:30 IST) — read this first
+## 0. Latest state (2026-12-14 ~01:50 IST) — read this first
+
+**14 Dec ~01:50 IST (Duet channel "peep-platform", records only):** main = `2cf1211` (**PR #51 S4-NP merged** by the
+owner, merge commit; it carried the PR #49 records commit `ee4692e`). Owner end-of-task card 01:41 IST: **S4TOPO-N-01…03
+and S4NP-N-01…05 all APPROVED as built** (recorded in `tasks/S4-TOPO/DECISIONS.md`, `tasks/S4-NP/DECISIONS.md`). This
+handoff and `tools/dashboard/status.py` record S4-NP MERGED #51; live dashboard uploaded. **Next:** the **S4-NPCW**
+pre-build check (DR-079, OI-167…171 reserved; OI-159 position class is its input); no S4-NPCW code before the owner's
+go-ahead. File transfer: Windows saves `.bundle` as `.bin` and `.patch` as `.txt`, so PowerShell commands match the
+download by name prefix only (`Get-ChildItem "...\Downloads\<name>*" | Sort-Object LastWriteTime -Descending |
+Select-Object -First 1`).
 
 **14 Dec ~02:30 IST, S4-NP built (Duet channel "peep-platform", no Claude Code / Cowork, no sub-agents, no local full
 suite):** `task/S4-NP` on the PR #49 records commit `ee4692e` (main `0ebe4ef`). Owner pre-build answers **1a 2a 3a 4a

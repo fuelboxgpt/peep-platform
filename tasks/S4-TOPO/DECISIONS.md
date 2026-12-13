@@ -33,3 +33,5 @@ Asked in the chat after the pre-build check of 13 Dec (four gaps the brief did n
 | S4TOPO-N-01 | Write every one of the ten prohibited gate vectors as its own PROHIBITED state (the loader needs complete vectors), hazard DC_CAPACITOR_SHORT where S1+S3 or S2+S4 are on, otherwise UNEQUAL_VOLTAGE_SHARING | (a) as built |
 | S4TOPO-N-02 | topo.inverters 2.15.0 and topo.dclinks 1.2.0 hold only the new topologies, because a topology revision can be published only once (PACKAGE_IMMUTABLE) | (a) as built |
 | S4TOPO-N-03 | Slot position class (outer, inner, clamp) written in the slot label, because the schema has no such attribute; OI-159 | (a) as built |
+
+**End-of-task card (owner, 2026-12-14 01:41 IST):** S4TOPO-N-01, N-02 and N-03 **APPROVED**, kept as built.
