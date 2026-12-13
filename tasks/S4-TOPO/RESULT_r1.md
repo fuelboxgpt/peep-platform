@@ -1,0 +1,46 @@
+# S4-TOPO — result, round 1
+
+Built on `task/S4-TOPO` (stacked on the PR #47 records commit 82bbff5) to the owner answers Q1–Q8 (a) of 2026-12-12 and
+1b 2a 3a 4a of 2026-12-13. DR-077, PROPOSED.
+
+## What was built
+
+| File | What |
+|---|---|
+| `packages/fixtures/topo.cells@1.5.0.json` | 1.4.0 unchanged plus `pos.clamp` and `cell.npc3l` (F.14 nets, 16 states, 10 transitions, 4 interlocks) |
+| `packages/fixtures/topo.inverters@2.15.0.json` | `inv.npc3l.stage`, topology inv.npc3l/diode_clamped 1.0.0 (14 ports, DC_IN is DC_BUS_3W) |
+| `packages/fixtures/topo.dclinks@1.2.0.json` | `dcl.split.stage`, topology dcl/split 1.0.0 (DC_3W and DC_2W on the same rails) |
+| `packages/fixtures/params.core@1.7.0.json` | 1.6.0 unchanged plus `pos.clamp.clamp_impl` (ENUM DIODE) |
+| `tools/packages/build_s4topo_packages.py` | builder; the contract test checks it reproduces the four files |
+| `src/peep/design_model/assignments.py` | one entry `CLAMP_PATH -> DIODE` (answer 1b) |
+| `tests/contracts/test_s4topo_packages.py` | KB-1, KB-8, P7 counts by hand, F.14 wiring, switching table and interlocks |
+| `tests/db/test_s4topo_api.py` | KB-2, KB-3, KB-4, KB-5, KB-7, KB-9, P1, P2, clamp assignment, reference design |
+| `tests/db/api_support.py`, `tests/contracts/test_shipped_packages.py` | the four new versions in the test package set (38 shipped files) |
+
+## Acceptance
+
+| AC | Evidence |
+|---|---|
+| AC-1 counts | 22 objects, 114 terminals, 12 power + 24 gate nets, 102 memberships, 12 in no net, 14 ports: by hand from the JSON (P7) and through the API |
+| AC-2 nets | every S, Dc and D terminal on its F.14 net; NP shared with the split link's mid node |
+| AC-3 DISCRETE | 34 objects, 138 terminals, 126 memberships, no new net |
+| AC-4 switching | six allowed states satisfy all interlocks; ten prohibited violate one; P→PO_dead→O→ON_dead→N legal, P→O illegal (route and `check_cell`) |
+| AC-5 ports | NPC binds DC_3W; DC_2W of either link to the NPC refused PORT_TYPE_INCOMPATIBLE; a two-level inverter binds DC_2W and is refused on DC_3W |
+| AC-6 older versions | byte-identical (sha256 of 1dba409); a two-level design instantiates as before |
+| AC-7 core | guard: under `src/` only the CLAMP_PATH line; nothing under `migrations/` or `contracts/` |
+| AC-8 records | DR-077, OI-157…159, DECISIONS, this file, review r1, HANDOFF, status.py |
+
+Probe results: P1 (no `reverse_path_impl`) → UNDETERMINED; P2 (`clamp_impl = ACTIVE`) → VALUE_FORM_MISMATCH. The clamp
+assignment test fails with the CLAMP_PATH line removed (mutation run 13 Dec).
+
+## Tests run here
+
+- `pytest -q tests/contracts tests/golden`: 531 passed (before the records commit).
+- Local PostgreSQL: `tests/db/test_s4topo_api.py` (10), `tests/db/test_s2rel_switching.py`, `tests/db/test_s4lout_api.py`: all passed.
+- ruff: clean.
+- The full suite was **not** run here (owner instruction, 13 Dec). This change touches `src/` and `tests/db/`, so
+  `CLAUDE.md` requires it; CI runs it on the PR (`run_tests.sh auto`).
+
+## Not done
+
+NP_SENSE (OI-157), 3W/2W general rule (OI-158), position_class as data (OI-159), 3-level methods (S4-NP).

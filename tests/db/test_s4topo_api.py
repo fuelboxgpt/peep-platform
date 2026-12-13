@@ -185,3 +185,15 @@ def test_a_two_level_design_is_unchanged_by_the_new_packages(stack, database):
     assert inv["outcome"] == "INSTANTIATED"
     # the 1.14.0 counts of S4-LOUT (tests/contracts/test_s4lout_packages.py) are unchanged
     assert (inv["counts"]["design_objects"], inv["counts"]["ports"]) == (14, 8)
+
+
+# ================================================================== owner answer 1b: a diode can fill a clamp position
+def test_a_diode_can_be_assigned_to_a_clamp_position(stack):
+    """The one core line (CLAMP_PATH accepts DIODE) works end to end; a switch module there is refused."""
+    from .test_s3comp_api import DIODE, IGBT, assign, load_api
+    s = stack
+    ids = load_api(s, only=[IGBT, DIODE])
+    rev, _, _ = reference(s)
+    assign(s, rev, f"{INV}/leg[A]/Dc1", ids[DIODE])
+    problem(assign(s, rev, f"{INV}/leg[A]/Dc2", ids[IGBT], status=422), 422, "COMPONENT_ROLE_MISMATCH")
+    problem(assign(s, rev, f"{INV}/leg[A]/S1", ids[DIODE], status=422), 422, "COMPONENT_ROLE_MISMATCH")
