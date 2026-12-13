@@ -39,3 +39,12 @@ full suite (DR-087): CI runs `tools/ci/run_tests.sh auto` on the pull request.
 
 OI-172 (diode positions take no component), OI-173 (root has no AC input), OI-174 (no value passes across a port
 binding to the inverter's TC-05), OI-175 (bridge losses and thermal); S4REC-N-01…04 on the end-of-task card.
+
+## CI fix 1 (14 Dec ~04:10 IST)
+
+CI `ci / stack` on PR #55 failed in `tools/install/smoke_stack.py:60`: every installed package must show
+`fixture: true`, which `peep.knowledge.shipped.is_fixture` reads from the package label, and the label of
+`methods.rectifier` 1.1.0 did not contain the word FIXTURE. The label now says which field values are FIXTURE, as
+`methods.rectifier` 1.0.0 does (label only; methods, vectors and kernels unchanged). New contract check: every
+manifest in `packages/fixtures/` is labelled FIXTURE (fails on the old file). The shipped count in the smoke script
+is read from the folder, so it needed no change. Local: contracts and golden 672 passed.

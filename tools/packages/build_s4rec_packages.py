@@ -166,7 +166,9 @@ def methods_rectifier() -> dict:
                   "stage rec.b6.stage (AC_IN → DC_OUT; owner answer Q3 (a) of 2026-12-14), same frozen kernels and "
                   "vectors as 1.0.0, which keeps the S3 placement at the inverter's DC_IN. rec.afe_boost 1.0.0 (G-02 "
                   "AFE paragraph) as a method only (Q2 (a)) on the frozen dc.min_voltage_2l kernel. Status DRAFT until "
-                  "the owner publishes it (DR-055 item 2). No manufacturer data."),
+                  "the owner publishes it (DR-055 item 2). Equations and golden vectors SRC (Rev 3.0 Part G G-02); manifest "
+                  "field values the sources do not state (tolerances, input bindings, object type) FIXTURE. No "
+                  "manufacturer data."),
         "requires": [{"package_id": "params.core", "version": "1.10.0"}],
         "methods": [diode, over, afe],
     }

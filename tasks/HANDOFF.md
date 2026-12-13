@@ -5,6 +5,12 @@ Paste this file's link into a new chat and say "continue from the handoff".
 
 ## 0. Latest state (2026-12-14 ~04:15 IST) — read this first
 
+**14 Dec ~04:10 IST (S4-REC CI fix 1):** `ci / stack` on PR #55 failed in `tools/install/smoke_stack.py:60` because
+the label of `methods.rectifier` 1.1.0 lacked the word FIXTURE (the page's `fixture` flag is read from the label).
+Label fixed in the builder and the file; new contract check that every shipped manifest is labelled FIXTURE.
+Contracts and golden 672 passed. Bundle `/mnt/project-files/S4-REC-ci-fix/S4-REC-ci-fix.bundle`. **Next:** owner
+push, CI, merge PR #55.
+
 **14 Dec ~04:15 IST (Duet channel "peep-platform", S4-REC built):** owner pre-build card 03:28 IST: **Q1–Q7 all (a)**.
 **S4-REC** built on `task/S4-REC` (two commits on the PR #53 records commit `b60abc5`; that commit is on main through PR #54, main `cc19f42`):
 `params.core` 1.10.0 (5 definitions: `port.ac_3ph.l_c`, `rec.afe.modulation`, `rec.afe.headroom`, `rec.afe.v_ll_in`,

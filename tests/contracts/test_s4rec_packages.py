@@ -64,6 +64,14 @@ def test_the_builder_reproduces_the_committed_files():
         assert build() == json.loads((FIX / f"{ref}.json").read_text(encoding="utf-8")), ref
 
 
+def test_every_new_manifest_is_labelled_fixture():
+    """tools/install/smoke_stack.py needs every installed package marked fixture: true, which is read from the label
+    (peep.knowledge.shipped.is_fixture). CI fix 1: methods.rectifier 1.1.0 lacked the word."""
+    from peep.knowledge.shipped import is_fixture
+    for f in sorted(FIX.glob("*@*.json")):
+        assert is_fixture(load_file(f).get("label")), f.name
+
+
 def test_the_new_versions_pass_the_loader_checks():
     for ref in ("params.core@1.10.0", "topo.rectifiers@1.0.0"):
         pkg = _pkg(ref)
