@@ -1,0 +1,504 @@
+{
+  "package": "methods.rectifier",
+  "version": "1.1.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S4-REC (S4-REC, DR-080, PROPOSED). rec.six_pulse_diode 1.1.0 and rec.six_pulse_with_overlap 1.1.0 on the rectifier stage rec.b6.stage (AC_IN → DC_OUT; owner answer Q3 (a) of 2026-12-14), same frozen kernels and vectors as 1.0.0, which keeps the S3 placement at the inverter's DC_IN. rec.afe_boost 1.0.0 (G-02 AFE paragraph) as a method only (Q2 (a)) on the frozen dc.min_voltage_2l kernel. Status DRAFT until the owner publishes it (DR-055 item 2). No manufacturer data.",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.10.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "rec.six_pulse_diode",
+      "version": "1.1.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "rec.b6.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v_ll",
+          "definition": "port.ac_3ph.v_ll_rms",
+          "bind": "port:AC_IN",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "v_d0",
+          "definition": "port.dc_bus.v_d0",
+          "bind": "port:DC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "v_peak",
+          "definition": "port.dc_bus.v_peak",
+          "bind": "port:DC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "v_d0[V], v_peak[V] = f(v_ll[V])",
+      "assumptions": [
+        "Ideal diodes; continuous DC current (inductive DC side); balanced sinusoidal source (G-02 item 4)",
+        "No commutation overlap",
+        "Discontinuous conduction is not detected (G-02 item 10: to be detected from the load)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G02-001",
+          "inputs": {
+            "v_ll": 415
+          },
+          "expect": {
+            "outputs": {
+              "v_d0": 560.45
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G02-001 (SRC, G-02; exact coefficient 3√2/π, RC-016)"
+        },
+        {
+          "id": "TV-G02-002",
+          "inputs": {
+            "v_ll": 373.5
+          },
+          "expect": {
+            "outputs": {
+              "v_d0": 504.41
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G02-002 (SRC, G-02: −10 % input)"
+        },
+        {
+          "id": "TV-G02-003",
+          "inputs": {
+            "v_ll": 415
+          },
+          "expect": {
+            "outputs": {
+              "v_peak": 586.9
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G02-003 (SRC, G-02: capacitor-input peak)"
+        },
+        {
+          "id": "TV-G02-S3A-01",
+          "inputs": {
+            "v_ll": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: V_LL ≤ 0"
+        },
+        {
+          "id": "TV-G02-S3A-02",
+          "inputs": {
+            "v_ll": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.rec_six_pulse_diode_v1_0_0:compute",
+        "source_sha256": "872694f3e6b6f92393013b614cb6d6acfa68e5cae473841c4d853082e2e73d21"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-02",
+        "worksheets/peep_methods.py six_pulse_vdc_avg, cap_input_peak",
+        "RC-016",
+        "S4-REC Q3 (a): placed on the rectifier stage rec.b6.stage"
+      ]
+    },
+    {
+      "method": "rec.six_pulse_with_overlap",
+      "version": "1.1.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "rec.b6.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v_ll",
+          "definition": "port.ac_3ph.v_ll_rms",
+          "bind": "port:AC_IN",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "f",
+          "definition": "port.ac_3ph.f",
+          "bind": "port:AC_IN",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "l_c",
+          "definition": "port.ac_3ph.l_c",
+          "bind": "port:AC_IN",
+          "form": "SCALAR",
+          "unit": "H",
+          "required": true
+        },
+        {
+          "name": "i_d",
+          "definition": "port.dc_bus.i_dc",
+          "bind": "port:DC_OUT",
+          "form": "SCALAR",
+          "unit": "A",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "v_d",
+          "definition": "port.dc_bus.v_dc",
+          "bind": "port:DC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "v_drop",
+          "definition": "port.dc_bus.v_overlap_drop",
+          "bind": "port:DC_OUT",
+          "form": "SCALAR",
+          "unit": "V",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "v_d[V], v_drop[V] = f(v_ll[V], f[Hz], l_c[H], i_d[A])",
+      "assumptions": [
+        "Ideal diodes; continuous DC current; balanced sinusoidal source (G-02 item 4)",
+        "Small overlap angle (G-02 item 4); the form is left when the drop reaches V_d0",
+        "Discontinuous conduction is not detected (G-02 item 10: to be detected from the load)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G02-004",
+          "inputs": {
+            "v_ll": 415,
+            "f": 50,
+            "l_c": 5e-05,
+            "i_d": 150
+          },
+          "expect": {
+            "outputs": {
+              "v_drop": 2.25,
+              "v_d": 558.2
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "worksheets TV-G02-004 (SRC, G-02: overlap drop 2.25 V; FIXTURE L_c and I_d); V_d = 560.45 − 2.25"
+        },
+        {
+          "id": "TV-G02-S3A-11",
+          "inputs": {
+            "v_ll": 415,
+            "f": 50,
+            "l_c": 0,
+            "i_d": 150
+          },
+          "expect": {
+            "outputs": {
+              "v_d": 560.45,
+              "v_drop": 0.0
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "DERIVED: L_c = 0 gives the ideal V_d0 (TV-G02-001)"
+        },
+        {
+          "id": "TV-G02-S3A-12",
+          "inputs": {
+            "v_ll": 415,
+            "f": 50,
+            "l_c": 0.05,
+            "i_d": 150
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative vector: the drop exceeds V_d0, outside the small-overlap form"
+        },
+        {
+          "id": "TV-G02-S3A-13",
+          "inputs": {
+            "v_ll": 415,
+            "f": 0,
+            "l_c": 5e-05,
+            "i_d": 150
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: f ≤ 0"
+        },
+        {
+          "id": "TV-G02-S3A-14",
+          "inputs": {
+            "v_ll": 415,
+            "f": 50,
+            "l_c": null,
+            "i_d": 150
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        },
+        {
+          "id": "TV-G02-S3A-15",
+          "inputs": {
+            "v_ll": 415,
+            "f": 50,
+            "l_c": 0.0001,
+            "i_d": 0
+          },
+          "expect": {
+            "outputs": {
+              "v_d": 560.446907,
+              "v_drop": 0
+            }
+          },
+          "tolerance_abs": 1e-05,
+          "source": "DERIVED boundary vector (D.3.2 boundary cases, PR-S3PLAN-003 d): I_d = 0 gives no overlap drop: V_d = V_d0 = 3√2/π·V_LL = 560.446907 V at 415 V"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.rec_six_pulse_with_overlap_v1_0_0:compute",
+        "source_sha256": "2493120aad27893d221b024d84f44b55cf49a19b8e577eaee0f72ae8baf0b56b"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-02",
+        "worksheets/peep_methods.py six_pulse_vdc_overlap",
+        "RC-016",
+        "DR-058 item 1 (Q-12)",
+        "S4-REC Q3 (a): placed on the rectifier stage rec.b6.stage"
+      ]
+    },
+    {
+      "method": "rec.afe_boost",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "rec.afe.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v_ll_req",
+          "definition": "rec.afe.v_ll_in",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "modulation",
+          "definition": "rec.afe.modulation",
+          "bind": "self",
+          "form": "ENUM",
+          "required": true,
+          "enum_values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ]
+        },
+        {
+          "name": "headroom",
+          "definition": "rec.afe.headroom",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "v_dc_min",
+          "definition": "rec.afe.v_dc_min",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "v_dc_min[V] = f(v_ll_req[V], headroom[1], modulation)",
+      "validity_domain": {
+        "v_ll_req": {
+          "min": 0,
+          "min_exclusive": true
+        },
+        "headroom": {
+          "min": 0
+        }
+      },
+      "assumptions": [
+        "Active front end in linear modulation; the DC voltage is a control set-point bounded below by the G-04 relation with the AC input as the 'output' (G-02 AFE paragraph)",
+        "V_LL is the input voltage of the operating point; the envelope corner with the highest input governs",
+        "Input current THD and PF are controlled quantities with their own constraints, not computed here"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.dc_min_voltage_2l_v1_0_0:compute",
+        "source_sha256": "37fa0b39bfb072334632717121367b7b7e19e26e6fa4b8ef90351bd2774e30a9"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-02 (AFE paragraph)",
+        "Rev 3.0 Part G G-04",
+        "RC-031",
+        "S4-REC Q2 (a): method only, on the frozen dc.min_voltage_2l kernel; no AFE topology yet"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-S4REC-AFE-01",
+          "inputs": {
+            "v_ll_req": 456.50000000000006,
+            "modulation": "SPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "outputs": {
+              "v_dc_min": 745.4614
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "DERIVED (G-02 AFE paragraph, SPWM bound V_LL,max·2√2/√3 at 415 V + 10 % = 456.5 V)"
+        },
+        {
+          "id": "TV-S4REC-AFE-02",
+          "inputs": {
+            "v_ll_req": 456.50000000000006,
+            "modulation": "SVPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "outputs": {
+              "v_dc_min": 645.5885
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "DERIVED (G-02 AFE paragraph, SVPWM bound √2·V_LL,max at 456.5 V)"
+        },
+        {
+          "id": "TV-S4REC-AFE-03",
+          "inputs": {
+            "v_ll_req": 456.50000000000006,
+            "modulation": "SVPWM",
+            "headroom": 0.05
+          },
+          "expect": {
+            "outputs": {
+              "v_dc_min": 677.8679
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "DERIVED (G-02 AFE paragraph 'plus headroom': 5 % headroom on the SVPWM bound)"
+        },
+        {
+          "id": "TV-S4REC-AFE-N1",
+          "inputs": {
+            "v_ll_req": 456.50000000000006,
+            "modulation": "DPWM60",
+            "headroom": 0
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED negative vector (G-04 item 10: no linear closed form)"
+        },
+        {
+          "id": "TV-S4REC-AFE-N2",
+          "inputs": {
+            "v_ll_req": 0,
+            "modulation": "SVPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: V_LL ≤ 0"
+        },
+        {
+          "id": "TV-S4REC-AFE-N3",
+          "inputs": {
+            "v_ll_req": null,
+            "modulation": "SVPWM",
+            "headroom": 0
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ]
+    }
+  ]
+}

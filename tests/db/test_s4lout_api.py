@@ -173,7 +173,7 @@ def _layers(s, run_id, key_):
 
 def test_values_on_the_switching_node_keep_their_net(stack, database):
     s = stack
-    _switching_input(s, "1.9.76")
+    _switching_input(s, "1.99.76")
     mid = f"{STAGE}#MID[A]"
     got = {}
     for inv in (INV113, INV114):

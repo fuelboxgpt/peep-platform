@@ -856,7 +856,7 @@ def test_t2_01_publishing_newer_packages_leaves_a_frozen_revision_unchanged(stac
     topo["version"], topo["label"] = "2.9.9", "FIXTURE test package (S2-ST T2-01: a newer topo.inverters)"
     topo["topologies"][0]["revision"] = "1.9.9"
     params = copy.deepcopy(load_file(FIX / "params.core@1.2.0.json"))
-    params["version"], params["label"] = "1.9.9", "FIXTURE test package (S2-ST T2-01: a tighter headroom range)"
+    params["version"], params["label"] = "1.99.9", "FIXTURE test package (S2-ST T2-01: a tighter headroom range)"
     next(d for d in params["definitions"] if d["key"] == HEADROOM)["validity"] = {"min": 0.5}
     with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
         for pkg in (topo, params):

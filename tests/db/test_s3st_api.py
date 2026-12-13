@@ -428,7 +428,7 @@ PORT_V = {"definition": "port.dc_bus.v_dc", "path": DC}
 def test_e9_across_bindable_kinds_in_one_specification_is_refused(stack, database):
     """PR-S3ENV-017 (i): two ranges binding one quantity identity at an overlapping port and net (XK-GEN-GEN)."""
     s = stack
-    _both_inputs(s, "1.9.41")
+    _both_inputs(s, "1.99.41")
     rev = design(s)
     spec_ = {"ranges": {"v_in_min": rng(500, 700, "V", PORT_V),
                         "v_in_max": rng(600, 800, "V", {"definition": NET_DEF, "path": I1_NET})},
@@ -443,7 +443,7 @@ def test_e9_across_bindable_kinds_at_entry_is_refused_at_a_generated_point_only(
     """PR-S3ENV-017 (ii): the generator sets the port value; an entered net value of the same quantity at that point
     is a second value (XK-GEN-ENTERED); at the named point OP1, which no generator sets, it is accepted."""
     s = stack
-    _both_inputs(s, "1.9.42")
+    _both_inputs(s, "1.99.42")
     rev = design(s)
     pts = keys(generate(s, rev, {"ranges": {"v_in_min": rng(500, 700, "V", PORT_V)},
                                  "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}))
@@ -456,7 +456,7 @@ def test_e9_across_bindable_kinds_through_a_merge_is_refused(stack, database):
     """PR-S3ENV-017 (iii): a generated port value at DC_IN and an entered net value on the DC-link net at that point;
     binding the ports merges the nets (XK-MERGE). The same entered value at OP1 merges."""
     s = stack
-    _both_inputs(s, "1.9.43")
+    _both_inputs(s, "1.99.43")
     rev = _unbound(s)
     pts = keys(generate(s, rev, {"ranges": {"v_in_min": rng(500, 700, "V", PORT_V)},
                                  "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}))
@@ -475,7 +475,7 @@ def test_merges_that_put_no_two_values_on_one_binding_are_accepted(stack):
     the inverter net."""
     s = stack
     from .test_s3env_api import _input_net
-    _input_net(s, "1.9.44")
+    _input_net(s, "1.99.44")
     rev = _unbound(s)
     generate(s, rev, {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": I1_NET})},
                       "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]})
