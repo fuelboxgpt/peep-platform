@@ -3,7 +3,17 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-13 ~19:30 IST) — read this first
+## 0. Latest state (2026-12-13 ~19:50 IST) — read this first
+
+**13 Dec ~19:50 IST (Duet channel "peep-platform"):** main = `1dba409` (**PR #47 OPS-CI-FAST merged** by the owner,
+merge commit). Records-only update in the Duet chat: this handoff and `tools/dashboard/status.py` (OPS-CI-FAST MERGED
+#47, MERGE-47 done, S4-TOPO waits for the owner's go-ahead); live dashboard data uploaded. S4-TOPO pre-build check
+done in the chat (brief and DECISIONS Q1–Q8 all (a) read; package files and schema outlined to the owner; open
+points raised before code). **Next:** owner merges this records PR (CI should take the records-only path), then gives
+the go-ahead for **S4-TOPO**. Open review observations PR-OPSCIF-003 (skipped jobs count as passing) and -004
+(OI-202: three knowledge tests only serialized) stay open. The Duet chat still cannot push (git proxy 403).
+
+### Earlier state (2026-12-13 ~19:30 IST)
 
 **13 Dec ~19:30 IST (Duet channel "peep-platform"):** main = `1bb3191` (**PR #46 S4-LDR merged** by the owner,
 merge commit). `task/OPS-CI-FAST`: owner pushed `2808b78` (owner answers N-01…N-07 (a), `RESULT_r1.md`, review r1
