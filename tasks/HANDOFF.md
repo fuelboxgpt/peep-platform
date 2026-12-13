@@ -3,7 +3,21 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-13 ~01:40 IST) — read this first
+## 0. Latest state (2026-12-13 ~18:10 IST) — read this first
+
+**13 Dec ~18:00 IST (Claude Duet channel "peep-platform", no Claude Code / Cowork, no sub-agents, no local full
+suite):** main = `5e485ec` (PR #45 merged). Branches built on 12–13 Dec by Claude Code session …AJew:
+`task/S4-LDR` (head `e6a3bcb`, built, review r1 ACCEPT_WITH_OBSERVATIONS, PR-S4LDR-001 fixed, 002/004 tightened) and
+`task/OPS-CI-FAST` (head `1e2066c`, built; no RESULT_r1 and no review yet). Owner answers 13 Dec 17:57 IST:
+**S4LDR-N-01 = (a)**, **OPSCIF-N-01…N-07 = (a)**. Done on `task/S4-LDR`: main merged in, N-01 answer in
+`tasks/S4-LDR/DECISIONS.md`, dashboard (`tools/dashboard/status.py`: S4-LDR IN_REVIEW / your merge, OPS-CI-FAST
+IN_PROGRESS / review, decisions S4LDR-Q, S4LDR-N, OPSCIFAST-Q, OPSCIF-N approved, MERGE-S4LDR open, review row
+S4-LDR r1), this handoff; PR `task/S4-LDR` → main. **Next:** owner merges the S4-LDR PR (merge commit) → OPS-CI-FAST:
+`RESULT_r1.md` + review (sequential, in the Duet chat), N answers recorded, registers rebuilt on top of the S4-LDR merge
+(`PEEP_Registers.xlsx`, `ADR.csv`, `register_data.py`, `T_governance.md` conflict: both add a DR row) → its PR →
+S4-TOPO. Owner rule 13 Dec: do not run the 35-minute local PostgreSQL suite in the chat; GitHub CI runs it.
+
+### Earlier state (2026-12-13 ~01:40 IST)
 
 **Lead chat:** the owner's Claude Duet channel "peep-platform" wrote the S4 plan (12 Dec) but could not push. On
 12 Dec the owner then started Claude Code session …AJew ("S4-PLAN state recreation") and asked it to recreate and push
