@@ -82,5 +82,7 @@ OI-155,Package publication fails with a TypeError when a composite type is liste
 OI-156,Declaring a terminal NOT_CONNECTED accepts and stores an index value that is not in the index domain (S4-LOUT review PR-S4LOUT-001),WP4A owner,S4,"OPEN — found by S4-LOUT review, 2026-12-11; APPROVED (owner, 2026-12-11, S4-LOUT end-of-task card)"
 OI-157,NP_SENSE port of the NPC stage needs a sensing port type,Lead,S4 exit,"OPEN — recorded by S4-TOPO, 2026-12-13"
 OI-158,General rule for binding 3-wire and 2-wire DC bus ports,Lead,S4 exit,"OPEN — recorded by S4-TOPO, 2026-12-13"
-OI-159,Slots have no position_class attribute in the package schema,Lead,S4-NPCW,"OPEN — recorded by S4-TOPO, 2026-12-13; moved to S4-NPCW by S4-NP answer 3a"
+OI-159,Slots have no position_class attribute in the package schema,Lead,S4-NPCW,"CLOSED — PROPOSED (S4-NPCW, DR-079, owner answer Q2 a, 2026-12-14): the NPC methods bind each position by its slot path (child:leg[X]/S1…S4, Dc1, Dc2), so no position_class attribute is needed; earlier OPEN — recorded by S4-TOPO, moved to S4-NPCW by S4-NP answer 3a"
+OI-167,A discrete reverse path (reverse_path_impl DISCRETE) is not refused by the NPC loss methods,WP5 owner,S4 exit,"OPEN — recorded by S4-NPCW, 2026-12-14"
+OI-168,"Structural rules scoped by object type cannot be instantiated (TC-06, 2-level and NPC)",WP5 owner,S4 exit,"OPEN — recorded by S4-NPCW, 2026-12-14"
 OI-202,Three knowledge tests depend on the order of the tests before them (PR-S4LOUT-006),Lead,S5 entry,"OPEN — recorded by OPS-CI-FAST, 2026-12-13"

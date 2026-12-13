@@ -1,9 +1,28 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
+Last updated: 2026-12-14 ~03:30 IST (Duet channel "peep-platform": S4-NPCW built on `task/S4-NPCW`, owner push, PR and N-01…05 open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~01:50 IST) — read this first
+## 0. Latest state (2026-12-14 ~03:10 IST) — read this first
+
+**14 Dec ~03:10 IST (S4-NPCW CI fix 1):** CI on `task/S4-NPCW` had 1 failure: `test_s3imp_api.py` published a FIXTURE
+`params.core@1.9.0`, now shipped by S4-NPCW. The FIXTURE now takes the next unused minor after the newest shipped
+`params.core`. Commit on `6899bdb`; bundle `/mnt/project-files/S4-NPCW-ci-fix/S4-NPCW-ci-fix.bundle`. Local
+`test_s3imp_api.py` + contracts + golden 678 passed. Note: the other FIXTURE copies at 1.9.x will sit below a future
+shipped `params.core` 1.10.0; a later task that ships 1.10.0 should check them. **Next:** owner push, CI, merge.
+
+**14 Dec ~03:30 IST (Duet channel "peep-platform", S4-NPCW built):** main = `66fde26` (PR #52, the PR #51 records, merged).
+Owner pre-build card 01:49 IST: **Q1–Q7 all (a)**. **S4-NPCW** built on `task/S4-NPCW` (two commits on `66fde26`):
+`params.core` 1.9.0 (21 definitions), `methods.npc` 1.1.0 (six methods: NPC carrier-based waveforms, conduction,
+switching, position totals, Foster thermal network with SG-ET, DC-link ripple 3L), `topo.inverters` 2.17.0
+(`inv.npc3l/diode_clamped` 1.2.0 with T_j limits on switches, diodes and clamps, and TC-06). Six new frozen kernels in
+`src/peep/analysis/methods/kernels/`, no other core change. Independent simulation `worksheets/npc3l_losses_check.py`
+(TV-S4NPCW-01…05). Records: `tasks/S4-NPCW/` (TASK_BRIEF, DECISIONS with Q1–Q7 and S4NPCW-N-01…05, RESULT_r1,
+REVIEW_claude_S4NPCW_r1 not independent ACCEPT_WITH_OBSERVATIONS), `docs/adr/DR-079.md` (PROPOSED), OI-159 closed
+(binding by slot path), OI-167 (DISCRETE packaging) and OI-168 (TC-06 type-scoped STRUCTURAL rule cannot be
+instantiated, as for 2L) opened. Targeted tests (contracts, golden, S4 DB tests, SG-ET, UI root types): 766 passed,
+1 skipped; CI runs the full suite. Bundle `/mnt/project-files/S4-NPCW-r1/S4-NPCW-r1.bundle`. **Next:** owner push,
+PR, merge; answers S4NPCW-N-01…05 (all recommended a); then the next S4 task per `tasks/S4-entry/S4_PLAN.md`.
 
 **14 Dec ~01:50 IST (Duet channel "peep-platform", records only):** main = `2cf1211` (**PR #51 S4-NP merged** by the
 owner, merge commit; it carried the PR #49 records commit `ee4692e`). Owner end-of-task card 01:41 IST: **S4TOPO-N-01…03

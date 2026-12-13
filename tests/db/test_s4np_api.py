@@ -72,13 +72,13 @@ def values(*, dv=DV, c_np=0.004, v_lo=700.0, mod="SPWM", carrier="PD"):
     return out
 
 
-def npc(s, *, parts=True, switch=LOW, allocate=True, **kw):
+def npc(s, *, parts=True, switch=LOW, allocate=True, npc_ref=NPC, **kw):
     """FIXTURE NPC reference design: sys → dcl/split → NPC 1.1.0, 12 case terminals NOT_CONNECTED, one operating point,
     TC-04 on the 12 switches, npc.tc04_clamp on the 6 clamps, NP_BALANCE planned and resolved, TC-05 and TC-08
     allocated; 650 V class switches and 1200 V clamp diodes."""
     ids = load_api(s, only=[IGBT, LOW, DIODE])
     rev = root(s)
-    stage(s, rev, INV, NPC, CFG)
+    stage(s, rev, INV, npc_ref, CFG)
     stage(s, rev, DCL, SPLIT, {})
     assert bind(s, rev, f"{DCL}:DC_3W", DC).status_code == 201
     declare_thermal_nc(s, rev, THERMAL)

@@ -169,12 +169,12 @@ def test_tv_g04_holds_for_the_3l_stage():
 
 def test_new_kernels_are_frozen_and_hashed():
     """KB-5 / AC-7: each new kernel's hash is in its manifest; every kernel imports only the standard library; the
-    kernel folder holds exactly the older files plus the three new ones."""
+    kernel folder holds the older files and the three new ones (later tasks may add more)."""
     for m in _methods().values():
         assert m["implementation"]["source_sha256"] == source_sha256(m["implementation"]["entry"])
         assert verify_kernel(m["implementation"]) is None
     files = {f.name for f in KERNELS.glob("*.py")} - {"__init__.py"}
-    assert files == OLD_KERNELS | NEW_KERNELS
+    assert files >= OLD_KERNELS | NEW_KERNELS           # later tasks add kernels as new files (S4-NPCW Q3 a)
     assert all(foreign_imports(KERNELS / f) == [] for f in NEW_KERNELS)
     for f in sorted(FIX.glob("methods.*@*.json")):                     # no shipped kernel changed under its version
         for m in load_file(f)["methods"]:
