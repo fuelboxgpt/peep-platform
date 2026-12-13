@@ -3,7 +3,15 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-13 ~22:45 IST) — read this first
+## 0. Latest state (2026-12-13 ~23:55 IST) — read this first
+
+**13 Dec ~23:55 IST, CI fix 2 (Duet channel "peep-platform"):** `ci / stack` on PR #49 failed in Playwright
+(`design.spec.ts:168`, `:501`) because `/topologies` offered `cell.halfbridge (topo.cells@1.5.0)` as a system root
+(first in the list, so the page built the design on it). Owner chose **option 1** (core fix, 23:49 IST):
+`list_root_types` in `src/peep/design_model/catalogue.py` excludes slot children by key; guard allows that line; new
+check in `tests/db/test_ui01b_api.py`. Records in `tasks/S4-TOPO/RESULT_r1.md` ("CI fix 2"). **Next:** owner applies
+`S4-TOPO-ci-fix/S4-TOPO-ci-fix-2.patch` (one commit on `760371b`, CI fix 1 already pushed), pushes, CI re-runs PR #49,
+merge after green → answers S4TOPO-N-01…03 → S4-NP.
 
 **13 Dec ~22:30 IST, CI fix (Duet channel "peep-platform"):** PR #49 (`task/S4-TOPO`, head `f7e8b23`) failed
 `ci / test` in four tests that assumed the pre-S4-TOPO shipped set: newest `params.core` hardcoded as 1.6.0 in

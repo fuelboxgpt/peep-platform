@@ -61,3 +61,18 @@ Run here against local PostgreSQL: contracts, golden, the three files above and 
 623 passed; the three version tests failed on `f7e8b23` without the change (reproduced). ruff clean. The full suite
 was not run here; CI runs it. `ci / stack` could not be reproduced here (the image build needs npm through the
 sandbox proxy); its log is needed to tell whether it has the same cause.
+
+## CI fix 2: system-root list (`ci / stack`, 2026-12-13 ~23:55 IST)
+
+`ci / stack` failed in two Playwright tests (`ui/e2e/design.spec.ts:168` "Reasons (6)", `:501` "Declare 6 terminals
+not connected"). Cause: `GET /topologies` listed `cell.halfbridge (topo.cells@1.5.0)` as a system-root type, sorted
+before `sys.product_root`, and the page's root form selects the first entry. `list_root_types`
+(`src/peep/design_model/catalogue.py`) excluded slot children by object-type row; the 1.5.0 copy of
+`cell.halfbridge` is in no slot (the older inverter packages use the 1.4.0 row), so it qualified as a root.
+
+Owner answer 2026-12-13 23:49 IST: **option 1**, core fix. The query now excludes a type whose key is a slot child in
+any package version. Guard `test_change_set_touches_no_core_code` allows this line (and the one removed line) besides
+CLAMP_PATH. New check in `tests/db/test_ui01b_api.py::test_topology_list_from_the_loaded_packages_only`: with the shipped
+set the only system root is `sys.product_root`; it fails without the fix (mutation run here). The e2e tests are
+unchanged. Run here: contracts, golden, `test_ui01b_api.py`, `test_s4topo_api.py`, `test_ui02_api.py`,
+`test_s2runb_api.py` against local PostgreSQL. Playwright could not run here (no browser); CI `ci / stack` runs it.

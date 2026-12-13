@@ -49,8 +49,17 @@ OLDER = {
     "vocab.porttypes@1.1.0.json": "2952a00d50e3b3cc3d3650c34b97b49635561b74e9775d225b051bec80c55486",
 }
 # KB-8 / AC-7 (owner answers Q7 (a), 1b, 3a): the only core change the task's commits may carry
-ALLOWED_SRC = {"src/peep/design_model/assignments.py"}
+ALLOWED_SRC = {"src/peep/design_model/assignments.py", "src/peep/design_model/catalogue.py"}
+# owner answer of 2026-12-13 (CI fix, option 1): list_root_types treats a type as a slot child by key, not by row
+ALLOWED_SRC_REMOVED = {'                "AND NOT EXISTS (SELECT 1 FROM wp4a.slot_def s WHERE s.child_type_id = o.id) "'}
 ALLOWED_SRC_LINES = {
+    ('                # S4-TOPO (owner answer of 2026-12-13, option 1): a slot child by key in any package version, '
+     'so a'),
+    ('                # newer package\'s copy of a cell type (topo.cells 1.5.0 cell.halfbridge) is not offered as a '
+     'root'),
+    ('                "AND NOT EXISTS (SELECT 1 FROM wp4a.slot_def s JOIN wp4a.object_type c ON c.id = '
+     's.child_type_id "'),
+    '                "WHERE c.key = o.key) "',
     ('    # S4-TOPO (DR-077, PROPOSED; owner answer 1b of 2026-12-13): the clamp positions Dc1, Dc2 of the '
      'diode-clamped NPC'),
     '    "CLAMP_PATH": frozenset({"DIODE"}),',
@@ -247,7 +256,8 @@ def _git(*args: str) -> str:
 def test_change_set_touches_no_core_code():
     """KB-8 / AC-7 (NFR-010; owner answers Q7 (a), 3a): the files changed by the task's own commits (subject
     ``S4-TOPO: …``) include nothing under ``migrations/`` or ``contracts/``, and under ``src/`` only the one CLAMP_PATH
-    line of the component role table that the owner allowed (answer 1b, 2026-12-13)."""
+    line of the component role table that the owner allowed (answer 1b, 2026-12-13) and the root-type query line of
+    the catalogue (CI fix, option 1, 2026-12-13)."""
     if shutil.which("git") is None:
         pytest.skip("git is not installed here")
     try:
@@ -270,6 +280,6 @@ def test_change_set_touches_no_core_code():
         assert set(core) <= ALLOWED_SRC, (c, core)
         for f in core:
             diff = _git("show", "--format=", "-U0", c, "--", f).splitlines()
-            changed = [ln[1:] for ln in diff if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
-            assert set(changed) <= ALLOWED_SRC_LINES and all(ln[:1] != "-" for ln in diff
-                                                             if not ln.startswith("---")), (c, changed)
+            added = [ln[1:] for ln in diff if ln[:1] == "+" and not ln.startswith("+++")]
+            removed = [ln[1:] for ln in diff if ln[:1] == "-" and not ln.startswith("---")]
+            assert set(added) <= ALLOWED_SRC_LINES and set(removed) <= ALLOWED_SRC_REMOVED, (c, added, removed)
