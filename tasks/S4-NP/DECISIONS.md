@@ -36,3 +36,7 @@ domain; DR-078 cites it.
 | S4NP-N-03 | `np.balance_3l` reads V_dc,lo (worst case: highest modulation index, highest ripple), not a nominal V_dc | (a) keep |
 | S4NP-N-04 | TC-08 is STAGE-scoped, so a requirement allocation (DIRECT, `port.dc_bus.dv_np_max` at `self:DC_IN`) instantiates it, as for TC-05 | (a) keep; (b) an OBJECT-scoped form in a later revision |
 | S4NP-N-05 | With an NP requirement allocated, its value replaces the entered ΔV_np,max at DC_IN for every rule there, TC-04 included, and the run says so (one NP limit per design) | (a) keep, it is the platform's rule for allocations |
+
+**End-of-task card (owner, 2026-12-14 01:41 IST):** S4NP-N-01 to N-05 **APPROVED**, (a) as built: C_np on DC_IN,
+the clamp rule key `npc.tc04_clamp`, V_dc,lo for the worst-case ripple, TC-08 by requirement allocation, one NP limit
+per design. S4-NP merged in PR #51 (main `2cf1211`).
