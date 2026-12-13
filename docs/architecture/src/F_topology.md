@@ -192,6 +192,12 @@ Netlists are generated from the flattened nets for three purposes:
 | NP_BALANCE | — | `np.balance_3l` |
 | OUTPUT_FILTER | `filter.lc_standalone` (shared via port AC_OUT) | shared |
 
+*Note (S4-NPCW, DR-079, PROPOSED):* the 3L NPC column is built in `methods.npc` 1.1.0 as own NPC methods rather than
+shared ones (owner answer Q3 a, 2026-12-14): `wave.npc3l_carrier_based` (PD carriers only; POD is
+MODEL_NOT_APPLICABLE), `loss.conduction_npc3l`, `loss.switching_npc3l` (V_dc/2 per commutation loop),
+`loss.position_total_npc3l`, `thermal.foster_network_npc3l` (owner of SG-ET) and `ripple.dc_current_3l`. The frozen
+2L kernels are unchanged.
+
 ## F.13 Worked model 1 — three-phase two-level VSI (`inv.vsi2l/3w`)
 
 **Object hierarchy** (WP4A §8.1):
