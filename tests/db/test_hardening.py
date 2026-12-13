@@ -49,6 +49,7 @@ def _su(database, tenant=None):
 
 
 # ------------------------------------------------------------------ 001 peep_app inherits nothing
+@pytest.mark.serial   # OPS-CI-FAST (DR-087): logs in as peep_app with its own password and sets NOLOGIN afterwards: cluster-wide, would lock out the API tests of other workers
 def test_001_app_role_without_set_role_has_no_access(app_conn, world):
     t = world.t["T1"]
     app_conn.execute("SELECT set_config('peep.tenant_id', %s, false)", (str(t["tenant"]),))
@@ -66,6 +67,7 @@ def test_001_app_role_without_set_role_has_no_access(app_conn, world):
         app_conn.rollback()
 
 
+@pytest.mark.serial   # OPS-CI-FAST (DR-087): logs in as peep_app with its own password and sets NOLOGIN afterwards: cluster-wide, would lock out the API tests of other workers
 def test_001_app_role_can_switch_to_a_module_role(app_conn, world):
     t = world.t["T1"]
     with unit_of_work(app_conn, "peep_wp2", t["tenant"]) as c:
@@ -393,6 +395,7 @@ def test_017_truncate_forbidden_even_for_superuser(database, table, code):
 
 
 # ------------------------------------------------------------------ 019 unsafe pre-existing roles stop the migration
+@pytest.mark.serial   # OPS-CI-FAST (DR-087): gives the cluster-wide role peep_ai BYPASSRLS for a moment: other workers would see RLS bypassed or fail migration 0001
 def test_019_migration_refuses_unsafe_existing_roles(database):
     from pathlib import Path
     sql_text = (Path(__file__).resolve().parents[2] / "migrations/sql/0001_platform_ws_wp2_baseline.sql").read_text()

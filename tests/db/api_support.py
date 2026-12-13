@@ -22,6 +22,8 @@ from peep.db.session import unit_of_work
 from peep.identity.local import LocalIdentityConfig, bootstrap
 from peep.knowledge.loader import load_file, publish_package
 
+from .conftest import cluster_role_lock
+
 ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packages" / "fixtures"
 PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0", "sys.roots@1.0.0", "topo.dclinks@1.0.0",
@@ -47,6 +49,13 @@ APP_PASSWORD = "fixture-app-password-0123456789"      # FIXTURE: throwaway test 
 BASE_URL = "http://127.0.0.1:8080"
 
 
+def app_login(database: str) -> None:
+    """Give peep_app its login, as deployed, under the cluster-role lock: parallel test workers would otherwise race
+    on the one cluster-wide role ("tuple concurrently updated"; OPS-CI-FAST, DR-087)."""
+    with cluster_role_lock():
+        enable_app_login(database, APP_PASSWORD)
+
+
 def app_dsn(database: str) -> str:
     info = psycopg.conninfo.conninfo_to_dict(database)
     info.update(user="peep_app", password=APP_PASSWORD)
@@ -57,7 +66,7 @@ class Stack:
     """One local install: tenant, organisation and user bootstrapped; an API app and a signed-in client."""
 
     def __init__(self, database: str, label: str, publish: bool = True):
-        enable_app_login(database, APP_PASSWORD)
+        app_login(database)
         self.dsn = app_dsn(database)
         self.key = secrets.token_urlsafe(32)                      # FIXTURE install key
         self.identity = LocalIdentityConfig(f"PC01\\fixture-{label}", uuid.uuid4(), uuid.uuid4(), uuid.uuid4(),

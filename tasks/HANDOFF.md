@@ -3,7 +3,19 @@
 Last updated: 2026-12-13 ~01:40 IST (Claude Code session …AJew: PR #43 and #44 merged by the owner; T2/N1 APPROVED; S4-LDR brief and OPS-CI-FAST proposal on `task/S4-records`, owner cards open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-13 ~18:10 IST) — read this first
+## 0. Latest state (2026-12-13 ~19:30 IST) — read this first
+
+**13 Dec ~19:30 IST (Duet channel "peep-platform"):** main = `1bb3191` (**PR #46 S4-LDR merged** by the owner,
+merge commit). `task/OPS-CI-FAST`: owner pushed `2808b78` (owner answers N-01…N-07 (a), `RESULT_r1.md`, review r1
+`REVIEW_claude_OPSCIF_r1.md` ACCEPT_WITH_FIXES — written in the Duet chat, no sub-agent, so not a separate agent;
+fixes PR-OPSCIF-001 `run_tests.sh` empty part, -002 three contract tests, `RESPONSE_r1.md`). Then in the Duet chat:
+main merged in, the four register files rebuilt keeping both DR-084 and DR-087 (+ OI-202), this handoff (§0, §6) and
+`tools/dashboard/status.py` updated (S4-LDR MERGED #46, OPS-CI-FAST IN_REVIEW #47, MERGE-47 open), live dashboard
+data uploaded. **Next:** owner pushes the final patch, opens **PR #47** `task/OPS-CI-FAST` → main, merges it after CI
+(full suite runs in CI via `run_tests.sh auto`) → **S4-TOPO** (brief answered 12 Dec, packages only). The Duet chat
+still cannot push (git proxy 403); the owner applies patches from the channel files.
+
+### Earlier state (2026-12-13 ~18:10 IST)
 
 **13 Dec ~18:00 IST (Claude Duet channel "peep-platform", no Claude Code / Cowork, no sub-agents, no local full
 suite):** main = `5e485ec` (PR #45 merged). Branches built on 12–13 Dec by Claude Code session …AJew:
@@ -129,10 +141,18 @@ mkdir -p /tmp/pg && chown postgres /tmp/pg
 su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /tmp/pg/data -A trust"   # fresh workspace only
 su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -o '-k /tmp/pg -p 5544' -l /tmp/pg/log start -w"
 pip install --break-system-packages -e ".[dev]"
-PEEP_TEST_DSN="host=/tmp/pg port=5544 user=postgres dbname=postgres" PEEP_REQUIRE_DB=1 python3 -m pytest -q
+export PEEP_TEST_DSN="host=/tmp/pg port=5544 user=postgres dbname=postgres" PEEP_REQUIRE_DB=1
+bash tools/ci/run_tests.sh 4        # full suite: parallel part (pytest -n 4 -m "not serial"), then the serial tests
+pytest -q tests/contracts tests/golden && python3 tools/dashboard/status.py /tmp/dash   # records-only commit (DR-087)
 ```
-Full suite ~7 min on 2 CPUs. Registers: edit `docs/architecture/registers/register_data.py`, then run
-`python3 registers/build_registers.py` from `docs/architecture`.
+Rule (DR-087, `CLAUDE.md`): a commit that touches anything outside the records list (`tasks/`, `docs/`,
+`tools/dashboard/`, any `*.md`) passes the full suite first; a records-only commit runs the contract + golden check and
+the dashboard generator instead and says so in its message. Times measured: serial `pytest -q` 35 min, `pytest -n 4`
+on a fresh cluster 14 min (4 CPUs), contract + golden ~20 s. Plain `pytest -q` still works; `pytest -n N` without
+`-m "not serial"` stops with a usage error (serial tests never run in a worker). Owner rule 13 Dec: the Duet chat does
+not run the full suite; GitHub CI runs it. Registers: edit `docs/architecture/registers/register_data.py`, then run
+`python3 registers/build_registers.py` from `docs/architecture` (the `.xlsx` is rewritten on every run; commit it only
+when the data changed).
 
 ## 7. Dashboard
 

@@ -14,6 +14,7 @@ from peep.knowledge.loader import publish_package
 from peep.knowledge.shipped import SHIPPED_DIR, is_fixture, publish_shipped, read_directory
 
 from .api_support import APP_PASSWORD, PACKAGES, Stack
+from .conftest import DSN, MIGRATION_LOCK, cluster_role_lock
 
 SHIPPED = sorted(PACKAGES)
 CONTENT = {f"{p['package']}@{p['version']}": p for _, p in read_directory(SHIPPED_DIR)[0]}
@@ -119,10 +120,23 @@ def test_a_requirement_outside_the_directory_is_reported_by_name(database, tmp_p
 def test_prepare_publishes_the_shipped_packages(database, monkeypatch):
     monkeypatch.setenv("PEEP_DATABASE_URL", "")              # deploy.migrate sets it; restored after the test
     s = Stack(database, "pkg-prepare", publish=False)
-    deploy.prepare(database, APP_PASSWORD, s.identity, s.dsn)  # migrations are already at head: a no-op upgrade
+    locked = []                                              # DR-087: the login change runs under the cluster-role lock
+    real = deploy.enable_app_login
+
+    def spy(admin_dsn, password):
+        with psycopg.connect(DSN) as c:
+            locked.append(c.execute(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted "
+                "AND ((classid::bigint << 32) | objid::bigint) = %s", (MIGRATION_LOCK,)).fetchone()[0])
+        real(admin_dsn, password)
+    monkeypatch.setattr(deploy, "enable_app_login", spy)
+    with cluster_role_lock():                                 # prepare sets the peep_app login (DR-087)
+        deploy.prepare(database, APP_PASSWORD, s.identity, s.dsn)  # migrations are already at head: a no-op upgrade
     assert _published(s) == set(SHIPPED)
-    deploy.prepare(database, APP_PASSWORD, s.identity, s.dsn)  # a restart of the container changes nothing
+    with cluster_role_lock():                                 # prepare sets the peep_app login (DR-087)
+        deploy.prepare(database, APP_PASSWORD, s.identity, s.dsn)  # a restart of the container changes nothing
     assert _published(s) == set(SHIPPED)
+    assert locked == [1, 1]
 
 
 def test_start_up_with_a_damaged_file_and_a_changed_package_reports_both_and_flags_incomplete(database, tmp_path,

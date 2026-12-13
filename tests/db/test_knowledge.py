@@ -174,6 +174,7 @@ def test_r03_ai_and_other_modules_cannot_write_knowledge(conn, world):
                       "VALUES (gen_random_uuid(), gen_random_uuid(), 'X', 'ENUM')")
 
 
+@pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
 def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql):
     pubs = publish_all(conn, world)
     rows = sql("peep_wp4a", world.t["T1"]["tenant"], "SELECT DISTINCT scope, tenant_id FROM wp4a.terminal_def", fetch=True)
@@ -182,6 +183,7 @@ def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql):
 
 
 # ------------------------------------------------------------------ R-04 cross-tenant references
+@pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
 def test_r04_a_tenant_cannot_require_another_tenants_package(conn, world):
     publish_all(conn, world, "T1")
     with pytest.raises(PortError) as exc:
@@ -226,6 +228,7 @@ def test_r05_knowledge_rows_are_immutable_even_for_superuser(conn, world, databa
 
 
 # ------------------------------------------------------------------ R-06 one transaction
+@pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
 def test_r06_failed_projection_leaves_nothing(conn, world, sql):
     publish_all(conn, world)
     clash = copy.deepcopy(INVERTERS)

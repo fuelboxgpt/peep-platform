@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | **PROPOSED** — owner request 2026-12-13 ~01:10 IST (chat); waits for the answers in §4. Nothing below is built |
+| Status | **OWNER DECISIONS ANSWERED (2026-12-13 01:33 IST)**: Q1–Q3 all option (a) (`DECISIONS.md`). This file is the task brief; the builder may start |
 | Written by | Claude (lead), session …AJew, 2026-12-13 |
 | Kind | Operations task, like OPS-LF (#40) and OPS-CI (#42): no product code, no migration, no package file |
 | Touches if approved | `tools/ci/change_scope.sh`, `.github/workflows/ci.yml`, `pyproject.toml` (dev extra), `tests/db/conftest.py` (roles created once), `CLAUDE.md` (test rule), `tasks/README.md` (process note) |
-| Register IDs | none reserved yet; one DR if the owner wants the CLAUDE.md rule change recorded as a decision (Q3) |
+| Register IDs | DR-087 (records the CLAUDE.md rule change, Q3 a); OI-202…203; RC-202…203; no migration — the next free numbers after the S4 plan's reservations (S4-FIX moved to DR-086 by S4-LDR Q1 a) |
 
 ## 1. What is slow today (measured)
 
@@ -65,9 +65,9 @@ runner (paid) or splitting the suite across two parallel jobs. That is option (b
 
 | Q | Question in plain words | Options (recommended first) | Impact of each | Owner answer (date) |
 |---|---|---|---|---|
-| Q1 | When a pull request only changes records, what should CI still run? | (a) the 4-second contract and golden-vector check plus the dashboard generator; skip the full suite, the web UI build and the install test; (b) nothing at all (skip the whole workflow for those paths) | (a) a broken register or ADR status is still caught; records PRs finish in about 1–2 min; (b) slightly faster, but a broken register can merge unnoticed | |
-| Q2 | How should code pull requests get faster? | (a) run the tests in parallel on the standard runner (about 14–20 min instead of 34–54); (b) also split the suite into two parallel jobs (about 8–12 min, twice the runner minutes); (c) leave CI serial | (a) one small change, free; (b) closest to your 8–10 min target, more CI minutes and a little more upkeep; (c) no change | |
-| Q3 | Should a records-only commit skip the 35-minute local suite? | (a) yes: run the 5-second contract, golden-vector and dashboard check instead, and change the working rule in `CLAUDE.md` to say so (recorded as a decision record); (b) yes, but only the dashboard check, as you wrote; (c) no, keep the full suite before every commit | (a) records commits take seconds and register mistakes are still caught; (b) fastest, but a broken register is found only in CI; (c) safest, slowest | |
+| Q1 | When a pull request only changes records, what should CI still run? | (a) the 4-second contract and golden-vector check plus the dashboard generator; skip the full suite, the web UI build and the install test; (b) nothing at all (skip the whole workflow for those paths) | (a) a broken register or ADR status is still caught; records PRs finish in about 1–2 min; (b) slightly faster, but a broken register can merge unnoticed || **(a)** — owner, 2026-12-13 01:33 IST |
+| Q2 | How should code pull requests get faster? | (a) run the tests in parallel on the standard runner (about 14–20 min instead of 34–54); (b) also split the suite into two parallel jobs (about 8–12 min, twice the runner minutes); (c) leave CI serial | (a) one small change, free; (b) closest to your 8–10 min target, more CI minutes and a little more upkeep; (c) no change || **(a)** — owner, 2026-12-13 01:33 IST |
+| Q3 | Should a records-only commit skip the 35-minute local suite? | (a) yes: run the 5-second contract, golden-vector and dashboard check instead, and change the working rule in `CLAUDE.md` to say so (recorded as a decision record); (b) yes, but only the dashboard check, as you wrote; (c) no, keep the full suite before every commit | (a) records commits take seconds and register mistakes are still caught; (b) fastest, but a broken register is found only in CI; (c) safest, slowest || **(a)** — owner, 2026-12-13 01:33 IST |
 
 ## 5. Shared tests (if built)
 
