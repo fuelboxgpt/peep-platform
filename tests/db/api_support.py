@@ -46,7 +46,15 @@ PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0",
             # S4-LOUT: the output inductor connected into the AC path (DR-076)
             "topo.inverters@2.14.0",
             # S4-TOPO: the three-level diode-clamped NPC and the split DC link as packages (DR-077)
-            "topo.cells@1.5.0", "params.core@1.7.0", "topo.inverters@2.15.0", "topo.dclinks@1.2.0"]
+            "topo.cells@1.5.0", "params.core@1.7.0", "topo.inverters@2.15.0", "topo.dclinks@1.2.0",
+            # S4-NP: the three-level DC-link methods, their definitions and the NPC topology version that binds them
+            "params.core@1.8.0", "methods.npc@1.0.0", "topo.inverters@2.16.0"]
+
+def newest(package_id: str) -> str:
+    """The newest version of ``package_id`` in a full install, read from PACKAGES, never hardcoded (S4-NP decision 5a)."""
+    vs = [r.split("@")[1] for r in PACKAGES if r.split("@")[0] == package_id]
+    return max(vs, key=lambda x: tuple(int(n) for n in x.split(".")))
+
 APP_PASSWORD = "fixture-app-password-0123456789"      # FIXTURE: throwaway test database only
 BASE_URL = "http://127.0.0.1:8080"
 

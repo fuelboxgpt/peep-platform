@@ -23,7 +23,8 @@ def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     # S3-MAG params.magnetics 1.0.0, methods.magnetics 1.0.0 and topo.inverters 2.10.0; S3-INT the merged topo.inverters 2.12.0;
     # S3-ST methods.magnetics 1.1.0 (PR-S3ST-002) and topo.inverters 2.13.0 (Q-2); S4-LOUT topo.inverters 2.14.0 (DR-076);
     # S4-TOPO topo.cells 1.5.0, topo.inverters 2.15.0, topo.dclinks 1.2.0 and params.core 1.7.0 (DR-077)
-    assert len(good) == 38 and problems == []
+    # S4-NP params.core 1.8.0, methods.npc 1.0.0 and topo.inverters 2.16.0 (DR-078)
+    assert len(good) == 41 and problems == []
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:
         assert p.get("label"), p["package"]
@@ -106,7 +107,8 @@ def test_output_frequency_is_not_an_operating_variable_of_the_newest_parameter_p
     versions 1.0.0 and 1.1.0 are immutable and keep it."""
     good, _ = read_directory(SHIPPED_DIR)
     assert "f_out" not in _newest(good, "params.core")["operating_variables"]
-    assert _newest(good, "params.core")["version"] == "1.7.0"            # 1.3.0…1.7.0 keep the 1.2.0 list
+    # 1.3.0 and every later version keep the 1.2.0 list; the newest is read, not hardcoded (S4-NP decision 5a)
+    assert [int(x) for x in _newest(good, "params.core")["version"].split(".")] > [1, 2, 0]
     old = next(p for _, p in good if (p["package"], p["version"]) == ("params.core", "1.2.0"))
     assert _newest(good, "params.core")["operating_variables"] == old["operating_variables"]
     kept = {d["key"]: d for d in _newest(good, "params.core")["definitions"]}

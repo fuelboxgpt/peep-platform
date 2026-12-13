@@ -98,7 +98,8 @@ def test_older_package_versions_are_byte_identical():
     present = {p.name for p in FIX.glob("*.json")
                if p.name.split("@")[0] in {"topo.cells", "topo.inverters", "topo.dclinks", "params.core",
                                            "vocab.porttypes"}}
-    assert present == set(OLDER) | {f"{n}.json" for n in NEW}
+    # later tasks add newer versions (S4-NP: params.core 1.8.0, topo.inverters 2.16.0); they are checked by their own task
+    assert set(OLDER) | {f"{n}.json" for n in NEW} <= present
 
 
 def test_the_builder_reproduces_the_committed_files():
