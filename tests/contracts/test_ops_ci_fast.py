@@ -230,6 +230,15 @@ def test_a_serial_test_in_an_xdist_worker_stops_the_run():
     assert r.returncode == 0, r.stdout + r.stderr                      # without -n the serial tests run
 
 
+def test_the_serial_guard_runs_after_marker_deselection():
+    # PR-OPSCIF-002: the guard must see the items left after `-m` / `-k` deselection (trylast). Here a serial test is
+    # collected and then removed by `-m "not serial"`; a guard that ran first would stop this run, and so every CI run.
+    r = _pytest("-q", "-n", "1", "-m", "not serial", "-k", "test_019 or test_unused_imports_guard",
+                "tests/db/test_hardening.py")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "marked 'serial' were selected" not in r.stdout + r.stderr, r.stdout + r.stderr
+
+
 def _project(tmp_path, serial_body="pass", parallel_body="pass"):
     (tmp_path / "pyproject.toml").write_text(
         '[tool.pytest.ini_options]\nmarkers = ["serial: runs after the parallel part"]\n')
@@ -242,13 +251,13 @@ def _project(tmp_path, serial_body="pass", parallel_body="pass"):
     return tmp_path
 
 
-def _run_tests(project):
+def _run_tests(project, *extra):
     import os
     import sys
 
     env = _clean_env()
     env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")
-    return subprocess.run(["bash", str(RUN_TESTS), "2", "-p", "no:cacheprovider"], cwd=project, env=env,
+    return subprocess.run(["bash", str(RUN_TESTS), "2", "-p", "no:cacheprovider", *extra], cwd=project, env=env,
                           capture_output=True, text=True, check=False)
 
 
@@ -265,3 +274,16 @@ def test_run_tests_fails_when_either_part_fails(tmp_path, which):
     r = _run_tests(project)
     assert r.returncode != 0, r.stdout
     assert "== serial part" in r.stdout                                # the serial part still runs and reports
+
+
+def test_run_tests_accepts_a_selection_with_only_serial_tests(tmp_path):
+    # PR-OPSCIF-001: the parallel part selects nothing (exit 5) and the serial part passes: the run passes.
+    r = _run_tests(_project(tmp_path), "-k", "test_serial")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "1 passed, 2 deselected" in r.stdout.split("== serial part")[1], r.stdout
+
+
+def test_run_tests_fails_when_neither_part_selects_a_test(tmp_path):
+    r = _run_tests(_project(tmp_path), "-k", "no_such_test")
+    assert r.returncode != 0, r.stdout
+    assert "no test selected in either part" in r.stderr, r.stderr

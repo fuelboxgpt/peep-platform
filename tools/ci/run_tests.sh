@@ -15,7 +15,14 @@ first=$?
 echo "== serial part: pytest -q -m serial $*"
 pytest -q -m serial "$@"
 second=$?
-[ "$second" -eq 5 ] && second=0          # 5 = no test selected (for example a subset of the suite)
+# 5 = no test selected in that part (for example a subset that holds only serial tests, or none). A part with nothing
+# to run is not a failure, but a run in which neither part selected a test is (PR-OPSCIF-001).
+if [ "$first" -eq 5 ] && [ "$second" -eq 5 ]; then
+  echo "run_tests.sh: no test selected in either part" >&2
+  exit 1
+fi
+[ "$first" -eq 5 ] && first=0
+[ "$second" -eq 5 ] && second=0
 if [ "$first" -ne 0 ] || [ "$second" -ne 0 ]; then
   echo "run_tests.sh: parallel part exit $first, serial part exit $second" >&2
   exit 1
