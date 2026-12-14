@@ -5,6 +5,7 @@ The scope script is run as CI runs it: on two real commits of a throwaway git re
 too. Everything else, a list that cannot be read and an empty list run the full suite (KB-1).
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -113,11 +114,16 @@ def test_change_scope_counts_a_deleted_code_file(repo):
 
 
 def test_change_scope_handles_quoted_and_odd_file_names(repo):
-    """Non-ASCII and newline file names: git quotes them by default; a record stays a record, code stays code."""
+    """Non-ASCII file names: git quotes them by default; a record stays a record, code stays code (every OS)."""
     base, head = _commit(repo, "tasks/T/Résumé.md")
     assert _scope(repo, base, head) == "records"
     base, head = _commit(repo, "src/peep/é.py")
     assert _scope(repo, base, head) == "full"
+
+
+@pytest.mark.skipif(os.name == "nt", reason='Windows does not allow a newline, a tab or " in a file name (OPS-CI-HIST)')
+def test_change_scope_handles_newline_tab_and_quote_file_names(repo):
+    """Newline, tab and '"' in file names: git quotes them; a record stays a record, code stays code (not on Windows)."""
     base, head = _commit(repo, "tasks/T/two\nlines.md")
     assert _scope(repo, base, head) == "records"
     base, head = _commit(repo, "tasks/T/three\nsrc/peep/x.py")      # a record whose name only looks like code

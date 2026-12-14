@@ -105,7 +105,7 @@ def test_rows_enforced_in_code_have_existing_positive_and_negative_tests(rid, co
 @pytest.mark.parametrize("path", OWN_TESTS, ids=[p.name for p in OWN_TESTS])
 def test_every_change_sheet_test_is_named_by_its_row(path):
     named = {(f, fn) for r in ROWS.values() for side in ("positive", "negative") for f, fn, _ in NODE.findall(r[side])}
-    rel = str(path.relative_to(ROOT))
+    rel = path.relative_to(ROOT).as_posix()          # the sheet names files with '/', on Windows too (OPS-CI-HIST)
     for name, doc in functions(path).items():
         if not name.startswith("test_"):
             continue

@@ -20,6 +20,8 @@ import pytest
 from peep.analysis.switching import check_cell
 from peep.knowledge.loader import load_file, package_hashes, schema_errors, semantic_errors
 
+from ._history import skip_without_history
+
 ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packages" / "fixtures"
 NEW = ("topo.cells@1.5.0", "topo.inverters@2.15.0", "topo.dclinks@1.2.0", "params.core@1.7.0")
@@ -260,18 +262,18 @@ def test_change_set_touches_no_core_code():
     line of the component role table that the owner allowed (answer 1b, 2026-12-13) and the root-type query line of
     the catalogue (CI fix, option 1, 2026-12-13)."""
     if shutil.which("git") is None:
-        pytest.skip("git is not installed here")
+        skip_without_history("git is not installed here")
     try:
         shallow = _git("rev-parse", "--is-shallow-repository").strip() == "true"
     except subprocess.CalledProcessError as e:
         if "not a git repository" in (e.stderr or ""):
-            pytest.skip("not a git checkout (e.g. a git-archive copy)")
+            skip_without_history("not a git checkout (e.g. a git-archive copy)")
         raise
     commits = _git("log", "--no-merges", "--format=%H", "--grep=^S4-TOPO:", "HEAD").split()
     if shallow:
         cut = set(Path(_git("rev-parse", "--git-path", "shallow").strip()).read_text().split())
         if not commits or cut & set(commits):
-            pytest.skip("shallow checkout without the complete S4-TOPO history")
+            skip_without_history("shallow checkout without the complete S4-TOPO history")
     if not commits:
         pytest.fail("full history but no commit with subject 'S4-TOPO:' found")
     for c in commits:
