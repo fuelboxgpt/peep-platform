@@ -31,3 +31,8 @@
 - **S4NPCW-N-05 Required analyses.** DEVICE_CURRENT_WAVEFORMS, CONDUCTION_LOSS and SWITCHING_LOSS are required in
   1.2.0; DEVICE_LOSS_TOTALS, JUNCTION_TEMPERATURE and DC_LINK_RIPPLE_CURRENT are optional, as for 2L. A design on 1.1.0
   is unchanged. (a) keep; (b) make JUNCTION_TEMPERATURE required too.
+
+## Owner answers to the end-of-task notes (2026-12-14 21:01 IST)
+
+Owner: "Remaining S4 builder notes sign-off: Approved (a) / keep as built". **S4NPCW-N-01…05: all (a), as built.**
+DR-079 stays PROPOSED until the S4 stage review (as DR-077, DR-078, DR-082).

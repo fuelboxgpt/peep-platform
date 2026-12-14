@@ -31,3 +31,8 @@
   upper branch for positive and the lower for negative current. (a) keep; (b) a core task allows parallel paths.
 - **S4VAR-N-05 T-type hazard names.** NOT(S1 AND S4) is SHOOT_THROUGH and the two others DC_CAPACITOR_SHORT, from the
   existing hazard list. (a) keep.
+
+## Owner answers to the end-of-task notes (2026-12-14 21:01 IST)
+
+Owner: "Remaining S4 builder notes sign-off: Approved (a) / keep as built". **S4VAR-N-01, N-03…05 (N-02 answered 15:22 IST): all (a), as built.**
+DR-081 stays PROPOSED until the S4 stage review (as DR-077, DR-078, DR-082).
