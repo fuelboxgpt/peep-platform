@@ -128,5 +128,10 @@ A new test that changes cluster-wide state (roles, logins, cluster settings) tak
 when it must not overlap other tests at all (for example a role made unsafe for a moment), as is a test that depends on
 the order of the tests before it; a serial test selected inside an xdist worker stops the run with a usage error, so plain
 `pytest -n …` over the database tests needs `-m "not serial"` and a second `-m serial` run. The two summary lines
-together are the suite's count; they must equal a serial `pytest -q`. On a shared machine use `nice` and a worker
+together are the suite's count; they must equal a serial `pytest -q`.
+
+**Time limits (DR-088, OPS-CI-TIMEOUT Q1–Q3 a, 2026-12-14).** Every test fails after 300 s (setup, call and
+teardown together; `pytest-timeout`, `timeout` in `pyproject.toml`) with the stack of every thread, and the run goes on.
+A test that truly needs longer carries `@pytest.mark.timeout(seconds)`. Every CI job has `timeout-minutes` (scope 5,
+test 45, ui 20, stack 30); a new job needs one too. `run_tests.sh` prints the 20 slowest tests of each part. On a shared machine use `nice` and a worker
 count that leaves room for others (`-n 2` on 4 CPUs).

@@ -1,9 +1,20 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~16:15 IST (Duet channel "peep-platform": PR #57/#58 S4-VAR merged; records only; next the CI-timeout pre-build check).
+Last updated: 2026-12-14 ~16:45 IST (Duet channel "peep-platform": OPS-CI-TIMEOUT built to the owner answers Q1–Q5 a; owner pushes, PR, merge).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~16:15 IST) — read this first
+## 0. Latest state (2026-12-14 ~16:45 IST) — read this first
+
+**14 Dec ~16:45 IST (Duet channel "peep-platform", OPS-CI-TIMEOUT built):** owner card 16:18 IST: **Q1–Q5 all (a)**.
+Built on `task/OPS-CI-TIMEOUT` (on `task/status-s4-var`, the PR #57 records commit `c2d6fe7`): `baeaa55` (code) and one
+records commit. `pyproject.toml`: `pytest-timeout>=2.3` in `dev`, `timeout = 300` (no method pinned); `ci.yml`:
+`timeout-minutes` scope 5, test 45, ui 20, stack 30; `run_tests.sh`: `--durations=20` on both parts; no sharding; new
+`tests/contracts/test_ops_ci_timeout.py` (5 tests, a real hung test plain and under xdist). Records: `docs/adr/DR-088.md`
+PROPOSED, `tasks/OPS-CI-TIMEOUT/` (PROPOSAL, DECISIONS with OPSCIT-N-01…03, RESULT_r1, REVIEW r1 not independent),
+registers, `tasks/README.md` "Running tests". Contracts+golden 740 passed; targeted DB run through `run_tests.sh` passed
+with the durations lists. **Next:** owner pushes `task/OPS-CI-TIMEOUT` (it carries the PR #57 records commit, so
+`task/status-s4-var` need not be merged first), PR, full CI inside 45 min, merge; answers OPSCIT-N-01…03, S4VAR-N-01,
+N-03…05, S4REC-N-01…04, S4NPCW-N-01…05; then S4_PLAN row 8.
 
 **14 Dec ~16:15 IST (Duet channel "peep-platform", records only):** main = `3a4879d` (**PR #57 S4-VAR merged** by the
 owner, merge commit `6229777`; **PR #58** carried the S4VAR-N-02 records commit `0f85742`; PR #56 merged the PR #55
