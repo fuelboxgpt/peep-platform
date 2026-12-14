@@ -1,9 +1,16 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~04:15 IST (Duet channel "peep-platform": S4-REC built on task/S4-REC; owner to push, open the PR and merge).
+Last updated: 2026-12-14 ~13:55 IST (Duet channel "peep-platform": PR #55 S4-REC merged; records only; next the S4-VAR pre-build check).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~04:15 IST) — read this first
+## 0. Latest state (2026-12-14 ~13:55 IST) — read this first
+
+**14 Dec ~13:55 IST (Duet channel "peep-platform", records only):** main = `45a67f4` (**PR #55 S4-REC merged** by the
+owner, merge commit, with CI fix 1 `916f842`). This handoff and `tools/dashboard/status.py` record S4-REC MERGED #55 and
+MERGE-S4REC done; live dashboard uploaded. Owner answers **S4REC-N-01…04** and **S4NPCW-N-01…05** (all recommended a)
+are still open. CI note: the PR #55 re-run sat on "bringing up nodes..." for a long time; a per-test timeout / job
+limit in `.github/workflows/ci.yml` is offered to the owner as a small separate task. **Next:** the **S4-VAR**
+pre-build check (S4_PLAN row 7: second NPC variant and T-type); no S4-VAR code before the owner's answers.
 
 **14 Dec ~04:10 IST (S4-REC CI fix 1):** `ci / stack` on PR #55 failed in `tools/install/smoke_stack.py:60` because
 the label of `methods.rectifier` 1.1.0 lacked the word FIXTURE (the page's `fixture` flag is read from the label).
