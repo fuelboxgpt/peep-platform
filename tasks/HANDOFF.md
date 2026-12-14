@@ -1,9 +1,22 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~13:55 IST (Duet channel "peep-platform": PR #55 S4-REC merged; records only; next the S4-VAR pre-build check).
+Last updated: 2026-12-14 ~15:00 IST (Duet channel "peep-platform": S4-VAR built on task/S4-VAR; next the owner pushes, opens the PR and merges).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~13:55 IST) — read this first
+## 0. Latest state (2026-12-14 ~15:00 IST) — read this first
+
+**14 Dec ~15:00 IST (Duet channel "peep-platform", S4-VAR built):** owner pre-build card 13:59 IST: **Q1–Q8 all (a)**,
+"S4-VAR first" (the CI-timeout task comes after). **S4-VAR** built on `task/S4-VAR` (one `S4-VAR:` commit and one
+records commit on the PR #55 records commit `4e687b5`, which is on `task/status-s4-rec`, not yet on main): `topo.cells`
+1.6.0 (`cell.anpc3l`, `cell.ttype3l`), `topo.inverters` 2.18.0 (`inv.npc3l/active_npc` 1.0.0, `inv.ttype3l/common_emitter`
+1.0.0), `params.core` 1.11.0 (16 stage definitions), `methods.npc` 1.2.0 (3L methods on both stages, frozen kernels;
+`stress.blocking_ttype` 1.0.0 on one new frozen kernel, the only `src/` file). Counts equal T2-A and T2-B by hand and
+through the API. Records `tasks/S4-VAR/` (TASK_BRIEF, DECISIONS with Q1–Q8 and S4VAR-N-01…05, RESULT_r1, REVIEW r1 not
+independent), `docs/adr/DR-081.md`, OI-177…180 opened. Targeted tests passed (contracts, golden, S4 DB files,
+shipped, ui01b); CI runs the full suite. **Open owner question S4VAR-N-02** (T-type TC-04: built as option 1, TC-04 off
+the T-type with OI-178; option 2 is one builder switch, `TTYPE_TC04`). **Next:** owner merges `task/status-s4-rec` (records
+PR #55) first, then pushes `task/S4-VAR`, PR, merge; answers S4VAR-N-01…05, S4REC-N-01…04, S4NPCW-N-01…05; then the
+small CI-timeout task (pytest-timeout and `timeout-minutes` in `ci.yml`; no sharding).
 
 **14 Dec ~13:55 IST (Duet channel "peep-platform", records only):** main = `45a67f4` (**PR #55 S4-REC merged** by the
 owner, merge commit, with CI fix 1 `916f842`). This handoff and `tools/dashboard/status.py` record S4-REC MERGED #55 and

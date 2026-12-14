@@ -89,4 +89,8 @@ OI-172,Rectifier diode positions take no component,WP5 owner,S4 exit,"OPEN — r
 OI-173,The system root has no AC input,WP5 owner,S4 exit,"OPEN — recorded by S4-REC, 2026-12-14"
 OI-174,No value passes across a port binding to the inverter's TC-05,WP5 owner,S4 exit,"OPEN — recorded by S4-REC, 2026-12-14"
 OI-175,Bridge diode losses and junction temperatures are not modelled,WP5 owner,S4 exit,"OPEN — recorded by S4-REC, 2026-12-14"
+OI-177,Active NPC and T-type losses and junction temperatures are not modelled,WP5 owner,S4 exit,"OPEN — recorded by S4-VAR, 2026-12-14"
+OI-178,A rule cannot select positions by position class,WP5 owner,S4 exit,"OPEN — recorded by S4-VAR, 2026-12-14"
+OI-179,The active clamp positions have no clamp_impl attribute,WP5 owner,S4 exit,"OPEN — recorded by S4-VAR, 2026-12-14"
+OI-180,Unlisted safe gate vectors of the new cells are undeclared,WP5 owner,S4 exit,"OPEN — recorded by S4-VAR, 2026-12-14"
 OI-202,Three knowledge tests depend on the order of the tests before them (PR-S4LOUT-006),Lead,S5 entry,"OPEN — recorded by OPS-CI-FAST, 2026-12-13"
