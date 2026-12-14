@@ -30,7 +30,7 @@ def test_every_ci_job_has_its_time_limit():
     jobs = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
     assert set(jobs) == set(JOB_LIMITS)                         # a new job must get a limit here too
     for name, minutes in JOB_LIMITS.items():
-        assert jobs[name].get("timeout-minutes") == minutes, name
+        assert jobs[name].get("timeout-minutes") == minutes, name   # for "test": per shard (OPS-CI-SHARD)
 
 
 def test_the_per_test_limit_is_300_seconds_with_no_method_pinned():
@@ -42,13 +42,14 @@ def test_the_per_test_limit_is_300_seconds_with_no_method_pinned():
 
 
 def test_both_parts_of_run_tests_list_the_slowest_tests():
-    lines = [ln for ln in RUN_TESTS.read_text(encoding="utf-8").splitlines() if ln.startswith("pytest ")]
+    lines = [ln for ln in RUN_TESTS.read_text(encoding="utf-8").splitlines()
+             if " pytest -q" in f" {ln.strip()}" and not ln.lstrip().startswith(("#", "echo"))]
     assert len(lines) == 2 and all("--durations=20" in ln for ln in lines), lines
 
 
 def _clean_env():
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB")}
+           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB", "PEEP_SHARD")}   # never inherit the CI shard (OPS-CI-SHARD)
     env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")
     return env
 

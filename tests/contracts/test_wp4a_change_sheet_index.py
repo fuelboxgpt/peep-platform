@@ -48,7 +48,8 @@ ROWS = rows()
 def collected_ids() -> set[str]:
     """Node IDs pytest collects for every file the sheet cites (collection only; no database needed)."""
     files = sorted({f for r in ROWS.values() for side in ("positive", "negative") for f, _, _ in NODE.findall(r[side])})
-    env = {k: v for k, v in os.environ.items() if k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB")}
+    # Collect unsharded: never inherit the CI shard, or only 1/N of the cited files is seen (OPS-CI-SHARD).
+    env = {k: v for k, v in os.environ.items() if k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB", "PEEP_SHARD")}
     env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "src"), env.get("PYTHONPATH", "")])
     run = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", *files],
                          cwd=ROOT, env=env, capture_output=True, text=True, check=False)

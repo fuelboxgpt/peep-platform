@@ -1,0 +1,178 @@
+{
+  "package": "topo.storage",
+  "version": "1.0.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "S4-BAT (S4-BAT, DR-082, PROPOSED). The battery string bat/string 1.0.0 (FIXTURE structure; Rev 3.0 gives none; owner answers Q1–Q8 (a) of 2026-12-14): one ECM position, one DC_BUS_2W port. Filed as conversion function DC_LINK, family BATTERY: the schema and the database allow no storage function (S4-BAT builder note). Methods: G-05 bat.* 1.0.0; rule bat.autonomy_vs_backup (HARD).",
+  "requires": [
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.1.0"
+    }
+  ],
+  "object_types": [
+    {
+      "key": "pos.battery",
+      "kind": "LEAF",
+      "label": "Battery position: the whole string as one ECM (no cells modelled; FIXTURE, Q2 a). Terminals POS and NEG. Role BATTERY: no component type is assignable to it yet (OI). S4-BAT, DR-082, PROPOSED",
+      "terminals": [
+        {
+          "name": "POS",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        },
+        {
+          "name": "NEG",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        }
+      ]
+    },
+    {
+      "key": "bat.string.stage",
+      "kind": "COMPOSITE",
+      "label": "Stage root of bat/string: one battery string with one DC port (DC_BUS_2W, BIDIR) (FIXTURE structure, no source gives one; owner answer Q2 (a) of 2026-12-14). sys.product_root 1.0.0 is unchanged and has no DC_BAT port. S4-BAT, DR-082, PROPOSED",
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        }
+      ],
+      "ports": [
+        {
+          "name": "DC",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "P",
+            "neg": "N"
+          },
+          "power_flow": "BIDIR"
+        }
+      ],
+      "slots": [
+        {
+          "name": "battery",
+          "type": "pos.battery",
+          "role": "BATTERY",
+          "ordinal": 1
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "battery.POS"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "battery.NEG"
+          ]
+        }
+      ]
+    }
+  ],
+  "topologies": [
+    {
+      "key": "bat",
+      "conversion_function": "DC_LINK",
+      "family": "BATTERY",
+      "isolation": "NONE",
+      "power_flow_capability": "BI",
+      "variant": "string",
+      "revision": "1.0.0",
+      "change_class": "MINOR",
+      "root": "bat.string.stage",
+      "operating_modes": [],
+      "constraints": [
+        {
+          "key": "bat.autonomy_vs_backup",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "STAGE",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "STAGE",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "param": "bat.string.autonomy",
+            "bind": "self"
+          },
+          "comparator": "GE",
+          "rhs": {
+            "param": "bat.string.t_backup",
+            "bind": "self"
+          },
+          "units": "s",
+          "context_mode": "EACH_CONTEXT",
+          "severity": "HARD",
+          "derived_inputs": [
+            "bat.string.autonomy"
+          ],
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "The battery's autonomy is at least the backup duration the system requires: autonomy ≥ backup_duration, a HARD constraint (G-05 item 9; E.13). The backup time is entered as a MIN requirement allocated to bat.string.t_backup (owner answer Q4 (a) of 2026-12-14). What backup time means, its context and load basis stay open (OI-009).",
+            "sources": [
+              "Rev 3.0 G-05 item 9",
+              "Rev 3.0 E.13",
+              "S4-BAT Q4 (a)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        }
+      ],
+      "method_bindings": [
+        {
+          "analysis": "BATTERY_ENERGY",
+          "required": false,
+          "candidates": [
+            {
+              "method": "bat.energy_nominal",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "BATTERY_AUTONOMY",
+          "required": true,
+          "candidates": [
+            {
+              "method": "bat.autonomy",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "BATTERY_DISCHARGE_ECM",
+          "required": false,
+          "candidates": [
+            {
+              "method": "bat.cp_discharge_ecm",
+              "version": "^1.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

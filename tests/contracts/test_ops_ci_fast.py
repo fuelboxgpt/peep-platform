@@ -169,12 +169,13 @@ def test_workflow_test_job_runs_the_parallel_suite_or_the_records_check():
     full = by_name["Full test suite (parallel part, then the tests marked serial)"]
     assert full["if"] == "needs.scope.outputs.scope != 'records'"
     assert full["run"].strip() == "bash tools/ci/run_tests.sh auto"
+    assert full["env"]["PEEP_SHARD"] == "${{ matrix.shard }}/3"          # OPS-CI-SHARD: one third per runner
     rec = by_name["Records-only change - contract tests, golden vectors and the dashboard generator"]
-    assert rec["if"] == "needs.scope.outputs.scope == 'records'"
+    assert rec["if"] == "needs.scope.outputs.scope == 'records' && matrix.shard == 1"
     assert "pytest -q tests/contracts tests/golden" in rec["run"]
     assert 'python tools/dashboard/status.py "$RUNNER_TEMP/dash"' in rec["run"]
     spike = by_name["GD-01 spike tests (optional extra spike-gd01)"]
-    assert spike["if"] == "needs.scope.outputs.scope != 'records'"
+    assert spike["if"] == "needs.scope.outputs.scope != 'records' && matrix.shard == 1"
 
 
 def test_dev_extra_has_pytest_xdist_and_the_serial_marker_is_registered():
@@ -202,7 +203,7 @@ def _clean_env():
     import os
 
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB")}
+           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB", "PEEP_SHARD")}   # never inherit the CI shard (OPS-CI-SHARD)
     env["PYTHONPATH"] = str(ROOT / "src")
     return env
 
