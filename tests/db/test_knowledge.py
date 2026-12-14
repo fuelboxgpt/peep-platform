@@ -35,18 +35,22 @@ def publish_all(conn, world, label="T1"):
 
 
 @pytest.fixture(params=["alone", "after_system_copies"])
-def others_published(request, conn, world):
-    """KB-5 (S4-FIX, OI-202, PR-S4LOUT-006): the R-03, R-04 and R-06 tests must hold whatever other tests published in
-    the same session database before them. ``after_system_copies`` publishes what ``test_ui01b_api.py`` publishes — a
-    SYSTEM copy of every shipped FIXTURE package (one already there is left as it is) — before the test body runs."""
-    if request.param == "after_system_copies":
-        from .api_support import PACKAGES
-        for ref in PACKAGES:
-            try:
-                publish(conn, world, None, load_file(FIX / f"{ref}.json"), system=True)
-            except PortError as e:
-                assert e.code == "PACKAGE_IMMUTABLE", e
-    return request.param
+def kb5(request, conn, world, sql):
+    """KB-5 (S4-FIX, OI-202, PR-S4LOUT-006): ``(conn, world, sql)`` for the R-03, R-04 and R-06 tests, which must hold
+    whatever other tests published before them. ``alone``: the session database as it is. ``after_system_copies``: a
+    private database (so the copies never reach other tests) holding what ``test_ui01b_api.py`` publishes — a SYSTEM
+    copy of every shipped FIXTURE package — before the test body runs."""
+    if request.param == "alone":
+        return conn, world, sql
+    from .api_support import PACKAGES
+    from .conftest import World, sql_runner
+    c2 = psycopg.connect(request.getfixturevalue("private_database"))
+    request.addfinalizer(c2.close)
+    sql2 = sql_runner(c2)
+    w2 = World(sql2, c2)
+    for ref in PACKAGES:
+        publish(c2, w2, None, load_file(FIX / f"{ref}.json"), system=True)
+    return c2, w2, sql2
 
 
 def count(sql, world, label, table, where="true", params=()):
@@ -189,7 +193,8 @@ def test_r03_ai_and_other_modules_cannot_write_knowledge(conn, world):
                       "VALUES (gen_random_uuid(), gen_random_uuid(), 'X', 'ENUM')")
 
 
-def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql, others_published):
+def test_r03_scope_comes_from_the_package_not_the_writer(kb5):
+    conn, world, sql = kb5
     # S4-FIX (OI-202): the rows of the packages this test published, not every row the tenant can read (SYSTEM copies
     # published by other tests in the same session database are visible too)
     pubs = publish_all(conn, world)
@@ -200,7 +205,8 @@ def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql, other
 
 
 # ------------------------------------------------------------------ R-04 cross-tenant references
-def test_r04_a_tenant_cannot_require_another_tenants_package(conn, world, others_published):
+def test_r04_a_tenant_cannot_require_another_tenants_package(kb5):
+    conn, world, _ = kb5
     # S4-FIX (OI-202): T1's vocabulary package has an id of its own, so no SYSTEM copy of vocab.porttypes 1.1.0 that
     # another test published can satisfy T2's requirement
     vocab = dict(copy.deepcopy(PORTTYPES), package=f"vocab.t1_{uuid.uuid4().hex[:6]}")
@@ -252,7 +258,8 @@ def test_r05_knowledge_rows_are_immutable_even_for_superuser(conn, world, databa
 
 
 # ------------------------------------------------------------------ R-06 one transaction
-def test_r06_failed_projection_leaves_nothing(conn, world, sql, others_published):
+def test_r06_failed_projection_leaves_nothing(kb5):
+    conn, world, sql = kb5
     publish_all(conn, world)
     clash = copy.deepcopy(INVERTERS)
     clash["version"] = "2.4.0"

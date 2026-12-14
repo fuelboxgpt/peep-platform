@@ -107,6 +107,28 @@ def database():
 
 
 @pytest.fixture
+def private_database():
+    """A fresh database of the test's own (S4-FIX, OI-202): for a test whose expectation depends on what no other test
+    has published (SYSTEM packages persist in the session database). Created and migrated like ``database``, dropped
+    after the test."""
+    name = f"peep_test_{uuid.uuid4().hex[:8]}"
+    dsn = migrate_new_database(DSN, name)
+    yield dsn
+    with psycopg.connect(DSN, autocommit=True) as admin:
+        admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
+def sql_runner(conn):
+    """sql(role, tenant, statement, params) in its own committed transaction on ``conn``; returns fetched rows."""
+    def run(role, tenant, statement, params=None, fetch=False):
+        ctx = release_unit_of_work(conn) if role == RELEASE_ROLE else unit_of_work(conn, role, tenant)
+        with ctx as c:
+            cur = c.execute(statement, params or ())
+            return cur.fetchall() if fetch else None
+    return run
+
+
+@pytest.fixture
 def conn(database):
     with psycopg.connect(database) as c:
         yield c
