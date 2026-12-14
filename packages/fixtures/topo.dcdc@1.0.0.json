@@ -1,0 +1,322 @@
+{
+  "package": "topo.dcdc",
+  "version": "1.0.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "S4-DCDC (S4-DCDC, DR-083, PROPOSED). FIXTURE non-isolated DC–DC converters (Rev 3.0 gives no structure; owner answers 1b 2a–8a of 2026-12-14): dcdc/boost 1.0.0 (G-06 SRC method) and dcdc/buck 1.0.0 (FIXTURE equations), each a half-bridge cell, one DC inductor and two DC_BUS_2W ports. No rule (Q5 a). The dual active bridge is not built (OI-186).",
+  "requires": [
+    {
+      "package_id": "topo.cells",
+      "version": "1.6.0"
+    },
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.1.0"
+    }
+  ],
+  "object_types": [
+    {
+      "key": "pos.dc_inductor",
+      "kind": "LEAF",
+      "label": "DC inductor of a DC–DC converter (the input inductor of the boost, the output inductor of the buck); terminals A and B. No component type is assignable to its roles yet (OI-187). S4-DCDC, DR-083, PROPOSED",
+      "terminals": [
+        {
+          "name": "A",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        },
+        {
+          "name": "B",
+          "nature": "POWER",
+          "direction": "PASSIVE"
+        }
+      ]
+    },
+    {
+      "key": "dcdc.boost.stage",
+      "kind": "COMPOSITE",
+      "label": "Stage root of dcdc/boost: one half-bridge cell and one DC inductor, low side (input) → high side (output), common negative rail; two DC_BUS_2W ports (FIXTURE structure, no source gives one; owner answer Q2 (a) of 2026-12-14). S4-DCDC, DR-083, PROPOSED",
+      "terminals": [
+        {
+          "name": "LO_P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "HI_P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        }
+      ],
+      "ports": [
+        {
+          "name": "DC_LO",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "LO_P",
+            "neg": "N"
+          },
+          "power_flow": "IN"
+        },
+        {
+          "name": "DC_HI",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "HI_P",
+            "neg": "N"
+          },
+          "power_flow": "OUT"
+        },
+        {
+          "name": "GATE_HI",
+          "type": "GATE_DRIVE",
+          "members": {
+            "ctrl": "cell.G_HI",
+            "ref": "cell.GR_HI"
+          }
+        },
+        {
+          "name": "GATE_LO",
+          "type": "GATE_DRIVE",
+          "members": {
+            "ctrl": "cell.G_LO",
+            "ref": "cell.GR_LO"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "name": "cell",
+          "type": "cell.halfbridge",
+          "ordinal": 1
+        },
+        {
+          "name": "l_in",
+          "type": "pos.dc_inductor",
+          "role": "INPUT_INDUCTOR",
+          "ordinal": 2
+        }
+      ],
+      "nets": [
+        {
+          "name": "HI_P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.HI_P",
+            "cell.P"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "cell.N"
+          ]
+        },
+        {
+          "name": "SW",
+          "domain": "SWITCHING_NODE",
+          "potential": "SWITCHING",
+          "members": [
+            "cell.MID",
+            "l_in.B"
+          ]
+        },
+        {
+          "name": "LO_P",
+          "domain": "DC_RAIL_LO",
+          "potential": "FLOATING",
+          "members": [
+            "self.LO_P",
+            "l_in.A"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "dcdc.buck.stage",
+      "kind": "COMPOSITE",
+      "label": "Stage root of dcdc/buck: one half-bridge cell and one DC inductor, high side (input) → low side (output), common negative rail; two DC_BUS_2W ports (FIXTURE structure, no source gives one; owner answer Q2 (a) of 2026-12-14). S4-DCDC, DR-083, PROPOSED",
+      "terminals": [
+        {
+          "name": "LO_P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "HI_P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        }
+      ],
+      "ports": [
+        {
+          "name": "DC_LO",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "LO_P",
+            "neg": "N"
+          },
+          "power_flow": "OUT"
+        },
+        {
+          "name": "DC_HI",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "HI_P",
+            "neg": "N"
+          },
+          "power_flow": "IN"
+        },
+        {
+          "name": "GATE_HI",
+          "type": "GATE_DRIVE",
+          "members": {
+            "ctrl": "cell.G_HI",
+            "ref": "cell.GR_HI"
+          }
+        },
+        {
+          "name": "GATE_LO",
+          "type": "GATE_DRIVE",
+          "members": {
+            "ctrl": "cell.G_LO",
+            "ref": "cell.GR_LO"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "name": "cell",
+          "type": "cell.halfbridge",
+          "ordinal": 1
+        },
+        {
+          "name": "l_out",
+          "type": "pos.dc_inductor",
+          "role": "OUTPUT_INDUCTOR",
+          "ordinal": 2
+        }
+      ],
+      "nets": [
+        {
+          "name": "HI_P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.HI_P",
+            "cell.P"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "cell.N"
+          ]
+        },
+        {
+          "name": "SW",
+          "domain": "SWITCHING_NODE",
+          "potential": "SWITCHING",
+          "members": [
+            "cell.MID",
+            "l_out.A"
+          ]
+        },
+        {
+          "name": "LO_P",
+          "domain": "DC_RAIL_LO",
+          "potential": "FLOATING",
+          "members": [
+            "self.LO_P",
+            "l_out.B"
+          ]
+        }
+      ]
+    }
+  ],
+  "topologies": [
+    {
+      "key": "dcdc",
+      "conversion_function": "DC_DC",
+      "family": "NON_ISOLATED",
+      "isolation": "NONE",
+      "power_flow_capability": "UNI",
+      "variant": "boost",
+      "revision": "1.0.0",
+      "change_class": "MINOR",
+      "root": "dcdc.boost.stage",
+      "operating_modes": [
+        {
+          "key": "BOOSTING",
+          "flow": {
+            "DC_LO": "IN",
+            "DC_HI": "OUT"
+          }
+        }
+      ],
+      "constraints": [],
+      "method_bindings": [
+        {
+          "analysis": "DCDC_CCM",
+          "required": true,
+          "candidates": [
+            {
+              "method": "dcdc.boost_ccm",
+              "version": "^1.0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "dcdc",
+      "conversion_function": "DC_DC",
+      "family": "NON_ISOLATED",
+      "isolation": "NONE",
+      "power_flow_capability": "UNI",
+      "variant": "buck",
+      "revision": "1.0.0",
+      "change_class": "MINOR",
+      "root": "dcdc.buck.stage",
+      "operating_modes": [
+        {
+          "key": "BUCKING",
+          "flow": {
+            "DC_HI": "IN",
+            "DC_LO": "OUT"
+          }
+        }
+      ],
+      "constraints": [],
+      "method_bindings": [
+        {
+          "analysis": "DCDC_CCM",
+          "required": true,
+          "candidates": [
+            {
+              "method": "dcdc.buck_ccm",
+              "version": "^1.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
