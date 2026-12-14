@@ -57,7 +57,8 @@ def _freeze_assessment(run) -> tuple[str, str]:
     if run is None:
         return "UNKNOWN", "no calculation run for this revision (S2-RUN-b)"
     if not run.current:
-        return "UNKNOWN", f"latest run {run.id} is stale (inputs or plan changed since the run)"
+        return "UNKNOWN", (f"latest run {run.id} is stale (inputs or plan changed since the run, or a result of it is "
+                           "stale: S4-FIX, OI-152)")
     if run.assessment is None:
         return "UNKNOWN", f"latest run {run.id} {run.status} without an assessment"
     basis = f"run {run.id} assessment {run.assessment} (current)"

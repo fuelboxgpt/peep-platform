@@ -1302,7 +1302,7 @@ class LatestRun:
 
     def line(self) -> str:
         return (f"RUN {self.id}: {self.status}, assessment {self.assessment or 'none'}, "
-                f"{'current' if self.current else 'STALE (inputs or plan changed since the run)'}")
+                f"{'current' if self.current else 'STALE (inputs or plan changed since the run, or a result of it is stale)'}")
 
 
 def latest_run(c, revision: UUID) -> LatestRun | None:
