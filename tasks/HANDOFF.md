@@ -1,9 +1,16 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~15:00 IST (Duet channel "peep-platform": S4-VAR built on task/S4-VAR; next the owner pushes, opens the PR and merges).
+Last updated: 2026-12-14 ~16:15 IST (Duet channel "peep-platform": PR #57/#58 S4-VAR merged; records only; next the CI-timeout pre-build check).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~15:00 IST) — read this first
+## 0. Latest state (2026-12-14 ~16:15 IST) — read this first
+
+**14 Dec ~16:15 IST (Duet channel "peep-platform", records only):** main = `3a4879d` (**PR #57 S4-VAR merged** by the
+owner, merge commit `6229777`; **PR #58** carried the S4VAR-N-02 records commit `0f85742`; PR #56 merged the PR #55
+records). This handoff and `tools/dashboard/status.py` record S4-VAR MERGED #57 and MERGE-S4VAR done; live dashboard
+uploaded. S4VAR-N-01, N-03…05 presented to the owner for sign-off (all recommended a); S4REC-N-01…04 and
+S4NPCW-N-01…05 still open. **Next:** the **CI-timeout** pre-build check (owner asked 14 Dec: `pytest-timeout` and/or
+sharding so `ci / test` fails fast with a traceback); no code before the owner's answers. After it, S4_PLAN row 8.
 
 **14 Dec ~15:00 IST (Duet channel "peep-platform", S4-VAR built):** owner pre-build card 13:59 IST: **Q1–Q8 all (a)**,
 "S4-VAR first" (the CI-timeout task comes after). **S4-VAR** built on `task/S4-VAR` (one `S4-VAR:` commit and one
