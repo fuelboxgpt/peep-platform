@@ -34,6 +34,21 @@ def publish_all(conn, world, label="T1"):
     return [publish(conn, world, label, p) for p in (PORTTYPES, CELLS, INVERTERS)]
 
 
+@pytest.fixture(params=["alone", "after_system_copies"])
+def others_published(request, conn, world):
+    """KB-5 (S4-FIX, OI-202, PR-S4LOUT-006): the R-03, R-04 and R-06 tests must hold whatever other tests published in
+    the same session database before them. ``after_system_copies`` publishes what ``test_ui01b_api.py`` publishes — a
+    SYSTEM copy of every shipped FIXTURE package (one already there is left as it is) — before the test body runs."""
+    if request.param == "after_system_copies":
+        from .api_support import PACKAGES
+        for ref in PACKAGES:
+            try:
+                publish(conn, world, None, load_file(FIX / f"{ref}.json"), system=True)
+            except PortError as e:
+                assert e.code == "PACKAGE_IMMUTABLE", e
+    return request.param
+
+
 def count(sql, world, label, table, where="true", params=()):
     """Rows of the tenant's own packages only: SYSTEM rows from other tests persist in the session database
     (PR-CL-11b-011)."""
@@ -175,7 +190,7 @@ def test_r03_ai_and_other_modules_cannot_write_knowledge(conn, world):
 
 
 @pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
-def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql):
+def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql, others_published):
     pubs = publish_all(conn, world)
     rows = sql("peep_wp4a", world.t["T1"]["tenant"], "SELECT DISTINCT scope, tenant_id FROM wp4a.terminal_def", fetch=True)
     assert rows == [("TENANT", world.t["T1"]["tenant"])]
@@ -184,7 +199,7 @@ def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql):
 
 # ------------------------------------------------------------------ R-04 cross-tenant references
 @pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
-def test_r04_a_tenant_cannot_require_another_tenants_package(conn, world):
+def test_r04_a_tenant_cannot_require_another_tenants_package(conn, world, others_published):
     publish_all(conn, world, "T1")
     with pytest.raises(PortError) as exc:
         publish(conn, world, "T2", CELLS)          # T2 cannot see T1's vocab.porttypes
@@ -229,7 +244,7 @@ def test_r05_knowledge_rows_are_immutable_even_for_superuser(conn, world, databa
 
 # ------------------------------------------------------------------ R-06 one transaction
 @pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
-def test_r06_failed_projection_leaves_nothing(conn, world, sql):
+def test_r06_failed_projection_leaves_nothing(conn, world, sql, others_published):
     publish_all(conn, world)
     clash = copy.deepcopy(INVERTERS)
     clash["version"] = "2.4.0"
