@@ -1,0 +1,603 @@
+{
+  "package": "methods.battery",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S4-BAT (S4-BAT, DR-082, PROPOSED). G-05 battery methods on the FIXTURE battery string bat.string.stage: bat.energy_nominal, bat.autonomy (closed form) and bat.cp_discharge_ecm (linear OCV), each on a new frozen kernel (owner answers Q1–Q8 (a) of 2026-12-14). Status DRAFT until the owner publishes it (DR-055 item 2). Equations and golden vectors SRC (Rev 3.0 Part G G-05); FIXTURE battery values only, no manufacturer or chemistry data (OI-008).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.12.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "bat.energy_nominal",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "bat.string.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "p_load",
+          "definition": "bat.string.p_load_ac",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "t",
+          "definition": "bat.string.t_backup",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "s",
+          "required": true
+        },
+        {
+          "name": "eta",
+          "definition": "bat.string.eta_to_ac",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "dod",
+          "definition": "bat.string.dod",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_rate",
+          "definition": "bat.string.k_rate",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_temp",
+          "definition": "bat.string.k_temp",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_age",
+          "definition": "bat.string.k_age",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "e_nom",
+          "definition": "bat.string.e_nom_required",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "J",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "e_nom[J] = f(p_load[W], t[s], eta, dod, k_rate, k_temp, k_age [1])",
+      "assumptions": [
+        "First-order energy balance through the conversion path: path efficiency and usable DOD (G-05 item 4)",
+        "k_rate, k_temp, k_age come from manufacturer constant-power discharge tables; 1.0 entered means not applied, never a guessed value (G-05 item 4; S4-BAT Q5 a: entered, an unknown is never defaulted)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G05-001",
+          "inputs": {
+            "p_load": 100000.0,
+            "t": 3600,
+            "eta": 0.95,
+            "dod": 0.8,
+            "k_rate": 1,
+            "k_temp": 1,
+            "k_age": 1
+          },
+          "expect": {
+            "outputs": {
+              "e_nom": 473684210.5
+            }
+          },
+          "tolerance_abs": 1.0,
+          "source": "worksheets TV-G05-001 (SRC, G-05 example: 131.5789 kWh = 473.684 MJ)"
+        },
+        {
+          "id": "TV-S4BAT-EN-01",
+          "inputs": {
+            "p_load": 100000.0,
+            "t": 3600,
+            "eta": 0.95,
+            "dod": 0.8,
+            "k_rate": 0.8,
+            "k_temp": 1,
+            "k_age": 1
+          },
+          "expect": {
+            "outputs": {
+              "e_nom": 592105263.2
+            }
+          },
+          "tolerance_abs": 1.0,
+          "source": "SRC G-05 example: FIXTURE k_rate 0.8 gives 164.47 kWh"
+        },
+        {
+          "id": "TV-S4BAT-EN-N1",
+          "inputs": {
+            "p_load": 100000.0,
+            "t": 3600,
+            "eta": 0.95,
+            "dod": 0,
+            "k_rate": 1,
+            "k_temp": 1,
+            "k_age": 1
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: DOD outside (0, 1]"
+        },
+        {
+          "id": "TV-S4BAT-EN-N2",
+          "inputs": {
+            "p_load": 100000.0,
+            "t": 3600,
+            "eta": 0.95,
+            "dod": 0.8,
+            "k_rate": 1,
+            "k_temp": 1,
+            "k_age": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: an unknown k factor is never defaulted (Q5 a)"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.bat_energy_nominal_v1_0_0:compute",
+        "source_sha256": "524fb475dd3f23f8194708e984a69e12ba3a27a130f8de190f253649255b467c"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-05",
+        "worksheets peep_methods.battery_energy_nominal",
+        "S4-BAT Q3 (a), Q5 (a)"
+      ]
+    },
+    {
+      "method": "bat.autonomy",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "bat.string.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "e_nom",
+          "definition": "bat.string.e_nom_installed",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "J",
+          "required": true
+        },
+        {
+          "name": "p_load",
+          "definition": "bat.string.p_load_ac",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "eta",
+          "definition": "bat.string.eta_to_ac",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "dod",
+          "definition": "bat.string.dod",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_rate",
+          "definition": "bat.string.k_rate",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_temp",
+          "definition": "bat.string.k_temp",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        },
+        {
+          "name": "k_age",
+          "definition": "bat.string.k_age",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "t_aut",
+          "definition": "bat.string.autonomy",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "s",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "t_aut[s] = f(e_nom[J], p_load[W], eta, dod, k_rate, k_temp, k_age [1])",
+      "assumptions": [
+        "The G-05 energy equation solved for t (G-05 item 8 'a closed-form energy estimate'; the rearrangement is DERIVED, S4-BAT Q3 a)",
+        "Same first-order basis as bat.energy_nominal; rate, temperature and ageing enter only through the k factors",
+        "The constant-power ECM discharge (bat.cp_discharge_ecm) is the L2 cross-check, not an input"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-S4BAT-AU-01",
+          "inputs": {
+            "e_nom": 473684210.5263158,
+            "p_load": 100000.0,
+            "eta": 0.95,
+            "dod": 0.8,
+            "k_rate": 1,
+            "k_temp": 1,
+            "k_age": 1
+          },
+          "expect": {
+            "outputs": {
+              "t_aut": 3600
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "DERIVED: the inverse of TV-G05-001 (131.5789 kWh at 100 kW → 1 h)"
+        },
+        {
+          "id": "TV-S4BAT-AU-02",
+          "inputs": {
+            "e_nom": 473684210.5263158,
+            "p_load": 100000.0,
+            "eta": 0.95,
+            "dod": 0.8,
+            "k_rate": 0.8,
+            "k_temp": 1,
+            "k_age": 1
+          },
+          "expect": {
+            "outputs": {
+              "t_aut": 2880
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "DERIVED: the same battery with FIXTURE k_rate 0.8 lasts 0.8 h"
+        },
+        {
+          "id": "TV-S4BAT-AU-N1",
+          "inputs": {
+            "e_nom": 473684210.5263158,
+            "p_load": 0,
+            "eta": 0.95,
+            "dod": 0.8,
+            "k_rate": 1,
+            "k_temp": 1,
+            "k_age": 1
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: P_AC ≤ 0"
+        },
+        {
+          "id": "TV-S4BAT-AU-N2",
+          "inputs": {
+            "e_nom": null,
+            "p_load": 100000.0,
+            "eta": 0.95,
+            "dod": 0.8,
+            "k_rate": 1,
+            "k_temp": 1,
+            "k_age": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.bat_autonomy_v1_0_0:compute",
+        "source_sha256": "d2e9b45c802212d3cd705af651162cd2353837cef3a00c826ab0bee3dca0977d"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-05",
+        "E.13 (battery.autonomy, DERIVED)",
+        "S4-BAT Q3 (a)"
+      ]
+    },
+    {
+      "method": "bat.cp_discharge_ecm",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "ITERATIVE_PROCEDURE",
+      "fidelity": "L2",
+      "applies_to": {
+        "object_type": "bat.string.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "p_bat",
+          "definition": "bat.string.p_bat",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "q",
+          "definition": "bat.string.capacity",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "C",
+          "required": true
+        },
+        {
+          "name": "r_int",
+          "definition": "bat.string.r_int",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "ohm",
+          "required": true
+        },
+        {
+          "name": "v_oc0",
+          "definition": "bat.string.v_oc0",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "k_oc",
+          "definition": "bat.string.k_oc",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "v_cut",
+          "definition": "bat.string.v_cutoff",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "soc_0",
+          "definition": "bat.string.soc_start",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "t_cut",
+          "definition": "bat.string.t_cutoff",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "s",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_end",
+          "definition": "bat.string.i_end",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "soc_end",
+          "definition": "bat.string.soc_end",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "t_cut[s], i_end[A], soc_end[1] = f(p_bat[W], q[C], r_int[ohm], v_oc0[V], k_oc[V], v_cut[V], soc_0[1])",
+      "assumptions": [
+        "Equivalent-circuit battery V = V_OC(SOC) − I·R under constant power, physical (smaller) current root (G-05)",
+        "Linear OCV V_OC = V_OC0 + k_OC·SOC (S4-BAT Q6 a); an OCV table waits for a battery component class",
+        "Ends at the cut-off voltage or at SOC 0; the time integral is taken over SOC (composite Simpson, 2000 intervals), so the result is independent of a time step (the worksheet's 5 s step gives 67.5 min, the limit is 67.45 min)",
+        "G-05 POWER_NOT_DELIVERABLE is returned as MODEL_NOT_APPLICABLE with a note naming the condition: the run status list has no POWER_NOT_DELIVERABLE (S4-BAT builder note, OI)",
+        "Fidelity L2 only with manufacturer parameters (G-05 item 12); FIXTURE values exercise the mathematics only"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-S4BAT-CP-01",
+          "inputs": {
+            "p_bat": 104200.0,
+            "q": 720000,
+            "r_int": 0.08,
+            "v_oc0": 520,
+            "k_oc": 160,
+            "v_cut": 500,
+            "soc_0": 1
+          },
+          "expect": {
+            "outputs": {
+              "t_cut": 4046.874,
+              "soc_end": 0.0
+            }
+          },
+          "tolerance_abs": 0.01,
+          "source": "SRC G-05 FIXTURE string (520 + 160·SOC V, 200 Ah, 80 mΩ, 104.2 kW, 500 V): 67.45 min at SOC 0; worksheet 67.5 min at its 5 s step"
+        },
+        {
+          "id": "TV-S4BAT-CP-02",
+          "inputs": {
+            "p_bat": 104200.0,
+            "q": 720000,
+            "r_int": 0.08,
+            "v_oc0": 520,
+            "k_oc": 160,
+            "v_cut": 510,
+            "soc_0": 1
+          },
+          "expect": {
+            "outputs": {
+              "soc_end": 0.039656863
+            }
+          },
+          "tolerance_abs": 1e-09,
+          "source": "DERIVED: cut-off at 510 V is reached at V_OC = V_cut + R·P/V_cut"
+        },
+        {
+          "id": "TV-G05-N1",
+          "inputs": {
+            "p_bat": 104200.0,
+            "q": 720000,
+            "r_int": 0.5,
+            "v_oc0": 300,
+            "k_oc": 0,
+            "v_cut": 100,
+            "soc_0": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "worksheets TV-G05-N1 (SRC: 300 V, 0.5 Ω, 104.2 kW is not deliverable; G-05 POWER_NOT_DELIVERABLE)"
+        },
+        {
+          "id": "TV-S4BAT-CP-N1",
+          "inputs": {
+            "p_bat": 104200.0,
+            "q": 720000,
+            "r_int": 0.5,
+            "v_oc0": 300,
+            "k_oc": 200,
+            "v_cut": 100,
+            "soc_0": 1
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "DERIVED: the voltage collapses at SOC 0.78, before the 100 V cut-off"
+        },
+        {
+          "id": "TV-S4BAT-CP-N2",
+          "inputs": {
+            "p_bat": 104200.0,
+            "q": 720000,
+            "r_int": 0.08,
+            "v_oc0": 520,
+            "k_oc": 160,
+            "v_cut": 500,
+            "soc_0": 0
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: SOC_0 outside (0, 1]"
+        },
+        {
+          "id": "TV-S4BAT-CP-N3",
+          "inputs": {
+            "p_bat": 104200.0,
+            "q": null,
+            "r_int": 0.08,
+            "v_oc0": 520,
+            "k_oc": 160,
+            "v_cut": 500,
+            "soc_0": 1
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.bat_cp_discharge_ecm_v1_0_0:compute",
+        "source_sha256": "f97b35cb33f6160359b812ef7aeda1fdcd311e99efc0ef2c9240026b5ceb226e"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-05",
+        "worksheets peep_methods.constant_power_discharge",
+        "S4-BAT Q3 (a), Q6 (a)"
+      ]
+    }
+  ]
+}
