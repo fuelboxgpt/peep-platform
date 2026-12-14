@@ -1,0 +1,463 @@
+{
+  "package": "methods.dcdc",
+  "version": "1.0.0",
+  "package_type": "METHOD",
+  "change_class": "MINOR",
+  "label": "S4-DCDC (S4-DCDC, DR-083, PROPOSED). G-06 DC–DC methods on two FIXTURE converter stages: dcdc.boost_ccm (equations and golden vector SRC, Rev 3.0 G-06 / TV-G06-001) and dcdc.buck_ccm (FIXTURE equations and vectors: the standard CCM buck relations, Rev 3.0 gives none; owner answer Q1 b of 2026-12-14), each on a new frozen kernel. dcdc.dab_phase_shift is not built (OI-186). Status DRAFT until the owner publishes it (DR-055 item 2).",
+  "requires": [
+    {
+      "package_id": "params.core",
+      "version": "1.13.0"
+    }
+  ],
+  "methods": [
+    {
+      "method": "dcdc.boost_ccm",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "dcdc.boost.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v_in",
+          "definition": "dcdc.boost.v_lo",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "v_out",
+          "definition": "dcdc.boost.v_hi",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "p",
+          "definition": "dcdc.boost.p",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "f_sw",
+          "definition": "dcdc.boost.f_sw",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "ripple",
+          "definition": "dcdc.boost.ripple_frac",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d",
+          "definition": "dcdc.boost.duty",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_in",
+          "definition": "dcdc.boost.i_in",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "di",
+          "definition": "dcdc.boost.di",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "l",
+          "definition": "dcdc.boost.l",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "H",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_pk",
+          "definition": "dcdc.boost.i_pk",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_l_rms",
+          "definition": "dcdc.boost.i_l_rms",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "d[1], i_in[A], di[A], l[H], i_pk[A], i_l_rms[A] = f(v_in[V], v_out[V], p[W], f_sw[Hz], ripple[1])",
+      "assumptions": [
+        "Continuous conduction, ideal switches, volt-second balance (G-06 items 2, 4)",
+        "Ripple fraction is a design variable: ΔI = r·I_in (G-06 item 4)",
+        "V_out ≤ V_in and r ≥ 2 (not CCM) are MODEL_NOT_APPLICABLE with a note (G-06 item 10; Q4 a)",
+        "Device stresses go to G-07 and the inductor design to G-10; no rule here (Q5 a)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-G06-001",
+          "inputs": {
+            "v_in": 480,
+            "v_out": 750,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": 0.3
+          },
+          "expect": {
+            "outputs": {
+              "d": 0.36,
+              "i_in": 217.083333333,
+              "di": 65.125,
+              "l": 0.0001326679463,
+              "i_pk": 249.645833333,
+              "i_l_rms": 217.895875163
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "worksheets TV-G06-001 (SRC, G-06 example: D 0.36, I_in 217.08 A, ΔI 65.12 A, L 133 µH, Î 249.65 A, I_L,rms 217.9 A)"
+        },
+        {
+          "id": "TV-S4DCDC-BO-N1",
+          "inputs": {
+            "v_in": 480,
+            "v_out": 480,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": 0.3
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "SRC G-06 item 10: boost with V_out ≤ V_in"
+        },
+        {
+          "id": "TV-S4DCDC-BO-N2",
+          "inputs": {
+            "v_in": 480,
+            "v_out": 750,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": 2.0
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "SRC G-06 item 10 (DCM detected): ripple fraction 2 reaches zero current"
+        },
+        {
+          "id": "TV-S4DCDC-BO-N3",
+          "inputs": {
+            "v_in": 480,
+            "v_out": 750,
+            "p": 104200.0,
+            "f_sw": 0,
+            "ripple": 0.3
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: f_sw ≤ 0"
+        },
+        {
+          "id": "TV-S4DCDC-BO-N4",
+          "inputs": {
+            "v_in": 480,
+            "v_out": 750,
+            "p": null,
+            "f_sw": 20000.0,
+            "ripple": 0.3
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.dcdc_boost_ccm_v1_0_0:compute",
+        "source_sha256": "de850847cfdf790b55e9099a78f44d6c396851a55ae7a610fb5c8aa0db838e9e"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-06",
+        "worksheets peep_methods.boost_ccm",
+        "S4-DCDC Q3 (a), Q4 (a)"
+      ]
+    },
+    {
+      "method": "dcdc.buck_ccm",
+      "version": "1.0.0",
+      "status": "DRAFT",
+      "kind": "SCALAR_EQUATION",
+      "fidelity": "L1",
+      "applies_to": {
+        "object_type": "dcdc.buck.stage"
+      },
+      "axis": "context",
+      "inputs": [
+        {
+          "name": "v_in",
+          "definition": "dcdc.buck.v_hi",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "v_out",
+          "definition": "dcdc.buck.v_lo",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "V",
+          "required": true
+        },
+        {
+          "name": "p",
+          "definition": "dcdc.buck.p",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "W",
+          "required": true
+        },
+        {
+          "name": "f_sw",
+          "definition": "dcdc.buck.f_sw",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "Hz",
+          "required": true
+        },
+        {
+          "name": "ripple",
+          "definition": "dcdc.buck.ripple_frac",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "required": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d",
+          "definition": "dcdc.buck.duty",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_out",
+          "definition": "dcdc.buck.i_out",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "di",
+          "definition": "dcdc.buck.di",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "l",
+          "definition": "dcdc.buck.l",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "H",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_pk",
+          "definition": "dcdc.buck.i_pk",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        },
+        {
+          "name": "i_l_rms",
+          "definition": "dcdc.buck.i_l_rms",
+          "bind": "self",
+          "form": "SCALAR",
+          "unit": "A",
+          "behaviour": "DERIVED"
+        }
+      ],
+      "dimensional_signature": "d[1], i_out[A], di[A], l[H], i_pk[A], i_l_rms[A] = f(v_in[V], v_out[V], p[W], f_sw[Hz], ripple[1])",
+      "assumptions": [
+        "FIXTURE equations: Rev 3.0 G-06 names dcdc.buck_ccm but gives no buck equation or vector; standard CCM buck relations D = V_out/V_in, L = V_out(1 − D)/(f_sw·ΔI) (owner answer Q1 b)",
+        "Continuous conduction, ideal switches; ΔI = r·I_out (the ripple fraction is a design variable)",
+        "V_in ≤ V_out and r ≥ 2 (not CCM) are MODEL_NOT_APPLICABLE with a note (Q4 a)",
+        "Device stresses go to G-07 and the inductor design to G-10; no rule here (Q5 a)"
+      ],
+      "numerical_policy": {
+        "dtype": "float64",
+        "reproducibility_class": "DETERMINISTIC",
+        "tolerance": {
+          "rel": 1e-12,
+          "abs": 1e-09
+        }
+      },
+      "errors": [
+        "UNKNOWN_INPUT",
+        "INVALID_INPUT",
+        "PARAM_RANGE_VIOLATION",
+        "MODEL_NOT_APPLICABLE"
+      ],
+      "test_vectors": [
+        {
+          "id": "TV-S4DCDC-BU-01",
+          "inputs": {
+            "v_in": 750,
+            "v_out": 480,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": 0.3
+          },
+          "expect": {
+            "outputs": {
+              "d": 0.64,
+              "i_out": 217.083333333,
+              "di": 65.125,
+              "l": 0.0001326679463,
+              "i_pk": 249.645833333,
+              "i_l_rms": 217.895875163
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "FIXTURE by hand (standard CCM buck): the TV-G06-001 boost run backwards, 750 V → 480 V; D 0.64"
+        },
+        {
+          "id": "TV-S4DCDC-BU-02",
+          "inputs": {
+            "v_in": 800,
+            "v_out": 600,
+            "p": 60000.0,
+            "f_sw": 50000.0,
+            "ripple": 0.4
+          },
+          "expect": {
+            "outputs": {
+              "d": 0.75,
+              "i_out": 100.0,
+              "di": 40.0,
+              "l": 7.5e-05,
+              "i_pk": 120.0,
+              "i_l_rms": 100.664459135
+            }
+          },
+          "tolerance_abs": 1e-06,
+          "source": "FIXTURE by hand: 800 V → 600 V, 60 kW, 50 kHz, r 0.4: D 0.75, ΔI 40 A, L 75 µH, I_L,rms √(100² + 40²/12) A"
+        },
+        {
+          "id": "TV-S4DCDC-BU-N1",
+          "inputs": {
+            "v_in": 750,
+            "v_out": 750,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": 0.3
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "FIXTURE negative vector: buck with V_in ≤ V_out"
+        },
+        {
+          "id": "TV-S4DCDC-BU-N2",
+          "inputs": {
+            "v_in": 750,
+            "v_out": 480,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": 2.5
+          },
+          "expect": {
+            "status": "MODEL_NOT_APPLICABLE"
+          },
+          "source": "FIXTURE negative vector: ripple fraction ≥ 2 is not CCM"
+        },
+        {
+          "id": "TV-S4DCDC-BU-N3",
+          "inputs": {
+            "v_in": -750,
+            "v_out": 480,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": 0.3
+          },
+          "expect": {
+            "status": "PARAM_RANGE_VIOLATION"
+          },
+          "source": "DERIVED negative vector: V_in ≤ 0"
+        },
+        {
+          "id": "TV-S4DCDC-BU-N4",
+          "inputs": {
+            "v_in": 750,
+            "v_out": 480,
+            "p": 104200.0,
+            "f_sw": 20000.0,
+            "ripple": null
+          },
+          "expect": {
+            "status": "UNKNOWN_INPUT"
+          },
+          "source": "DERIVED negative vector: UNKNOWN is never defaulted"
+        }
+      ],
+      "implementation": {
+        "entry": "peep.analysis.methods.kernels.dcdc_buck_ccm_v1_0_0:compute",
+        "source_sha256": "9c76ab039b5fbdaf0694ff618698064c2943ac9847ce296e3f6e914f82b0f4f5"
+      },
+      "sources": [
+        "Rev 3.0 Part G G-06 (method name only)",
+        "FIXTURE: standard CCM buck relations",
+        "S4-DCDC Q1 (b), Q3 (a), Q4 (a)"
+      ]
+    }
+  ]
+}
