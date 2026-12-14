@@ -13,9 +13,9 @@ records commit on the PR #55 records commit `4e687b5`, which is on `task/status-
 `stress.blocking_ttype` 1.0.0 on one new frozen kernel, the only `src/` file). Counts equal T2-A and T2-B by hand and
 through the API. Records `tasks/S4-VAR/` (TASK_BRIEF, DECISIONS with Q1–Q8 and S4VAR-N-01…05, RESULT_r1, REVIEW r1 not
 independent), `docs/adr/DR-081.md`, OI-177…180 opened. Targeted tests passed (contracts, golden, S4 DB files,
-shipped, ui01b); CI runs the full suite. **Open owner question S4VAR-N-02** (T-type TC-04: built as option 1, TC-04 off
-the T-type with OI-178; option 2 is one builder switch, `TTYPE_TC04`). **Next:** owner merges `task/status-s4-rec` (records
-PR #55) first, then pushes `task/S4-VAR`, PR, merge; answers S4VAR-N-01…05, S4REC-N-01…04, S4NPCW-N-01…05; then the
+shipped, ui01b); CI runs the full suite. **S4VAR-N-02 answered option 1** by the owner at 15:22 IST (TC-04 off the T-type,
+OI-178 for S4-FIX), as built. **Next:** owner merges `task/status-s4-rec` (records
+PR #55) first, then pushes `task/S4-VAR`, PR, merge; answers S4VAR-N-01, N-03…05, S4REC-N-01…04, S4NPCW-N-01…05; then the
 small CI-timeout task (pytest-timeout and `timeout-minutes` in `ci.yml`; no sharding).
 
 **14 Dec ~13:55 IST (Duet channel "peep-platform", records only):** main = `45a67f4` (**PR #55 S4-REC merged** by the
