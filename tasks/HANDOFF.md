@@ -1,9 +1,17 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~17:45 IST (Duet channel "peep-platform": S4-BAT built on task/S4-BAT; next the owner pushes and merges it).
+Last updated: 2026-12-14 ~18:30 IST (Duet channel "peep-platform": S4-BAT built; CI test job split over 3 shards on task/S4-BAT).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~17:45 IST) — read this first
+## 0. Latest state (2026-12-14 ~18:30 IST) — read this first
+
+**14 Dec ~18:30 IST (Duet channel "peep-platform", CI split on task/S4-BAT):** the first CI run of S4-BAT stopped at
+the 45-minute `test` limit while still running tests. Owner request 18:10 IST: `ci / test` is now a 3-shard matrix
+(`PEEP_SHARD=k/3`, round-robin by test file in the new `tests/conftest.py`; serial tests, ruff, OpenAPI, records check
+and GD-01 spike on shard 1 only; 45 min per shard). New `tests/contracts/test_ops_ci_shard.py`; `test_ops_ci_fast.py`
+and `test_ops_ci_timeout.py` updated. Contracts+golden 777 passed. Details `tasks/S4-BAT/CI_SHARD.md`. **Next:** owner
+fetches the updated `task/S4-BAT`, force-pushes it if the old one was pushed, CI on three runners, merge. If branch
+protection requires `test`, switch it to `test (1)`, `test (2)`, `test (3)`.
 
 **14 Dec ~17:45 IST (Duet channel "peep-platform", S4-BAT built):** owner pre-build card 17:01 IST: **Q1–Q8 all (a)**.
 **S4-BAT** (DR-082, G-05; G-06 follows as S4-DCDC under DR-083) built on `task/S4-BAT` on the PR #60 records commit
