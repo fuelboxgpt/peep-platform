@@ -203,7 +203,7 @@ def _clean_env():
     import os
 
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB")}
+           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB", "PEEP_SHARD")}   # never inherit the CI shard (OPS-CI-SHARD)
     env["PYTHONPATH"] = str(ROOT / "src")
     return env
 

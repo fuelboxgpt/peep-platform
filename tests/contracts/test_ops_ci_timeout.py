@@ -49,7 +49,7 @@ def test_both_parts_of_run_tests_list_the_slowest_tests():
 
 def _clean_env():
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB")}
+           if not k.startswith(("PYTEST_XDIST", "PYTEST_CURRENT")) and k not in ("PEEP_TEST_DSN", "PEEP_REQUIRE_DB", "PEEP_SHARD")}   # never inherit the CI shard (OPS-CI-SHARD)
     env["PATH"] = os.path.dirname(sys.executable) + os.pathsep + env.get("PATH", "")
     return env
 
