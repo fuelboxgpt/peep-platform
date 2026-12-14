@@ -184,7 +184,6 @@ def test_workflow_test_job_runs_the_parallel_suite_or_the_records_check():
     assert spike["if"] == "needs.scope.outputs.scope != 'records' && matrix.shard == 1"
 
 
-
 def test_workflow_test_job_checks_out_full_history_and_requires_it():
     """OPS-CI-HIST (owner answer Q1 a, PR-OPS-CI-HIST-001): the change-set tests run in CI and can never skip there."""
     job = _workflow()["jobs"]["test"]
@@ -203,16 +202,20 @@ CHANGE_SET_TESTS = {"bat": "test_change_set_", "dcdc": "test_change_set_", "fix"
 
 @pytest.mark.parametrize("task", sorted(CHANGE_SET_TESTS))
 def test_change_set_tests_skip_only_through_the_history_helper(task):
-    """OPS-CI-HIST (PR-OPS-CI-HIST-002): every skip in the nine change-set tests goes through skip_without_history."""
+    """OPS-CI-HIST (PR-OPS-CI-HIST-002, -007): the nine change-set tests skip only through skip_without_history."""
     import ast
 
     tree = ast.parse((ROOT / "tests" / "contracts" / f"test_s4{task}_packages.py").read_text(encoding="utf-8"))
     funcs = [f for f in tree.body if isinstance(f, ast.FunctionDef) and f.name.startswith(CHANGE_SET_TESTS[task])]
     assert len(funcs) == 1, [f.name for f in funcs]
-    calls = [c for c in ast.walk(funcs[0]) if isinstance(c, ast.Call)]
-    names = [ast.unparse(c.func) for c in calls]
+    names = [ast.unparse(n) for n in ast.walk(funcs[0]) if isinstance(n, (ast.Name, ast.Attribute))]
     assert "skip_without_history" in names
-    assert not [n for n in names if n.endswith("skip")], names             # pytest.skip, importorskip
+    # any other skip or xfail route, decorators included (pytest.skip, importorskip, mark.skip/skipif, xfail): PR-007
+    assert not [n for n in names if ("skip" in n or "xfail" in n) and n != "skip_without_history"], names
+    marks = [ast.unparse(a) for a in tree.body
+             if isinstance(a, (ast.Assign, ast.AnnAssign)) and "pytestmark" in ast.unparse(a).split("=")[0]]
+    assert not [m for m in marks if "skip" in m or "xfail" in m], marks
+
 
 def test_dev_extra_has_pytest_xdist_and_the_serial_marker_is_registered():
     import tomllib
