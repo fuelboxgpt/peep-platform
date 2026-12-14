@@ -1,8 +1,26 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 (Claude Code session: S4-FIX built by the builder agent, independent task-reviewer r1, PR open).
+Last updated: 2026-12-15 ~02:00 IST (S4-FIX merged PR #66; S4FIX-N-01…08 answered; records PR; next S4-REVIEW).
 Paste this file's link into a new chat and say "continue from the handoff".
-## 0. Latest state (2026-12-15) — read this first
+## 0. Latest state (2026-12-15 ~02:00 IST) — read this first
+
+**15 Dec ~02:00 IST (claude.ai chat, records only):** **S4-FIX merged in PR #66** by the owner (merge commit, main
+`cf442ae`, 01:31 IST). Owner ~01:55 IST: **S4FIX-N-01…08 all (a), as built** (`tasks/S4-FIX/DECISIONS.md`): OI-153
+closed (R11 equivalent; settles PR-S4FIX-001); OI-194 and OI-195 stay OPEN (OI-195 → a later test-maintenance task,
+each test on its own `private_database`). DR-086 stays PROPOSED until the stage review. Records-only commit on
+`task/status-s4-fix` (contracts+golden and the dashboard generator run). **Nothing from S4 is waiting for the owner
+except this records PR.** **Next:** owner merges the `task/status-s4-fix` PR; then **S4-REVIEW in a new chat**:
+`stage-reviewer` agent (Fable), SR-1 a (a section per S4 task), SR-2 a (independent Claude, no Codex), SR-3 a (8 WP4A
+IDs "not checkable"), against the five S4 exit criteria in `tasks/S4-entry/S4_PLAN.md`; max 3 rounds. DR-077…082 and
+DR-086 are decided at that review. Recommended after it: the OI-195/OI-202 test-maintenance task.
+**Found while running the records checks: OI-196 (OPEN).** `tests/contracts/test_s4fix_packages.py::test_change_set_…`
+fails on main in any checkout with full history: `git log --grep=^S4-FIX:` also matches the PR #66 merge commit
+`cf442ae` (its body is the PR title "S4-FIX: …"), and that merge shows packages and `src/` together. CI passes only
+because its checkout is shallow (the test skips). Fix (a): `--no-merges` in that git log call — a code change, so its
+own small task (full suite + independent review). Owner to decide: before S4-REVIEW, or with the test-maintenance
+task. Until fixed, expect exactly this one failure in `pytest -q` on the Windows clone.
+
+## 0-prev. State 2026-12-15 (S4-FIX build session)
 
 **15 Dec (Claude Code session; builder and task-reviewer agents; pushes with git/gh directly, no bundles):** PR #65
 merged (main `63d0751`). Owner 14 Dec 21:01 IST: **S4-FIX 1a–8a**, **SR-1 a, SR-2 a** (separate Claude reviewer,

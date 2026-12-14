@@ -36,3 +36,24 @@ recommended)
 | S4FIX-N-06 | The index check is in the shared terminal lookup, so the I-2 path resolver gives PATH_NOT_FOUND for an out-of-domain terminal too, and a terminal path with two index values (`AC[A,B]`) is refused the same way. A frozen revision answers REVISION_FROZEN first, as before | (a) as built; (b) only the NOT_CONNECTED route | (a) one consistent answer for a terminal path that does not exist |
 | S4FIX-N-08 | The sweep for the KB-5 kind of defect (a test that depends on what other tests published before it) ran every DB test with a SYSTEM copy of every shipped package already in the database, as `test_ui01b_api.py` leaves it. Six more tests fail then (names in OI-195); today they pass only because of test order. Your answer Q5 named three tests, so these six are recorded, not changed. (My first KB-5 test version itself published such copies into the shared database and so made two of them fail in the full suite; it now uses a private database.) | (a) fix them in a test-maintenance task, each on its own database with the new `private_database` fixture (recommended); (b) mark them `serial`; (c) leave them | (a) no more order dependence in the DB suite; (b) a slower serial part; (c) CI can fail at random when the test order changes |
 | S4FIX-N-07 | KB-6 "a_cu from another binding": no shipped design has two bindings that produce `a_cu`, so that half is tested on the function the selection service calls (`winding_check`) with FIXTURE outputs; the "another context" half is tested through the API (the S3-SEL core search) | (a) accept (built); (b) a later test with a two-inverter FIXTURE design through the API | (a) one test not through the public path (README self-check 3), said here; (b) a slow test with two stages, planned analyses and a selection |
+
+## Owner answers to S4FIX-N-01…08 (2026-12-15 ~01:55 IST, two cards in the chat after the PR #66 merge)
+
+All eight answered with the first option (as built / recommended):
+
+| ID | Answer | Effect |
+|---|---|---|
+| S4FIX-N-01 | (a) | T-type keeps `TC-04` on the inner positions S2, S3 and `ttype.tc04_outer` on the outer S1, S4; no new topology revision |
+| S4FIX-N-02 | (a) | a malformed slot list or a named slot that selects nothing is refused (ALLOCATION_TARGET_INVALID, 422); later structure changes report the instances stale |
+| S4FIX-N-03 | (a) | R11 accepted as an equivalent defect (no test can observe it); **OI-153 closed**; this also settles review finding PR-S4FIX-001 (R11 wording) |
+| S4FIX-N-04 | (a) | OI-194 stays open: add `slot` to the evaluator's `objects()` when a rule expression first selects objects over a bound structure |
+| S4FIX-N-05 | (a) | API field text of `current` kept as is; no contract change |
+| S4FIX-N-06 | (a) | the index check stays in the shared terminal lookup (one PATH_NOT_FOUND answer on every route) |
+| S4FIX-N-07 | (a) | the `a_cu` other-binding half stays tested on `winding_check` directly, as recorded |
+| S4FIX-N-08 | (a) | OI-195 stays open, to be fixed in a later test-maintenance task (each of the six tests on its own `private_database`) |
+
+DR-086 stays PROPOSED until the S4 stage review (S4-REVIEW), like DR-077…082. Nothing from S4-FIX is left for the owner.
+
+**Found after the merge (2026-12-15): OI-196.** The change-set contract test of this task also selects the PR #66 merge
+commit (its body starts with "S4-FIX:") and fails in a checkout with full history; CI is shallow and skips it. Recorded
+OPEN; fix (`--no-merges`) is a separate small code task.
