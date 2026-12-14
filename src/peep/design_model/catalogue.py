@@ -44,7 +44,7 @@ class ConfigOptionInfo:
 
 @dataclass(frozen=True)
 class TopologyInfo:
-    ref: str                           # e.g. "inv.vsi2l/3w@1.2.0"
+    ref: str                           # "<key>/<variant>@<semver>", e.g. "conv.example/variant@1.2.0"
     key: str
     variant: str
     revision: str

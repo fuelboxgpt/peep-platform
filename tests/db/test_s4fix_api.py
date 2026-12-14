@@ -421,9 +421,8 @@ def test_kb6_the_designed_copper_area_of_each_context_is_that_contexts_g10_outpu
     """Through the API: the S3-SEL core search on the S3-INT reference inverter. For each candidate core and each
     operating context, ``designed_a_cu`` equals the a_cu that G-10 (mag.inductor_design) gives in that context in a
     design run, and the reference's a_cu differs between contexts, so a value taken from another context would show."""
-    from .test_s3int_api import CAND, MAG_RULE, reference
+    from .test_s3int_api import CAND, L_OUT, MAG_RULE, reference
     from .test_s3sel_api import CORE_L, FLUX, IND_LOSS, load_variants
-    from .test_s3int_api import L_OUT
     s = stack
     rev, ids = reference(s)
     design_run = run(s, rev)

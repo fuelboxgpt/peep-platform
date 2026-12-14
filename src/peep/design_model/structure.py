@@ -882,8 +882,9 @@ class StructureServiceImpl:
         if p.element_class != ElementClass.TERMINAL:
             raise PortError("TERMINAL_NOT_FOUND", f"{path} is not a terminal path",
                             element_path=path)
-        row = c.execute("SELECT o.id, t.id, t.index_domain_id, o.object_type_id FROM wp4a.design_object o "
+        row = c.execute("SELECT o.id, t.id, t.index_domain_id, o.object_type_id, d.key FROM wp4a.design_object o "
                         "JOIN wp4a.terminal_def t ON t.object_type_id = o.object_type_id "
+                        "LEFT JOIN wp4a.index_domain d ON d.id = t.index_domain_id "
                         "WHERE o.design_revision_id = %s AND o.path = %s AND t.name = %s",
                         (revision, p.object_path, p.element.name)).fetchone()
         if not row:
@@ -893,6 +894,19 @@ class StructureServiceImpl:
         if bool(row[2]) != bool(idx):
             raise PortError("TERMINAL_NOT_FOUND", f"terminal {path}: index {'missing' if row[2] else 'not expected'}",
                             element_path=path)
+        if row[2]:
+            # S4-FIX, OI-156 (owner answer Q4 a): the index value must be one of the values of the terminal's index
+            # domain as resolved for its own stage (the nearest system or stage root above it), exactly as spelled;
+            # a value of another domain or another stage, or several values, is PATH_NOT_FOUND
+            (domains,) = c.execute(
+                "SELECT index_domains FROM wp4a.design_object WHERE design_revision_id = %s AND index_domains IS NOT NULL "
+                "AND (path = %s OR starts_with(%s, path || '/')) ORDER BY length(path) DESC LIMIT 1",
+                (revision, p.object_path, p.object_path)).fetchone() or (None,)
+            allowed = (domains or {}).get(row[4]) or []
+            if len(p.element.indices) != 1 or idx not in allowed:
+                raise PortError("PATH_NOT_FOUND", f"{path} not found: {idx!r} is not a value of index domain {row[4]} "
+                                f"({', '.join(allowed)}) at {p.object_path}", element_path=path,
+                                details={"element_path": path})
         return row[0], row[1], idx, row[3]
 
     # ------------------------------------------------------------------ I-2 path resolver

@@ -230,12 +230,17 @@ def component_positions(c, revision: UUID) -> dict[str, str]:
         "AND sd.component_role IS NOT NULL ORDER BY o.path", (revision,)).fetchall()}
 
 
-def objects_with_role(c, revision: UUID, stage: str, roles: tuple[str, ...]) -> list[str]:
-    """Paths of the design objects of stage ``stage`` whose slot has one of ``roles`` (WP5's topology rule instances)."""
+def objects_with_role(c, revision: UUID, stage: str, roles: tuple[str, ...],
+                      slots: tuple[str, ...] | None = None) -> list[str]:
+    """Paths of the design objects of stage ``stage`` whose slot has one of ``roles`` (WP5's topology rule instances)
+    and, when ``slots`` is given, whose slot name is one of ``slots`` — the exact slot name, never a prefix or a path
+    (S4-FIX, OI-178, owner answer Q1 a: the ``slot`` key of a selector filter)."""
     return [r[0] for r in c.execute(
         "SELECT o.path FROM wp4a.design_object o JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id "
-        "WHERE o.design_revision_id = %s AND o.path LIKE %s AND sd.component_role = ANY(%s) ORDER BY o.path",
-        (revision, stage.replace("%", r"\%").replace("_", r"\_") + "/%", list(roles))).fetchall()]
+        "WHERE o.design_revision_id = %s AND o.path LIKE %s AND sd.component_role = ANY(%s) "
+        "AND (%s::text[] IS NULL OR sd.slot_name = ANY(%s::text[])) ORDER BY o.path",
+        (revision, stage.replace("%", r"\%").replace("_", r"\_") + "/%", list(roles),
+         None if slots is None else list(slots), None if slots is None else list(slots))).fetchall()]
 
 
 def switching_cells(c, revision: UUID) -> list[dict[str, Any]]:

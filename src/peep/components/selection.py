@@ -30,8 +30,8 @@ itself raised (``EVALUATION_ERROR``). The screen covers the whole run, not only 
 change results anywhere downstream, and UNKNOWN is never defaulted. SOFT rule failures are kept as warnings. A
 structural finding the design itself has before any part is placed (CV-02, STRUCTURE_UNDETERMINED) cannot be the
 candidate's: it is reported to every candidate as a design finding, not a rejection (DR-072 item 4, a general rule kept
-by the owner, S4-LOUT Q3 (a)). On topology inv.vsi2l/3w 1.12.0 / 1.13.0 the output inductor ``l_out`` is in no net and
-gives two such findings; 1.14.0 connects it (DR-076), so those designs no longer have them.
+by the owner, S4-LOUT Q3 (a)). For example, a topology revision whose output inductor ``l_out`` is in no net gives two
+such findings; a later revision that connects it (DR-076) no longer has them.
 
 **Ranking** (``rank``). Pareto front over the objectives of the feasible candidates; a candidate is dominated when
 another is no worse in every objective and better in one (exact comparison of the stored floats). Equal objective vectors
@@ -361,13 +361,15 @@ def winding_check(target: str, slot: str, outputs: list[dict[str, Any]], binding
     for this core in its slot, per context (G-10 designs per operating point, the inductor has one winding). A context
     matches when the turns differ by less than 0.5 and the area by at most 0.1 %. ``fits`` is False when no context
     matches — the entered winding is not G-10's design of this core at any point; an applied selection then carries the
-    finding WINDING_NOT_DESIGNED_FOR_CORE (DR-072 item 8)."""
+    finding WINDING_NOT_DESIGNED_FOR_CORE (DR-072 item 8). The designed conductor area is the output named ``a_cu`` of
+    the same binding (the method run that designed the turns) in the same context — found by the method's output name,
+    never by a topology-specific definition key (S4-FIX, SG-7, owner answer Q6 a)."""
     per: dict[str, dict[str, Any]] = {}
     fits = False
     for o in outputs:
         if o["element_path"] == slot and o["definition"] == "pos.core_candidate.n_turns":
             ck = o["context_key"]
-            area = next((x["value"] for x in outputs if x["definition"] == "inv.vsi2l.stage.l_f_a_cu"
+            area = next((x["value"] for x in outputs if x["output"] == "a_cu" and x["binding_key"] == o["binding_key"]
                          and x["context_key"] == ck), None)
             e_n, e_a = _entered(bindings, f"pos.inductor.n_turns@{target}", ck), \
                 _entered(bindings, f"pos.inductor.a_cu@{target}", ck)

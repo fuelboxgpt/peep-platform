@@ -189,22 +189,31 @@ def test_r03_ai_and_other_modules_cannot_write_knowledge(conn, world):
                       "VALUES (gen_random_uuid(), gen_random_uuid(), 'X', 'ENUM')")
 
 
-@pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
 def test_r03_scope_comes_from_the_package_not_the_writer(conn, world, sql, others_published):
+    # S4-FIX (OI-202): the rows of the packages this test published, not every row the tenant can read (SYSTEM copies
+    # published by other tests in the same session database are visible too)
     pubs = publish_all(conn, world)
-    rows = sql("peep_wp4a", world.t["T1"]["tenant"], "SELECT DISTINCT scope, tenant_id FROM wp4a.terminal_def", fetch=True)
+    rows = sql("peep_wp4a", world.t["T1"]["tenant"], "SELECT DISTINCT scope, tenant_id FROM wp4a.terminal_def "
+               "WHERE package_version_id = ANY(%s)", ([p.package_version_id for p in pubs],), fetch=True)
     assert rows == [("TENANT", world.t["T1"]["tenant"])]
     assert pubs[2].topology_revisions
 
 
 # ------------------------------------------------------------------ R-04 cross-tenant references
-@pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
 def test_r04_a_tenant_cannot_require_another_tenants_package(conn, world, others_published):
-    publish_all(conn, world, "T1")
+    # S4-FIX (OI-202): T1's vocabulary package has an id of its own, so no SYSTEM copy of vocab.porttypes 1.1.0 that
+    # another test published can satisfy T2's requirement
+    vocab = dict(copy.deepcopy(PORTTYPES), package=f"vocab.t1_{uuid.uuid4().hex[:6]}")
+    cells = copy.deepcopy(CELLS)
+    (req,) = [r for r in cells["requires"] if r["package_id"] == "vocab.porttypes"]
+    req["package_id"] = vocab["package"]
+    publish(conn, world, "T1", vocab)
+    publish(conn, world, "T1", cells)                # T1 sees its own vocabulary
     with pytest.raises(PortError) as exc:
-        publish(conn, world, "T2", CELLS)          # T2 cannot see T1's vocab.porttypes
+        publish(conn, world, "T2", cells)          # T2 cannot see T1's vocabulary package
     assert_code(exc, "PACKAGE_SCHEMA_INVALID")
     assert "not published or not visible" in json.dumps(exc.value.details)
+    assert vocab["package"] in json.dumps(exc.value.details)
 
 
 def _open_package(su, tenant, ptype="TOPOLOGY"):
@@ -243,7 +252,6 @@ def test_r05_knowledge_rows_are_immutable_even_for_superuser(conn, world, databa
 
 
 # ------------------------------------------------------------------ R-06 one transaction
-@pytest.mark.serial   # OPS-CI-FAST (DR-087): fails when test_ui01b_api.py ran earlier in the same session (order-dependent, PR-S4LOUT-006)
 def test_r06_failed_projection_leaves_nothing(conn, world, sql, others_published):
     publish_all(conn, world)
     clash = copy.deepcopy(INVERTERS)
@@ -254,7 +262,9 @@ def test_r06_failed_projection_leaves_nothing(conn, world, sql, others_published
         publish(conn, world, "T1", clash)
     assert_code(exc, "PACKAGE_SCHEMA_INVALID")
     t = world.t["T1"]["tenant"]
-    assert sql("peep_wp2", t, "SELECT count(*) FROM wp2.package_version WHERE version='2.4.0'", fetch=True) == [(0,)]
+    # S4-FIX (OI-202): the tenant's own rows; a SYSTEM topo.inverters 2.4.0 published by another test is not this one
+    assert sql("peep_wp2", t, "SELECT count(*) FROM wp2.package_version WHERE version='2.4.0' AND tenant_id = %s",
+               (t,), fetch=True) == [(0,)]
     assert count(sql, world, "T1", "topology_revision") == 1
 
 

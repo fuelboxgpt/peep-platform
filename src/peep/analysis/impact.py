@@ -29,12 +29,15 @@ A published manifest that reads every context but predates the marker (``UNMARKE
 edited, DR-055) is not fingerprinted that way: a report on a revision that resolves one says INCOMPLETE with a note,
 never COMPLETE.
 
-**Run-level staleness** (S2: ``runs.latest_run().current``, the freeze checks, ``runs.stale_list``) is unchanged: a run
-is current when its whole input snapshot and plan hash equal the revision's now. The two agree in one direction: every
-value and plan entry a result fingerprints is part of the snapshot or the plan document, so a run with a stale result is
-never current; a run can be non-current with no stale result (an input that no result read changed, or a plan part no
-result depends on, such as the coverage statement). A run stored before this task has no rows: its results take the
-run-level answer and the report is INCOMPLETE (P.4 "an artefact with no input fingerprint").
+**Run-level staleness** (S2: ``runs.latest_run().current``, the freeze checks, ``runs.stale_list``): a run is current
+when its whole input snapshot and plan hash equal the revision's now **and none of its results is stale** (S4-FIX,
+OI-152, owner answer Q2 a). The hashes alone are not enough: when an allocation is deleted and saved again, the new
+constraint instance has the same rule and inputs, so the snapshot and the plan hash are as before, but the earlier run's
+result belongs to the deleted instance and is stale; such a run is not current, and a WORKING freeze no longer accepts it
+(``run_current`` false, P7 names the stale result). A run can be non-current with no stale result (an input that no
+result read changed, or a plan part no result depends on, such as the coverage statement). A FAILED run and a run stored
+before S3-IMP (no rows) keep the hash answer: their results take the run-level answer and the report is INCOMPLETE (P.4
+"an artefact with no input fingerprint").
 
 **Cache** (``wp5.stale_index``, ST-1). The computed staleness of the state with fingerprint F is written as a cache on
 a change event (a parameter save, ``rebuild_cache``); rows of other states are deleted. The API never answers from the
@@ -214,7 +217,7 @@ def stored_rows(c, run: UUID) -> list[InputRow]:
 class RunStaleness:
     run_id: UUID
     status: str
-    current: bool                                     # run-level (S2): snapshot and plan hash equal now
+    current: bool                                     # snapshot and plan hash equal now and no result stale (OI-152)
     fingerprinted: bool                               # the run stored wp5.run_input rows
     methods: dict[tuple[str, str], list[str]] = field(default_factory=dict)     # (binding key, context) -> reasons
     rules: dict[tuple[str, str | None], list[str]] = field(default_factory=dict)  # (instance id, context) -> reasons
@@ -369,10 +372,28 @@ def compute(c, revision: UUID) -> ImpactReport:
             else:
                 for (kind, key, ck), why in _propagate(stored, now, now_by_consumer).items():
                     (rs.methods if kind == "METHOD" else rs.rules)[(key, ck)] = why
+                if rs.methods or rs.rules:                # OI-152 (Q2 a): a run with a stale result is never current
+                    rs.current = False
             _expand(c, rs)
         out.append(rs)
     note = UNMARKED_NOTE.format(methods=", ".join(unmarked)) if unmarked else None
     return ImpactReport(revision, state, fp, out, "COMPLETE" if complete and not unmarked else "INCOMPLETE", note)
+
+
+def run_staleness(c, revision: UUID, run: UUID) -> RunStaleness | None:
+    """The staleness of one run of the revision (``compute``), or None when the run is not the revision's. For WP5's
+    run port (``runs.latest_run``, ``runs.stale_list``: the freeze link, S4-FIX OI-152). Call as ``peep_wp5``."""
+    return next((r for r in compute(c, revision).runs if r.run_id == run), None)
+
+
+def stale_result_lines(rs: RunStaleness) -> list[str]:
+    """P7 lines for a run whose inputs and plan are the revision's but whose results are stale (OI-152)."""
+    out = [f"STALE: rule {x['constraint_key']} at {x['stage_path']}" + (f" in {x['context_key']}" if x["context_key"]
+                                                                         else "")
+           + f" of run {rs.run_id} is stale: {'; '.join(x['reasons'])}" for x in rs.results]
+    out += [f"STALE: output {x['output']} of {x['binding_key']} in {x['context_key']} of run {rs.run_id} is stale: "
+            f"{'; '.join(x['reasons'])}" for x in rs.outputs]
+    return out
 
 
 # ---------------------------------------------------------------------- what-if (read-only)
