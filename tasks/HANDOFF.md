@@ -1,8 +1,26 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~02:00 IST (S4-FIX merged PR #66; S4FIX-N-01…08 answered; records PR; next S4-REVIEW).
+Last updated: 2026-12-15 ~04:10 IST (OPS-OI196 built and reviewed, PR #68 open; next S4-REVIEW).
 Paste this file's link into a new chat and say "continue from the handoff".
-## 0. Latest state (2026-12-15 ~02:00 IST) — read this first
+
+## 0-now. State at 2026-12-15 ~04:10 IST — read this first
+
+**PR #67 merged** (main `a2166f7`). Owner ~02:05 IST: **fix OI-196 first** (before S4-REVIEW), own small task.
+**OPS-OI196 built** on `task/OPS-OI196`: `--no-merges` in the change-set test of all nine S4 package test files
+(code commit `5f1c5e3`, then one records commit). Full suite on `5f1c5e3`: **3614 passed, 267 skipped + 3 serial
+passed, exit 0** (44 min). Independent task-reviewer r1 **ACCEPT_WITH_OBSERVATIONS** (no CRITICAL/MAJOR/MINOR,
+12 plants all killed), `tasks/OPS-OI196/REVIEW_claude_OPS-OI196_r1.md`. OI-196 row: FIXED, PROPOSED closed.
+**PR #68 open** — owner merges ("Create a merge commit") and answers two review questions:
+Q1 CI checkout depth for the change-set tests (PR-OPS-OI196-001: CI clone depth 1 → all nine skip in CI; (a)
+`fetch-depth: 0`, (b) local-only, written down, (c) leave); Q2 a later small task for the six silent skips (PR-002)
+and subject-only matching (PR-004) — fold into the OI-195 test-maintenance task or not.
+Dashboard: generator rows added (OPS-OI196 IN_REVIEW, MERGE-OI196 PENDING); **page not re-uploaded yet** — refresh at
+merge. **Next after the merge:** new chat → **S4-REVIEW** (`stage-reviewer` agent, SR-1…3 a, five S4 exit criteria).
+Note: in this session the custom agent types appeared only after a restart; if missing, launch a general-purpose
+agent (model opus/fable as the definition says) told to follow `.claude/agents/<name>.md`. Long test runs: give
+background commands a 2-hour timeout (a 10-minute one was cut off at 63 %).
+
+## 0. State (2026-12-15 ~02:00 IST)
 
 **15 Dec ~02:00 IST (claude.ai chat, records only):** **S4-FIX merged in PR #66** by the owner (merge commit, main
 `cf442ae`, 01:31 IST). Owner ~01:55 IST: **S4FIX-N-01…08 all (a), as built** (`tasks/S4-FIX/DECISIONS.md`): OI-153

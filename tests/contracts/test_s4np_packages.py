@@ -196,7 +196,7 @@ def test_change_set_adds_code_only_in_the_kernels_folder():
         if "not a git repository" in (e.stderr or ""):
             pytest.skip("not a git checkout (e.g. a git-archive copy)")
         raise
-    commits = _git("log", "--format=%H", "--grep=^S4-NP:", "HEAD").split()
+    commits = _git("log", "--no-merges", "--format=%H", "--grep=^S4-NP:", "HEAD").split()
     if shallow:
         cut = set(Path(_git("rev-parse", "--git-path", "shallow").strip()).read_text().split())
         if not commits or cut & set(commits):

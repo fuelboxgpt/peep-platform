@@ -218,7 +218,7 @@ def test_change_set_code_is_only_the_two_kernels():
         if "not a git repository" in (e.stderr or ""):
             pytest.skip("not a git checkout (e.g. a git-archive copy)")
         raise
-    commits = _git("log", "--format=%H", "--grep=^S4-DCDC:", "HEAD").split()
+    commits = _git("log", "--no-merges", "--format=%H", "--grep=^S4-DCDC:", "HEAD").split()
     if shallow:
         cut = set(Path(_git("rev-parse", "--git-path", "shallow").strip()).read_text().split())
         if not commits or cut & set(commits):
