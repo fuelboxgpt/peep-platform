@@ -1,9 +1,20 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~21:30 IST (Duet channel "peep-platform": S4-DCDC built on task/S4-DCDC).
+Last updated: 2026-12-14 ~20:50 IST (Claude Code, owner's laptop session: S4-DCDC merged PR #64; S4DCDC-N sign-offs; S4-FIX pre-build card).
 Paste this file's link into a new chat and say "continue from the handoff".
+## 0. Latest state (2026-12-14 ~20:50 IST) — read this first
 
-## 0. Latest state (2026-12-14 ~21:30 IST) — read this first
+**14 Dec ~20:50 IST (Claude Code session on the owner's laptop, records only):** **S4-DCDC merged in PR #64** by the
+owner (merge commit, main `e21a5ce`, 20:40 IST; PR #63 merged the S4-BAT records). Owner ~20:45 IST:
+**S4DCDC-N-01…05 all (a), keep as built**, and **DR-083 ACCEPTED** at the owner's word (`tasks/S4-DCDC/DECISIONS.md`,
+`docs/adr/DR-083.md`, registers rebuilt). DR-077…082 stay PROPOSED until the S4 stage review; the stage review still
+covers DR-083. Clock note: the entry below stamped "~21:30 IST" was written before 20:40 IST (PR #64 contains it).
+This handoff and `tools/dashboard/status.py` record S4-DCDC MERGED #64, MERGE-S4DCDC done, S4-FIX IN_PROGRESS
+(pre-build card). Records-only commit on `task/status-s4-dcdc` (contracts+golden and the dashboard generator run).
+**Next:** owner merges the `task/status-s4-dcdc` PR (records-only CI path); answers the **S4-FIX** pre-build card
+(OI-152, OI-153, OI-156, OI-178, test isolation, `vsi2l` strings in `src/`); no S4-FIX code before the answers. Then
+S4-FIX build, then a truly independent review of S4-FIX and the whole S4 stage (S4-REVIEW, DR-061) against the five S4
+exit criteria. Owner answers S4NPCW-N-01…05, S4REC-N-01…04, S4VAR-N-01 and N-03…05 are still open.
 
 **14 Dec ~21:30 IST (Duet channel "peep-platform", S4-DCDC built):** owner 20:13 IST: **Q1 b** (boost + buck; DAB to
 an open issue), **Q2–Q8 a**. **S4-DCDC** (DR-083, G-06) built on `task/S4-DCDC` on the PR #62 records commit

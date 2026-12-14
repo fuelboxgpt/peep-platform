@@ -29,3 +29,20 @@
   positive rail, so `LO_P` is FLOATING. (a) keep; (b) add a potential value (contract change).
 - **S4DCDC-N-05 Both stages need `reverse_path_impl` on the half-bridge cell to resolve.** As for every stage built on
   `cell.halfbridge`, the API test sets CO_PACKED_DIODE. (a) keep; (b) give `topo.dcdc` a default.
+
+## Owner answers to the end-of-task notes (2026-12-14 ~20:45 IST)
+
+Owner, after PR #64 merged: "Record my sign-offs on S4DCDC-N-01 to N-05 ((a) / keep as built for all five) so DR-083
+moves from PROPOSED to ACCEPTED."
+
+| Note | Answer | Effect |
+|---|---|---|
+| S4DCDC-N-01 buck is a FIXTURE | (a) keep | buck stays FIXTURE until a source document gives a buck |
+| S4DCDC-N-02 CCM test is the ripple fraction alone | (a) keep | r ≥ 2 refused, no margin |
+| S4DCDC-N-03 DC inductor position has no component type | (a) keep | OI-187 stays open |
+| S4DCDC-N-04 low-side rail FLOATING in DC_RAIL_LO | (a) keep | no contract change |
+| S4DCDC-N-05 `reverse_path_impl` needed on the half-bridge cell | (a) keep | no default in `topo.dcdc` |
+
+DR-083 is **ACCEPTED** by this answer (owner instruction). Note: DR-077…082 stay PROPOSED until the S4 stage review;
+DR-083 is accepted ahead of it at the owner's word, and the stage review still covers it.
+
