@@ -32,7 +32,14 @@ jobs:
   test:
     needs: scope
     runs-on: ubuntu-latest
-    timeout-minutes: 45                   # OPS-CI-TIMEOUT (DR-088, Q2 a); one test is stopped sooner by pytest-timeout (Q1 a)
+    timeout-minutes: 45                   # OPS-CI-TIMEOUT (DR-088, Q2 a), per shard; one test is stopped sooner by pytest-timeout (Q1 a)
+    # OPS-CI-SHARD (owner request 2026-12-14): the parallel suite is split over three runners, round-robin by test file
+    # (PEEP_SHARD, tests/conftest.py); the serial tests, the records check, ruff, the OpenAPI check and the GD-01 spike
+    # run on shard 1 only. Each shard reports as its own check, "test (1)", "test (2)" and "test (3)".
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:16
@@ -51,22 +58,26 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests migrations tools
-      - run: python -m peep.api.openapi --check
+      - if: matrix.shard == 1
+        run: ruff check src tests migrations tools
+      - if: matrix.shard == 1
+        run: python -m peep.api.openapi --check
       # OPS-CI-FAST (DR-087, owner answer Q2 a): the suite runs in parallel (pytest-xdist, one fresh database per
       # worker; the migration runs under one advisory lock, tests/db/conftest.py), then the tests marked `serial`.
       - name: Full test suite (parallel part, then the tests marked serial)
         if: needs.scope.outputs.scope != 'records'
+        env:
+          PEEP_SHARD: "${{ matrix.shard }}/3"
         run: bash tools/ci/run_tests.sh auto
       - name: Records-only change - contract tests, golden vectors and the dashboard generator
-        if: needs.scope.outputs.scope == 'records'
+        if: needs.scope.outputs.scope == 'records' && matrix.shard == 1
         run: |
           pytest -q tests/contracts tests/golden
           python tools/dashboard/status.py "$RUNNER_TEMP/dash"
       # GD-01 spike (owner answer Q5): install the optional CEL extra and run the spike tests and the quick
       # measurement; a missing engine fails here instead of skipping. Production dependencies are unchanged.
       - name: GD-01 spike tests (optional extra spike-gd01)
-        if: needs.scope.outputs.scope != 'records'
+        if: needs.scope.outputs.scope != 'records' && matrix.shard == 1
         env:
           PEEP_REQUIRE_SPIKE: "1"
         run: |
