@@ -30,3 +30,8 @@
 - **S4REC-N-04 Overlap method required.** DC_SOURCE_VOLTAGE (`rec.six_pulse_with_overlap`) is required, so a design
   without L_c and I_d is never FEASIBLE; enter L_c = 0 for an ideal bridge. DC_SOURCE_RECTIFIER_IDEAL is optional.
   (a) keep; (b) make the ideal method the required one.
+
+## Owner answers to the end-of-task notes (2026-12-14 21:01 IST)
+
+Owner: "Remaining S4 builder notes sign-off: Approved (a) / keep as built". **S4REC-N-01…04: all (a), as built.**
+DR-080 stays PROPOSED until the S4 stage review (as DR-077, DR-078, DR-082).

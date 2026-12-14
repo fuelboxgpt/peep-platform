@@ -1,8 +1,23 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~20:50 IST (Claude Code, owner's laptop session: S4-DCDC merged PR #64; S4DCDC-N sign-offs; S4-FIX pre-build card).
+Last updated: 2026-12-15 (Claude Code session: S4-FIX built by the builder agent, independent task-reviewer r1, PR open).
 Paste this file's link into a new chat and say "continue from the handoff".
-## 0. Latest state (2026-12-14 ~20:50 IST) — read this first
+## 0. Latest state (2026-12-15) — read this first
+
+**15 Dec (Claude Code session; builder and task-reviewer agents; pushes with git/gh directly, no bundles):** PR #65
+merged (main `63d0751`). Owner 14 Dec 21:01 IST: **S4-FIX 1a–8a**, **SR-1 a, SR-2 a** (separate Claude reviewer,
+no Codex), **SR-3 a** (8 WP4A IDs "not checkable"); **S4NPCW-N-01…05, S4REC-N-01…04, S4VAR-N-01, N-03…05 approved as
+built** (DR-079…081 stay PROPOSED to the stage review). **S4-FIX** built on `task/S4-FIX` (DR-086): slot key in the
+rule selector, `topo.inverters` 2.19.0 + `params.core` 1.14.0 (T-type TC-04 inner, `ttype.tc04_outer` outer;
+packages-only commit), OI-152 run currency in the run port (freeze, P8, API), OI-156 PATH_NOT_FOUND, r03/r04/r06
+independent (serial 6 → 3), no `vsi2l`/`npc3l`/`ttype3l` in `src/` outside frozen kernels. Full suite on `711ce10`:
+3614 passed, 267 skipped + 3 serial passed. Independent task-reviewer r1 **ACCEPT_WITH_OBSERVATIONS** (1 MINOR
+PR-S4FIX-001 on the R11 equivalence wording, 8 observations), `tasks/S4-FIX/REVIEW_claude_S4FIX_r1.md`. **Next:** owner
+answers S4FIX-N-01…08 (N-03 = R11 accepted as equivalent with the unit/kind/applies_to condition), merges the S4-FIX
+PR; then **S4-REVIEW** in a fresh session (stage-reviewer agent, SR-1…3 a, five exit criteria). OI-195: six more DB
+tests are order-dependent on main too (CI can fail at random) — a test-maintenance task is recommended.
+
+## 0a. Earlier state (2026-12-14 ~20:50 IST)
 
 **14 Dec ~20:50 IST (Claude Code session on the owner's laptop, records only):** **S4-DCDC merged in PR #64** by the
 owner (merge commit, main `e21a5ce`, 20:40 IST; PR #63 merged the S4-BAT records). Owner ~20:45 IST:

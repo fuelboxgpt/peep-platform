@@ -113,7 +113,7 @@ class PackageVersionRef:
 
 @dataclass(frozen=True)
 class TopologyRevisionRef:
-    """``"<key>/<variant>@<semver>"``, e.g. ``inv.vsi2l/3w@1.0.0`` (S1 §7.1)."""
+    """``"<key>/<variant>@<semver>"``, e.g. ``conv.example/variant@1.0.0`` (S1 §7.1)."""
 
     text: str
 

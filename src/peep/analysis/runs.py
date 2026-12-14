@@ -1302,20 +1302,25 @@ class LatestRun:
 
     def line(self) -> str:
         return (f"RUN {self.id}: {self.status}, assessment {self.assessment or 'none'}, "
-                f"{'current' if self.current else 'STALE (inputs or plan changed since the run)'}")
+                f"{'current' if self.current else 'STALE (inputs or plan changed since the run, or a result of it is stale)'}")
 
 
 def latest_run(c, revision: UUID) -> LatestRun | None:
-    """The latest run of the revision, its assessment and whether it is current (its input snapshot and plan hashes
-    equal the revision's now). Call as ``peep_wp5``."""
+    """The latest run of the revision, its assessment and whether it is current: its input snapshot and plan hashes
+    equal the revision's now and none of its results is stale (the impact engine; S4-FIX, OI-152, owner answer Q2 a).
+    A FAILED run keeps the hash answer. Call as ``peep_wp5``."""
     r = c.execute("SELECT id, status, input_snapshot_hash, plan_hash FROM wp5.calculation_run "
                   "WHERE design_revision_id = %s ORDER BY completed_at DESC, id LIMIT 1", (revision,)).fetchone()
     if r is None:
         return None
     with as_module(c, "peep_wp2"):
         a = wp2_evidence.assessment_of(c, r[0])
-    return LatestRun(r[0], r[1], a[0] if a else None,
-                     (r[2].strip(), r[3].strip()) == snapshot(c, revision), a[3] if a else None)
+    current = (r[2].strip(), r[3].strip()) == snapshot(c, revision)
+    if current and r[1] != "FAILED":
+        from peep.analysis import impact  # impact imports this module
+        st = impact.run_staleness(c, revision, r[0])
+        current = st is None or st.current
+    return LatestRun(r[0], r[1], a[0] if a else None, current, a[3] if a else None)
 
 
 # ---------------------------------------------------------------------- WP5's port for the RELEASE freeze and replay (S2-REL)
@@ -1330,7 +1335,7 @@ def _run_inputs_document(c, run_artifact: UUID | None) -> dict[str, Any] | None:
 
 def stale_list(c, revision: UUID, run: UUID) -> list[str]:
     """What changed since ``run``: every input binding added, removed or changed, and a plan change (P7 findings,
-    S2REL-N-05). Call as ``peep_wp5``."""
+    S2REL-N-05); when neither changed, every stale result of the run (S4-FIX, OI-152). Call as ``peep_wp5``."""
     r = c.execute("SELECT input_snapshot_hash, plan_hash, outputs_artifact_id FROM wp5.calculation_run WHERE id = %s",
                   (run,)).fetchone()
     inputs = gather_inputs(c, revision)
@@ -1359,6 +1364,10 @@ def stale_list(c, revision: UUID, run: UUID) -> list[str]:
     res = _resolutions(c, revision)
     if sha256_hex(plan_document(c, revision, inputs, res)) != r[1].strip():
         out.append(f"STALE: plan changed since run {run} (methods, rule instances, their units or operating points)")
+    if not out:                                          # OI-152: inputs and plan as before, but a result is stale
+        from peep.analysis import impact
+        st = impact.run_staleness(c, revision, run)
+        out += impact.stale_result_lines(st) if st else []
     return out
 
 

@@ -28,7 +28,8 @@ def test_every_shipped_package_has_a_label_and_its_requirements_are_shipped():
     # S4-VAR topo.cells 1.6.0, params.core 1.11.0, methods.npc 1.2.0 and topo.inverters 2.18.0 (DR-081)
     # S4-BAT params.core 1.12.0, methods.battery 1.0.0 and topo.storage 1.0.0 (DR-082)
     # S4-DCDC params.core 1.13.0, methods.dcdc 1.0.0 and topo.dcdc 1.0.0 (DR-083)
-    assert len(good) == 57 and problems == []   # S4-REC adds three (DR-080)
+    # S4-FIX params.core 1.14.0 and topo.inverters 2.19.0 (DR-086)
+    assert len(good) == 59 and problems == []   # S4-REC adds three (DR-080)
     refs = {f"{p['package']}@{p['version']}" for _, p in good}
     for _, p in good:
         assert p.get("label"), p["package"]

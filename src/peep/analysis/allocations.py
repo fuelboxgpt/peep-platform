@@ -8,7 +8,7 @@ An allocation ties a requirement of the design revision to the design (DR-057 it
   with that input sourced from the requirement.
 * **DERIVED** — the requirement feeds an input of the method that answers an analysis of the plan; the method's output
   becomes a requirement on another quantity, which is checked: ``checked  GE|LE  output`` per operating point (e.g.
-  ``port.dc_bus.v_dc_lo`` at ``self:DC_IN`` GE ``inv.vsi2l.stage.v_dc_min`` from ``dc.min_voltage_2l``). The compiled
+  ``port.dc_bus.v_dc_lo`` at ``self:DC_IN`` GE the minimum DC voltage the stage's DC-link method gives). The compiled
   instance is a generated rule (source kind REQUIREMENT) that is validated against the constraint-definition schema
   and type-checked before it is stored (I-11 "compiles").
 

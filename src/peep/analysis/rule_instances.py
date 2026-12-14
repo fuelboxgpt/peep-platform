@@ -6,7 +6,9 @@ instantiate STAGE-scoped rules; a topology rule with ``scope_kind`` OBJECT is in
 (OI-070 "topology rules instantiate against design objects without an allocation"; NEW, PROPOSED, DR-066 item 8):
 
 * the rule comes from the stage's pinned topology revision (lockfile section B);
-* its ``scope_selector`` role filter selects the objects of the stage (WP4A's port), one instance per object;
+* its ``scope_selector`` role filter selects the objects of the stage (WP4A's port), one instance per object; a
+  ``slot`` key in the filter (comma-separated slot names, exact match) narrows it to those positions (S4-FIX, OI-178,
+  owner answer Q1 a: the T-type TC-04 outer S1, S4 and inner S2, S3);
 * the instance's ``stage_path`` is the object's path (the rule's ``self``), ``rule_stage_path`` the stage; binds written
   ``stage`` / ``stage:PORT`` / ``stage/CHILD`` in the topology are compiled to element paths of that stage;
 * the run evaluates each instance like any other (``runs.check_rules``), so each object gets its own result, margin and
@@ -76,13 +78,42 @@ def _rule(c, revision: UUID, stage: str, key: str) -> dict[str, Any]:
     return rule
 
 
+def _slot_names(filt: dict[str, Any], key: str) -> tuple[str, ...] | None:
+    """The ``slot`` key of a selector filter (S4-FIX, OI-178, owner answer Q1 a): comma-separated slot names, each
+    matched exactly against the slot name (``S1`` never selects ``S10``). None when the filter has no ``slot`` key. An
+    empty list, an empty, padded or repeated name is refused (ALLOCATION_TARGET_INVALID), never read loosely."""
+    if "slot" not in filt:
+        return None
+    raw = filt["slot"]
+    names = raw.split(",") if isinstance(raw, str) else []
+    if not names or any(not n or n != n.strip() for n in names) or len(set(names)) != len(names):
+        raise PortError("ALLOCATION_TARGET_INVALID", f"{key}: the slot filter {raw!r} is not a comma-separated list of "
+                        "distinct slot names", details={"constraint_key": key, "slot": str(raw)})
+    return tuple(names)
+
+
+def _slot_of(path: str) -> str:
+    """The slot name of a design object path: its last segment without the index (``…/leg[A]/S1`` → ``S1``)."""
+    return path.rsplit("/", 1)[-1].split("[", 1)[0]
+
+
 def compiled(c, revision: UUID, stage: str, key: str) -> tuple[list[str], dict[str, Any]]:
-    """(selected object paths, compiled definition) of rule ``key`` at ``stage``. Call as ``peep_wp5``."""
+    """(selected object paths, compiled definition) of rule ``key`` at ``stage``: the objects of the stage whose slot
+    has the filter's role (one role or a role list) and, with a ``slot`` key, one of its slot names; a slot name that
+    selects no object of those roles is ALLOCATION_TARGET_INVALID (a rule never silently covers fewer positions than it
+    names). Call as ``peep_wp5``."""
     rule = _rule(c, revision, stage, key)
-    role = (rule["scope_selector"].get("filter") or {}).get("role")
+    filt = rule["scope_selector"].get("filter") or {}
+    role = filt.get("role")
     roles = tuple(role) if isinstance(role, list) else (role,) if isinstance(role, str) else ()
+    slots = _slot_names(filt, key)
     with as_module(c, "peep_wp4a"):
-        objects = wp4a_port.objects_with_role(c, revision, stage, roles)
+        objects = wp4a_port.objects_with_role(c, revision, stage, roles, slots)
+    missing = [n for n in slots or () if n not in {_slot_of(p) for p in objects}]
+    if missing:
+        raise PortError("ALLOCATION_TARGET_INVALID", f"{key}: slot {', '.join(missing)} of the selector selects no "
+                        f"object with role {' or '.join(roles) or '(none)'} at {stage}",
+                        details={"constraint_key": key, "slot": ",".join(missing)})
     definition = _compile({k: copy.deepcopy(v) for k, v in rule.items() if k != "scope_selector"}, stage)
     return objects, definition
 

@@ -192,10 +192,7 @@ SERIAL = {
     "tests/db/test_hardening.py::test_001_app_role_without_set_role_has_no_access",
     "tests/db/test_hardening.py::test_001_app_role_can_switch_to_a_module_role",
     "tests/db/test_hardening.py::test_019_migration_refuses_unsafe_existing_roles",
-    "tests/db/test_knowledge.py::test_r03_scope_comes_from_the_package_not_the_writer",
-    "tests/db/test_knowledge.py::test_r04_a_tenant_cannot_require_another_tenants_package",
-    "tests/db/test_knowledge.py::test_r06_failed_projection_leaves_nothing",
-}
+}   # S4-FIX (OI-202, owner answer Q5 a): the three order-dependent knowledge tests are independent and not serial
 
 
 def _clean_env():
@@ -215,7 +212,7 @@ def _pytest(*args, cwd=ROOT):
                           env=_clean_env(), capture_output=True, text=True, check=False)
 
 
-def test_exactly_the_six_serial_tests_are_marked():
+def test_exactly_the_three_serial_tests_are_marked():
     r = _pytest("--collect-only", "-q", "-m", "serial", "tests/db")
     collected = {line for line in r.stdout.splitlines() if "::" in line}
     assert collected == SERIAL, r.stdout + r.stderr
