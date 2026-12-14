@@ -130,6 +130,15 @@ def test_the_two_slot_lists_split_the_four_switches_of_the_leg():
     assert inner | outer == switches == {"S1", "S2", "S3", "S4"} and not inner & outer
 
 
+@pytest.mark.parametrize("slot", [["S1", "S4"], 14, None])
+def test_a_slot_filter_that_is_not_a_string_is_refused_by_the_package_schema(slot):
+    """Q1 (a) keeps the contract: the selector filter's extra keys are strings, so a list or a number never reaches the
+    rule-instance service (which reads the string form only)."""
+    pkg = json.loads((FIX / "topo.inverters@2.19.0.json").read_text(encoding="utf-8"))
+    pkg["topologies"][0]["constraints"][0]["scope_selector"]["filter"]["slot"] = slot
+    assert schema_errors(pkg), slot
+
+
 def test_ttype_1_0_0_and_every_other_published_topology_keep_their_rules():
     assert [c["key"] for c in _tops("topo.inverters@2.18.0")["common_emitter"]["constraints"]] == ["TC-05", "TC-08"]
     for f in sorted(FIX.glob("topo.*.json")):

@@ -107,6 +107,12 @@ def kb_package() -> dict:
     pins["justification"] = {"text": "FIXTURE test rule (S4-FIX OI-153): reads one definition of each parameter package",
                              "sources": ["tasks/S4-FIX/DECISIONS.md Q3 (a)"]}
     rules.append(pins)
+    # OI-153: an OBJECT rule (instantiated without an allocation, so it pins nothing) that reads the params.magnetics
+    # definition only; with it in place, the allocation's pin loop sees the magnetics key first both times it runs
+    f_stage = {"param": "port.ac_3ph.f_out", "bind": "stage:AC_OUT"}
+    reads = _rule(tc04, "kb.reads_f_out", {"role": "CONTROLLED_SWITCH", "slot": "S1", "within": "stage"})
+    reads.update({"lhs": f_stage, "comparator": "GE", "rhs": f_stage, "units": "Hz"})
+    rules.append(reads)
     top = copy.deepcopy(tops["common_emitter"])
     top.update({"key": "fix.s4fixkb", "variant": "slot", "revision": "1.0.0", "root": "fix.s4fixkb.stage",
                 "constraints": rules, "method_bindings": []})
@@ -325,13 +331,19 @@ def _pinned_packages(database, rev) -> set[str]:
             "WHERE l.design_revision_id = %s", (rev,)).fetchall()}
 
 
-def test_oi153_an_allocation_pins_the_package_of_every_definition_its_rules_read(stack, database):
+@pytest.mark.parametrize("object_rule_first", [False, True], ids=["allocation_only", "object_rule_first"])
+def test_oi153_an_allocation_pins_the_package_of_every_definition_its_rules_read(stack, database, object_rule_first):
     """Q3 (a): the rule kb.pins reads port.ac_3ph.f_out (params.magnetics 1.0.0) and port.ac_3ph.v_ll_rms_required
     (params.core); nothing else of the design reads a parameter package (no value entered, no method resolved), so
-    after the allocation both packages are in lockfile section A because the allocation pinned them."""
+    after the allocation both packages are in lockfile section A because the allocation pinned them. With
+    ``object_rule_first`` an OBJECT rule instance reading the magnetics definition exists before the allocation (it pins
+    nothing itself): the pin loop then sees the magnetics key first at both of its calls, so a loop that pins only the
+    first definition (R13) or skips it (R12) leaves one package out."""
     from .test_s3plan_api import REQ_M
     s = stack
     rev = kb_design(s)
+    if object_rule_first:
+        assert selected(s, rev, "kb.reads_f_out") == at("S1")
     assert not _pinned_packages(database, rev) & {"params.core", "params.magnetics"}
     assert s.client.post(f"/api/v1/revisions/{rev}/requirements", json=REQ_M).status_code == 201
     r = s.client.post(f"/api/v1/revisions/{rev}/allocations", json={
@@ -408,6 +420,7 @@ def test_kb6_the_winding_check_takes_a_cu_from_the_same_binding_and_context_only
                 "element_path": path}
     outputs = [out(other, "a_cu", "x.other.a_cu", "E/OP1", 9.0, "sys/inverter[2]"),      # another binding first
                out(mine, "a_cu", "x.mine.a_cu", "E/OP2", 7.0),                               # another context
+               out(mine, "ap_req", "x.mine.ap_req", "E/OP1", 3.0),                           # another output name
                out(mine, "a_cu", "x.mine.a_cu", "E/OP1", 5.0),
                out(mine, "c1_n", "pos.core_candidate.n_turns", "E/OP1", 29.0, slot)]
     bindings = {"pos.inductor.n_turns@" + target: {"qty": {"value": 29.0}},
