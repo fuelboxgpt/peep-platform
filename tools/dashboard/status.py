@@ -190,6 +190,8 @@ TASKS = [
      "topo.dcdc 1.0.0 (pos.dc_inductor, dcdc.boost.stage, dcdc.buck.stage, topologies dcdc/boost and dcdc/buck), params.core 1.13.0 (22 dcdc.* definitions), methods.dcdc 1.0.0 (dcdc.boost_ccm, dcdc.buck_ccm FIXTURE) on two new frozen kernels; DAB deferred (OI-186); OI-187 opened; DR-083 ACCEPTED. Review r1 in the Duet chat (not independent) ACCEPT_WITH_OBSERVATIONS", 49),
     ("S4-FIX", "S4 carry-overs: rule selects positions by slot (T-type TC-04), stale runs not current, index domain, test isolation, no topology names in src/", "S4", "S4 build", "MERGED", 4, "#66", 822, "S4-DCDC", "Merged 15 Dec in PR #66 (merge commit, main cf442ae); independent review r1 ACCEPT_WITH_OBSERVATIONS; S4FIX-N-01…08 approved as built 15 Dec; DR-086 PROPOSED until the stage review",
      "slot key in the rule selector (no contract change), topo.inverters 2.19.0 (inv.ttype3l/common_emitter 1.1.0: TC-04 inner, ttype.tc04_outer outer), params.core 1.14.0; OI-152 run currency in the run port; OI-156 PATH_NOT_FOUND; r03/r04/r06 independent (serial 6 to 3); copper area by output name; DR-086 PROPOSED; OI-152, -153, -156, -178, -202 closed (PROPOSED); OI-194, OI-195 opened", 50),
+    ("OPS-OI196", "Change-set contract tests ignore merge commits (OI-196)", "S4", "S4 build", "IN_REVIEW", 4, "#68", 822, "S4-FIX", "Built 15 Dec; full suite green; independent review r1 ACCEPT_WITH_OBSERVATIONS; waiting for your merge",
+     "--no-merges in the git log call of all nine S4 change-set tests; no code, package, contract or migration change", 99),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -266,6 +268,8 @@ DECISIONS = [
     ("S4FIX-PB", "S4-FIX pre-build Q1–Q8 all (a) and S4-REVIEW SR-1…3 (a) — 14 Dec 21:01 IST", "S4-FIX", "APPROVED", "—", "DONE", 11),
     ("S4FIX-N", "S4-FIX builder proposals S4FIX-N-01…08 (T-type rule keys, refuse an empty slot list, R11 equivalent, evaluator objects() ignores slot, field wording, index check in the shared lookup, a_cu binding half tested directly, six more order-dependent tests OI-195)", "S4-FIX", "APPROVED", "(a) as built", "DONE", 8),
     ("MERGE-S4FIX", "PR #66 (S4-FIX) merged by you 15 Dec with a merge commit", "S4-FIX", "APPROVED", "—", "DONE", 1),
+    ("OI196-WHEN", "OI-196 fixed before S4-REVIEW as its own small task — 15 Dec ~02:05 IST", "OPS-OI196", "APPROVED", "(a) fix first", "DONE", 1),
+    ("MERGE-OI196", "Merge PR #68 (OPS-OI196) with a merge commit; approve OI-196 closed", "OPS-OI196", "PENDING", "—", "NOW", 1),
     ("MERGE-STATUS-S4DCDC", "PR #65 (S4-DCDC records, S4-FIX card) merged by you 14 Dec", "S4-DCDC", "APPROVED", "—", "DONE", 1),
     ("OPSCIF-FIX", "OPS-CI-FAST review fixes PR-OPSCIF-001, -002 — OK given 13 Dec 18:33 IST, built", "OPS-CI-FAST", "APPROVED", "—", "DONE", 2),
     ("MERGE-47", "Merge PR #47 (OPS-CI-FAST) into main (merge commit) — merged by you 13 Dec", "OPS-CI-FAST", "APPROVED", "—", "DONE", 1),
@@ -412,7 +416,8 @@ GRAPH = [
     ("S4-BAT", "S4-BAT Battery methods G-05 (DR-082; merged PR #62)", "task", "DONE", "S4-TOPO", "S4"),
     ("S4-DCDC", "S4-DCDC DC-DC methods G-06 (DR-083 ACCEPTED; merged PR #64)", "task", "DONE", "S4-BAT", "S4"),
     ("S4-FIX", "S4-FIX Carry-overs OI-152, OI-153, OI-156, OI-178, test isolation, vsi2l strings (DR-086; merged PR #66)", "task", "DONE", "S4-PLAN", "S4"),
-    ("S4REV", "S4-REVIEW stage review (DR-061)", "task", "IN_PROGRESS", "S4-NPCW, S4-REC, S4-VAR, S4-BAT, S4-DCDC, S4-FIX", "S4"),
+    ("OPS-OI196", "OPS-OI196 Change-set tests ignore merge commits (OI-196; PR #68)", "task", "IN_PROGRESS", "S4-FIX", "S4"),
+    ("S4REV", "S4-REVIEW stage review (DR-061)", "task", "IN_PROGRESS", "S4-NPCW, S4-REC, S4-VAR, S4-BAT, S4-DCDC, S4-FIX, OPS-OI196", "S4"),
     ("S4X", "S4 exit (new topologies without code change, NFR-010)", "milestone", "PLANNED", "S4REV, S4-LOUT, S4-QC", "S4"),
     # S5
     ("OD-LIB-1", "OD-LIB-1 Your decision: vocabulary governance (deferred to S5)", "decision", "BLOCKING", "", "S5"),
@@ -555,6 +560,7 @@ REVIEWS = [
     ("S4-BAT", "Claude review r1 (in the Duet chat, not independent, your answer Q8 a)", "Claude (Duet chat)", 0, 0, 0, 5, "ACCEPT_WITH_OBSERVATIONS", 95),
     ("S4-DCDC", "Claude review r1 (in the Duet chat, not independent, your answer Q8 a)", "Claude (Duet chat)", 0, 0, 0, 5, "ACCEPT_WITH_OBSERVATIONS", 96),
     ("S4-FIX", "Independent task-reviewer agent r1 (no authoring context, DR-061)", "Claude task-reviewer", 0, 0, 1, 8, "ACCEPT_WITH_OBSERVATIONS", 97),
+    ("OPS-OI196", "Independent task-reviewer agent r1 (no authoring context, DR-061)", "Claude task-reviewer", 0, 0, 0, 5, "ACCEPT_WITH_OBSERVATIONS", 98),
 ]
 
 
