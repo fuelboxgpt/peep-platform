@@ -690,7 +690,7 @@ def test_a_value_outside_a_range_published_after_its_entry_never_gives_pass(stac
         assert set(before.values()) == {"PASS"}, before
         revs[rule["key"]] = rev
     doc = copy.deepcopy(load_file(FIX / "params.core@1.5.0.json"))
-    doc["version"], doc["label"] = "1.9.1", "FIXTURE params.core 1.9.1 (PR-S3IMP-009 test): v_dc_hi with a range"
+    doc["version"], doc["label"] = "1.99.1", "FIXTURE params.core 1.99.1 (PR-S3IMP-009 test): v_dc_hi with a range"
     (d,) = [d for d in doc["definitions"] if d["key"] == "port.dc_bus.v_dc_hi"]
     assert not d.get("validity")
     d["validity"] = {"min": 0, "max": 850}

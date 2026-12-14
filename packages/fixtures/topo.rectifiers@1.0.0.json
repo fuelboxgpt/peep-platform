@@ -1,0 +1,254 @@
+{
+  "package": "topo.rectifiers",
+  "version": "1.0.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "S4-REC (S4-REC, DR-080, PROPOSED). The three-phase six-pulse diode bridge rec.b6/diode 1.0.0, the first AC_DC topology (FIXTURE structure; Rev 3.0 gives none; owner answers Q1–Q7 (a) of 2026-12-14). Its leg type cell.diode_leg is kept here, not in topo.cells (Q1 (a)). Methods: G-02 rec.six_pulse_* 1.1.0; rule rec.tc01_dc_out (HARD). No loss or thermal model of the bridge diodes (Q6 (a), OI-175).",
+  "requires": [
+    {
+      "package_id": "topo.cells",
+      "version": "1.5.0"
+    },
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.1.0"
+    }
+  ],
+  "object_types": [
+    {
+      "key": "cell.diode_leg",
+      "kind": "COMPOSITE",
+      "label": "One phase leg of a six-pulse diode bridge: D_hi from MID to P and D_lo from N to MID (FIXTURE structure, no source gives one; owner answer Q1 (a) of 2026-12-14). Role RECTIFIER_DIODE: no component type is assignable to it yet (no loss or thermal model, Q6 (a)). S4-REC, DR-080, PROPOSED",
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "MID",
+          "nature": "POWER",
+          "boundary": true
+        }
+      ],
+      "slots": [
+        {
+          "name": "D_hi",
+          "type": "pos.diode",
+          "role": "RECTIFIER_DIODE",
+          "ordinal": 1
+        },
+        {
+          "name": "D_lo",
+          "type": "pos.diode",
+          "role": "RECTIFIER_DIODE",
+          "ordinal": 2
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "D_hi.K"
+          ]
+        },
+        {
+          "name": "MID",
+          "domain": "AC_PHASE",
+          "members": [
+            "self.MID",
+            "D_hi.A",
+            "D_lo.K"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "D_lo.A"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "rec.b6.stage",
+      "kind": "COMPOSITE",
+      "label": "Stage root of rec.b6/diode: three-phase six-pulse diode bridge (G-02; FIXTURE structure, owner answer Q1 (a) of 2026-12-14). Ports AC_IN (AC_3PH_3W, power in) and DC_OUT (DC_BUS_2W, power out). The AC terminals are not required (Q4 (a): sys.product_root 1.0.0 has no AC input, OI-173). S4-REC, DR-080, PROPOSED",
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "AC",
+          "nature": "POWER",
+          "boundary": true,
+          "index": "PHASE",
+          "required": false
+        }
+      ],
+      "ports": [
+        {
+          "name": "AC_IN",
+          "type": "AC_3PH_3W",
+          "members": {
+            "a": "AC[A]",
+            "b": "AC[B]",
+            "c": "AC[C]"
+          },
+          "power_flow": "IN"
+        },
+        {
+          "name": "DC_OUT",
+          "type": "DC_BUS_2W",
+          "members": {
+            "pos": "P",
+            "neg": "N"
+          },
+          "power_flow": "OUT"
+        }
+      ],
+      "slots": [
+        {
+          "name": "leg",
+          "type": "cell.diode_leg",
+          "index": "PHASE",
+          "ordinal": 1
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "leg[*].P"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "leg[*].N"
+          ]
+        },
+        {
+          "name": "MID",
+          "index": "PHASE",
+          "domain": "AC_PHASE",
+          "members": [
+            "self.AC[p]",
+            "leg[p].MID"
+          ]
+        }
+      ]
+    }
+  ],
+  "topologies": [
+    {
+      "key": "rec.b6",
+      "conversion_function": "AC_DC",
+      "family": "RECTIFIER",
+      "isolation": "NONE",
+      "power_flow_capability": "UNI",
+      "variant": "diode",
+      "revision": "1.0.0",
+      "change_class": "MINOR",
+      "root": "rec.b6.stage",
+      "operating_modes": [
+        {
+          "key": "RECTIFYING",
+          "flow": {
+            "AC_IN": "IN",
+            "DC_OUT": "OUT"
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "key": "rec.tc01_dc_out",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "STAGE",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "STAGE",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "param": "port.dc_bus.v_dc",
+            "bind": "self:DC_OUT"
+          },
+          "comparator": "GE",
+          "rhs": {
+            "param": "port.dc_bus.v_dc_lo",
+            "bind": "self:DC_OUT"
+          },
+          "units": "V",
+          "context_mode": "EACH_CONTEXT",
+          "severity": "HARD",
+          "derived_inputs": [
+            "port.dc_bus.v_dc"
+          ],
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "The rectified DC voltage at DC_OUT is at least the lowest DC-link voltage the design relies on, per operating point: V_d ≥ V_dc,lo (G-02 item 9: the rectifier feeds TC-01 and TC-05; REV §11.2 engineering consequence; owner answer Q5 (a) of 2026-12-14). Values are not carried across a port binding, so the link to the inverter's TC-05 is OI-174.",
+            "sources": [
+              "Rev 3.0 G-02 item 9",
+              "Rev 3.0 G-02 engineering consequence (REV §11.2)",
+              "S4-REC Q5 (a)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        }
+      ],
+      "method_bindings": [
+        {
+          "analysis": "DC_SOURCE_RECTIFIER_IDEAL",
+          "required": false,
+          "candidates": [
+            {
+              "method": "rec.six_pulse_diode",
+              "version": "^1.1"
+            }
+          ]
+        },
+        {
+          "analysis": "DC_SOURCE_VOLTAGE",
+          "required": true,
+          "candidates": [
+            {
+              "method": "rec.six_pulse_with_overlap",
+              "version": "^1.1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

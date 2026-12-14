@@ -340,7 +340,7 @@ def test_a_generated_value_outside_the_definitions_validity_range_is_refused_not
             "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}]}
     assert len(keys(generate(s, rev, spec))) == 2                           # no validity range declared: accepted
     doc = copy.deepcopy(load_file(FIX / "params.core@1.4.0.json"))
-    doc["version"] = "1.9.1"
+    doc["version"] = "1.99.1"
     doc["label"] = "FIXTURE S3-ENV: PF with a validity range (0, 1]"
     (pf,) = [d for d in doc["definitions"] if d["key"] == "port.ac_3ph.pf"]
     assert "validity" not in pf
@@ -663,7 +663,7 @@ def test_a_net_bound_by_an_alias_path_is_keyed_by_its_current_path(stack, databa
     """PR-S3ENV-001: a net is found by an alias path too; the generated value must be keyed as entered values are, by
     the net's current path — otherwise the point silently reads the DESIGN_WIDE value."""
     s = stack
-    _input_net(s, "1.9.7")
+    _input_net(s, "1.99.7")
     rev = design(s)
     active, aliases = _nets(database, rev)
     alias = next(a for a in aliases if a.endswith("#P") and a not in active)
@@ -687,7 +687,7 @@ def test_a_net_merged_after_generation_still_receives_the_generated_values(stack
     from .test_api import key as idem
     from .test_s3plan_api import DCL11, INV14, LINK
     s = stack
-    _input_net(s, "1.9.8")
+    _input_net(s, "1.99.8")
     _, rev = draft(s)
     s.call("POST", f"/revisions/{rev}/system-root", 201, json={"root_type_key": "sys.product_root",
                                                               "package_ref": "sys.roots@1.0.0"})
@@ -724,24 +724,24 @@ def test_a_requested_definition_version_is_honoured_and_pinned(stack):
     lockfile section A at generation, before any run)."""
     s = stack
     rev = design(s)
-    for ver in ("1.9.2", "1.9.3"):                       # 1.9.3 is newer: a dropped version would resolve to it
+    for ver in ("1.99.2", "1.99.3"):                       # 1.99.3 is newer: a dropped version would resolve to it
         doc = copy.deepcopy(load_file(FIX / "params.core@1.4.0.json"))
         doc["version"], doc["label"] = ver, "FIXTURE S3-ENV review: another params.core version"
         publish(s, doc)
-    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", {"definition": "port.ac_3ph.pf@1.9.2", "path": AC})},
+    spec = {"ranges": {"power_factor": rng(0.9, 1.0, "", {"definition": "port.ac_3ph.pf@1.99.2", "path": AC})},
             "generators": [{"key": "C", "kind": "CORNERS", "variables": ["power_factor"]}]}
     body = generate(s, rev, spec)
     assert body["envelope"]["generation"]["spec"]["ranges"]["power_factor"]["binds"] == {
-        "definition": "port.ac_3ph.pf", "path": AC, "version": "1.9.2"}
+        "definition": "port.ac_3ph.pf", "path": AC, "version": "1.99.2"}
     spec["ranges"]["power_factor"]["binds"]["definition"] = "port.ac_3ph.pf@9.9.9"
     problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 404, "DEFINITION_NOT_FOUND")
     spec["ranges"]["power_factor"]["binds"]["definition"] = "port.ac_3ph.pf@latest"
     e = problem(s.client.post(f"/api/v1/envelopes/{envelope_id(s, rev)}:generate", json=spec), 422, "REQ_SCHEMA_INVALID")
     assert e["details"]["field"] == "generation.ranges.power_factor.binds.definition"
-    # no parameter value uses 1.9.2: only the generation pin brings it into section A (the header is written at submit)
+    # no parameter value uses 1.99.2: only the generation pin brings it into section A (the header is written at submit)
     s.call("POST", f"/revisions/{rev}:submit", 200)
     a = {(x["package_id"], x["version"]) for x in s.call("GET", f"/revisions/{rev}/lockfile", 200)["A"]}
-    assert ("params.core", "1.9.2") in a and ("params.core", "1.9.3") not in a
+    assert ("params.core", "1.99.2") in a and ("params.core", "1.99.3") not in a
 
 
 def test_a_specification_without_generators_is_refused_and_an_explicit_empty_list_clears(stack):
@@ -878,7 +878,7 @@ def test_a_stored_duplicate_binding_is_a_run_finding_and_reads_unknown(stack, da
 def test_a_merge_of_two_nets_with_generated_values_of_one_definition_is_refused(stack, database):
     """PR-S3ENV-011 (a); DR-019 / GC-03: after the merge one binding would take two values per point."""
     s = stack
-    _input_net(s, "1.9.21")
+    _input_net(s, "1.99.21")
     rev = _unbound(s)
     spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": I1_NET}),
                        "v_in_max": rng(600, 800, "V", {"definition": NET_DEF, "path": L1_NET})},
@@ -893,7 +893,7 @@ def test_a_merge_that_would_put_an_entered_value_on_a_generated_binding_is_refus
     """PR-S3ENV-011 (b): an entered value on the DC-link net at a generated point whose generator binds the inverter's
     net would be moved onto the generated binding by the merge."""
     s = stack
-    _input_net(s, "1.9.22")
+    _input_net(s, "1.99.22")
     rev = _unbound(s)
     spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": I1_NET})},
             "generators": [{"key": "C", "kind": "CORNERS", "variables": ["v_in_min"]}]}
@@ -937,7 +937,7 @@ def test_an_unresolved_generated_binding_reads_unknown_where_the_method_reads_it
 def test_after_a_milestone_a_path_rewrite_by_a_merge_is_not_a_change(stack, database):
     """PR-S3ENV-013: the lock diff compares value, unit, definition and resolved element, not the path text."""
     s = stack
-    _input_net(s, "1.9.23")
+    _input_net(s, "1.99.23")
     rev = _unbound(s)
     put(s, rev, param(I1_NET, NET_DEF, "DESIGN_WIDE", v(650)) | {"lock_stage": "REQUIREMENTS_BASELINE"})
     spec = {"ranges": {"v_in_min": rng(500, 700, "V", {"definition": NET_DEF, "path": I1_NET})},
