@@ -17,3 +17,12 @@ Owner request 2026-12-14 18:10 IST: the first CI run of `task/S4-BAT` stopped at
 - Local run (DR-087): `pytest -q tests/contracts tests/golden` 777 passed; ruff clean.
 - Not yet decided: DR-088 is extended by this change; no new DR number was used. If branch protection on `main`
   requires a check named `test`, it must be changed to `test (1)`, `test (2)` and `test (3)`.
+
+## Fix after the first sharded run (owner report 2026-12-14 18:35 IST)
+
+The sharded CI ran in 9 min 55 s. `test (2)` and `test (3)` failed only in `tests/contracts/test_ops_ci_fast.py`: its
+nested `run_tests.sh` and `pytest` subprocesses inherited `PEEP_SHARD=2/3` / `3/3`, so they filtered files and skipped
+the serial part. `_clean_env` in `test_ops_ci_fast.py` and `test_ops_ci_timeout.py` now drops `PEEP_SHARD`. Checked with
+every test of the three CI contract files run under an inherited `PEEP_SHARD=2/3` (`--noconftest`): 65 passed (6 failed
+before the fix); each of `PEEP_SHARD=1/3, 2/3, 3/3` over `test_ops_ci_fast.py test_ops_ci_shard.py tests/golden`
+passed; contracts+golden 777 passed.

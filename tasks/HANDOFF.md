@@ -1,9 +1,14 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~18:30 IST (Duet channel "peep-platform": S4-BAT built; CI test job split over 3 shards on task/S4-BAT).
+Last updated: 2026-12-14 ~18:50 IST (Duet channel "peep-platform": S4-BAT PR #61; CI shard fix for nested test runs).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~18:30 IST) — read this first
+## 0. Latest state (2026-12-14 ~18:50 IST) — read this first
+
+**14 Dec ~18:50 IST (Duet channel "peep-platform", PR #61 shard fix):** the sharded CI ran in 9 min 55 s; `test (2)`
+and `test (3)` failed only because `test_ops_ci_fast.py`'s nested runs inherited `PEEP_SHARD`. `_clean_env` in
+`test_ops_ci_fast.py` and `test_ops_ci_timeout.py` now drops it (`tasks/S4-BAT/CI_SHARD.md`). Contracts+golden 777
+passed. **Next:** owner pushes `task/S4-BAT` (PR #61), all three shards green, merge.
 
 **14 Dec ~18:30 IST (Duet channel "peep-platform", CI split on task/S4-BAT):** the first CI run of S4-BAT stopped at
 the 45-minute `test` limit while still running tests. Owner request 18:10 IST: `ci / test` is now a 3-shard matrix
