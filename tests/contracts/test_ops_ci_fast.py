@@ -184,6 +184,36 @@ def test_workflow_test_job_runs_the_parallel_suite_or_the_records_check():
     assert spike["if"] == "needs.scope.outputs.scope != 'records' && matrix.shard == 1"
 
 
+
+def test_workflow_test_job_checks_out_full_history_and_requires_it():
+    """OPS-CI-HIST (owner answer Q1 a, PR-OPS-CI-HIST-001): the change-set tests run in CI and can never skip there."""
+    job = _workflow()["jobs"]["test"]
+    assert job["env"]["PEEP_REQUIRE_HISTORY"] == "1"
+    checkout = [s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")]
+    assert len(checkout) == 1 and checkout[0]["with"]["fetch-depth"] == 0
+    helper = (ROOT / "tests" / "contracts" / "_history.py").read_text(encoding="utf-8")
+    assert 'os.environ.get("PEEP_REQUIRE_HISTORY") == "1"' in helper       # the same name and value as in ci.yml
+
+
+CHANGE_SET_TESTS = {"bat": "test_change_set_", "dcdc": "test_change_set_", "fix": "test_change_set_",
+                    "ldr": "test_s4ldr_commits_touch_only_the_loader_under_src", "np": "test_change_set_",
+                    "npcw": "test_change_set_", "rec": "test_change_set_", "topo": "test_change_set_",
+                    "var": "test_change_set_"}
+
+
+@pytest.mark.parametrize("task", sorted(CHANGE_SET_TESTS))
+def test_change_set_tests_skip_only_through_the_history_helper(task):
+    """OPS-CI-HIST (PR-OPS-CI-HIST-002): every skip in the nine change-set tests goes through skip_without_history."""
+    import ast
+
+    tree = ast.parse((ROOT / "tests" / "contracts" / f"test_s4{task}_packages.py").read_text(encoding="utf-8"))
+    funcs = [f for f in tree.body if isinstance(f, ast.FunctionDef) and f.name.startswith(CHANGE_SET_TESTS[task])]
+    assert len(funcs) == 1, [f.name for f in funcs]
+    calls = [c for c in ast.walk(funcs[0]) if isinstance(c, ast.Call)]
+    names = [ast.unparse(c.func) for c in calls]
+    assert "skip_without_history" in names
+    assert not [n for n in names if n.endswith("skip")], names             # pytest.skip, importorskip
+
 def test_dev_extra_has_pytest_xdist_and_the_serial_marker_is_registered():
     import tomllib
 
