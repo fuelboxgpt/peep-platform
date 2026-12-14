@@ -61,7 +61,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
-    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); S4-NP merged 14 Dec (PR #51, records PR #52); S4TOPO-N-01…03 and S4NP-N-01…05 approved as built; S4-NPCW pre-build Q1–Q7 all (a) 14 Dec; S4-NPCW merged 14 Dec (PR #53, with CI fix 1, records PR #54); S4-REC pre-build Q1–Q7 all (a) 14 Dec; S4-REC merged 14 Dec (PR #55, with CI fix 1); S4-VAR pre-build Q1–Q8 all (a) 14 Dec; S4-VAR merged 14 Dec (PR #57, N-02 records PR #58; T-type TC-04: your answer option 1, OI-178); S4VAR-N-01, N-03…05, S4NPCW-N-01…05 and S4REC-N-01…04 open; OPS-CI-TIMEOUT merged 14 Dec (PR #60, DR-088; S4-VAR records PR #59); OPSCIT-N-01…03 open; next: the S4-BAT pre-build check (S4_PLAN row 8)"),
+    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); S4-NP merged 14 Dec (PR #51, records PR #52); S4TOPO-N-01…03 and S4NP-N-01…05 approved as built; S4-NPCW pre-build Q1–Q7 all (a) 14 Dec; S4-NPCW merged 14 Dec (PR #53, with CI fix 1, records PR #54); S4-REC pre-build Q1–Q7 all (a) 14 Dec; S4-REC merged 14 Dec (PR #55, with CI fix 1); S4-VAR pre-build Q1–Q8 all (a) 14 Dec; S4-VAR merged 14 Dec (PR #57, N-02 records PR #58; T-type TC-04: your answer option 1, OI-178); S4VAR-N-01, N-03…05, S4NPCW-N-01…05 and S4REC-N-01…04 open; OPS-CI-TIMEOUT merged 14 Dec (PR #60, DR-088; S4-VAR records PR #59); OPSCIT-N-01…03 open; S4-BAT built 14 Dec on task/S4-BAT (DR-082, G-05 battery methods on a FIXTURE string); next: you push and merge it, then the S4-DCDC pre-build check"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -184,6 +184,8 @@ TASKS = [
      "topo.cells 1.6.0 (cell.anpc3l, cell.ttype3l), topo.inverters 2.18.0 (inv.npc3l/active_npc 1.0.0: TC-04 on 18 switches, TC-05, TC-08; inv.ttype3l/common_emitter 1.0.0: TC-05, TC-08), params.core 1.11.0 (16 stage definitions), methods.npc 1.2.0 (3L methods on both stages with the frozen kernels; stress.blocking_ttype 1.0.0 on one new frozen kernel); DR-081 PROPOSED; OI-177…180 opened. Review r1 in the Duet chat (not independent) ACCEPT_WITH_OBSERVATIONS", 46),
     ("OPS-CI-TIMEOUT", "CI fails fast: a 300 s per-test limit, timeout-minutes on every job, slowest-tests list", "S4", "S4 build", "MERGED", 5, "#60", 741, "OPS-CI-FAST", "Merged 14 Dec in PR #60 (merge commit); your answers OPSCIT-N-01…03 still open",
      "pytest-timeout 300 s per test (no method pinned), timeout-minutes scope 5 / test 45 / ui 20 / stack 30, --durations=20 in run_tests.sh, no sharding; DR-088 PROPOSED; new contract test with a real hung test. Review r1 in the Duet chat (not independent) ACCEPT_WITH_OBSERVATIONS", 47),
+    ("S4-BAT", "G-05 battery energy, autonomy and constant-power discharge on a FIXTURE battery string", "S4", "S4 build", "IN_REVIEW", 3, "", 769, "S4-VAR", "Built 14 Dec in the Duet chat; you push task/S4-BAT, open the PR and merge; then answer S4BAT-N-01…05",
+     "topo.storage 1.0.0 (pos.battery, bat/string 1.0.0 with one DC_BUS_2W port and the HARD rule bat.autonomy_vs_backup), params.core 1.12.0 (20 bat.string.* definitions), methods.battery 1.0.0 (bat.energy_nominal, bat.autonomy, bat.cp_discharge_ecm) on three new frozen kernels; DR-082 PROPOSED; OI-182…185 opened. Review r1 in the Duet chat (not independent) ACCEPT_WITH_OBSERVATIONS", 48),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -251,6 +253,9 @@ DECISIONS = [
     ("OPSCIT-Q", "OPS-CI-TIMEOUT pre-build Q1–Q5 all (a): 300 s per test, job limits 5/45/20/30, durations list, no sharding, build in the chat — 14 Dec 16:18 IST", "OPS-CI-TIMEOUT", "APPROVED", "—", "DONE", 5),
     ("OPSCIT-N", "OPS-CI-TIMEOUT builder proposals OPSCIT-N-01…03 (no timeout method pinned, committed hang test, limit covers fixtures)", "OPS-CI-TIMEOUT", "OPEN", "(a) as built", "OPEN", 3),
     ("MERGE-OPSCIT", "PR #60 (OPS-CI-TIMEOUT, with the S4-VAR records) merged by you 14 Dec with a merge commit; PR #59 merged the S4-VAR records too", "OPS-CI-TIMEOUT", "APPROVED", "—", "DONE", 1),
+    ("S4BAT-PB", "S4-BAT pre-build Q1–Q8 all (a): G-05 now and G-06 as S4-DCDC, FIXTURE bat.string in topo.storage 1.0.0, three methods, HARD autonomy rule from a MIN requirement, k factors required, linear OCV, FIXTURE design through the API, build and review in the chat — 14 Dec 17:01 IST", "S4-BAT", "APPROVED", "—", "DONE", 8),
+    ("S4BAT-N", "S4-BAT builder proposals S4BAT-N-01…05 (DC_LINK filing, MODEL_NOT_APPLICABLE for POWER_NOT_DELIVERABLE, 67.45 vs 67.5 min, no assignable battery component, backup time on the stage)", "S4-BAT", "OPEN", "(a) as built", "OPEN", 5),
+    ("MERGE-S4BAT", "Push task/S4-BAT, open the PR and merge it", "S4-BAT", "OPEN", "—", "OPEN", 1),
     ("OPSCIF-FIX", "OPS-CI-FAST review fixes PR-OPSCIF-001, -002 — OK given 13 Dec 18:33 IST, built", "OPS-CI-FAST", "APPROVED", "—", "DONE", 2),
     ("MERGE-47", "Merge PR #47 (OPS-CI-FAST) into main (merge commit) — merged by you 13 Dec", "OPS-CI-FAST", "APPROVED", "—", "DONE", 1),
     ("MERGE-44", "PR #43 (dashboard) and PR #44 (S4 stage plan) merged by you 12–13 Dec with merge commits", "S4-PLAN", "APPROVED", "—", "DONE", 2),
@@ -393,7 +398,7 @@ GRAPH = [
     ("S4-REC", "S4-REC Rectifier packages, G-02 complete (merged PR #55)", "task", "DONE", "S4-TOPO", "S4"),
     ("S4-VAR", "S4-VAR Active NPC and T-type (to the T2 drawing; merged PR #57)", "task", "DONE", "S4-NP, D-T2N1", "S4"),
     ("OPS-CI-TIMEOUT", "OPS-CI-TIMEOUT CI time limits: 300 s per test, job limits (DR-088; merged PR #60)", "task", "DONE", "OPS-CI-FAST", "S4"),
-    ("S4-BAT", "S4-BAT / S4-DCDC Battery and DC-DC methods (G-05, G-06)", "task", "PLANNED", "S4-TOPO", "S4"),
+    ("S4-BAT", "S4-BAT Battery methods G-05 (DR-082; S4-DCDC G-06 follows)", "task", "IN_PROGRESS", "S4-TOPO", "S4"),
     ("S4-FIX", "S4-FIX Carry-overs OI-152, OI-153, OI-156, test isolation, vsi2l strings", "task", "PLANNED", "S4-PLAN", "S4"),
     ("S4REV", "S4-REVIEW stage review (DR-061)", "task", "PLANNED", "S4-NPCW, S4-REC, S4-VAR, S4-BAT, S4-FIX", "S4"),
     ("S4X", "S4 exit (new topologies without code change, NFR-010)", "milestone", "PLANNED", "S4REV, S4-LOUT, S4-QC", "S4"),
@@ -535,6 +540,7 @@ REVIEWS = [
     ("S4-REC", "Claude review r1 (in the Duet chat, not independent, your answer Q7 a)", "Claude (Duet chat)", 0, 0, 0, 4, "ACCEPT_WITH_OBSERVATIONS", 92),
     ("S4-VAR", "Claude review r1 (in the Duet chat, not independent, your answer Q8 a)", "Claude (Duet chat)", 0, 0, 0, 5, "ACCEPT_WITH_OBSERVATIONS", 93),
     ("OPS-CI-TIMEOUT", "Claude review r1 (in the Duet chat, not independent, your answer Q5 a)", "Claude (Duet chat)", 0, 0, 0, 3, "ACCEPT_WITH_OBSERVATIONS", 94),
+    ("S4-BAT", "Claude review r1 (in the Duet chat, not independent, your answer Q8 a)", "Claude (Duet chat)", 0, 0, 0, 5, "ACCEPT_WITH_OBSERVATIONS", 95),
 ]
 
 

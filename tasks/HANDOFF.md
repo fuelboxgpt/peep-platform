@@ -1,9 +1,23 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~17:00 IST (Duet channel "peep-platform": PR #60 OPS-CI-TIMEOUT merged; records only; next the S4-BAT pre-build check).
+Last updated: 2026-12-14 ~17:45 IST (Duet channel "peep-platform": S4-BAT built on task/S4-BAT; next the owner pushes and merges it).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~17:00 IST) — read this first
+## 0. Latest state (2026-12-14 ~17:45 IST) — read this first
+
+**14 Dec ~17:45 IST (Duet channel "peep-platform", S4-BAT built):** owner pre-build card 17:01 IST: **Q1–Q8 all (a)**.
+**S4-BAT** (DR-082, G-05; G-06 follows as S4-DCDC under DR-083) built on `task/S4-BAT` on the PR #60 records commit
+`ad75b73`: `f1007f6` (code) and one records commit. `topo.storage` 1.0.0 (`pos.battery`, `bat.string.stage`, topology
+`bat/string` 1.0.0, one DC_BUS_2W port, filed DC_LINK / family BATTERY; HARD rule `bat.autonomy_vs_backup` with the
+backup time from a MIN requirement), `params.core` 1.12.0 (20 `bat.string.*` definitions), `methods.battery` 1.0.0
+(`bat.energy_nominal`, `bat.autonomy`, `bat.cp_discharge_ecm` linear OCV) on three new frozen kernels, the only `src/`
+files. Figures: 131.58 kWh, 164.47 kWh with k_rate 0.8, autonomy 1 h (PASS, margin 0) and 0.8 h (FAIL, −720 s), the
+FIXTURE string 67.448 min (worksheet 67.5 at its 5 s step), the weak string MODEL_NOT_APPLICABLE. Records
+`tasks/S4-BAT/` (TASK_BRIEF, DECISIONS with Q1–Q8 and S4BAT-N-01…05, RESULT_r1, REVIEW r1 not independent, five planted
+defects caught), `docs/adr/DR-082.md`, OI-182…185 opened, registers. Targeted tests: contracts+golden 769 passed; S4-BAT,
+S4-REC, S4-VAR, shipped, loader and UI-01b DB files 58 passed; ruff clean. **Next:** owner pushes `task/S4-BAT` (it
+carries the PR #60 records commit), PR, full CI, merge; answers S4BAT-N-01…05, OPSCIT-N-01…03, S4VAR-N-01, N-03…05,
+S4REC-N-01…04, S4NPCW-N-01…05; then the S4-DCDC pre-build check.
 
 **14 Dec ~17:00 IST (Duet channel "peep-platform", records only):** main = `cbf152a` (**PR #60 OPS-CI-TIMEOUT merged** by
 the owner, merge commit; it carried `baeaa55` and the records `b8aadaf`; **PR #59** merged the S4-VAR records `c2d6fe7`).
