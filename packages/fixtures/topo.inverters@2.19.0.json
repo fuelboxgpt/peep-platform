@@ -1,0 +1,542 @@
+{
+  "package": "topo.inverters",
+  "version": "2.19.0",
+  "package_type": "TOPOLOGY",
+  "change_class": "MINOR",
+  "label": "FIXTURE structure (no Rev 3.0 source, SG-1): the T2 drawing approved by the owner on 2026-12-13. Version 2.19.0 (S4-FIX, DR-086; PROPOSED): holds one topology revision only (a topology revision is published once, S4TOPO-N-02): inv.ttype3l/common_emitter 1.1.0 = 1.0.0 (topo.inverters 2.18.0) plus TC-04 on the inner positions S2, S3 (V_dc,hi/2 + ΔV_np,max + V_overshoot) and ttype.tc04_outer on the outer positions S1, S4 (V_dc,hi + V_overshoot), selected by slot (owner answer Q1 (a) of 2026-12-14, OI-178). Inverter 1.0.0 is unchanged.",
+  "requires": [
+    {
+      "package_id": "topo.cells",
+      "version": "1.6.0"
+    },
+    {
+      "package_id": "vocab.porttypes",
+      "version": "1.1.0"
+    }
+  ],
+  "object_types": [
+    {
+      "key": "inv.ttype3l.stage",
+      "kind": "COMPOSITE",
+      "label": "Stage root of inv.ttype3l/common_emitter (T-type, T2 drawing approved 2026-12-13). Ports DC_IN (DC_BUS_3W: P, NP, N), AC_OUT (AC_3PH_3W) and GATE_S1…GATE_S4 per phase (12). The optional NP_SENSE port is not built (OI-157). Parameters modulation and carrier_arrangement as inv.npc3l.stage. S4-VAR, DR-081, PROPOSED",
+      "terminals": [
+        {
+          "name": "P",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "NP",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "N",
+          "nature": "POWER",
+          "boundary": true
+        },
+        {
+          "name": "AC",
+          "nature": "POWER",
+          "boundary": true,
+          "index": "PHASE"
+        }
+      ],
+      "ports": [
+        {
+          "name": "DC_IN",
+          "type": "DC_BUS_3W",
+          "members": {
+            "pos": "P",
+            "np": "NP",
+            "neg": "N"
+          },
+          "power_flow": "BIDIR"
+        },
+        {
+          "name": "AC_OUT",
+          "type": "AC_3PH_3W",
+          "members": {
+            "a": "AC[A]",
+            "b": "AC[B]",
+            "c": "AC[C]"
+          },
+          "power_flow": "BIDIR"
+        },
+        {
+          "name": "GATE_S1",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S1",
+            "ref": "leg[p].GR_S1"
+          }
+        },
+        {
+          "name": "GATE_S2",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S2",
+            "ref": "leg[p].GR_S2"
+          }
+        },
+        {
+          "name": "GATE_S3",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S3",
+            "ref": "leg[p].GR_S3"
+          }
+        },
+        {
+          "name": "GATE_S4",
+          "type": "GATE_DRIVE",
+          "index": "PHASE",
+          "members": {
+            "ctrl": "leg[p].G_S4",
+            "ref": "leg[p].GR_S4"
+          }
+        }
+      ],
+      "slots": [
+        {
+          "name": "leg",
+          "type": "cell.ttype3l",
+          "index": "PHASE",
+          "ordinal": 1
+        }
+      ],
+      "nets": [
+        {
+          "name": "P",
+          "domain": "DC_RAIL_POS",
+          "potential": "P",
+          "members": [
+            "self.P",
+            "leg[*].P"
+          ]
+        },
+        {
+          "name": "NP",
+          "domain": "DC_RAIL_MID",
+          "potential": "NP",
+          "members": [
+            "self.NP",
+            "leg[*].NP"
+          ]
+        },
+        {
+          "name": "N",
+          "domain": "DC_RAIL_NEG",
+          "potential": "N",
+          "members": [
+            "self.N",
+            "leg[*].N"
+          ]
+        },
+        {
+          "name": "MID",
+          "index": "PHASE",
+          "domain": "SWITCHING_NODE",
+          "members": [
+            "self.AC[p]",
+            "leg[p].MID"
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "key": "f_sw",
+          "quantity": "frequency",
+          "default_role": "DESIGN_VARIABLE"
+        },
+        {
+          "key": "t_dead",
+          "quantity": "time",
+          "default_role": "DESIGN_VARIABLE"
+        },
+        {
+          "key": "t_seq",
+          "quantity": "time",
+          "default_role": "DESIGN_VARIABLE"
+        },
+        {
+          "key": "modulation",
+          "form": "ENUM",
+          "values": [
+            "SPWM",
+            "SPWM_3H",
+            "SVPWM",
+            "DPWM60"
+          ],
+          "configurability": "SELECTABLE"
+        },
+        {
+          "key": "carrier_arrangement",
+          "form": "ENUM",
+          "values": [
+            "PD",
+            "POD",
+            "APOD"
+          ],
+          "configurability": "SELECTABLE"
+        }
+      ]
+    }
+  ],
+  "topologies": [
+    {
+      "key": "inv.ttype3l",
+      "conversion_function": "DC_AC",
+      "family": "VSI",
+      "level_count": 3,
+      "isolation": "NONE",
+      "power_flow_capability": "BI",
+      "operating_modes": [
+        {
+          "key": "INVERTING",
+          "flow": {
+            "DC_IN": "IN",
+            "AC_OUT": "OUT"
+          }
+        },
+        {
+          "key": "REGENERATING",
+          "flow": {
+            "DC_IN": "OUT",
+            "AC_OUT": "IN"
+          }
+        }
+      ],
+      "variant": "common_emitter",
+      "revision": "1.1.0",
+      "change_class": "MINOR",
+      "root": "inv.ttype3l.stage",
+      "constraints": [
+        {
+          "key": "TC-04",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "OBJECT",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "CONTROLLED_SWITCH",
+              "slot": "S2,S3",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "op": "mul",
+            "args": [
+              {
+                "param": "pos.switch.v_block_rated",
+                "bind": "self"
+              },
+              {
+                "param": "inv.ttype3l.stage.k_v_block",
+                "bind": "stage"
+              }
+            ]
+          },
+          "comparator": "GE",
+          "rhs": {
+            "op": "add",
+            "args": [
+              {
+                "op": "div",
+                "args": [
+                  {
+                    "call": "max_over",
+                    "args": [
+                      {
+                        "lambda": {
+                          "var": "ctx",
+                          "body": {
+                            "param": "port.dc_bus.v_dc_hi",
+                            "bind": "stage:DC_IN"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "num": 2
+                  }
+                ]
+              },
+              {
+                "param": "port.dc_bus.dv_np_max",
+                "bind": "stage:DC_IN"
+              },
+              {
+                "param": "inv.ttype3l.stage.v_overshoot",
+                "bind": "stage"
+              }
+            ]
+          },
+          "units": "V",
+          "context_mode": "WORST_CASE_OVER_ENVELOPE",
+          "severity": "HARD",
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "T-type blocking voltage of the INNER positions S2, S3 (the anti-series middle path): V_block,rated·k_v ≥ max_E(V_dc,hi)/2 + ΔV_np,max + V_overshoot, Rev 3.0 F TC-04 as the NPC carries it; the v_block_req_inner value of stress.blocking_ttype (T2-B, DR-081)",
+            "sources": [
+              "Rev 3.0 F TC-04",
+              "tasks/S4-entry/T2_N1_PROPOSAL.md T2-B (owner-approved 2026-12-13)",
+              "tasks/S4-FIX/DECISIONS.md Q1 (a) (owner, 2026-12-14)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        },
+        {
+          "key": "ttype.tc04_outer",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "OBJECT",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "CONTROLLED_SWITCH",
+              "slot": "S1,S4",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "op": "mul",
+            "args": [
+              {
+                "param": "pos.switch.v_block_rated",
+                "bind": "self"
+              },
+              {
+                "param": "inv.ttype3l.stage.k_v_block",
+                "bind": "stage"
+              }
+            ]
+          },
+          "comparator": "GE",
+          "rhs": {
+            "op": "add",
+            "args": [
+              {
+                "call": "max_over",
+                "args": [
+                  {
+                    "lambda": {
+                      "var": "ctx",
+                      "body": {
+                        "param": "port.dc_bus.v_dc_hi",
+                        "bind": "stage:DC_IN"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "param": "inv.ttype3l.stage.v_overshoot",
+                "bind": "stage"
+              }
+            ]
+          },
+          "units": "V",
+          "context_mode": "WORST_CASE_OVER_ENVELOPE",
+          "severity": "HARD",
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "T-type blocking voltage of the OUTER positions S1 (P–MID) and S4 (MID–N), which block the whole DC link: V_block,rated·k_v ≥ max_E(V_dc,hi) + V_overshoot; the v_block_req_outer value of stress.blocking_ttype (T2-B, DR-081)",
+            "sources": [
+              "Rev 3.0 F TC-04",
+              "tasks/S4-entry/T2_N1_PROPOSAL.md T2-B (owner-approved 2026-12-13)",
+              "tasks/S4-FIX/DECISIONS.md Q1 (a) (owner, 2026-12-14)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        },
+        {
+          "key": "TC-05",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "STAGE",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "STAGE",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "op": "mul",
+            "args": [
+              {
+                "call": "min_over",
+                "args": [
+                  {
+                    "lambda": {
+                      "var": "ctx",
+                      "body": {
+                        "param": "port.dc_bus.v_dc_lo",
+                        "bind": "self:DC_IN"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "call": "k_mod",
+                "args": [
+                  {
+                    "param": "inv.ttype3l.stage.modulation",
+                    "bind": "self"
+                  }
+                ]
+              }
+            ]
+          },
+          "comparator": "GE",
+          "rhs": {
+            "op": "mul",
+            "args": [
+              {
+                "param": "port.ac_3ph.v_ll_rms_required",
+                "bind": "self:AC_OUT"
+              },
+              {
+                "op": "add",
+                "args": [
+                  {
+                    "num": 1
+                  },
+                  {
+                    "param": "inv.ttype3l.stage.headroom",
+                    "bind": "self"
+                  }
+                ]
+              }
+            ]
+          },
+          "units": "V",
+          "context_mode": "WORST_CASE_OVER_ENVELOPE",
+          "severity": "HARD",
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "DC link sufficient for linear modulation of the NPC over the envelope: min_E(V_dc,lo)·k_mod ≥ V_LL,req·(1 + headroom); G-04 '3L NPC': unchanged from 2L (WP4A §11.4 TC-05; exact k_mod per RC-031)",
+            "sources": [
+              "Rev 3.0 F TC-05",
+              "Rev 3.0 G-04",
+              "RC-031",
+              "tasks/S4-entry/T2_N1_PROPOSAL.md (T2, owner-approved 2026-12-13)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        },
+        {
+          "key": "TC-08",
+          "version": "1.0.0",
+          "kind": "PARAMETRIC",
+          "scope_kind": "STAGE",
+          "scope_selector": {
+            "call": "objects",
+            "args": [],
+            "filter": {
+              "role": "STAGE",
+              "within": "stage"
+            }
+          },
+          "lhs": {
+            "op": "div",
+            "args": [
+              {
+                "param": "inv.ttype3l.stage.np_ripple_pp",
+                "bind": "self"
+              },
+              {
+                "num": 2
+              }
+            ]
+          },
+          "comparator": "LE",
+          "rhs": {
+            "param": "port.dc_bus.dv_np_max",
+            "bind": "self:DC_IN"
+          },
+          "units": "V",
+          "context_mode": "EACH_CONTEXT",
+          "severity": "HARD",
+          "derived_inputs": [
+            "inv.ttype3l.stage.np_ripple_pp"
+          ],
+          "margin_definition": {
+            "form": "ABSOLUTE",
+            "safe_sign": "POSITIVE"
+          },
+          "justification": {
+            "text": "NPC neutral-point balance per operating point: ripple_pp/2 ≤ ΔV_np,max on DC_IN (Rev 3.0 F TC-08; HARD, owner answer Q2 (a); ΔV_np,max entered in volts, required, no default, Q3 (a))",
+            "sources": [
+              "Rev 3.0 F TC-08",
+              "Rev 3.0 F.12 NP_BALANCE",
+              "tasks/S4-entry/T2_N1_PROPOSAL.md (T2, owner-approved 2026-12-13)"
+            ]
+          },
+          "source_kind": "TOPOLOGY"
+        }
+      ],
+      "method_bindings": [
+        {
+          "analysis": "DC_LINK_MIN_VOLTAGE",
+          "required": false,
+          "candidates": [
+            {
+              "method": "dc.min_voltage_3l",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "DEVICE_VOLTAGE_STRESS",
+          "required": false,
+          "candidates": [
+            {
+              "method": "stress.blocking_ttype",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "NP_BALANCE",
+          "required": false,
+          "candidates": [
+            {
+              "method": "np.balance_3l",
+              "version": "^1.0"
+            }
+          ]
+        },
+        {
+          "analysis": "OUTPUT_FILTER",
+          "required": false,
+          "candidates": [
+            {
+              "method": "filter.lc_standalone",
+              "version": "^1.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
