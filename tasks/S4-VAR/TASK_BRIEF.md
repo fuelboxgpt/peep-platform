@@ -17,7 +17,7 @@ topology, each with its switching table, interlocks, the DC-link rules and the 3
 4. `methods.npc` 1.2.0: `dc.min_voltage_3l` and `np.balance_3l` on both stages, `stress.blocking_npc` on the active
    NPC, frozen kernels unchanged.
 5. `stress.blocking_ttype` 1.0.0 with one new frozen kernel (outer V_dc,hi + V_os, inner V_dc,hi/2 + ΔV_np,max + V_os).
-   TC-04 on the T-type per the owner answer to S4VAR-N-02 (rules select by role only).
+   No TC-04 on the T-type: owner answer to S4VAR-N-02, option 1, 2026-12-14 15:22 IST (rules select by role only; OI-178).
 6. New stage definitions in `params.core` 1.11.0 (existing definitions cannot widen `applies_to`).
 7. TC-08 on the T-type with the N1 formula unchanged.
 8. Build and review in this chat one after the other (review not independent); full suite in CI only.

@@ -40,7 +40,8 @@ NPC = "inv.npc3l.stage"
 ANPC = "inv.npc3l.anpc_stage"
 TT = "inv.ttype3l.stage"
 PORTTYPES = {"package_id": "vocab.porttypes", "version": "1.1.0"}
-# owner answer to the T-type TC-04 question of 2026-12-14 (rules select positions by role only): None until answered
+# owner answer to S4VAR-N-02 of 2026-12-14 15:22 IST: option 1, no TC-04 on the T-type (OI-178 hands position-class
+# selection to S4-FIX); "2" would add one TC-04 at the outer value
 TTYPE_TC04: str | None = None
 
 

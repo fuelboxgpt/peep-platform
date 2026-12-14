@@ -20,7 +20,7 @@
   PROHIBITED only the gate vectors that break one (active NPC 44 of 54 states, T-type 8 of 14), not every
   unlisted vector (F.14 for the diode-clamped NPC happened to cover all 16). The other unlisted vectors are
   undeclared (OI-180). (a) keep; (b) a core task adds an UNDECLARED class.
-- **S4VAR-N-02 T-type TC-04 (asked 2026-12-14 14:00 IST, answer open).** A rule selects positions by role only and
+- **S4VAR-N-02 T-type TC-04 — owner answer 2026-12-14 15:22 IST: option 1 ("leave TC-04 off the T-type for now and open an OI for S4-FIX"), as built.** A rule selects positions by role only and
   every gated switch is CONTROLLED_SWITCH, so TC-04 cannot tell the T-type outer from inner positions. (1) leave TC-04
   off the T-type; `stress.blocking_ttype` still reports both values; OI-178 hands position-class selection to
   S4-FIX (built so); (2) one TC-04 on all 12 switches at the outer value (one switch in the builder, no core change;

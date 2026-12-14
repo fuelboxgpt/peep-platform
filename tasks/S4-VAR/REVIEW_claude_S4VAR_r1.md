@@ -16,5 +16,5 @@ Checked against `TASK_BRIEF.md`, `DECISIONS.md` and `tasks/S4-entry/T2_N1_PROPOS
 - KB-5 / AC-7: the new kernel imports only the standard library and its hash is in the manifest; the reused kernels
   and vectors are byte-equal to `methods.npc` 1.0.0.
 
-Observations (owner notes in `DECISIONS.md`): S4VAR-N-01 PROHIBITED rows (OI-180); N-02 T-type TC-04 still open
+Observations (owner notes in `DECISIONS.md`): S4VAR-N-01 PROHIBITED rows (OI-180); N-02 T-type TC-04 answered option 1
 (OI-178); N-03 active clamps by label (OI-179); N-04 O_UL one branch per direction; N-05 T-type hazard names.
