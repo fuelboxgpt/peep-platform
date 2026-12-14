@@ -1,9 +1,16 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~16:45 IST (Duet channel "peep-platform": OPS-CI-TIMEOUT built to the owner answers Q1–Q5 a; owner pushes, PR, merge).
+Last updated: 2026-12-14 ~17:00 IST (Duet channel "peep-platform": PR #60 OPS-CI-TIMEOUT merged; records only; next the S4-BAT pre-build check).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~16:45 IST) — read this first
+## 0. Latest state (2026-12-14 ~17:00 IST) — read this first
+
+**14 Dec ~17:00 IST (Duet channel "peep-platform", records only):** main = `cbf152a` (**PR #60 OPS-CI-TIMEOUT merged** by
+the owner, merge commit; it carried `baeaa55` and the records `b8aadaf`; **PR #59** merged the S4-VAR records `c2d6fe7`).
+This handoff and `tools/dashboard/status.py` record OPS-CI-TIMEOUT MERGED #60 and MERGE-OPSCIT done; live dashboard
+uploaded. DR-088 stays PROPOSED until the owner answers OPSCIT-N-01…03 (all recommended a); S4VAR-N-01, N-03…05,
+S4REC-N-01…04 and S4NPCW-N-01…05 still open. **Next:** the **S4-BAT** pre-build check (S4_PLAN row 8); no code before
+the owner's answers.
 
 **14 Dec ~16:45 IST (Duet channel "peep-platform", OPS-CI-TIMEOUT built):** owner card 16:18 IST: **Q1–Q5 all (a)**.
 Built on `task/OPS-CI-TIMEOUT` (on `task/status-s4-var`, the PR #57 records commit `c2d6fe7`): `baeaa55` (code) and one
