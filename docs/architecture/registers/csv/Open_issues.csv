@@ -97,4 +97,6 @@ OI-182,No conversion function for energy storage,WP5 owner,S4 exit,"OPEN — rec
 OI-183,POWER_NOT_DELIVERABLE is not a run status,WP5 owner,S4 exit,"OPEN — recorded by S4-BAT, 2026-12-14"
 OI-184,No battery component class,WP5 owner,S4 exit,"OPEN — recorded by S4-BAT, 2026-12-14"
 OI-185,No battery current or minimum-voltage checks,WP5 owner,S4 exit,"OPEN — recorded by S4-BAT, 2026-12-14"
+OI-186,No dual-active-bridge method (dcdc.dab_phase_shift),WP5 owner,S4 exit,"OPEN — recorded by S4-DCDC, 2026-12-14"
+OI-187,No component class for the DC inductor roles,WP5 owner,S4 exit,"OPEN — recorded by S4-DCDC, 2026-12-14"
 OI-202,Three knowledge tests depend on the order of the tests before them (PR-S4LOUT-006),Lead,S5 entry,"OPEN — recorded by OPS-CI-FAST, 2026-12-13"

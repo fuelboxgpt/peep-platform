@@ -1,9 +1,20 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~20:30 IST (Duet channel "peep-platform": S4-BAT merged PR #62; sign-offs; S4-DCDC pre-build card).
+Last updated: 2026-12-14 ~21:30 IST (Duet channel "peep-platform": S4-DCDC built on task/S4-DCDC).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~20:30 IST) — read this first
+## 0. Latest state (2026-12-14 ~21:30 IST) — read this first
+
+**14 Dec ~21:30 IST (Duet channel "peep-platform", S4-DCDC built):** owner 20:13 IST: **Q1 b** (boost + buck; DAB to
+an open issue), **Q2–Q8 a**. **S4-DCDC** (DR-083, G-06) built on `task/S4-DCDC` on the PR #62 records commit
+`0505097`: `6012092` (code) and one records commit. `topo.dcdc` 1.0.0 (`pos.dc_inductor`, `dcdc.boost.stage` and
+`dcdc.buck.stage` with a half-bridge cell, an inductor and DC_LO/DC_HI ports; topologies `dcdc/boost`, `dcdc/buck`
+1.0.0, DC_DC, no rules), `params.core` 1.13.0 (+22 `dcdc.*`), `methods.dcdc` 1.0.0 (`dcdc.boost_ccm` from G-06 with
+TV-G06-001 equal to the worksheet on all six outputs; `dcdc.buck_ccm` **FIXTURE**, standard CCM theory, not Rev 3.0).
+Two new frozen kernels only. OI-186 (DAB), OI-187 (DC inductor component class) opened; RC-151 now has TV-G06-001
+through the platform. Contracts+golden 806 passed (1 skipped), S4-DCDC + S4-BAT DB tests 15 passed. **Next:** owner
+pushes `task/S4-DCDC` (bundle `S4-DCDC-r1`; it carries the PR #62 records commit too), PR, full CI, merge; answers
+S4DCDC-N-01…05 (`tasks/S4-DCDC/DECISIONS.md`). Then S4-FIX brief, then S4-REVIEW.
 
 **14 Dec ~20:30 IST (Duet channel "peep-platform", records after PR #62):** S4-BAT merged in **PR #62** (merge commit,
 main `9674e30`) with the 3-way CI split (`ci / test` about 10 min) and both nested-run shard fixes. Correction: the
