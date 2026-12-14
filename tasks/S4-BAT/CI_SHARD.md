@@ -26,3 +26,16 @@ the serial part. `_clean_env` in `test_ops_ci_fast.py` and `test_ops_ci_timeout.
 every test of the three CI contract files run under an inherited `PEEP_SHARD=2/3` (`--noconftest`): 65 passed (6 failed
 before the fix); each of `PEEP_SHARD=1/3, 2/3, 3/3` over `test_ops_ci_fast.py test_ops_ci_shard.py tests/golden`
 passed; contracts+golden 777 passed.
+
+## Second fix (owner report 2026-12-14 18:54 IST)
+
+`test (3)` failed in `tests/contracts/test_wp4a_change_sheet_index.py::test_rows_enforced_in_code_have_existing_positive_and_negative_tests`
+("... not collected"): its nested `pytest --collect-only` run inherited `PEEP_SHARD=3/3`, so it saw only a third of the
+test files the change sheet cites. That env now drops `PEEP_SHARD`, so it always collects unsharded (no skip: the check
+keeps running on every shard). A search of `tests/` found no other check of collected tests: the other nested `pytest`
+runs (`test_ops_ci_fast.py`, `test_ops_ci_timeout.py`, `test_ops_ci_shard.py`) already drop `PEEP_SHARD`, and
+`test_ops_ci_shard.py` sets it on purpose. Checks: under an inherited `PEEP_SHARD=3/3` (`--noconftest`) the change-sheet
+file had 18 failed before the fix and 44 passed after, and also 44 passed under 1/3 and 2/3; the three CI contract files
+plus the change-sheet file passed (101) under each of 1/3, 2/3 and 3/3; contracts+golden 777 passed; ruff clean. The
+owner's exact commands (`PEEP_SHARD=3/3 pytest -q <one file>`) deselect every test, because the outer run is sharded
+too and a single file falls on only one shard; `--noconftest` turns the outer sharding off for the check.

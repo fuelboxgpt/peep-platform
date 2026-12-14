@@ -1,9 +1,15 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~18:50 IST (Duet channel "peep-platform": S4-BAT PR #61; CI shard fix for nested test runs).
+Last updated: 2026-12-14 ~19:05 IST (Duet channel "peep-platform": S4-BAT PR #61; second CI shard fix, change-sheet index).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~18:50 IST) — read this first
+## 0. Latest state (2026-12-14 ~19:05 IST) — read this first
+
+**14 Dec ~19:05 IST (Duet channel "peep-platform", PR #61 second shard fix):** `test (3)` failed in
+`test_wp4a_change_sheet_index.py` because its nested `--collect-only` run inherited `PEEP_SHARD` and saw a third of the
+cited files. It now drops `PEEP_SHARD` and collects unsharded; no other collection check found in `tests/`
+(`tasks/S4-BAT/CI_SHARD.md`). Contracts+golden 777 passed. **Next:** owner pushes `task/S4-BAT` (bundle S4-BAT-r4),
+PR #61 all three shards green, merge.
 
 **14 Dec ~18:50 IST (Duet channel "peep-platform", PR #61 shard fix):** the sharded CI ran in 9 min 55 s; `test (2)`
 and `test (3)` failed only because `test_ops_ci_fast.py`'s nested runs inherited `PEEP_SHARD`. `_clean_env` in
