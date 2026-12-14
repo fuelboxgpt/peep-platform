@@ -129,7 +129,7 @@ def test_s4ldr_commits_touch_only_the_loader_under_src():
         if "not a git repository" in (e.stderr or ""):
             pytest.skip("not a git checkout (e.g. a git-archive copy)")
         raise
-    commits = _git("log", "--format=%H", "--grep=^S4-LDR:", "HEAD").split()   # any git error fails (PR-S4LDR-002)
+    commits = _git("log", "--no-merges", "--format=%H", "--grep=^S4-LDR:", "HEAD").split()   # any git error fails (PR-S4LDR-002)
     if shallow:
         # a shallow checkout (CI: two commits deep) may cut the task's history; a boundary commit has no parent here,
         # so its diff would be the whole tree. Skip only when the S4-LDR commits are absent or cut.
