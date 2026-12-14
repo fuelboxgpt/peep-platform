@@ -90,7 +90,10 @@ Package versions reserved: topo.cells 1.5.0, topo.inverters 2.15.0 (vsi2l unchan
    102 memberships, 14 ports (+1 optional), 12 terminals in no net.
 3. NFR-010 demonstrated: the change sets of S4-TOPO, S4-REC and S4-VAR touch no file under `src/` or `migrations/`
    except new frozen kernel files where the S4-NP Q5 answer allows them (CI guard), and `grep -r "npc3l\|vsi2l" src/`
-   finds nothing (all four SG-7 places fixed).
+   finds nothing (all four SG-7 places fixed). *Note (S4-FIX Q7 a, DR-086, owner 2026-12-14):* the grep excludes the
+   frozen method kernels in `src/peep/analysis/methods/kernels/` (frozen files allowed by S4-NP Q5, which cannot be
+   edited): `grep -rE "vsi2l|npc3l|ttype3l" src/ --exclude-dir=kernels` (generated `*.egg-info` is not source);
+   checked by `tests/contracts/test_s4fix_no_topology_strings.py`.
 4. TC-04 and TC-08 evaluated on the NPC reference design through the public API, with the five result states.
 5. Stage review (DR-061) ACCEPT incl. the carried observations; WP4A test IDs mapped or listed as not checkable (SG-4).
 
