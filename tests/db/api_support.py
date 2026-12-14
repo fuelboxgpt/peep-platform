@@ -52,7 +52,9 @@ PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0",
             # S4-NPCW: the NPC loss, thermal and ripple methods and the NPC topology revision that binds them (DR-079)
             "params.core@1.9.0", "methods.npc@1.1.0", "topo.inverters@2.17.0",
             # S4-REC: the six-pulse diode bridge, the rectifier methods on it and rec.afe_boost (DR-080)
-            "params.core@1.10.0", "methods.rectifier@1.1.0", "topo.rectifiers@1.0.0"]
+            "params.core@1.10.0", "methods.rectifier@1.1.0", "topo.rectifiers@1.0.0",
+            # S4-VAR: the active NPC and the common-emitter T-type legs, their stage definitions and methods (DR-081)
+            "topo.cells@1.6.0", "params.core@1.11.0", "methods.npc@1.2.0", "topo.inverters@2.18.0"]
 
 def newest(package_id: str) -> str:
     """The newest version of ``package_id`` in a full install, read from PACKAGES, never hardcoded (S4-NP decision 5a)."""
