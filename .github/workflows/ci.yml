@@ -12,6 +12,7 @@ jobs:
     # dashboard generator instead of the full suite, and skips the GD-01 spike, `ui` and `stack`. Anything else, an
     # empty or unreadable file list, and every push to main run everything (tools/ci/change_scope.sh).
     runs-on: ubuntu-latest
+    timeout-minutes: 5                    # OPS-CI-TIMEOUT (DR-088, owner answer Q2 a): no job waits for GitHub's 6-hour limit
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
     steps:
@@ -31,6 +32,7 @@ jobs:
   test:
     needs: scope
     runs-on: ubuntu-latest
+    timeout-minutes: 45                   # OPS-CI-TIMEOUT (DR-088, Q2 a); one test is stopped sooner by pytest-timeout (Q1 a)
     services:
       postgres:
         image: postgres:16
@@ -77,6 +79,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.scope != 'records'     # OPS-CI-FAST (Q1 a): skipped on a records-only pull request
     runs-on: ubuntu-latest
+    timeout-minutes: 20                   # OPS-CI-TIMEOUT (DR-088, Q2 a)
     defaults:
       run:
         working-directory: ui
@@ -97,6 +100,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.scope != 'records'     # OPS-CI-FAST (Q1 a): skipped on a records-only pull request
     runs-on: ubuntu-latest
+    timeout-minutes: 30                   # OPS-CI-TIMEOUT (DR-088, Q2 a)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
