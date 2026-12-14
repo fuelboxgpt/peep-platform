@@ -141,7 +141,7 @@ def test_no_2l_topology_gets_a_3l_rule_or_method():
     npc = set(_methods())
     for f in sorted(FIX.glob("topo.inverters@*.json")):
         for t in load_file(f)["topologies"]:
-            if t["key"] == "inv.npc3l":
+            if t["key"] in ("inv.npc3l", "inv.ttype3l"):     # S4-VAR (DR-081): the T-type is a 3L topology too
                 continue
             assert not {c["key"] for c in t["constraints"]} & {"TC-04", "npc.tc04_clamp", "TC-08"}, f.name
             assert not {c.get("method") for b in t["method_bindings"] for c in b["candidates"]} & npc, f.name
