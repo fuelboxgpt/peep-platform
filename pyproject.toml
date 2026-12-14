@@ -19,7 +19,8 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.5", "mypy>=1.10", "jsonschema>=4.20", "openpyxl>=3.1",
        "httpx>=0.27",           # FastAPI TestClient (CL-07b)
        "pyyaml>=6",             # compose bind-address test (CL-07b)
-       "pytest-xdist>=3.5"]     # parallel test run in CI and locally (OPS-CI-FAST, DR-087)
+       "pytest-xdist>=3.5",     # parallel test run in CI and locally (OPS-CI-FAST, DR-087)
+       "pytest-timeout>=2.3"]   # a hung test fails with a traceback (OPS-CI-TIMEOUT, DR-088)
 # GD-01 spike only (owner answer Q5, 2026-12-06): candidate B's CEL engine. Not a production dependency.
 spike-gd01 = ["common-expression-language==0.10.0"]
 
@@ -32,6 +33,10 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# OPS-CI-TIMEOUT (DR-088, owner answer Q1 a): a test (with its fixtures) that runs longer than 300 s fails with the
+# stack of every thread. No method is set: pytest-timeout uses SIGALRM on Linux and a watchdog thread on Windows.
+# A test that really needs longer carries @pytest.mark.timeout(seconds); none does today.
+timeout = 300
 markers = ["db: needs PostgreSQL (PEEP_TEST_DSN); required in CI (PEEP_REQUIRE_DB=1)",
            "serial: changes cluster-wide database state or depends on test order; runs after the parallel part, never in a pytest-xdist worker (tools/ci/run_tests.sh, OPS-CI-FAST, DR-087)"]
 
