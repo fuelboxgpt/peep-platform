@@ -27,6 +27,9 @@ every test of the three CI contract files run under an inherited `PEEP_SHARD=2/3
 before the fix); each of `PEEP_SHARD=1/3, 2/3, 3/3` over `test_ops_ci_fast.py test_ops_ci_shard.py tests/golden`
 passed; contracts+golden 777 passed.
 
+Note: the S4-BAT pull request is **PR #62**; earlier notes here and in `tasks/HANDOFF.md` called it PR #61, which is
+the PR #60 records branch `task/status-opscit`. PR #62 merged 2026-12-14 with all three shards green.
+
 ## Second fix (owner report 2026-12-14 18:54 IST)
 
 `test (3)` failed in `tests/contracts/test_wp4a_change_sheet_index.py::test_rows_enforced_in_code_have_existing_positive_and_negative_tests`

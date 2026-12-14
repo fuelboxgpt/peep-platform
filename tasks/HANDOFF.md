@@ -1,9 +1,18 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-14 ~19:05 IST (Duet channel "peep-platform": S4-BAT PR #61; second CI shard fix, change-sheet index).
+Last updated: 2026-12-14 ~20:30 IST (Duet channel "peep-platform": S4-BAT merged PR #62; sign-offs; S4-DCDC pre-build card).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0. Latest state (2026-12-14 ~19:05 IST) — read this first
+## 0. Latest state (2026-12-14 ~20:30 IST) — read this first
+
+**14 Dec ~20:30 IST (Duet channel "peep-platform", records after PR #62):** S4-BAT merged in **PR #62** (merge commit,
+main `9674e30`) with the 3-way CI split (`ci / test` about 10 min) and both nested-run shard fixes. Correction: the
+notes below that say "PR #61" for S4-BAT mean PR #62; PR #61 merged the PR #60 records (`task/status-opscit`). Owner
+20:01 IST: S4BAT-N-01…05 approved as built (DR-082 stays PROPOSED until the stage review) and OPSCIT-N-01…03 approved
+as built, so **DR-088 is ACCEPTED**. **Next:** the S4-DCDC pre-build card is out (`tasks/S4-DCDC/PREBUILD.md`,
+Q1–Q8, recommended all (a)); no code before the owner answers. Left in S4 after it: S4-FIX, then S4-REVIEW; owner
+answers S4NPCW-N-01…05, S4REC-N-01…04, S4VAR-N-01 and N-03…05 still open; exit criterion 1 needs independent
+reviews or an owner decision.
 
 **14 Dec ~19:05 IST (Duet channel "peep-platform", PR #61 second shard fix):** `test (3)` failed in
 `test_wp4a_change_sheet_index.py` because its nested `--collect-only` run inherited `PEEP_SHARD` and saw a third of the

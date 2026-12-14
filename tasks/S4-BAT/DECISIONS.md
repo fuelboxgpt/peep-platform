@@ -15,6 +15,9 @@
 
 ## End-of-task notes for the owner (S4BAT-N-xx), recommended answer first
 
+**Owner answer 2026-12-14 20:01 IST: "S4BAT-N-01 to N-05: Approved — keep (a) / as built for all five."** OI-182…185 stay open
+for later tasks as written below. S4-BAT merged in PR #62 (merge commit, 3-way sharded CI; see `CI_SHARD.md`).
+
 - **S4BAT-N-01 The topology is filed as DC_LINK, family BATTERY.** The topology schema and the database CHECK allow
   only AC_DC, DC_DC, DC_AC, AC_AC and DC_LINK as conversion function. `bat/string` uses DC_LINK (both store energy on
   the DC side) with family BATTERY, so no schema or migration changes. (a) keep, OI-182 adds a STORAGE value in a
