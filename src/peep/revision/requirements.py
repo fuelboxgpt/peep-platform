@@ -195,6 +195,9 @@ class RequirementServiceImpl:
             c.execute(f"UPDATE req.requirement SET {sets} WHERE id = %s",
                       (*[d[k] for k in FIELDS if k != "key"], cur.id))
             new = self._one(c, revision, key)
+            # PH-05 WT-1 (ADR-089 §4): a changed requirement marks its downstream trace links suspect (MOD-14's port)
+            from peep.revision import trace
+            trace.record_item_change(c, self.tenant, revision, "REQUIREMENT_REVISION", cur.id, ctx.actor.id)
             # a value allocated to an input obeys that input's validity range (PR-S2ST-003): WP5's port decides
             with as_module(c, "peep_wp5"):
                 wp5_alloc.check_requirement_ranges(c, revision, new)

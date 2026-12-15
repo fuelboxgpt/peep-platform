@@ -1,5 +1,5 @@
-"""PH-05 contract lock through HTTP: the variant's compliance profile (built) and the locked WT-1 / WT-2 routes (501 until
-their work package builds them). Task PH-05-CONTRACT; FIXTURE data only."""
+"""PH-05 contract lock through HTTP: the variant's compliance profile (built) and the locked WT-2 routes (501 until
+WT-2 builds them; the WT-1 routes are built, tests/db/test_wp05_001_wt1_core.py). Task PH-05-CONTRACT; FIXTURE data only."""
 
 import uuid
 
@@ -48,14 +48,6 @@ def test_the_compliance_profile_changes_and_mode_b_to_a_needs_a_decision(stack):
 
 
 @pytest.mark.parametrize("method, path, body", [
-    ("GET", "/memberships", None),
-    ("GET", "/revisions/{r}/trace-links", None),
-    ("POST", "/revisions/{r}/trace-links", {"link_type": "DERIVES_FROM", "source_kind": "REQUIREMENT_REVISION",
-                                            "source_id": str(uuid.UUID(int=1)), "target_kind": "REQUIREMENT_REVISION",
-                                            "target_id": str(uuid.UUID(int=2))}),
-    ("GET", "/revisions/{r}/vmodel", None),
-    ("GET", "/revisions/{r}/reviews", None),
-    ("GET", "/revisions/{r}/approvals", None),
     ("GET", "/standards", None),
     ("GET", "/standards/iso26262/1.0.0", None),
 ])

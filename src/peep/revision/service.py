@@ -431,6 +431,13 @@ class RevisionServiceImpl:
         p1 = self._p1_plan(c, revision, p1)
         if release:
             p1 = self._p1_release(c, revision, p1)
+            # PH-05 WT-1 (ADR-089 §4): in Mode B a suspect link, a missing accepted review or a missing independent
+            # approval blocks the RELEASE freeze. Reported under P1 (the precondition set P1–P9 is fixed by migration
+            # 0001); Mode A adds nothing.
+            from peep.revision import vmodel
+            gate = [f"MODE_B_GATE: {b}" for b in vmodel.release_blockers(c, self.tenant, revision)]
+            if gate:
+                p1 = PreconditionResult("P1", False, tuple(p1.findings) + tuple(gate))
         ctx.check("request_freeze")
         out = [(p1, True), (self._p2(c, revision), True)]
         with as_module(c, "peep_wp4a"):
