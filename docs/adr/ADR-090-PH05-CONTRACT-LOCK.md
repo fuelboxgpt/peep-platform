@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | PROPOSED (PH-05-CONTRACT, 2026-12-16) |
+| Status | APPROVED (owner, 2026-12-16: Q-1...Q-4 all yes; direct 1-hop suspect marking, no transitive cascade) |
 | Owner | Owner |
 | Source / where specified | Owner request of 2026-12-16 (PH-05 stage planning and contract lock); ADR-089 §2, §2a, §4, §8; Rev 3.0 P.1, P.2, M_data M.1, C MOD-14 / MOD-15 |
 | Closure gate | Merge of task/PH-05-CONTRACT into main (owner) |
@@ -52,13 +52,13 @@ first. ADR-089 §4 states the rules but not the tables; several choices below go
 Profile on `ws.project` or a workspace (rejected by ADR-089 §4); ASIL per requirement only; SEooC as a boolean beside
 the ASIL; suspect state computed only; transitive suspect marking; migrations and routes added by each worktree.
 
-## 4. Open points for the owner
+## 4. Owner decisions (2026-12-16: approved, all four yes)
 
-- Q-1: Confirm the variant (not project) as the home of `compliance_profile` and `asil_level`.
-- Q-2: Confirm `SEooC` as a value of the variant's `asil_level` (the SEooC's assumed ASIL and assumptions of use are
+- Q-1 → **yes**: the product variant is the home of `compliance_profile` and `asil_level` (matches ADR-089).
+- Q-2 → **yes**: `SEooC` is a value of the variant's `asil_level` for PH-05 (the SEooC's assumed ASIL and assumptions of use are
   recorded per safety requirement by WT-1).
-- Q-3: Confirm direct (not transitive) suspect marking.
-- Q-4: Confirm that the 501 stub routes may sit on `main` until WT-1 / WT-2 merge.
+- Q-3 → **yes**: direct 1-hop suspect marking (only links starting from the changed item), no transitive cascade.
+- Q-4 → **yes**: the 501 placeholder routes may sit on `main` until WT-1 and WT-2 merge.
 
 ## 5. Evidence
 

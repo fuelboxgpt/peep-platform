@@ -4,7 +4,16 @@ Last updated: 2026-12-16 (PR #74 PH-05-GOV merged into `main` at `caedc5e`; PH-0
 on `task/PH-05-CONTRACT`).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-16 — PH-05 contract lock on `task/PH-05-CONTRACT` (owner merge pending)
+## 0-now. State at 2026-12-16 — PH-05 contract lock: ADR-090 APPROVED, PR #75 open (merge on green CI)
+
+- **Owner, 2026-12-16** (`tasks/PH-05-CONTRACT/DECISIONS.md`): ADR-090 Q-1…Q-4 all **yes** → ADR-090 **APPROVED**
+  (direct 1-hop suspect marking, no transitive cascade). PR #75 = `task/PH-05-CONTRACT`, Auto-fix on.
+- **Closeout (owner instruction):** when PR #75 CI is green → merge, pull `main`, delete `task/PH-05-CONTRACT` →
+  integration branch `dev/PH-05` from `main` (pushed) → worktrees off `dev/PH-05`: `C:\PEEP\worktrees\wt-1`
+  `task/WT-1-CORE`, `wt-2` `task/WT-2-STANDARDS`, `wt-3` `task/WT-3-UI` (these names replace `task/WP-05-00n-*`).
+  Worktree branches merge into `dev/PH-05`; `dev/PH-05` merges into `main` at PH-05 end.
+
+### Earlier the same day — contract lock built
 
 - **PR #74 (PH-05-GOV) merged cleanly** into `main` (merge commit `caedc5e`); working tree clean, `origin/main` =
   `caedc5e`. Review r2 of fix round r1 was not run (owner fast track); the two Windows-only `test_ops_ci_timeout.py`

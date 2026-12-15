@@ -1,7 +1,7 @@
 # PH-05 (S5) stage plan — three parallel worktrees on a locked contract
 
-Status: PROPOSED (2026-12-16; owner request of the same day). Authority: ADR-089 (APPROVED), ADR-090 (PROPOSED, the
-contract lock). Base: `main` after `task/PH-05-CONTRACT` is merged. IDs per ADR-089 §2: work packages
+Status: owner-directed (2026-12-16). Authority: ADR-089 (APPROVED), ADR-090 (APPROVED 2026-12-16, the contract
+lock). Base: `main` after `task/PH-05-CONTRACT` is merged. IDs per ADR-089 §2: work packages
 `WP-05-<NNN>-<TOPIC>`, reviews `REV-<WP_ID>-R<N>`.
 
 ## 1. Contract lock (done first, on `main`) — `task/PH-05-CONTRACT`
@@ -22,7 +22,7 @@ contract lock). Base: `main` after `task/PH-05-CONTRACT` is merged. IDs per ADR-
 
 | | WT-1 | WT-2 | WT-3 |
 |---|---|---|---|
-| Path / branch | `C:\PEEP\worktrees\wt-1` · `task/WP-05-001-CORE` | `C:\PEEP\worktrees\wt-2` · `task/WP-05-002-STD` | `C:\PEEP\worktrees\wt-3` · `task/WP-05-003-UI` |
+| Path / branch | `C:\PEEP\worktrees\wt-1` · `task/WT-1-CORE` | `C:\PEEP\worktrees\wt-2` · `task/WT-2-STANDARDS` | `C:\PEEP\worktrees\wt-3` · `task/WT-3-UI` |
 | Model tier (ADR-089 §5) | **opus** — database, RBAC, state machines | **sonnet** — contract-bound JSON content and tests (brief names `standard_package.schema.json`) | **fable** (owner assignment; ADR-089 §5 lists UI under sonnet when contract-bound — higher tier, allowed) |
 | Scope | MOD-01 RBAC service; MOD-03 change producers; MOD-14 trace links, suspect marking, V-model board, lockfile profile pin, Mode B RELEASE gate; MOD-15 reviews and approvals | `iso26262` and `aspice` standard packages, loader, standards routes, tests | Workspace mode selector, V-model stage board, suspect-link badges, review and sign-off screens |
 | Owns (writes only these) | `src/peep/identity/rbac.py` (new); `src/peep/revision/trace.py`, `src/peep/revision/vmodel.py`, `src/peep/workflow/review.py` (new); `src/peep/api/routes/compliance.py` (bodies only); hooks in `src/peep/revision/requirements.py`, `src/peep/revision/` freeze and `create_draft` copy; `migrations/` 0029+; `tests/db/test_wp05_001_*.py` | `packages/standards/iso26262.v2018.json`, `packages/standards/aspice.v4_1.json`; `src/peep/knowledge/standards.py` (new); `src/peep/api/routes/standards.py` (bodies only); `tests/contracts/test_wp05_002_*.py`, `tests/db/test_wp05_002_*.py` | `ui/src/pages/VModel.tsx`, `ui/src/pages/Reviews.tsx`, `ui/src/components/ph05/*` (new); `ui/src/api.ts` (PH-05 types and calls only); mode selector in `ui/src/pages/Variant.tsx`; `ui/src/*.ph05.test.tsx`; `ui/e2e/ph05*` |
@@ -34,7 +34,9 @@ ports), tests before every commit (DR-087), skill `peep-vmodel-author`.
 
 ## 3. Order and merge
 
-1. Merge `task/PH-05-CONTRACT` (owner) → create the three worktrees from that `main`.
+1. Merge `task/PH-05-CONTRACT` (PR #75) → integration branch `dev/PH-05` from that `main` (owner, 2026-12-16) → the
+   three worktrees branch off `dev/PH-05`; worktree branches merge into `dev/PH-05`, which merges into `main` at the
+   end of PH-05.
 2. Build in parallel. WT-3 works against the locked bodies with mocks; WT-2 needs nothing from WT-1.
 3. Merge order: **WT-2 → WT-1 → WT-3** (WT-3's end-to-end tests need WT-1's routes). Each merge: independent review
    (`peep-i3-reviewer`, fresh session; reviewer tier ≥ author tier; every Mode B rule reviewed by fable), owner
