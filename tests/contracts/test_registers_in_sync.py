@@ -32,6 +32,7 @@ def regenerated(tmp_path_factory):
 
 @pytest.mark.parametrize("name", ["T_governance.md", "Y_appendix_A.md"])
 def test_generated_markdown_matches_register_data(regenerated, name):
+    # byte for byte: the generator writes LF on every operating system (.gitattributes keeps *.md at LF)
     assert (regenerated / "src" / name).read_bytes() == (ARCH / "src" / name).read_bytes(), (
         f"src/{name} is out of date: run docs/architecture/registers/build_registers.py")
 
@@ -76,13 +77,81 @@ def test_adr_file_status_and_gate_match_the_register(path):
         f"{path.stem}: status '{status}' in the ADR file, '{row[4]}' in the register")
 
 
+DECISION_ID = re.compile(r"(?:DR|ADR)-\d{3,}")
+# every list of register_data whose rows start with an ID (review r1 run 4 of PH-05-GOV)
+REGISTER_TABLES = ["ADR", "OPEN", "RECON", "ASSUMPTIONS", "INTERFACES", "MODEL_VAL", "MODULES", "QUALITY", "RISKS",
+                   "RTM", "VERIF"]
+
+
+def _repeated(values):
+    """The values that occur more than once, each once, in order of first repetition."""
+    seen, twice = set(), []
+    for v in values:
+        if v in seen and v not in twice:
+            twice.append(v)
+        seen.add(v)
+    return twice
+
+
+def _decision_id_defects(ids):
+    """What is wrong with a list of decision IDs as they stand in the register, one row after the other.
+
+    ADR-089 §2: DR-nnn and ADR-nnn share one number space. Counted over the raw list, never over a dict keyed by
+    ID, so that the same ID on two rows is seen (review r1 of PH-05-GOV, PR-PH-05-GOV-003, plants 17b and 18b).
+    """
+    ids = list(ids)
+    malformed = [i for i in ids if not DECISION_ID.fullmatch(i)]
+    numbers = [int(i.split("-")[1]) for i in ids if DECISION_ID.fullmatch(i)]
+    return {"malformed": malformed, "duplicate_ids": _repeated(ids), "reused_numbers": _repeated(numbers)}
+
+
 def test_adr_and_dr_share_one_number_space():
-    """ADR-089 §2: an ADR-nnn never reuses the number of a DR-nnn (or of another ADR)."""
-    ids = list(_rows("ADR"))
-    assert all(re.fullmatch(r"(?:DR|ADR)-\d{3,}", i) for i in ids), [i for i in ids if not re.fullmatch(r"(?:DR|ADR)-\d{3,}", i)]
-    numbers = [int(i.split("-")[1]) for i in ids]
-    assert len(numbers) == len(set(numbers)), sorted({n for n in numbers if numbers.count(n) > 1})
-    assert "ADR-089" in ids
+    """ADR-089 §2: an ADR-nnn never reuses the number of a DR-nnn (or of another ADR), nor an ID its own."""
+    ids = _ids("ADR")
+    assert _decision_id_defects(ids) == {"malformed": [], "duplicate_ids": [], "reused_numbers": []}
+    assert "ADR-089" in ids and "DR-001" in ids
+
+
+@pytest.mark.parametrize("table", REGISTER_TABLES)
+def test_register_ids_are_unique(table):
+    """No register list holds the same ID on two rows (a dict keyed by ID would hide the second row)."""
+    ids = _ids(table)
+    assert ids and all(isinstance(i, str) and i.strip() == i and i for i in ids), table
+    assert _repeated(ids) == [], f"register_data.{table}: duplicate IDs {_repeated(ids)}"
+
+
+@pytest.mark.parametrize("planted,defects", [
+    # r1 plant 17b: row DR-001 relabelled DR-002 — the exact ID twice
+    (["DR-002", "DR-002", "DR-003", "ADR-089"],
+     {"malformed": [], "duplicate_ids": ["DR-002"], "reused_numbers": [2]}),
+    # r1 plant 18b: row DR-001 relabelled ADR-089 — the exact ADR ID twice
+    (["ADR-089", "DR-002", "DR-003", "ADR-089"],
+     {"malformed": [], "duplicate_ids": ["ADR-089"], "reused_numbers": [89]}),
+    # r1 plant 19b: row DR-001 relabelled ADR-002 — another type, the number of DR-002
+    (["ADR-002", "DR-002", "DR-003", "ADR-089"],
+     {"malformed": [], "duplicate_ids": [], "reused_numbers": [2]}),
+    (["DR-001", "DR-01", "ADR-089-NAMING", "dr-004"],
+     {"malformed": ["DR-01", "ADR-089-NAMING", "dr-004"], "duplicate_ids": [], "reused_numbers": []}),
+    (["DR-001", "DR-002", "ADR-089", "ADR-1000"], {"malformed": [], "duplicate_ids": [], "reused_numbers": []}),
+])
+def test_the_number_space_check_sees_planted_duplicates(planted, defects):
+    assert _decision_id_defects(planted) == defects
+
+
+def test_a_duplicate_row_planted_in_the_register_fails_the_real_checks(monkeypatch):
+    """r1 plants 17b and 18b through the real register: relabel the first row, then run the same checks."""
+    data = _register_data()
+    real = list(data.ADR)
+    assert real[0][0] == "DR-001" and real[1][0] == "DR-002"
+    for clone in ("DR-002", "ADR-089"):
+        monkeypatch.setattr(data, "ADR", [(clone, *real[0][1:]), *real[1:]])
+        assert len(_ids("ADR")) == len(real)
+        assert _decision_id_defects(_ids("ADR"))["duplicate_ids"] == [clone]
+        assert _repeated(_ids("ADR")) == [clone]
+        with pytest.raises(AssertionError, match=f"duplicate IDs .*{clone}"):
+            _rows("ADR")
+    monkeypatch.setattr(data, "ADR", real)
+    assert _decision_id_defects(_ids("ADR"))["duplicate_ids"] == [] and len(_rows("ADR")) == len(real)
 
 
 def _word(status):
@@ -96,13 +165,24 @@ def _gate_codes(gate):
     return re.findall(r"\bG[A-F]\b(?!-)|\bS\d entry\b", gate)
 
 
-def _rows(table):
+def _register_data():
     sys.path.insert(0, str(REG))
     try:
         import register_data
     finally:
         sys.path.remove(str(REG))
-    return {r[0]: r for r in getattr(register_data, table)}
+    return register_data
+
+
+def _ids(table):
+    """The IDs of a register list as they stand, row by row (duplicates kept)."""
+    return [r[0] for r in getattr(_register_data(), table)]
+
+
+def _rows(table):
+    ids = _ids(table)
+    assert _repeated(ids) == [], f"register_data.{table}: duplicate IDs {_repeated(ids)}"
+    return {r[0]: r for r in getattr(_register_data(), table)}
 
 
 # The owner's record, pinned (DCP-001 §3–§6 and §10, owner message 2026-12-05; tasks/S1-CX/DECISIONS.md for OD-05).

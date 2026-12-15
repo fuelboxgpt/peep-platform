@@ -1,10 +1,56 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~22:30 IST (PH-05-GOV review r1 REWORK_REQUIRED, owner answered 1a 2a 3a 4a; next: builder
-fix round r1 in a new chat, then review r2, push and PR, then S5 = PH-05 entry).
+Last updated: 2026-12-16 ~00:50 IST (PH-05-GOV closed out on the owner's fast track: fix round r1 and the four-tab
+Control Tower committed on `task/PH-05-GOV`, pushed, pull request to `main`; full suite delegated to Linux CI).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~22:30 IST — PH-05-GOV review r1 done: REWORK_REQUIRED, owner answered
+## 0-now. State at 2026-12-16 ~00:50 IST — PH-05-GOV committed, pushed, pull request to main (merge approved)
+
+- **Owner, 2026-12-16** (`tasks/PH-05-GOV/DECISIONS.md` §3, §4): builder notes PH05GOV-N-01 … N-06 **APPROVED** as
+  built; the two Windows-only failures of `tests/contracts/test_ops_ci_timeout.py` stay untouched; **fast-track
+  closeout**: no full suite on this computer, only the targeted tests; push and merge into `main` approved.
+- **Checks at the closeout:** orchestrator + register tests **209 passed**; ruff (CI scope) and `openapi --check`
+  clean. The 23 planted defects were all KILLED on 15 Dec (not repeated). **The full suite was not completed locally**
+  (a 2-worker run was stopped by the owner at about 61 %, two `F` at 44 % without names in the log, consistent with the
+  two known Windows failures but not proven). **Full-suite verification = Linux CI on the pull request** (owner's
+  exception to DR-087 for this commit; `ci.yml` does not test a bare branch push).
+- **Not done:** no independent review r2 of fix round r1 (review r1 was REWORK_REQUIRED). No open-issue row for the
+  Windows `pytest-timeout` failures. `tools/dashboard/status.py` has no row for this task.
+- Docker container `peep-test-pg-r2` removed; nothing of it is left on this computer.
+- **Next:** check that CI on the PH-05-GOV pull request is green and that it is merged (if CI is red: fix on the
+  branch, do not merge) → sync `main` → new chat → **S5 = PH-05 entry** (`stage-planner`). First PH-05 work packages
+  per ADR-089 §8: `LEGACY_MAP`, `compliance_profile` migration + lockfile pin, Mode B independence and suspect-link
+  rules. Next free IDs unchanged: decision 090 (ADR-090), OI-208, RC-204.
+
+## 0-prev-r1fix. State at 2026-12-15 ~23:50 IST — PH-05-GOV fix round r1 in the working tree, NOT committed
+
+- **Built (working tree of `task/PH-05-GOV`, head still `a7f5f7b`):** all r1 findings answered
+  (`tasks/PH-05-GOV/RESULT.md` §2): escaping template tag and content-security policy (001); strict gate — latest
+  round, accepting verdict, Mode B author and task folder (002, 004; owner answer 3a); duplicate-ID register checks (003);
+  tests for plants 3, 4, 7, 8, 13, 15, 16, 17b, 18b (005); verified-response telemetry (006); quoted
+  `wt.exe -d "<path>" cmd /k claude --model <model>` commands (007); skills aligned (008); `TASK_BRIEF.md`,
+  `DECISIONS.md`, `RESULT.md` (009); ADR-089 §6a and §8 (owner answers 2a, 4a) with register row and generated files.
+  `tools/orchestrator/index.html` is the four-tab Control Tower (Overview & V-Model; Worktrees & 1-Click Terminal
+  Launcher; AI Benchmarks & Telemetry; Reviews, ADRs & Human Gates).
+- **Checks:** ruff (CI scope) and `openapi --check` clean; orchestrator + register tests 209 passed; 23 planted defects
+  (the nine r1 survivors and fourteen more) all KILLED; `pytest -q tests/contracts tests/golden`: 1007 passed,
+  1 skipped, **2 failed**.
+- **Why it is not committed (DR-087):**
+  1. `bash tools/ci/run_tests.sh 4` was stopped at 63 % of the parallel part because the computer ran low on memory;
+     it was not started again. The serial part did not run.
+  2. The two failures are `tests/contracts/test_ops_ci_timeout.py::test_a_hung_test_fails_with_a_traceback_instead_of_hanging`
+     (`[None]`, `[2]`; task OPS-CI-FAST): on Windows `pytest-timeout` ends the whole process. This task does not touch
+     that file.
+- **Owner decisions needed** (`RESULT.md` §7): (1) run the full suite again (2 workers, other programs closed) or
+  leave the full run to CI; (2) accept, fix separately, or fix here the two Windows-only failures. Then builder notes
+  PH05GOV-N-01 … N-06 (`DECISIONS.md` §3, PROPOSED).
+- **Next:** owner answers → full suite → local commit on `task/PH-05-GOV` (no push) → independent review r2
+  (`task-reviewer`, fresh chat) → owner approves push + PR → merge → new chat → S5 = PH-05 entry.
+  Next free IDs unchanged: decision 090 (ADR-090), OI-208, RC-204.
+- Left on this computer: stopped Docker container `peep-test-pg-r2` (throwaway test database, port 5591; start it for
+  the next run or remove it).
+
+## 0-prev-r1. State at 2026-12-15 ~22:30 IST — PH-05-GOV review r1 done: REWORK_REQUIRED, owner answered
 
 - **Review r1** of `task/PH-05-GOV` (independent `task-reviewer`, Opus, fresh context, brief = ADR-089 because there is no
   `TASK_BRIEF.md`): `tasks/PH-05-GOV/REVIEW_claude_PH-05-GOV_r1.md`. Outcome **REWORK_REQUIRED**: 0 CRITICAL, **3 MAJOR**,

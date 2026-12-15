@@ -106,8 +106,8 @@ A compliance profile is chosen per **product variant** and governs every design 
 
 - Storage: column `compliance_profile text NOT NULL DEFAULT 'GENERAL_PE' CHECK (compliance_profile IN
   ('GENERAL_PE','AUTOMOTIVE_ISO26262_ASPICE'))` on `ws.product_variant`, added by a forward-only migration in
-  `migrations/sql/` (next free number at build time). Every existing variant becomes `GENERAL_PE`, so S0–S4
-  behaviour and all golden vectors are unchanged.
+  `migrations/sql/` with its Alembic wrapper in `migrations/versions/` (next free number at build time). Every
+  existing variant becomes `GENERAL_PE`, so S0–S4 behaviour and all golden vectors are unchanged.
 - Pinning: the profile in force is written into the revision's lockfile at freeze (section A header, DR-009). The
   lockfile is CONTENT under `platform.tr3_mutability`, so a frozen revision replays under the profile it was frozen
   with, even if the variant's profile changes later.
@@ -175,6 +175,18 @@ Every question was answered with its recommended option (a); the V-model label r
 | Q-4 → **(a) owner decision record** | May a product variant be switched from automotive (Mode B) back to general (Mode A)? | (a) only with an owner decision record; (b) never; (c) freely | Affects audit trail for BMS / charger |
 | Q-5 → **(a) confirm 4.1 against the PAM** | Automotive SPICE version: you named 4.1. | (a) confirm 4.1 against the published PAM before the package is authored; (b) use 4.0 | Package content and process IDs |
 
+## 6a. Owner answers after review r1 (2026-12-15 22:25 IST: "1a 2a 3a 4a")
+
+Asked by the independent review `tasks/PH-05-GOV/REVIEW_claude_PH-05-GOV_r1.md`; recorded word for word in
+`tasks/PH-05-GOV/DECISIONS.md`. They add to §8; nothing in §2–§5 changes.
+
+| # | Question (plain language) | Answer | Where applied |
+|---|---|---|---|
+| 1 | How is this task's approval recorded? | (a) `DECISIONS.md` and a result report, as for every task | `tasks/PH-05-GOV/` |
+| 2 | May the orchestrator create and remove task worktrees and branches, or only show them? | (a) keep as built, say so here | §8 "Worktrees and branches" |
+| 3 | How strict is the release sign-off? | (a) strict: latest review, ACCEPT/PASS verdict, Mode B refused when the author cannot be checked | §8 "Human Gate sign-off"; `tools/orchestrator/server.py` |
+| 4 | May the builder commit on its own task branch without asking each time? | (a) yes; push, pull request and merge need the owner | §8 "Who may commit"; skill `peep-vmodel-author` |
+
 ## 7. Alternatives considered
 
 - Rename all S0–S4 IDs in place — rejected: breaks links in 88 decision records, reviews, commit history and tests.
@@ -191,6 +203,19 @@ Every question was answered with its recommended option (a); the V-model label r
 - Skills `.claude/skills/peep-vmodel-author/` and `.claude/skills/peep-i3-reviewer/` apply this record.
 - The local orchestrator `tools/orchestrator/` (127.0.0.1:8090) shows worktrees, transcript-based delivery metrics,
   review findings and Human Gate sign-offs; it never signs in to anything and never approves.
+- **Worktrees and branches (owner answer Q2 a, §6a).** `tools/orchestrator/` creates and removes local task worktrees
+  (`wt-<name>` under the worktree root) and creates the local task branch a new worktree is checked out on. It never
+  removes a worktree with force (git refuses one with uncommitted or untracked changes), never deletes a branch, and
+  never commits, pushes, opens a pull request or merges.
+- **Who may commit (owner answer Q4 a, §6a).** A builder agent may commit autonomously on its own `task/*` branch
+  (tests before every commit, DR-087). Push, pull request and merge to `main` require human approval: only the
+  owner approves them, and only the owner merges.
+- **Human Gate sign-off (owner answer Q3 a, §6a).** The orchestrator records an APPROVE only when the **latest**
+  review round of the work package (the caller cannot choose another) carries an explicit accepting verdict (`PASS`,
+  `ACCEPT` or `ACCEPT_WITH_OBSERVATIONS`) and 0 open Blocker / Major findings. In Mode B it also needs the task
+  folder (a linked worktree) and a recorded author who is not the signer; if either cannot be verified the sign-off is
+  refused. The sign-off log is a local convenience record, not audit evidence: the Mode B approval record of §4
+  lives in the database (PH-05 work package).
 
 ## 9. Evidence
 

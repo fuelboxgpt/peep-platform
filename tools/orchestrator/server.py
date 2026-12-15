@@ -1,4 +1,4 @@
-"""PEEP orchestrator — a passive local control plane for task worktrees (ADR-089 §8).
+"""PEEP orchestrator — a local control plane for task worktrees (ADR-089 §8).
 
 Run (from the repository root, in the project venv):
     pip install radon     # optional, for cyclomatic complexity; the rest are project dependencies
@@ -7,15 +7,20 @@ then open http://127.0.0.1:8090
 
 What it does:
   * creates, lists, inspects and removes git worktrees named wt-<name> under the worktree root;
-  * shows the exact `claude --model ...` command to start an official Claude Code session in a worktree
-    (it never starts, wraps or proxies a sign-in, and never sends anything to a model: 0 extra tokens);
+  * shows the exact, quoted Windows Terminal command (`wt.exe -d "<path>" cmd /k claude --model ...`) that starts
+    an official Claude Code session in a worktree (it never starts, wraps or proxies a sign-in, and never sends
+    anything to a model: 0 extra tokens); a worktree whose folder name or path is not shell-safe gets no command;
   * reads Claude Code's own session transcripts (~/.claude/projects/**/*.jsonl) to measure each task:
     +LOC/-LOC, radon complexity delta, URLs fetched and searches run, estimated vs actual time,
     tokens per model;
-  * lists review findings (REV-*.md, legacy REVIEW_claude_*.md) and records Human Gate sign-offs locally.
+  * lists review findings (REV-*.md, legacy REVIEW_claude_*.md) and records Human Gate sign-offs locally. An
+    APPROVE is judged on the latest review round only, needs an accepting verdict (PASS / ACCEPT /
+    ACCEPT_WITH_OBSERVATIONS) and 0 open Blocker/Major, and in Mode B needs a linked worktree with a recorded
+    author who is not the signer (owner answer Q3 a, 2026-12-15).
 
 What it never does: commit, push, merge, open pull requests, force-remove a worktree, delete a branch, or
-approve anything on the owner's behalf. A sign-off is an append-only local record of the owner's own decision.
+approve anything on the owner's behalf. A sign-off is an append-only local record of the owner's own decision; the
+log is a convenience record, not audit evidence (ADR-089 §4 puts the Mode B approval record in the database).
 
 Configuration (environment variables, Windows defaults):
     PEEP_REPO              C:\\PEEP\\peep-platform
@@ -27,6 +32,9 @@ Configuration (environment variables, Windows defaults):
 """
 from __future__ import annotations
 
+import base64
+import csv
+import hashlib
 import json
 import os
 import re
@@ -38,7 +46,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 try:  # optional dependency
@@ -54,12 +62,31 @@ REPO = Path(os.environ.get("PEEP_REPO", r"C:\PEEP\peep-platform"))
 WT_ROOT = Path(os.environ.get("PEEP_WORKTREE_ROOT", r"C:\PEEP\worktrees"))
 STATE = Path(os.environ.get("PEEP_ORCH_STATE", str(WT_ROOT / ".orchestrator")))
 CLAUDE_PROJECTS = Path(os.environ.get("CLAUDE_PROJECTS_DIR", str(Path.home() / ".claude" / "projects")))
+HOST = "127.0.0.1"  # the only address the server ever listens on (ADR-089 §8); never configurable
 PORT = int(os.environ.get("PEEP_ORCH_PORT", "8090"))
-TIER_MODEL = {
-    "opus": os.environ.get("PEEP_MODEL_OPUS", "claude-opus-5-5"),
-    "fable": os.environ.get("PEEP_MODEL_FABLE", "claude-fable-5-2"),
-    "sonnet": os.environ.get("PEEP_MODEL_SONNET", "claude-sonnet-5-5"),
-}
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+DEFAULT_MODEL = {"opus": "claude-opus-5-5", "fable": "claude-fable-5-2", "sonnet": "claude-sonnet-5-5"}
+
+
+def _model(tier: str) -> str:
+    """The model name of a tier for the launch command; an override that is not a plain model name is ignored."""
+    value = os.environ.get(f"PEEP_MODEL_{tier.upper()}", DEFAULT_MODEL[tier])
+    return value if MODEL_RE.match(value) else DEFAULT_MODEL[tier]
+
+
+TIER_MODEL = {tier: _model(tier) for tier in DEFAULT_MODEL}
+# ADR-089 §5: opus and fable are the two rigorous tiers; sonnet is contract-bound work; anything else ranks lowest.
+TIER_RANK = {"opus": 2, "fable": 2, "sonnet": 1, "haiku": 0, "other": 0}
+PLANNED_SHARE_MIN = 0.5     # the planned tier must write at least half of the output tokens
+LOWER_SHARE_MAX = 0.10      # tiers below the planned one may write at most this share
+MODE_A, MODE_B = "GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"
+ACCEPTING_VERDICTS = ("PASS", "ACCEPT", "ACCEPT_WITH_OBSERVATIONS")
+# every verdict word a report of this repository has used; only ACCEPTING_VERDICTS open the gate
+VERDICT_WORDS = ("ACCEPT_WITH_OBSERVATIONS", "ACCEPT_WITH_FIXES", "ACCEPT_WITH_CHANGES", "ACCEPT", "PASS",
+                 "REWORK_REQUIRED", "REWORK", "REJECT", "HUMAN_DECISION_REQUIRED", "INCONCLUSIVE")
+# Characters that a shell still interprets inside double quotes (cmd: % ! ^, PowerShell: $ `), or that end a
+# command or an argument (" ' & | < > ;), and control characters. A path holding one gets no launch command.
+UNSAFE_PATH_RE = re.compile(r"[\x00-\x1f\x7f\"'`$%!^&|<>;]")
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 WRITE_HEADER = "x-peep-orchestrator"
 IDLE_CUT_S = 600  # gaps longer than this between transcript events do not count as active time
@@ -162,14 +189,40 @@ def _list_worktrees() -> list[dict[str, Any]]:
             continue
         name = path.name[3:]
         branch = str(wt.get("branch", "")).removeprefix("refs/heads/") or "(detached)"
+        # A folder made by hand whose name this tool would refuse (NAME_RE) or whose path is not shell-safe is
+        # listed as foreign: shown, but with no metadata, no launch command and no actions (PR-PH-05-GOV-007).
+        foreign = not NAME_RE.match(name) or not _path_is_shell_safe(path)
         result.append({"name": name, "path": str(path), "branch": branch,
-                       "head": str(wt.get("HEAD", ""))[:10],
-                       "prunable": "prunable" in wt, "meta": _read_meta(name) if NAME_RE.match(name) else {}})
+                       "head": str(wt.get("HEAD", ""))[:10], "foreign": foreign,
+                       "prunable": "prunable" in wt, "meta": {} if foreign else _read_meta(name)})
     return result
 
 
+def _path_is_shell_safe(path: str | Path) -> bool:
+    return not UNSAFE_PATH_RE.search(str(path))
+
+
 def _launch(path: Path) -> dict[str, str]:
-    return {tier: f'cd "{path}"; claude --model {model}' for tier, model in TIER_MODEL.items()}
+    """Per tier, the Windows Terminal command that opens a tab in the worktree and starts Claude Code there.
+
+    The folder is always passed as one double-quoted argument. A path that holds a character a shell interprets
+    inside double quotes gets no command at all (empty dict) instead of an escaped one.
+    """
+    text = str(path).rstrip("\\/")
+    if not _path_is_shell_safe(text):
+        return {}
+    return {tier: f'wt.exe -d "{text}" cmd /k claude --model {model}' for tier, model in TIER_MODEL.items()}
+
+
+def _checks(path: Path) -> dict[str, str]:
+    """PowerShell commands for the checks CI runs, to copy and run in the worktree; none if a path is unsafe."""
+    text, py = str(path).rstrip("\\/"), str(REPO / ".venv" / "Scripts" / "python.exe")
+    if not (_path_is_shell_safe(text) and _path_is_shell_safe(py)):
+        return {}
+    go = f'cd "{text}"; '
+    return {"ruff": f'{go}& "{py}" -m ruff check src tests migrations tools',
+            "openapi": f'{go}$env:PYTHONPATH="src"; & "{py}" -m peep.api.openapi --check',
+            "pytest": f'{go}$env:PYTHONPATH="src"; & "{py}" -m pytest -q tests/contracts tests/golden'}
 
 
 class WorktreeIn(BaseModel):
@@ -194,7 +247,8 @@ def config() -> dict[str, Any]:
 def worktrees() -> list[dict[str, Any]]:
     result = _list_worktrees()
     for wt in result:
-        wt["launch"] = _launch(Path(wt["path"]))
+        wt["launch"] = {} if wt["foreign"] else _launch(Path(wt["path"]))
+        wt["checks"] = {} if wt["foreign"] else _checks(Path(wt["path"]))
     return result
 
 
@@ -206,7 +260,7 @@ def create_worktree(body: WorktreeIn) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="wp_id: WP-<NN>-<NNN>-<TOPIC> or a legacy task ID")
     if body.model_tier not in TIER_MODEL:
         raise HTTPException(status_code=400, detail=f"model_tier: one of {sorted(TIER_MODEL)}")
-    if body.mode not in ("GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"):
+    if body.mode not in (MODE_A, MODE_B):
         raise HTTPException(status_code=400, detail="mode: GENERAL_PE or AUTOMOTIVE_ISO26262_ASPICE")
     if path.exists():
         raise HTTPException(status_code=409, detail=f"{path} already exists")
@@ -390,14 +444,11 @@ def _parse_transcript(path: Path) -> dict[str, Any]:
             t = _ts(rec.get("timestamp"))
             if t is not None:
                 part["times"].append(t)
-            msg = rec.get("message")
-            if rec.get("type") != "assistant" or not isinstance(msg, dict):
+            verified = _verified_response(rec)
+            if verified is None:
                 continue
-            model = str(msg.get("model", ""))
-            usage = msg.get("usage")
-            if isinstance(usage, dict) and model and model != "<synthetic>":
-                mid = str(msg.get("id") or rec.get("uuid") or len(part["usage"]))
-                part["usage"][mid] = (model, {k: int(usage.get(k) or 0) for k in USAGE_KEYS})
+            msg, model, usage = verified
+            part["usage"][msg["id"]] = (model, usage)
             for block in msg.get("content") or []:
                 if not isinstance(block, dict) or block.get("type") != "tool_use":
                     continue
@@ -415,6 +466,66 @@ def _parse_transcript(path: Path) -> dict[str, Any]:
 
 
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+# a provider's model name (also "us.anthropic.claude-…-v1:0"); never "<synthetic>" or free text
+TRANSCRIPT_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/\[\]-]{0,120}$")
+
+
+def _verified_response(rec: dict[str, Any]) -> tuple[dict[str, Any], str, dict[str, int]] | None:
+    """The message, model and usage of a transcript record that is a real model response, else None.
+
+    Model and token figures are taken only from the response metadata Claude Code stores for an API answer: a
+    record of type `assistant` whose message has role `assistant`, its own message id, a model name and a usage
+    block of whole, non-negative token counts with at least one token. Everything else is ignored: user and tool
+    records (whatever their text says, including pasted JSON that looks like a response), synthetic and API-error
+    messages, and records with a malformed or empty usage block. Text is never searched for model names.
+    """
+    msg = rec.get("message")
+    if rec.get("type") != "assistant" or not isinstance(msg, dict) or msg.get("role") != "assistant":
+        return None
+    if rec.get("isApiErrorMessage") is True:
+        return None
+    mid, model, usage = msg.get("id"), msg.get("model"), msg.get("usage")
+    if not (isinstance(mid, str) and mid and isinstance(model, str) and TRANSCRIPT_MODEL_RE.match(model)):
+        return None
+    if not isinstance(usage, dict):
+        return None
+    counts = {}
+    for key in USAGE_KEYS:
+        value = usage.get(key, 0)
+        if value is None:
+            value = 0
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            return None
+        counts[key] = value
+    if counts["input_tokens"] + counts["output_tokens"] <= 0:
+        return None
+    return msg, model, counts
+
+
+def _model_mix(tokens: dict[str, dict[str, int]], planned: str) -> dict[str, Any]:
+    """Share of the output tokens per tier, and whether the work ran on the planned tier (ADR-089 §5).
+
+    A mismatch is judged on shares, never on "the planned tier appears at least once": the planned tier must have
+    written at least PLANNED_SHARE_MIN of the output tokens, and tiers that rank below it at most LOWER_SHARE_MAX.
+    So one message on the planned tier cannot hide a session that ran on another one (PR-PH-05-GOV-006).
+    """
+    out = {tier: u.get("output_tokens", 0) for tier, u in tokens.items()}
+    total = sum(out.values())
+    share = {tier: round(n / total, 4) for tier, n in sorted(out.items())} if total else {}
+    dominant = max(share, key=lambda t: (share[t], t)) if share else ""
+    planned_share = share.get(planned, 0.0)
+    lower = round(sum(s for t, s in share.items()
+                      if TIER_RANK.get(t, 0) < TIER_RANK.get(planned, 0)), 4) if planned else 0.0
+    reason = ""
+    if planned and total:
+        if planned_share < PLANNED_SHARE_MIN:
+            reason = (f"planned {planned} wrote {planned_share:.0%} of the output tokens "
+                      f"(needs at least {PLANNED_SHARE_MIN:.0%}); most came from {dominant}")
+        elif lower > LOWER_SHARE_MAX:
+            reason = (f"{lower:.0%} of the output tokens came from a tier below the planned {planned} "
+                      f"(at most {LOWER_SHARE_MAX:.0%})")
+    return {"share": share, "dominant": dominant, "planned_share": planned_share, "lower_tier_share": lower,
+            "mismatch": bool(reason), "reason": reason}
 
 
 def _summarise(part: dict[str, Any]) -> dict[str, Any]:
@@ -518,10 +629,13 @@ def benchmarks() -> list[dict[str, Any]]:
         meta = wt["meta"]
         used_tiers = sorted(total["tokens"])
         planned = meta.get("model_tier", "")
+        mix = _model_mix(total["tokens"], planned)
         rows.append({
             "name": wt["name"], "branch": wt["branch"], "wp_id": meta.get("wp_id", ""),
-            "planned_tier": planned, "used_tiers": used_tiers,
-            "tier_mismatch": bool(planned and used_tiers and planned not in used_tiers),
+            "foreign": wt["foreign"], "planned_tier": planned, "used_tiers": used_tiers,
+            "tier_share": mix["share"], "dominant_tier": mix["dominant"], "planned_share": mix["planned_share"],
+            "lower_tier_share": mix["lower_tier_share"],
+            "tier_mismatch": mix["mismatch"], "tier_mismatch_reason": mix["reason"],
             "mode": meta.get("mode", ""), "sessions": len(ss), "session_ids": [s["session_id"] for s in ss],
             "estimate_min": meta.get("estimate_min", 0),
             "active_min": round(sum(s["active_s"] for s in ss) / 60, 1),
@@ -546,6 +660,30 @@ def _review_files() -> list[tuple[str, Path]]:
     return found
 
 
+def _verdict_word(cell: str) -> str | None:
+    """The first verdict word of one cell or line (longest names first, so ACCEPT_WITH_… is not read as ACCEPT)."""
+    m = re.search(r"(?<![A-Z_])(" + "|".join(VERDICT_WORDS) + r")(?![A-Z_])", cell)
+    return m.group(1) if m else None
+
+
+def _verdict(text: str) -> str | None:
+    """The review's explicit overall verdict, or None.
+
+    Read only where a report states its verdict, in this order: a `Gate status:` line (REV-*.md, ADR-089); the
+    `| Outcome | … |` or `| Verdict | … |` row of the header table; an `Outcome:` or `Verdict:` line; the first
+    line under a `## Verdict` / `## Outcome` heading (legacy reports). The first of these places that exists
+    rules, even if it holds no verdict word. A verdict word that merely occurs somewhere in the text (a
+    quotation, a finding, an earlier round) is never taken (PR-PH-05-GOV-010 b).
+    """
+    lead = r"^[\s>*_#\d.-]*"
+    for pattern in (lead + r"Gate status\b[^\n]*", r"^\|\s*\**(?:Outcome|Verdict)\**\s*\|([^\n]*)",
+                    lead + r"(?:Outcome|Verdict)\**\s*:[^\n]*", r"^#+\s*(?:Verdict|Outcome)\s*\n+([^\n]+)"):
+        m = re.search(pattern, text, re.MULTILINE)
+        if m:
+            return _verdict_word(m.group(m.lastindex or 0))
+    return None
+
+
 def _parse_review(path: Path) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8", errors="replace")
     findings = []
@@ -565,16 +703,10 @@ def _parse_review(path: Path) -> dict[str, Any]:
                          "legacy_severity": severity_raw,
                          "location": cells[1] if len(cells) > 1 else "",
                          "description": cells[2] if len(cells) > 2 else "", "status": status})
-    gate = None
-    verdicts = (r"\b(ACCEPT_WITH_OBSERVATIONS|ACCEPT|REWORK_REQUIRED|"
-                r"HUMAN_DECISION_REQUIRED|INCONCLUSIVE)\b")
-    for pattern in (r"Gate status\W*([A-Z_]{4,})", verdicts):
-        m = re.search(pattern, text)
-        if m:
-            gate = m.group(1)
-            break
+    gate = _verdict(text)
     open_bm = sum(1 for f in findings if f["status"] == "Open" and f["severity"] in ("Blocker", "Major"))
     return {"file": path.name, "task": path.parent.name, "findings": findings, "gate": gate,
+            "modified": _iso(path.stat().st_mtime),
             "open_blocker_major": open_bm,
             "counts": {s: sum(1 for f in findings if f["severity"] == s)
                        for s in ("Blocker", "Major", "Minor")}}
@@ -601,8 +733,9 @@ class GateIn(BaseModel):
     wp_id: str
     decision: str = Field(description="APPROVE or REJECT")
     signer: str = Field(min_length=2, max_length=80)
-    worktree: str = ""
-    review_file: str = ""
+    mode: str = Field("", description="only when no worktree is linked: the signer states GENERAL_PE")
+    worktree: str = Field("", description="optional; must be a worktree linked to the work package")
+    review_file: str = Field("", description="optional; must be the latest review round, never an older one")
     note: str = Field("", max_length=2000)
 
 
@@ -624,25 +757,130 @@ def gates() -> list[dict[str, Any]]:
     return rows[::-1]
 
 
+def _check_wp(wp_id: str) -> str:
+    if not (WP_RE.match(wp_id) or LEGACY_TASK_RE.match(wp_id)):
+        raise HTTPException(status_code=400, detail="wp_id: WP-<NN>-<NNN>-<TOPIC> or a legacy task ID")
+    return wp_id
+
+
+def _same_person(a: str, b: str) -> bool:
+    def norm(v: str) -> str:
+        return " ".join(v.split()).casefold()
+    return bool(norm(a)) and norm(a) == norm(b)
+
+
+def _removed_modes(wp_id: str) -> set[str]:
+    """Modes of worktrees of this work package that were removed (their metadata is archived, never deleted)."""
+    modes = set()
+    folder = STATE / "tasks" / "removed"
+    for f in folder.glob("*.json") if folder.exists() else ():
+        try:
+            meta = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(meta, dict) and meta.get("wp_id") == wp_id:
+            modes.add(str(meta.get("mode", "")))
+    return modes
+
+
+def _gate_check(wp_id: str, signer: str = "", declared_mode: str = "") -> dict[str, Any]:
+    """Every condition of the Human Gate for one work package, judged by the server (owner answer Q3 a).
+
+    The caller chooses nothing but the work package and the signer's name:
+      * the review judged is always the latest round found for the work package;
+      * it must carry an explicit accepting verdict (ACCEPTING_VERDICTS) and 0 open Blocker/Major findings;
+      * the compliance mode comes from the worktrees linked to the work package (Mode B if any is, or was);
+      * Mode B needs a linked worktree whose folder exists, a recorded author on every linked worktree, and a
+        signer who is none of the authors; if any of these cannot be verified the gate stays closed;
+      * with no linked worktree the mode is unknown: the signer must state GENERAL_PE, and Mode B is refused.
+    """
+    revs = [r for r in reviews() if r["task"] == wp_id]
+    latest = revs[-1] if revs else None          # sorted by round, a worktree's copy after main's
+    linked = [w for w in _list_worktrees() if not w["foreign"] and w["meta"].get("wp_id") == wp_id]
+    modes = {str(w["meta"].get("mode", "")) for w in linked}
+    was_b = MODE_B in _removed_modes(wp_id)
+    if MODE_B in modes or was_b or (not linked and declared_mode == MODE_B):
+        mode = MODE_B
+    elif (linked and modes <= {MODE_A}) or (not linked and declared_mode == MODE_A):
+        mode = MODE_A
+    else:
+        mode = ""
+    mode_source = "worktree" if linked else "removed worktree" if was_b else "declared" if mode else ""
+    authors = sorted({str(w["meta"].get("author", "")).strip() for w in linked} - {""})
+    signer = signer.strip()
+    checks: list[dict[str, Any]] = []
+
+    def add(key: str, label: str, ok: bool, detail: str) -> None:
+        checks.append({"key": key, "label": label, "ok": ok, "detail": detail})
+
+    add("review", "A review report exists", latest is not None,
+        f"latest round: {latest['file']} ({latest['where']})" if latest
+        else f"no REV-*-R<N>.md or REVIEW_claude_*_r<N>.md under tasks/{wp_id}/")
+    verdict = latest["gate"] if latest else None
+    add("verdict", "The latest review's verdict is PASS or ACCEPT", verdict in ACCEPTING_VERDICTS,
+        (verdict or "no explicit verdict line (Gate status: / Outcome)") if latest else "no review")
+    n_open = latest["open_blocker_major"] if latest else 0
+    add("findings", "0 open Blocker and Major findings in the latest review", latest is not None and n_open == 0,
+        f"{n_open} open" if latest else "no review")
+    add("mode", "The compliance mode is known", bool(mode),
+        f"{mode} (from: {mode_source})" if mode
+        else "a linked worktree has no recorded mode" if linked
+        else "no worktree is linked to this work package: state GENERAL_PE to sign it as Mode A")
+    if mode == MODE_B:
+        present = [w for w in linked if not w["prunable"] and Path(w["path"]).is_dir()]
+        add("task_folder", "Mode B: the task folder (linked worktree) can be verified",
+            bool(linked) and len(present) == len(linked),
+            ", ".join("wt-" + w["name"] for w in present) if linked and len(present) == len(linked)
+            else "no linked worktree" if not linked else "a linked worktree folder is missing")
+        missing = [w["name"] for w in linked if not str(w["meta"].get("author", "")).strip()]
+        author_known = bool(linked) and not missing
+        add("author", "Mode B: the author is recorded", author_known,
+            "author: " + ", ".join(authors) if author_known
+            else "no linked worktree" if not linked else "no author recorded for wt-" + ", wt-".join(missing))
+        independent = author_known and bool(signer) and not any(_same_person(a, signer) for a in authors)
+        add("independence", "Mode B: Author != Approver (I3)", independent,
+            "the signer is not an author" if independent
+            else "cannot be verified" if not author_known
+            else "type the signer's name" if not signer else "the author cannot sign the gate (I3)")
+    add("signer", "A person signs", len(signer) >= 2, signer or "type your name")
+    blockers = [f"{c['label']}: {c['detail']}" for c in checks if not c["ok"]]
+    return {"wp_id": wp_id, "mode": mode, "mode_source": mode_source, "authors": authors,
+            "worktrees": [w["name"] for w in linked],
+            "review_file": latest["file"] if latest else "", "review_where": latest["where"] if latest else "",
+            "review_round": _round(latest["file"]) if latest else 0, "verdict": verdict,
+            "open_blocker_major": n_open, "rounds": len(revs),
+            "checks": checks, "blockers": blockers, "ready": not blockers}
+
+
+@app.get("/api/gates/check")
+def gate_check(wp_id: str, signer: str = "", mode: str = "") -> dict[str, Any]:
+    """Read-only: what an APPROVE for this work package would be judged on, and whether it would be recorded."""
+    if mode not in ("", MODE_A, MODE_B):
+        raise HTTPException(status_code=400, detail="mode: GENERAL_PE or AUTOMOTIVE_ISO26262_ASPICE")
+    return _gate_check(_check_wp(wp_id), signer[:80], mode)
+
+
 @app.post("/api/gates", status_code=201)
 def sign_gate(body: GateIn) -> dict[str, Any]:
     if body.decision not in ("APPROVE", "REJECT"):
         raise HTTPException(status_code=400, detail="decision: APPROVE or REJECT")
-    if not (WP_RE.match(body.wp_id) or LEGACY_TASK_RE.match(body.wp_id)):
-        raise HTTPException(status_code=400, detail="wp_id: WP-<NN>-<NNN>-<TOPIC> or a legacy task ID")
-    meta = _read_meta(body.worktree) if body.worktree else {}
+    if body.mode not in ("", MODE_A, MODE_B):
+        raise HTTPException(status_code=400, detail="mode: GENERAL_PE or AUTOMOTIVE_ISO26262_ASPICE")
+    state = _gate_check(_check_wp(body.wp_id), body.signer, body.mode)
     if body.decision == "APPROVE":
-        revs = [r for r in reviews() if r["task"] == body.wp_id
-                and (not body.review_file or r["file"] == body.review_file)]
-        if not revs:
-            raise HTTPException(status_code=409, detail="no review report found for this work package")
-        latest = revs[-1]
-        if latest["open_blocker_major"]:
-            raise HTTPException(status_code=409, detail=f"{latest['file']} has open Blocker/Major findings")
-        if meta.get("mode") == "AUTOMOTIVE_ISO26262_ASPICE" and meta.get("author") and \
-                meta["author"].strip().lower() == body.signer.strip().lower():
-            raise HTTPException(status_code=409, detail="Mode B: the author cannot sign the gate (I3)")
-    record = {**body.model_dump(), "mode": meta.get("mode", ""), "signed_at": _now()}
+        # the caller cannot steer the check: a named review or worktree must be the one the server judged
+        if body.review_file and body.review_file != state["review_file"]:
+            raise HTTPException(status_code=409, detail=(
+                f"{body.review_file} is not the latest review round; the gate is judged on "
+                f"{state['review_file'] or 'the latest review (none found)'}"))
+        if body.worktree and body.worktree not in state["worktrees"]:
+            raise HTTPException(status_code=409, detail=f"worktree {body.worktree} is not linked to {body.wp_id}")
+        if not state["ready"]:
+            raise HTTPException(status_code=409, detail="gate closed — " + "; ".join(state["blockers"]))
+    record = {"wp_id": body.wp_id, "decision": body.decision, "signer": body.signer.strip(), "note": body.note,
+              "mode": state["mode"], "mode_source": state["mode_source"], "worktrees": state["worktrees"],
+              "authors": state["authors"], "review_file": state["review_file"], "verdict": state["verdict"],
+              "open_blocker_major": state["open_blocker_major"], "signed_at": _now()}
     with _lock:
         STATE.mkdir(parents=True, exist_ok=True)
         with _gates_file().open("a", encoding="utf-8") as fh:  # append-only
@@ -650,13 +888,134 @@ def sign_gate(body: GateIn) -> dict[str, Any]:
     return record
 
 
+# ----------------------------------------------------------------------------------------------- overview
+V_STAGES = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS")
+
+
+def _task_folder_files(wp_id: str, roots: list[Path]) -> set[str]:
+    names: set[str] = set()
+    for root in roots:
+        folder = root / "tasks" / wp_id
+        if folder.is_dir():
+            names.update(f.name for f in folder.iterdir() if f.is_file())
+    return names
+
+
+def _has_work(wt: dict[str, Any]) -> bool:
+    """Commits on the branch since its base, or uncommitted changes, in a worktree."""
+    base = wt["meta"].get("base_commit") or wt["meta"].get("base") or "main"
+    path = Path(wt["path"])
+    try:
+        ahead = int(_git("rev-list", "--count", f"{base}..HEAD", cwd=path).strip() or 0)
+        return ahead > 0 or bool(_git("status", "--porcelain=v1", cwd=path).strip())
+    except (HTTPException, ValueError, OSError):
+        return False
+
+
+def _stage_of(facts: dict[str, bool]) -> str:
+    """The V-model stage a work package is waiting in, inferred from its records (builder note PH05GOV-N-03).
+
+    This is a reading aid, not a gate: the tool sees files and git, not approvals of the specification stages.
+      no task brief                         -> V-REQ    (the specification is not written down yet)
+      brief, no change in a worktree        -> V-DESIGN (specified; nothing built)
+      changes, no result report             -> V-IMPL
+      result report, no review              -> V-UNIT   (author's checks reported; independent review pending)
+      review, verdict not accepting         -> V-INT    (rework and re-review)
+      accepting review, no APPROVE sign-off -> V-SYS    (waiting for the Human Gate)
+      APPROVE recorded                      -> RELEASED
+    """
+    if facts["approved"]:
+        return "RELEASED"
+    if facts["review"]:
+        return "V-SYS" if facts["accepted"] else "V-INT"
+    if facts["result"]:
+        return "V-UNIT"
+    if facts["work"]:
+        return "V-IMPL"
+    return "V-DESIGN" if facts["brief"] else "V-REQ"
+
+
+@app.get("/api/overview")
+def overview() -> dict[str, Any]:
+    """Read-only: mode counts and, per work package linked to a worktree, its inferred V-model stage."""
+    wts = [w for w in _list_worktrees() if not w["foreign"]]
+    all_reviews = reviews()
+    approved = {g.get("wp_id") for g in gates() if g.get("decision") == "APPROVE"}
+    by_wp: dict[str, list[dict[str, Any]]] = {}
+    for w in wts:
+        if w["meta"].get("wp_id"):
+            by_wp.setdefault(w["meta"]["wp_id"], []).append(w)
+    packages = []
+    for wp_id, linked in sorted(by_wp.items()):
+        files = _task_folder_files(wp_id, [REPO] + [Path(w["path"]) for w in linked])
+        revs = [r for r in all_reviews if r["task"] == wp_id]
+        latest = revs[-1] if revs else None
+        facts = {"brief": "TASK_BRIEF.md" in files,
+                 "work": any(_has_work(w) for w in linked),
+                 "result": any(re.fullmatch(r"RESULT(_r\d+)?\.md", f) for f in files),
+                 "review": latest is not None,
+                 "accepted": bool(latest and latest["gate"] in ACCEPTING_VERDICTS
+                                  and not latest["open_blocker_major"]),
+                 "approved": wp_id in approved}
+        modes = {str(w["meta"].get("mode", "")) for w in linked}
+        packages.append({"wp_id": wp_id, "mode": MODE_B if MODE_B in modes else MODE_A,
+                         "worktrees": [w["name"] for w in linked], "stage": _stage_of(facts), "facts": facts,
+                         "review_file": latest["file"] if latest else "",
+                         "verdict": latest["gate"] if latest else None,
+                         "open_blocker_major": latest["open_blocker_major"] if latest else 0})
+    n_b = sum(1 for w in wts if w["meta"].get("mode") == MODE_B)
+    return {"stages": list(V_STAGES), "packages": packages,
+            "modes": {MODE_A: len(wts) - n_b, MODE_B: n_b}, "worktrees": len(wts)}
+
+
+# ----------------------------------------------------------------------------------------------- ADR register
+def _status_word(status: str) -> str:
+    m = re.match(r"(?:Items [^:]*: )?([A-Z][A-Z_]{2,})\b", status)
+    return m.group(1) if m else "OTHER"
+
+
+@app.get("/api/adrs")
+def adrs() -> dict[str, Any]:
+    """Read-only summary of the decision register, from its generated copy `registers/csv/ADR.csv`."""
+    path = REPO / "docs" / "architecture" / "registers" / "csv" / "ADR.csv"
+    if not path.exists():
+        return {"available": False, "source": str(path), "total": 0, "by_status": {}, "rows": []}
+    with path.open(encoding="utf-8", newline="") as fh:
+        raw = list(csv.DictReader(fh))
+    rows = [{"id": r.get("ID", ""), "title": r.get("Title", ""), "status": _status_word(r.get("Status", "")),
+             "status_text": r.get("Status", "")[:300], "gate": r.get("Closure gate", "")[:200]} for r in raw]
+    by_status: dict[str, int] = {}
+    for r in rows:
+        by_status[r["status"]] = by_status.get(r["status"], 0) + 1
+    return {"available": True, "source": str(path), "total": len(rows),
+            "by_status": dict(sorted(by_status.items(), key=lambda kv: -kv[1])), "rows": rows[::-1]}
+
+
 # ----------------------------------------------------------------------------------------------- page
+def _page() -> tuple[str, str]:
+    """The page and its Content-Security-Policy. Scripts run only if their SHA-256 is listed, so an inline
+    event handler or injected <script> never runs, even if markup were injected (defence in depth, 001)."""
+    html = (HERE / "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
+    hashes = " ".join(
+        "'sha256-" + base64.b64encode(hashlib.sha256(m.group(1).encode("utf-8")).digest()).decode("ascii") + "'"
+        for m in re.finditer(r"<script>(.*?)</script>", html, re.DOTALL)) or "'none'"
+    csp = (f"default-src 'none'; script-src {hashes}; style-src 'unsafe-inline'; "
+           "img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+    return html, csp
+
+
 @app.get("/")
-def index() -> FileResponse:
-    return FileResponse(HERE / "index.html", media_type="text/html")
+def index() -> HTMLResponse:
+    html, csp = _page()
+    return HTMLResponse(html, headers={"Content-Security-Policy": csp, "X-Content-Type-Options": "nosniff",
+                                       "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"})
+
+
+def main() -> None:
+    import uvicorn
+
+    uvicorn.run(app, host=HOST, port=PORT, log_level="info")
 
 
 if __name__ == "__main__":
-    import uvicorn
-
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="info")
+    main()
