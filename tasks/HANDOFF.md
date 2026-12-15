@@ -1,9 +1,30 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~07:30 IST (S4-REVIEW round 1 done: REJECT, owner card Q-1…Q-7 open).
+Last updated: 2026-12-15 ~11:00 IST (S4-NPCW-FIX built, review r1 ACCEPT_WITH_OBSERVATIONS, records fix round done).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~07:30 IST — read this first
+## 0-now. State at 2026-12-15 ~11:00 IST — read this first
+
+**S4-NPCW-FIX built and reviewed** on `task/S4-NPCW-FIX` (from `main` `0ce6a56`, PR #71; no PR opened yet).
+- Code (`6b59302`): `loss.switching_npc3l` **2.0.0** (new frozen kernel `loss_switching_npc3l_v2_0_0.py`, commutated
+  voltage V_dc,hi/2, operating point V_dc,lo) in `methods.npc` 1.3.0, bound by `inv.npc3l/diode_clamped` 1.3.0 in
+  `topo.inverters` 2.20.0 (`^2.0`); revision 1.2.0 keeps 1.0.0 (owner answer A a); battery k-factor test (PR-S4ST-007);
+  records of S4 stage review Q-2…Q-7 (`3b619e9`, answer B a). Full suite on `6b59302`: 3717 passed / 267 skipped +
+  3 serial. Report `tasks/S4-NPCW-FIX/RESULT_r1.md`.
+- **Review r1** (`tasks/S4-NPCW-FIX/REVIEW_claude_S4NPCWFIX_r1.md`, on `80512e6`): **ACCEPT_WITH_OBSERVATIONS**, 0 CRITICAL,
+  0 MAJOR, 1 MINOR (PR-S4NPCWFIX-001: DR-079 only partly updated), 5 observations; 13/13 reviewer plants KILLED; plants
+  42 and 43 KILLED.
+- **Owner answers** (end-of-task card, 2026-12-15 ~10:40 IST, all (a); `tasks/S4-NPCW-FIX/DECISIONS.md`): N-01 (method
+  2.0.0) and N-02 (V_dc,hi < V_dc,lo refused) APPROVED; R1: 1.2.0 stays selectable for new designs, recorded in OI-206
+  (warning/hiding in S5); R2: OI-082, -086, -087, -099, -130, -131, -142, -145, -146 re-gated to S5 planning; R3: new
+  OI-207 (gate S5) on which DC voltage(s) `ripple.dc_current_3l` must evaluate.
+- **Records fix round r1 done** (records only, one commit; `tasks/S4-NPCW-FIX/RESPONSE_r1.md`): DR-079 file and register
+  row aligned (closure gate S4-NPCW-FIX merge + S4-REVIEW round 2 approval; Source; items 1, 2, 5); DR-079 stays
+  PROPOSED.
+- **Next:** independent review r2 (`task-reviewer`, records only) → open the PR → owner merges → **S4-REVIEW round 2**
+  in a new chat (`stage-reviewer`; DR-079 decided there).
+
+## 0-prev-s4r1. State at 2026-12-15 ~07:30 IST
 
 **S4-REVIEW round 1 done** (independent `stage-reviewer`, Fable, on `4fb213c..56df0fe`; PR #70 merged = `56df0fe`).
 Report: `tasks/S4/REVIEW_claude_S4ST_r1.md` (records-only PR `task/S4-REVIEW-r1`). Outcome **REJECT**
