@@ -5,6 +5,7 @@ The scope script is run as CI runs it: on two real commits of a throwaway git re
 too. Everything else, a list that cannot be read and an empty list run the full suite (KB-1).
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -113,11 +114,16 @@ def test_change_scope_counts_a_deleted_code_file(repo):
 
 
 def test_change_scope_handles_quoted_and_odd_file_names(repo):
-    """Non-ASCII and newline file names: git quotes them by default; a record stays a record, code stays code."""
+    """Non-ASCII file names: git quotes them by default; a record stays a record, code stays code (every OS)."""
     base, head = _commit(repo, "tasks/T/Résumé.md")
     assert _scope(repo, base, head) == "records"
     base, head = _commit(repo, "src/peep/é.py")
     assert _scope(repo, base, head) == "full"
+
+
+@pytest.mark.skipif(os.name == "nt", reason='Windows does not allow a newline, a tab or " in a file name (OPS-CI-HIST)')
+def test_change_scope_handles_newline_tab_and_quote_file_names(repo):
+    """Newline, tab and '"' in file names: git quotes them; a record stays a record, code stays code (not on Windows)."""
     base, head = _commit(repo, "tasks/T/two\nlines.md")
     assert _scope(repo, base, head) == "records"
     base, head = _commit(repo, "tasks/T/three\nsrc/peep/x.py")      # a record whose name only looks like code
@@ -176,6 +182,39 @@ def test_workflow_test_job_runs_the_parallel_suite_or_the_records_check():
     assert 'python tools/dashboard/status.py "$RUNNER_TEMP/dash"' in rec["run"]
     spike = by_name["GD-01 spike tests (optional extra spike-gd01)"]
     assert spike["if"] == "needs.scope.outputs.scope != 'records' && matrix.shard == 1"
+
+
+def test_workflow_test_job_checks_out_full_history_and_requires_it():
+    """OPS-CI-HIST (owner answer Q1 a, PR-OPS-CI-HIST-001): the change-set tests run in CI and can never skip there."""
+    job = _workflow()["jobs"]["test"]
+    assert job["env"]["PEEP_REQUIRE_HISTORY"] == "1"
+    checkout = [s for s in job["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")]
+    assert len(checkout) == 1 and checkout[0]["with"]["fetch-depth"] == 0
+    helper = (ROOT / "tests" / "contracts" / "_history.py").read_text(encoding="utf-8")
+    assert 'os.environ.get("PEEP_REQUIRE_HISTORY") == "1"' in helper       # the same name and value as in ci.yml
+
+
+CHANGE_SET_TESTS = {"bat": "test_change_set_", "dcdc": "test_change_set_", "fix": "test_change_set_",
+                    "ldr": "test_s4ldr_commits_touch_only_the_loader_under_src", "np": "test_change_set_",
+                    "npcw": "test_change_set_", "rec": "test_change_set_", "topo": "test_change_set_",
+                    "var": "test_change_set_"}
+
+
+@pytest.mark.parametrize("task", sorted(CHANGE_SET_TESTS))
+def test_change_set_tests_skip_only_through_the_history_helper(task):
+    """OPS-CI-HIST (PR-OPS-CI-HIST-002, -007): the nine change-set tests skip only through skip_without_history."""
+    import ast
+
+    tree = ast.parse((ROOT / "tests" / "contracts" / f"test_s4{task}_packages.py").read_text(encoding="utf-8"))
+    funcs = [f for f in tree.body if isinstance(f, ast.FunctionDef) and f.name.startswith(CHANGE_SET_TESTS[task])]
+    assert len(funcs) == 1, [f.name for f in funcs]
+    names = [ast.unparse(n) for n in ast.walk(funcs[0]) if isinstance(n, (ast.Name, ast.Attribute))]
+    assert "skip_without_history" in names
+    # any other skip or xfail route, decorators included (pytest.skip, importorskip, mark.skip/skipif, xfail): PR-007
+    assert not [n for n in names if ("skip" in n or "xfail" in n) and n != "skip_without_history"], names
+    marks = [ast.unparse(a) for a in tree.body
+             if isinstance(a, (ast.Assign, ast.AnnAssign)) and "pytestmark" in ast.unparse(a).split("=")[0]]
+    assert not [m for m in marks if "skip" in m or "xfail" in m], marks
 
 
 def test_dev_extra_has_pytest_xdist_and_the_serial_marker_is_registered():

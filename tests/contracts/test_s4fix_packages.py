@@ -20,6 +20,8 @@ import pytest
 
 from peep.knowledge.loader import load_file, package_hashes, schema_errors, semantic_errors
 
+from ._history import skip_without_history
+
 ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packages" / "fixtures"
 NEW = ("params.core@1.14.0", "topo.inverters@2.19.0")
@@ -159,20 +161,20 @@ def test_change_set_adds_packages_without_touching_published_ones_and_no_contrac
     versions stay byte-for-byte), nothing under ``migrations/`` or ``contracts/`` changes (Q1 a), and the commit that
     adds the package files touches no ``src/`` file (the packages-only commit)."""
     if shutil.which("git") is None:
-        pytest.skip("git is not installed here")
+        skip_without_history("git is not installed here")
     try:
         shallow = _git("rev-parse", "--is-shallow-repository").strip() == "true"
     except subprocess.CalledProcessError as e:
         if "not a git repository" in (e.stderr or ""):
-            pytest.skip("not a git checkout (e.g. a git-archive copy)")
+            skip_without_history("not a git checkout (e.g. a git-archive copy)")
         raise
     commits = _git("log", "--no-merges", "--format=%H", "--grep=^S4-FIX:", "HEAD").split()
     if shallow:
         cut = set(Path(_git("rev-parse", "--git-path", "shallow").strip()).read_text().split())
         if not commits or cut & set(commits):
-            pytest.skip("shallow checkout without the complete S4-FIX history")
+            skip_without_history("shallow checkout without the complete S4-FIX history")
     if not commits:
-        pytest.skip("no commit with subject 'S4-FIX:' yet (working tree before the first commit)")
+        skip_without_history("no commit with subject 'S4-FIX:' yet (working tree before the first commit)")
     for c in commits:
         changed = [line.split("\t", 1) for line in
                    _git("diff-tree", "--no-commit-id", "--name-status", "-r", "-m", c).splitlines()]

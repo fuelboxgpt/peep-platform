@@ -52,8 +52,11 @@ jobs:
     env:
       PEEP_TEST_DSN: postgresql://postgres:postgres@localhost:5432/postgres
       PEEP_REQUIRE_DB: "1"                # database tests must run in CI, never skip
+      PEEP_REQUIRE_HISTORY: "1"           # OPS-CI-HIST (owner answer Q1 a, 15 Dec): the change-set tests fail, never skip
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                  # OPS-CI-HIST: full history, so the change-set tests can read the task commits
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

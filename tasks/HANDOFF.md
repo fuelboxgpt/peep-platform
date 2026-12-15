@@ -1,24 +1,38 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~04:10 IST (OPS-OI196 built and reviewed, PR #68 open; next S4-REVIEW).
+Last updated: 2026-12-15 ~08:00 IST (OPS-OI196 merged #68; OPS-CI-HIST PR #69; next S4-REVIEW).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~04:10 IST — read this first
+## 0-now. State at 2026-12-15 ~08:00 IST — read this first
 
-**PR #67 merged** (main `a2166f7`). Owner ~02:05 IST: **fix OI-196 first** (before S4-REVIEW), own small task.
-**OPS-OI196 built** on `task/OPS-OI196`: `--no-merges` in the change-set test of all nine S4 package test files
-(code commit `5f1c5e3`, then one records commit). Full suite on `5f1c5e3`: **3614 passed, 267 skipped + 3 serial
-passed, exit 0** (44 min). Independent task-reviewer r1 **ACCEPT_WITH_OBSERVATIONS** (no CRITICAL/MAJOR/MINOR,
-12 plants all killed), `tasks/OPS-OI196/REVIEW_claude_OPS-OI196_r1.md`. OI-196 row: FIXED, PROPOSED closed.
-**PR #68 open** — owner merges ("Create a merge commit") and answers two review questions:
-Q1 CI checkout depth for the change-set tests (PR-OPS-OI196-001: CI clone depth 1 → all nine skip in CI; (a)
-`fetch-depth: 0`, (b) local-only, written down, (c) leave); Q2 a later small task for the six silent skips (PR-002)
-and subject-only matching (PR-004) — fold into the OI-195 test-maintenance task or not.
-Dashboard: generator rows added (OPS-OI196 IN_REVIEW, MERGE-OI196 PENDING); **page not re-uploaded yet** — refresh at
-merge. **Next after the merge:** new chat → **S4-REVIEW** (`stage-reviewer` agent, SR-1…3 a, five S4 exit criteria).
-Note: in this session the custom agent types appeared only after a restart; if missing, launch a general-purpose
-agent (model opus/fable as the definition says) told to follow `.claude/agents/<name>.md`. Long test runs: give
-background commands a 2-hour timeout (a 10-minute one was cut off at 63 %).
+**PR #68 (OPS-OI196) merged** (main `c817884`); OI-196 closed. Owner 03:29 IST on its review questions: **Q1 (a)** CI
+checks out full history so the change-set tests run (PR-OPS-OI196-001); **Q2 (a)** silent skips and subject-only
+matching into the OI-195 test-maintenance task. Owner's Windows run after the merge: the nine change-set tests pass;
+3 older Windows-only failures (newline file name in `test_ops_ci_fast.py`; backslash path in
+`test_wp4a_change_sheet_index.py`). Owner 03:37 IST: **build OPS-CI-HIST now, with the two Windows fixes**.
+**OPS-CI-HIST** on `task/OPS-CI-HIST`, **PR #69** (draft until done): `ci.yml` test job `fetch-depth: 0` +
+`PEEP_REQUIRE_HISTORY=1`; `tests/contracts/_history.py::skip_without_history` (skips locally, fails in CI) used by every
+skip of the nine change-set tests; `.as_posix()` in the change-sheet index test; newline/tab/quote file-name cases
+split into a test skipped on Windows. Code `b136663`: full suite 3615 passed / 267 skipped + 3 serial, exit 0; PR CI all
+green (all nine change-set tests ran, none skipped). Review r1 ACCEPT_WITH_OBSERVATIONS, 1 MINOR (PR-OPS-CI-HIST-001:
+no test pinned the new ci.yml lines) → fixed in `079c581` with PR-002 (AST check: change-set tests skip only via the
+helper): suite 3625 passed, review r2 → new MINOR PR-007 (marker skips) → fixed in `45999a9`: suite 3625 passed /
+267 skipped + 3 serial, exit 0, PR CI green; review r3 ACCEPT_WITH_OBSERVATIONS with one new MINOR **PR-011** (a skip marker
+reached through a module variable, e.g. `@requires_git`, passes the name check). **Owner to decide PR-011:** (a) carry
+to OI-195 (reviewer's recommendation; run-time marker check there) or (b) one more fix round now. OI-195 register row
+now lists the carried items. PR #69 marked ready.
+Open observation for the owner: PR-OPS-CI-HIST-004 — `tests/api/test_ui_files.py` symlink test may fail on Windows
+without Developer Mode; `test_ops_ci_*` need Git Bash on PATH.
+Dashboard: generator rows added (OPS-CI-HIST IN_REVIEW, MERGE-CIHIST PENDING); page refreshed at the merge.
+**Next:** owner merges PR #69 → Windows check `pytest -q tests/contracts -k change` (0 failed) → new chat →
+**S4-REVIEW** (`stage-reviewer` agent, SR-1…3 a, five S4 exit criteria).
+PostgreSQL in the workspace dies with a session restart: check `pg_isready -h /tmp/pg -p 5544` before a suite.
+
+## 0-prev-now. State (2026-12-15 ~04:10 IST, OPS-OI196)
+
+Owner ~02:05 IST: fix OI-196 before S4-REVIEW. OPS-OI196: `--no-merges` in the change-set test of all nine S4
+package test files (`5f1c5e3`); full suite 3614 passed / 267 skipped + 3 serial; independent review r1
+ACCEPT_WITH_OBSERVATIONS (PR-OPS-OI196-001…005); PR #68 merged by the owner (main `c817884`); OI-196 closed.
 
 ## 0. State (2026-12-15 ~02:00 IST)
 

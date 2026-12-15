@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from ._history import skip_without_history
+
 ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packages" / "fixtures"
 
@@ -122,12 +124,12 @@ def test_s4ldr_commits_touch_only_the_loader_under_src():
     """KB-4 / AC-5: the files changed by the task's own commits (subject ``S4-LDR: …``): under ``src/`` only the loader,
     nothing under ``packages/``, ``tools/packages/``, ``migrations/`` or ``contracts/``."""
     if shutil.which("git") is None:
-        pytest.skip("git is not installed here")
+        skip_without_history("git is not installed here")
     try:
         shallow = _git("rev-parse", "--is-shallow-repository").strip() == "true"
     except subprocess.CalledProcessError as e:
         if "not a git repository" in (e.stderr or ""):
-            pytest.skip("not a git checkout (e.g. a git-archive copy)")
+            skip_without_history("not a git checkout (e.g. a git-archive copy)")
         raise
     commits = _git("log", "--no-merges", "--format=%H", "--grep=^S4-LDR:", "HEAD").split()   # any git error fails (PR-S4LDR-002)
     if shallow:
@@ -135,7 +137,7 @@ def test_s4ldr_commits_touch_only_the_loader_under_src():
         # so its diff would be the whole tree. Skip only when the S4-LDR commits are absent or cut.
         cut = set(Path(_git("rev-parse", "--git-path", "shallow").strip()).read_text().split())
         if not commits or cut & set(commits):
-            pytest.skip("shallow checkout without the complete S4-LDR history")
+            skip_without_history("shallow checkout without the complete S4-LDR history")
     if not commits:
         pytest.fail("full history but no commit with subject 'S4-LDR:' found")
     changed = set()

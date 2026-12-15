@@ -24,6 +24,8 @@ from peep.analysis.methods.catalogue import run_vector
 from peep.analysis.methods.catalogue import semantic_errors as method_errors
 from peep.knowledge.loader import load_file, package_hashes, schema_errors, semantic_errors
 
+from ._history import skip_without_history
+
 ROOT = Path(__file__).resolve().parents[2]
 FIX = ROOT / "packages" / "fixtures"
 NEW = ("params.core@1.13.0", "methods.dcdc@1.0.0", "topo.dcdc@1.0.0")
@@ -211,20 +213,20 @@ def test_change_set_code_is_only_the_two_kernels():
     """The task's own commits (subject ``S4-DCDC: …``) touch nothing under ``src/``, ``migrations/`` or ``contracts/``
     except the two new kernel files."""
     if shutil.which("git") is None:
-        pytest.skip("git is not installed here")
+        skip_without_history("git is not installed here")
     try:
         shallow = _git("rev-parse", "--is-shallow-repository").strip() == "true"
     except subprocess.CalledProcessError as e:
         if "not a git repository" in (e.stderr or ""):
-            pytest.skip("not a git checkout (e.g. a git-archive copy)")
+            skip_without_history("not a git checkout (e.g. a git-archive copy)")
         raise
     commits = _git("log", "--no-merges", "--format=%H", "--grep=^S4-DCDC:", "HEAD").split()
     if shallow:
         cut = set(Path(_git("rev-parse", "--git-path", "shallow").strip()).read_text().split())
         if not commits or cut & set(commits):
-            pytest.skip("shallow checkout without the complete S4-DCDC history")
+            skip_without_history("shallow checkout without the complete S4-DCDC history")
     if not commits:
-        pytest.skip("no commit with subject 'S4-DCDC:' yet (working tree before the first commit)")
+        skip_without_history("no commit with subject 'S4-DCDC:' yet (working tree before the first commit)")
     for c in commits:
         for line in _git("diff-tree", "--no-commit-id", "--name-status", "-r", "-m", c).splitlines():
             status, path = line.split("\t", 1)
