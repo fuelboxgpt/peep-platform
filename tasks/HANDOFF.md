@@ -1,9 +1,22 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~14:10 IST (S4-REVIEW round 2 ACCEPT_WITH_OBSERVATIONS; owner card open).
+Last updated: 2026-12-15 evening IST (S4 closed; records PR from task/S4-REVIEW-r2 open; next S5 entry).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~14:10 IST — S4-REVIEW round 2 done, owner card open
+## 0-now. State at 2026-12-15 evening IST — S4 CLOSED; records PR open
+
+- Owner answers to S4 stage review round 2 (`tasks/S4/DECISIONS.md` "Round 2 card"): **Q-1…Q-6 all (a)** (Q-5, Q-6 asked
+  a second time). DR-079 and RC-203 **APPROVED**; OI-207 widened (PR-S4ST-014 clamp diodes at V_dc,hi, fix in S5);
+  PR-S4ST-015 (switching-state path test) and PR-S4ST-017 in OI-195 (+ note in OI-177); OD-07, OD-09 re-gated to S5
+  planning. **S4 closed 15 Dec** (all five exit criteria met on `ef0cfb3`).
+- Records PR from `task/S4-REVIEW-r2` (review r2 report, answers, register, dashboard rows, handoff) — owner merges.
+  Dashboard refreshed with S4 DONE.
+- **Next:** owner merges the records PR → **new chat → S5 entry** (`stage-planner`, Fable): S5 stage plan and briefs,
+  with OI-205 (run-engine guard, gate S5 entry) and OI-195 (test maintenance, gate S5 entry) first; the many "S5
+  planning" issues (re-gated in S4) go on one owner card. Next free IDs: check the register (DR-089, OI-208, RC-204
+  expected).
+
+## 0-prev-r2done. State at 2026-12-15 ~14:10 IST — S4-REVIEW round 2 done, owner card open
 
 - **S4-REVIEW round 2** report `tasks/S4/REVIEW_claude_S4ST_r2.md` (on `task/S4-REVIEW-r2`): **ACCEPT_WITH_OBSERVATIONS**
   on `ef0cfb3`; PR-S4ST-001 VERIFIED_CLOSED; new 0 CRITICAL, 0 MAJOR, 3 MINOR (PR-S4ST-014 clamp diodes at V_dc,lo only;
