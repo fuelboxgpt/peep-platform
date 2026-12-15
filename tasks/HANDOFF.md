@@ -1,10 +1,44 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~20:30 IST (Phase 0 governance ADR-089 committed on task/PH-05-GOV, not pushed; next: independent
-review, push and PR, then S5 = PH-05 entry).
+Last updated: 2026-12-15 ~22:30 IST (PH-05-GOV review r1 REWORK_REQUIRED, owner answered 1a 2a 3a 4a; next: builder
+fix round r1 in a new chat, then review r2, push and PR, then S5 = PH-05 entry).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~20:30 IST — Phase 0 governance (ADR-089) committed locally
+## 0-now. State at 2026-12-15 ~22:30 IST — PH-05-GOV review r1 done: REWORK_REQUIRED, owner answered
+
+- **Review r1** of `task/PH-05-GOV` (independent `task-reviewer`, Opus, fresh context, brief = ADR-089 because there is no
+  `TASK_BRIEF.md`): `tasks/PH-05-GOV/REVIEW_claude_PH-05-GOV_r1.md`. Outcome **REWORK_REQUIRED**: 0 CRITICAL, **3 MAJOR**,
+  6 MINOR, 3 OBSERVATION. Full suite on `461d24a` (bytecode cache off): 3729 passed, 267 skipped + serial 3 passed;
+  ruff (CI scope) and `openapi --check` clean; migration head 0025. Plants: 10 KILLED, 9 SURVIVED (3, 4, 7, 8, 13, 15, 16,
+  17b, 18b). Register files consistent (rebuild identical; xlsx equal cell for cell).
+  - **PR-PH-05-GOV-001 (MAJOR):** `tools/orchestrator/index.html` ~588–589 puts the review file name into `innerHTML`
+    unescaped → script runs on the orchestrator page (can sign gates, create/remove worktrees). No escaping test.
+  - **-002 (MAJOR):** `server.py` `sign_gate` lets the caller pick `review_file` (an older clean round passes while the
+    latest has an open Blocker) and skips the Mode B author-cannot-sign rule when `worktree` is omitted.
+  - **-003 (MAJOR):** `test_registers_in_sync.py` `_rows()` keys by ID, so an exact duplicate (`DR-002` twice, `ADR-089`
+    twice) collapses and is not caught (DR/ADR number collisions are caught).
+  - MINOR: -004 gate ignores the review verdict; -005 surviving plants (bind 0.0.0.0, worktree path match without `/`,
+    CRITICAL→Minor mapping, idle gaps counted as active); -006 one message on the planned tier hides a tier mismatch;
+    -007 unchecked `wt-*` folder name can run code in the copied PowerShell launch command; -008 skills say `ruff check .`
+    (fails on main; CI scope is `src tests migrations tools`), migration rule omits the Alembic wrapper, author skill
+    forbids commits; -009 no TASK_BRIEF/DECISIONS/RESULT, committed without a green full suite.
+  - OBS: -010 "checked in the database" claim is a later WP, verdict parser takes the first verdict word; -011 no test
+    compares `PEEP_Registers.xlsx` (pre-existing); -012 sign-off log append-only by convention only.
+- **Owner answers 2026-12-15 22:25 IST: 1a 2a 3a 4a.**
+  - **Q1 (a):** add `tasks/PH-05-GOV/DECISIONS.md` (ADR-089 approval 19:51 IST, Q-1…Q-5 all (a); these four answers with
+    time) and a short `RESULT_r1.md`, as for every task.
+  - **Q2 (a):** the orchestrator may create and remove worktrees and branches; add one sentence saying so to ADR-089 §8.
+  - **Q3 (a):** strict sign-off: always judge the latest review round, require an ACCEPT/PASS verdict, and refuse a Mode B
+    sign-off when the author cannot be established.
+  - **Q4 (a):** the builder may commit on its own task branch without asking; push, PR and merge still need the owner.
+    Fix the author skill accordingly.
+- Review file and this handoff committed on `task/PH-05-GOV` (not pushed).
+- **Next (new chat, "continue from the handoff, fix PH-05-GOV review r1"):** `builder` fix round r1 on `task/PH-05-GOV`:
+  fix PR-PH-05-GOV-001…009 per the answers above, add tests that kill plants 3, 4, 7, 8, 13, 15, 16, 17b, 18b,
+  `RESPONSE_r1.md`, full suite green → independent review r2 (`task-reviewer`) → owner approves push + PR → merge → new
+  chat → S5 = PH-05 entry. Next free IDs unchanged: decision 090 (ADR-090), OI-208, RC-204.
+
+## 0-prev-gov. State at 2026-12-15 ~20:30 IST — Phase 0 governance (ADR-089) committed locally
 
 - **ADR-089 APPROVED** (owner 2026-12-15 19:51 IST; `docs/adr/ADR-089-NAMING-AND-DUAL-MODE.md`, register row `ADR-089`):
   IDs from PH-05 (`PH-<NN>` = roadmap phases only, S5 = PH-05; `WP-`, `REQ-`, `ADR-` in one number space with `DR-`,
