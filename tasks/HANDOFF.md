@@ -1,9 +1,9 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~11:00 IST (S4-NPCW-FIX built, review r1 ACCEPT_WITH_OBSERVATIONS, records fix round done).
+Last updated: 2026-12-15 (S4-NPCW-FIX built; review r2 ACCEPT_WITH_OBSERVATIONS; records fix round r2 done).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~11:00 IST — read this first
+## 0-now. State at 2026-12-15 (after review r2) — read this first
 
 **S4-NPCW-FIX built and reviewed** on `task/S4-NPCW-FIX` (from `main` `0ce6a56`, PR #71; no PR opened yet).
 - Code (`6b59302`): `loss.switching_npc3l` **2.0.0** (new frozen kernel `loss_switching_npc3l_v2_0_0.py`, commutated
@@ -21,8 +21,17 @@ Paste this file's link into a new chat and say "continue from the handoff".
 - **Records fix round r1 done** (records only, one commit; `tasks/S4-NPCW-FIX/RESPONSE_r1.md`): DR-079 file and register
   row aligned (closure gate S4-NPCW-FIX merge + S4-REVIEW round 2 approval; Source; items 1, 2, 5); DR-079 stays
   PROPOSED.
-- **Next:** independent review r2 (`task-reviewer`, records only) → open the PR → owner merges → **S4-REVIEW round 2**
-  in a new chat (`stage-reviewer`; DR-079 decided there).
+- **Review r2** (`tasks/S4-NPCW-FIX/REVIEW_claude_S4NPCWFIX_r2.md`, on `e9c2056`, records only):
+  **ACCEPT_WITH_OBSERVATIONS**, 0 CRITICAL, 0 MAJOR, 1 MINOR (PR-S4NPCWFIX-007: DR-079 item 1 misstated `methods.npc`
+  1.3.0), 3 observations (-008 OI-134 (b) still gated S4; -009 DR-079 waits for merge and S4-REVIEW round 2; -010
+  `test_registers_in_sync.py` gaps); PR-S4NPCWFIX-001 VERIFIED_CLOSED.
+- **Owner answers after r2** (2026-12-15, all (a); `DECISIONS.md` "Card after review r2"): -007 correct now; -008
+  OI-134 (b) re-gated to S5 planning; -010 both register-test gaps added to OI-195.
+- **Records fix round r2 done** (records only, one commit; `tasks/S4-NPCW-FIX/RESPONSE_r2.md`): DR-079 item 1 (file
+  and register) and OI-207 now say `methods.npc` 1.3.0 holds only `loss.switching_npc3l` 2.0.0 (the other five methods
+  stay in 1.1.0); OI-134 gate S5 planning; OI-195 extended. DR-079 stays PROPOSED.
+- **Next:** short r3 records check (`task-reviewer`) → open the PR → owner merges → **S4-REVIEW round 2** in a new chat
+  (`stage-reviewer`; DR-079 decided there).
 
 ## 0-prev-s4r1. State at 2026-12-15 ~07:30 IST
 
