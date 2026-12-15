@@ -1,9 +1,46 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 (S4-NPCW-FIX built; review r2 ACCEPT_WITH_OBSERVATIONS; records fix round r2 done).
+Last updated: 2026-12-15 evening IST (S4 closed; records PR from task/S4-REVIEW-r2 open; next S5 entry).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 (after review r2) — read this first
+## 0-now. State at 2026-12-15 evening IST — S4 CLOSED; records PR open
+
+- Owner answers to S4 stage review round 2 (`tasks/S4/DECISIONS.md` "Round 2 card"): **Q-1…Q-6 all (a)** (Q-5, Q-6 asked
+  a second time). DR-079 and RC-203 **APPROVED**; OI-207 widened (PR-S4ST-014 clamp diodes at V_dc,hi, fix in S5);
+  PR-S4ST-015 (switching-state path test) and PR-S4ST-017 in OI-195 (+ note in OI-177); OD-07, OD-09 re-gated to S5
+  planning. **S4 closed 15 Dec** (all five exit criteria met on `ef0cfb3`).
+- Records PR from `task/S4-REVIEW-r2` (review r2 report, answers, register, dashboard rows, handoff) — owner merges.
+  Dashboard refreshed with S4 DONE.
+- **Next:** owner merges the records PR → **new chat → S5 entry** (`stage-planner`, Fable): S5 stage plan and briefs,
+  with OI-205 (run-engine guard, gate S5 entry) and OI-195 (test maintenance, gate S5 entry) first; the many "S5
+  planning" issues (re-gated in S4) go on one owner card. Next free IDs: check the register (DR-089, OI-208, RC-204
+  expected).
+
+## 0-prev-r2done. State at 2026-12-15 ~14:10 IST — S4-REVIEW round 2 done, owner card open
+
+- **S4-REVIEW round 2** report `tasks/S4/REVIEW_claude_S4ST_r2.md` (on `task/S4-REVIEW-r2`): **ACCEPT_WITH_OBSERVATIONS**
+  on `ef0cfb3`; PR-S4ST-001 VERIFIED_CLOSED; new 0 CRITICAL, 0 MAJOR, 3 MINOR (PR-S4ST-014 clamp diodes at V_dc,lo only;
+  -015 no test of switching-state conduction paths; -016 OD-07/OD-09 gate S4), 2 OBS (-017, -018). Full suite 3717
+  passed / 267 skipped + 3 serial (third start; server restarted twice). 35 plants: 31 KILLED, 1 by byte pin, 3 SURVIVED
+  (1 equivalent, 1 known OI-195, 1 = PR-S4ST-015). Exit criteria all met (1 via SR-1 a, 3 as reworded). DR-079 closure
+  conditions met.
+- **Owner card Q-1…Q-6** (report §"Decisions the reviewer believes need the owner"), all recommended (a). Answers go to
+  `tasks/S4/DECISIONS.md` "Round 2" and the register (OI-207 widened, DR-079 sentence + APPROVED, RC-203, OD-07/OD-09
+  re-gated, OI-195 line), then the records PR `task/S4-REVIEW-r2` → merge → S4 exit → S5 entry in a new chat.
+
+## 0-prev-r2run. State at 2026-12-15 ~11:40 IST — S4-REVIEW round 2 running
+
+- **PR #72 (S4-NPCW-FIX) merged** by the owner 11:28 IST (main `ef0cfb3`). Review r3 ACCEPT_WITH_OBSERVATIONS; owner
+  11:21 IST: PR-S4NPCWFIX-011 (a) → added to OI-195 (`tasks/S4-NPCW-FIX/DECISIONS.md` "Card after review r3").
+- Branch **`task/S4-REVIEW-r2`** (from `ef0cfb3`), commit `43a3476` (records only): OI-195 extended; dashboard generator
+  rows for S4-REVIEW r1 (REJECT) and S4-NPCW-FIX (MERGED #72); dashboard refreshed 11:35 IST (all 7 datasets).
+- **S4-REVIEW round 2** launched 11:40 IST: independent stage reviewer (general-purpose agent on Fable following
+  `.claude/agents/stage-reviewer.md`), own worktree `/home/claude/s4st-r2-wt` at `ef0cfb3`, PostgreSQL port 5577,
+  stage range `4fb213c..ef0cfb3`. Output: `tasks/S4/REVIEW_claude_S4ST_r2.md` (lead commits it on `task/S4-REVIEW-r2`).
+  If this chat is lost: check whether that file exists; if not, relaunch the round in a new chat.
+- **Next:** report → owner card (DR-079 decided here) → records PR → owner merge → S4 exit (or round 3).
+
+## 0-prev-fix. State at 2026-12-15 (after review r2)
 
 **S4-NPCW-FIX built and reviewed** on `task/S4-NPCW-FIX` (from `main` `0ce6a56`, PR #71; no PR opened yet).
 - Code (`6b59302`): `loss.switching_npc3l` **2.0.0** (new frozen kernel `loss_switching_npc3l_v2_0_0.py`, commutated

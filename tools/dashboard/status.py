@@ -31,7 +31,7 @@ PHASES = [
      "Full constraint evaluator (OD-01b), method package dc.min_voltage_2l with lockfile C, TC-05 with five result states, one CalculationRun, evidence, assessment, RELEASE freeze, replay with integrity check; plus REST API and first web UI (your decision of 5 Dec)", 3),
     ("S3", "Coupled engineering model", "weeks 18–36", 17, 36, "S2", "Review Gate 2 (REV §14)", "DONE",
      "Built and merged 10 Dec (PR #37): methods in dependency order, component library with lockfile D, impact engine, device losses, magnetics, generated operating points, electro-thermal solver, component selection, one integrated stack; stage review r2 ACCEPT. Conditional exit approved by you 10 Dec (Q-6 a); Review Gate 2 waits for calibration data (OD-13), an agreed tolerance and real datasheets. FIXTURE devices only", 4),
-    ("S4", "Generalisation: NPC, rectifier, split link", "after S3 (duration not stated)", 36, None, "S3", "NFR-010: new topologies without core code change", "IN_PROGRESS",
+    ("S4", "Generalisation: NPC, rectifier, split link", "after S3 (duration not stated)", 36, None, "S3", "NFR-010: new topologies without core code change", "DONE",
      "dcl.split, inv.npc3l, T-type and rectifier packages, DC_BUS_3W, NP-balance method; NPC counts 22/114/12+24/102/14", 5),
     ("S5", "Hardening and migration", "parallel with S4 (duration not stated)", 36, None, "S3", "NFR-004…NFR-007 measured and met", "NOT_STARTED",
      "Replay test across a runtime upgrade (lockfile E itself built in S2-REL, DR-062), legacy WP3/WP13 migration (OD-05 decided before S5), benchmarks B-01…B-05, backup and restore drill, security hardening", 6),
@@ -61,7 +61,7 @@ ACTUAL = {
     "S1": (0, 2, None, "5–7 Dec; exit review accepted 6 Dec (4 days early)"),
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
-    "S4": (5, None, None, "started 10 Dec; S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); S4-NP merged 14 Dec (PR #51, records PR #52); S4TOPO-N-01…03 and S4NP-N-01…05 approved as built; S4-NPCW pre-build Q1–Q7 all (a) 14 Dec; S4-NPCW merged 14 Dec (PR #53, with CI fix 1, records PR #54); S4-REC pre-build Q1–Q7 all (a) 14 Dec; S4-REC merged 14 Dec (PR #55, with CI fix 1); S4-VAR pre-build Q1–Q8 all (a) 14 Dec; S4-VAR merged 14 Dec (PR #57, N-02 records PR #58; T-type TC-04: your answer option 1, OI-178); S4VAR-N-01, N-03…05, S4NPCW-N-01…05 and S4REC-N-01…04 open; OPS-CI-TIMEOUT merged 14 Dec (PR #60, DR-088; S4-VAR records PR #59); S4-BAT merged 14 Dec (PR #62, DR-082, with the 3-way CI split; PR #60 records PR #61); S4BAT-N-01…05 and OPSCIT-N-01…03 approved as built 14 Dec 20:01 IST (DR-088 ACCEPTED); S4-DCDC merged 14 Dec (PR #64, G-06 boost + FIXTURE buck, DR-083, DAB to OI-186; S4-BAT records PR #63); S4DCDC-N-01…05 approved as built 14 Dec ~20:45 IST (DR-083 ACCEPTED); S4-FIX pre-build 1a–8a and SR-1…3 (a) 14 Dec 21:01 IST; S4NPCW-N, S4REC-N, S4VAR-N approved as built; S4-FIX built 15 Dec by the builder agent (full suite green), independent task-reviewer r1 ACCEPT_WITH_OBSERVATIONS; S4-FIX merged 15 Dec (PR #66); S4FIX-N-01…08 approved as built 15 Dec (OI-153 closed); next: S4-REVIEW stage review in a new chat"),
+    "S4": (5, 10, None, "started 10 Dec, closed by you 15 Dec (S4 stage review round 2, Q-6 a); S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); S4-NP merged 14 Dec (PR #51, records PR #52); S4TOPO-N-01…03 and S4NP-N-01…05 approved as built; S4-NPCW pre-build Q1–Q7 all (a) 14 Dec; S4-NPCW merged 14 Dec (PR #53, with CI fix 1, records PR #54); S4-REC pre-build Q1–Q7 all (a) 14 Dec; S4-REC merged 14 Dec (PR #55, with CI fix 1); S4-VAR pre-build Q1–Q8 all (a) 14 Dec; S4-VAR merged 14 Dec (PR #57, N-02 records PR #58; T-type TC-04: your answer option 1, OI-178); S4VAR-N-01, N-03…05, S4NPCW-N-01…05 and S4REC-N-01…04 open; OPS-CI-TIMEOUT merged 14 Dec (PR #60, DR-088; S4-VAR records PR #59); S4-BAT merged 14 Dec (PR #62, DR-082, with the 3-way CI split; PR #60 records PR #61); S4BAT-N-01…05 and OPSCIT-N-01…03 approved as built 14 Dec 20:01 IST (DR-088 ACCEPTED); S4-DCDC merged 14 Dec (PR #64, G-06 boost + FIXTURE buck, DR-083, DAB to OI-186; S4-BAT records PR #63); S4DCDC-N-01…05 approved as built 14 Dec ~20:45 IST (DR-083 ACCEPTED); S4-FIX pre-build 1a–8a and SR-1…3 (a) 14 Dec 21:01 IST; S4NPCW-N, S4REC-N, S4VAR-N approved as built; S4-FIX built 15 Dec by the builder agent (full suite green), independent task-reviewer r1 ACCEPT_WITH_OBSERVATIONS; S4-FIX merged 15 Dec (PR #66); S4FIX-N-01…08 approved as built 15 Dec (OI-153 closed); OPS-OI196 (PR #68) and OPS-CI-HIST (PR #69) merged 15 Dec; S4-REVIEW round 1 (independent stage reviewer) 15 Dec: REJECT, 1 MAJOR (NPC switching losses ignored V_dc,hi), your answers Q-1…Q-7 all (a) (PR #70, #71); S4-NPCW-FIX merged 15 Dec (PR #72, review r1–r3 ACCEPT_WITH_OBSERVATIONS, all card answers (a)); S4-REVIEW round 2 15 Dec: ACCEPT_WITH_OBSERVATIONS (0 MAJOR, 3 MINOR, 2 OBS; full suite 3717 passed), all five exit criteria met; Q-1…Q-6 all (a) 15 Dec: DR-079 and RC-203 APPROVED, OI-207 widened (clamp diodes), OD-07/OD-09 to S5 planning; S4 closed 15 Dec; next: S5 entry (stage planner) in a new chat"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -194,6 +194,8 @@ TASKS = [
      "--no-merges in the git log call of all nine S4 change-set tests; no code, package, contract or migration change", 99),
     ("OPS-CI-HIST", "Change-set tests run in CI (full history, fail instead of skip); two Windows-only test fixes", "S4", "S4 build", "MERGED", 5, "#69", 3625, "OPS-OI196", "Merged 15 Dec in PR #69; review r1–r3 ACCEPT_WITH_OBSERVATIONS (MINOR 001, 007 fixed; 011 carried to OI-195); your Windows run: 119 passed, 1 skipped, 0 failed",
      "ci.yml test job fetch-depth 0 + PEEP_REQUIRE_HISTORY=1; tests/contracts/_history.py; newline/tab/quote file-name cases skipped on Windows; .as_posix() in the change-sheet index test", 100),
+    ("S4-NPCW-FIX", "NPC switching and recovery losses (and T_j) use the commutated voltage V_dc,hi/2 (S4 stage review PR-S4ST-001)", "S4", "S4 build", "MERGED", 5, "#72", 3717, "OPS-CI-HIST", "Merged 15 Dec in PR #72 (main ef0cfb3); independent review r1–r3 ACCEPT_WITH_OBSERVATIONS; pre-build A, B (a); N-01, N-02, R1–R3 (a); after r2 (a); PR-S4NPCWFIX-011 (a) carried to OI-195; DR-079 decided in S4-REVIEW round 2",
+     "loss.switching_npc3l 2.0.0 (frozen kernel v2_0_0: commutation at V_dc,hi, operating point at V_dc,lo; V_dc,hi < V_dc,lo refused) in methods.npc 1.3.0; topo.inverters 2.20.0 with inv.npc3l/diode_clamped 1.3.0; revision 1.2.0 unchanged (OI-206); battery k-factor test (PR-S4ST-007); records of S4 stage review Q-2…Q-7; OI-203…207 opened; ten OIs re-gated to S5 planning", 101),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -276,6 +278,13 @@ DECISIONS = [
     ("CIHIST-GO", "Build OPS-CI-HIST now, including the two Windows test fixes — 15 Dec 03:37 IST", "OPS-CI-HIST", "APPROVED", "yes", "DONE", 1),
     ("CIHIST-011", "PR-OPS-CI-HIST-011: a named skip marker (e.g. @requires_git) passes the CI skip check — carried to the OI-195 task (merge without fix, 15 Dec 06:23 IST)", "OPS-CI-HIST", "APPROVED", "(a) carry", "DONE", 1),
     ("MERGE-CIHIST", "PR #69 (OPS-CI-HIST) merged by you 15 Dec", "OPS-CI-HIST", "APPROVED", "—", "DONE", 1),
+    ("S4REV1-Q", "S4 stage review round 1 card Q-1…Q-7: fix NPC switching losses first (S4-NPCW-FIX), approvals DR-077/078/080/081/082/084/086/087, re-gates and carry-overs — 15 Dec ~07:55 IST", "S4REV", "APPROVED", "all (a)", "DONE", 7),
+    ("MERGE-S4REV1", "PR #70 (dashboard/records) and PR #71 (S4-REVIEW round 1 report and answers) merged by you 15 Dec", "S4REV", "APPROVED", "—", "DONE", 2),
+    ("S4NPCWFIX-PB", "S4-NPCW-FIX pre-build A (old NPC designs stay on revision 1.2.0) and B (Q-2…Q-7 records in this PR) — 15 Dec", "S4-NPCW-FIX", "APPROVED", "(a), (a)", "DONE", 2),
+    ("S4NPCWFIX-CARD", "S4-NPCW-FIX cards: N-01 method 2.0.0, N-02 refuse V_dc,hi < V_dc,lo, R1 (OI-206), R2 nine OIs to S5, R3 (OI-207); after r2: DR-079 item 1, OI-134 to S5, register-test gaps to OI-195; after r3: PR-S4NPCWFIX-011 to OI-195 — 15 Dec", "S4-NPCW-FIX", "APPROVED", "all (a)", "DONE", 9),
+    ("MERGE-S4NPCWFIX", "PR #72 (S4-NPCW-FIX) merged by you 15 Dec 11:28 IST", "S4-NPCW-FIX", "APPROVED", "—", "DONE", 1),
+    ("S4REV2-Q14", "S4 stage review round 2 Q-1…Q-4: clamp diodes at V_dc,hi recorded in OI-207 (fix in S5); switching-state path test in OI-195/OI-177; OD-07, OD-09 to S5 planning; four round-1 observations in OI-195 — 15 Dec", "S4REV", "APPROVED", "all (a)", "DONE", 4),
+    ("S4REV2-Q56", "S4 stage review round 2 Q-5 approve DR-079 + RC-203, Q-6 close S4 — 15 Dec", "S4REV", "APPROVED", "(a), (a)", "DONE", 2),
     ("MERGE-STATUS-S4DCDC", "PR #65 (S4-DCDC records, S4-FIX card) merged by you 14 Dec", "S4-DCDC", "APPROVED", "—", "DONE", 1),
     ("OPSCIF-FIX", "OPS-CI-FAST review fixes PR-OPSCIF-001, -002 — OK given 13 Dec 18:33 IST, built", "OPS-CI-FAST", "APPROVED", "—", "DONE", 2),
     ("MERGE-47", "Merge PR #47 (OPS-CI-FAST) into main (merge commit) — merged by you 13 Dec", "OPS-CI-FAST", "APPROVED", "—", "DONE", 1),
@@ -424,8 +433,9 @@ GRAPH = [
     ("S4-FIX", "S4-FIX Carry-overs OI-152, OI-153, OI-156, OI-178, test isolation, vsi2l strings (DR-086; merged PR #66)", "task", "DONE", "S4-PLAN", "S4"),
     ("OPS-OI196", "OPS-OI196 Change-set tests ignore merge commits (OI-196; merged PR #68)", "task", "DONE", "S4-FIX", "S4"),
     ("OPS-CI-HIST", "OPS-CI-HIST Change-set tests run in CI; Windows test fixes (merged PR #69)", "task", "DONE", "OPS-OI196", "S4"),
-    ("S4REV", "S4-REVIEW stage review (DR-061)", "task", "IN_PROGRESS", "S4-NPCW, S4-REC, S4-VAR, S4-BAT, S4-DCDC, S4-FIX, OPS-OI196, OPS-CI-HIST", "S4"),
-    ("S4X", "S4 exit (new topologies without code change, NFR-010)", "milestone", "PLANNED", "S4REV, S4-LOUT, S4-QC", "S4"),
+    ("S4-NPCW-FIX", "S4-NPCW-FIX NPC switching losses at V_dc,hi (stage review fix; merged PR #72)", "task", "DONE", "S4-NPCW", "S4"),
+    ("S4REV", "S4-REVIEW stage review (DR-061): round 1 REJECT (fixed by S4-NPCW-FIX), round 2 ACCEPT_WITH_OBSERVATIONS", "task", "DONE", "S4-NPCW, S4-REC, S4-VAR, S4-BAT, S4-DCDC, S4-FIX, OPS-OI196, OPS-CI-HIST, S4-NPCW-FIX", "S4"),
+    ("S4X", "S4 exit (new topologies without code change, NFR-010) — closed by you 15 Dec", "milestone", "DONE", "S4REV, S4-LOUT, S4-QC", "S4"),
     # S5
     ("OD-LIB-1", "OD-LIB-1 Your decision: vocabulary governance (deferred to S5)", "decision", "BLOCKING", "", "S5"),
     ("OD-LIB-2", "OD-LIB-2 Your decision: block maturity", "decision", "BLOCKING", "", "S5"),
@@ -571,6 +581,11 @@ REVIEWS = [
     ("OPS-CI-HIST", "Independent task-reviewer agent r1", "Claude task-reviewer", 0, 0, 1, 5, "ACCEPT_WITH_OBSERVATIONS", 99),
     ("OPS-CI-HIST", "Independent task-reviewer agent r2 (after fix 079c581)", "Claude task-reviewer", 0, 0, 1, 3, "ACCEPT_WITH_OBSERVATIONS", 100),
     ("OPS-CI-HIST", "Independent task-reviewer agent r3 (after fix 45999a9)", "Claude task-reviewer", 0, 0, 1, 1, "ACCEPT_WITH_OBSERVATIONS", 101),
+    ("S4REV", "Independent stage-reviewer agent round 1 (whole S4, DR-061)", "Claude stage-reviewer", 0, 1, 6, 6, "REJECT", 102),
+    ("S4-NPCW-FIX", "Independent task-reviewer agent r1", "Claude task-reviewer", 0, 0, 1, 5, "ACCEPT_WITH_OBSERVATIONS", 103),
+    ("S4-NPCW-FIX", "Independent task-reviewer agent r2 (records fix round r1)", "Claude task-reviewer", 0, 0, 1, 3, "ACCEPT_WITH_OBSERVATIONS", 104),
+    ("S4-NPCW-FIX", "Independent task-reviewer agent r3 (records fix round r2)", "Claude task-reviewer", 0, 0, 0, 1, "ACCEPT_WITH_OBSERVATIONS", 105),
+    ("S4REV", "Independent stage-reviewer agent round 2 (whole S4 on ef0cfb3; PR-S4ST-001 verified closed)", "Claude stage-reviewer", 0, 0, 3, 2, "ACCEPT_WITH_OBSERVATIONS", 106),
 ]
 
 

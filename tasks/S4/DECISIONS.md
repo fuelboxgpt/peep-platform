@@ -26,3 +26,21 @@
 
 Register rows, DR status words and the plan wording are applied by a records commit (with the Q-1 fix task or just
 before S4-REVIEW round 2); this file is the owner's record until then.
+
+## Round 2 card (`REVIEW_claude_S4ST_r2.md`), owner answers 2026-12-15
+
+- **Q-1 (a)** (PR-S4ST-014, clamp diodes checked at V_dc,lo only): S4 exits as built; OI-207 widened to every NPC
+  current, loss, thermal and ripple result, with the reviewer's FIXTURE numbers; one sentence added to DR-079 item 2.
+  S5 decides between evaluating both ends and the DC voltage as an envelope variable. Until then a clamp-limited design
+  needs a second operating point at the highest voltage.
+- **Q-2 (a)** (PR-S4ST-015, no test of the switching-state conduction paths): test added in the OI-195 test-maintenance
+  task or with OI-177, whichever comes first; recorded in OI-195 and OI-177.
+- **Q-3 (a)** (PR-S4ST-016): OD-07 and OD-09 re-gated to S5 planning (status TBD unchanged).
+- **Q-4 (a)** (PR-S4ST-017): PR-S4ST-008, -010, -012, -013 named in OI-195.
+- **Q-5 (a)** (asked again, answered 2026-12-15): DR-079 and RC-203 APPROVED as built, with the PR-S4ST-014 sentence of
+  Q-1 (a). Every S4 decision record is decided.
+- **Q-6 (a)** (asked again, answered 2026-12-15): **S4 closed.** All five exit criteria met on `ef0cfb3` (criterion 1
+  through SR-1 a, criterion 3 as reworded by Q-2 a); stage review round 2 ACCEPT_WITH_OBSERVATIONS. Next: S5 entry in a
+  new chat (stage planner), with OI-205 (run-engine guard) and OI-195 (test maintenance) first.
+- PR-S4ST-018 (observation; sampling at the zero crossing, no upper limit on V_dc,hi): no change, as the reviewer
+  recommends.
