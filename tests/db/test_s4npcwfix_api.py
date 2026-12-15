@@ -84,6 +84,13 @@ def design(s, *, ref=NPC13, analyses=ANALYSES, v_hi=800.0, v_lo=700.0, tj=None):
     return rev
 
 
+def at(s, rev, *, v_hi=None, v_lo=None):
+    """Enter V_dc,hi and / or V_dc,lo on the same design (one stack loads the FIXTURE parts once) and run it."""
+    vals = [param(DC, f"port.dc_bus.{d}", OP1, v(x)) for d, x in (("v_dc_hi", v_hi), ("v_dc_lo", v_lo)) if x is not None]
+    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": vals})
+    return run(s, rev)
+
+
 def outs(s, run_id):
     return {(o["binding_key"].split("::")[1], o["output"]): o for o in results(s, run_id)["method_outputs"]
             if o["context_key"].endswith("OP1")}
@@ -154,8 +161,9 @@ def test_kb1_kb2_against_700_700_v_only_the_switching_losses_change(stack):
     _need_1_3_0()
     s = stack
     analyses = LOSS_ONLY + ("DC_LINK_RIPPLE_CURRENT",)
-    hi = outs(s, run(s, design(s, analyses=analyses, tj=125.0))["id"])
-    eq = outs(s, run(s, design(s, analyses=analyses, v_hi=700.0, tj=125.0))["id"])
+    rev = design(s, analyses=analyses, tj=125.0)
+    hi = outs(s, run(s, rev)["id"])
+    eq = outs(s, at(s, rev, v_hi=700.0)["id"])
     assert eq[("SWITCHING_LOSS", "p_sw_t_a_s1")]["value"] == pytest.approx(
         hand_p(700.0, mpn=IGBT, curve="e_sw_vs_ic_tj", fact="k_v_esw"), rel=REL)
     sw = [n for (a, n) in hi if a == "SWITCHING_LOSS"]
@@ -165,7 +173,7 @@ def test_kb1_kb2_against_700_700_v_only_the_switching_losses_change(stack):
         assert a == pytest.approx(b * 8 / 7, rel=1e-9), n                 # every device that commutates, by 8/7
     same = [key for key in hi if key[0] in ("DEVICE_CURRENT_WAVEFORMS", "CONDUCTION_LOSS", "DC_LINK_RIPPLE_CURRENT",
                                             "NP_BALANCE")]
-    assert len(same) > 100
+    assert len(same) == 60 + 30 + 3 + 1                                 # currents, conduction, ripple, NP
     for key in same:
         assert hi[key]["status"] == eq[key]["status"] == "OK", key
         assert hi[key]["value"] == pytest.approx(eq[key]["value"], rel=1e-12), key
@@ -176,8 +184,9 @@ def test_kb2_raising_the_lower_voltage_changes_the_currents_but_not_the_switchin
     current and the commutated voltage do not, so the switching loss of T1 stays (with T_j entered)."""
     _need_1_3_0()
     s = stack
-    a = outs(s, run(s, design(s, analyses=LOSS_ONLY, tj=125.0))["id"])
-    b = outs(s, run(s, design(s, analyses=LOSS_ONLY, v_lo=750.0, tj=125.0))["id"])
+    rev = design(s, analyses=LOSS_ONLY, tj=125.0)
+    a = outs(s, run(s, rev)["id"])
+    b = outs(s, at(s, rev, v_lo=750.0)["id"])
     assert b[("CONDUCTION_LOSS", "p_cond_t_a_s1")]["value"] != pytest.approx(a[("CONDUCTION_LOSS",
                                                                                 "p_cond_t_a_s1")]["value"], rel=1e-6)
     assert b[("DEVICE_CURRENT_WAVEFORMS", "i_avg_t_a_s1")]["value"] < a[("DEVICE_CURRENT_WAVEFORMS",
@@ -190,9 +199,9 @@ def test_kb2_raising_the_lower_voltage_changes_the_currents_but_not_the_switchin
 def test_kb3_totals_junction_temperatures_and_tj_rules_move_with_the_upper_voltage(stack):
     _need_1_3_0()
     s = stack
-    runs = {}
+    rev, runs = design(s), {}
     for v_hi in (800.0, 700.0):
-        out = run(s, design(s, v_hi=v_hi))
+        out = at(s, rev, v_hi=v_hi)
         runs[v_hi] = (out, outs(s, out["id"]), tj_rows(s, out["id"]))
     (out8, o8, r8), (_, o7, r7) = runs[800.0], runs[700.0]
     assert methods_used(o8, "SWITCHING_LOSS") == {NEW_METHOD}
@@ -231,8 +240,9 @@ def test_owner_answer_a_a_design_on_revision_1_2_0_keeps_reading_the_lower_volta
     gives the same switching losses at 700/800 V as at 700/700 V (as on main)."""
     _need_1_3_0()
     s = stack
-    a = outs(s, run(s, design(s, ref=NPC12, analyses=LOSS_ONLY, tj=125.0))["id"])
-    b = outs(s, run(s, design(s, ref=NPC12, analyses=LOSS_ONLY, v_hi=700.0, tj=125.0))["id"])
+    rev = design(s, ref=NPC12, analyses=LOSS_ONLY, tj=125.0)
+    a = outs(s, run(s, rev)["id"])
+    b = outs(s, at(s, rev, v_hi=700.0)["id"])
     assert methods_used(a, "SWITCHING_LOSS") == methods_used(b, "SWITCHING_LOSS") == {OLD_METHOD}
     for key in a:
         assert a[key]["value"] == pytest.approx(b[key]["value"], rel=1e-12), key
@@ -256,7 +266,8 @@ def test_p3_raising_the_upper_voltage_stales_switching_totals_and_thermal_and_th
     rev = design(s)
     first = run(s, rev)
     o1 = outs(s, first["id"])
-    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [param(DC, "port.dc_bus.v_dc_hi", OP1, v(900.0))]})
+    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [param(DC, "port.dc_bus.v_dc_hi", OP1,
+                                                                              v(900.0))]})
     st = _stale(s, first["id"])
     analyses = {a for a, _ in st}
     assert {"SWITCHING_LOSS", "DEVICE_LOSS_TOTALS", "JUNCTION_TEMPERATURE"} <= analyses
@@ -278,7 +289,8 @@ def test_p3_raising_the_lower_voltage_changes_the_modulation_and_conduction_as_b
     rev = design(s)
     first = run(s, rev)
     o1 = outs(s, first["id"])
-    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [param(DC, "port.dc_bus.v_dc_lo", OP1, v(750.0))]})
+    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [param(DC, "port.dc_bus.v_dc_lo", OP1,
+                                                                              v(750.0))]})
     analyses = {a for a, _ in _stale(s, first["id"])}
     assert {"DEVICE_CURRENT_WAVEFORMS", "CONDUCTION_LOSS", "NP_BALANCE"} <= analyses
     o2 = outs(s, run(s, rev)["id"])

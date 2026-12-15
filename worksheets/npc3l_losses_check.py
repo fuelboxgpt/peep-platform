@@ -13,6 +13,11 @@ FIX_ERR) at T_j = 125 °C, where they are exactly linear in the current:
 A transistor turn-on and turn-off each take half of E_sw = E_on + E_off (the curve gives the sum per pulse); a diode
 recovers, E_rr, at the change of state in which it stops conducting.
 
+S4-NPCW-FIX (PR-S4ST-001, owner answer Q-1 a): ``simulate(..., v_comm=...)`` lets the commutated voltage differ from
+the DC voltage that sets the modulation index: the references and currents come from V_dc (V_dc,lo), every switching
+and recovery energy is scaled with V_comm/2 (V_comm = V_dc,hi). ``vectors_comm()`` gives the points with
+V_dc,hi ≠ V_dc,lo; ``vectors()`` is unchanged (it reproduces the S4-NPCW package vectors).
+
 Outputs per device of phase A (phases B and C are the same by symmetry): conduction, switching and recovery loss
 [W], the average and RMS current, and the RMS current of the upper and lower DC-link capacitor (the source supplies
 only the mean rail current). Run: ``python3 worksheets/npc3l_losses_check.py`` prints the points as JSON.
@@ -74,7 +79,8 @@ def commutation(s0, s1, i):
     return ("t4", "dc2") if i < 0 else ("t2", "d4")
 
 
-def simulate(p, v_ll, pf, v_dc, f1, f_sw):
+def simulate(p, v_ll, pf, v_dc, f1, f_sw, v_comm=None):
+    v_comm = v_dc if v_comm is None else v_comm                # the commutated DC voltage (V_dc,hi)
     m = 2.0 * math.sqrt(2.0) * v_ll / (math.sqrt(3.0) * v_dc)
     i_pk = math.sqrt(2.0) * abs(p) / (math.sqrt(3.0) * v_ll * abs(pf))
     phi = math.acos(pf)
@@ -108,9 +114,9 @@ def simulate(p, v_ll, pf, v_dc, f1, f_sw):
                     i_sq[d] += a * a * dt
                 if prev is not None and s != prev:
                     tr, di = commutation(prev, s, i)
-                    sw[tr] += 0.5 * e_sw(a, v_dc)          # E_on or E_off, each half of E_sw (assumed)
+                    sw[tr] += 0.5 * e_sw(a, v_comm)          # E_on or E_off, each half of E_sw (assumed)
                     if di in devices(prev, i) and di not in devices(s, i):
-                        sw[di] += e_rr(a, v_dc)            # the diode recovers when it stops conducting
+                        sw[di] += e_rr(a, v_comm)            # the diode recovers when it stops conducting
                 prev = s
         rails["P"].append(r_p)
         rails["N"].append(r_n)
@@ -138,5 +144,17 @@ def vectors():
              "result": simulate(p, v, pf, vdc, f1, fsw)} for vid, p, v, pf, vdc, f1, fsw in POINTS]
 
 
+POINTS_COMM = [  # (id, P [W], V_LL [V], pf, V_dc,lo [V], V_dc,hi [V], f1 [Hz], f_sw [Hz]); S4-NPCW-FIX
+    ("TV-S4NPCWFIX-01", 100000.0, 415.0, 0.9, 700.0, 800.0, 50.0, 10000.0),
+    ("TV-S4NPCWFIX-02", 100000.0, 415.0, -0.9, 700.0, 900.0, 50.0, 10000.0),
+]
+
+
+def vectors_comm():
+    return [{"id": vid, "inputs": {"p": p, "v_ll": v, "pf": pf, "v_dc": lo, "v_dc_comm": hi, "f1": f1, "f_sw": fsw},
+             "result": simulate(p, v, pf, lo, f1, fsw, v_comm=hi)}
+            for vid, p, v, pf, lo, hi, f1, fsw in POINTS_COMM]
+
+
 if __name__ == "__main__":
-    print(json.dumps(vectors(), indent=1))
+    print(json.dumps(vectors() + vectors_comm(), indent=1))

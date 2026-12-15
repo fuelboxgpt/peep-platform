@@ -246,7 +246,7 @@ def _kernel_p_sw(v_dc, v_dc_comm, pf=0.9):
 def test_the_switching_loss_follows_the_commutation_voltage_and_not_the_lower_one():
     """With k_v = 1 and the current held, P_sw is linear in V_dc,hi and independent of V_dc,lo (by hand: the
     commutation set depends only on the signs of u and i)."""
-    a, b, c = _kernel_p_sw(700.0, 800.0), _kernel_p_sw(700.0, 700.0), _kernel_p_sw(650.0, 800.0)
+    a, b, c = _kernel_p_sw(700.0, 800.0), _kernel_p_sw(700.0, 700.0), _kernel_p_sw(720.0, 800.0)
     assert a.status == b.status == c.status == ("OK",)
     assert a.outputs["p_sw_t_a_s1"][0] / b.outputs["p_sw_t_a_s1"][0] == pytest.approx(8 / 7, rel=1e-12)
     assert a.outputs["p_rr_a_dc1"][0] / b.outputs["p_rr_a_dc1"][0] == pytest.approx(8 / 7, rel=1e-12)
