@@ -1,9 +1,21 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~11:40 IST (PR #72 merged; S4-REVIEW round 2 running).
+Last updated: 2026-12-15 ~14:10 IST (S4-REVIEW round 2 ACCEPT_WITH_OBSERVATIONS; owner card open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~11:40 IST — S4-REVIEW round 2 running
+## 0-now. State at 2026-12-15 ~14:10 IST — S4-REVIEW round 2 done, owner card open
+
+- **S4-REVIEW round 2** report `tasks/S4/REVIEW_claude_S4ST_r2.md` (on `task/S4-REVIEW-r2`): **ACCEPT_WITH_OBSERVATIONS**
+  on `ef0cfb3`; PR-S4ST-001 VERIFIED_CLOSED; new 0 CRITICAL, 0 MAJOR, 3 MINOR (PR-S4ST-014 clamp diodes at V_dc,lo only;
+  -015 no test of switching-state conduction paths; -016 OD-07/OD-09 gate S4), 2 OBS (-017, -018). Full suite 3717
+  passed / 267 skipped + 3 serial (third start; server restarted twice). 35 plants: 31 KILLED, 1 by byte pin, 3 SURVIVED
+  (1 equivalent, 1 known OI-195, 1 = PR-S4ST-015). Exit criteria all met (1 via SR-1 a, 3 as reworded). DR-079 closure
+  conditions met.
+- **Owner card Q-1…Q-6** (report §"Decisions the reviewer believes need the owner"), all recommended (a). Answers go to
+  `tasks/S4/DECISIONS.md` "Round 2" and the register (OI-207 widened, DR-079 sentence + APPROVED, RC-203, OD-07/OD-09
+  re-gated, OI-195 line), then the records PR `task/S4-REVIEW-r2` → merge → S4 exit → S5 entry in a new chat.
+
+## 0-prev-r2run. State at 2026-12-15 ~11:40 IST — S4-REVIEW round 2 running
 
 - **PR #72 (S4-NPCW-FIX) merged** by the owner 11:28 IST (main `ef0cfb3`). Review r3 ACCEPT_WITH_OBSERVATIONS; owner
   11:21 IST: PR-S4NPCWFIX-011 (a) → added to OI-195 (`tasks/S4-NPCW-FIX/DECISIONS.md` "Card after review r3").
