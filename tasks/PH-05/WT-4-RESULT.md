@@ -1,6 +1,7 @@
 # WT-4-DASHBOARD — result (Control Tower: live radar, all tasks, roadmap)
 
-Worktree `C:\PEEP\worktrees\wt-4`, branch `task/WT-4-DASHBOARD` from `task/PH-05-CONTRACT` `2d77704`. Owner request
+Worktree `C:\PEEP\worktrees\wt-4`, branch `task/WT-4-DASHBOARD`, rebased onto `dev/PH-05` `01b7597` on 2026-12-16
+(first cut from `task/PH-05-CONTRACT` `2d77704`). Owner request
 2026-12-16. Model: Fable. Scope: `tools/orchestrator/server.py`, `tools/orchestrator/index.html` and their test file;
 `ui/` untouched. Everything added is read-only: no new write endpoint, no git command that changes anything.
 
@@ -47,7 +48,9 @@ Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-
   and ADR-090 were not edited (locked / owner's); the page labels WT-4 "owner request of 2026-12-16".
 - **D-4 Branch base.** The stage plan has worktrees branch off `dev/PH-05`, which does not exist yet (it follows the
   merge of PR #75). This branch was cut from `task/PH-05-CONTRACT` `2d77704`. `dev/PH-05` now exists (`01b7597`) and
-  is three commits ahead of that base: **this branch still needs a rebase onto `dev/PH-05`**; it has not been done.
+  was three commits ahead of that base. **Rebased onto `dev/PH-05` on 2026-12-16** (owner's go-ahead; no conflicts,
+  the three commits touch `tasks/PH-05/STAGE_PLAN.md`, `tests/api/test_api_contract.py` and `tests/db/test_s2st_api.py`
+  only). The orchestrator tests were run again after the rebase: 83 passed.
 - **D-5 Pilot #2 and Pilot #3** are named as in the request. No stage plan or work package exists for them in the
   repository, so both compute to 0 % and the page says why.
 - **D-6 Test scope and time.** CLAUDE.md (DR-087) requires the full suite before a commit that touches code. The
@@ -61,7 +64,15 @@ Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-
   (`tools/ci/run_tests.sh 4`, throwaway `postgres:16` container on port 5591, `PEEP_REQUIRE_DB=1`). It was stopped from
   outside this session after about 55 minutes, about 66 % through the parallel part, with **2 failures whose names were
   not printed yet**; the serial part never ran. So there is no full-suite result for this branch, and the two failures
-  are not identified. The container was removed. Earlier full runs in the records were on Linux with a local socket.
+  are not identified. That run was on the old base, which lacked two CI fixes to `tests/api/test_api_contract.py` and
+  `tests/db/test_s2st_api.py` that `dev/PH-05` has; whether those were the two failures is not known. The container was
+  removed. Earlier full runs in the records were on Linux with a local socket.
+- **D-11 Two contract tests fail on this Windows computer, with or without this change.** After the rebase,
+  `pytest -q tests/contracts tests/golden -n 4`: 1019 passed, 1 skipped, **2 failed** — both cases of
+  `tests/contracts/test_ops_ci_timeout.py::test_a_hung_test_fails_with_a_traceback_instead_of_hanging`. The same test
+  fails in the unchanged `dev/PH-05` checkout (`01b7597`): the timeout stops the whole inner run instead of failing
+  one test and going on. Not fixed here (outside WT-4's files); it is probably the pair of failures seen in D-8, but
+  that is not confirmed.
 - **D-9 The recorded plan names an item it does not list:** in `tools/dashboard/status.py`, `S2-REL` depends on
   `OD-06`, which has no row in `GRAPH`. The file was not changed; the page says under the map that this one
   dependency is not drawn.
@@ -95,5 +106,5 @@ Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-
 
 ## 5. Not done
 
-- No completed full-suite run (D-6, D-8). No rebase onto `dev/PH-05` (D-4). No push, no pull request. No independent
+- No completed full-suite run (D-6, D-8), none at all on the rebased branch. No push, no pull request. No independent
   review yet.
