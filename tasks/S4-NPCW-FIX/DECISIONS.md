@@ -11,4 +11,12 @@ Stage-review answers Q-1…Q-7 (all (a)): `tasks/S4/DECISIONS.md`.
 
 ## Proposals while building (S4NPCWFIX-N-xx)
 
-_none yet_
+All PROPOSED, for the end-of-task card. Neither changes an owner answer; N-01 is what keeps answer A true.
+
+| N | Question | Options (recommended first) | Impact |
+|---|---|---|---|
+| S4NPCWFIX-N-01 | Version number of the new NPC switching method. The brief says `loss.switching_npc3l` **1.1.0**. Revision 1.2.0 binds the method with the range `^1.0`, and resolution takes the highest version in the range, so a 1.1.0 would be taken by every design on 1.2.0 whose SWITCHING_LOSS is resolved after the packages are published: those designs would read V_dc,hi, against owner answer A ("1.2.0 designs keep reading V_dc,lo"). Checked: with 1.1.0 (plant 12b) the test `test_owner_answer_a_a_design_on_revision_1_2_0_keeps_reading_the_lower_voltage` fails (`loss.switching_npc3l@1.1.0` resolved on a 1.2.0 design) | **(a) as built: 2.0.0** (kernel `loss_switching_npc3l_v2_0_0.py`, revision 1.3.0 binds `^2.0`); a new required input is also an interface change. (b) 1.1.0 as the brief says, accepting that 1.2.0 designs resolved after publication take the new method | (a) answer A holds for every 1.2.0 design, old or new; the number differs from the brief. (b) a design on 1.2.0 changes its switching loss when SWITCHING_LOSS is resolved again; answer A would have to be reworded |
+| S4NPCWFIX-N-02 | V_dc,hi below V_dc,lo (or not > 0) on one operating point | **(a) as built: the new kernel refuses it with PARAM_RANGE_VIOLATION and a note** (vector TV-S4NPCWFIX-S-N2); (b) compute with whatever is entered | (a) an inconsistent entry never gives a loss that is too low; entry itself does not check hi ≥ lo today. (b) a typo in V_dc,hi silently lowers the switching loss |
+
+Recorded for owner answer A: OI-206 "upgrade a design to a newer topology revision" (gate S5). Records of Q-2…Q-7 and
+DR-079 item 2: the records-only commit of this task (owner answer B a).

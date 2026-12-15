@@ -93,9 +93,19 @@ Package versions reserved: topo.cells 1.5.0, topo.inverters 2.15.0 (vsi2l unchan
    finds nothing (all four SG-7 places fixed). *Note (S4-FIX Q7 a, DR-086, owner 2026-12-14):* the grep excludes the
    frozen method kernels in `src/peep/analysis/methods/kernels/` (frozen files allowed by S4-NP Q5, which cannot be
    edited): `grep -rE "vsi2l|npc3l|ttype3l" src/ --exclude-dir=kernels` (generated `*.egg-info` is not source);
-   checked by `tests/contracts/test_s4fix_no_topology_strings.py`.
+   checked by `tests/contracts/test_s4fix_no_topology_strings.py`. *Note (S4 stage review Q-2 a, owner 2026-12-15):*
+   S4 is accepted with two named core exceptions in S4-TOPO, each with an owner answer: `CLAMP_PATH` in
+   `src/peep/design_model/assignments.py` (answer 1b of 2026-12-13) and the system-root query in
+   `src/peep/design_model/catalogue.py` (owner "option 1" of 2026-12-13 23:49 IST); DR-077 item 4. Component roles as
+   package data: OI-203.
 4. TC-04 and TC-08 evaluated on the NPC reference design through the public API, with the five result states.
 5. Stage review (DR-061) ACCEPT incl. the carried observations; WP4A test IDs mapped or listed as not checkable (SG-4).
+
+*Note (S4 stage review Q-3 a, owner 2026-12-15):* the eighteen open issues gated "S4 exit" (OI-154 "S4", OI-157, OI-158,
+OI-167, OI-168, OI-172…175, OI-177, OI-179, OI-180, OI-182…187) are re-gated to S5 planning; the S5 stage planner
+proposes a stage for each on one owner card. S4 exits with G-06 not complete (no dual-active-bridge method, OI-186),
+recorded. Q-4 a: the output-inductor drop stays as built (RC-154), a later method version adds it (OI-204). Q-6 a: the
+run-engine guard is OI-205 (S5 entry). Q-7 a: four carried findings join the OI-195 test-maintenance task.
 
 ## 7. Owner card questions for the stage
 

@@ -35,3 +35,12 @@ Asked in the chat after the pre-build check of 13 Dec (four gaps the brief did n
 | S4TOPO-N-03 | Slot position class (outer, inner, clamp) written in the slot label, because the schema has no such attribute; OI-159 | (a) as built |
 
 **End-of-task card (owner, 2026-12-14 01:41 IST):** S4TOPO-N-01, N-02 and N-03 **APPROVED**, kept as built.
+
+## Owner answer during the build, recorded at the S4 stage review (2026-12-15)
+
+Recorded by the S4-NPCW-FIX records commit (S4 stage review PR-S4ST-003, owner answer Q-2 a of 2026-12-15); the answer
+itself is in `RESULT_r1.md` §5 and was given in the chat.
+
+| # | Question | Owner answer | What is built |
+|---|---|---|---|
+| 5 | `GET /topologies` listed `cell.halfbridge (topo.cells@1.5.0)` as a system-root type (it is in no slot of the 1.5.0 packages), so the UI root form picked it first | **option 1** (core fix), 2026-12-13 23:49 IST | `list_root_types` in `src/peep/design_model/catalogue.py` excludes a type whose key is a slot child in any package version (+4/−1); the second named core exception to exit criterion 3 besides answer 1 (b); test `tests/db/test_ui01b_api.py::test_topology_list_from_the_loaded_packages_only` |
