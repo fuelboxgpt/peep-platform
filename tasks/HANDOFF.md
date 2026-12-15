@@ -1,9 +1,18 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~08:00 IST (OPS-OI196 merged #68; OPS-CI-HIST PR #69; next S4-REVIEW).
+Last updated: 2026-12-15 ~06:30 IST (OPS-CI-HIST merged #69; next S4-REVIEW in a new chat).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~08:00 IST — read this first
+## 0-now. State at 2026-12-15 ~06:30 IST — read this first
+
+**PR #69 (OPS-CI-HIST) merged** by the owner. Merged without a fix round, so **PR-OPS-CI-HIST-011 carried to OI-195**
+(answer (a); the OI-195 row lists it). Owner's Windows run after the merge: `pytest -q tests/contracts -k change` →
+119 passed, 1 skipped, 0 failed. Dashboard refreshed 06:30 IST. Records on `task/status-ops-ci-hist` (records-only PR).
+**Next:** owner merges the records PR → **new chat → S4-REVIEW** (`stage-reviewer` agent, Fable; SR-1 a, SR-2 a,
+SR-3 a; five S4 exit criteria in `tasks/S4-entry/S4_PLAN.md`; max 3 rounds). DR-077…082 and DR-086 decided there.
+After it: the OI-195 test-maintenance task (it now also carries PR-OPS-OI196-002/-004 and PR-OPS-CI-HIST-008/009/011/012).
+
+## 0-prev-ci. State at 2026-12-15 ~08:00 IST (OPS-CI-HIST build)
 
 **PR #68 (OPS-OI196) merged** (main `c817884`); OI-196 closed. Owner 03:29 IST on its review questions: **Q1 (a)** CI
 checks out full history so the change-set tests run (PR-OPS-OI196-001); **Q2 (a)** silent skips and subject-only
