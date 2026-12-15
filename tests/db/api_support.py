@@ -60,7 +60,9 @@ PACKAGES = ["vocab.porttypes@1.1.0", "topo.cells@1.4.0", "topo.inverters@2.3.0",
             # S4-DCDC: the FIXTURE boost and buck stages, their definitions and the G-06 DC-DC methods (DR-083)
             "params.core@1.13.0", "methods.dcdc@1.0.0", "topo.dcdc@1.0.0",
             # S4-FIX: the T-type TC-04 as two rules selected by slot, and the k_v definition they read (DR-086)
-            "params.core@1.14.0", "topo.inverters@2.19.0"]
+            "params.core@1.14.0", "topo.inverters@2.19.0",
+            # S4-NPCW-FIX: the NPC switching method at V_dc,hi and the NPC topology revision that binds it (PR-S4ST-001)
+            "methods.npc@1.3.0", "topo.inverters@2.20.0"]
 
 def newest(package_id: str) -> str:
     """The newest version of ``package_id`` in a full install, read from PACKAGES, never hardcoded (S4-NP decision 5a)."""
