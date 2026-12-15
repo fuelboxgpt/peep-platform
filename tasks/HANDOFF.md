@@ -1,9 +1,21 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 (S4-NPCW-FIX built; review r2 ACCEPT_WITH_OBSERVATIONS; records fix round r2 done).
+Last updated: 2026-12-15 ~11:40 IST (PR #72 merged; S4-REVIEW round 2 running).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 (after review r2) — read this first
+## 0-now. State at 2026-12-15 ~11:40 IST — S4-REVIEW round 2 running
+
+- **PR #72 (S4-NPCW-FIX) merged** by the owner 11:28 IST (main `ef0cfb3`). Review r3 ACCEPT_WITH_OBSERVATIONS; owner
+  11:21 IST: PR-S4NPCWFIX-011 (a) → added to OI-195 (`tasks/S4-NPCW-FIX/DECISIONS.md` "Card after review r3").
+- Branch **`task/S4-REVIEW-r2`** (from `ef0cfb3`), commit `43a3476` (records only): OI-195 extended; dashboard generator
+  rows for S4-REVIEW r1 (REJECT) and S4-NPCW-FIX (MERGED #72); dashboard refreshed 11:35 IST (all 7 datasets).
+- **S4-REVIEW round 2** launched 11:40 IST: independent stage reviewer (general-purpose agent on Fable following
+  `.claude/agents/stage-reviewer.md`), own worktree `/home/claude/s4st-r2-wt` at `ef0cfb3`, PostgreSQL port 5577,
+  stage range `4fb213c..ef0cfb3`. Output: `tasks/S4/REVIEW_claude_S4ST_r2.md` (lead commits it on `task/S4-REVIEW-r2`).
+  If this chat is lost: check whether that file exists; if not, relaunch the round in a new chat.
+- **Next:** report → owner card (DR-079 decided here) → records PR → owner merge → S4 exit (or round 3).
+
+## 0-prev-fix. State at 2026-12-15 (after review r2)
 
 **S4-NPCW-FIX built and reviewed** on `task/S4-NPCW-FIX` (from `main` `0ce6a56`, PR #71; no PR opened yet).
 - Code (`6b59302`): `loss.switching_npc3l` **2.0.0** (new frozen kernel `loss_switching_npc3l_v2_0_0.py`, commutated
