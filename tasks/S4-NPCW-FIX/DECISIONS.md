@@ -33,3 +33,11 @@ DR-079 item 2: the records-only commit of this task (owner answer B a).
 - **R3 (a)** (PR-S4NPCWFIX-006): new open issue, gate S5: check whether `ripple.dc_current_3l` must evaluate both
   V_dc,lo and V_dc,hi (worst case not shown to be at V_dc,lo).
 - PR-S4NPCWFIX-001 (MINOR, DR-079 records) is fixed in the r1 fix round (records only).
+
+## Card after review r2, owner answers 2026-12-15, all (a)
+
+- **PR-S4NPCWFIX-007 (a):** DR-079 item 1 corrected before the PR is opened (`methods.npc` 1.3.0 holds only
+  `loss.switching_npc3l` 2.0.0; the other five NPC methods stay in 1.1.0).
+- **OI-134 (b) (a)** (PR-S4NPCWFIX-008): re-gated to S5 planning, same wording as R2.
+- **Register test gaps (a)** (PR-S4NPCWFIX-010): added to OI-195 (closure gate cut back to an older text passes;
+  a duplicated register ID passes `test_registers_in_sync.py`).
