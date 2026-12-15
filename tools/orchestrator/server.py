@@ -16,7 +16,11 @@ What it does:
   * lists review findings (REV-*.md, legacy REVIEW_claude_*.md) and records Human Gate sign-offs locally. An
     APPROVE is judged on the latest review round only, needs an accepting verdict (PASS / ACCEPT /
     ACCEPT_WITH_OBSERVATIONS) and 0 open Blocker/Major, and in Mode B needs a linked worktree with a recorded
-    author who is not the signer (owner answer Q3 a, 2026-12-15).
+    author who is not the signer (owner answer Q3 a, 2026-12-15);
+  * WT-4 (read-only additions): a live radar of the Claude Code sessions writing to a transcript right now
+    (LIVE: last 5 minutes, IDLE: last 60) per checkout with its `git status --short`; a registry of every task
+    under tasks/* and of the PH-05 worktree wave with a status inferred from git and the records; project
+    statistics counted from the files; and a roadmap of milestones whose completion is computed, never typed in.
 
 What it never does: commit, push, merge, open pull requests, force-remove a worktree, delete a branch, or
 approve anything on the owner's behalf. A sign-off is an append-only local record of the owner's own decision; the
@@ -40,6 +44,7 @@ import os
 import re
 import subprocess
 import threading
+import time
 from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
@@ -170,7 +175,8 @@ def _now() -> str:
 
 
 # ----------------------------------------------------------------------------------------------- worktrees
-def _list_worktrees() -> list[dict[str, Any]]:
+def _porcelain() -> list[dict[str, Any]]:
+    """Every checkout git knows (the main one first), as the key/value blocks of `git worktree list --porcelain`."""
     out = _git("worktree", "list", "--porcelain")
     items, cur = [], {}
     for line in out.splitlines() + [""]:
@@ -181,6 +187,11 @@ def _list_worktrees() -> list[dict[str, Any]]:
             continue
         key, _, value = line.partition(" ")
         cur[key] = value or True
+    return items
+
+
+def _list_worktrees() -> list[dict[str, Any]]:
+    items = _porcelain()
     root = _norm(WT_ROOT.resolve())
     result = []
     for wt in items:
@@ -424,7 +435,7 @@ def _parse_transcript(path: Path) -> dict[str, Any]:
         return hit[2]
     session_id, have_id = path.stem, False
     parts: dict[str, dict[str, Any]] = {}
-    cwd = ""
+    cwd = branch = ""
     with path.open(encoding="utf-8", errors="replace") as fh:
         for raw in fh:
             raw = raw.strip()
@@ -440,7 +451,10 @@ def _parse_transcript(path: Path) -> dict[str, Any]:
                 session_id, have_id = rec["sessionId"], True
             if isinstance(rec.get("cwd"), str):
                 cwd = rec["cwd"]
-            part = parts.setdefault(cwd, {"times": [], "usage": {}, "urls": [], "searches": [], "tools": {}})
+            if isinstance(rec.get("gitBranch"), str):
+                branch = rec["gitBranch"]
+            part = parts.setdefault(cwd, {"times": [], "usage": {}, "urls": [], "searches": [], "tools": {},
+                                          "by_branch": {}, "last_tool": None, "last_model": ""})
             t = _ts(rec.get("timestamp"))
             if t is not None:
                 part["times"].append(t)
@@ -449,12 +463,17 @@ def _parse_transcript(path: Path) -> dict[str, Any]:
                 continue
             msg, model, usage = verified
             part["usage"][msg["id"]] = (model, usage)
+            part["by_branch"].setdefault(branch, {})[msg["id"]] = (model, usage)
+            part["last_model"] = model
             for block in msg.get("content") or []:
                 if not isinstance(block, dict) or block.get("type") != "tool_use":
                     continue
                 tool = str(block.get("name", ""))
                 part["tools"][tool] = part["tools"].get(tool, 0) + 1
-                inp = block.get("input") or {}
+                inp = block.get("input")
+                if not isinstance(inp, dict):
+                    inp = {}
+                part["last_tool"] = {"name": tool[:80], "detail": _tool_detail(inp), "at": t}
                 if tool == "WebFetch" and isinstance(inp.get("url"), str):
                     part["urls"].append(inp["url"])
                 elif tool == "WebSearch" and isinstance(inp.get("query"), str):
@@ -466,6 +485,29 @@ def _parse_transcript(path: Path) -> dict[str, Any]:
 
 
 USAGE_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+# What the radar shows of a tool call: its name and one short label. Never a shell command line, a prompt or file
+# content — those can hold secrets, and the page is only as private as the screen it is on.
+ACTION_KEYS = ("description", "file_path", "notebook_path", "path", "pattern", "query", "url", "skill",
+               "subagent_type")
+
+
+def _tool_detail(inp: dict[str, Any]) -> str:
+    for key in ACTION_KEYS:
+        value = inp.get(key)
+        if isinstance(value, str) and value.strip():
+            return " ".join(value.split())[:140]
+    return ""
+
+
+def _tier_tokens(usage: dict[str, tuple[str, dict[str, int]]]) -> dict[str, dict[str, int]]:
+    tokens: dict[str, dict[str, int]] = {}
+    for model, u in usage.values():
+        agg = tokens.setdefault(_tier(model), dict.fromkeys(USAGE_KEYS, 0))
+        for k, v in u.items():
+            agg[k] += v
+    return tokens
+
+
 # a provider's model name (also "us.anthropic.claude-…-v1:0"); never "<synthetic>" or free text
 TRANSCRIPT_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:@/\[\]-]{0,120}$")
 
@@ -539,7 +581,8 @@ def _summarise(part: dict[str, Any]) -> dict[str, Any]:
     times = sorted(part["times"])
     return {"start": times[0] if times else None, "end": times[-1] if times else None, "times": times,
             "tokens": tokens, "models": models, "urls": part["urls"], "searches": part["searches"],
-            "tools": part["tools"]}
+            "tools": part["tools"], "last_tool": part.get("last_tool"), "last_model": part.get("last_model", ""),
+            "by_branch": {b: _tier_tokens(u) for b, u in part.get("by_branch", {}).items()}}
 
 
 def _sessions() -> list[dict[str, Any]]:
@@ -989,6 +1032,459 @@ def adrs() -> dict[str, Any]:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
     return {"available": True, "source": str(path), "total": len(rows),
             "by_status": dict(sorted(by_status.items(), key=lambda kv: -kv[1])), "rows": rows[::-1]}
+
+
+# ----------------------------------------------------------------------------------------------- live radar
+LIVE_S, IDLE_S = 300, 3600  # a session that wrote to its transcript within 5 minutes is LIVE, within 60 IDLE
+MAX_UNTRACKED = 200         # untracked files whose lines are counted per checkout
+
+
+def _task_of(branch: str, meta: dict[str, Any]) -> str:
+    """The task a checkout works on: the recorded work package, else the `<ID>` of a `task/<ID>` branch."""
+    wp = str(meta.get("wp_id") or "")
+    return wp or (branch.removeprefix("task/") if branch.startswith("task/") else "")
+
+
+def _checkouts() -> list[dict[str, Any]]:
+    """The main checkout and every git worktree, wherever it is (kind: main / worktree under the root / other)."""
+    main, root = _norm(REPO.resolve()), _norm(WT_ROOT.resolve())
+    out = []
+    for wt in _porcelain():
+        path = Path(str(wt.get("worktree", "")))
+        branch = str(wt.get("branch", "")).removeprefix("refs/heads/") or "(detached)"
+        meta: dict[str, Any] = {}
+        if _norm(path) == main:
+            kind = "main"
+        elif _norm(path.parent) == root and path.name.startswith("wt-"):
+            kind = "worktree"
+            if NAME_RE.match(path.name[3:]) and _path_is_shell_safe(path):
+                meta = _read_meta(path.name[3:])
+        else:
+            kind = "other"
+        out.append({"kind": kind, "name": path.name, "path": str(path), "branch": branch,
+                    "head": str(wt.get("HEAD", ""))[:10], "prunable": "prunable" in wt,
+                    "mode": str(meta.get("mode", "")), "planned_tier": str(meta.get("model_tier", "")),
+                    "task_id": _task_of(branch, meta)})
+    return out
+
+
+def _lines(fp: Path) -> int:
+    try:
+        if fp.stat().st_size > 1_000_000:
+            return 0
+        text = fp.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError):
+        return 0
+    return text.count("\n") + (0 if text.endswith("\n") or not text else 1)
+
+
+def _git_state(path: Path) -> dict[str, Any]:
+    """`git status --short` of one checkout and the size of its uncommitted change against HEAD.
+
+    +LOC counts the lines of untracked text files too (they are new work); a failing git call is reported in
+    `error`, never as zero changes.
+    """
+    if not path.is_dir():
+        return {"error": "folder missing"}
+    try:
+        status = [ln for ln in _git("status", "--short", cwd=path, timeout=30).splitlines() if ln.strip()]
+        numstat = _git("diff", "--numstat", "HEAD", cwd=path, timeout=30)
+        others = _git("ls-files", "--others", "--exclude-standard", cwd=path, timeout=30).splitlines()
+    except (HTTPException, OSError, subprocess.TimeoutExpired) as exc:
+        return {"error": str(getattr(exc, "detail", exc))[:300]}
+    added = deleted = 0
+    for line in numstat.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3 and parts[0].isdigit() and parts[1].isdigit():
+            added, deleted = added + int(parts[0]), deleted + int(parts[1])
+    added += sum(_lines(path / name) for name in others[:MAX_UNTRACKED])
+    return {"uncommitted": len(status), "untracked": len(others), "added": added, "deleted": deleted,
+            "files": [{"code": ln[:2], "path": ln[3:]} for ln in status[:30]]}
+
+
+def _radar(now: float | None = None) -> dict[str, Any]:
+    """Sessions that wrote to a transcript in the last IDLE_S seconds, per checkout, with the checkout's git state.
+
+    Only transcript files modified within the window are opened. A session is matched to the checkout its events ran
+    in (each event's own `cwd`; the deepest checkout wins). Its last sign of life is the last event in that
+    checkout, or the file's modification time when that checkout is where the session wrote last.
+    """
+    now = time.time() if now is None else now
+    cos = _checkouts()
+    roots = sorted(((_norm(c["path"]), c) for c in cos), key=lambda rc: -len(rc[0]))
+
+    def owner(cwd: str) -> dict[str, Any] | None:
+        return next((c for root, c in roots if _inside(cwd, root)), None) if cwd else None
+
+    groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for f in CLAUDE_PROJECTS.rglob("*.jsonl") if CLAUDE_PROJECTS.exists() else ():
+        try:
+            mtime = f.stat().st_mtime
+            if now - mtime > IDLE_S:
+                continue
+            session = _parse_transcript(f)
+        except OSError:
+            continue
+        ends = {c: p["end"] or 0 for c, p in session["parts"].items()}
+        newest = max(ends, key=lambda c: ends[c], default="")
+        for cwd, part in session["parts"].items():
+            co = owner(cwd)
+            if co is None:
+                continue
+            g = groups.setdefault((co["path"], session["session_id"]), {"co": co, "parts": [], "last": 0.0})
+            g["parts"].append(part)
+            g["last"] = max(g["last"], ends[cwd], mtime if cwd == newest else 0)
+    for co in cos:
+        co["git"] = _git_state(Path(co["path"]))
+        co["state"] = ""
+    by_path = {c["path"]: c for c in cos}
+    cards = []
+    for (path, session_id), g in groups.items():
+        age = now - g["last"]
+        if age > IDLE_S:
+            continue
+        co = by_path[path]
+        state = "LIVE" if age <= LIVE_S else "IDLE"
+        if state == "LIVE" or not co["state"]:
+            co["state"] = state
+        merged = _merge(g["parts"])
+        newest_part = max(g["parts"], key=lambda p: p["end"] or 0)
+        model = newest_part.get("last_model") or next((p["last_model"] for p in g["parts"] if p.get("last_model")), "")
+        tools = [p["last_tool"] for p in g["parts"] if p.get("last_tool")]
+        tool = max(tools, key=lambda t: t["at"] or 0, default=None)
+        start = merged["start"] or g["last"]
+        cards.append({
+            "state": state, "worktree": co["name"], "kind": co["kind"], "path": co["path"], "branch": co["branch"],
+            "task_id": co["task_id"], "session_id": session_id, "model": model, "tier": _tier(model) if model else "",
+            "planned_tier": co["planned_tier"], "mode": co["mode"],
+            "started": _iso(start), "last_event": _iso(g["last"]), "age_s": max(0, round(age)),
+            "elapsed_s": max(0, round(g["last"] - start)), "active_s": merged["active_s"],
+            "last_tool": (tool["name"] + (": " + tool["detail"] if tool["detail"] else "")) if tool else "",
+            "last_tool_at": _iso(tool["at"]) if tool else None,
+            "output_tokens": sum(u.get("output_tokens", 0) for u in merged["tokens"].values()),
+            "git": co["git"]})
+    cards.sort(key=lambda c: (c["state"] != "LIVE", c["age_s"]))
+    return {"now": _iso(now), "live_window_s": LIVE_S, "idle_window_s": IDLE_S, "tasks": cards, "checkouts": cos,
+            "counts": {s: sum(1 for c in cards if c["state"] == s) for s in ("LIVE", "IDLE")}}
+
+
+@app.get("/api/radar")
+def radar() -> dict[str, Any]:
+    """Read-only: every Claude Code session active in a checkout of this repository, and each checkout's git state."""
+    return _radar()
+
+
+# ----------------------------------------------------------------------------------------------- project view
+MAIN_REF = "main"
+WAVE_FOLDER = "PH-05"   # the stage whose plan (tasks/PH-05/STAGE_PLAN.md, ADR-090) defines the worktree wave
+# The parallel wave in its merge order (stage plan §3: WT-2 -> WT-1 -> WT-3). A wave task writes its result report
+# as tasks/PH-05/<key>-RESULT.md; its state is read from git and that file, nothing here says how far it is.
+WAVE = (
+    {"id": "WT-2-STANDARDS", "key": "WT-2", "worktree": "wt-2", "title": "Standards packages (ISO 26262, ASPICE)",
+     "source": "tasks/PH-05/STAGE_PLAN.md (ADR-090)"},
+    {"id": "WT-1-CORE", "key": "WT-1", "worktree": "wt-1", "title": "Compliance core: trace, suspect links, reviews",
+     "source": "tasks/PH-05/STAGE_PLAN.md (ADR-090)"},
+    {"id": "WT-3-UI", "key": "WT-3", "worktree": "wt-3", "title": "Product UI: mode selector, V-model board",
+     "source": "tasks/PH-05/STAGE_PLAN.md (ADR-090)"},
+    {"id": "WT-4-DASHBOARD", "key": "WT-4", "worktree": "wt-4", "title": "Control Tower dashboard",
+     "source": "owner request of 2026-12-16; not in the ADR-090 stage plan"},
+)
+RESULT_RE = re.compile(r"^RESULT(_r\d+)?\.md$")
+BRIEF_NAMES = ("TASK_BRIEF.md", "TASK_PACKET.md", "STAGE_PLAN.md")
+# Completion of one task by its inferred status. A reading aid: the steps are a convention of this page, not a
+# measurement of remaining work, and never an approval.
+PROGRESS = {"Planned": 0, "In Progress": 40, "In Review": 75, "Done": 100}
+STATUS_BASIS = {
+    "Done": "its records are on main (the owner merged it)",
+    "In Review": "a result report or review exists; its records are not on main yet",
+    "In Progress": "commits of its own or uncommitted changes; no result report yet",
+    "Planned": "no result report, no commits of its own",
+}
+TABLE_RE = re.compile(r"\bcreate\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?"
+                      r"(\"?\w+\"?(?:\.\"?\w+\"?)?)", re.IGNORECASE)
+DROP_RE = re.compile(r"\bdrop\s+table\s+(?:if\s+exists\s+)?(\"?\w+\"?(?:\.\"?\w+\"?)?)", re.IGNORECASE)
+TEST_DEF_RE = re.compile(r"^[ \t]*(?:async[ \t]+)?def[ \t]+test_\w+", re.MULTILINE)
+
+
+def _phase(task_id: str) -> str:
+    """Roadmap phase of a task ID: PH-NN and WP-NN names say it; the wave belongs to its stage; the rest is S0-S4."""
+    m = re.match(r"^(?:PH|WP)-(\d{2})\b", task_id)
+    if m:
+        return f"PH-{m.group(1)}"
+    return WAVE_FOLDER if re.match(r"^WT-\d", task_id) else "S0-S4"
+
+
+def _main_task_files() -> set[str]:
+    try:
+        return set(_git("ls-tree", "-r", "--name-only", MAIN_REF, "--", "tasks").splitlines())
+    except HTTPException:
+        return set()
+
+
+def _own_commits(branch: str) -> int:
+    """Commits that are on this local branch and on no other local branch (0 for a branch just created)."""
+    if not REF_RE.match(branch):
+        return 0
+    try:
+        return int(_git("rev-list", "--count", branch, "--not", f"--exclude={branch}", "--branches").strip() or 0)
+    except (HTTPException, ValueError):
+        return 0
+
+
+def _natural(text: str) -> list[Any]:
+    return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", text)]
+
+
+def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every task: each folder under tasks/ of any checkout, and the worktree wave. Status is inferred, in this order:
+
+      Done        its records are on main (only the owner merges);
+      In Review   a result report or a review exists, not on main yet;
+      In Progress its branch has commits of its own, or its checkout has uncommitted changes;
+      Planned     none of these.
+    A task that is not Done and has a LIVE session in its checkout is shown as Running Live; `base_status` keeps
+    the status above, and completion is taken from it.
+    """
+    cos = radar_now["checkouts"]
+    main_files = _main_task_files()
+    folders: dict[str, dict[str, Any]] = {}
+    for co in cos:
+        tasks = Path(co["path"]) / "tasks"
+        try:
+            dirs = [d for d in tasks.iterdir() if d.is_dir()] if tasks.is_dir() else []
+        except OSError:
+            continue
+        for d in dirs:
+            if d.name == "templates" or not (WP_RE.match(d.name) or LEGACY_TASK_RE.match(d.name)):
+                continue
+            folder = folders.setdefault(d.name, {"files": set(), "where": []})
+            try:
+                folder["files"].update(x.name for x in d.iterdir() if x.is_file())
+            except OSError:
+                continue
+            folder["where"].append(co["name"])
+    try:
+        local = set(_git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines())
+    except HTTPException:
+        local = set()
+    latest = {r["task"]: r for r in reviews()}          # sorted by round: the last one per task is the latest
+    live = {c["task_id"] for c in radar_now["tasks"] if c["state"] == "LIVE" and c["task_id"]}
+    co_by_task: dict[str, dict[str, Any]] = {}
+    for co in sorted(cos, key=lambda c: c["kind"] != "worktree"):
+        if co["task_id"]:
+            co_by_task.setdefault(co["task_id"], co)
+    co_by_name = {c["name"]: c for c in cos if c["kind"] == "worktree"}
+
+    def entry(tid: str, kind: str, files: set[str], where: list[str], on_main: bool, result: bool, review: bool,
+              co: dict[str, Any] | None, title: str = "", source: str = "") -> dict[str, Any]:
+        branch = co["branch"] if co else (f"task/{tid}" if f"task/{tid}" in local else "")
+        git = (co or {}).get("git") or {}
+        own = 0 if on_main or branch not in local else _own_commits(branch)
+        if on_main:
+            base = "Done"
+        elif result or review:
+            base = "In Review"
+        elif own or git.get("uncommitted"):
+            base = "In Progress"
+        else:
+            base = "Planned"
+        phase = _phase(tid)
+        if co and co["mode"] in (MODE_A, MODE_B):
+            mode, mode_source = co["mode"], "recorded for its worktree"
+        elif phase == "S0-S4":
+            mode, mode_source = MODE_A, "work before PH-05 is GENERAL_PE (ADR-089 (4))"
+        else:
+            mode, mode_source = "", "not recorded"
+        rev = latest.get(tid)
+        is_live = tid in live and base != "Done"
+        return {"id": tid, "kind": kind, "phase": phase, "title": title, "source": source,
+                "status": "Running Live" if is_live else base, "base_status": base, "live": is_live,
+                "basis": STATUS_BASIS[base], "progress": PROGRESS[base], "mode": mode, "mode_source": mode_source,
+                "planned_tier": co["planned_tier"] if co else "", "branch": branch,
+                "worktree": co["name"] if co else "", "where": sorted(set(where)),
+                "own_commits": own, "uncommitted": git.get("uncommitted", 0),
+                "records": {"brief": any(n in BRIEF_NAMES or "PLAN" in n for n in files), "result": result,
+                            "review": review, "files": len(files)},
+                "review_file": rev["file"] if rev else "", "verdict": rev["gate"] if rev else None,
+                "open_blocker_major": rev["open_blocker_major"] if rev else 0}
+
+    out = []
+    wave_files = folders.get(WAVE_FOLDER, {"files": set(), "where": []})
+    children = []
+    for w in WAVE:
+        own_folder = folders.pop(w["id"], {"files": set(), "where": []})
+        files = {n for n in wave_files["files"] if n.startswith((w["key"] + "-", f"REV-{w['key']}-"))}
+        files |= own_folder["files"]
+        result = any(n.startswith(w["key"] + "-RESULT") or RESULT_RE.match(n) for n in files)
+        review = any(n.startswith(("REV-", "REVIEW_")) for n in files)
+        on_main = any(p.startswith((f"tasks/{WAVE_FOLDER}/{w['key']}-RESULT", f"tasks/{w['id']}/RESULT"))
+                      for p in main_files)
+        co = co_by_task.get(w["id"]) or co_by_name.get(w["worktree"])
+        where = (wave_files["where"] if files - own_folder["files"] else []) + own_folder["where"]
+        children.append(entry(w["id"], "wave", files, where, on_main, result, review, co, w["title"], w["source"]))
+    for tid, folder in folders.items():
+        files = folder["files"]
+        is_plan = "STAGE_PLAN.md" in files
+        row = entry(tid, "stage" if is_plan else "task", files, folder["where"],
+                    any(p.startswith(f"tasks/{tid}/") for p in main_files),
+                    any(RESULT_RE.match(n) for n in files),
+                    any(n.startswith(("REV-", "REVIEW_")) and not n.startswith("REV-WT-") for n in files),
+                    co_by_task.get(tid))
+        if is_plan and tid == WAVE_FOLDER:
+            # a stage plan is done when its wave is, not when the plan itself reaches main
+            bases = [c["base_status"] for c in children]
+            base = ("Done" if all(b == "Done" for b in bases)
+                    else "Planned" if all(b == "Planned" for b in bases) else "In Progress")
+            row["live"] = any(c["live"] for c in children)
+            row.update(base_status=base, status="Running Live" if row["live"] else base,
+                       basis=f"from its wave: {', '.join(c['id'] + ' ' + c['base_status'] for c in children)}",
+                       progress=round(sum(c["progress"] for c in children) / len(children)))
+        out.append(row)
+    out.extend(children)
+    listed = {t["id"] for t in out}
+    shown = {t["worktree"] for t in out if t["worktree"]}
+    for tid, co in co_by_task.items():      # a checkout working on a task that has no records folder yet
+        if tid not in listed and co["name"] not in shown and co["kind"] != "main":
+            out.append(entry(tid, "task", set(), [], False, False, False, co))
+    return sorted(out, key=lambda t: (t["phase"] != "S0-S4", t["phase"], t["kind"] == "wave", _natural(t["id"])))
+
+
+def _stats() -> dict[str, Any]:
+    """Counts read from the files of the main checkout as it is now (its branch is named). None = cannot be read."""
+    out: dict[str, Any] = {"branch": None, "migrations": None, "migration_latest": None, "tables": None,
+                           "adr_register_rows": None, "adr_files": None, "tests": None, "test_files": None}
+    try:
+        out["branch"] = _git("rev-parse", "--abbrev-ref", "HEAD").strip()
+    except HTTPException:
+        pass
+    mig = REPO / "migrations"
+    if (mig / "versions").is_dir():
+        numbers = sorted(m.group(1) for f in (mig / "versions").glob("*.py") if (m := re.match(r"(\d{4})_", f.name)))
+        out["migrations"], out["migration_latest"] = len(numbers), numbers[-1] if numbers else None
+        tables: set[str] = set()
+        for f in sorted(p for p in mig.rglob("*") if p.suffix in (".sql", ".py") and p.is_file()):
+            text = f.read_text(encoding="utf-8", errors="replace")
+            tables |= {m.group(1).replace('"', "").lower() for m in TABLE_RE.finditer(text)}
+            tables -= {m.group(1).replace('"', "").lower() for m in DROP_RE.finditer(text)}
+        out["tables"] = len(tables)
+    register = adrs()
+    if register["available"]:
+        out["adr_register_rows"] = register["total"]
+    if (REPO / "docs" / "adr").is_dir():
+        out["adr_files"] = sum(1 for f in (REPO / "docs" / "adr").glob("*.md") if re.match(r"(ADR|DR)-\d+", f.name))
+    if (REPO / "tests").is_dir():
+        files = [f for f in (REPO / "tests").rglob("test_*.py") if f.is_file()]
+        out["test_files"] = len(files)
+        out["tests"] = sum(len(TEST_DEF_RE.findall(f.read_text(encoding="utf-8", errors="replace"))) for f in files)
+    return out
+
+
+# Milestones in roadmap order. `col`/`row` place a node on the map; `phase` or `tasks` say which registry rows
+# count towards it. Pilot #2 and Pilot #3 have no work package yet, so they compute to 0 %.
+ROADMAP = (
+    {"id": "S0-S4", "label": "S0–S4", "title": "Pilot #1 · UPS", "col": 0, "row": 1.5, "phase": "S0-S4"},
+    {"id": "PH-05-GOV", "label": "PH-05-GOV", "title": "Governance · ADR-089", "col": 1, "row": 1.5,
+     "tasks": ("PH-05-GOV",)},
+    {"id": "PH-05-CONTRACT", "label": "PH-05-CONTRACT", "title": "Contract lock · migrations 0026–0028 · ADR-090",
+     "col": 2, "row": 1.5, "tasks": ("PH-05-CONTRACT",)},
+    *({"id": w["id"], "label": w["key"], "title": w["title"], "col": 3, "row": i, "tasks": (w["id"],),
+       "note": w["source"]} for i, w in enumerate(WAVE)),
+    {"id": "PILOT-2", "label": "Pilot #2", "title": "Modular automotive BMS · SEooC · ASIL D", "col": 4, "row": 1.5,
+     "tasks": (), "note": "Mode B; no stage plan or work package yet (named in the owner request of 2026-12-16)"},
+    {"id": "PILOT-3", "label": "Pilot #3", "title": "Smart fast charger", "col": 5, "row": 1.5, "tasks": (),
+     "note": "no stage plan or work package yet (named in the owner request of 2026-12-16)"},
+)
+ROADMAP_EDGES = (
+    ("S0-S4", "PH-05-GOV", "sequence"), ("PH-05-GOV", "PH-05-CONTRACT", "sequence"),
+    *(("PH-05-CONTRACT", w["id"], "sequence") for w in WAVE),
+    ("WT-2-STANDARDS", "WT-1-CORE", "merge order"), ("WT-1-CORE", "WT-3-UI", "merge order"),
+    *((w["id"], "PILOT-2", "sequence") for w in WAVE),
+    ("PILOT-2", "PILOT-3", "sequence"),
+)
+
+
+def _roadmap(tasks: list[dict[str, Any]]) -> dict[str, Any]:
+    by_id = {t["id"]: t for t in tasks}
+    nodes = []
+    for n in ROADMAP:
+        if "phase" in n:
+            members = [t for t in tasks if t["phase"] == n["phase"]]
+        else:
+            members = [by_id[i] for i in n["tasks"] if i in by_id]
+        pct = round(sum(t["progress"] for t in members) / len(members)) if members else 0
+        is_live = any(t["live"] for t in members)
+        state = "done" if members and pct == 100 else "live" if is_live else "active" if pct else "planned"
+        by_status: dict[str, int] = {}
+        for t in members:
+            by_status[t["status"]] = by_status.get(t["status"], 0) + 1
+        nodes.append({"id": n["id"], "label": n["label"], "title": n["title"], "col": n["col"], "row": n["row"],
+                      "note": n.get("note", ""), "phase": n.get("phase", ""), "pct": pct, "state": state,
+                      "live": is_live, "total": len(members), "by_status": by_status,
+                      "tasks": [{"id": t["id"], "status": t["status"]} for t in members if t["status"] != "Done"][:40],
+                      "upstream": [a for a, b, _ in ROADMAP_EDGES if b == n["id"]],
+                      "downstream": [b for a, b, _ in ROADMAP_EDGES if a == n["id"]]})
+    pct_of = {n["id"]: n["pct"] for n in nodes}
+    for n in nodes:
+        n["waiting_on"] = [u for u in n["upstream"] if pct_of[u] < 100]
+    return {"nodes": nodes, "edges": [{"from": a, "to": b, "kind": k} for a, b, k in ROADMAP_EDGES]}
+
+
+@app.get("/api/project")
+def project() -> dict[str, Any]:
+    """Read-only: project statistics, the registry of all tasks and the roadmap, from git and the files alone."""
+    tasks = _registry(_radar())
+    counts: dict[str, int] = {}
+    for t in tasks:
+        counts[t["status"]] = counts.get(t["status"], 0) + 1
+    return {"main_ref": MAIN_REF, "stats": _stats(), "tasks": tasks, "counts": counts,
+            "progress_rule": PROGRESS, "roadmap": _roadmap(tasks)}
+
+
+@app.get("/api/throughput")
+def throughput() -> dict[str, Any]:
+    """Read-only: what the Claude Code sessions run inside this repository and its worktree root produced in all.
+
+    Tokens come from verified model responses only. Per task, the tiers are attributed by the branch the response
+    was written on (`gitBranch` of the transcript record, `task/<ID>`), because old task worktrees are gone.
+    """
+    roots = [_norm(REPO.resolve()), _norm(WT_ROOT.resolve())]
+    tokens: dict[str, dict[str, int]] = {}
+    by_branch: dict[str, dict[str, dict[str, int]]] = {}
+    session_ids: set[str] = set()
+    active = 0
+    first: float | None = None
+    last: float | None = None
+    for s in _sessions():
+        parts = [p for c, p in s["parts"].items() if any(_inside(c, root) for root in roots)]
+        if not parts:
+            continue
+        merged = _merge(parts)
+        session_ids.add(s["session_id"])
+        active += merged["active_s"]
+        if merged["start"]:
+            first = merged["start"] if first is None else min(first, merged["start"])
+            last = merged["end"] if last is None else max(last, merged["end"])
+        for tier, u in merged["tokens"].items():
+            agg = tokens.setdefault(tier, dict.fromkeys(USAGE_KEYS, 0))
+            for k, v in u.items():
+                agg[k] += v
+        for p in parts:
+            for branch, tiers in p.get("by_branch", {}).items():
+                for tier, u in tiers.items():
+                    agg = by_branch.setdefault(branch, {}).setdefault(tier, dict.fromkeys(USAGE_KEYS, 0))
+                    for k, v in u.items():
+                        agg[k] += v
+    by_task = {}
+    for branch, tiers in by_branch.items():
+        if branch.startswith("task/"):
+            mix = _model_mix(tiers, "")
+            by_task[branch.removeprefix("task/")] = {
+                "share": mix["share"], "dominant": mix["dominant"],
+                "output_tokens": sum(u["output_tokens"] for u in tiers.values())}
+    mix = _model_mix(tokens, "")
+    return {"sessions": len(session_ids), "active_h": round(active / 3600, 1), "first": _iso(first),
+            "last": _iso(last), "tokens": tokens, "share": mix["share"],
+            "output_tokens": sum(u["output_tokens"] for u in tokens.values()), "by_task": by_task}
 
 
 # ----------------------------------------------------------------------------------------------- page

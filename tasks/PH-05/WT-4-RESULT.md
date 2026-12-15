@@ -1,0 +1,83 @@
+# WT-4-DASHBOARD — result (Control Tower: live radar, all tasks, roadmap)
+
+Worktree `C:\PEEP\worktrees\wt-4`, branch `task/WT-4-DASHBOARD` from `task/PH-05-CONTRACT` `2d77704`. Owner request
+2026-12-16. Model: Fable. Scope: `tools/orchestrator/server.py`, `tools/orchestrator/index.html` and their test file;
+`ui/` untouched. Everything added is read-only: no new write endpoint, no git command that changes anything.
+
+This report is a claim, not an approval. Nothing here is APPROVED.
+
+## 1. What was built
+
+| Request | Built | Where |
+|---|---|---|
+| 1. Live AI tasks radar, top of tabs 1 and 2 | `GET /api/radar`: opens only transcript files modified in the last 60 minutes, matches each session to the checkout its events ran in (main checkout and every git worktree), runs `git status --short` and `git diff --numstat HEAD` per checkout. One card per session: checkout, branch, task ID, model and tier of the latest verified response, elapsed and active time, last tool action, uncommitted files and +LOC / −LOC. LIVE = written to within 5 minutes, IDLE within 60. Below the cards, a table of every checkout with its git state. The page reads the radar again every 10 s while visible (60 s while hidden) | `server.py` "live radar"; `index.html` `drawRadar` |
+| 2. All tasks, filterable; statistics bar | `GET /api/project`: every folder under `tasks/` of any checkout (58 today), the four wave worktrees, and any worktree task without a folder. Status badge, compliance mode, model used, records, branch. Search box and filters for status, mode and phase. Statistics tiles counted from the files. `GET /api/throughput`: tokens, sessions and active hours of all sessions run inside the repository or the worktree root, and the model tiers per task | `server.py` "project view"; `index.html` `drawStats`, `drawRegistry` |
+| 3. Roadmap and dependency map | Inline SVG in tab 1: S0–S4 → PH-05-GOV → PH-05-CONTRACT → WT-2 / WT-1 / WT-3 / WT-4 → Pilot #2 → Pilot #3. Solid arrows = must be complete first; dashed = merge order inside the wave (stage plan §3). Each box shows a computed completion bar. Clicking a box (or Enter / Space on it) highlights its upstream and downstream arrows and opens a panel with what it waits for, what waits for it, its open tasks, and a button that filters the task list | `server.py` `ROADMAP`, `_roadmap`; `index.html` `drawRoadmap` |
+| 4. Hardening | All new markup goes through the existing `html\`…\`` tag and `setHTML()`; no second sink. Of a tool call only the name and one short label (`description`, `file_path`, `pattern`, …) are shown — never a shell command line, a prompt or file content. A failing git call is reported as an error, never as "0 changes" | `_tool_detail`, `_git_state` |
+
+### How a status is inferred (stated on the page too)
+
+| Status | Rule |
+|---|---|
+| Done | the task's records are on `main` (only the owner merges) |
+| In Review | a result report or a review exists, not on `main` yet |
+| In Progress | its branch has commits no other local branch has, or its checkout has uncommitted changes |
+| Planned | none of these |
+| Running Live | not Done, and a LIVE session in its checkout; completion stays that of the status underneath |
+
+Completion: Planned 0 %, In Progress 40 %, In Review 75 %, Done 100 %; a milestone is the average of its tasks. These
+steps are a convention of this page (a reading aid), not a measurement of remaining work.
+
+Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-089 item 4); otherwise "not recorded"
+(never defaulted).
+
+## 2. Discrepancies recorded (not resolved silently)
+
+- **D-1 The request's figures are not hard-coded; the files give different numbers.** Measured 2026-12-16 on
+  `task/PH-05-CONTRACT`: 22 migration files numbered up to 0028 (request: 28), 96 tables from `CREATE TABLE` (request:
+  93+), 89 register rows and 65 files in `docs/adr` (request: 90), 1,372 test functions in 95 files, parametrised cases
+  counted once (request: 1,220+). The page shows what it counts and says how.
+- **D-2 PH-05-CONTRACT is not merged.** The request calls it merged; `main` and `origin/main` are at `caedc5e` (PR #74)
+  and do not contain `2d77704`. The roadmap therefore shows it at 75 % (In Review), and the wave boxes say they are
+  still waiting on it. It turns 100 % by itself once its records are on `main`.
+- **D-3 WT-4 is not in the ADR-090 stage plan**, which defines three worktrees with zero file overlap. WT-4 touches
+  only `tools/orchestrator/` and its test, which no other worktree owns, so the zero-overlap rule holds. The stage plan
+  and ADR-090 were not edited (locked / owner's); the page labels WT-4 "owner request of 2026-12-16".
+- **D-4 Branch base.** The stage plan has worktrees branch off `dev/PH-05`, which does not exist yet (it follows the
+  merge of PR #75). This branch was cut from `task/PH-05-CONTRACT` and needs a rebase onto `dev/PH-05` once it exists.
+- **D-5 Pilot #2 and Pilot #3** are named as in the request. No stage plan or work package exists for them in the
+  repository, so both compute to 0 % and the page says why.
+- **D-6 Test scope and time.** CLAUDE.md (DR-087) requires the full suite before a commit that touches code. The
+  request said to run only `pytest tests/contracts/test_orchestrator.py`; that instruction was followed and the full
+  suite was **not** run. The "under 15 seconds" target is not met: the unchanged file already takes about 97 s on this
+  computer (each test builds a git repository; git subprocesses are slow on Windows).
+- **D-7 "Cumulative AI throughput" covers only the transcripts still on this computer** (4 sessions today). Earlier
+  S0–S4 sessions are not there, so their tasks show "no transcript on this computer" under Model used.
+
+## 3. Known limits
+
+- A session is matched by the folder it runs in. A session started in the main checkout that works in another folder by
+  command (as this one did) shows under the main checkout's branch.
+- A branch that another local branch was cut from has no commits "of its own" any more; it then reads Planned until it
+  has uncommitted changes or a result report.
+- The radar runs three git commands per checkout on every poll (about 0.7 s for two checkouts here).
+- The older transcript parser functions are unchanged in behaviour; the parser now also keeps the last tool action,
+  the last model and the tokens per branch.
+
+## 4. Verification
+
+- `pytest -q tests/contracts/test_orchestrator.py`: 81 passed in 170 s (run while a second run and the local server
+  were active; the unchanged file, 77 tests, took 97 s alone). Four tests are new.
+- New tests: radar (LIVE / IDLE / expired, folder matching, git counts, no command line in the output); status of
+  every task kind, Running Live, the stage plan row, the roadmap nodes, edges and percentages, Done only after a merge
+  into `main`; statistics counted from files and unknown when a folder is missing; throughput by branch.
+- The page test that feeds hostile strings into every API answer now covers the three new endpoints (41 more values),
+  including the milestone detail panel; the attribute allow-list was extended only by SVG geometry and accessibility
+  attributes.
+- `ruff check tools tests/contracts/test_orchestrator.py`: clean.
+- Looked at in a browser on `127.0.0.1:8097`: radar cards, statistics, roadmap selection and the task list render; no
+  console errors.
+
+## 5. Not done
+
+- No full-suite run (D-6). No push, no pull request. No independent review yet.
