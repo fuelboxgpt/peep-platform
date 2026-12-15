@@ -20,7 +20,9 @@ What it does:
   * WT-4 (read-only additions): a live radar of the Claude Code sessions writing to a transcript right now
     (LIVE: last 5 minutes, IDLE: last 60) per checkout with its `git status --short`; a registry of every task
     under tasks/* and of the PH-05 worktree wave with a status inferred from git and the records; project
-    statistics counted from the files; and a roadmap of milestones whose completion is computed, never typed in.
+    statistics counted from the files; and a roadmap of milestones whose completion is computed, never typed in;
+  * shows the recorded plan of tools/dashboard/status.py (item dependency map, planned vs actual dates, S0-S9).
+    That data is typed in by hand there; the page says so and never mixes it with what it reads from git.
 
 What it never does: commit, push, merge, open pull requests, force-remove a worktree, delete a branch, or
 approve anything on the owner's behalf. A sign-off is an append-only local record of the owner's own decision; the
@@ -43,9 +45,11 @@ import json
 import os
 import re
 import subprocess
+import sys
+import tempfile
 import threading
 import time
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -1485,6 +1489,88 @@ def throughput() -> dict[str, Any]:
     return {"sessions": len(session_ids), "active_h": round(active / 3600, 1), "first": _iso(first),
             "last": _iso(last), "tokens": tokens, "share": mix["share"],
             "output_tokens": sum(u["output_tokens"] for u in tokens.values()), "by_task": by_task}
+
+
+# ----------------------------------------------------------------------------------------------- recorded plan
+PLAN_SCRIPT = ("tools", "dashboard", "status.py")
+PLAN_STATUSES = ("DONE", "ACTIVE", "BLOCKING", "CONDITIONAL", "PLANNED")
+PLAN_KINDS = ("task", "gate", "decision", "milestone", "input")
+_plan_cache: dict[str, Any] = {}
+
+
+def _day(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _names(value: Any) -> list[str]:
+    return [n.strip()[:80] for n in str(value or "").split(",") if n.strip()]
+
+
+def _plan() -> dict[str, Any]:
+    """The recorded plan: what `python tools/dashboard/status.py <dir>` writes as graph.json and phases.json.
+
+    The script is the project's own (CLAUDE.md runs it for records-only commits); it is run in a temporary folder,
+    with the interpreter of this server, and only when its file changed. Its tables are kept by hand, so everything
+    returned here is a record of what was typed in, not something read from git.
+    """
+    script = REPO.joinpath(*PLAN_SCRIPT)
+    missing = {"available": False, "source": "/".join(PLAN_SCRIPT), "items": [], "phases": []}
+    if not script.is_file():
+        return {**missing, "reason": "the file is not in the main checkout"}
+    st = script.stat()
+    key = (str(script), st.st_mtime, st.st_size)
+    if _plan_cache.get("key") == key:
+        return _plan_cache["data"]
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            proc = subprocess.run([sys.executable, str(script), tmp], cwd=str(REPO), capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=60, check=False)
+            if proc.returncode != 0:
+                return {**missing, "reason": "status.py failed: " + proc.stderr.strip()[-300:]}
+            graph = json.loads((Path(tmp) / "graph.json").read_text(encoding="utf-8"))
+            phases = json.loads((Path(tmp) / "phases.json").read_text(encoding="utf-8"))
+            g_rows, p_rows = list(graph["rows"]), list(phases["rows"])
+            meta = {str(m.get("label")): m.get("value") for m in phases.get("meta", []) if isinstance(m, dict)}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
+            return {**missing, "reason": f"status.py output could not be read: {type(exc).__name__}"}
+    items = [{"id": str(r.get("id", ""))[:80], "label": str(r.get("label", ""))[:200],
+              "kind": r.get("kind") if r.get("kind") in PLAN_KINDS else "task",
+              "status": r.get("status") if r.get("status") in PLAN_STATUSES else "PLANNED",
+              "phase": str(r.get("phase", ""))[:20], "depends_on": _names(r.get("depends_on"))}
+             for r in g_rows if isinstance(r, dict) and r.get("id")]
+    rows = [{"phase": str(r.get("phase", ""))[:20], "name": str(r.get("name", ""))[:120],
+             "start_day": _day(r.get("start_day")), "end_day": _day(r.get("end_day")),
+             "target": str(r.get("target", ""))[:60], "actual_start_day": _day(r.get("actual_start_day")),
+             "actual_end_day": _day(r.get("actual_end_day")), "forecast_end_day": _day(r.get("forecast_end_day")),
+             "actual": str(r.get("actual", ""))[:600], "pct": _day(r.get("pct")) or 0,
+             "status": str(r.get("status", ""))[:30], "depends_on": _names(r.get("depends_on"))}
+            for r in p_rows if isinstance(r, dict) and r.get("phase")]
+    plan_start = str(meta.get("Plan start", ""))
+    by_status: dict[str, int] = {}
+    for it in items:
+        by_status[it["status"]] = by_status.get(it["status"], 0) + 1
+    try:        # when the tables were last changed, from git (a file's own time is only when it was checked out)
+        edited = _git("log", "-1", "--format=%cI", "--", "/".join(PLAN_SCRIPT)).strip()
+    except HTTPException:
+        edited = ""
+    data = {"available": True, "source": "/".join(PLAN_SCRIPT), "edited": edited, "plan_start": plan_start,
+            "items": items, "phases": rows, "by_status": by_status,
+            # a dependency on something the plan does not list cannot be drawn: it is reported, not dropped silently
+            "unlisted": [{"item": it["id"], "needs": d} for it in items for d in it["depends_on"]
+                         if d not in {i["id"] for i in items}]}
+    _plan_cache.update(key=key, data=data)
+    return data
+
+
+@app.get("/api/plan")
+def plan() -> dict[str, Any]:
+    """Read-only: the hand-kept plan of tools/dashboard/status.py, and how many days today is after its start."""
+    data = dict(_plan())
+    try:
+        data["today_day"] = (date.today() - date.fromisoformat(data.get("plan_start", ""))).days
+    except ValueError:
+        data["today_day"] = None
+    return data
 
 
 # ----------------------------------------------------------------------------------------------- page

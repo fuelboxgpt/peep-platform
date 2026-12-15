@@ -20,7 +20,7 @@ import re
 import shutil
 import subprocess
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -775,6 +775,69 @@ def test_throughput_counts_project_sessions_and_attributes_models_by_branch(env)
                                          "output_tokens": 40}}
 
 
+PLAN_SCRIPT = """import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+graph = [{"id": "A", "label": "A First", "kind": "task", "status": "DONE", "depends_on": "", "phase": "S0"},
+         {"id": "G", "label": "G Gate", "kind": "gate", "status": "BLOCKING", "depends_on": "A,  X-1", "phase": "S1"},
+         {"id": "Z", "label": "Z odd", "kind": "robot", "status": "MAYBE", "depends_on": "G", "phase": "S1"},
+         {"label": "no id"}]
+phases = [{"phase": "S0", "name": "Contracts", "start_day": 0, "end_day": 3, "target": "5-8 Dec", "actual_start_day": 0,
+           "actual_end_day": 2, "forecast_end_day": 2, "actual": "5-7 Dec", "pct": 100, "depends_on": "", "status": "DONE"},
+          {"phase": "S1", "name": "Skeleton", "start_day": 0, "end_day": 6, "target": "5-11 Dec",
+           "actual_start_day": None, "actual_end_day": None, "forecast_end_day": 6, "actual": "not started",
+           "pct": "x", "depends_on": "S0", "status": "NOT_STARTED"}]
+(out / "graph.json").write_text(json.dumps({"rows": graph, "meta": []}), encoding="utf-8")
+(out / "phases.json").write_text(json.dumps({"rows": phases, "meta": [{"label": "status.py", "value": "SOURCE"},
+                                 {"label": "Plan start", "value": "2026-12-05"}]}), encoding="utf-8")
+"""
+
+
+def test_the_recorded_plan_is_read_from_the_dashboard_script(env):
+    """The item map and the planned-vs-actual chart show what tools/dashboard/status.py records, and say when not."""
+    c, repo = env["c"], env["repo"]
+    got = c.get("/api/plan").json()
+    assert (got["available"], got["items"], got["phases"]) == (False, [], [])
+    assert "not in the main checkout" in got["reason"] and got["today_day"] is None
+    script = repo / "tools" / "dashboard" / "status.py"
+    script.parent.mkdir(parents=True)
+    script.write_text(PLAN_SCRIPT, encoding="utf-8")
+    r = c.get("/api/plan")
+    got = r.json()
+    assert "SOURCE" not in r.text, "the script's own source is not passed on"
+    assert (got["available"], got["source"], got["plan_start"]) == (True, "tools/dashboard/status.py", "2026-12-05")
+    assert got["today_day"] == (date.today() - date(2026, 12, 5)).days and got["edited"] == "", "not committed yet"
+    assert [(i["id"], i["kind"], i["status"], i["phase"], i["depends_on"]) for i in got["items"]] == [
+        ("A", "task", "DONE", "S0", []), ("G", "gate", "BLOCKING", "S1", ["A", "X-1"]),
+        ("Z", "task", "PLANNED", "S1", ["G"])], "a row without an id is dropped; unknown kind and status are not passed on"
+    assert got["by_status"] == {"DONE": 1, "BLOCKING": 1, "PLANNED": 1}
+    assert got["unlisted"] == [{"item": "G", "needs": "X-1"}]
+    s0, s1 = got["phases"]
+    assert (s0["phase"], s0["start_day"], s0["end_day"], s0["actual_end_day"], s0["pct"], s0["actual"]) == (
+        "S0", 0, 3, 2, 100, "5-7 Dec")
+    assert (s1["actual_start_day"], s1["forecast_end_day"], s1["pct"], s1["depends_on"]) == (None, 6, 0, ["S0"])
+    _commit(repo, "plan")
+    script.write_text(PLAN_SCRIPT + "# edited\n", encoding="utf-8")       # a changed file is read again
+    assert c.get("/api/plan").json()["available"] is True
+    script.write_text("raise SystemExit('broken tables')\n", encoding="utf-8")
+    got = c.get("/api/plan").json()
+    assert got["available"] is False and got["reason"].startswith("status.py failed") and got["items"] == []
+
+
+def test_the_real_recorded_plan_has_every_dependency_and_all_ten_phases(env, monkeypatch):
+    mod = env["mod"]
+    monkeypatch.setattr(mod, "REPO", ROOT)
+    got = mod._plan()
+    assert got["available"] is True, got.get("reason")
+    ids = {i["id"] for i in got["items"]}
+    assert len(ids) == len(got["items"]) >= 100
+    assert [p["phase"] for p in got["phases"]] == [f"S{n}" for n in range(10)]
+    assert all(isinstance(p["start_day"], int) and isinstance(p["end_day"], int) for p in got["phases"])
+    unknown = sorted({d for i in got["items"] for d in i["depends_on"]} - ids)
+    assert sorted(u["needs"] for u in got["unlisted"]) == unknown, "a dependency that cannot be drawn is reported"
+    assert len(unknown) <= 1, f"the plan names items it does not list: {unknown}"      # today: S2-REL needs OD-06
+
+
 def _script(html):
     return re.search(r"<script>(.*?)</script>", html, re.DOTALL).group(1)
 
@@ -806,7 +869,10 @@ def test_page_has_the_four_tabs_and_names_both_modes():
     for needle in ('id="stats"', 'id="roadmap"', 'id="rm-detail"', 'id="reg-q"', 'id="reg-status"', 'id="reg-mode"',
                    'id="reg-rows"'):
         assert needle in panel["overview"], needle
-    for path in ("/api/radar", "/api/project", "/api/throughput"):
+    assert panel["overview"].index('id="roadmap"') < panel["overview"].index('id="planmap"') < panel["overview"].index(
+        'id="gantt"') < panel["overview"].index('id="reg-rows"')
+    assert "tools/dashboard/status.py" in panel["overview"], "the page says where the recorded plan comes from"
+    for path in ("/api/radar", "/api/project", "/api/throughput", "/api/plan"):
         assert f'"{path}"' in html, path
     assert "setInterval" not in html, "the radar re-arms one timer, and only in a visible browser tab"
     body = re.search(r"async function signGate\(decision\) \{\n  const body = (\{.*?\});", html).group(1)
@@ -938,6 +1004,18 @@ def _hostile_routes():
                 {"id": _x("N2ID"), "label": _x("N2LABEL"), "title": "t", "col": 1, "row": 0, "pct": 100,
                  "state": "done", "total": 0, "upstream": [], "downstream": [_x("NID")]}],
                 "edges": [{"from": _x("N2ID"), "to": _x("NID"), "kind": _x("EKIND")}]}},
+        "/api/plan": {
+            "available": True, "source": "s", "edited": "", "plan_start": _x("PSTART"), "today_day": 3,
+            "items": [{"id": _x("PIID"), "label": _x("PILABEL"), "kind": _x("PIKIND"), "status": _x("PISTATUS"),
+                       "phase": _x("PIPHASE"), "depends_on": []},
+                      {"id": "b", "label": "b", "kind": "gate", "status": "BLOCKING", "phase": "p",
+                       "depends_on": [_x("PIID"), "b", "nowhere"]}],
+            "phases": [{"phase": _x("PPH"), "name": _x("PPNAME"), "start_day": 0, "end_day": 3, "target": "t",
+                        "actual_start_day": 0, "actual_end_day": None, "forecast_end_day": 5, "actual": _x("PPACT"),
+                        "pct": 40, "status": "x", "depends_on": []},
+                       {"phase": "q", "name": "n", "start_day": _x("PDAY"), "end_day": None, "target": _x("PPTARGET"),
+                        "actual_start_day": None, "actual_end_day": None, "forecast_end_day": None, "actual": "a",
+                        "pct": _x("PPCT"), "status": "x", "depends_on": []}]},
         "/api/throughput": {"sessions": 1, "active_h": _x("THOURS"), "output_tokens": 5, "share": {"opus": 1.0},
                             "by_task": {_x("TID2"): {"share": {"opus": 1.0}, "dominant": _x("TDOM"),
                                                      "output_tokens": 3}}},
@@ -956,7 +1034,9 @@ RENDERED = ("WP", "BRANCH", "HEAD", "AUTHOR", "TIER", "LAUNCH", "LAUNCH2", "LAUN
             "RSTATE", "RWT", "RBRANCH", "RTASK", "RMODEL", "RTIER", "RLAST", "RTOOL", "RGITERR", "CNAME", "CBRANCH",
             "CTASK", "CSTATE", "CFILE", "MLATEST", "PCOUNT", "TID", "TPHASE", "TTITLE", "TSTATUS", "TBASIS", "TMSRC",
             "TPLAN", "TBRANCH", "TWT", "TVER", "TID2", "TDOM", "THOURS", "NID", "NLABEL", "NTITLE", "NBYST", "NTASK",
-            "NTSTATUS", "N2ID", "N2LABEL", "NWAIT", "NNOTE", "EKIND")
+            "NTSTATUS", "N2ID", "N2LABEL", "NWAIT", "NNOTE", "EKIND",
+            # the recorded plan: item map and planned vs actual
+            "PIID", "PILABEL", "PIKIND", "PISTATUS", "PIPHASE", "PPH", "PPNAME", "PPACT")
 
 
 def test_page_escapes_every_value_that_comes_from_the_repository_or_a_person(tmp_path):
