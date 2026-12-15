@@ -56,6 +56,17 @@ by the build but has never been executed, so treat it as unproven. CLAUDE.md / D
 a commit outside the records list; this commit departs from that on the owner's instruction for this task and says so
 in its message. The suite must run before this branch merges.
 
+### 3a. Follow-up run of the UI checks (owner asked, 2026-12-16)
+
+| Command | Result |
+|---|---|
+| `npx eslint .` in `ui/` | **passed**: exit 0, no findings |
+| `npm test` (vitest) | **could not run**: no test file starts. Vitest reports `Error: require() of ES Module …/@csstools/css-calc/dist/index.mjs not supported` (`ERR_REQUIRE_ESM`, from jsdom 27's dependencies) and then hangs; the run was stopped after more than 6 minutes. |
+
+Cause: this machine has Node.js 20.11.0 only; jsdom 27 and Vite 7 need 20.19+ or 22.12+. The same error stops the
+existing `src/route.test.ts`, so it is the machine, not the WT-3 change. All UI unit tests, old and new, remain
+**unrun on this machine**; Q-3 (update Node) now blocks Q-2.
+
 ## 4. Departures from the stage plan's "owns" list (PROPOSED, for the reviewer)
 
 | ID | Departure | Why |
