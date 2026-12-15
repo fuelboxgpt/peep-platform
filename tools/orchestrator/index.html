@@ -168,6 +168,60 @@
   .check .mark { font-weight: 700; font-size: 16px; } .check .t { font-weight: 600; } .check .d { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
   .sev { font-weight: 700; } .sev.Blocker { color: var(--bad); } .sev.Major { color: var(--warn); } .sev.Minor { color: var(--muted); }
 
+  /* live radar, statistics, registry (WT-4) */
+  .radar { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-bottom: 16px; }
+  .rcard { border: 1px solid var(--line); border-left: 6px solid var(--warn); border-radius: var(--radius); padding: 14px 16px; }
+  .rcard.LIVE { border-left-color: var(--ok); }
+  .rc-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .rc-h b { font-size: 15.5px; }
+  .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--warn); flex: none; }
+  .LIVE .pulse { background: var(--ok); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .LIVE .pulse, .rn .lv { animation: none; } }
+  .rc-grid { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 5px 12px; font-size: 13px; margin-top: 12px; }
+  .rc-grid .k { color: var(--faint); font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding-top: 2px; }
+  .tiles.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  @media (max-width: 980px) { .tiles.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .st { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--chip); color: var(--muted); }
+  .st-done { background: var(--ok-soft); color: var(--ok); } .st-live { background: var(--accent); color: #fff; }
+  .st-review { background: var(--warn-soft); color: var(--warn); } .st-progress { background: var(--accent-soft); color: var(--accent); }
+  .regf { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px 16px; margin: 14px 0; }
+  @media (max-width: 980px) { .regf { grid-template-columns: 1fr 1fr; } }
+
+  /* roadmap and dependency map (WT-4) */
+  .rmwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  svg.rm { display: block; min-width: 1080px; width: 100%; height: auto; }
+  .rn { cursor: pointer; } .rn:focus { outline: none; }
+  .rn rect.box { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+  .rn.done rect.box { stroke: var(--ok); } .rn.live rect.box, .rn.active rect.box { stroke: var(--accent); }
+  .rn.sel rect.box, .rn:focus-visible rect.box { stroke-width: 4; fill: var(--accent-soft); }
+  .rn text { fill: var(--ink); font-size: 13px; } .rn text.t1 { font-weight: 700; } .rn text.t2 { fill: var(--muted); font-size: 11px; }
+  .rn text.pc { font-weight: 700; text-anchor: end; }
+  .rn rect.track { fill: var(--chip); } .rn rect.bar { fill: var(--ok); } .rn.live rect.bar, .rn.active rect.bar { fill: var(--accent); }
+  .rn .lv { fill: var(--ok); animation: pulse 1.6s ease-in-out infinite; }
+  .rn.dim, .re.dim { opacity: .25; }
+  .re { fill: none; stroke: var(--faint); stroke-width: 1.8; } .re.merge { stroke-dasharray: 6 4; } .re.sel { stroke: var(--accent); stroke-width: 2.8; }
+  .rm-arrow { fill: var(--faint); } .rm-arrow-sel { fill: var(--accent); }
+
+  /* recorded plan: item dependency map and planned vs actual (WT-4) */
+  svg.pm, svg.gt { display: block; }
+  svg.gt { min-width: 1000px; width: 100%; height: auto; }
+  .pn { cursor: pointer; } .pn:focus { outline: none; }
+  .pn rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+  .pn.DONE rect { fill: var(--ok-soft); stroke: var(--ok); } .pn.ACTIVE rect { fill: var(--warn-soft); stroke: var(--warn); }
+  .pn.BLOCKING rect { fill: var(--bad-soft); stroke: var(--bad); stroke-dasharray: 4 3; stroke-width: 2; }
+  .pn.CONDITIONAL rect { fill: var(--warn-soft); stroke: var(--warn); stroke-dasharray: 4 3; }
+  .pn.milestone rect { stroke-width: 3; } .pn.sel rect, .pn:focus-visible rect { stroke: var(--accent); stroke-width: 3.5; }
+  .pn text { fill: var(--ink); font-size: 12px; } .pn text.t1 { font-weight: 700; } .pn text.t2 { fill: var(--muted); font-size: 11px; }
+  .pe { fill: none; stroke: var(--faint); stroke-width: 1.3; opacity: .75; } .pe.DONE { stroke: var(--ok); } .pe.BLOCKING { stroke: var(--bad); stroke-dasharray: 4 3; }
+  .gt text { fill: var(--ink); font-size: 12.5px; } .gt text.ax { fill: var(--muted); font-size: 11.5px; text-anchor: middle; } .gt text.mu { fill: var(--muted); }
+  .gt text.b { font-weight: 700; } .gt text.today { fill: var(--bad); font-size: 11.5px; }
+  .gt .grid { stroke: var(--line); stroke-width: 1; fill: none; } .gt .todayl { stroke: var(--bad); stroke-width: 1.6; fill: none; }
+  .gt rect.planned { fill: none; stroke: var(--faint); stroke-dasharray: 3 3; }
+  .gt rect.done { fill: var(--ok); } .gt rect.run { fill: var(--warn); } .gt rect.rest { fill: var(--warn-soft); } .gt rect.todo { fill: var(--chip); }
+  .sw { display: inline-block; width: 14px; height: 10px; border-radius: 3px; border: 1.5px solid var(--line); background: var(--panel); }
+  .sw.DONE { background: var(--ok-soft); border-color: var(--ok); } .sw.ACTIVE { background: var(--warn-soft); border-color: var(--warn); }
+  .sw.BLOCKING { background: var(--bad-soft); border-color: var(--bad); border-style: dashed; } .sw.CONDITIONAL { background: var(--warn-soft); border-color: var(--warn); border-style: dashed; }
+
   #toast { position: fixed; right: 22px; bottom: 22px; max-width: 560px; padding: 12px 16px; border-radius: 10px; z-index: 50;
            box-shadow: 0 6px 24px #0003; display: none; font-size: 13.5px; overflow-wrap: anywhere; }
   #toast.show { display: block; } #toast.info { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
@@ -195,6 +249,49 @@
   <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
     <p class="lead">Where every work package stands. PEEP runs two rule sets side by side: general power electronics (Mode A) and
       automotive (Mode B). Each work package moves through seven V-model stages, from requirements to system validation.</p>
+    <details class="sec" open><summary><h2>Live AI tasks radar</h2><span class="sub" id="radar-sub-overview">reading the Claude Code transcripts…</span></summary>
+      <div class="body"><div id="radar-overview"></div>
+        <p class="note">A card is a Claude Code session that wrote to its transcript in a checkout of this repository: <b>LIVE</b> within the last
+          5 minutes, <b>IDLE</b> within the last 60. A session counts for the folder it runs in, so one that works in another folder by
+          command still shows under its own. Of a tool call only the name and a short label are shown, never a command line.</p></div></details>
+    <details class="sec" open><summary><h2>Holistic project statistics</h2><span class="sub">counted from the files and git on every refresh, never typed in</span></summary>
+      <div class="body"><div class="tiles five" id="stats"></div><p class="note" id="stats-note"></p></div></details>
+    <details class="sec" open><summary><h2>Roadmap &amp; dependency map</h2><span class="sub">milestones left to right; click one to see what it waits for and what waits for it</span></summary>
+      <div class="body">
+        <div class="legend"><span>━▶ must be complete first (upstream → downstream)</span><span>┅▶ merge order inside the parallel wave (stage plan §3)</span>
+          <span>bar: completion, computed from the task statuses below</span></div>
+        <div id="roadmap"></div><div id="rm-detail"></div>
+        <p class="note">Completion is a reading aid, not an approval: a task counts 0 % when planned, 40 % in progress, 75 % in review and 100 % once its
+          records are on <code>main</code>; a milestone is the average of its tasks. A milestone with no work package yet shows 0 %.</p></div></details>
+    <details class="sec" open><summary><h2>Item dependency map, S0 to S9</h2><span class="sub" id="pm-sub">the recorded plan</span></summary>
+      <div class="body">
+        <div class="regf" style="grid-template-columns: 1fr 2fr">
+          <label>Show<select id="pm-phase"></select></label>
+          <label>Focus on (an item with everything it needs and everything that needs it)<select id="pm-focus"></select></label>
+        </div>
+        <div class="legend"><span><i class="sw DONE"></i>done</span><span><i class="sw ACTIVE"></i>in progress</span><span><i class="sw BLOCKING"></i>blocking</span>
+          <span><i class="sw CONDITIONAL"></i>passed in part</span><span><i class="sw"></i>planned</span><span>rounded box: gate · thick border: phase exit</span>
+          <span>click a box to focus on it, click it again to show all</span></div>
+        <div id="planmap"></div>
+        <p class="note" id="plan-note"></p></div></details>
+    <details class="sec" open><summary><h2>Planned vs actual, S0 to S9</h2><span class="sub">dashed: planned dates · solid: actual dates, or the forecast while not started</span></summary>
+      <div class="body"><div id="gantt"></div>
+        <p class="note">Recorded in <code>tools/dashboard/status.py</code>: planned dates are the 30-day goal, actual dates are merge dates typed in there.
+          This chart is as current as that file's last edit; it is not read from git.</p></div></details>
+    <details class="sec" open id="registry"><summary><h2>All tasks</h2><span class="sub" id="reg-sub">every folder under tasks/ and the PH-05 worktree wave</span></summary>
+      <div class="body"><div class="rowf" id="reg-chips"></div>
+        <div class="regf">
+          <label>Search (ID, title, branch, worktree, model)<input id="reg-q" placeholder="e.g. S4, WT-2, opus, review" autocomplete="off"></label>
+          <label>Status<select id="reg-status"><option value="">All statuses</option><option>Done</option><option>Running Live</option>
+            <option>In Review</option><option>In Progress</option><option>Planned</option></select></label>
+          <label>Compliance mode<select id="reg-mode"><option value="">All modes</option><option value="A">Mode A — General PE</option>
+            <option value="B">Mode B — ISO 26262 + ASPICE</option><option value="none">Not recorded</option></select></label>
+          <label>Phase<select id="reg-phase"></select></label>
+        </div>
+        <div id="reg-rows"></div>
+        <p class="note">Status is <b>inferred</b>: Done = the task's records are on <code>main</code> (only the owner merges); In Review = a result report or
+          review exists but is not on <code>main</code>; In Progress = commits of its own or uncommitted changes; Planned = none of these; Running Live =
+          not done and a LIVE session in its checkout. The model is read from the transcripts still on this computer, by the branch each response was written on.</p></div></details>
     <details class="sec" open><summary><h2>Health at a glance</h2><span class="sub">live from git, the review reports and the sign-off log</span></summary>
       <div class="body"><div class="tiles" id="tiles"></div></div></details>
     <details class="sec" open><summary><h2>Dual-mode status</h2><span class="sub">pick a mode to see its rules in the stage tracker below</span></summary>
@@ -216,6 +313,8 @@
   <section id="panel-worktrees" role="tabpanel" aria-labelledby="tab-worktrees" hidden>
     <p class="lead">One folder per task, so several Claude Code sessions can work in parallel without touching each other.
       Click a model button to copy a ready-made Windows Terminal command, then paste it to open a session in that folder.</p>
+    <details class="sec" open><summary><h2>Live AI tasks radar</h2><span class="sub" id="radar-sub-worktrees">reading the Claude Code transcripts…</span></summary>
+      <div class="body"><div id="radar-worktrees"></div></div></details>
     <details class="sec" open><summary><h2>Active worktrees</h2><span class="sub" id="wtroot"></span></summary>
       <div class="body"><div id="wtlist"></div></div></details>
     <details class="sec"><summary><h2>How the 1-click launcher works</h2><span class="sub">what the buttons copy, and why it is safe</span></summary>
@@ -362,7 +461,8 @@ async function copy(text) {
 
 const S = {config: null, wts: [], bench: [], reviews: [], gates: [], adrs: null, overview: null, check: null, checkErr: "",
            tab: "overview", mode: "A", stage: "V-REQ", gateWp: "", gateFile: "", signer: "", declMode: "", filter: "Open",
-           adrQ: "", adrAll: false, open: {}};
+           adrQ: "", adrAll: false, open: {},
+           plan: null, pmPhase: "", pmFocus: "", radar: null, project: null, thru: null, thruRead: false, regQ: "", regStatus: "", regMode: "", regPhase: "", rmNode: ""};
 
 /* ------------------------------------------------------------------ tabs */
 const TABS = ["overview", "worktrees", "bench", "gates"];
@@ -391,6 +491,255 @@ function tierTotals(rows) {
 }
 const verdictChip = (gate) => html`<span class="chip ${!gate ? "warn" : ACCEPTING.includes(gate) ? "ok" : "bad"}">${gate || "no explicit verdict"}</span>`;
 const tile = (st, label, value, sub) => html`<div class="tile ${st}"><div class="l">${label}</div><div class="v">${value}</div><div class="s">${sub}</div></div>`;
+
+/* ------------------------------------------------------------------ live radar (tabs 1 and 2) */
+function fmtDur(s) {
+  s = Math.max(0, Number(s) || 0);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${String(m).padStart(2, "0")} min` : m ? `${m} min` : `${Math.round(s)} s`;
+}
+function clock(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? String(iso || "—") : d.toLocaleTimeString("en-IN", {hour: "2-digit", minute: "2-digit", second: "2-digit"});
+}
+function gitLine(g) {
+  if (!g) return html`<span class="faint">—</span>`;
+  if (g.error) return html`<span class="warn wrap">git: ${g.error}</span>`;
+  return html`<b>${fmt(g.uncommitted)}</b> uncommitted file${Number(g.uncommitted) === 1 ? "" : "s"} · <span class="ok">+${fmt(g.added)}</span> / <span class="bad">−${fmt(g.deleted)}</span> lines`;
+}
+const stateChip = (st) => st ? html`<span class="chip ${st === "LIVE" ? "ok" : "warn"}">${st}</span>` : html`<span class="faint">no session</span>`;
+function radarCard(t) {
+  return html`<div class="rcard${t.state === "LIVE" ? " LIVE" : ""}">
+    <div class="rc-h"><span class="pulse"></span><b>${t.worktree}</b>${stateChip(t.state)}
+      ${t.tier ? tierBadge(t.tier) : html`<span class="chip">model not seen yet</span>`}${t.mode ? modeBadge(t.mode) : ""}</div>
+    <div class="rc-grid">
+      <span class="k">Branch</span><span class="mono wrap">⎇ ${t.branch}</span>
+      <span class="k">Task ID</span><span class="wrap">${t.task_id ? html`<b>${t.task_id}</b>` : html`<span class="faint">none (not a task/… branch)</span>`}</span>
+      <span class="k">Model</span><span class="mono wrap">${t.model || "—"}</span>
+      <span class="k">Elapsed</span><span><b>${fmtDur(t.elapsed_s)}</b> <span class="faint">· ${fmtDur(t.active_s)} active · last event ${clock(t.last_event)}</span></span>
+      <span class="k">Last tool</span><span class="wrap">${t.last_tool || html`<span class="faint">none yet</span>`}</span>
+      <span class="k">Uncommitted</span><span>${gitLine(t.git)}</span>
+    </div></div>`;
+}
+function drawRadar() {
+  const r = S.radar, cards = (r && r.tasks) || [], cos = (r && r.checkouts) || [];
+  const markup = !r ? html`<div class="empty">The radar could not be read.</div>` : html`
+    ${cards.length ? html`<div class="radar">${cards.map(radarCard)}</div>`
+      : html`<div class="empty" style="margin-bottom:16px">No Claude Code session has written to a transcript in a checkout of this repository in the last ${Math.round((Number(r.idle_window_s) || 0) / 60)} minutes.</div>`}
+    <table class="t"><thead><tr><th>Checkout</th><th>Branch</th><th>Task ID</th><th>AI session</th><th>git status --short</th></tr></thead><tbody>${cos.map((c) => html`
+      <tr><td><b>${c.name}</b><div class="faint">${c.kind === "main" ? "main checkout" : c.kind === "worktree" ? "task worktree" : "other worktree"}</div></td>
+        <td class="mono wrap">⎇ ${c.branch}</td><td class="wrap">${c.task_id || html`<span class="faint">—</span>`}</td><td>${stateChip(c.state)}</td>
+        <td>${gitLine(c.git)}${((c.git || {}).files || []).length ? html`<details class="inl"><summary>files</summary>${c.git.files.map((f) => html`<span class="url mono">${f.code} ${f.path}</span>`)}</details>` : ""}</td></tr>`)}
+    </tbody></table>`;
+  const n = (r && r.counts) || {};
+  const sub = r ? `${Number(n.LIVE) || 0} live · ${Number(n.IDLE) || 0} idle · ${cos.length} checkouts · checked ${clock(r.now)} · refreshes every 10 s` : "not available";
+  for (const tab of ["overview", "worktrees"]) { setHTML($("#radar-" + tab), markup); $("#radar-sub-" + tab).textContent = sub; }
+}
+
+/* ------------------------------------------------------------------ Tab 1: statistics, roadmap, all tasks */
+const ST_CLASS = {"Done": "st-done", "Running Live": "st-live", "In Review": "st-review", "In Progress": "st-progress"};
+const statusBadge = (st) => html`<span class="st ${ST_CLASS[st] || ""}">${st === "Running Live" ? "● " : ""}${st}</span>`;
+const shareText = (share) => TIERS.filter((t) => (share || {})[t]).map((t) => `${tierName(t)} ${Math.round(share[t] * 100)} %`).join(" · ");
+function drawStats() {
+  const p = S.project, s = (p && p.stats) || {}, c = (p && p.counts) || {}, th = S.thru;
+  const v = (x) => x === null || x === undefined ? "—" : fmt(x);
+  const total = Object.values(c).reduce((a, b) => a + (Number(b) || 0), 0), live = Number(c["Running Live"]) || 0;
+  setHTML($("#stats"), html`
+    ${tile(s.migrations ? "g" : "y", "DB migrations · tables", html`${v(s.migrations)} · ${v(s.tables)}`, s.migration_latest ? html`latest migration <span class="mono">${s.migration_latest}</span> · tables from CREATE TABLE` : "migrations folder not found")}
+    ${tile(s.adr_register_rows ? "g" : "y", "Decision records", v(s.adr_register_rows), html`register rows (DR + ADR) · ${v(s.adr_files)} files in docs/adr`)}
+    ${tile(s.tests ? "g" : "y", "Tests", v(s.tests), html`test functions in ${v(s.test_files)} files (static count)`)}
+    ${tile(live ? "y" : "g", "Tasks", fmt(total), html`${Number(c.Done) || 0} done · ${live} live · ${Number(c["In Review"]) || 0} in review · ${Number(c["In Progress"]) || 0} in progress · ${Number(c.Planned) || 0} planned`)}
+    ${tile(th ? "g" : "y", "AI throughput", th ? kfmt(th.output_tokens) : S.thruRead ? "—" : "…",
+           th ? html`output tokens · ${fmt(th.sessions)} sessions · ${th.active_h} h active${shareText(th.share) ? html`<br>${shareText(th.share)}` : ""}` : S.thruRead ? "transcripts not available" : "reading the transcripts…")}`);
+  $("#stats-note").textContent = p ? `Counted in the main checkout as it is now (branch ${s.branch || "unknown"}). Tests are counted as test functions in the source, so parametrised cases count once. Throughput covers the transcripts still on this computer.` : "";
+}
+
+const RM = {w: 176, h: 64, cw: 206, rh: 86, x0: 12, y0: 14};
+const RM_STATE = {done: "done", live: "live", active: "active"};
+const clip = (text, n) => { text = String(text ?? ""); return text.length > n ? text.slice(0, n - 1) + "…" : text; };
+function drawRoadmap() {
+  const rm = S.project && S.project.roadmap, nodes = (rm && rm.nodes) || [];
+  if (!nodes.length) { setHTML($("#roadmap"), html`<div class="empty">The roadmap could not be read.</div>`); setHTML($("#rm-detail"), html``); return; }
+  const by = Object.fromEntries(nodes.map((n) => [n.id, n]));
+  const sel = by[S.rmNode] ? S.rmNode : "", cur = sel ? by[sel] : null;
+  const xy = (n) => ({x: RM.x0 + (Number(n.col) || 0) * RM.cw, y: RM.y0 + (Number(n.row) || 0) * RM.rh});
+  const near = (id) => !cur || id === sel || (cur.upstream || []).includes(id) || (cur.downstream || []).includes(id);
+  const W = RM.x0 * 2 + RM.w + Math.max(...nodes.map((n) => Number(n.col) || 0)) * RM.cw;
+  const Ht = RM.y0 * 2 + RM.h + Math.max(...nodes.map((n) => Number(n.row) || 0)) * RM.rh;
+  const edges = ((rm && rm.edges) || []).filter((e) => by[e.from] && by[e.to]).map((e) => {
+    const a = xy(by[e.from]), b = xy(by[e.to]), hit = !!cur && (e.from === sel || e.to === sel);
+    let d;
+    if (a.x === b.x) {                                    // same column: a vertical arrow between the boxes
+      const down = b.y > a.y, cx = a.x + RM.w / 2;
+      d = `M${cx} ${down ? a.y + RM.h : a.y} L${cx} ${down ? b.y - 3 : b.y + RM.h + 3}`;
+    } else {
+      const x1 = a.x + RM.w, y1 = a.y + RM.h / 2, x2 = b.x - 3, y2 = b.y + RM.h / 2, mx = (x1 + x2) / 2;
+      d = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+    }
+    return html`<path class="re${e.kind === "merge order" ? " merge" : ""}${hit ? " sel" : cur ? " dim" : ""}" d="${d}" marker-end="url(#${hit ? "rm-arr-sel" : "rm-arr"})"><title>${e.from} → ${e.to} (${e.kind})</title></path>`;
+  });
+  const boxes = nodes.map((n) => {
+    const {x, y} = xy(n), p = Math.round(pct(Number(n.pct) || 0, 100));
+    return html`<g class="rn ${RM_STATE[n.state] || "planned"}${n.id === sel ? " sel" : ""}${near(n.id) ? "" : " dim"}" data-act="rm-node" data-node="${n.id}" tabindex="0" role="button" aria-label="${n.label}, ${n.title}: ${p} percent complete">
+      <title>${n.label} — ${n.title}</title>
+      <rect class="box" x="${x}" y="${y}" width="${RM.w}" height="${RM.h}" rx="10"></rect>
+      ${n.live ? html`<circle class="lv" cx="${x + RM.w - 4}" cy="${y + 4}" r="6"></circle>` : ""}
+      <text class="t1" x="${x + 12}" y="${y + 23}">${clip(n.label, 16)}</text><text class="pc" x="${x + RM.w - 12}" y="${y + 23}">${p} %</text>
+      <text class="t2" x="${x + 12}" y="${y + 41}">${clip(n.title, 28)}</text>
+      <rect class="track" x="${x + 12}" y="${y + 50}" width="${RM.w - 24}" height="6" rx="3"></rect>
+      <rect class="bar" x="${x + 12}" y="${y + 50}" width="${(RM.w - 24) * p / 100}" height="6" rx="3"></rect></g>`;
+  });
+  setHTML($("#roadmap"), html`<div class="rmwrap"><svg class="rm" viewBox="0 0 ${W} ${Ht}" role="group" aria-label="Roadmap and dependency map">
+    <defs><marker id="rm-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="rm-arrow" d="M0 0L10 5L0 10z"></path></marker>
+      <marker id="rm-arr-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="rm-arrow-sel" d="M0 0L10 5L0 10z"></path></marker></defs>
+    ${edges}${boxes}</svg></div>`);
+  const link = (id) => { const n = by[id]; return n ? html`<button class="ghost" data-act="rm-node" data-node="${n.id}">${Number(n.pct) >= 100 ? "✔ " : ""}${n.label} · ${Math.round(Number(n.pct) || 0)} %</button>` : ""; };
+  setHTML($("#rm-detail"), !cur ? html`<p class="note">No milestone selected. Click a box (or focus it and press Enter) to highlight its upstream and downstream arrows.</p>` : html`
+    <div class="guide"><div class="rowf" style="justify-content:space-between"><span class="mono muted">${cur.id}</span><span class="chip">${Math.round(Number(cur.pct) || 0)} % complete</span></div>
+      <h3>${cur.label} · ${cur.title}</h3>
+      <div class="rowf">${cur.total ? html`<span>${cur.total} task${cur.total === 1 ? "" : "s"}:</span>${Object.entries(cur.by_status || {}).map(([st, k]) => html`<span>${k} × ${statusBadge(st)}</span>`)}` : html`<span class="muted">No work package yet, so nothing to measure.</span>`}</div>
+      <div class="lbl">Upstream — must be complete first</div>
+      <div class="rowf" style="margin-top:6px">${(cur.upstream || []).length ? cur.upstream.map(link) : html`<span class="muted">nothing: this is where the roadmap starts</span>`}</div>
+      ${(cur.waiting_on || []).length ? html`<div class="note warn" style="margin-top:6px">Still waiting on ${cur.waiting_on.map((id) => (by[id] || {}).label || id).join(", ")}.</div>` : ""}
+      <div class="lbl">Downstream — waits for this</div>
+      <div class="rowf" style="margin-top:6px">${(cur.downstream || []).length ? cur.downstream.map(link) : html`<span class="muted">nothing yet: the last milestone on the map</span>`}</div>
+      ${(cur.tasks || []).length ? html`<div class="lbl">Tasks not done</div><div class="rowf" style="margin-top:6px">${cur.tasks.map((t) => html`<span><b>${t.id}</b> ${statusBadge(t.status)}</span>`)}</div>` : ""}
+      ${cur.note ? html`<div class="note">${cur.note}</div>` : ""}
+      ${cur.total ? html`<div style="margin-top:12px"><button class="ghost" data-act="rm-registry" data-node="${cur.id}">Show its tasks in the list below</button></div>` : ""}</div>`);
+}
+/* The recorded plan (tools/dashboard/status.py): 110 items with what each depends on, and the dates of the ten phases. */
+const PM = {w: 138, h: 40, cw: 166, rh: 50, x0: 8, y0: 8};
+const PM_STATUS = {DONE: "DONE", ACTIVE: "ACTIVE", BLOCKING: "BLOCKING", CONDITIONAL: "CONDITIONAL"};
+function planVisible() {
+  const all = (S.plan && S.plan.items) || [], by = Object.fromEntries(all.map((i) => [i.id, i]));
+  let set = all.filter((i) => !S.pmPhase || i.phase === S.pmPhase);
+  if (S.pmFocus && by[S.pmFocus]) {                     // the item, everything it needs and everything that needs it
+    const keep = new Set([S.pmFocus]), walk = (start, next) => { const todo = [start]; while (todo.length) for (const n of next(todo.pop())) if (!keep.has(n)) { keep.add(n); todo.push(n); } };
+    walk(S.pmFocus, (id) => ((by[id] || {}).depends_on || []).filter((d) => by[d]));
+    walk(S.pmFocus, (id) => all.filter((i) => (i.depends_on || []).includes(id)).map((i) => i.id));
+    set = all.filter((i) => keep.has(i.id));
+  }
+  return set;
+}
+function planLayout(items) {
+  const by = Object.fromEntries(items.map((i) => [i.id, i])), deps = (i) => (i.depends_on || []).filter((d) => by[d] && d !== i.id);
+  const col = {}, busy = new Set();
+  const colOf = (i) => {                                 // longest path from a source; a cycle in the data is cut, not followed
+    if (col[i.id] !== undefined) return col[i.id];
+    if (busy.has(i.id)) return 0;
+    busy.add(i.id);
+    const c = deps(i).reduce((m, d) => Math.max(m, colOf(by[d]) + 1), 0);
+    busy.delete(i.id);
+    return (col[i.id] = c);
+  };
+  items.forEach(colOf);
+  for (const i of items) if (!deps(i).length) {          // an item that needs nothing sits just before the first item that needs it
+    const users = items.filter((u) => deps(u).includes(i.id)).map((u) => col[u.id]);
+    if (users.length) col[i.id] = Math.max(0, Math.min(...users) - 1);
+  }
+  const row = {}, cols = [...new Set(items.map((i) => col[i.id]))].sort((a, b) => a - b);
+  for (const c of cols) {
+    const here = items.filter((i) => col[i.id] === c).map((i, k) => {
+      const up = deps(i).filter((d) => row[d] !== undefined).map((d) => row[d]);
+      return {i, want: up.length ? up.reduce((a, b) => a + b, 0) / up.length : k};
+    }).sort((a, b) => a.want - b.want);
+    let last = -1;
+    for (const h of here) { last = Math.max(Math.round(h.want), last + 1); row[h.i.id] = last; }
+  }
+  return {col, row, deps};
+}
+function drawPlanMap() {
+  const plan = S.plan, all = (plan && plan.items) || [];
+  const phases = [...new Set(all.map((i) => i.phase))];
+  setHTML($("#pm-phase"), html`<option value="">Whole roadmap, S0 to S9</option>${phases.map((x) => html`<option value="${x}"${x === S.pmPhase ? html` selected` : ""}>${x} only</option>`)}`);
+  setHTML($("#pm-focus"), html`<option value="">Nothing (show all of the selection)</option>${all.map((i) => html`<option value="${i.id}"${i.id === S.pmFocus ? html` selected` : ""}>${i.label}</option>`)}`);
+  if (!plan || !plan.available) {
+    $("#pm-sub").textContent = "not available"; $("#plan-note").textContent = "";
+    setHTML($("#planmap"), html`<div class="empty">The recorded plan could not be read${plan && plan.reason ? html`: ${plan.reason}` : ""}.</div>`); return;
+  }
+  const items = planVisible(), {col, row, deps} = planLayout(items);
+  $("#pm-sub").textContent = `showing ${items.length} of ${all.length} items · the recorded plan`;
+  $("#plan-note").textContent = `These statuses are typed in by hand in ${plan.source} (${plan.edited ? "last changed in git on " + String(plan.edited).slice(0, 10) : "not committed yet"}); they are a record, not read from git. The roadmap above and the task list below are read from git.` + ((plan.unlisted || []).length ? ` Not drawn, because the plan does not list the item needed: ${plan.unlisted.map((u) => `${u.item} needs ${u.needs}`).join("; ")}.` : "");
+  if (!items.length) { setHTML($("#planmap"), html`<div class="empty">No item matches this selection.</div>`); return; }
+  const xy = (i) => ({x: PM.x0 + col[i.id] * PM.cw, y: PM.y0 + row[i.id] * PM.rh});
+  const W = PM.x0 * 2 + PM.w + Math.max(...items.map((i) => col[i.id])) * PM.cw, Ht = PM.y0 * 2 + PM.h + Math.max(...items.map((i) => row[i.id])) * PM.rh;
+  const by = Object.fromEntries(items.map((i) => [i.id, i]));
+  const edges = items.flatMap((i) => deps(i).map((d) => {
+    const a = xy(by[d]), b = xy(i), x1 = a.x + PM.w, y1 = a.y + PM.h / 2, x2 = b.x, y2 = b.y + PM.h / 2, mx = (x1 + x2) / 2;
+    const path = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;
+    return html`<path class="pe ${PM_STATUS[by[d].status] === "DONE" ? "DONE" : i.status === "BLOCKING" || by[d].status === "BLOCKING" ? "BLOCKING" : ""}" d="${path}"></path>`;
+  }));
+  const boxes = items.map((i) => {
+    const {x, y} = xy(i), label = String(i.label || ""), rest = label.startsWith(i.id) ? label.slice(String(i.id).length).trim() : label;
+    return html`<g class="pn ${PM_STATUS[i.status] || "PLANNED"}${i.kind === "milestone" ? " milestone" : ""}${i.id === S.pmFocus ? " sel" : ""}" data-act="pm-node" data-node="${i.id}" tabindex="0" role="button" aria-label="${i.label}">
+      <title>${i.label} — ${i.kind}, ${i.status}, ${i.phase}</title>
+      <rect x="${x}" y="${y}" width="${PM.w}" height="${PM.h}" rx="${i.kind === "gate" ? 19 : 5}"></rect>
+      <text class="t1" x="${x + 8}" y="${y + 16}">${clip(i.id, 19)}</text><text class="t2" x="${x + 8}" y="${y + 31}">${clip(rest, 23)}</text></g>`;
+  });
+  setHTML($("#planmap"), html`<div class="rmwrap"><svg class="pm" viewBox="0 0 ${W} ${Ht}" width="${W}" height="${Ht}" role="group" aria-label="Item dependency map">${edges}${boxes}</svg></div>`);
+}
+function drawGantt() {
+  const plan = S.plan, rows = (plan && plan.phases) || [];
+  if (!plan || !plan.available || !rows.length) { setHTML($("#gantt"), html`<div class="empty">The recorded dates could not be read.</div>`); return; }
+  const num = (v) => typeof v === "number" && isFinite(v) ? v : null;
+  const today = num(plan.today_day), start = new Date(String(plan.plan_start) + "T00:00:00Z");
+  const dayLabel = (d) => isNaN(start) ? "day " + d : new Date(start.getTime() + d * 864e5).toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"});
+  const last = Math.max(30, ...rows.flatMap((r) => [num(r.end_day), num(r.forecast_end_day), num(r.actual_end_day)]).filter((v) => v !== null)) + 1;
+  const X0 = 250, X1 = 830, RH = 40, top = 34, W = 1240, Ht = top + rows.length * RH + 26, X = (d) => X0 + (X1 - X0) * d / last;
+  const ticks = []; for (let d = 0; d <= last; d += 7) ticks.push(d);
+  const bars = rows.map((r, k) => {
+    const y = top + k * RH, ps = num(r.start_day), pe = num(r.end_day), as = num(r.actual_start_day), ae = num(r.actual_end_day), fe = num(r.forecast_end_day);
+    const p = Math.round(pct(Number(r.pct) || 0, 100)), done = ae !== null, s0 = as !== null ? as : ps, e0 = done ? ae : fe !== null ? fe : pe;
+    const span = s0 !== null && e0 !== null ? {x: X(s0), w: Math.max(4, X(e0 + 1) - X(s0))} : null;
+    const end = Math.max(span ? span.x + span.w : X0, pe !== null ? X(pe + 1) : X0) + 10;
+    return html`<text x="6" y="${y + 21}"><title>${r.phase} ${r.name}</title>${r.phase} ${clip(r.name, 30)}</text>
+      ${ps !== null && pe !== null ? html`<rect class="planned" x="${X(ps)}" y="${y + 2}" width="${Math.max(4, X(pe + 1) - X(ps))}" height="7" rx="2"></rect>` : ""}
+      ${span ? (done ? html`<rect class="done" x="${span.x}" y="${y + 12}" width="${span.w}" height="15" rx="3"></rect>`
+          : as !== null ? html`<rect class="rest" x="${span.x}" y="${y + 12}" width="${span.w}" height="15" rx="3"></rect><rect class="run" x="${span.x}" y="${y + 12}" width="${span.w * p / 100}" height="15" rx="3"></rect>`
+          : html`<rect class="todo" x="${span.x}" y="${y + 12}" width="${span.w}" height="15" rx="3"></rect>`) : ""}
+      <text class="b" x="${end}" y="${y + 24}">${p}%</text><text class="mu" x="${end + 42}" y="${y + 24}"><title>${r.actual}</title>${clip(done || as !== null ? r.actual : "plan " + r.target, Math.max(12, Math.floor((W - end - 50) / 6.4)))}</text>`;
+  });
+  setHTML($("#gantt"), html`<div class="rmwrap"><svg class="gt" viewBox="0 0 ${W} ${Ht}" role="group" aria-label="Planned and actual dates of the phases S0 to S9">
+    ${ticks.map((d) => html`<text class="ax" x="${X(d)}" y="14">${dayLabel(d)}</text><path class="grid" d="M${X(d)} 22 L${X(d)} ${Ht - 22}"></path>`)}
+    ${bars}
+    ${today !== null && today >= 0 && today <= last ? html`<path class="todayl" d="M${X(today)} 22 L${X(today)} ${Ht - 20}"></path><text class="today" x="${X(today) + 5}" y="${Ht - 8}">Today, ${dayLabel(today)}</text>` : ""}
+  </svg></div>`);
+}
+function showInRegistry(id) {
+  const n = ((S.project && S.project.roadmap && S.project.roadmap.nodes) || []).find((x) => x.id === id);
+  if (!n) return;
+  S.regStatus = ""; S.regMode = ""; S.regPhase = n.phase || ""; S.regQ = n.phase ? "" : n.id;
+  $("#reg-q").value = S.regQ; $("#reg-status").value = ""; $("#reg-mode").value = "";
+  drawRegistry();
+  const box = $("#registry"); box.open = true; if (box.scrollIntoView) box.scrollIntoView({behavior: "smooth"});
+}
+function drawRegistry() {
+  const all = (S.project && S.project.tasks) || [], c = (S.project && S.project.counts) || {};
+  const byTask = (S.thru && S.thru.by_task) || {};
+  const phases = [...new Set(all.map((t) => t.phase))];
+  setHTML($("#reg-phase"), html`<option value="">All phases</option>${phases.map((x) => html`<option value="${x}"${x === S.regPhase ? html` selected` : ""}>${x}</option>`)}`);
+  setHTML($("#reg-chips"), html`<span class="chip"><b>${all.length}</b> tasks</span>${Object.entries(c).map(([st, k]) => html`<span>${k} × ${statusBadge(st)}</span>`)}`);
+  const modelText = (t) => { const m = byTask[t.id]; return m ? shareText(m.share) : t.planned_tier ? "planned " + t.planned_tier : ""; };
+  const q = S.regQ.trim().toLowerCase();
+  const hit = all.filter((t) => (!S.regStatus || t.status === S.regStatus) && (!S.regPhase || t.phase === S.regPhase)
+    && (!S.regMode || (S.regMode === "none" ? !t.mode : S.regMode === "B" ? isB(t.mode) : t.mode === MODE_A))
+    && (!q || `${t.id} ${t.title} ${t.branch} ${t.worktree} ${t.status} ${t.kind} ${modelText(t)}`.toLowerCase().includes(q)));
+  $("#reg-sub").textContent = S.project ? `showing ${hit.length} of ${all.length}` : "not available";
+  setHTML($("#reg-rows"), !S.project ? html`<div class="empty">The task list could not be read.</div>` : !hit.length ? html`<div class="empty">No task matches these filters.</div>` : html`
+    <div class="scroll" style="max-height:560px"><table class="t"><thead><tr><th>Task</th><th>Phase</th><th>Status</th><th>Mode</th><th>Model used</th><th>Records</th><th>Branch · worktree</th></tr></thead><tbody>${hit.map((t) => {
+      const m = byTask[t.id], rec = t.records || {};
+      return html`<tr><td><b>${t.id}</b>${t.kind === "wave" ? html` <span class="chip">worktree wave</span>` : t.kind === "stage" ? html` <span class="chip">stage plan</span>` : ""}
+          ${t.title ? html`<div class="faint">${t.title}</div>` : ""}</td>
+        <td>${t.phase}</td>
+        <td>${statusBadge(t.status)}<div class="faint wrap" style="font-size:12px;max-width:230px">${t.basis}</div></td>
+        <td>${t.mode ? html`<span title="${t.mode_source}">${modeBadge(t.mode)}</span>` : html`<span class="faint">not recorded</span>`}</td>
+        <td>${m ? html`${tierBadge(m.dominant)}<div class="faint">${shareText(m.share)} · ${kfmt(m.output_tokens)} out</div>`
+              : t.planned_tier ? html`<span class="faint">planned:</span> ${tierBadge(t.planned_tier)}` : html`<span class="faint">${S.thruRead ? "no transcript on this computer" : "reading…"}</span>`}</td>
+        <td>${rec.brief ? html`<span class="chip">brief</span> ` : ""}${rec.result ? html`<span class="chip">result</span> ` : ""}${t.review_file ? html`${verdictChip(t.verdict)}${t.open_blocker_major ? html` <span class="chip bad">${t.open_blocker_major} open B/M</span>` : ""}` : rec.review ? html`<span class="chip">review</span>` : ""}
+          ${!rec.brief && !rec.result && !rec.review ? html`<span class="faint">none yet</span>` : ""}</td>
+        <td>${t.branch ? html`<span class="mono wrap">⎇ ${t.branch}</span>` : html`<span class="faint">no local branch</span>`}${t.worktree ? html`<div class="faint">${t.worktree}</div>` : ""}</td></tr>`; })}
+    </tbody></table></div>`);
+}
 
 /* ------------------------------------------------------------------ Tab 1: overview and V-model */
 const STAGES = [
@@ -729,18 +1078,34 @@ document.addEventListener("click", (ev) => {
     case "filter": S.filter = d.f; drawGate(); break;
     case "adr-all": S.adrAll = !S.adrAll; drawAdrs(); break;
     case "sign": signGate(d.decision); break;
+    case "rm-node": S.rmNode = S.rmNode === d.node ? "" : d.node; drawRoadmap(); break;
+    case "rm-registry": showInRegistry(d.node); break;
+    case "pm-node": S.pmFocus = S.pmFocus === d.node ? "" : d.node; drawPlanMap(); break;
   }
+});
+document.addEventListener("keydown", (ev) => {              // the roadmap boxes are focusable: Enter and Space act as a click
+  const el = ev.target.closest ? ev.target.closest('[data-act="rm-node"], [data-act="pm-node"]') : null;
+  if (!el || (ev.key !== "Enter" && ev.key !== " ") || el.tagName.toLowerCase() !== "g") return;
+  ev.preventDefault();
+  if (el.dataset.act === "rm-node") { S.rmNode = S.rmNode === el.dataset.node ? "" : el.dataset.node; drawRoadmap(); }
+  else { S.pmFocus = S.pmFocus === el.dataset.node ? "" : el.dataset.node; drawPlanMap(); }
 });
 document.addEventListener("change", (ev) => {
   const t = ev.target;
   if (t.id === "g-wp") pickWp(t.value);
   else if (t.id === "g-mode") { S.declMode = t.value; refreshCheck(); }
   else if (t.id === "kind") $("#kindhint").textContent = KIND_HINT[t.value] || "";
+  else if (t.id === "pm-phase") { S.pmPhase = t.value; S.pmFocus = ""; drawPlanMap(); }
+  else if (t.id === "pm-focus") { S.pmFocus = t.value; drawPlanMap(); }
+  else if (t.id === "reg-status") { S.regStatus = t.value; drawRegistry(); }
+  else if (t.id === "reg-mode") { S.regMode = t.value; drawRegistry(); }
+  else if (t.id === "reg-phase") { S.regPhase = t.value; drawRegistry(); }
 });
 document.addEventListener("input", (ev) => {
   const t = ev.target;
   if (t.id === "g-signer") { S.signer = t.value.trim(); clearTimeout(refreshCheck.h); refreshCheck.h = setTimeout(refreshCheck, 250); drawGateButtons(); }
   else if (t.id === "adr-q") { S.adrQ = t.value; drawAdrs(); }
+  else if (t.id === "reg-q") { S.regQ = t.value; drawRegistry(); }
   else if (t.name === "wp_id" && t.form && t.form.id === "newwt") {         // suggest name and branch from the work package ID
     const v = t.value.trim(), f = t.form;
     if (!v) return;
@@ -755,15 +1120,35 @@ function drawGateButtons() { $("#g-approve").disabled = true; $("#g-reject").dis
 async function loadAll() {
   $("#stamp").textContent = "refreshing…";
   const safe = (p, d) => api(p).catch((e) => { toast(`${p}: ${e.message}`, "err"); return d; });
-  const [config, wts, reviews, gates, adrs, overview] = await Promise.all([safe("/api/config", null), safe("/api/worktrees", []),
-    safe("/api/reviews", []), safe("/api/gates", []), safe("/api/adrs", null), safe("/api/overview", null)]);
-  Object.assign(S, {config, wts, reviews, gates, adrs, overview});
+  const [config, wts, reviews, gates, adrs, overview, radar, project] = await Promise.all([safe("/api/config", null), safe("/api/worktrees", []),
+    safe("/api/reviews", []), safe("/api/gates", []), safe("/api/adrs", null), safe("/api/overview", null), safe("/api/radar", null), safe("/api/project", null)]);
+  Object.assign(S, {config, wts, reviews, gates, adrs, overview, radar, project});
+  drawRadar(); drawStats(); drawRoadmap(); drawRegistry();
+  S.plan = await safe("/api/plan", null); drawPlanMap(); drawGantt();
   drawOverview(); drawWorktrees(); drawGate(); drawAdrs(); drawBench();     // fast data first
   await refreshCheck();
-  S.bench = await safe("/api/benchmarks", []);                              // diffs and transcripts take longer
-  drawBench();
+  [S.bench, S.thru] = await Promise.all([safe("/api/benchmarks", []), safe("/api/throughput", null)]);   // diffs and transcripts take longer
+  S.thruRead = true;
+  drawBench(); drawStats(); drawRegistry();
+  scheduleRadar();
   $("#stamp").textContent = "updated " + new Date().toLocaleTimeString("en-IN", {hour: "2-digit", minute: "2-digit"}) +
     (config && !config.claude_projects_exists ? " · no transcripts folder" : "");
+}
+/* The radar refreshes itself: every 10 s while the tab is visible, every 60 s while it is hidden. When the set of live
+   sessions changes, the statistics, roadmap and task list are read again too. Only in a real browser tab: without
+   document.hidden (a test harness) no timer is started. */
+const liveKey = () => ((S.radar && S.radar.tasks) || []).map((t) => `${t.state}|${t.path}|${t.session_id}`).join(";");
+async function pollRadar() {
+  try {
+    const before = liveKey();
+    S.radar = await api("/api/radar"); drawRadar();
+    if (liveKey() !== before) { S.project = await api("/api/project"); drawStats(); drawRoadmap(); drawRegistry(); }
+  } catch { /* the next poll tries again */ }
+  scheduleRadar();
+}
+function scheduleRadar() {
+  if (typeof document.hidden !== "boolean") return;
+  clearTimeout(scheduleRadar.h); scheduleRadar.h = setTimeout(pollRadar, document.hidden ? 60000 : 10000);
 }
 $("#kindhint").textContent = KIND_HINT.opus;
 showTab((location.hash || "").replace("#", ""));
