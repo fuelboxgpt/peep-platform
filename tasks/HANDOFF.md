@@ -13,13 +13,12 @@ Report: `tasks/S4/REVIEW_claude_S4ST_r1.md` (records-only PR `task/S4-REVIEW-r1`
   (`tools/packages/build_s4npcw_packages.py:153`); V_dc,hi is ignored (+14.9 % loss at 800 V vs 700 V on the test design).
 - Exit criteria: 1 FAIL as written (7 tasks reviewed in builder chat; SR-1 sections now cover them, S4-NPCW rework),
   2 PASS, 3 FAIL as written (two owner-approved core lines in S4-TOPO), 4 PASS, 5 FAIL in round 1.
-- **Owner card open: Q-1…Q-7** (review file §"Decisions the reviewer believes need the owner"): Q-1 NPC loss voltage
-  (a fix before exit / b exit with issue / c keep); Q-2 accept two core exceptions; Q-3 re-gate 18 "S4 exit" OIs to S5;
-  Q-4 output-inductor drop; Q-5 approve DR-077/078/080/081/082/086 (+084, 087), DR-079 after Q-1; Q-6 crash on absurd
-  inputs; Q-7 four untracked older findings → OI-195 task.
-- **Next:** owner answers the card + merges the records PR → if Q-1 (a): new chat → small fix task S4-NPCW-FIX
-  (`builder`, new NPC method + topology versions, packages only; `task-reviewer`) → records task for Q-2…Q-7 → S4-REVIEW
-  round 2. If Q-1 (b): records task, then round 2.
+- **Owner answered Q-1…Q-7 all (a)** 2026-12-15 ~07:55 IST → `tasks/S4/DECISIONS.md` (DR-077/078/080/081/082/086/084/087
+  APPROVED; DR-079 after the Q-1 fix; register/DR/plan wording not applied yet).
+- **Next:** owner merges the records PR #71 → **new chat → S4-NPCW-FIX** (`builder`: NPC methods read V_dc,hi for
+  switching energy, new kernel + method + topology versions, packages only, hand-worked API test, plant 42 killed; also the
+  battery k-factor test PR-S4ST-007; plus the records for Q-2…Q-7 and the approvals) → `task-reviewer` → merge →
+  **S4-REVIEW round 2** (new chat, `stage-reviewer`).
 
 ## 0-prev-hist. State at 2026-12-15 ~06:30 IST
 
