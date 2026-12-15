@@ -6,6 +6,8 @@ import { ProductPage } from "./pages/Product";
 import { ProjectPage } from "./pages/Project";
 import { ProjectsPage } from "./pages/Projects";
 import { RevisionPage } from "./pages/Revision";
+import { ReviewsPage } from "./pages/Reviews";
+import { VModelPage } from "./pages/VModel";
 import { VariantPage } from "./pages/Variant";
 import { href, useRoute } from "./route";
 
@@ -102,6 +104,8 @@ function Routes() {
     // keyed by the design: nothing of the previous design stays on screen or is requested once the address names
     // another (PR-UI02-014)
     case "revision": return <RevisionPage key={r.id} id={r.id} />;
+    case "vmodel": return <VModelPage key={r.id} id={r.id} />;
+    case "reviews": return <ReviewsPage key={r.id + ":" + (r.subject ?? "")} id={r.id} subject={r.subject} />;
     case "packages": return <PackagesPage />;
     default: return <div className="card"><h2>Page not found</h2><p><a href={href.projects()}>Go to the projects</a></p></div>;
   }

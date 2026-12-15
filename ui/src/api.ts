@@ -90,7 +90,9 @@ export type SessionInfo = { user_id: string; tenant_id: string; organisation_id:
 export type Health = { status: "ok" | "degraded"; database: boolean; identity_installed: boolean; packages_complete: boolean | null };
 export type Project = { project_id: string; organisation_id: string; project_code: string; name: string };
 export type Product = { product_id: string; project_id: string; product_code: string; name: string };
-export type Variant = { variant_id: string; product_id: string; variant_code: string };
+export type Variant = { variant_id: string; product_id: string; variant_code: string;
+  // PH-05 (ADR-089 §4, ADR-090): absent on an API older than the contract lock; the page then shows UNKNOWN
+  compliance_profile?: ComplianceProfile; asil_level?: AsilLevel | null; profile_decision_ref?: string | null };
 export type PinnedPackage = { package_id: string; version: string; label: string; fixture: boolean };
 export type Revision = {
   revision_id: string; variant_id: string; parent_revision_id: string | null; state: string; freeze_class: string | null;
@@ -160,4 +162,75 @@ export const PRECONDITION_LABEL: Record<string, string> = {
   P3: "Structure check stored and current", P4: "Configuration choices valid", P5: "Assumptions and open issues recorded",
   P6: "Every required terminal connected", P7: "No stale calculation results",
   P8: "Assessment FEASIBLE (SOFT failures waived)", P9: "Verification evidence for the verification plan",
+};
+
+// ------------------------------------------------------------------ PH-05 (WT-3): the locked bodies of
+// src/peep/api/models_ph05.py (ADR-089, ADR-090). Value sets equal the CHECKs of migrations 0026–0028; they change only
+// by a contract amendment on main.
+export type ComplianceProfile = "GENERAL_PE" | "AUTOMOTIVE_ISO26262_ASPICE";
+export type AsilLevel = "QM" | "ASIL_A" | "ASIL_B" | "ASIL_C" | "ASIL_D" | "SEooC";
+export type Asil = "QM" | "ASIL_A" | "ASIL_B" | "ASIL_C" | "ASIL_D";
+export type Role = "AUTHOR" | "REVIEWER" | "SAFETY_MANAGER" | "APPROVER";
+export type VStage = "V-REQ" | "V-ARCH" | "V-DESIGN" | "V-IMPL" | "V-UNIT" | "V-INT" | "V-SYS";
+export type ProcessGroup = "SYS" | "HWE" | "SWE";
+export type Verdict = "ACCEPT" | "ACCEPT_WITH_OBSERVATIONS" | "REWORK_REQUIRED" | "REJECT";
+export type Severity = "Blocker" | "Major" | "Minor";
+export type Decision = "APPROVED" | "SELF_APPROVED" | "REJECTED";
+export type ApprovalRole = "APPROVER" | "SAFETY_MANAGER";
+export type ReviewState = "NOT_REVIEWED" | "IN_REWORK" | "ACCEPTED" | "APPROVED" | "SELF_APPROVED" | "REJECTED" | "STALE";
+
+export const COMPLIANCE_PROFILES: ComplianceProfile[] = ["GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"];
+export const ASIL_LEVELS: AsilLevel[] = ["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "SEooC"];
+export const V_STAGES: VStage[] = ["V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS"];
+export const VERDICTS: Verdict[] = ["ACCEPT", "ACCEPT_WITH_OBSERVATIONS", "REWORK_REQUIRED", "REJECT"];
+export const SEVERITIES: Severity[] = ["Blocker", "Major", "Minor"];
+export const DECISIONS: Decision[] = ["APPROVED", "SELF_APPROVED", "REJECTED"];
+export const APPROVAL_ROLES: ApprovalRole[] = ["APPROVER", "SAFETY_MANAGER"];
+
+export type CompliancePolicyIn = { compliance_profile: ComplianceProfile; asil_level: AsilLevel | null; decision_ref?: string };
+export type Membership = { user_id: string; display_name: string; roles: Role[] };
+export type TraceLink = { id: string; revision_id: string; link_type: string; source_kind: string; source_id: string;
+  target_kind: string; target_id: string; source_fingerprint: string; is_suspect: boolean; suspect_change_id: string | null;
+  created_by: string; created_at: string };
+export type TraceConfirmationIn = { change_id: string; rationale: string };
+export type TraceConfirmation = { id: string; trace_link_id: string; change_id: string; confirmed_by: string; rationale: string;
+  confirmed_at: string };
+export type VModelItem = { entity_id: string; entity_kind: string; label: string; process_group: ProcessGroup | null;
+  asil: Asil | null; suspect_links_in: number; suspect_links_out: number; review_state: ReviewState; latest_round: number | null };
+export type VModelStage = { v_stage: VStage; verified_by: VStage | null; items: VModelItem[] };
+export type VModelBoard = { revision_id: string; compliance_profile: ComplianceProfile; asil_level: AsilLevel | null;
+  stages: VModelStage[]; suspect_link_count: number; release_blockers: string[] };
+export type ReviewFinding = { finding_id: string; severity: Severity; statement: string; required_fix: string | null };
+export type ReviewRoundIn = { subject_kind: string; subject_id: string; round: number; review_ref?: string; author_id: string;
+  verdict: Verdict; summary?: string; findings: { finding_id: string; severity: Severity; statement: string; required_fix?: string }[] };
+export type ReviewRound = { id: string; revision_id: string; subject_kind: string; subject_id: string; subject_fingerprint: string;
+  round: number; review_ref: string | null; author_id: string; reviewer_id: string; independent: boolean; verdict: Verdict;
+  summary: string | null; findings: ReviewFinding[]; reviewed_at: string };
+export type ApprovalIn = { subject_kind: string; subject_id: string; review_id?: string; approval_role: ApprovalRole;
+  decision: Decision; rationale?: string };
+export type Approval = { id: string; revision_id: string; subject_kind: string; subject_id: string; review_id: string | null;
+  approver_id: string; approval_role: ApprovalRole; decision: Decision; rationale: string | null; decided_at: string; stale: boolean };
+export type StandardSummary = { package_id: "iso26262" | "aspice"; version: string; title: string; edition: string; content_hash: string };
+export type StandardWorkProduct = { work_product_id: string; name: string; clause_refs: string[]; process_group: ProcessGroup | null };
+export type Standard = StandardSummary & { clauses: { clause_id: string; title: string; work_products: string[] }[];
+  work_products: StandardWorkProduct[]; tailoring: unknown[]; fmeda_targets: unknown[] };
+
+export const ph05 = {
+  setProfile: async (variantId: string, body: CompliancePolicyIn) =>
+    (await send<Variant>("PUT", `/variants/${variantId}/compliance-profile`, { body })).body,
+  board: (revisionId: string) => get<VModelBoard>(`/revisions/${revisionId}/vmodel`),
+  traceLinks: (revisionId: string) => getAll<TraceLink>(`/revisions/${revisionId}/trace-links`),
+  confirmLink: async (revisionId: string, linkId: string, body: TraceConfirmationIn) =>
+    (await send<TraceConfirmation>("POST", `/revisions/${revisionId}/trace-links/${linkId}/confirmations`, { body })).body,
+  reviews: (revisionId: string) => getAll<ReviewRound>(`/revisions/${revisionId}/reviews`),
+  postReview: async (revisionId: string, body: ReviewRoundIn) =>
+    (await send<ReviewRound>("POST", `/revisions/${revisionId}/reviews`, { body })).body,
+  approvals: (revisionId: string) => getAll<Approval>(`/revisions/${revisionId}/approvals`),
+  postApproval: async (revisionId: string, body: ApprovalIn) =>
+    (await send<Approval>("POST", `/revisions/${revisionId}/approvals`, { body })).body,
+  memberships: () => getAll<Membership>("/memberships"),
+  standards: async () => {
+    const list = await getAll<StandardSummary>("/standards");
+    return Promise.all(list.map((s) => get<Standard>(`/standards/${s.package_id}/${encodeURIComponent(s.version)}`)));
+  },
 };
