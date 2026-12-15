@@ -228,15 +228,15 @@ def test_the_independent_simulation_vector_has_the_upper_voltage_above_the_lower
     assert sims and all(v.get("tolerance_abs") for v in sims)
 
 
-def _kernel_p_sw(v_dc, v_dc_comm, pf=0.9):
+def _kernel_p_sw(v_dc, v_dc_comm, pf=0.9, k_v=1.0, k_vd=1.0):
     m = _new()
     dev = {}
     for ph in "abc":
         for s in ("s1", "s2", "s3", "s4"):
-            dev |= {f"e_sw_{ph}_{s}": "FIX_ESW", f"e_rr_{ph}_{s}": "FIX_ERR", f"k_v_{ph}_{s}": 1.0,
-                    f"k_vd_{ph}_{s}": 1.0, f"t_j_{ph}_{s}": 125.0, f"t_jd_{ph}_{s}": 125.0, f"n_{ph}_{s}": 1}
+            dev |= {f"e_sw_{ph}_{s}": "FIX_ESW", f"e_rr_{ph}_{s}": "FIX_ERR", f"k_v_{ph}_{s}": k_v,
+                    f"k_vd_{ph}_{s}": k_vd, f"t_j_{ph}_{s}": 125.0, f"t_jd_{ph}_{s}": 125.0, f"n_{ph}_{s}": 1}
         for c in ("dc1", "dc2"):
-            dev |= {f"e_rr_{ph}_{c}": "FIX_ERR", f"k_vd_{ph}_{c}": 1.0, f"t_j_{ph}_{c}": 125.0, f"n_{ph}_{c}": 1}
+            dev |= {f"e_rr_{ph}_{c}": "FIX_ERR", f"k_vd_{ph}_{c}": k_vd, f"t_j_{ph}_{c}": 125.0, f"n_{ph}_{c}": 1}
     vec = {"id": "x", "inputs": {"p": 1e5, "v_ll": 415.0, "pf": pf, "v_dc": v_dc, "v_dc_comm": v_dc_comm, "f_sw": 1e4,
                                  "modulation": "SPWM", "carrier": "PD"} | dev, "expect": {"outputs": {}}}
     r = resolve_entry(m["implementation"]["entry"])(vector_inputs(m, vec))
@@ -254,6 +254,15 @@ def test_the_switching_loss_follows_the_commutation_voltage_and_not_the_lower_on
     i_pk = math.sqrt(2) * 1e5 / (math.sqrt(3) * 415 * 0.9)
     assert a.outputs["p_sw_t_a_s1"][0] == pytest.approx(1e4 * (400 / 600) * 2e-4 * i_pk * 1.9 / (2 * math.pi),
                                                         rel=1.5e-3)
+
+
+def test_the_voltage_exponents_scale_the_commutated_voltage():
+    """D.8 with k ≠ 1 (every FIXTURE device has k = 1; planted-bug check, plant 9): by hand, P_sw,T1 scales with
+    (400/600)^k_v and P_rr,Dc1 with (400/600)^k_v,rr against the same kernel at k = 1."""
+    one, k = _kernel_p_sw(700.0, 800.0), _kernel_p_sw(700.0, 800.0, k_v=1.4, k_vd=0.8)
+    assert one.status == k.status == ("OK",)
+    assert k.outputs["p_sw_t_a_s1"][0] == pytest.approx(one.outputs["p_sw_t_a_s1"][0] * (400 / 600) ** 0.4, rel=1e-12)
+    assert k.outputs["p_rr_a_dc1"][0] == pytest.approx(one.outputs["p_rr_a_dc1"][0] * (400 / 600) ** -0.2, rel=1e-12)
 
 
 def test_an_upper_voltage_below_the_lower_one_is_refused():
