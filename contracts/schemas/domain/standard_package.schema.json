@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/standard_package.schema.json",
+  "title": "Standard package file (DRAFT 0.1.0, task PH-05-CONTRACT)",
+  "description": "STANDARD knowledge package (ADR-089 §4): one edition of a published standard as versioned, hash-pinned data, loaded into wp2.package_version (package_type STANDARD) and pinned in lockfile section A. Files live under packages/standards/ (e.g. iso26262.v2018.json, aspice.v4_1.json: the file name carries the edition, 'version' is the package's own semver). Every clause, work product, tailoring row and target carries source_ref, the clause or table of the licensed text it is taken from; nothing is invented (CLAUDE.md). Values the owner stated but that are not yet checked against the licensed text carry verification OWNER_STATED. Field set NEW (PH-05-CONTRACT), PROPOSED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["package", "version", "package_type", "change_class", "standard", "edition", "title", "clauses", "work_products", "tailoring", "fmeda_targets"],
+  "properties": {
+    "package": {"enum": ["iso26262", "aspice"]},
+    "version": {"$ref": "../common/ids.schema.json#/$defs/semver"},
+    "package_type": {"const": "STANDARD"},
+    "change_class": {"enum": ["PATCH", "MINOR", "MAJOR"]},
+    "standard": {"type": "string", "minLength": 1, "description": "Name of the standard, e.g. ISO 26262 or Automotive SPICE PAM"},
+    "edition": {"type": "string", "minLength": 1, "description": "Edition / version of the published text, e.g. 2018 (second edition) or 4.1"},
+    "title": {"type": "string", "minLength": 1},
+    "licence_note": {"type": "string", "description": "How the licensed text was used (identifiers and short titles only, no reproduced text)"},
+    "clauses": {"type": "array", "items": {"$ref": "#/$defs/clause"}},
+    "work_products": {"type": "array", "items": {"$ref": "#/$defs/work_product"}},
+    "tailoring": {"type": "array", "items": {"$ref": "#/$defs/tailoring_row"}},
+    "fmeda_targets": {"type": "array", "items": {"$ref": "#/$defs/fmeda_target"}, "description": "Hardware architectural metric and PMHF targets per ASIL (iso26262 only; empty for aspice)"}
+  },
+  "$defs": {
+    "clause_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]{0,39}$", "description": "Clause or process identifier as printed in the standard, e.g. 5:8.4.5 or SYS.2"},
+    "source_ref": {"type": "string", "minLength": 1, "maxLength": 200},
+    "verification": {"enum": ["CHECKED_AGAINST_TEXT", "OWNER_STATED"]},
+    "asil_level": {"enum": ["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "SEooC"]},
+    "clause": {
+      "type": "object", "additionalProperties": false,
+      "required": ["clause_id", "title", "source_ref"],
+      "properties": {
+        "clause_id": {"$ref": "#/$defs/clause_id"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 200},
+        "process_group": {"enum": ["SYS", "HWE", "SWE"]},
+        "v_stage": {"type": "string", "pattern": "^V-(REQ|ARCH|DESIGN|IMPL|UNIT|INT|SYS)$"},
+        "source_ref": {"$ref": "#/$defs/source_ref"}
+      }
+    },
+    "work_product": {
+      "type": "object", "additionalProperties": false,
+      "required": ["work_product_id", "name", "clause_refs", "source_ref"],
+      "properties": {
+        "work_product_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.:-]{0,39}$"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 200},
+        "clause_refs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/clause_id"}},
+        "process_group": {"enum": ["SYS", "HWE", "SWE"]},
+        "source_ref": {"$ref": "#/$defs/source_ref"}
+      }
+    },
+    "tailoring_row": {
+      "type": "object", "additionalProperties": false,
+      "required": ["clause_id", "method", "by_level", "source_ref", "verification"],
+      "properties": {
+        "clause_id": {"$ref": "#/$defs/clause_id"},
+        "method": {"type": "string", "minLength": 1, "maxLength": 200},
+        "by_level": {
+          "type": "object", "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/asil_level"},
+          "additionalProperties": {"enum": ["++", "+", "o"]},
+          "description": "Recommendation per level in the standard's own notation (++ highly recommended, + recommended, o no recommendation)"
+        },
+        "source_ref": {"$ref": "#/$defs/source_ref"},
+        "verification": {"$ref": "#/$defs/verification"}
+      }
+    },
+    "fmeda_target": {
+      "type": "object", "additionalProperties": false,
+      "required": ["asil", "source_ref", "verification"],
+      "properties": {
+        "asil": {"enum": ["ASIL_B", "ASIL_C", "ASIL_D"]},
+        "spfm_min_pct": {"type": "number", "minimum": 0, "maximum": 100},
+        "lfm_min_pct": {"type": "number", "minimum": 0, "maximum": 100},
+        "pmhf_max_fit": {"type": "number", "exclusiveMinimum": 0},
+        "source_ref": {"$ref": "#/$defs/source_ref"},
+        "verification": {"$ref": "#/$defs/verification"}
+      }
+    }
+  }
+}

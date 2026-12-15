@@ -393,6 +393,193 @@
         "title": "AnalysisPage",
         "type": "object"
       },
+      "ApprovalIn": {
+        "additionalProperties": false,
+        "description": "A sign-off by the caller. Rests on the latest review round with an accepting verdict; Mode B refuses\nSELF_APPROVED and an approver who is the author, and needs the role (migration 0028).",
+        "properties": {
+          "approval_role": {
+            "enum": [
+              "APPROVER",
+              "SAFETY_MANAGER"
+            ],
+            "title": "Approval Role",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "APPROVED",
+              "SELF_APPROVED",
+              "REJECTED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "review_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,62}$",
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "approval_role",
+          "decision"
+        ],
+        "title": "ApprovalIn",
+        "type": "object"
+      },
+      "ApprovalOut": {
+        "properties": {
+          "approval_role": {
+            "enum": [
+              "APPROVER",
+              "SAFETY_MANAGER"
+            ],
+            "title": "Approval Role",
+            "type": "string"
+          },
+          "approver_id": {
+            "format": "uuid",
+            "title": "Approver Id",
+            "type": "string"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "APPROVED",
+              "SELF_APPROVED",
+              "REJECTED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "review_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Id"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "stale": {
+            "description": "The subject changed after the review the approval rests on (P.2 ST-6)",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "subject_kind",
+          "subject_id",
+          "review_id",
+          "approver_id",
+          "approval_role",
+          "decision",
+          "rationale",
+          "decided_at",
+          "stale"
+        ],
+        "title": "ApprovalOut",
+        "type": "object"
+      },
+      "ApprovalPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ApprovalPage",
+        "type": "object"
+      },
       "AssignmentIn": {
         "additionalProperties": false,
         "properties": {
@@ -553,6 +740,56 @@
           "context"
         ],
         "title": "ChangeOut",
+        "type": "object"
+      },
+      "CompliancePolicyIn": {
+        "additionalProperties": false,
+        "description": "``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A\nneeds ``decision_ref``, a new owner decision record (ADR-089 Q-4 a).",
+        "properties": {
+          "asil_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D",
+                  "SEooC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil Level"
+          },
+          "compliance_profile": {
+            "enum": [
+              "GENERAL_PE",
+              "AUTOMOTIVE_ISO26262_ASPICE"
+            ],
+            "title": "Compliance Profile",
+            "type": "string"
+          },
+          "decision_ref": {
+            "anyOf": [
+              {
+                "pattern": "^(ADR|DR)-[0-9]{3,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Ref"
+          }
+        },
+        "required": [
+          "compliance_profile"
+        ],
+        "title": "CompliancePolicyIn",
         "type": "object"
       },
       "ComponentIn": {
@@ -2111,6 +2348,79 @@
         "title": "FindingOut",
         "type": "object"
       },
+      "FmedaTargetOut": {
+        "properties": {
+          "asil": {
+            "enum": [
+              "ASIL_B",
+              "ASIL_C",
+              "ASIL_D"
+            ],
+            "title": "Asil",
+            "type": "string"
+          },
+          "lfm_min_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lfm Min Pct"
+          },
+          "pmhf_max_fit": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pmhf Max Fit"
+          },
+          "source_ref": {
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "spfm_min_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spfm Min Pct"
+          },
+          "verification": {
+            "enum": [
+              "CHECKED_AGAINST_TEXT",
+              "OWNER_STATED"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asil",
+          "spfm_min_pct",
+          "lfm_min_pct",
+          "pmhf_max_fit",
+          "source_ref",
+          "verification"
+        ],
+        "title": "FmedaTargetOut",
+        "type": "object"
+      },
       "FreezeIn": {
         "additionalProperties": false,
         "properties": {
@@ -2772,6 +3082,92 @@
           "fixture"
         ],
         "title": "ManufacturerOut",
+        "type": "object"
+      },
+      "MembershipOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "AUTHOR",
+                "REVIEWER",
+                "SAFETY_MANAGER",
+                "APPROVER"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name",
+          "roles"
+        ],
+        "title": "MembershipOut",
+        "type": "object"
+      },
+      "MembershipPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MembershipOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MembershipPage",
+        "type": "object"
+      },
+      "MembershipRolesIn": {
+        "additionalProperties": false,
+        "description": "``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set).",
+        "properties": {
+          "roles": {
+            "items": {
+              "enum": [
+                "AUTHOR",
+                "REVIEWER",
+                "SAFETY_MANAGER",
+                "APPROVER"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Roles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "title": "MembershipRolesIn",
         "type": "object"
       },
       "MethodOut": {
@@ -4277,6 +4673,91 @@
         "title": "ReturnIn",
         "type": "object"
       },
+      "ReviewFindingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "finding_id": {
+            "pattern": "^FND-[0-9]{3,}$",
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "required_fix": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Fix"
+          },
+          "severity": {
+            "enum": [
+              "Blocker",
+              "Major",
+              "Minor"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "statement": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "severity",
+          "statement"
+        ],
+        "title": "ReviewFindingIn",
+        "type": "object"
+      },
+      "ReviewFindingOut": {
+        "properties": {
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "required_fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Fix"
+          },
+          "severity": {
+            "enum": [
+              "Blocker",
+              "Major",
+              "Minor"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finding_id",
+          "severity",
+          "statement",
+          "required_fix"
+        ],
+        "title": "ReviewFindingOut",
+        "type": "object"
+      },
       "ReviewIn": {
         "additionalProperties": false,
         "properties": {
@@ -4335,6 +4816,220 @@
           "status"
         ],
         "title": "ReviewIn",
+        "type": "object"
+      },
+      "ReviewRoundIn": {
+        "additionalProperties": false,
+        "description": "One review round, written by the reviewer (the caller). The server records the subject's content fingerprint.\nAn accepting verdict carries no Blocker or Major finding. Mode B: author != reviewer, roles AUTHOR and REVIEWER /\nSAFETY_MANAGER (database rule, migration 0028).",
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewFindingIn"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "review_ref": {
+            "anyOf": [
+              {
+                "pattern": "^REV-WP-[0-9]{2}-[0-9]{3,}-[A-Z0-9]+(-[A-Z0-9]+)*-R[0-9]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Ref"
+          },
+          "round": {
+            "minimum": 1.0,
+            "title": "Round",
+            "type": "integer"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,62}$",
+            "title": "Subject Kind",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "verdict": {
+            "enum": [
+              "ACCEPT",
+              "ACCEPT_WITH_OBSERVATIONS",
+              "REWORK_REQUIRED",
+              "REJECT"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_kind",
+          "subject_id",
+          "round",
+          "author_id",
+          "verdict"
+        ],
+        "title": "ReviewRoundIn",
+        "type": "object"
+      },
+      "ReviewRoundOut": {
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "independent": {
+            "description": "author_id != reviewer_id",
+            "title": "Independent",
+            "type": "boolean"
+          },
+          "review_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Ref"
+          },
+          "reviewed_at": {
+            "format": "date-time",
+            "title": "Reviewed At",
+            "type": "string"
+          },
+          "reviewer_id": {
+            "format": "uuid",
+            "title": "Reviewer Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "subject_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Subject Fingerprint",
+            "type": "string"
+          },
+          "subject_id": {
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_kind": {
+            "title": "Subject Kind",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "verdict": {
+            "enum": [
+              "ACCEPT",
+              "ACCEPT_WITH_OBSERVATIONS",
+              "REWORK_REQUIRED",
+              "REJECT"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "subject_kind",
+          "subject_id",
+          "subject_fingerprint",
+          "round",
+          "review_ref",
+          "author_id",
+          "reviewer_id",
+          "independent",
+          "verdict",
+          "summary",
+          "findings",
+          "reviewed_at"
+        ],
+        "title": "ReviewRoundOut",
+        "type": "object"
+      },
+      "ReviewRoundPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRoundOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ReviewRoundPage",
         "type": "object"
       },
       "RevisionIn": {
@@ -5898,6 +6593,211 @@
         "title": "StaleResultOut",
         "type": "object"
       },
+      "StandardClauseOut": {
+        "properties": {
+          "clause_id": {
+            "title": "Clause Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_products": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Work Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "clause_id",
+          "title",
+          "work_products"
+        ],
+        "title": "StandardClauseOut",
+        "type": "object"
+      },
+      "StandardOut": {
+        "properties": {
+          "clauses": {
+            "items": {
+              "$ref": "#/components/schemas/StandardClauseOut"
+            },
+            "title": "Clauses",
+            "type": "array"
+          },
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "fmeda_targets": {
+            "items": {
+              "$ref": "#/components/schemas/FmedaTargetOut"
+            },
+            "title": "Fmeda Targets",
+            "type": "array"
+          },
+          "package_id": {
+            "enum": [
+              "iso26262",
+              "aspice"
+            ],
+            "title": "Package Id",
+            "type": "string"
+          },
+          "tailoring": {
+            "items": {
+              "$ref": "#/components/schemas/TailoringRowOut"
+            },
+            "title": "Tailoring",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "work_products": {
+            "items": {
+              "$ref": "#/components/schemas/StandardWorkProductOut"
+            },
+            "title": "Work Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "package_id",
+          "version",
+          "title",
+          "edition",
+          "content_hash",
+          "clauses",
+          "work_products",
+          "tailoring",
+          "fmeda_targets"
+        ],
+        "title": "StandardOut",
+        "type": "object"
+      },
+      "StandardPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StandardSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "StandardPage",
+        "type": "object"
+      },
+      "StandardSummaryOut": {
+        "properties": {
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "edition": {
+            "title": "Edition",
+            "type": "string"
+          },
+          "package_id": {
+            "enum": [
+              "iso26262",
+              "aspice"
+            ],
+            "title": "Package Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package_id",
+          "version",
+          "title",
+          "edition",
+          "content_hash"
+        ],
+        "title": "StandardSummaryOut",
+        "type": "object"
+      },
+      "StandardWorkProductOut": {
+        "properties": {
+          "clause_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Clause Refs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "process_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SYS",
+                  "HWE",
+                  "SWE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Process Group"
+          },
+          "work_product_id": {
+            "title": "Work Product Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_product_id",
+          "name",
+          "clause_refs",
+          "process_group"
+        ],
+        "title": "StandardWorkProductOut",
+        "type": "object"
+      },
       "SystemRootIn": {
         "additionalProperties": false,
         "properties": {
@@ -5917,6 +6817,62 @@
           "package_ref"
         ],
         "title": "SystemRootIn",
+        "type": "object"
+      },
+      "TailoringRowOut": {
+        "properties": {
+          "by_level": {
+            "additionalProperties": {
+              "enum": [
+                "++",
+                "+",
+                "o"
+              ],
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "QM",
+                "ASIL_A",
+                "ASIL_B",
+                "ASIL_C",
+                "ASIL_D",
+                "SEooC"
+              ]
+            },
+            "title": "By Level",
+            "type": "object"
+          },
+          "clause_id": {
+            "title": "Clause Id",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "source_ref": {
+            "description": "Clause / table of the licensed text the row is taken from",
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "verification": {
+            "enum": [
+              "CHECKED_AGAINST_TEXT",
+              "OWNER_STATED"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clause_id",
+          "method",
+          "by_level",
+          "source_ref",
+          "verification"
+        ],
+        "title": "TailoringRowOut",
         "type": "object"
       },
       "TicketIn": {
@@ -6090,6 +7046,467 @@
         "title": "TopologyPage",
         "type": "object"
       },
+      "TraceConfirmationIn": {
+        "additionalProperties": false,
+        "description": "Clears a suspect mark. ``change_id`` must be the link's ``suspect_change_id``; in Mode B the caller holds REVIEWER\nor SAFETY_MANAGER and is not the user who made the change.",
+        "properties": {
+          "change_id": {
+            "format": "uuid",
+            "title": "Change Id",
+            "type": "string"
+          },
+          "rationale": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "change_id",
+          "rationale"
+        ],
+        "title": "TraceConfirmationIn",
+        "type": "object"
+      },
+      "TraceConfirmationOut": {
+        "properties": {
+          "change_id": {
+            "format": "uuid",
+            "title": "Change Id",
+            "type": "string"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "confirmed_by": {
+            "format": "uuid",
+            "title": "Confirmed By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "trace_link_id": {
+            "format": "uuid",
+            "title": "Trace Link Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trace_link_id",
+          "change_id",
+          "confirmed_by",
+          "rationale",
+          "confirmed_at"
+        ],
+        "title": "TraceConfirmationOut",
+        "type": "object"
+      },
+      "TraceLinkIn": {
+        "additionalProperties": false,
+        "description": "A new authored trace link; both ends are entities of the revision. The server records the source's current\ncontent fingerprint; a new link is never suspect.",
+        "properties": {
+          "link_type": {
+            "enum": [
+              "DERIVES_FROM",
+              "ALLOCATED_TO",
+              "SATISFIED_BY",
+              "REALISES",
+              "IMPLEMENTS",
+              "ALLOCATES",
+              "VERIFIED_BY",
+              "EVIDENCED_BY",
+              "SUPERSEDES"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_kind": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,62}$",
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,62}$",
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link_type",
+          "source_kind",
+          "source_id",
+          "target_kind",
+          "target_id"
+        ],
+        "title": "TraceLinkIn",
+        "type": "object"
+      },
+      "TraceLinkOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_suspect": {
+            "title": "Is Suspect",
+            "type": "boolean"
+          },
+          "link_type": {
+            "enum": [
+              "DERIVES_FROM",
+              "ALLOCATED_TO",
+              "SATISFIED_BY",
+              "REALISES",
+              "IMPLEMENTS",
+              "ALLOCATES",
+              "VERIFIED_BY",
+              "EVIDENCED_BY",
+              "SUPERSEDES"
+            ],
+            "title": "Link Type",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "source_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Fingerprint",
+            "type": "string"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "suspect_change_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suspect Change Id"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "link_type",
+          "source_kind",
+          "source_id",
+          "target_kind",
+          "target_id",
+          "source_fingerprint",
+          "is_suspect",
+          "suspect_change_id",
+          "created_by",
+          "created_at"
+        ],
+        "title": "TraceLinkOut",
+        "type": "object"
+      },
+      "TraceLinkPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraceLinkOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "TraceLinkPage",
+        "type": "object"
+      },
+      "VModelBoardOut": {
+        "description": "``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``).",
+        "properties": {
+          "asil_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D",
+                  "SEooC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil Level"
+          },
+          "compliance_profile": {
+            "enum": [
+              "GENERAL_PE",
+              "AUTOMOTIVE_ISO26262_ASPICE"
+            ],
+            "title": "Compliance Profile",
+            "type": "string"
+          },
+          "release_blockers": {
+            "description": "Mode B reasons a RELEASE freeze is blocked now (suspect links, missing reviews or approvals); empty in Mode A",
+            "items": {
+              "type": "string"
+            },
+            "title": "Release Blockers",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/VModelStageOut"
+            },
+            "maxItems": 7,
+            "minItems": 7,
+            "title": "Stages",
+            "type": "array"
+          },
+          "suspect_link_count": {
+            "minimum": 0.0,
+            "title": "Suspect Link Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision_id",
+          "compliance_profile",
+          "asil_level",
+          "stages",
+          "suspect_link_count",
+          "release_blockers"
+        ],
+        "title": "VModelBoardOut",
+        "type": "object"
+      },
+      "VModelItemOut": {
+        "properties": {
+          "asil": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_kind": {
+            "title": "Entity Kind",
+            "type": "string"
+          },
+          "label": {
+            "description": "Human key of the item, e.g. the requirement key or the design path",
+            "title": "Label",
+            "type": "string"
+          },
+          "latest_round": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Round"
+          },
+          "process_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SYS",
+                  "HWE",
+                  "SWE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Process Group"
+          },
+          "review_state": {
+            "enum": [
+              "NOT_REVIEWED",
+              "IN_REWORK",
+              "ACCEPTED",
+              "APPROVED",
+              "SELF_APPROVED",
+              "REJECTED",
+              "STALE"
+            ],
+            "title": "Review State",
+            "type": "string"
+          },
+          "suspect_links_in": {
+            "description": "Suspect links whose target is this item",
+            "minimum": 0.0,
+            "title": "Suspect Links In",
+            "type": "integer"
+          },
+          "suspect_links_out": {
+            "description": "Suspect links whose source is this item",
+            "minimum": 0.0,
+            "title": "Suspect Links Out",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "entity_kind",
+          "label",
+          "process_group",
+          "asil",
+          "suspect_links_in",
+          "suspect_links_out",
+          "review_state",
+          "latest_round"
+        ],
+        "title": "VModelItemOut",
+        "type": "object"
+      },
+      "VModelStageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VModelItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "v_stage": {
+            "enum": [
+              "V-REQ",
+              "V-ARCH",
+              "V-DESIGN",
+              "V-IMPL",
+              "V-UNIT",
+              "V-INT",
+              "V-SYS"
+            ],
+            "title": "V Stage",
+            "type": "string"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "V-REQ",
+                  "V-ARCH",
+                  "V-DESIGN",
+                  "V-IMPL",
+                  "V-UNIT",
+                  "V-INT",
+                  "V-SYS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ADR-089 §2a pairing; None for V-IMPL",
+            "title": "Verified By"
+          }
+        },
+        "required": [
+          "v_stage",
+          "verified_by",
+          "items"
+        ],
+        "title": "VModelStageOut",
+        "type": "object"
+      },
       "ValidationOut": {
         "properties": {
           "findings": {
@@ -6249,6 +7666,34 @@
       "VariantIn": {
         "additionalProperties": false,
         "properties": {
+          "asil_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D",
+                  "SEooC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil Level"
+          },
+          "compliance_profile": {
+            "default": "GENERAL_PE",
+            "enum": [
+              "GENERAL_PE",
+              "AUTOMOTIVE_ISO26262_ASPICE"
+            ],
+            "title": "Compliance Profile",
+            "type": "string"
+          },
           "variant_code": {
             "minLength": 1,
             "title": "Variant Code",
@@ -6263,10 +7708,48 @@
       },
       "VariantOut": {
         "properties": {
+          "asil_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D",
+                  "SEooC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil Level"
+          },
+          "compliance_profile": {
+            "enum": [
+              "GENERAL_PE",
+              "AUTOMOTIVE_ISO26262_ASPICE"
+            ],
+            "title": "Compliance Profile",
+            "type": "string"
+          },
           "product_id": {
             "format": "uuid",
             "title": "Product Id",
             "type": "string"
+          },
+          "profile_decision_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Decision Ref"
           },
           "variant_code": {
             "title": "Variant Code",
@@ -6281,7 +7764,10 @@
         "required": [
           "variant_id",
           "product_id",
-          "variant_code"
+          "variant_code",
+          "compliance_profile",
+          "asil_level",
+          "profile_decision_ref"
         ],
         "title": "VariantOut",
         "type": "object"
@@ -6366,6 +7852,164 @@
           "mismatches"
         ],
         "title": "VerificationOut",
+        "type": "object"
+      },
+      "WorkProductTagIn": {
+        "additionalProperties": false,
+        "description": "``PUT /revisions/{revision_id}/work-products/{entity_id}/tag``.",
+        "properties": {
+          "asil": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil"
+          },
+          "base_practice": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Practice"
+          },
+          "entity_kind": {
+            "pattern": "^[A-Z][A-Z0-9_]{0,62}$",
+            "title": "Entity Kind",
+            "type": "string"
+          },
+          "process_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SYS",
+                  "HWE",
+                  "SWE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Process Group"
+          },
+          "v_stage": {
+            "enum": [
+              "V-REQ",
+              "V-ARCH",
+              "V-DESIGN",
+              "V-IMPL",
+              "V-UNIT",
+              "V-INT",
+              "V-SYS"
+            ],
+            "title": "V Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_kind",
+          "v_stage"
+        ],
+        "title": "WorkProductTagIn",
+        "type": "object"
+      },
+      "WorkProductTagOut": {
+        "properties": {
+          "asil": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil"
+          },
+          "base_practice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Practice"
+          },
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_kind": {
+            "title": "Entity Kind",
+            "type": "string"
+          },
+          "process_group": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SYS",
+                  "HWE",
+                  "SWE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Process Group"
+          },
+          "v_stage": {
+            "enum": [
+              "V-REQ",
+              "V-ARCH",
+              "V-DESIGN",
+              "V-IMPL",
+              "V-UNIT",
+              "V-INT",
+              "V-SYS"
+            ],
+            "title": "V Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "entity_kind",
+          "v_stage",
+          "process_group",
+          "base_practice",
+          "asil"
+        ],
+        "title": "WorkProductTagOut",
         "type": "object"
       },
       "WrittenOut": {
@@ -7858,6 +9502,145 @@
         ]
       }
     },
+    "/api/v1/memberships": {
+      "get": {
+        "operationId": "list_memberships_api_v1_memberships_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the tenant's members and roles (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/memberships/{user_id}/roles": {
+      "put": {
+        "operationId": "put_membership_roles_api_v1_memberships__user_id__roles_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipRolesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Replace a member's RBAC roles (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/methods": {
       "get": {
         "operationId": "list_methods_api_v1_methods_get",
@@ -9241,6 +11024,170 @@
         "summary": "Resolve one analysis of the plan to a method and pin it in lockfile C (NEW, S2-METH; D.11.1)",
         "tags": [
           "methods"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/approvals": {
+      "get": {
+        "operationId": "list_approvals_api_v1_revisions__revision_id__approvals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List approvals (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      },
+      "post": {
+        "operationId": "create_approval_api_v1_revisions__revision_id__approvals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Sign off a work product (the caller is the approver) (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
         ]
       }
     },
@@ -11243,6 +13190,170 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/reviews": {
+      "get": {
+        "operationId": "list_reviews_api_v1_revisions__revision_id__reviews_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRoundPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List review rounds (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      },
+      "post": {
+        "operationId": "create_review_api_v1_revisions__revision_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRoundIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Record a review round with its findings (the caller is the reviewer) (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/rule-instances": {
       "delete": {
         "operationId": "delete_rule_instances_api_v1_revisions__revision_id__rule_instances_delete",
@@ -12072,6 +14183,499 @@
         "summary": "Create the system root object 'sys' (NEW N-98)",
         "tags": [
           "structure"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/trace-links": {
+      "get": {
+        "operationId": "list_trace_links_api_v1_revisions__revision_id__trace_links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "suspect_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Suspect Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Links whose source or target is this item",
+            "in": "query",
+            "name": "item_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Links whose source or target is this item",
+              "title": "Item Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceLinkPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List trace links of a revision (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      },
+      "post": {
+        "operationId": "create_trace_link_api_v1_revisions__revision_id__trace_links_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Create a trace link (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/trace-links/{link_id}": {
+      "delete": {
+        "operationId": "delete_trace_link_api_v1_revisions__revision_id__trace_links__link_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Delete a trace link (re-trace) (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/trace-links/{link_id}/confirmations": {
+      "post": {
+        "operationId": "confirm_trace_link_api_v1_revisions__revision_id__trace_links__link_id__confirmations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "link_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Link Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceConfirmationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceConfirmationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Confirm a suspect trace link (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/vmodel": {
+      "get": {
+        "operationId": "get_vmodel_board_api_v1_revisions__revision_id__vmodel_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VModelBoardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "V-model board of a revision: seven stages, suspect links, review states (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/work-products/{entity_id}/tag": {
+      "put": {
+        "operationId": "put_work_product_tag_api_v1_revisions__revision_id__work_products__entity_id__tag_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkProductTagIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProductTagOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Set a work product's V-model stage, ASPICE group and ASIL (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
         ]
       }
     },
@@ -12945,6 +15549,147 @@
         ]
       }
     },
+    "/api/v1/standards": {
+      "get": {
+        "operationId": "list_standards_api_v1_standards_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the loaded standard packages (PH-05 WT-2; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "standards"
+        ]
+      }
+    },
+    "/api/v1/standards/{package_id}/{version}": {
+      "get": {
+        "operationId": "get_standard_api_v1_standards__package_id___version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "enum": [
+                "iso26262",
+                "aspice"
+              ],
+              "title": "Package Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read one standard package: clauses, work products, tailoring, FMEDA targets (PH-05 WT-2; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "standards"
+        ]
+      }
+    },
     "/api/v1/topologies": {
       "get": {
         "operationId": "list_topologies_api_v1_topologies_get",
@@ -13069,6 +15814,71 @@
           }
         },
         "summary": "Read a variant (NEW N-97)",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/variants/{variant_id}/compliance-profile": {
+      "put": {
+        "operationId": "set_compliance_profile_api_v1_variants__variant_id__compliance_profile_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "variant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Variant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompliancePolicyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Set a variant's compliance profile and ASIL level (NEW, PH-05-CONTRACT; ADR-089 §4, ADR-090)",
         "tags": [
           "workspace"
         ]

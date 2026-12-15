@@ -20,6 +20,7 @@ from peep.api.models import (
     VariantOut,
     VariantPage,
 )
+from peep.api.models_ph05 import CompliancePolicyIn
 from peep.workspace.ports import Product, Project, Variant
 from peep.workspace.service import WorkspaceServiceImpl
 
@@ -39,7 +40,9 @@ def _product(p: Product) -> ProductOut:
 
 
 def _variant(v: Variant) -> VariantOut:
-    return VariantOut(variant_id=v.id, product_id=v.product_id, variant_code=v.variant_code)
+    return VariantOut(variant_id=v.id, product_id=v.product_id, variant_code=v.variant_code,
+                      compliance_profile=v.compliance_profile, asil_level=v.asil_level,
+                      profile_decision_ref=v.profile_decision_ref)
 
 
 @router.post("/projects", status_code=201, response_model=ProjectOut, summary="Create a project (N.2)")
@@ -77,7 +80,8 @@ def get_product(product_id: UUID, s: SessionDep) -> ProductOut:
 @router.post("/products/{product_id}/variants", status_code=201, response_model=VariantOut,
              summary="Create a product variant (N.2)")
 def create_variant(product_id: UUID, body: VariantIn, s: SessionDep) -> VariantOut:
-    return _variant(_svc(s).create_variant(s.ctx, product_id, body.variant_code))
+    return _variant(_svc(s).create_variant(s.ctx, product_id, body.variant_code, body.compliance_profile,
+                                           body.asil_level))
 
 
 @router.get("/products/{product_id}/variants", response_model=VariantPage, summary="List variants (NEW N-97)")
@@ -89,3 +93,10 @@ def list_variants(product_id: UUID, p: PageDep, s: SessionDep) -> VariantPage:
 @router.get("/variants/{variant_id}", response_model=VariantOut, summary="Read a variant (NEW N-97)")
 def get_variant(variant_id: UUID, s: SessionDep) -> VariantOut:
     return _variant(_svc(s).get_variant(s.ctx, variant_id))
+
+
+@router.put("/variants/{variant_id}/compliance-profile", response_model=VariantOut,
+            summary="Set a variant's compliance profile and ASIL level (NEW, PH-05-CONTRACT; ADR-089 §4, ADR-090)")
+def set_compliance_profile(variant_id: UUID, body: CompliancePolicyIn, s: SessionDep) -> VariantOut:
+    return _variant(_svc(s).set_compliance_profile(s.ctx, variant_id, body.compliance_profile, body.asil_level,
+                                                   body.decision_ref))

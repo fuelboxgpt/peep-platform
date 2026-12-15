@@ -37,9 +37,18 @@ class Product:
 
 @dataclass(frozen=True)
 class Variant:
+    """A product variant and the compliance profile that governs its revisions (ADR-089 §4; asil_level ADR-090)."""
+
     id: UUID
     product_id: UUID
     variant_code: str
+    compliance_profile: str = "GENERAL_PE"
+    asil_level: str | None = None
+    profile_decision_ref: str | None = None
+
+
+COMPLIANCE_PROFILES = ("GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE")
+ASIL_LEVELS = ("QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "SEooC")
 
 
 class WorkspaceService(Protocol):
@@ -81,9 +90,20 @@ class WorkspaceService(Protocol):
         """
         ...
 
-    def create_variant(self, ctx: CallContext, product_id: UUID, variant_code: str) -> Variant:
-        """Timeout: 5 s.
+    def create_variant(self, ctx: CallContext, product_id: UUID, variant_code: str,
+                       compliance_profile: str = "GENERAL_PE", asil_level: str | None = None) -> Variant:
+        """New variant; GENERAL_PE (no ASIL level) unless stated. Mode B needs an ASIL level, Mode A has none.
+        Timeout: 5 s.
         Errors: REQ_SCHEMA_INVALID, RESOURCE_NOT_FOUND, RESOURCE_EXISTS, DEADLINE_EXCEEDED, OPERATION_CANCELLED
+        """
+        ...
+
+    def set_compliance_profile(self, ctx: CallContext, variant_id: UUID, compliance_profile: str,
+                               asil_level: str | None, decision_ref: str | None = None) -> Variant:
+        """Change the variant's profile (affects revisions created afterwards, ADR-089 §4). Mode B → Mode A needs a
+        new owner decision record ``decision_ref`` (``ADR-nnn`` / ``DR-nnn``). Audited. Timeout: 5 s.
+        Errors: REQ_SCHEMA_INVALID, RESOURCE_NOT_FOUND, COMPLIANCE_PROFILE_CHANGE_REFUSED, DEADLINE_EXCEEDED,
+        OPERATION_CANCELLED
         """
         ...
 

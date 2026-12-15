@@ -1,0 +1,15 @@
+{
+  "package": "iso26262",
+  "version": "0.0.1",
+  "package_type": "STANDARD",
+  "change_class": "MAJOR",
+  "standard": "FIXTURE standard",
+  "edition": "FIXTURE edition",
+  "title": "FIXTURE package: shape only, no standard content",
+  "clauses": [{"clause_id": "FIXTURE-1", "title": "FIXTURE clause", "v_stage": "V-REQ", "source_ref": "FIXTURE"}],
+  "work_products": [{"work_product_id": "FIXTURE-WP-1", "name": "FIXTURE work product", "clause_refs": ["FIXTURE-1"],
+                     "source_ref": "FIXTURE"}],
+  "tailoring": [{"clause_id": "FIXTURE-1", "method": "FIXTURE method", "by_level": {"QM": "o", "SEooC": "+"},
+                 "source_ref": "FIXTURE", "verification": "OWNER_STATED"}],
+  "fmeda_targets": []
+}

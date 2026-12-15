@@ -20,6 +20,7 @@ from peep.api.identity import LocalIdentity, is_loopback_host
 from peep.api.models import ProblemOut
 from peep.api.routes import (
     catalogue,
+    compliance,
     components,
     methods,
     packages,
@@ -28,6 +29,7 @@ from peep.api.routes import (
     revisions,
     runs,
     selection,
+    standards,
     structure,
     system,
     ui,
@@ -91,7 +93,7 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
     app.add_exception_handler(Exception, errors.on_unexpected)
     for r in (system.router, workspace.router, packages.router, catalogue.router, revisions.router, structure.router,
               parameters.router, methods.router, requirements.router, runs.router, components.router,
-              selection.router):
+              selection.router, compliance.router, standards.router):      # last two: PH-05 contract lock
         app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
     app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # only / and /assets/{name}; cannot shadow /api/v1
     return app

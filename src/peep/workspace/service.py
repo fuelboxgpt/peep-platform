@@ -7,6 +7,7 @@ transaction (Rev 3.0 N.5 / D23 "command transaction with audit").
 
 from __future__ import annotations
 
+import re
 import uuid
 from uuid import UUID
 
@@ -15,7 +16,23 @@ import psycopg
 from peep.db.session import unit_of_work
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
-from peep.workspace.ports import Product, Project, Variant
+from peep.workspace.ports import ASIL_LEVELS, COMPLIANCE_PROFILES, Product, Project, Variant
+
+_VARIANT_COLS = "variant_id, product_id, variant_code, compliance_profile, asil_level, profile_decision_ref"
+_DECISION_REF = re.compile(r"^(ADR|DR)-[0-9]{3,}$")
+
+
+def _profile(compliance_profile: str, asil_level: str | None) -> None:
+    """Mode B carries an ASIL level, Mode A none (also a CHECK in migration 0026; checked here for a clear error)."""
+    if compliance_profile not in COMPLIANCE_PROFILES:
+        raise PortError("REQ_SCHEMA_INVALID", f"compliance_profile must be one of {', '.join(COMPLIANCE_PROFILES)}",
+                        details={"field": "compliance_profile"})
+    if asil_level is not None and asil_level not in ASIL_LEVELS:
+        raise PortError("REQ_SCHEMA_INVALID", f"asil_level must be one of {', '.join(ASIL_LEVELS)}",
+                        details={"field": "asil_level"})
+    if (compliance_profile == "AUTOMOTIVE_ISO26262_ASPICE") != (asil_level is not None):
+        raise PortError("REQ_SCHEMA_INVALID", "asil_level is given for AUTOMOTIVE_ISO26262_ASPICE and only for it",
+                        details={"field": "asil_level"})
 
 
 def _text(value: str, field: str) -> str:
@@ -117,24 +134,27 @@ class WorkspaceServiceImpl:
         return [Product(*r) for r in rows]
 
     # ------------------------------------------------------------------ variants
-    def create_variant(self, ctx: CallContext, product_id: UUID, variant_code: str) -> Variant:
+    def create_variant(self, ctx: CallContext, product_id: UUID, variant_code: str,
+                       compliance_profile: str = "GENERAL_PE", asil_level: str | None = None) -> Variant:
         ctx.with_budget(5).check("create_variant")
         code = _text(variant_code, "variant_code")
+        _profile(compliance_profile, asil_level)
 
         def run(c):
             if not c.execute("SELECT 1 FROM ws.product WHERE product_id = %s", (product_id,)).fetchone():
                 raise PortError("RESOURCE_NOT_FOUND", f"product {product_id} not found")
             vid = uuid.uuid4()
-            c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code) VALUES (%s,%s,%s,%s)",
-                      (self.tenant, vid, product_id, code))
+            c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, "
+                      "compliance_profile, asil_level) VALUES (%s,%s,%s,%s,%s,%s)",
+                      (self.tenant, vid, product_id, code, compliance_profile, asil_level))
             self._audit(c, ctx, "CREATE_VARIANT", "PRODUCT_VARIANT", vid)
-            return Variant(vid, product_id, code)
+            return Variant(vid, product_id, code, compliance_profile, asil_level)
         return self._insert(ctx, "variant", run)
 
     def get_variant(self, ctx: CallContext, variant_id: UUID) -> Variant:
         ctx.with_budget(5).check("get_variant")
         with self._uow() as c:
-            row = c.execute("SELECT variant_id, product_id, variant_code FROM ws.product_variant WHERE variant_id = %s",
+            row = c.execute(f"SELECT {_VARIANT_COLS} FROM ws.product_variant WHERE variant_id = %s",
                             (variant_id,)).fetchone()
         if not row:
             raise PortError("RESOURCE_NOT_FOUND", f"variant {variant_id} not found")
@@ -145,6 +165,23 @@ class WorkspaceServiceImpl:
         with self._uow() as c:
             if not c.execute("SELECT 1 FROM ws.product WHERE product_id = %s", (product_id,)).fetchone():
                 raise PortError("RESOURCE_NOT_FOUND", f"product {product_id} not found")
-            rows = c.execute("SELECT variant_id, product_id, variant_code FROM ws.product_variant WHERE product_id = %s "
+            rows = c.execute(f"SELECT {_VARIANT_COLS} FROM ws.product_variant WHERE product_id = %s "
                              "ORDER BY variant_code, variant_id", (product_id,)).fetchall()
         return [Variant(*r) for r in rows]
+
+    def set_compliance_profile(self, ctx: CallContext, variant_id: UUID, compliance_profile: str,
+                               asil_level: str | None, decision_ref: str | None = None) -> Variant:
+        ctx.with_budget(5).check("set_compliance_profile")
+        _profile(compliance_profile, asil_level)
+        if decision_ref is not None and not _DECISION_REF.match(decision_ref):
+            raise PortError("REQ_SCHEMA_INVALID", "decision_ref must be ADR-nnn or DR-nnn", details={"field": "decision_ref"})
+        with self._uow() as c:
+            # decision_ref None keeps the stored reference; the trigger refuses Mode B -> Mode A without a new one
+            row = c.execute(f"UPDATE ws.product_variant SET compliance_profile = %s, asil_level = %s, "
+                            f"profile_decision_ref = coalesce(%s, profile_decision_ref) WHERE variant_id = %s "
+                            f"RETURNING {_VARIANT_COLS}",
+                            (compliance_profile, asil_level, decision_ref, variant_id)).fetchone()
+            if not row:
+                raise PortError("RESOURCE_NOT_FOUND", f"variant {variant_id} not found")
+            self._audit(c, ctx, "SET_COMPLIANCE_PROFILE", "PRODUCT_VARIANT", variant_id)
+        return Variant(*row)

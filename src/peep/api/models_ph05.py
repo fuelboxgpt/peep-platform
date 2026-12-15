@@ -1,0 +1,311 @@
+"""PH-05 locked API contract: compliance profile, RBAC, trace links and suspect marks, V-model board, reviews and
+approvals, versioned standards — task PH-05-CONTRACT (ADR-089 §2, §2a, §4, §8; ADR-090 PROPOSED).
+
+These bodies are the contract the three PH-05 worktrees build against (tasks/PH-05/STAGE_PLAN.md). They change only
+by a contract amendment on ``main``, never inside a worktree. Value sets equal the CHECK constraints of migrations
+0026–0028. The routes that use them are in ``routes/compliance.py`` (WT-1) and ``routes/standards.py`` (WT-2).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, field_validator
+
+from peep.api.models import Strict
+
+# ------------------------------------------------------------------ value sets (migrations 0026–0028)
+ComplianceProfile = Literal["GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"]
+AsilLevel = Literal["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "SEooC"]          # variant level (ADR-090)
+Asil = Literal["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D"]                        # work product (ADR-089 §4)
+Role = Literal["AUTHOR", "REVIEWER", "SAFETY_MANAGER", "APPROVER"]
+VStage = Literal["V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS"]   # ADR-089 §2a, in V order
+ProcessGroup = Literal["SYS", "HWE", "SWE"]
+LinkType = Literal["DERIVES_FROM", "ALLOCATED_TO", "SATISFIED_BY", "REALISES", "IMPLEMENTS", "ALLOCATES",
+                   "VERIFIED_BY", "EVIDENCED_BY", "SUPERSEDES"]                     # Rev 3.0 P.1 (PROPOSED vocabulary)
+Verdict = Literal["ACCEPT", "ACCEPT_WITH_OBSERVATIONS", "REWORK_REQUIRED", "REJECT"]
+Severity = Literal["Blocker", "Major", "Minor"]
+Decision = Literal["APPROVED", "SELF_APPROVED", "REJECTED"]
+ApprovalRole = Literal["APPROVER", "SAFETY_MANAGER"]
+ReviewState = Literal["NOT_REVIEWED", "IN_REWORK", "ACCEPTED", "APPROVED", "SELF_APPROVED", "REJECTED", "STALE"]
+Fingerprint = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+EntityKind = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{0,62}$")]
+DecisionRef = Annotated[str, Field(pattern=r"^(ADR|DR)-[0-9]{3,}$")]
+
+V_STAGES: tuple[str, ...] = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS")
+
+
+# ------------------------------------------------------------------ MOD-02 compliance profile (built in the lock)
+class CompliancePolicyIn(Strict):
+    """``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A
+    needs ``decision_ref``, a new owner decision record (ADR-089 Q-4 a)."""
+
+    compliance_profile: ComplianceProfile
+    asil_level: AsilLevel | None = None
+    decision_ref: DecisionRef | None = None
+
+
+# ------------------------------------------------------------------ MOD-01 RBAC (WT-1)
+class MembershipOut(BaseModel):
+    user_id: UUID
+    display_name: str
+    roles: list[Role]
+
+
+class MembershipPage(BaseModel):
+    items: list[MembershipOut]
+    next_cursor: str | None
+
+
+class MembershipRolesIn(Strict):
+    """``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set)."""
+
+    roles: list[Role] = Field(max_length=4)
+
+    @field_validator("roles")
+    @classmethod
+    def _distinct(cls, v: list[str]) -> list[str]:
+        if len(set(v)) != len(v):
+            raise ValueError("roles must be distinct")
+        return v
+
+
+# ------------------------------------------------------------------ MOD-14 trace links and suspect marks (WT-1)
+class TraceLinkIn(Strict):
+    """A new authored trace link; both ends are entities of the revision. The server records the source's current
+    content fingerprint; a new link is never suspect."""
+
+    link_type: LinkType
+    source_kind: EntityKind
+    source_id: UUID
+    target_kind: EntityKind
+    target_id: UUID
+
+
+class TraceLinkOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    link_type: LinkType
+    source_kind: str
+    source_id: UUID
+    target_kind: str
+    target_id: UUID
+    source_fingerprint: Fingerprint
+    is_suspect: bool
+    suspect_change_id: UUID | None
+    created_by: UUID
+    created_at: datetime
+
+
+class TraceLinkPage(BaseModel):
+    items: list[TraceLinkOut]
+    next_cursor: str | None
+
+
+class TraceConfirmationIn(Strict):
+    """Clears a suspect mark. ``change_id`` must be the link's ``suspect_change_id``; in Mode B the caller holds REVIEWER
+    or SAFETY_MANAGER and is not the user who made the change."""
+
+    change_id: UUID
+    rationale: str = Field(min_length=1, max_length=4000)
+
+
+class TraceConfirmationOut(BaseModel):
+    id: UUID
+    trace_link_id: UUID
+    change_id: UUID
+    confirmed_by: UUID
+    rationale: str
+    confirmed_at: datetime
+
+
+# ------------------------------------------------------------------ V-model board (WT-1 serves, WT-3 shows)
+class WorkProductTagIn(Strict):
+    """``PUT /revisions/{revision_id}/work-products/{entity_id}/tag``."""
+
+    entity_kind: EntityKind
+    v_stage: VStage
+    process_group: ProcessGroup | None = None
+    base_practice: str | None = Field(default=None, min_length=1, max_length=40)
+    asil: Asil | None = None
+
+
+class WorkProductTagOut(BaseModel):
+    entity_id: UUID
+    entity_kind: str
+    v_stage: VStage
+    process_group: ProcessGroup | None
+    base_practice: str | None
+    asil: Asil | None
+
+
+class VModelItemOut(BaseModel):
+    entity_id: UUID
+    entity_kind: str
+    label: str = Field(description="Human key of the item, e.g. the requirement key or the design path")
+    process_group: ProcessGroup | None
+    asil: Asil | None
+    suspect_links_in: int = Field(ge=0, description="Suspect links whose target is this item")
+    suspect_links_out: int = Field(ge=0, description="Suspect links whose source is this item")
+    review_state: ReviewState
+    latest_round: int | None = Field(ge=1)
+
+
+class VModelStageOut(BaseModel):
+    v_stage: VStage
+    verified_by: VStage | None = Field(description="ADR-089 §2a pairing; None for V-IMPL")
+    items: list[VModelItemOut]
+
+
+class VModelBoardOut(BaseModel):
+    """``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``)."""
+
+    revision_id: UUID
+    compliance_profile: ComplianceProfile
+    asil_level: AsilLevel | None
+    stages: list[VModelStageOut] = Field(min_length=7, max_length=7)
+    suspect_link_count: int = Field(ge=0)
+    release_blockers: list[str] = Field(description="Mode B reasons a RELEASE freeze is blocked now (suspect links, "
+                                        "missing reviews or approvals); empty in Mode A")
+
+
+# ------------------------------------------------------------------ MOD-15 universal review and I3 (WT-1)
+class ReviewFindingIn(Strict):
+    finding_id: Annotated[str, Field(pattern=r"^FND-[0-9]{3,}$")]
+    severity: Severity
+    statement: str = Field(min_length=1, max_length=4000)
+    required_fix: str | None = Field(default=None, min_length=1, max_length=4000)
+
+
+class ReviewFindingOut(BaseModel):
+    finding_id: str
+    severity: Severity
+    statement: str
+    required_fix: str | None
+
+
+class ReviewRoundIn(Strict):
+    """One review round, written by the reviewer (the caller). The server records the subject's content fingerprint.
+    An accepting verdict carries no Blocker or Major finding. Mode B: author != reviewer, roles AUTHOR and REVIEWER /
+    SAFETY_MANAGER (database rule, migration 0028)."""
+
+    subject_kind: EntityKind
+    subject_id: UUID
+    round: int = Field(ge=1)
+    review_ref: Annotated[str, Field(pattern=r"^REV-WP-[0-9]{2}-[0-9]{3,}-[A-Z0-9]+(-[A-Z0-9]+)*-R[0-9]+$")] | None = None
+    author_id: UUID
+    verdict: Verdict
+    summary: str | None = Field(default=None, min_length=1, max_length=4000)
+    findings: list[ReviewFindingIn] = Field(default_factory=list)
+
+
+class ReviewRoundOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    subject_kind: str
+    subject_id: UUID
+    subject_fingerprint: Fingerprint
+    round: int
+    review_ref: str | None
+    author_id: UUID
+    reviewer_id: UUID
+    independent: bool = Field(description="author_id != reviewer_id")
+    verdict: Verdict
+    summary: str | None
+    findings: list[ReviewFindingOut]
+    reviewed_at: datetime
+
+
+class ReviewRoundPage(BaseModel):
+    items: list[ReviewRoundOut]
+    next_cursor: str | None
+
+
+class ApprovalIn(Strict):
+    """A sign-off by the caller. Rests on the latest review round with an accepting verdict; Mode B refuses
+    SELF_APPROVED and an approver who is the author, and needs the role (migration 0028)."""
+
+    subject_kind: EntityKind
+    subject_id: UUID
+    review_id: UUID | None = None
+    approval_role: ApprovalRole
+    decision: Decision
+    rationale: str | None = Field(default=None, min_length=1, max_length=4000)
+
+
+class ApprovalOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    subject_kind: str
+    subject_id: UUID
+    review_id: UUID | None
+    approver_id: UUID
+    approval_role: ApprovalRole
+    decision: Decision
+    rationale: str | None
+    decided_at: datetime
+    stale: bool = Field(description="The subject changed after the review the approval rests on (P.2 ST-6)")
+
+
+class ApprovalPage(BaseModel):
+    items: list[ApprovalOut]
+    next_cursor: str | None
+
+
+# ------------------------------------------------------------------ versioned standards (WT-2)
+# File format: contracts/schemas/domain/standard_package.schema.json. Content is authored from the licensed text with
+# clause and edition recorded; nothing here is a standard value (CLAUDE.md).
+Recommendation = Literal["++", "+", "o"]
+Verification = Literal["CHECKED_AGAINST_TEXT", "OWNER_STATED"]
+
+
+class StandardSummaryOut(BaseModel):
+    package_id: Literal["iso26262", "aspice"]
+    version: str
+    title: str
+    edition: str
+    content_hash: Fingerprint
+
+
+class StandardPage(BaseModel):
+    items: list[StandardSummaryOut]
+    next_cursor: str | None
+
+
+class StandardClauseOut(BaseModel):
+    clause_id: str
+    title: str
+    work_products: list[str]
+
+
+class StandardWorkProductOut(BaseModel):
+    work_product_id: str
+    name: str
+    clause_refs: list[str]
+    process_group: ProcessGroup | None
+
+
+class TailoringRowOut(BaseModel):
+    clause_id: str
+    method: str
+    by_level: dict[AsilLevel, Recommendation]
+    source_ref: str = Field(description="Clause / table of the licensed text the row is taken from")
+    verification: Verification
+
+
+class FmedaTargetOut(BaseModel):
+    asil: Literal["ASIL_B", "ASIL_C", "ASIL_D"]
+    spfm_min_pct: float | None = Field(ge=0, le=100)
+    lfm_min_pct: float | None = Field(ge=0, le=100)
+    pmhf_max_fit: float | None = Field(gt=0)
+    source_ref: str
+    verification: Verification
+
+
+class StandardOut(StandardSummaryOut):
+    clauses: list[StandardClauseOut]
+    work_products: list[StandardWorkProductOut]
+    tailoring: list[TailoringRowOut]
+    fmeda_targets: list[FmedaTargetOut]

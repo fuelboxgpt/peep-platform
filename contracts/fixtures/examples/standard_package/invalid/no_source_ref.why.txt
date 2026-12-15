@@ -1,0 +1,1 @@
+A clause without source_ref: every value names the clause or table of the licensed text it comes from (CLAUDE.md, ADR-090 item 6).

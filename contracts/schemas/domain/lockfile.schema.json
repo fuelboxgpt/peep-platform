@@ -76,7 +76,8 @@
               "METHOD",
               "RULE",
               "COMPONENT",
-              "BLOCK"
+              "BLOCK",
+              "STANDARD"
             ]
           },
           "depends_on": {
