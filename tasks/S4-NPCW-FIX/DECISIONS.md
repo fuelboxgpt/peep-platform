@@ -20,3 +20,15 @@ All PROPOSED, for the end-of-task card. Neither changes an owner answer; N-01 is
 
 Recorded for owner answer A: OI-206 "upgrade a design to a newer topology revision" (gate S5). Records of Q-2…Q-7 and
 DR-079 item 2: the records-only commit of this task (owner answer B a).
+
+## End-of-task card after review r1, owner answers 2026-12-15 (~10:40 IST), all (a)
+
+- **S4NPCWFIX-N-01 (a)** and **N-02 (a):** APPROVED as built (method `loss.switching_npc3l` 2.0.0; V_dc,hi below
+  V_dc,lo or not > 0 → PARAM_RANGE_VIOLATION with a note).
+- **R1 (a)** (PR-S4NPCWFIX-003): revision 1.2.0 stays selectable for new designs; recorded in OI-206 (a design on 1.2.0
+  computes switching losses at V_dc,lo, ~15 % low on the test design, with no note). Warning or hiding is S5 work.
+- **R2 (a)** (PR-S4NPCWFIX-004): OI-082, OI-086, OI-087, OI-099, OI-130, OI-131, OI-142, OI-145, OI-146 re-gated to S5
+  planning in this PR, records only, like the eighteen of Q-3.
+- **R3 (a)** (PR-S4NPCWFIX-006): new open issue, gate S5: check whether `ripple.dc_current_3l` must evaluate both
+  V_dc,lo and V_dc,hi (worst case not shown to be at V_dc,lo).
+- PR-S4NPCWFIX-001 (MINOR, DR-079 records) is fixed in the r1 fix round (records only).
