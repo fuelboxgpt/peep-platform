@@ -186,6 +186,25 @@ def test_the_hard_rule_and_the_bindings():
                  "BATTERY_DISCHARGE_ECM": (False, ["bat.cp_discharge_ecm"])}
 
 
+# ------------------------------------------------------------------------------------------- KB-5 (S4-NPCW-FIX)
+BOUND = {"p_load": "bat.string.p_load_ac", "t": "bat.string.t_backup", "e_nom": "bat.string.e_nom_installed",
+         "eta": "bat.string.eta_to_ac", "dod": "bat.string.dod", "k_rate": "bat.string.k_rate",
+         "k_temp": "bat.string.k_temp", "k_age": "bat.string.k_age", "p_bat": "bat.string.p_bat",
+         "q": "bat.string.capacity", "r_int": "bat.string.r_int", "v_oc0": "bat.string.v_oc0", "k_oc": "bat.string.k_oc",
+         "v_cut": "bat.string.v_cutoff", "soc_0": "bat.string.soc_start"}
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_kb5_each_battery_method_input_is_bound_to_its_own_definition(name):
+    """PR-S4ST-007, review plant 43 (``k_temp`` bound to ``bat.string.k_age``): every input of the three battery
+    methods reads the definition of its own name, written out by hand from G-05 and the S4-BAT definitions, on the
+    stage itself; no two inputs share a definition."""
+    ins = _methods()[name]["inputs"]
+    assert {i["name"]: i["definition"] for i in ins} == {i["name"]: BOUND[i["name"]] for i in ins}
+    assert {i["bind"] for i in ins} == {"self"}
+    assert len({i["definition"] for i in ins}) == len(ins)
+
+
 # ------------------------------------------------------------------------------------------- change set
 def _git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
