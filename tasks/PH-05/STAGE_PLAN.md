@@ -17,6 +17,8 @@ lock). Base: `main` after `task/PH-05-CONTRACT` is merged. IDs per ADR-089 §2: 
 **Lock rules.** No worktree edits a locked artefact. A needed change is a contract amendment: a small commit on `main`
 (owner approves), then each worktree rebases. Only WT-1 adds migrations (0029, 0030, … in its own linear chain), so
 `main` keeps one Alembic head (`tests/contracts/test_migration_heads.py`).
+When WT-1 or WT-2 builds a locked route it removes "501 until then" from that route's entry in
+`tests/api/test_api_contract.py` `ROUTE_MAP`, so the unknown-id 404 sweep (`tests/db/test_s2st_api.py`) covers it again.
 
 ## 2. Worktrees (zero file overlap)
 
