@@ -34,7 +34,7 @@ All registers in this part are generated from one data file (`registers/register
 
 {md_table(H['ADR'], ADR)}
 
-Every ADR has a full record in the repository (`docs/adr/DR-nnn.md`) with context, decision, consequences and the evidence behind it. This table is the index. ADR numbers not listed above are not allocated.
+Every ADR has a full record in the repository (`docs/adr/DR-nnn.md`; from ADR-089 on, `docs/adr/ADR-nnn-SLUG.md` in the same number space) with context, decision, consequences and the evidence behind it. This table is the index. ADR numbers not listed above are not allocated.
 
 ## T.2 Open decision register
 

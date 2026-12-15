@@ -50,12 +50,17 @@ def _field(text, label):
     return m.group(1).strip() if m else None
 
 
-ADR_FILES = sorted((ROOT / "docs" / "adr").glob("DR-*.md"))
+# DR-nnn.md, and from ADR-089 on ADR-nnn-SLUG.md (one number space; the register ID is ADR-nnn without the slug).
+ADR_FILES = sorted((ROOT / "docs" / "adr").glob("DR-*.md")) + sorted((ROOT / "docs" / "adr").glob("ADR-*.md"))
+ADR_FILE_ID = re.compile(r"^((?:DR|ADR)-\d{3,})(?:-[A-Z0-9]+)*$")
 
 
 @pytest.mark.parametrize("path", ADR_FILES, ids=[p.stem for p in ADR_FILES])
 def test_adr_file_status_and_gate_match_the_register(path):
-    row = _rows("ADR").get(path.stem)
+    m = ADR_FILE_ID.match(path.stem)
+    assert m, f"{path.name}: not DR-nnn.md or ADR-nnn-SLUG.md (ADR-089 §2)"
+    assert path.stem.startswith("DR-") or path.stem != m.group(1), f"{path.name}: an ADR file name carries a slug"
+    row = _rows("ADR").get(m.group(1))
     assert row is not None, f"{path.stem} has an ADR file but no row in register_data.ADR"
     text = path.read_text(encoding="utf-8")
     status, gate = _field(text, "Status"), _field(text, "Closure gate")
@@ -69,6 +74,15 @@ def test_adr_file_status_and_gate_match_the_register(path):
         f"{path.stem}: closure gate '{gate}' in the ADR file, '{row[7]}' in the register")
     assert _word(status) == _word(row[4]), (
         f"{path.stem}: status '{status}' in the ADR file, '{row[4]}' in the register")
+
+
+def test_adr_and_dr_share_one_number_space():
+    """ADR-089 §2: an ADR-nnn never reuses the number of a DR-nnn (or of another ADR)."""
+    ids = list(_rows("ADR"))
+    assert all(re.fullmatch(r"(?:DR|ADR)-\d{3,}", i) for i in ids), [i for i in ids if not re.fullmatch(r"(?:DR|ADR)-\d{3,}", i)]
+    numbers = [int(i.split("-")[1]) for i in ids]
+    assert len(numbers) == len(set(numbers)), sorted({n for n in numbers if numbers.count(n) > 1})
+    assert "ADR-089" in ids
 
 
 def _word(status):

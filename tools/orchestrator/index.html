@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PEEP Control Tower</title>
+<link rel="icon" href="data:,">
+<!-- Self-contained: no external scripts, fonts or images. Works offline on 127.0.0.1:8090. -->
+<style>
+  :root {
+    --bg: #f4f6f9; --panel: #ffffff; --ink: #172033; --muted: #5b6678; --faint: #8b95a5; --line: #e1e6ee;
+    --accent: #1f5fbf; --accent-soft: #e6eefb; --ok: #17803d; --ok-soft: #e3f4e9; --warn: #a35f00; --warn-soft: #fdf0dc;
+    --bad: #b42318; --bad-soft: #fde8e6; --chip: #eef1f6;
+    --opus: #6d4ad6; --fable: #c2410c; --sonnet: #0e7490; --other: #8b95a5;
+    --modeA: #1f5fbf; --modeB: #b42318;
+    --radius: 10px; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f141b; --panel: #171d26; --ink: #e6eaf1; --muted: #9aa4b5; --faint: #6f7a8c; --line: #28303c;
+            --accent: #6ea4ff; --accent-soft: #1b2a44; --ok: #4cc283; --ok-soft: #15301f; --warn: #e6a64a;
+            --warn-soft: #33270f; --bad: #ff7b72; --bad-soft: #3a1a18; --chip: #222a36;
+            --opus: #a58bff; --fable: #fb923c; --sonnet: #38bdf8; --modeA: #6ea4ff; --modeB: #ff7b72; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.45; }
+  a { color: var(--accent); }
+  code, .mono { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); } .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .add { color: var(--ok); } .del { color: var(--bad); }
+
+  /* top bar */
+  .top { position: sticky; top: 0; z-index: 20; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .top-in { display: flex; align-items: center; gap: 18px; padding: 10px 24px; max-width: 1480px; margin: 0 auto; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .brand svg { flex: none; }
+  .top nav { display: flex; gap: 2px; flex-wrap: wrap; }
+  .top nav a { text-decoration: none; color: var(--muted); padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+  .top nav a:hover { background: var(--chip); color: var(--ink); }
+  .spacer { flex: 1; }
+  .modeswitch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .modeswitch button { border: 0; background: transparent; color: var(--muted); padding: 6px 14px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  .modeswitch button.on[data-mode="A"] { background: var(--modeA); color: #fff; }
+  .modeswitch button.on[data-mode="B"] { background: var(--modeB); color: #fff; }
+  .stamp { font-size: 12px; color: var(--faint); }
+
+  main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 64px; }
+  .sec { margin-bottom: 28px; scroll-margin-top: 70px; }
+  .sec-h { display: flex; align-items: baseline; gap: 12px; margin: 0 0 4px; }
+  .sec-h .n { font-size: 12px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; width: 22px; height: 22px;
+              display: inline-flex; align-items: center; justify-content: center; flex: none; transform: translateY(-2px); }
+  .sec-h h2 { font-size: 18px; margin: 0; }
+  .sec-sub { color: var(--muted); margin: 0 0 12px 34px; max-width: 980px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+  .panel + .panel { margin-top: 14px; }
+  .panel h3 { font-size: 14px; margin: 0 0 10px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); gap: 14px; }
+  .grid2e { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 1100px) { .grid2, .grid2e { grid-template-columns: 1fr; } }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--chip); font-size: 12px; white-space: nowrap; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; }
+  .b-opus { background: var(--opus); } .b-fable { background: var(--fable); } .b-sonnet { background: var(--sonnet); } .b-other { background: var(--other); }
+  .b-A { background: var(--modeA); } .b-B { background: var(--modeB); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+
+  button.btn { background: var(--accent); color: #fff; border: 0; border-radius: 7px; padding: 7px 13px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+  button.btn.green { background: var(--ok); } button.btn.red { background: var(--bad); }
+  button.ghost { background: var(--chip); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; font: inherit; font-size: 12.5px; cursor: pointer; }
+  button.ghost:hover { border-color: var(--accent); }
+  button.ghost.danger { color: var(--bad); }
+  input, select, textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink); width: 100%; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--faint); }
+
+  /* toast */
+  #toast { position: fixed; right: 20px; bottom: 20px; max-width: 520px; padding: 10px 14px; border-radius: 8px; z-index: 50;
+           box-shadow: 0 6px 24px #0003; display: none; font-size: 13px; }
+  #toast.show { display: block; } #toast.info { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
+  #toast.err { background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); }
+
+  /* 1. V-model */
+  .vwrap svg { width: 100%; height: auto; display: block; }
+  .vbox { cursor: pointer; }
+  .vbox rect.card { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; transition: stroke .15s; }
+  .vbox:hover rect.card { stroke: var(--accent); }
+  .vbox.sel rect.card { stroke: var(--accent); stroke-width: 3; }
+  .vbox text { fill: var(--ink); font-family: inherit; }
+  .vbox .id { font-size: 11px; fill: var(--muted); font-family: Consolas, monospace; }
+  .vbox .nm { font-size: 14px; font-weight: 700; }
+  .varm { fill: none; stroke: var(--line); stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; }
+  .vflow { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 2 10; stroke-linecap: round; animation: flow 1.6s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -24; } }
+  @media (prefers-reduced-motion: reduce) { .vflow { animation: none; } }
+  .vver { stroke: var(--faint); stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .vlbl { font-size: 11px; fill: var(--muted); }
+  .gate circle { stroke-width: 2; }
+  .gate text { font-size: 10px; font-weight: 700; text-anchor: middle; }
+  .armtitle { font-size: 11px; font-weight: 700; letter-spacing: .08em; fill: var(--faint); }
+  .guide { border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 12px 14px; }
+  .guide h4 { margin: 0 0 2px; font-size: 15px; }
+  .guide ul { margin: 6px 0 0; padding-left: 18px; } .guide li { margin: 3px 0; }
+  .guide .lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; margin-top: 10px; }
+  .modecards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .modecard { border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; opacity: .62; transition: all .15s; }
+  .modecard.on { opacity: 1; } .modecard.on.A { border-color: var(--modeA); } .modecard.on.B { border-color: var(--modeB); }
+  .modecard h4 { margin: 0 0 6px; font-size: 13.5px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .modecard table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .modecard td { padding: 3px 0; vertical-align: top; border-bottom: 1px dashed var(--line); }
+  .modecard td:first-child { color: var(--muted); width: 42%; padding-right: 8px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+  /* 2. KPI cards */
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 1200px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; position: relative; overflow: hidden; }
+  .kpi .l { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi .v { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .kpi .s { font-size: 12px; color: var(--muted); min-height: 18px; }
+  .kpi .light { position: absolute; top: 14px; right: 14px; }
+  .bar { height: 8px; border-radius: 999px; background: var(--chip); overflow: hidden; display: flex; margin-top: 8px; }
+  .bar > i { display: block; height: 100%; }
+  .bar.tall { height: 14px; }
+
+  /* 3. swimlanes */
+  .lanes-head { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(260px, 1.1fr); gap: 14px; font-size: 11px; color: var(--faint);
+                padding: 0 4px 6px; }
+  .axis { display: flex; justify-content: space-between; }
+  .lane { display: grid; grid-template-columns: minmax(380px, 1fr) minmax(260px, 1.1fr); gap: 14px; align-items: stretch;
+          background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--modeA); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+  .lane.B { border-left-color: var(--modeB); }
+  @media (max-width: 900px) { .lane, .lanes-head { grid-template-columns: 1fr; } }
+  .lane-t { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .lane-t b { font-size: 15px; }
+  .lane-meta { font-size: 12.5px; color: var(--muted); margin: 4px 0 8px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row + .row { margin-top: 7px; }
+  .row .rl { font-size: 11px; color: var(--faint); width: 64px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+          padding: 3px 10px 3px 8px; font-size: 12px; cursor: pointer; color: var(--ink); font-family: inherit; }
+  .pill:hover { border-color: var(--accent); }
+  .launch { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 7px; padding: 5px 10px; font: inherit; font-size: 12.5px;
+            font-weight: 600; color: #fff; cursor: pointer; }
+  .launch.rec { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ring, var(--accent)); }
+  .timeline { position: relative; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%);
+              border-radius: 8px; min-height: 64px; border: 1px solid var(--line); }
+  .tl-bar { position: absolute; top: 12px; height: 16px; border-radius: 999px; background: var(--accent); opacity: .85; min-width: 6px; }
+  .tl-cap { position: absolute; left: 8px; bottom: 6px; font-size: 11.5px; color: var(--muted); right: 8px; }
+  .detail { background: var(--bg); border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: 12.5px; }
+  .detail table { width: 100%; border-collapse: collapse; } .detail td { padding: 2px 4px; }
+  details > summary { cursor: pointer; color: var(--accent); font-size: 12.5px; }
+  .newwt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; align-items: end; margin-top: 10px; }
+  @media (max-width: 900px) { .newwt { grid-template-columns: 1fr 1fr; } }
+  .empty { text-align: center; padding: 26px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); background: var(--panel); }
+
+  /* 4. charts */
+  .chart { display: grid; grid-template-columns: 170px 1fr 92px; gap: 6px 10px; align-items: center; font-size: 12.5px; }
+  .chart .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chart .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .hb { position: relative; height: 22px; }
+  .hb i { position: absolute; left: 0; height: 9px; border-radius: 4px; }
+  .hb i.e { top: 1px; background: var(--faint); opacity: .55; } .hb i.a { top: 12px; background: var(--accent); }
+  .hb i.a.over { background: var(--warn); }
+  .div { display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; height: 18px; }
+  .div .l { display: flex; justify-content: flex-end; } .div .r { display: flex; }
+  .div .mid { background: var(--faint); height: 100%; }
+  .div i { display: block; height: 12px; } .div .l i { background: var(--bad); border-radius: 4px 0 0 4px; } .div .r i { background: var(--ok); border-radius: 0 4px 4px 0; }
+  .cx { display: inline-block; min-width: 46px; text-align: center; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 700; }
+  .stack { display: flex; height: 16px; border-radius: 5px; overflow: hidden; background: var(--chip); }
+  .stack i { display: block; height: 100%; }
+  .audit { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .audit th, .audit td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .audit th { font-size: 11.5px; color: var(--muted); }
+  .url { display: block; overflow-wrap: anywhere; }
+
+  /* 5. gate */
+  .lights { display: flex; flex-direction: column; gap: 8px; }
+  .light-row { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .light-row .t { font-weight: 600; } .light-row .d { font-size: 12px; color: var(--muted); }
+  .tl3 { display: inline-flex; flex-direction: column; gap: 2px; background: #2a2f38; padding: 3px; border-radius: 6px; }
+  .tl3 i { width: 8px; height: 8px; border-radius: 50%; background: #4a515d; display: block; }
+  .tl3.g i:nth-child(3) { background: #34d058; box-shadow: 0 0 6px #34d058; }
+  .tl3.y i:nth-child(2) { background: #f5b400; box-shadow: 0 0 6px #f5b400; }
+  .tl3.r i:nth-child(1) { background: #f0453a; box-shadow: 0 0 6px #f0453a; }
+  .verdict { display: flex; align-items: center; gap: 14px; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+  .verdict.locked { background: var(--bad-soft); color: var(--bad); } .verdict.ready { background: var(--ok-soft); color: var(--ok); }
+  .verdict b { font-size: 16px; }
+  .ftable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .ftable th, .ftable td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .ftable th { font-size: 11.5px; color: var(--muted); }
+  .sev { font-weight: 700; } .sev.Blocker { color: var(--bad); } .sev.Major { color: var(--warn); } .sev.Minor { color: var(--muted); }
+  .filters { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .filters button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .rounds { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .round { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer; background: var(--panel); color: var(--ink); font-family: inherit; }
+  .round.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .log td, .log th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .log th { font-size: 11.5px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M3 4 L13 22 L23 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="13" cy="22" r="2.5" fill="currentColor"/></svg>
+    PEEP Control Tower
+  </div>
+  <nav>
+    <a href="#vmodel">V-model</a><a href="#kpi">Health</a><a href="#lanes">Worktrees</a><a href="#bench">AI delivery</a><a href="#gate">Release gate</a>
+  </nav>
+  <span class="spacer"></span>
+  <div class="modeswitch" role="group" aria-label="Compliance mode shown">
+    <button data-mode="A" class="on" title="Mode A — GENERAL_PE (UPS)">Mode A · General PE</button>
+    <button data-mode="B" title="Mode B — AUTOMOTIVE_ISO26262_ASPICE (BMS, charger)">Mode B · ISO 26262 + ASPICE</button>
+  </div>
+  <button class="ghost" id="refresh" title="Reload everything from git and the Claude Code transcripts">↻ Refresh</button>
+  <span class="stamp" id="stamp">loading…</span>
+</div></div>
+
+<main>
+  <!-- ============================================================ 1. V-model -->
+  <section class="sec" id="vmodel">
+    <div class="sec-h"><span class="n">1</span><h2>Dual-mode V-model pipeline</h2></div>
+    <p class="sec-sub">Work flows down the left arm (specify), is built at the bottom, and climbs the right arm (verify). Each
+      right-arm stage checks the left-arm stage opposite it. Stages are labelled <code>V-…</code>; <code>PH-NN</code> always
+      means a roadmap phase (ADR-089 §2a), so a work package in phase PH-05 passes through every stage V-REQ…V-SYS. Click any stage to see what it needs and what unlocks the next
+      gate. Switch the mode at the top right to compare the general and automotive rules.</p>
+    <div class="grid2">
+      <div class="panel vwrap" style="align-self:start">
+        <svg id="vsvg" viewBox="0 0 960 400" role="img" aria-label="V-model with seven stages and six gates"></svg>
+        <div class="legend">
+          <span><svg width="22" height="10"><line x1="0" y1="5" x2="22" y2="5" class="vver"/></svg> verifies (right checks left)</span>
+          <span><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="var(--panel)" stroke="var(--faint)" stroke-width="2"/></svg> gate</span>
+          <span id="lg-i3"><svg width="16" height="16"><circle cx="8" cy="8" r="7" fill="var(--modeB)"/></svg> I3 review: author ≠ reviewer</span>
+          <span id="lg-lock">🔒 suspect-link lock</span>
+        </div>
+      </div>
+      <div>
+        <div class="guide" id="guide"></div>
+        <div class="modecards" id="modecards"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ 2. KPIs -->
+  <section class="sec" id="kpi">
+    <div class="sec-h"><span class="n">2</span><h2>Executive health</h2></div>
+    <p class="sec-sub">Live from git, the review reports and Claude Code's own session files. Nothing here calls a model.</p>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <!-- ============================================================ 3. Swimlanes -->
+  <section class="sec" id="lanes">
+    <div class="sec-h"><span class="n">3</span><h2>Parallel worktrees</h2></div>
+    <p class="sec-sub">One lane per task folder <code id="wtroot">wt-*</code>. Copy a launch command and paste it in PowerShell to
+      start an official Claude Code session in that folder (the dashboard never signs in for you). The check pills copy the
+      same commands CI runs; run them in the worktree before hand-over.</p>
+    <div class="panel" style="margin-bottom:12px">
+      <details id="newbox">
+        <summary style="font-size:14px;font-weight:600">＋ Create a task worktree</summary>
+        <form class="newwt" id="newwt" autocomplete="off">
+          <label>Work package<input name="wp_id" placeholder="WP-05-001-RBAC"></label>
+          <label>Name (folder becomes wt-&lt;name&gt;)<input name="name" required pattern="[a-z0-9][a-z0-9\-]{0,40}" placeholder="wp05-001-rbac"></label>
+          <label>Branch<input name="branch" required placeholder="task/WP-05-001-RBAC"></label>
+          <label>Start from<input name="base" value="main"></label>
+          <label>Compliance mode<select name="mode"><option value="GENERAL_PE">Mode A — General PE (UPS)</option>
+            <option value="AUTOMOTIVE_ISO26262_ASPICE">Mode B — ISO 26262 + ASPICE (BMS, charger)</option></select></label>
+          <label>Kind of work (sets the model)<select name="kind" id="kind">
+            <option value="opus">Database, RBAC, state machines, architecture → Opus</option>
+            <option value="fable">Safety maths (HARA/FMEDA), physics, I3 review → Fable</option>
+            <option value="sonnet">Contract-bound CRUD, schemas, tests, UI → Sonnet</option></select></label>
+          <label>Estimate (minutes)<input name="estimate_min" type="number" min="0" value="60"></label>
+          <label>Author (who builds it)<input name="author" placeholder="e.g. Claude Opus session"></label>
+          <div class="hint" style="grid-column: span 3" id="kindhint"></div>
+          <div><button class="btn" type="submit">Create worktree</button></div>
+        </form>
+      </details>
+    </div>
+    <div class="lanes-head"><span>Task</span><div class="axis" id="axis"><span></span></div></div>
+    <div id="lanelist"></div>
+  </section>
+
+  <!-- ============================================================ 4. Benchmarks -->
+  <section class="sec" id="bench">
+    <div class="sec-h"><span class="n">4</span><h2>AI delivery &amp; benchmarking</h2></div>
+    <p class="sec-sub">Measured from Claude Code's transcript files (<code>~/.claude/projects/**/*.jsonl</code>) and git: zero extra
+      tokens. Active time counts gaps between events up to 10 minutes; wall time is first to last event.</p>
+    <div class="grid2e">
+      <div class="panel"><h3>Estimated vs actual minutes</h3>
+        <div class="legend" style="margin:0 0 10px"><span><i class="dot" style="background:var(--faint);opacity:.6"></i>estimate</span>
+          <span><i class="dot" style="background:var(--accent)"></i>active</span><span><i class="dot" style="background:var(--warn)"></i>over estimate</span></div>
+        <div class="chart" id="ch-time"></div></div>
+      <div class="panel"><h3>Lines of code &amp; complexity delta</h3>
+        <div class="legend" style="margin:0 0 10px"><span><i class="dot" style="background:var(--bad)"></i>−LOC</span>
+          <span><i class="dot" style="background:var(--ok)"></i>+LOC</span><span>radon Δ = change in summed cyclomatic complexity of changed .py files</span></div>
+        <div class="chart" id="ch-loc"></div></div>
+    </div>
+    <div class="panel"><h3>Model token distribution (output tokens per task)</h3>
+      <div class="legend" style="margin:0 0 10px" id="tierlegend"></div>
+      <div class="chart" id="ch-tok"></div></div>
+    <div class="panel"><h3>Audit log — websites visited and tools executed</h3>
+      <table class="audit"><thead><tr><th style="width:22%">Task</th><th>Websites (WebFetch) and searches (WebSearch)</th><th style="width:30%">Tools executed</th></tr></thead>
+        <tbody id="auditrows"></tbody></table></div>
+  </section>
+
+  <!-- ============================================================ 5. Gate -->
+  <section class="sec" id="gate">
+    <div class="sec-h"><span class="n">5</span><h2>Human release gate &amp; findings inspector</h2></div>
+    <p class="sec-sub">An AI review never approves. The gate opens only when the latest review has no open Blocker or Major
+      finding and, in Mode B, the person signing is not the author. Your decision is written to a local append-only log
+      — it does not merge, push or change the repository.</p>
+    <div class="grid2">
+      <div class="panel">
+        <div class="row" style="margin-bottom:12px">
+          <label style="flex:1;min-width:220px">Work package<select id="g-wp"></select></label>
+          <label style="width:220px">Signer<input id="g-signer" placeholder="your name" autocomplete="off"></label>
+        </div>
+        <div class="verdict locked" id="g-verdict"></div>
+        <div class="lights" id="g-lights"></div>
+        <label style="margin-top:12px">Note (what you checked, conditions)<input id="g-note" maxlength="2000"></label>
+        <div class="row" style="margin-top:12px">
+          <button class="btn green" id="g-approve">✔ Approve gate</button>
+          <button class="btn red" id="g-reject">✖ Reject</button>
+          <span class="hint" id="g-why"></span>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Findings — <span id="f-title" class="mono"></span></h3>
+        <div class="rounds" id="f-rounds"></div>
+        <div class="filters" id="f-filters"></div>
+        <div style="max-height:420px;overflow:auto"><table class="ftable"><thead><tr><th>ID</th><th>Severity</th><th>Where</th><th>Finding</th><th>Status</th></tr></thead>
+          <tbody id="f-rows"></tbody></table></div>
+      </div>
+    </div>
+    <div class="panel"><h3>Sign-off log</h3>
+      <table class="log"><thead><tr><th>When (UTC)</th><th>Work package</th><th>Decision</th><th>Signer</th><th>Mode</th><th>Review</th><th>Note</th></tr></thead>
+        <tbody id="g-log"></tbody></table></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ helpers */
+const H = {"Content-Type": "application/json", "X-PEEP-Orchestrator": "1"};
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const k = (n) => { n = n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(Math.round(n)); };
+const fmt = (n) => (n ?? 0).toLocaleString("en-IN");
+const pct = (a, b) => b ? Math.max(0, Math.min(100, 100 * a / b)) : 0;
+const TIERS = ["opus", "fable", "sonnet", "haiku", "other"];
+const TIER_NAME = {opus: "Opus", fable: "Fable", sonnet: "Sonnet", haiku: "Haiku", other: "Other"};
+const tierVar = (t) => `var(--${["opus", "fable", "sonnet"].includes(t) ? t : "other"})`;
+const isB = (m) => m === "AUTOMOTIVE_ISO26262_ASPICE";
+
+function toast(text, kind = "info") {
+  const t = $("#toast"); t.textContent = text; t.className = "show " + kind;
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.className = "", kind === "err" ? 9000 : 3500);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: H, ...opts});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || r.status));
+  return body;
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast("Copied — paste it in PowerShell: " + text); }
+  catch { window.prompt("Copy this command:", text); }
+}
+
+const S = {config: null, wts: [], bench: [], reviews: [], gates: [], mode: "A", stage: "V-REQ",
+           gateWp: "", gateFile: "", filter: "Open"};
+
+/* ------------------------------------------------------------------ 1. V-model */
+const STAGES = [
+  {id: "V-REQ", name: "Requirements", x: 20, y: 22, pair: "V-SYS", tier: "fable for safety goals and HARA · opus otherwise",
+   does: "Write down what the product must do as numbered requirements (REQ-PLT / UPS / BMS / CHG-NNN), each with its source, how it will be verified and when it counts as met.",
+   A: ["Every requirement names a source and a verification method", "You approve the set (self-approval allowed, rule V.4)"],
+   B: ["Every safety requirement carries an ASIL (QM, A–D); out-of-context items (SEooC) list their assumptions of use",
+       "Each requirement traces up to its source — the trace is two-way", "Reviewed by someone other than the author (I3); self-approval refused"]},
+  {id: "V-ARCH", name: "Architecture", x: 110, y: 122, pair: "V-INT", tier: "opus",
+   does: "Split the system into blocks and decide what is hardware, software or firmware. Each decision is an ADR with a register row.",
+   A: ["Decisions recorded (ADR file + register row)", "Contracts in contracts/ updated to match"],
+   B: ["Every requirement allocated to an architecture element, tagged SYS / HWE / SWE (ASPICE)",
+       "Trace links requirement → architecture complete", "I3 review of the architecture"]},
+  {id: "V-DESIGN", name: "Detailed design", x: 200, y: 222, pair: "V-UNIT", tier: "opus · fable for FMEDA and physics",
+   does: "Detail each block: database tables, JSON schemas and OpenAPI, method equations, circuits — whatever the builder needs to start without guessing.",
+   A: ["Task brief written with every owner question answered", "Known bug types listed, each with a shared test named"],
+   B: ["Safety analysis (FMEDA) for safety-related hardware, checked independently",
+       "Design traces to the architecture", "I3 review of the design"]},
+  {id: "V-IMPL", name: "Implementation", x: 390, y: 320, pair: null, tier: "as the brief says: opus, sonnet for contract-bound work",
+   does: "Build it in its own worktree: psycopg 3 raw SQL, forward-only migrations, code and tests. Nothing is committed or merged without you.",
+   A: ["ruff, the OpenAPI check and pytest pass", "Independent task review in a fresh session (DR-061)"],
+   B: ["Every change names the requirement it implements and the test case that verifies it",
+       "No suspect link left open", "I3 review in a fresh session, reviewer tier ≥ author tier"]},
+  {id: "V-UNIT", name: "Unit verification", x: 580, y: 222, pair: "V-DESIGN", tier: "sonnet for test suites · opus reviews",
+   does: "Run unit tests (TC-SCOPE-NNN) against the detailed design and keep the results as evidence (EVD-NNN).",
+   A: ["Tests pass; planted defects are caught by the tests"],
+   B: ["Every design element has a passing test case with evidence",
+       "Suspect links re-confirmed by someone other than the person who changed the upstream item"]},
+  {id: "V-INT", name: "Integration verification", x: 670, y: 122, pair: "V-ARCH", tier: "opus",
+   does: "Test the blocks together against the architecture: database, API, calculation runs, replay.",
+   A: ["Integration tests and the full suite pass", "Stage review accepted"],
+   B: ["Every architecture element verified with evidence", "No suspect link; I3 stage review"]},
+  {id: "V-SYS", name: "System validation", x: 760, y: 22, pair: "V-REQ", tier: "fable for the stage review",
+   does: "Show the whole product meets its requirements on the reference design, then sign the Human Release Gate.",
+   A: ["0 open Blocker and 0 open Major findings", "You sign the gate (WORKING or RELEASE freeze)"],
+   B: ["Every requirement has a passing test case and evidence", "No suspect link anywhere in scope",
+       "0 Blocker, 0 Major; the signer is not the author → RELEASE freeze"]},
+];
+const W = 180, HGT = 60;
+const ctr = (s) => [s.x + W / 2, s.y + HGT / 2];
+const byId = Object.fromEntries(STAGES.map(s => [s.id, s]));
+
+function drawV() {
+  const B = S.mode === "B";
+  const pts = STAGES.map(ctr);
+  const path = "M " + pts.map(p => p.join(" ")).join(" L ");
+  let g = `<text x="20" y="14" class="armtitle">SPECIFY ↓</text><text x="940" y="14" class="armtitle" text-anchor="end">↑ VERIFY &amp; VALIDATE</text>
+    <text x="480" y="396" class="armtitle" text-anchor="middle">BUILD</text>
+    <path d="${path}" class="varm"/><path d="${path}" class="vflow"/>`;
+  // verification lines (right checks left)
+  for (const r of STAGES.filter(s => s.x > 400)) {
+    const l = byId[r.pair]; const y = ctr(l)[1]; const x1 = l.x + W, x2 = r.x, mx = (x1 + x2) / 2;
+    g += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="vver"><title>${esc(r.name)} verifies ${esc(l.name)}</title></line>
+      <text x="${mx}" y="${y - 7}" class="vlbl" text-anchor="middle">verifies</text>`;
+    if (B) g += `<g transform="translate(${mx - 50},${y + 5})"><title>Suspect-link lock: if ${esc(l.name)} changes, the links to ${esc(r.name)} turn suspect and block a RELEASE freeze until someone other than the changer re-confirms them.</title>
+      <rect width="100" height="18" rx="9" fill="var(--bad-soft)" stroke="var(--modeB)"/><text x="50" y="13" font-size="10.5" text-anchor="middle" fill="var(--modeB)" font-weight="700">🔒 suspect lock</text></g>`;
+  }
+  // gates between consecutive stages
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x, y] = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+    const tip = B ? `Gate G${i + 1} (Mode B): I3 independent review — author ≠ reviewer, checked in the database; self-approval refused.`
+                  : `Gate G${i + 1} (Mode A): review and your approval; self-approval allowed (rule V.4) except where a brief demands independent review.`;
+    g += `<g class="gate" transform="translate(${x},${y})"><title>${esc(tip)}</title>
+      <circle r="15" fill="${B ? "var(--modeB)" : "var(--panel)"}" stroke="${B ? "var(--modeB)" : "var(--faint)"}"/>
+      <text y="-1" fill="${B ? "#fff" : "var(--muted)"}">G${i + 1}</text><text y="9" fill="${B ? "#fff" : "var(--faint)"}" font-size="7.5">${B ? "I3" : "V.4"}</text></g>`;
+  }
+  // stage boxes
+  for (const s of STAGES) {
+    const sel = s.id === S.stage ? " sel" : "";
+    g += `<g class="vbox${sel}" data-stage="${s.id}" tabindex="0" role="button" aria-label="${esc(s.name)}">
+      <title>${esc(s.name)} — ${esc(s.does)}</title>
+      <rect class="card" x="${s.x}" y="${s.y}" width="${W}" height="${HGT}" rx="10"/>
+      <rect x="${s.x}" y="${s.y}" width="6" height="${HGT}" rx="3" fill="${s.x < 380 ? "var(--accent)" : s.x > 400 ? "var(--ok)" : "var(--warn)"}"/>
+      <text class="id" x="${s.x + 16}" y="${s.y + 22}">${s.id}</text>
+      <text class="nm" x="${s.x + 16}" y="${s.y + 44}">${esc(s.name)}</text>
+      ${B ? `<g transform="translate(${s.x + W - 30},${s.y + 8})"><rect width="24" height="16" rx="8" fill="var(--modeB)"/><text x="12" y="12" font-size="9.5" fill="#fff" text-anchor="middle" font-weight="700">I3</text></g>` : ""}
+    </g>`;
+  }
+  $("#vsvg").innerHTML = g;
+  $("#vsvg").querySelectorAll(".vbox").forEach(el => {
+    const pick = () => { S.stage = el.dataset.stage; drawV(); drawGuide(); };
+    el.addEventListener("click", pick);
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    el.addEventListener("mouseenter", () => drawGuide(el.dataset.stage));
+    el.addEventListener("mouseleave", () => drawGuide());
+  });
+  $("#lg-i3").style.display = B ? "" : "none";
+  $("#lg-lock").style.display = B ? "" : "none";
+}
+
+function drawGuide(hover) {
+  const s = byId[hover || S.stage]; const B = S.mode === "B";
+  const idx = STAGES.indexOf(s); const next = STAGES[idx + 1];
+  const pair = s.pair ? byId[s.pair] : null;
+  $("#guide").style.borderLeftColor = B ? "var(--modeB)" : "var(--modeA)";
+  $("#guide").innerHTML = `
+    <div class="row" style="justify-content:space-between"><span class="mono muted">${s.id}</span>
+      <span class="badge ${B ? "b-B" : "b-A"}">${B ? "Mode B · ISO 26262 + ASPICE" : "Mode A · General PE"}</span></div>
+    <h4>${esc(s.name)}</h4>
+    <div>${esc(s.does)}</div>
+    ${pair ? `<div class="hint" style="margin-top:6px">${idx < 3 ? "Later verified by" : "Verifies"}: <b>${esc(pair.name)}</b> (${pair.id})</div>` : ""}
+    <div class="lbl">${next ? `To unlock gate G${idx + 1} → ${esc(next.name)}` : "To release"}</div>
+    <ul>${(B ? [...s.A.filter(x => !/self-approval allowed/.test(x)), ...s.B] : s.A).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+    <div class="lbl">Model for this stage</div><div>${esc(s.tier)}</div>
+    ${B ? `<div class="hint" style="margin-top:8px">Clause and process numbers come from the licensed standards when their packages are authored — never from this screen.</div>` : ""}`;
+}
+
+function drawModeCards() {
+  const nA = S.wts.filter(w => !isB(w.meta.mode)).length, nB = S.wts.filter(w => isB(w.meta.mode)).length;
+  const rows = {
+    A: [["Products", "UPS and other general power electronics"], ["Workflow", "Flexible; S0–S4 behaviour unchanged"],
+        ["Approval", "Self-approval allowed (V.4), never for an independent-review gate"],
+        ["Review", "Independent task review (DR-061)"], ["Trace links", "Staleness flagged by the impact engine"],
+        ["Release", "WORKING or RELEASE freeze after your sign-off"]],
+    B: [["Products", "Modular BMS, Smart Fast Charger"], ["Workflow", "Strict V-model gates, ASIL QM / A–D, SEooC"],
+        ["Approval", "Author ≠ reviewer ≠ safety approver, checked in the database"],
+        ["Review", "I3 independent review in a fresh session, Fable"],
+        ["Trace links", "Two-way; upstream change → suspect-link lock"], ["Release", "RELEASE only with full trace and evidence"]],
+  };
+  $("#modecards").innerHTML = ["A", "B"].map(m => `
+    <div class="modecard ${m}${S.mode === m ? " on" : ""}" data-mode="${m}" title="Show Mode ${m} on the V-model">
+      <h4><span class="badge b-${m}">Mode ${m}</span><span class="muted" style="font-weight:400">${m === "A" ? nA : nB} worktrees</span></h4>
+      <div style="font-size:12px;font-weight:700;margin-bottom:4px">${m === "A" ? "GENERAL_PE" : "AUTOMOTIVE_ISO26262_ASPICE"}</div>
+      <table>${rows[m].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("")}</table></div>`).join("");
+  $("#modecards").querySelectorAll(".modecard").forEach(c => c.onclick = () => setMode(c.dataset.mode));
+}
+
+function setMode(m) {
+  S.mode = m;
+  document.querySelectorAll(".modeswitch button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
+  drawV(); drawGuide(); drawModeCards();
+}
+document.querySelectorAll(".modeswitch button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+/* ------------------------------------------------------------------ data helpers */
+function latestReviews() {
+  // reviews arrive sorted by task, round, main-before-worktree: the last per task is the latest
+  const m = {};
+  for (const r of S.reviews) m[r.task] = r;
+  return m;
+}
+function benchFor(name) { return S.bench.find(b => b.name === name) || null; }
+function tierTotals(rows) {
+  const t = {};
+  for (const r of rows) for (const [tier, u] of Object.entries(r.tokens || {})) {
+    const a = t[tier] || (t[tier] = {in: 0, out: 0, cr: 0});
+    a.in += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0); a.out += u.output_tokens || 0; a.cr += u.cache_read_input_tokens || 0;
+  }
+  return t;
+}
+function light(state) { return `<span class="tl3 ${state}"><i></i><i></i><i></i></span>`; }
+
+/* ------------------------------------------------------------------ 2. KPIs */
+function drawKpis() {
+  const wts = S.wts, bench = S.bench;
+  const withSess = bench.filter(b => b.sessions > 0).length;
+  const lat = Object.values(latestReviews());
+  const openB = lat.reduce((n, r) => n + r.findings.filter(f => f.status === "Open" && f.severity === "Blocker").length, 0);
+  const openM = lat.reduce((n, r) => n + r.findings.filter(f => f.status === "Open" && f.severity === "Major").length, 0);
+  const clear = lat.filter(r => !r.open_blocker_major).length;
+  const add = bench.reduce((n, b) => n + (b.diff.added || 0), 0), del = bench.reduce((n, b) => n + (b.diff.deleted || 0), 0);
+  let cxFiles = 0, cxAfter = 0, cxBefore = 0, cxDelta = 0, blkA = 0, blkB = 0;
+  for (const b of bench) { const c = b.diff.complexity; if (c && c.available && c.files) {
+    cxFiles += c.files; cxAfter += c.after; cxBefore += c.before; cxDelta += c.delta; blkA += c.blocks_after || 0; blkB += c.blocks_before || 0; } }
+  const avg = blkA ? cxAfter / blkA : 0, avgB = blkB ? cxBefore / blkB : 0;
+  const grade = (v) => v <= 5 ? "A" : v <= 10 ? "B" : v <= 20 ? "C" : v <= 30 ? "D" : v <= 40 ? "E" : "F";
+  const tt = tierTotals(bench); const outAll = Object.values(tt).reduce((n, u) => n + u.out, 0);
+  const radonOn = S.config && S.config.radon;
+  const cards = [
+    {l: "Active worktrees", v: wts.length, s: `${withSess} with Claude sessions · ${wts.filter(w => isB(w.meta.mode)).length} in Mode B`,
+     bar: `<i style="width:${pct(withSess, wts.length)}%;background:var(--accent)"></i>`, st: wts.length ? "g" : "y"},
+    {l: "Open Blockers / Majors", v: `<span class="${openB ? "bad" : ""}">${openB}</span> / <span class="${openM ? "warn" : ""}">${openM}</span>`,
+     s: `${clear} of ${lat.length} work packages clear for the gate`,
+     bar: `<i style="width:${pct(clear, lat.length)}%;background:var(--ok)"></i><i style="width:${pct(lat.length - clear, lat.length)}%;background:var(--bad)"></i>`,
+     st: openB ? "r" : openM ? "y" : "g"},
+    {l: "Net lines of code", v: `${add - del >= 0 ? "+" : "−"}${k(Math.abs(add - del))}`, s: `<span class="add">+${fmt(add)}</span> · <span class="del">−${fmt(del)}</span>`,
+     bar: `<i style="width:${pct(add, add + del)}%;background:var(--ok)"></i><i style="width:${pct(del, add + del)}%;background:var(--bad)"></i>`, st: "g"},
+    {l: "Avg cyclomatic complexity", v: !radonOn ? "—" : blkA ? `${avg.toFixed(1)} <span style="font-size:15px" title="radon grade: A 1–5, B 6–10, C 11–20, D 21–30, E 31–40, F 41+">grade ${grade(avg)}</span>` : "—",
+     s: !radonOn ? "install radon to measure" : blkA ? `per function in ${cxFiles} changed .py files · was ${blkB ? avgB.toFixed(1) : "—"} · total Δ ${cxDelta >= 0 ? "+" : ""}${cxDelta}` : "no changed Python functions yet",
+     bar: radonOn && blkA ? `<i style="width:${pct(avg, 20)}%;background:${avg > 10 ? "var(--bad)" : avg > 5 ? "var(--warn)" : "var(--ok)"}"></i>` : "",
+     st: !radonOn || !blkA ? "y" : avg > 10 ? "r" : avg > 5 ? "y" : "g"},
+    {l: "Model mix (output tokens)", v: k(outAll),
+     s: TIERS.filter(t => tt[t]).map(t => `<span style="color:${tierVar(t)};font-weight:600">${TIER_NAME[t]} ${Math.round(pct(tt[t].out, outAll))}%</span>`).join(" · ") || "no sessions yet",
+     bar: TIERS.filter(t => tt[t]).map(t => `<i style="width:${pct(tt[t].out, outAll)}%;background:${tierVar(t)}" title="${TIER_NAME[t]}: ${fmt(tt[t].out)} out, ${fmt(tt[t].in)} in, ${fmt(tt[t].cr)} cache read"></i>`).join(""),
+     st: outAll ? "g" : "y"},
+  ];
+  $("#kpis").innerHTML = cards.map(c => `<div class="kpi"><span class="light">${light(c.st)}</span><div class="l">${c.l}</div>
+    <div class="v">${c.v}</div><div class="s">${c.s}</div><div class="bar tall">${c.bar}</div></div>`).join("") +
+    `<div class="hint" style="grid-column:1/-1">Token counts come from the transcripts on this computer; Claude Code transcripts carry no plan-quota figures, so the mix shows shares, not remaining quota.</div>`;
+}
+
+/* ------------------------------------------------------------------ 3. Swimlanes */
+const CHECKS = [
+  {k: "ruff", label: "ruff", tip: "Lint, same scope as CI", cmd: (py) => `& "${py}" -m ruff check src tests migrations tools`},
+  {k: "openapi", label: "OpenAPI", tip: "Checks the committed OpenAPI file matches the app (CI step)", cmd: (py) => `$env:PYTHONPATH="src"; & "${py}" -m peep.api.openapi --check`},
+  {k: "pytest", label: "pytest", tip: "Contract and golden tests (quick). Full suite: python -m pytest -q (needs Docker PostgreSQL)", cmd: (py) => `$env:PYTHONPATH="src"; & "${py}" -m pytest -q tests/contracts tests/golden`},
+];
+function venvPy() { const repo = (S.config && S.config.repo) || "C:\\PEEP\\peep-platform"; return repo.replace(/[\\/]+$/, "") + "\\.venv\\Scripts\\python.exe"; }
+
+function drawLanes() {
+  const rows = S.wts;
+  $("#wtroot").textContent = ((S.config && S.config.worktree_root) || "C:\\PEEP\\worktrees") + "\\wt-*";
+  const times = S.bench.flatMap(b => [b.first, b.last]).filter(Boolean).map(t => Date.parse(t));
+  const t0 = times.length ? Math.min(...times) : 0, t1 = times.length ? Math.max(...times) : 0, span = Math.max(t1 - t0, 60000);
+  const d = (t) => new Date(t).toLocaleString("en-IN", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+  $("#axis").innerHTML = times.length ? [0, .25, .5, .75, 1].map(f => `<span>${d(t0 + f * span)}</span>`).join("") : "<span>session timeline (no sessions yet)</span>";
+  if (!rows.length) { $("#lanelist").innerHTML = `<div class="empty">No task worktrees yet. Open <b>＋ Create a task worktree</b> above to start one.</div>`; return; }
+  const sorted = [...rows].sort((a, b) => (isB(b.meta.mode) - isB(a.meta.mode)) || a.name.localeCompare(b.name));
+  const py = venvPy();
+  $("#lanelist").innerHTML = sorted.map(w => {
+    const m = w.meta || {}, b = benchFor(w.name), mB = isB(m.mode), rec = m.model_tier || "opus";
+    const used = b ? b.used_tiers : [];
+    const lat = latestReviews()[m.wp_id || ""];
+    const revChip = lat ? (lat.open_blocker_major ? `<span class="chip bad">${lat.file.replace(/\.md$/, "")}: ${lat.open_blocker_major} open B/M</span>`
+                                                   : `<span class="chip ok">${lat.file.replace(/\.md$/, "")}: clear</span>`) : `<span class="chip">no review yet</span>`;
+    let bar = `<div class="tl-cap">no Claude Code sessions in this folder yet</div>`;
+    if (b && b.first) {
+      const l = pct(Date.parse(b.first) - t0, span), wdt = Math.max(pct(Date.parse(b.last) - Date.parse(b.first), span), 1);
+      const tt = tierTotals([b]); const out = Object.values(tt).reduce((n, u) => n + u.out, 0);
+      const grad = TIERS.filter(t => tt[t]).map(t => tierVar(t));
+      bar = `<div class="tl-bar" style="left:${l}%;width:${wdt}%;background:${grad.length > 1 ? `linear-gradient(90deg, ${grad.join(",")})` : (grad[0] || "var(--accent)")}"
+                 title="${esc(b.first)} → ${esc(b.last)}"></div>
+             <div class="tl-cap">${b.sessions} session${b.sessions === 1 ? "" : "s"} · ${b.active_min} min active of ${b.wall_min} min wall
+               ${m.estimate_min ? `· estimate ${m.estimate_min} min` : ""} · ${k(out)} output tokens
+               ${b.tier_mismatch ? `<span class="warn">· planned ${esc(b.planned_tier)}, used ${esc(used.join("+"))}</span>` : ""}</div>`;
+    }
+    return `<div class="lane ${mB ? "B" : "A"}">
+      <div>
+        <div class="lane-t"><b>wt-${esc(w.name)}</b>
+          <span class="badge ${mB ? "b-B" : "b-A"}">${mB ? "Mode B" : "Mode A"}</span>
+          <span class="badge b-${["opus", "fable", "sonnet"].includes(rec) ? rec : "other"}" title="Recommended model from the brief / creation form">★ ${TIER_NAME[rec] || rec}</span>
+          ${used.filter(t => t !== rec).map(t => `<span class="chip" title="also used">${TIER_NAME[t] || t}</span>`).join("")}
+          ${w.prunable ? `<span class="chip warn">folder missing — prunable</span>` : ""}</div>
+        <div class="lane-meta"><span class="mono">⎇ ${esc(w.branch)}</span><span>${esc(m.wp_id || "no work package")}</span>
+          <span class="mono">${esc(w.head)}</span>${m.author ? `<span>author: ${esc(m.author)}</span>` : ""}${revChip}</div>
+        <div class="row"><span class="rl">Launch</span>${["opus", "fable", "sonnet"].map(t => `<button class="launch b-${t}${t === rec ? " rec" : ""}"
+             style="--ring:${tierVar(t)}" data-cmd="${esc(w.launch[t])}" title="${esc(w.launch[t])}">⧉ ${TIER_NAME[t]}${t === rec ? " ★" : ""}</button>`).join("")}</div>
+        <div class="row"><span class="rl">Checks</span>${CHECKS.map(c => {
+             const cmd = `cd "${w.path}"; ${c.cmd(py)}`;
+             return `<button class="pill" data-cmd="${esc(cmd)}" title="${esc(c.tip)} — click to copy:\n${esc(cmd)}"><i class="dot" style="background:var(--faint)"></i>${c.label} <span class="faint">copy</span></button>`; }).join("")}
+          <span class="hint">run in the worktree; results are not stored here</span></div>
+        <div class="row"><span class="rl">Manage</span>
+          <button class="ghost" data-st="${esc(w.name)}">Status &amp; diff</button>
+          <button class="ghost danger" data-rm="${esc(w.name)}">Remove worktree</button></div>
+        <div id="d-${esc(w.name)}"></div>
+      </div>
+      <div class="timeline">${bar}</div>
+    </div>`;
+  }).join("");
+  $("#lanelist").querySelectorAll("[data-cmd]").forEach(el => el.onclick = () => copy(el.dataset.cmd));
+  $("#lanelist").querySelectorAll("[data-st]").forEach(el => el.onclick = () => showDetail(el.dataset.st));
+  $("#lanelist").querySelectorAll("[data-rm]").forEach(el => el.onclick = () => removeWt(el.dataset.rm));
+}
+
+async function showDetail(name) {
+  const box = document.getElementById("d-" + name);
+  if (box.dataset.open) { box.innerHTML = ""; delete box.dataset.open; return; }
+  box.dataset.open = "1"; box.innerHTML = `<div class="detail muted">reading git…</div>`;
+  try {
+    const [st, df] = await Promise.all([api(`/api/worktrees/${encodeURIComponent(name)}/status`), api(`/api/worktrees/${encodeURIComponent(name)}/diff`)]);
+    const c = df.complexity;
+    box.innerHTML = `<div class="detail"><div class="mono">${esc(st.branch_line)}</div>
+      <div><span class="add">+${fmt(df.added)}</span> / <span class="del">−${fmt(df.deleted)}</span> in ${df.files.length} files since ${esc(df.merge_base)}
+        · complexity ${c.available ? `${c.before} → ${c.after} (Δ ${c.delta >= 0 ? "+" : ""}${c.delta})` : "radon off"} · ${st.changed} uncommitted</div>
+      <details><summary>${df.files.length} files</summary><table>${df.files.map(f => `<tr><td class="mono">${esc(f.path)}${f.untracked ? " <span class='chip'>new</span>" : ""}</td>
+        <td class="add" style="text-align:right">+${f.added}</td><td class="del" style="text-align:right">−${f.deleted}</td>
+        <td style="text-align:right">${f.cc_delta === undefined ? "" : (f.cc_delta >= 0 ? "+" : "") + f.cc_delta}</td></tr>`).join("")}</table></details></div>`;
+  } catch (e) { box.innerHTML = `<div class="detail bad">${esc(e.message)}</div>`; }
+}
+async function removeWt(name) {
+  if (window.prompt(`Remove folder wt-${name}?\nGit refuses if it has uncommitted or untracked changes. The branch is kept.\nType the name to confirm:`) !== name) return;
+  try { await api(`/api/worktrees/${encodeURIComponent(name)}`, {method: "DELETE", headers: {...H, "X-Confirm-Name": name}}); toast(`Removed wt-${name}; branch kept`); loadAll(); }
+  catch (e) { toast(e.message, "err"); }
+}
+const KIND_HINT = {
+  opus: "Opus: database schema and triggers, RBAC/RLS, state machines, suspect-link logic, core architecture, Mode A builds.",
+  fable: "Fable: HARA, FMEDA and other safety arithmetic, SEooC assumptions, power-electronics physics, and every Mode B independent review.",
+  sonnet: "Sonnet: only when the brief names the contract or schema file it implements; reviewed by Opus or Fable.",
+};
+$("#kind").onchange = () => $("#kindhint").textContent = KIND_HINT[$("#kind").value];
+$("#kindhint").textContent = KIND_HINT.opus;
+$("#newwt").wp_id.addEventListener("input", (e) => {   // suggest name and branch from the work package ID
+  const v = e.target.value.trim(), f = e.target.form;
+  if (!v) return;
+  if (!f.name.dataset.touched) f.name.value = v.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^wp-/, "wp").slice(0, 41);
+  if (!f.branch.dataset.touched) f.branch.value = "task/" + v;
+});
+["name", "branch"].forEach(n => $("#newwt")[n].addEventListener("input", (e) => e.target.dataset.touched = "1"));
+$("#newwt").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const d = Object.fromEntries(new FormData(ev.target));
+  const body = {name: d.name, branch: d.branch, base: d.base || "main", wp_id: d.wp_id, model_tier: d.kind, mode: d.mode,
+                estimate_min: Number(d.estimate_min || 0), author: d.author};
+  try {
+    const r = await api("/api/worktrees", {method: "POST", body: JSON.stringify(body)});
+    toast(`Created ${r.path}. Use the ★ launch button in its lane to start Claude Code there.`);
+    ev.target.reset(); ["name", "branch"].forEach(n => delete ev.target[n].dataset.touched); $("#kindhint").textContent = KIND_HINT.opus;
+    $("#newbox").open = false; loadAll();
+  } catch (e) { toast(e.message, "err"); }
+};
+
+/* ------------------------------------------------------------------ 4. Charts */
+function drawCharts() {
+  const rows = S.bench.filter(b => b.sessions || b.estimate_min || (b.diff && (b.diff.added || b.diff.deleted)));
+  const label = (b) => `<span class="nm" title="wt-${esc(b.name)}"><b>${esc(b.wp_id || b.name)}</b></span>`;
+  const none = `<div class="hint" style="grid-column:1/-1">No measured tasks yet — data appears once a worktree has sessions or changes.</div>`;
+  // time
+  const tmax = Math.max(1, ...rows.map(b => Math.max(b.estimate_min || 0, b.active_min || 0)));
+  $("#ch-time").innerHTML = rows.length ? rows.map(b => {
+    const over = b.estimate_min && b.active_min > b.estimate_min;
+    return `${label(b)}<div class="hb" title="estimate ${b.estimate_min || 0} min · active ${b.active_min} min · wall ${b.wall_min} min">
+        <i class="e" style="width:${pct(b.estimate_min || 0, tmax)}%"></i><i class="a${over ? " over" : ""}" style="width:${pct(b.active_min, tmax)}%"></i></div>
+      <span class="val">${b.estimate_min || "—"} / <b class="${over ? "warn" : ""}">${b.active_min}</b></span>`; }).join("") : none;
+  // LOC & complexity
+  const lmax = Math.max(1, ...rows.map(b => Math.max(b.diff.added || 0, b.diff.deleted || 0)));
+  $("#ch-loc").innerHTML = rows.length ? rows.map(b => {
+    const c = b.diff.complexity; const dl = c && c.available ? c.delta : null;
+    const cls = dl === null ? "" : dl > 10 ? "background:var(--bad-soft);color:var(--bad)" : dl > 0 ? "background:var(--warn-soft);color:var(--warn)" : "background:var(--ok-soft);color:var(--ok)";
+    return `${label(b)}<div class="div" title="+${b.diff.added || 0} / −${b.diff.deleted || 0} lines in ${b.diff.files ?? 0} files">
+        <div class="l"><i style="width:${pct(b.diff.deleted || 0, lmax)}%"></i></div><div class="mid"></div><div class="r"><i style="width:${pct(b.diff.added || 0, lmax)}%"></i></div></div>
+      <span class="val"><span class="cx" style="${cls}" title="radon complexity delta">${dl === null ? "—" : (dl >= 0 ? "+" : "") + dl}</span></span>`; }).join("") : none;
+  // tokens
+  const used = TIERS.filter(t => rows.some(b => b.tokens && b.tokens[t]));
+  $("#tierlegend").innerHTML = (used.length ? used : ["opus", "fable", "sonnet"]).map(t => `<span><i class="dot" style="background:${tierVar(t)}"></i>${TIER_NAME[t]}</span>`).join("") +
+    `<span>hover a bar for input / output / cache-read tokens</span>`;
+  const omax = Math.max(1, ...rows.map(b => Object.values(b.tokens || {}).reduce((n, u) => n + (u.output_tokens || 0), 0)));
+  $("#ch-tok").innerHTML = rows.length ? rows.map(b => {
+    const tot = Object.values(b.tokens || {}).reduce((n, u) => n + (u.output_tokens || 0), 0);
+    const segs = TIERS.filter(t => b.tokens && b.tokens[t]).map(t => { const u = b.tokens[t];
+      return `<i style="width:${pct(u.output_tokens, omax)}%;background:${tierVar(t)}" title="${TIER_NAME[t]}: ${fmt(u.output_tokens)} out · ${fmt(u.input_tokens + u.cache_creation_input_tokens)} in · ${fmt(u.cache_read_input_tokens)} cache read"></i>`; }).join("");
+    return `${label(b)}<div class="stack">${segs}</div><span class="val">${k(tot)}${b.tier_mismatch ? ` <span class="warn" title="planned ${esc(b.planned_tier)}">⚠</span>` : ""}</span>`; }).join("") : none;
+  // audit
+  $("#auditrows").innerHTML = S.bench.length ? S.bench.map(b => {
+    const tools = Object.entries(b.tools || {}).sort((x, y) => y[1] - x[1]);
+    const tmaxN = Math.max(1, ...tools.map(t => t[1]));
+    return `<tr><td><b>${esc(b.wp_id || b.name)}</b><div class="faint">wt-${esc(b.name)} · ${b.sessions} sessions</div></td>
+      <td>${b.urls.length + b.searches.length ? `<details><summary>${b.urls.length} websites · ${b.searches.length} searches</summary>
+          ${b.urls.map(u => `<span class="url mono">🌐 ${esc(u)}</span>`).join("")}${b.searches.map(q => `<span class="url">🔍 ${esc(q)}</span>`).join("")}</details>`
+        : `<span class="faint">none</span>`}</td>
+      <td>${tools.length ? `<details><summary>${tools.reduce((n, t) => n + t[1], 0)} calls · ${tools.length} tools</summary>
+          ${tools.map(([n, c]) => `<div class="row" style="flex-wrap:nowrap"><span class="mono" style="width:110px;flex:none">${esc(n)}</span>
+            <div class="bar" style="flex:1;margin:0"><i style="width:${pct(c, tmaxN)}%;background:var(--accent)"></i></div><span class="faint" style="width:34px;text-align:right">${c}</span></div>`).join("")}</details>`
+        : `<span class="faint">none</span>`}</td></tr>`; }).join("")
+    : `<tr><td colspan="3" class="faint">No worktrees.</td></tr>`;
+}
+
+/* ------------------------------------------------------------------ 5. Gate */
+function gateOptions() {
+  const ids = new Set(S.reviews.map(r => r.task));
+  S.wts.forEach(w => w.meta.wp_id && ids.add(w.meta.wp_id));
+  const list = [...ids].sort((a, b) => (b.startsWith("WP-") - a.startsWith("WP-")) || a.localeCompare(b));
+  if (!S.gateWp || !ids.has(S.gateWp)) S.gateWp = list.find(x => x.startsWith("WP-")) || list[list.length - 1] || "";
+  $("#g-wp").innerHTML = list.length ? list.map(x => `<option${x === S.gateWp ? " selected" : ""}>${esc(x)}</option>`).join("") : `<option value="">no work packages or reviews yet</option>`;
+}
+function gateState() {
+  const wp = S.gateWp; const revs = S.reviews.filter(r => r.task === wp);
+  const latest = revs[revs.length - 1] || null;
+  const shown = revs.find(r => r.path === S.gateFile) || latest;
+  const wt = S.wts.find(w => w.meta.wp_id === wp) || null;
+  const mode = wt ? wt.meta.mode : ""; const B = isB(mode);
+  const signer = $("#g-signer").value.trim(); const author = wt ? (wt.meta.author || "").trim() : "";
+  const nB = latest ? latest.findings.filter(f => f.status === "Open" && f.severity === "Blocker").length : 0;
+  const nM = latest ? latest.findings.filter(f => f.status === "Open" && f.severity === "Major").length : 0;
+  const goodVerdict = latest && latest.gate && /^(PASS|ACCEPT)/.test(latest.gate);
+  const checks = [
+    {t: "Review report exists", st: latest ? "g" : "r", block: !latest, why: "no review report yet",
+     d: latest ? `${latest.file} (${latest.where === "main" ? "main checkout" : "wt-" + latest.where})` : "No REV-*-R<N>.md or REVIEW_claude_*.md under tasks/" + wp + "/"},
+    {t: "0 open Blockers", st: !latest ? "y" : nB ? "r" : "g", block: !!nB, why: `${nB} open Blocker${nB === 1 ? "" : "s"}`, d: latest ? `${nB} open of ${latest.counts.Blocker}` : "—"},
+    {t: "0 open Majors", st: !latest ? "y" : nM ? "r" : "g", block: !!nM, why: `${nM} open Major${nM === 1 ? "" : "s"}`, d: latest ? `${nM} open of ${latest.counts.Major}` : "—"},
+    {t: "Reviewer verdict", st: !latest ? "y" : goodVerdict ? "g" : latest.gate ? "r" : "y", block: false,
+     d: latest ? (latest.gate || "no verdict line found") + " — for information; the gate counts open findings" : "—"},
+    B ? {t: "Author ≠ Reviewer / signer (I3)", st: !author ? "y" : !signer ? "y" : author.toLowerCase() === signer.toLowerCase() ? "r" : "g",
+         block: !!author && !!signer && author.toLowerCase() === signer.toLowerCase(), why: "the signer is the author (I3)",
+         d: !author ? "No author recorded for this worktree — the server cannot check; make sure you did not build it yourself"
+           : `author: ${author} · signer: ${signer || "(type your name)"} · the reviewer must also be a fresh session (see the report header)`}
+      : {t: "Author ≠ Reviewer (I3)", st: "g", block: false, d: wt ? "Mode A — self-approval allowed (rule V.4), except where the brief demands independent review"
+                                                                 : "No worktree linked — mode unknown; Mode A rules assumed"},
+    {t: "Your signature", st: signer ? "g" : "y", block: !signer, why: "type your name as signer", d: "An AI review never approves; your decision is the release"},
+  ];
+  return {wp, revs, latest, shown, wt, B, checks, ready: !!wp && checks.every(c => !c.block) && !!latest};
+}
+function drawGate() {
+  const g = gateState();
+  $("#g-lights").innerHTML = g.checks.map(c => `<div class="light-row">${light(c.st)}<div><div class="t">${esc(c.t)}</div><div class="d">${esc(c.d)}</div></div>
+    <span class="${c.st === "g" ? "ok" : c.st === "r" ? "bad" : "warn"}" style="font-weight:700">${c.st === "g" ? "✔" : c.st === "r" ? "✖" : "…"}</span></div>`).join("");
+  const blocking = g.checks.filter(c => c.block).map(c => c.why);
+  $("#g-verdict").className = "verdict " + (g.ready ? "ready" : "locked");
+  $("#g-verdict").innerHTML = g.ready
+    ? `<span style="font-size:26px">🔓</span><div><b>Gate ready</b><div>${esc(g.wp)} — all blocking checks are green. Approve to record your sign-off.</div></div>`
+    : `<span style="font-size:26px">🔒</span><div><b>Gate locked</b><div>${g.wp ? esc(blocking.join(" · ") || "waiting for a review report") : "pick a work package"}</div></div>`;
+  $("#g-approve").disabled = !g.ready;
+  $("#g-reject").disabled = !g.wp || !$("#g-signer").value.trim();
+  $("#g-why").textContent = g.B ? "Mode B: the server re-checks author ≠ signer and open findings." : "The server re-checks open findings before recording.";
+  // findings inspector
+  const r = g.shown;
+  $("#f-title").textContent = r ? r.file : g.wp || "—";
+  $("#f-rounds").innerHTML = g.revs.map(x => `<button class="round${x === r ? " on" : ""}" data-path="${esc(x.path)}" title="${esc(x.path)}">
+      <b>${esc(x.file.replace(/\.md$/, "").replace(/^REVIEW_claude_/, ""))}</b> · ${esc(x.gate || "—")}
+      <div class="bar" style="width:120px;margin-top:4px">${["Blocker", "Major", "Minor"].map(s => `<i style="width:${pct(x.counts[s], x.findings.length)}%;background:${s === "Blocker" ? "var(--bad)" : s === "Major" ? "var(--warn)" : "var(--faint)"}"></i>`).join("")}</div></button>`).join("")
+    || `<span class="hint">No review reports for this work package yet.</span>`;
+  $("#f-rounds").querySelectorAll(".round").forEach(b => b.onclick = () => { S.gateFile = b.dataset.path; drawGate(); });
+  const fs = r ? r.findings : [];
+  const counts = {All: fs.length, Open: fs.filter(f => f.status === "Open").length};
+  ["Blocker", "Major", "Minor"].forEach(s => counts[s] = fs.filter(f => f.severity === s).length);
+  $("#f-filters").innerHTML = Object.entries(counts).map(([n, c]) => `<button class="${S.filter === n ? "on" : ""}" data-f="${n}">${n} ${c}</button>`).join("");
+  $("#f-filters").querySelectorAll("button").forEach(b => b.onclick = () => { S.filter = b.dataset.f; drawGate(); });
+  const shownF = fs.filter(f => S.filter === "All" || (S.filter === "Open" ? f.status === "Open" : f.severity === S.filter));
+  $("#f-rows").innerHTML = shownF.length ? shownF.map(f => `<tr><td class="mono">${esc(f.id)}</td>
+      <td class="sev ${f.severity}">${esc(f.severity)}${f.legacy_severity && f.legacy_severity.toUpperCase() !== f.severity.toUpperCase() ? `<div class="faint" style="font-weight:400">was ${esc(f.legacy_severity)}</div>` : ""}</td>
+      <td class="mono" style="max-width:160px;overflow-wrap:anywhere">${esc(f.location.replace(/`/g, ""))}</td><td>${esc(f.description)}</td>
+      <td class="${f.status === "Open" ? "warn" : "ok"}">${esc(f.status)}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="faint">${r ? "No findings match this filter." : "—"}</td></tr>`;
+  // log
+  $("#g-log").innerHTML = S.gates.length ? S.gates.map(x => `<tr><td class="mono">${esc(x.signed_at)}</td><td>${esc(x.wp_id)}</td>
+      <td class="${x.decision === "APPROVE" ? "ok" : "bad"}" style="font-weight:700">${esc(x.decision)}</td><td>${esc(x.signer)}</td>
+      <td>${x.mode ? `<span class="badge ${isB(x.mode) ? "b-B" : "b-A"}">${isB(x.mode) ? "B" : "A"}</span>` : ""}</td>
+      <td class="mono">${esc(x.review_file || "")}</td><td>${esc(x.note)}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="faint">No decisions recorded yet.</td></tr>`;
+}
+$("#g-wp").onchange = (e) => { S.gateWp = e.target.value; S.gateFile = ""; drawGate(); };
+$("#g-signer").oninput = drawGate;
+async function signGate(decision) {
+  const g = gateState();
+  const body = {wp_id: g.wp, decision, signer: $("#g-signer").value.trim(), worktree: g.wt ? g.wt.name : "",
+                review_file: g.latest ? g.latest.file : "", note: $("#g-note").value.trim()};
+  if (decision === "APPROVE" && !window.confirm(`Record APPROVE for ${g.wp} signed by ${body.signer}?\nThis only writes to the local sign-off log.`)) return;
+  try { await api("/api/gates", {method: "POST", body: JSON.stringify(body)}); toast(`Recorded ${decision} for ${g.wp}`); $("#g-note").value = "";
+        S.gates = await api("/api/gates"); drawGate(); }
+  catch (e) { toast(e.message, "err"); }
+}
+$("#g-approve").onclick = () => signGate("APPROVE");
+$("#g-reject").onclick = () => signGate("REJECT");
+
+/* ------------------------------------------------------------------ load */
+async function loadAll() {
+  $("#stamp").textContent = "refreshing…";
+  const safe = (p, d) => api(p).catch(e => { toast(`${p}: ${e.message}`, "err"); return d; });
+  const [config, wts, reviews, gates] = await Promise.all([safe("/api/config", null), safe("/api/worktrees", []), safe("/api/reviews", []), safe("/api/gates", [])]);
+  Object.assign(S, {config, wts, reviews, gates});
+  drawModeCards(); drawLanes(); gateOptions(); drawGate(); drawKpis();      // fast data first
+  S.bench = await safe("/api/benchmarks", []);                              // diffs and transcripts take longer
+  drawLanes(); drawKpis(); drawCharts();
+  $("#stamp").textContent = "updated " + new Date().toLocaleTimeString("en-IN", {hour: "2-digit", minute: "2-digit"}) +
+    (config && !config.claude_projects_exists ? " · no transcripts folder" : "");
+}
+$("#refresh").onclick = loadAll;
+drawV(); drawGuide(); drawModeCards();
+loadAll();
+</script>
+</body>
+</html>

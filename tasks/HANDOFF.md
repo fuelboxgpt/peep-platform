@@ -1,9 +1,29 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 evening IST (S4 closed; records PR from task/S4-REVIEW-r2 open; next S5 entry).
+Last updated: 2026-12-15 ~20:30 IST (Phase 0 governance ADR-089 committed on task/PH-05-GOV, not pushed; next: independent
+review, push and PR, then S5 = PH-05 entry).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 evening IST — S4 CLOSED; records PR open
+## 0-now. State at 2026-12-15 ~20:30 IST — Phase 0 governance (ADR-089) committed locally
+
+- **ADR-089 APPROVED** (owner 2026-12-15 19:51 IST; `docs/adr/ADR-089-NAMING-AND-DUAL-MODE.md`, register row `ADR-089`):
+  IDs from PH-05 (`PH-<NN>` = roadmap phases only, S5 = PH-05; `WP-`, `REQ-`, `ADR-` in one number space with `DR-`,
+  `REV-…-R<N>` / `FND-`, `TC-`, `EVD-`); V-model stages `V-REQ` … `V-SYS`; nothing of S0–S4 renamed (`legacy_id`);
+  Mode A `GENERAL_PE` / Mode B `AUTOMOTIVE_ISO26262_ASPICE` on `ws.product_variant`; model routing opus / fable / sonnet.
+  Drafted as "ADR-059", renumbered (DR-059 exists). Q-1…Q-5 all (a).
+- Built: skills `.claude/skills/peep-vmodel-author`, `peep-i3-reviewer`; local orchestrator `tools/orchestrator/`
+  (`python tools/orchestrator/server.py` → http://127.0.0.1:8090; `pip install radon` for complexity); tests
+  `tests/contracts/test_orchestrator.py`, register sync test now covers `ADR-*.md` and the shared number space.
+- Branch **`task/PH-05-GOV`** in `C:\PEEP\peep-platform`, one commit, **not pushed**. Full suite (DR-087, `tools/ci/run_tests.sh auto`, PostgreSQL 16):
+  3727 passed, 267 skipped, 2 failed + serial 3 passed; the 2 failures were register tests reading a stale bytecode
+  cache of a planted defect (cause shown in the failure text); re-run on a clean cache `tests/contracts tests/golden`
+  926 passed. ruff (CI scope) and `openapi --check` clean.
+- **Next:** independent review of `task/PH-05-GOV` (fresh session, `.claude/agents/task-reviewer.md`) → owner approves
+  push + PR → merge → new chat → S5 = PH-05 entry (`stage-planner`). First PH-05 work packages per ADR-089 §8:
+  `LEGACY_MAP`, `compliance_profile` migration + lockfile pin, Mode B independence and suspect-link rules. Next free
+  IDs: decision 090 (ADR-090), OI-208, RC-204.
+
+## 0-prev-s4closed. State at 2026-12-15 evening IST — S4 CLOSED; records PR open
 
 - Owner answers to S4 stage review round 2 (`tasks/S4/DECISIONS.md` "Round 2 card"): **Q-1…Q-6 all (a)** (Q-5, Q-6 asked
   a second time). DR-079 and RC-203 **APPROVED**; OI-207 widened (PR-S4ST-014 clamp diodes at V_dc,hi, fix in S5);
