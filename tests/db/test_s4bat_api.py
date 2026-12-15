@@ -156,3 +156,30 @@ def test_an_undeliverable_power_is_model_not_applicable(stack):
     res = results(s, run(s, rev)["id"])
     rows = [o for o in res["method_outputs"] if o["binding_key"] == ECM]
     assert rows and all(o["status"] == "MODEL_NOT_APPLICABLE" for o in rows)
+
+
+# ================================================================== KB-5 (S4-NPCW-FIX, PR-S4ST-007, review plant 43)
+K_DISTINCT = {"bat.string.eta_to_ac": 0.95, "bat.string.dod": 0.80, "bat.string.k_rate": 0.97,
+              "bat.string.k_temp": 0.90, "bat.string.k_age": 0.85}     # FIXTURE: five different factors
+
+
+def test_kb5_three_different_k_factors_give_the_hand_worked_autonomy_and_energy(stack):
+    """η 0.95, DOD 0.80, k_rate 0.97, k_temp 0.90, k_age 0.85 (all different, so an input bound to another factor's
+    definition changes the result). By hand (G-05, E.13):
+    t_aut = E·η·DOD·k_rate·k_temp·k_age / P = 3600 s · 0.97 · 0.90 · 0.85 = 2671.38 s for E = 100 kW·1 h/(0.95·0.80);
+    E_nom = P·t/(η·DOD·k_rate·k_temp·k_age) = 100 kW · 3600 s / 0.563958 = 638.35 MJ; the HARD rule fails by 928.62 s."""
+    s = stack
+    vals = [x for x in values() if x["definition"] not in K_DISTINCT]
+    vals += [param(BAT, d, "DESIGN_WIDE", v(x, "")) for d, x in K_DISTINCT.items()]
+    rev, _ = battery(s, vals=vals, analyses=(AUT, ENERGY))
+    o = run(s, rev)
+    res = results(s, o["id"])
+    outs = {(x["binding_key"], x["output"]): x for x in res["method_outputs"]}
+    product = 0.95 * 0.80 * 0.97 * 0.90 * 0.85
+    t_aut = E_131 * product / 100e3
+    assert t_aut == pytest.approx(3600 * 0.97 * 0.90 * 0.85, rel=1e-12) == pytest.approx(2671.38, abs=0.01)
+    assert outs[(AUT, "t_aut")]["value"] == pytest.approx(t_aut, rel=1e-12)
+    assert outs[(ENERGY, "e_nom")]["value"] == pytest.approx(100e3 * 3600 / product, rel=1e-12)
+    (row,) = rule(res)
+    assert row["result"] == "FAIL" and row["margin"] == pytest.approx(t_aut - 3600.0, abs=1e-6)
+    assert o["assessment"] != "FEASIBLE"
