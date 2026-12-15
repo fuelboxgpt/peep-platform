@@ -1,9 +1,26 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 ~06:30 IST (OPS-CI-HIST merged #69; next S4-REVIEW in a new chat).
+Last updated: 2026-12-15 ~07:30 IST (S4-REVIEW round 1 done: REJECT, owner card Q-1…Q-7 open).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 ~06:30 IST — read this first
+## 0-now. State at 2026-12-15 ~07:30 IST — read this first
+
+**S4-REVIEW round 1 done** (independent `stage-reviewer`, Fable, on `4fb213c..56df0fe`; PR #70 merged = `56df0fe`).
+Report: `tasks/S4/REVIEW_claude_S4ST_r1.md` (records-only PR `task/S4-REVIEW-r1`). Outcome **REJECT**
+(REWORK_REQUIRED): 0 CRITICAL, **1 MAJOR**, 6 MINOR, 6 OBSERVATION. Full suite 3625 passed / 267 skipped + 3 serial;
+37 plants: 34 KILLED, 2 SURVIVED, 1 equivalent; upgrade 4fb213c → 56df0fe clean (5 designs, replay REPRODUCED).
+- **PR-S4ST-001 (MAJOR):** NPC switching/recovery losses (so T_j and the HARD T_j rules) use only `port.dc_bus.v_dc_lo`
+  (`tools/packages/build_s4npcw_packages.py:153`); V_dc,hi is ignored (+14.9 % loss at 800 V vs 700 V on the test design).
+- Exit criteria: 1 FAIL as written (7 tasks reviewed in builder chat; SR-1 sections now cover them, S4-NPCW rework),
+  2 PASS, 3 FAIL as written (two owner-approved core lines in S4-TOPO), 4 PASS, 5 FAIL in round 1.
+- **Owner answered Q-1…Q-7 all (a)** 2026-12-15 ~07:55 IST → `tasks/S4/DECISIONS.md` (DR-077/078/080/081/082/086/084/087
+  APPROVED; DR-079 after the Q-1 fix; register/DR/plan wording not applied yet).
+- **Next:** owner merges the records PR #71 → **new chat → S4-NPCW-FIX** (`builder`: NPC methods read V_dc,hi for
+  switching energy, new kernel + method + topology versions, packages only, hand-worked API test, plant 42 killed; also the
+  battery k-factor test PR-S4ST-007; plus the records for Q-2…Q-7 and the approvals) → `task-reviewer` → merge →
+  **S4-REVIEW round 2** (new chat, `stage-reviewer`).
+
+## 0-prev-hist. State at 2026-12-15 ~06:30 IST
 
 **PR #69 (OPS-CI-HIST) merged** by the owner. Merged without a fix round, so **PR-OPS-CI-HIST-011 carried to OI-195**
 (answer (a); the OI-195 row lists it). Owner's Windows run after the merge: `pytest -q tests/contracts -k change` →
