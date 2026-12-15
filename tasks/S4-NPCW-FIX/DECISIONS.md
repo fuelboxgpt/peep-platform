@@ -41,3 +41,10 @@ DR-079 item 2: the records-only commit of this task (owner answer B a).
 - **OI-134 (b) (a)** (PR-S4NPCWFIX-008): re-gated to S5 planning, same wording as R2.
 - **Register test gaps (a)** (PR-S4NPCWFIX-010): added to OI-195 (closure gate cut back to an older text passes;
   a duplicated register ID passes `test_registers_in_sync.py`).
+
+## Card after review r3, owner answer 2026-12-15 11:21 IST, (a); PR #72 merged by the owner (`ef0cfb3`)
+
+- **PR-S4NPCWFIX-011 (a):** added to OI-195: tests pinning the owner-answered re-gates (OI-134 and the nine of R2) and
+  the record corrections of this task (DR-079 item 1 in file and register, OI-207 text) in
+  `test_register_rows_match_the_owner_record` or an equivalent check. Recorded in the first records commit of the
+  S4-REVIEW round 2 chat (`task/S4-REVIEW-r2`).
