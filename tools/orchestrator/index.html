@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PEEP Control Tower</title>
+<link rel="icon" href="data:,">
+<!-- Self-contained: no external scripts, fonts or images. Works offline on 127.0.0.1:8090.
+     Security rules of this page (PR-PH-05-GOV-001, tests/contracts/test_orchestrator.py):
+       * markup is built only with the html`…` tag, which passes every interpolated value through escapeHtml();
+       * the one place that writes markup to the page is setHTML(), which accepts only what html`…` returned;
+       * no inline event handlers: the server's Content-Security-Policy allows this one script by its hash. -->
+<style>
+  :root {
+    --bg: #f3f5f9; --panel: #ffffff; --ink: #131a29; --muted: #55607a; --faint: #8a94a6; --line: #dfe4ec;
+    --accent: #1f5fbf; --accent-soft: #e6eefb; --ok: #17803d; --ok-soft: #e3f4e9; --warn: #a35f00; --warn-soft: #fdf0dc;
+    --bad: #b42318; --bad-soft: #fde8e6; --chip: #edf0f5; --tab-on-bg: #131a29; --tab-on-ink: #ffffff;
+    --opus: #6d4ad6; --fable: #c2410c; --sonnet: #0e7490; --other: #8a94a6;
+    --modeA: #1f5fbf; --modeB: #b42318;
+    --radius: 12px; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size: 14.5px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e131a; --panel: #161c25; --ink: #e8ecf3; --muted: #a0aabb; --faint: #6f7a8c; --line: #28303c;
+            --accent: #6ea4ff; --accent-soft: #1b2a44; --ok: #4cc283; --ok-soft: #15301f; --warn: #e6a64a;
+            --warn-soft: #33270f; --bad: #ff7b72; --bad-soft: #3a1a18; --chip: #222a36;
+            --tab-on-bg: #f2f5fa; --tab-on-ink: #0e131a;
+            --opus: #a58bff; --fable: #fb923c; --sonnet: #38bdf8; --modeA: #6ea4ff; --modeB: #ff7b72; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+  /* header and tabs */
+  .top { position: sticky; top: 0; z-index: 20; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .top-in { max-width: 1280px; margin: 0 auto; padding: 14px 28px 0; }
+  .top-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .brand { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  .brand small { font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  .stamp { font-size: 12.5px; color: var(--faint); }
+  .tabs { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+  .tab { border: 1px solid transparent; border-bottom: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600;
+         padding: 11px 18px 12px; border-radius: 10px 10px 0 0; cursor: pointer; display: flex; align-items: center; gap: 9px; }
+  .tab .n { width: 22px; height: 22px; border-radius: 50%; background: var(--chip); color: var(--muted); font-size: 12px;
+            display: inline-flex; align-items: center; justify-content: center; }
+  .tab:hover { background: var(--chip); color: var(--ink); }
+  .tab:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .tab.on { background: var(--tab-on-bg); color: var(--tab-on-ink); border-color: var(--tab-on-bg); box-shadow: inset 0 -4px 0 var(--accent); }
+  .tab.on .n { background: var(--accent); color: #fff; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 28px 80px; }
+  .lead { color: var(--muted); max-width: 900px; margin: 0 0 22px; font-size: 15px; }
+
+  /* collapsible sections */
+  details.sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 20px; }
+  details.sec > summary { list-style: none; cursor: pointer; padding: 18px 24px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary::before { content: "▸"; color: var(--faint); font-size: 13px; width: 12px; }
+  details.sec[open] > summary::before { content: "▾"; }
+  details.sec > summary h2 { font-size: 16.5px; margin: 0; }
+  details.sec > summary .sub { color: var(--muted); font-size: 13px; }
+  details.sec > .body { padding: 4px 24px 24px; }
+  details.sec[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+  details.inl > summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid-gate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px; }
+  @media (max-width: 980px) { .grid2, .grid-gate { grid-template-columns: 1fr; } }
+  .note { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+  .empty { text-align: center; padding: 28px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; background: var(--chip); font-size: 12px; white-space: nowrap; }
+  .chip.ok { background: var(--ok-soft); } .chip.bad { background: var(--bad-soft); } .chip.warn { background: var(--warn-soft); }
+  .badge { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .t-opus { background: var(--opus); } .t-fable { background: var(--fable); } .t-sonnet { background: var(--sonnet); } .t-other { background: var(--other); }
+  .m-A { background: var(--modeA); } .m-B { background: var(--modeB); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+
+  button.btn { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  button.btn:disabled { opacity: .4; cursor: not-allowed; }
+  button.btn.green { background: var(--ok); } button.btn.red { background: var(--bad); }
+  button.ghost { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  button.ghost:hover { border-color: var(--accent); } button.ghost.danger { color: var(--bad); }
+  button.ghost.on { background: var(--tab-on-bg); color: var(--tab-on-ink); border-color: var(--tab-on-bg); }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); width: 100%; }
+  label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .rowf { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t th, table.t td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.t th { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  table.t td.num, table.t th.num { text-align: right; }
+  table.t tr.pick { cursor: pointer; } table.t tr.pick:hover td { background: var(--chip); }
+  table.t tr.sel td { background: var(--accent-soft); }
+  .scroll { max-height: 400px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .wrap { overflow-wrap: anywhere; }
+
+  /* tab 1 */
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 980px) { .modes { grid-template-columns: 1fr; } }
+  .modecard { border: 2px solid var(--line); border-radius: var(--radius); padding: 18px 20px; cursor: pointer; background: var(--panel); color: inherit; font: inherit; text-align: left; }
+  .modecard.on.A { border-color: var(--modeA); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .modecard.on.B { border-color: var(--modeB); box-shadow: 0 0 0 3px var(--bad-soft); }
+  .modecard h3 { margin: 0 0 2px; font-size: 15px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .modecard .big { font-size: 30px; font-weight: 700; margin: 6px 0 10px; }
+  .modecard table { width: 100%; font-size: 12.5px; border-collapse: collapse; }
+  .modecard td { padding: 4px 0; vertical-align: top; border-top: 1px dashed var(--line); }
+  .modecard td:first-child { color: var(--muted); width: 34%; padding-right: 10px; }
+  .vtrack { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; padding-bottom: 6px; }
+  .vstep { border: 2px solid var(--line); border-top-width: 6px; border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit;
+           padding: 10px 8px; cursor: pointer; text-align: center; }
+  .vstep .id { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); display: block; }
+  .vstep .nm { font-weight: 700; font-size: 13px; display: block; margin-top: 2px; }
+  .vstep .ct { font-size: 12px; color: var(--muted); display: block; margin-top: 4px; }
+  .vstep.spec { border-top-color: var(--accent); } .vstep.build { border-top-color: var(--warn); } .vstep.ver { border-top-color: var(--ok); }
+  .vstep.on { background: var(--tab-on-bg); color: var(--tab-on-ink); border-color: var(--tab-on-bg); }
+  .vstep.on .id, .vstep.on .ct { color: var(--tab-on-ink); opacity: .8; }
+  .d1, .d5 { margin-top: 26px; } .d2, .d4 { margin-top: 52px; } .d3 { margin-top: 78px; }
+  @media (max-width: 980px) { .vtrack { grid-template-columns: repeat(2, 1fr); } .d1, .d2, .d3, .d4, .d5 { margin-top: 0; } }
+  .arms { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; color: var(--faint); margin-bottom: 8px; }
+  .guide { border-left: 5px solid var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 16px 18px; margin-top: 18px; }
+  .guide.B { border-left-color: var(--modeB); }
+  .guide h3 { margin: 0 0 4px; font-size: 16px; }
+  .guide .lbl { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; margin-top: 12px; }
+  .guide ul { margin: 6px 0 0; padding-left: 20px; }
+  .strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; min-width: 250px; }
+  .strip i { height: 14px; border-radius: 3px; background: var(--chip); display: block; }
+  .strip i.done { background: var(--ok); } .strip i.now { background: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 980px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { border: 1px solid var(--line); border-left: 5px solid var(--faint); border-radius: 10px; padding: 14px 16px; }
+  .tile.g { border-left-color: var(--ok); } .tile.y { border-left-color: var(--warn); } .tile.r { border-left-color: var(--bad); }
+  .tile .l { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .tile .v { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12.5px; color: var(--muted); }
+
+  /* tab 2 */
+  .wt { border: 1px solid var(--line); border-left: 6px solid var(--modeA); border-radius: var(--radius); padding: 18px 20px; margin-bottom: 16px; }
+  .wt.B { border-left-color: var(--modeB); } .wt.F { border-left-color: var(--faint); }
+  .wt-h { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .wt-h b { font-size: 16px; }
+  .wt-meta { font-size: 13px; color: var(--muted); margin: 6px 0 14px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .wt-row { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: start; margin-top: 12px; }
+  .wt-row .rl { font-size: 11.5px; color: var(--faint); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding-top: 8px; }
+  .launch { border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 700; color: #fff; cursor: pointer; }
+  .launch.rec { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
+  .cmd { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 8px; overflow-wrap: anywhere; }
+  .detail { background: var(--bg); border-radius: 8px; padding: 12px 14px; margin-top: 12px; font-size: 13px; }
+  .newwt { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: end; }
+  @media (max-width: 980px) { .newwt { grid-template-columns: 1fr 1fr; } }
+  ol.steps { margin: 0; padding-left: 20px; } ol.steps li { margin: 6px 0; }
+
+  /* tab 3 */
+  .stack { display: flex; height: 16px; border-radius: 5px; overflow: hidden; background: var(--chip); min-width: 140px; }
+  .stack i { display: block; height: 100%; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .url { display: block; overflow-wrap: anywhere; padding: 2px 0; }
+
+  /* tab 4 */
+  .verdict { display: flex; align-items: center; gap: 14px; border-radius: 10px; padding: 14px 16px; margin: 16px 0; font-size: 14px; }
+  .verdict.locked { background: var(--bad-soft); color: var(--bad); } .verdict.ready { background: var(--ok-soft); color: var(--ok); }
+  .verdict b { font-size: 17px; display: block; }
+  .check { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; }
+  .check .mark { font-weight: 700; font-size: 16px; } .check .t { font-weight: 600; } .check .d { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  .sev { font-weight: 700; } .sev.Blocker { color: var(--bad); } .sev.Major { color: var(--warn); } .sev.Minor { color: var(--muted); }
+
+  #toast { position: fixed; right: 22px; bottom: 22px; max-width: 560px; padding: 12px 16px; border-radius: 10px; z-index: 50;
+           box-shadow: 0 6px 24px #0003; display: none; font-size: 13.5px; overflow-wrap: anywhere; }
+  #toast.show { display: block; } #toast.info { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
+  #toast.err { background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); }
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <div class="top-row">
+    <div class="brand">PEEP Control Tower <small>local, read-mostly · ADR-089 §8</small></div>
+    <span class="spacer"></span>
+    <span class="stamp" id="stamp">loading…</span>
+    <button class="ghost" id="refresh" data-act="refresh" title="Reload everything from git, the review reports and the Claude Code transcripts">↻ Refresh</button>
+  </div>
+  <div class="tabs" role="tablist" aria-label="Control Tower sections">
+    <button class="tab on" role="tab" id="tab-overview" data-act="tab" data-tab="overview" aria-controls="panel-overview" aria-selected="true"><span class="n">1</span>Overview &amp; V-Model</button>
+    <button class="tab" role="tab" id="tab-worktrees" data-act="tab" data-tab="worktrees" aria-controls="panel-worktrees" aria-selected="false"><span class="n">2</span>Worktrees &amp; Terminal Launcher</button>
+    <button class="tab" role="tab" id="tab-bench" data-act="tab" data-tab="bench" aria-controls="panel-bench" aria-selected="false"><span class="n">3</span>AI Benchmarks &amp; Telemetry</button>
+    <button class="tab" role="tab" id="tab-gates" data-act="tab" data-tab="gates" aria-controls="panel-gates" aria-selected="false"><span class="n">4</span>Reviews, ADRs &amp; Human Gates</button>
+  </div>
+</div></div>
+
+<main>
+  <!-- ======================================================= Tab 1 -->
+  <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <p class="lead">Where every work package stands. PEEP runs two rule sets side by side: general power electronics (Mode A) and
+      automotive (Mode B). Each work package moves through seven V-model stages, from requirements to system validation.</p>
+    <details class="sec" open><summary><h2>Health at a glance</h2><span class="sub">live from git, the review reports and the sign-off log</span></summary>
+      <div class="body"><div class="tiles" id="tiles"></div></div></details>
+    <details class="sec" open><summary><h2>Dual-mode status</h2><span class="sub">pick a mode to see its rules in the stage tracker below</span></summary>
+      <div class="body"><div class="modes" id="modecards"></div></div></details>
+    <details class="sec" open><summary><h2>V-model stage tracker</h2><span class="sub">V-REQ → V-SYS; click a stage to see what unlocks the next gate</span></summary>
+      <div class="body">
+        <div class="arms"><span>SPECIFY ↓</span><span>BUILD</span><span>↑ VERIFY &amp; VALIDATE</span></div>
+        <div class="vtrack" id="vtrack"></div>
+        <div id="guide"></div>
+        <h3 style="font-size:14px;margin:24px 0 10px">Work packages by stage</h3>
+        <div id="wptrack"></div>
+        <p class="note">The stage of a work package is <b>inferred from its records</b> (task brief, changes in its worktree, result report,
+          latest review, sign-off) as a reading aid. It is not an approval. <code>PH-NN</code> always means a roadmap phase;
+          V-model stages are written <code>V-…</code> (ADR-089 §2a).</p>
+      </div></details>
+  </section>
+
+  <!-- ======================================================= Tab 2 -->
+  <section id="panel-worktrees" role="tabpanel" aria-labelledby="tab-worktrees" hidden>
+    <p class="lead">One folder per task, so several Claude Code sessions can work in parallel without touching each other.
+      Click a model button to copy a ready-made Windows Terminal command, then paste it to open a session in that folder.</p>
+    <details class="sec" open><summary><h2>Active worktrees</h2><span class="sub" id="wtroot"></span></summary>
+      <div class="body"><div id="wtlist"></div></div></details>
+    <details class="sec"><summary><h2>How the 1-click launcher works</h2><span class="sub">what the buttons copy, and why it is safe</span></summary>
+      <div class="body"><ol class="steps">
+        <li>Click <b>Opus</b>, <b>Fable</b> or <b>Sonnet</b> on a worktree. The command is copied; the ★ marks the model the task was planned for.</li>
+        <li>Press <b>Win + R</b> (or use PowerShell or cmd), paste, press Enter. Windows Terminal opens a tab in the folder and starts the official <code>claude</code> program with that model.</li>
+        <li>The command always has the form <code>wt.exe -d "&lt;folder&gt;" cmd /k claude --model &lt;model&gt;</code>. The folder is always inside double quotes.
+          A folder whose name or path contains a character a shell could interpret gets <b>no</b> command and no buttons (it is listed as “foreign”).</li>
+        <li>This page never starts a session itself, never signs in for you and never sends anything to a model.</li>
+      </ol></div></details>
+    <details class="sec" id="newbox"><summary><h2>Create a task worktree</h2><span class="sub">adds folder wt-&lt;name&gt; and, if needed, a new branch; never touches main</span></summary>
+      <div class="body">
+        <form class="newwt" id="newwt" autocomplete="off">
+          <label>Work package<input name="wp_id" placeholder="WP-05-001-RBAC"></label>
+          <label>Name (folder becomes wt-&lt;name&gt;)<input name="name" required pattern="[a-z0-9][a-z0-9\-]{0,40}" placeholder="wp05-001-rbac"></label>
+          <label>Branch<input name="branch" required placeholder="task/WP-05-001-RBAC"></label>
+          <label>Start from<input name="base" value="main"></label>
+          <label>Compliance mode<select name="mode"><option value="GENERAL_PE">Mode A — General PE (UPS)</option>
+            <option value="AUTOMOTIVE_ISO26262_ASPICE">Mode B — ISO 26262 + ASPICE (BMS, charger)</option></select></label>
+          <label>Kind of work (sets the planned model)<select name="kind" id="kind">
+            <option value="opus">Database, RBAC, state machines, architecture → Opus</option>
+            <option value="fable">Safety maths (HARA/FMEDA), physics, I3 review → Fable</option>
+            <option value="sonnet">Contract-bound CRUD, schemas, tests, UI → Sonnet</option></select></label>
+          <label>Estimate (minutes)<input name="estimate_min" type="number" min="0" value="60"></label>
+          <label>Author (who builds it; required to sign a Mode B gate)<input name="author" placeholder="e.g. Claude Opus session"></label>
+          <div class="note" style="grid-column: span 3;margin:0" id="kindhint"></div>
+          <div><button class="btn" type="submit">Create worktree</button></div>
+        </form>
+      </div></details>
+  </section>
+
+  <!-- ======================================================= Tab 3 -->
+  <section id="panel-bench" role="tabpanel" aria-labelledby="tab-bench" hidden>
+    <p class="lead">What each task cost and produced, measured from git and from Claude Code's own session files on this computer.
+      Nothing here calls a model, so it uses zero extra tokens.</p>
+    <details class="sec" open><summary><h2>Delivery summary</h2><span class="sub">all active worktrees together</span></summary>
+      <div class="body"><div class="tiles" id="benchtiles"></div></div></details>
+    <details class="sec" open><summary><h2>Per-task benchmarks</h2><span class="sub">lines of code, radon complexity, duration, websites</span></summary>
+      <div class="body"><div id="benchtable"></div>
+        <p class="note">+LOC / −LOC: lines added and removed since the task branched off (committed and uncommitted). Radon: summed cyclomatic
+          complexity of the changed Python files, before → after. Active time counts gaps between transcript events up to 10 minutes; wall time is first to last event.</p></div></details>
+    <details class="sec" open><summary><h2>Model token mix</h2><span class="sub">share of output tokens per model tier, from verified responses only</span></summary>
+      <div class="body"><div class="legend" id="tierlegend"></div><div id="mixtable"></div>
+        <p class="note">Hardened reading of <code>~/.claude/projects/**/*.jsonl</code>: only real model responses count (an assistant record with its
+          own message id, model name and token usage). Text typed by a user or returned by a tool is never searched for model names.
+          A task is flagged ⚠ when the planned tier wrote less than half of the output tokens, or a lower tier wrote more than 10 % —
+          a single message on the planned tier cannot hide the difference.</p></div></details>
+    <details class="sec"><summary><h2>Websites visited and tools used</h2><span class="sub">WebFetch addresses, WebSearch queries and tool counts per task</span></summary>
+      <div class="body"><div id="audit"></div></div></details>
+  </section>
+
+  <!-- ======================================================= Tab 4 -->
+  <section id="panel-gates" role="tabpanel" aria-labelledby="tab-gates" hidden>
+    <p class="lead">An AI review never approves: it only says whether the work is ready for you. Your sign-off is the release decision,
+      and the server refuses it unless every condition below is met.</p>
+    <details class="sec" open><summary><h2>Human gate sign-off</h2><span class="sub">judged by the server on the latest review round</span></summary>
+      <div class="body"><div class="grid-gate">
+        <div>
+          <div class="rowf">
+            <label style="flex:1;min-width:220px">Work package<select id="g-wp"></select></label>
+            <label style="width:210px">Signer (your name)<input id="g-signer" placeholder="your name" autocomplete="off" maxlength="80"></label>
+          </div>
+          <div id="g-decl"></div>
+          <div id="g-verdict"></div>
+          <label>Note (what you checked, conditions)<input id="g-note" maxlength="2000"></label>
+          <div class="rowf" style="margin-top:14px">
+            <button class="btn green" id="g-approve" data-act="sign" data-decision="APPROVE" disabled>✔ Approve gate</button>
+            <button class="btn red" id="g-reject" data-act="sign" data-decision="REJECT" disabled>✖ Reject</button>
+          </div>
+          <p class="note">A sign-off only adds a line to a local log. It does not commit, push, merge or change the repository, and the log is a
+            convenience record, not audit evidence.</p>
+        </div>
+        <div><div id="g-checks"></div></div>
+      </div></div></details>
+    <details class="sec" open><summary><h2>Latest review verdicts</h2><span class="sub">newest round per task; click a row to inspect it and select it for the gate</span></summary>
+      <div class="body"><div id="verdicts"></div></div></details>
+    <details class="sec" open><summary><h2>Findings inspector</h2><span class="sub" id="f-title"></span></summary>
+      <div class="body"><div class="rowf" id="f-rounds" style="margin-bottom:10px"></div><div class="rowf" id="f-filters" style="margin-bottom:12px"></div>
+        <div id="f-rows"></div></div></details>
+    <details class="sec" open><summary><h2>ADR register summary</h2><span class="sub">decision records DR-nnn and ADR-nnn (one number space)</span></summary>
+      <div class="body"><div class="rowf" id="adr-chips" style="margin-bottom:12px"></div>
+        <label style="max-width:360px;margin-bottom:12px">Filter by ID, title or status<input id="adr-q" placeholder="e.g. ADR-089, PROPOSED, naming"></label>
+        <div id="adr-rows"></div></div></details>
+    <details class="sec"><summary><h2>Sign-off log</h2><span class="sub">newest first; local, append-only by convention</span></summary>
+      <div class="body"><div id="g-log"></div></div></details>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ safe markup */
+const ESC = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;"};
+function escapeHtml(value) { return String(value ?? "").replace(/[&<>"'`]/g, (c) => ESC[c]); }
+class Safe { constructor(text) { this.text = text; Object.freeze(this); } }
+function part(v) {
+  if (v instanceof Safe) return v.text;
+  if (Array.isArray(v)) return v.map(part).join("");
+  if (v === null || v === undefined || v === false || v === true) return "";
+  return escapeHtml(v);
+}
+/* html`…`: the fixed text of the template is markup; every ${value} is escaped unless it is itself html`…`. */
+function html(strings, ...values) {
+  let out = strings[0];
+  for (let i = 0; i < values.length; i++) out += part(values[i]) + strings[i + 1];
+  return new Safe(out);
+}
+/* The only place where markup reaches the page. */
+function setHTML(el, safe) {
+  if (!(safe instanceof Safe)) throw new TypeError("setHTML: markup must be built with html`…`");
+  el.innerHTML = safe.text;
+}
+
+/* ------------------------------------------------------------------ helpers */
+const H = {"Content-Type": "application/json", "X-PEEP-Orchestrator": "1"};
+const $ = (s) => document.querySelector(s);
+const kfmt = (n) => { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(Math.round(n)); };
+const fmt = (n) => (Number(n) || 0).toLocaleString("en-IN");
+const pct = (a, b) => b ? Math.max(0, Math.min(100, 100 * a / b)) : 0;
+const TIERS = ["opus", "fable", "sonnet", "haiku", "other"];
+const TIER_NAME = {opus: "Opus", fable: "Fable", sonnet: "Sonnet", haiku: "Haiku", other: "Other"};
+const tierName = (t) => TIER_NAME[t] || String(t || "—");
+const tierKey = (t) => ["opus", "fable", "sonnet"].includes(t) ? t : "other";
+const MODE_A = "GENERAL_PE", MODE_B = "AUTOMOTIVE_ISO26262_ASPICE";
+const ACCEPTING = ["PASS", "ACCEPT", "ACCEPT_WITH_OBSERVATIONS"];
+const isB = (m) => m === MODE_B;
+const modeBadge = (m) => html`<span class="badge ${isB(m) ? "m-B" : "m-A"}">${isB(m) ? "Mode B" : "Mode A"}</span>`;
+const tierBadge = (t, star) => html`<span class="badge t-${tierKey(t)}">${star ? "★ " : ""}${tierName(t)}</span>`;
+
+function toast(text, kind = "info") {
+  const t = $("#toast"); t.textContent = text; t.className = "show " + kind;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.className = ""; }, kind === "err" ? 9000 : 4000);
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: H, ...opts});
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail || r.status));
+  return body;
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); toast("Copied. Paste it into Win+R, PowerShell or cmd: " + text); }
+  catch { window.prompt("Copy this command:", text); }
+}
+
+const S = {config: null, wts: [], bench: [], reviews: [], gates: [], adrs: null, overview: null, check: null, checkErr: "",
+           tab: "overview", mode: "A", stage: "V-REQ", gateWp: "", gateFile: "", signer: "", declMode: "", filter: "Open",
+           adrQ: "", adrAll: false, open: {}};
+
+/* ------------------------------------------------------------------ tabs */
+const TABS = ["overview", "worktrees", "bench", "gates"];
+function showTab(id) {
+  S.tab = TABS.includes(id) ? id : "overview";
+  for (const t of TABS) {
+    const on = t === S.tab, b = $("#tab-" + t), p = $("#panel-" + t);
+    b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false"); p.hidden = !on;
+  }
+  try { history.replaceState(null, "", "#" + S.tab); } catch { /* no history in this context */ }
+}
+
+/* ------------------------------------------------------------------ data helpers */
+function latestReviews() {            // reviews arrive sorted by task, round, main-before-worktree: the last per task is the latest
+  const m = {};
+  for (const r of S.reviews) m[r.task] = r;
+  return m;
+}
+function tierTotals(rows) {
+  const t = {};
+  for (const r of rows) for (const [tier, u] of Object.entries(r.tokens || {})) {
+    const a = t[tier] || (t[tier] = {inp: 0, out: 0, cr: 0});
+    a.inp += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0); a.out += u.output_tokens || 0; a.cr += u.cache_read_input_tokens || 0;
+  }
+  return t;
+}
+const verdictChip = (gate) => html`<span class="chip ${!gate ? "warn" : ACCEPTING.includes(gate) ? "ok" : "bad"}">${gate || "no explicit verdict"}</span>`;
+const tile = (st, label, value, sub) => html`<div class="tile ${st}"><div class="l">${label}</div><div class="v">${value}</div><div class="s">${sub}</div></div>`;
+
+/* ------------------------------------------------------------------ Tab 1: overview and V-model */
+const STAGES = [
+  {id: "V-REQ", name: "Requirements", arm: "spec", d: 0, pair: "V-SYS", tier: "fable for safety goals and HARA · opus otherwise",
+   does: "Write down what the product must do as numbered requirements (REQ-PLT / UPS / BMS / CHG-NNN), each with its source, how it will be verified and when it counts as met.",
+   A: ["Every requirement names a source and a verification method", "You approve the set (self-approval allowed, rule V.4)"],
+   B: ["Every safety requirement carries an ASIL (QM, A–D); out-of-context items (SEooC) list their assumptions of use",
+       "Each requirement traces up to its source — the trace is two-way", "Reviewed by someone other than the author (I3); self-approval refused"]},
+  {id: "V-ARCH", name: "Architecture", arm: "spec", d: 1, pair: "V-INT", tier: "opus",
+   does: "Split the system into blocks and decide what is hardware, software or firmware. Each decision is an ADR with a register row.",
+   A: ["Decisions recorded (ADR file + register row)", "Contracts in contracts/ updated to match"],
+   B: ["Every requirement allocated to an architecture element, tagged SYS / HWE / SWE (ASPICE)",
+       "Trace links requirement → architecture complete", "I3 review of the architecture"]},
+  {id: "V-DESIGN", name: "Detailed design", arm: "spec", d: 2, pair: "V-UNIT", tier: "opus · fable for FMEDA and physics",
+   does: "Detail each block: database tables, JSON schemas and OpenAPI, method equations, circuits — whatever the builder needs to start without guessing.",
+   A: ["Task brief written with every owner question answered", "Known bug types listed, each with a shared test named"],
+   B: ["Safety analysis (FMEDA) for safety-related hardware, checked independently",
+       "Design traces to the architecture", "I3 review of the design"]},
+  {id: "V-IMPL", name: "Implementation", arm: "build", d: 3, pair: null, tier: "as the brief says: opus, sonnet for contract-bound work",
+   does: "Build it in its own worktree: psycopg 3 raw SQL, forward-only migrations, code and tests. The builder commits on its own task branch; pushing, pull requests and merging need you.",
+   A: ["ruff, the OpenAPI check and pytest pass", "Independent task review in a fresh session (DR-061)"],
+   B: ["Every change names the requirement it implements and the test case that verifies it",
+       "No suspect link left open", "I3 review in a fresh session, reviewer tier ≥ author tier"]},
+  {id: "V-UNIT", name: "Unit verification", arm: "ver", d: 4, pair: "V-DESIGN", tier: "sonnet for test suites · opus reviews",
+   does: "Run unit tests (TC-SCOPE-NNN) against the detailed design and keep the results as evidence (EVD-NNN).",
+   A: ["Tests pass; planted defects are caught by the tests"],
+   B: ["Every design element has a passing test case with evidence",
+       "Suspect links re-confirmed by someone other than the person who changed the upstream item"]},
+  {id: "V-INT", name: "Integration verification", arm: "ver", d: 5, pair: "V-ARCH", tier: "opus",
+   does: "Test the blocks together against the architecture: database, API, calculation runs, replay.",
+   A: ["Integration tests and the full suite pass", "Stage review accepted"],
+   B: ["Every architecture element verified with evidence", "No suspect link; I3 stage review"]},
+  {id: "V-SYS", name: "System validation", arm: "ver", d: 6, pair: "V-REQ", tier: "fable for the stage review",
+   does: "Show the whole product meets its requirements on the reference design, then sign the Human Release Gate.",
+   A: ["0 open Blocker and 0 open Major findings, and an accepting review verdict", "You sign the gate (WORKING or RELEASE freeze)"],
+   B: ["Every requirement has a passing test case and evidence", "No suspect link anywhere in scope",
+       "0 Blocker, 0 Major; the signer is not the author → RELEASE freeze"]},
+];
+const byStage = Object.fromEntries(STAGES.map((s) => [s.id, s]));
+const MODE_ROWS = {
+  A: [["Products", "UPS and other general power electronics"], ["Workflow", "Flexible; S0–S4 behaviour unchanged"],
+      ["Approval", "Self-approval allowed (V.4), never for an independent-review gate"],
+      ["Review", "Independent task review (DR-061)"], ["Trace links", "Staleness flagged by the impact engine"],
+      ["Release", "WORKING or RELEASE freeze after your sign-off"]],
+  B: [["Products", "Modular BMS, Smart Fast Charger"], ["Workflow", "Strict V-model gates, ASIL QM / A–D, SEooC"],
+      ["Approval", "Author ≠ reviewer ≠ safety approver; here the server checks author ≠ signer, the database check comes with PH-05"],
+      ["Review", "I3 independent review in a fresh session, Fable"],
+      ["Trace links", "Two-way; upstream change → suspect-link lock"], ["Release", "RELEASE only with full trace and evidence"]],
+};
+
+function drawOverview() {
+  const ov = S.overview || {packages: [], modes: {}, worktrees: 0};
+  const lat = Object.values(latestReviews());
+  const openB = lat.reduce((n, r) => n + r.findings.filter((f) => f.status === "Open" && f.severity === "Blocker").length, 0);
+  const openM = lat.reduce((n, r) => n + r.findings.filter((f) => f.status === "Open" && f.severity === "Major").length, 0);
+  const waiting = ov.packages.filter((p) => p.stage === "V-SYS").length;
+  const approvals = S.gates.filter((g) => g.decision === "APPROVE").length;
+  setHTML($("#tiles"), html`
+    ${tile(S.wts.length ? "g" : "y", "Active worktrees", S.wts.length, html`${ov.modes[MODE_A] || 0} in Mode A · ${ov.modes[MODE_B] || 0} in Mode B`)}
+    ${tile(openB ? "r" : openM ? "y" : "g", "Open Blockers / Majors", html`<span class="${openB ? "bad" : ""}">${openB}</span> / <span class="${openM ? "warn" : ""}">${openM}</span>`, `in the latest review of ${lat.length} tasks`)}
+    ${tile(waiting ? "y" : "g", "Waiting for your sign-off", waiting, "accepted by review, not yet signed")}
+    ${tile("g", "Sign-offs recorded", S.gates.length, `${approvals} approve · ${S.gates.length - approvals} reject`)}`);
+
+  setHTML($("#modecards"), html`${["A", "B"].map((m) => html`
+    <button class="modecard ${m}${S.mode === m ? " on" : ""}" data-act="mode" data-mode="${m}" aria-pressed="${S.mode === m ? "true" : "false"}">
+      <h3><span>${m === "A" ? MODE_A : MODE_B}</span><span class="badge m-${m}">Mode ${m}${S.mode === m ? " · shown" : ""}</span></h3>
+      <div class="big">${ov.modes[m === "A" ? MODE_A : MODE_B] || 0} <span class="muted" style="font-size:14px;font-weight:400">active worktrees</span></div>
+      <table>${MODE_ROWS[m].map(([a, b]) => html`<tr><td>${a}</td><td>${b}</td></tr>`)}</table>
+    </button>`)}`);
+
+  const count = (id) => ov.packages.filter((p) => p.stage === id).length;
+  setHTML($("#vtrack"), html`${STAGES.map((s) => html`
+    <button class="vstep ${s.arm} d${s.d <= 3 ? s.d : 6 - s.d}${S.stage === s.id ? " on" : ""}" data-act="stage" data-stage="${s.id}" aria-pressed="${S.stage === s.id ? "true" : "false"}">
+      <span class="id">${s.id}</span><span class="nm">${s.name}</span><span class="ct">${count(s.id)} work package${count(s.id) === 1 ? "" : "s"}</span></button>`)}`);
+
+  const s = byStage[S.stage], B = S.mode === "B", idx = STAGES.indexOf(s), next = STAGES[idx + 1], pair = s.pair ? byStage[s.pair] : null;
+  const needs = B ? [...s.A.filter((x) => !/self-approval allowed/.test(x)), ...s.B] : s.A;
+  setHTML($("#guide"), html`<div class="guide ${B ? "B" : "A"}">
+    <div class="rowf" style="justify-content:space-between"><span class="mono muted">${s.id}</span>${modeBadge(B ? MODE_B : MODE_A)}</div>
+    <h3>${s.name}</h3><div>${s.does}</div>
+    ${pair ? html`<div class="note" style="margin-top:6px">${idx < 3 ? "Later verified by" : "Verifies"}: <b>${pair.name}</b> (${pair.id})</div>` : ""}
+    <div class="lbl">${next ? `To pass the gate to ${next.id} · ${next.name}` : "To release"}</div>
+    <ul>${needs.map((x) => html`<li>${x}</li>`)}</ul>
+    <div class="lbl">Model for this stage</div><div>${s.tier}</div>
+    ${B ? html`<div class="note">Clause and process numbers come from the licensed standards when their packages are authored — never from this screen.</div>` : ""}</div>`);
+
+  const stageIdx = (p) => p.stage === "RELEASED" ? STAGES.length : STAGES.findIndex((x) => x.id === p.stage);
+  setHTML($("#wptrack"), ov.packages.length ? html`<div class="scroll"><table class="t"><thead><tr><th>Work package</th><th>Mode</th><th>Stage (inferred)</th>
+      <th>V-REQ → V-SYS</th><th>Latest review</th></tr></thead><tbody>${ov.packages.map((p) => html`
+      <tr><td><b>${p.wp_id}</b><div class="faint">${p.worktrees.map((w) => "wt-" + w).join(", ")}</div></td><td>${modeBadge(p.mode)}</td>
+        <td><b>${p.stage === "RELEASED" ? "Released (signed)" : p.stage}</b><div class="faint">${p.stage === "RELEASED" ? "" : (byStage[p.stage] || {}).name}</div></td>
+        <td><div class="strip" title="${p.stage}">${STAGES.map((x, i) => html`<i class="${i < stageIdx(p) ? "done" : i === stageIdx(p) ? "now" : ""}" title="${x.id}"></i>`)}</div></td>
+        <td>${p.review_file ? html`<span class="mono">${p.review_file}</span><br>${verdictChip(p.verdict)}${p.open_blocker_major ? html` <span class="chip bad">${p.open_blocker_major} open B/M</span>` : ""}` : html`<span class="faint">no review yet</span>`}</td></tr>`)}
+      </tbody></table></div>`
+    : html`<div class="empty">No work package is linked to a worktree yet. Create one in tab 2 and give it a work package ID.</div>`);
+}
+
+/* ------------------------------------------------------------------ Tab 2: worktrees and launcher */
+const CHECK_LABEL = {ruff: "ruff (lint, CI scope)", openapi: "OpenAPI check", pytest: "pytest (contracts + golden)"};
+function drawWorktrees() {
+  $("#wtroot").textContent = S.config ? "folders wt-* under " + S.config.worktree_root : "";
+  if (!S.wts.length) { setHTML($("#wtlist"), html`<div class="empty">No task worktrees yet. Open <b>Create a task worktree</b> below to start one.</div>`); return; }
+  const lat = latestReviews();
+  const sorted = [...S.wts].sort((a, b) => (a.foreign - b.foreign) || a.name.localeCompare(b.name));
+  setHTML($("#wtlist"), html`${sorted.map((w) => {
+    const m = w.meta || {}, rec = m.model_tier || "opus", r = lat[m.wp_id || ""];
+    if (w.foreign) return html`<div class="wt F"><div class="wt-h"><b>wt-${w.name}</b><span class="chip warn">foreign folder — no commands, no actions</span></div>
+      <div class="wt-meta"><span class="mono">⎇ ${w.branch}</span><span class="mono wrap">${w.path}</span></div>
+      <div class="note" style="margin:0">This folder was not made by this page, and its name or path is not one a launch command can safely quote. Rename or remove it with git yourself.</div></div>`;
+    return html`<div class="wt ${isB(m.mode) ? "B" : "A"}">
+      <div class="wt-h"><b>wt-${w.name}</b>${modeBadge(m.mode)}${tierBadge(rec, true)}
+        ${w.prunable ? html`<span class="chip warn">folder missing — prunable</span>` : ""}
+        ${r ? html`<span class="chip ${r.open_blocker_major ? "bad" : "ok"}">${r.file}: ${r.open_blocker_major ? `${r.open_blocker_major} open B/M` : "no open B/M"}</span>` : html`<span class="chip">no review yet</span>`}</div>
+      <div class="wt-meta"><span class="mono">⎇ ${w.branch}</span><span>${m.wp_id || "no work package"}</span><span class="mono">${w.head}</span>
+        ${m.author ? html`<span>author: ${m.author}</span>` : html`<span class="warn">no author recorded</span>`}</div>
+      <div class="wt-row"><span class="rl">Launch</span><div>
+        <div class="rowf">${["opus", "fable", "sonnet"].filter((t) => (w.launch || {})[t]).map((t) => html`
+          <button class="launch t-${t}${t === rec ? " rec" : ""}" data-act="copy" data-cmd="${w.launch[t]}" title="Copy: ${w.launch[t]}">⧉ ${tierName(t)}${t === rec ? " ★" : ""}</button>`)}
+          <span class="faint">click to copy the Windows Terminal command</span></div>
+        <code class="cmd">${(w.launch || {})[rec] || "no launch command available for this folder"}</code></div></div>
+      <div class="wt-row"><span class="rl">Checks</span><div class="rowf">${Object.entries(w.checks || {}).map(([key, cmd]) => html`
+          <button class="ghost" data-act="copy" data-cmd="${cmd}" title="Copy (PowerShell): ${cmd}">⧉ ${CHECK_LABEL[key] || key}</button>`)}
+          <span class="faint">copies the command CI runs; run it in the worktree before hand-over</span></div></div>
+      <div class="wt-row"><span class="rl">Manage</span><div><div class="rowf">
+          <button class="ghost${S.open[w.name] ? " on" : ""}" data-act="detail" data-name="${w.name}">Status &amp; diff</button>
+          <button class="ghost danger" data-act="remove" data-name="${w.name}">Remove worktree</button>
+          <span class="faint">removing keeps the branch; git refuses if the folder has unsaved changes</span></div>
+        <div id="d-${w.name}">${S.open[w.name] || ""}</div></div></div>
+    </div>`; })}`);
+}
+function detailMarkup(st, df) {
+  const c = df.complexity;
+  return html`<div class="detail"><div class="mono">${st.branch_line}</div>
+    <div><span class="ok">+${fmt(df.added)}</span> / <span class="bad">−${fmt(df.deleted)}</span> in ${df.files.length} files since ${df.merge_base}
+      · complexity ${c.available ? `${c.before} → ${c.after} (Δ ${c.delta >= 0 ? "+" : ""}${c.delta})` : "radon not installed"} · ${st.changed} uncommitted</div>
+    <details class="inl"><summary>${df.files.length} files</summary><table class="t">${df.files.map((f) => html`<tr><td class="mono wrap">${f.path}${f.untracked ? html` <span class="chip">new</span>` : ""}</td>
+      <td class="num ok">+${f.added}</td><td class="num bad">−${f.deleted}</td>
+      <td class="num">${f.cc_delta === undefined ? "" : (f.cc_delta >= 0 ? "+" : "") + f.cc_delta}</td></tr>`)}</table></details></div>`;
+}
+async function showDetail(name) {
+  if (S.open[name]) { delete S.open[name]; drawWorktrees(); return; }
+  S.open[name] = html`<div class="detail muted">reading git…</div>`; drawWorktrees();
+  try {
+    const [st, df] = await Promise.all([api(`/api/worktrees/${encodeURIComponent(name)}/status`), api(`/api/worktrees/${encodeURIComponent(name)}/diff`)]);
+    S.open[name] = detailMarkup(st, df);
+  } catch (e) { S.open[name] = html`<div class="detail bad">${e.message}</div>`; }
+  drawWorktrees();
+}
+async function removeWt(name) {
+  if (window.prompt(`Remove folder wt-${name}?\nGit refuses if it has uncommitted or untracked changes. The branch is kept.\nType the name to confirm:`) !== name) return;
+  try { await api(`/api/worktrees/${encodeURIComponent(name)}`, {method: "DELETE", headers: {...H, "X-Confirm-Name": name}}); toast(`Removed wt-${name}; branch kept`); loadAll(); }
+  catch (e) { toast(e.message, "err"); }
+}
+const KIND_HINT = {
+  opus: "Opus: database schema and triggers, RBAC/RLS, state machines, suspect-link logic, core architecture, Mode A builds.",
+  fable: "Fable: HARA, FMEDA and other safety arithmetic, SEooC assumptions, power-electronics physics, and every Mode B independent review.",
+  sonnet: "Sonnet: only when the brief names the contract or schema file it implements; reviewed by Opus or Fable.",
+};
+async function createWt(form) {
+  const d = Object.fromEntries(new FormData(form));
+  const body = {name: d.name, branch: d.branch, base: d.base || "main", wp_id: d.wp_id, model_tier: d.kind, mode: d.mode,
+                estimate_min: Number(d.estimate_min || 0), author: d.author};
+  try {
+    const r = await api("/api/worktrees", {method: "POST", body: JSON.stringify(body)});
+    toast(`Created ${r.path}. Use its ★ launch button to start Claude Code there.`);
+    form.reset(); $("#kindhint").textContent = KIND_HINT.opus; $("#newbox").open = false; loadAll();
+  } catch (e) { toast(e.message, "err"); }
+}
+
+/* ------------------------------------------------------------------ Tab 3: benchmarks and telemetry */
+function mixBar(b) {
+  const share = b.tier_share || {};
+  return html`<div class="stack">${TIERS.filter((t) => share[t]).map((t) => html`<i style="width:${pct(share[t], 1)}%;background:var(--${tierKey(t)})" title="${tierName(t)}: ${Math.round(share[t] * 100)} % of output tokens"></i>`)}</div>`;
+}
+function drawBench() {
+  const rows = S.bench;
+  const add = rows.reduce((n, b) => n + ((b.diff || {}).added || 0), 0), del = rows.reduce((n, b) => n + ((b.diff || {}).deleted || 0), 0);
+  let cxAfter = 0, cxBefore = 0, blkA = 0, blkB = 0, cxFiles = 0;
+  for (const b of rows) { const c = (b.diff || {}).complexity; if (c && c.available && c.files) {
+    cxFiles += c.files; cxAfter += c.after; cxBefore += c.before; blkA += c.blocks_after || 0; blkB += c.blocks_before || 0; } }
+  const radonOn = !!(S.config && S.config.radon), avg = blkA ? cxAfter / blkA : 0, avgB = blkB ? cxBefore / blkB : 0;
+  const tt = tierTotals(rows), outAll = Object.values(tt).reduce((n, u) => n + u.out, 0);
+  const active = rows.reduce((n, b) => n + (b.active_min || 0), 0), mism = rows.filter((b) => b.tier_mismatch).length;
+  setHTML($("#benchtiles"), html`
+    ${tile("g", "Net lines of code", `${add - del >= 0 ? "+" : "−"}${kfmt(Math.abs(add - del))}`, html`<span class="ok">+${fmt(add)}</span> · <span class="bad">−${fmt(del)}</span>`)}
+    ${tile(!radonOn || !blkA ? "y" : avg > 10 ? "r" : avg > 5 ? "y" : "g", "Avg cyclomatic complexity", !radonOn || !blkA ? "—" : avg.toFixed(1),
+           !radonOn ? "install radon to measure (pip install radon)" : blkA ? `per function in ${cxFiles} changed .py files · was ${blkB ? avgB.toFixed(1) : "—"}` : "no changed Python functions yet")}
+    ${tile("g", "Active time", `${Math.round(active)} min`, `${rows.reduce((n, b) => n + (b.sessions || 0), 0)} Claude Code sessions`)}
+    ${tile(mism ? "r" : outAll ? "g" : "y", "Output tokens", kfmt(outAll),
+           outAll ? html`${TIERS.filter((t) => tt[t]).map((t, i) => html`${i ? " · " : ""}${tierName(t)} ${Math.round(pct(tt[t].out, outAll))}%`)}${mism ? html` · <span class="bad">${mism} off plan</span>` : ""}` : "no sessions yet")}`);
+
+  const none = html`<div class="empty">No worktrees to measure yet.</div>`;
+  setHTML($("#benchtable"), rows.length ? html`<div class="scroll"><table class="t"><thead><tr><th>Task</th><th class="num">+LOC</th><th class="num">−LOC</th><th class="num">Files</th>
+      <th class="num">Radon complexity</th><th class="num">Duration (min)</th><th class="num">Sessions</th><th class="num">Websites</th></tr></thead><tbody>${rows.map((b) => {
+    const d = b.diff || {}, c = d.complexity;
+    return html`<tr><td><b>${b.wp_id || b.name}</b><div class="faint">wt-${b.name}</div>${d.error ? html`<div class="warn wrap">${d.error}</div>` : ""}</td>
+      <td class="num ok">+${fmt(d.added)}</td><td class="num bad">−${fmt(d.deleted)}</td><td class="num">${d.files ?? "—"}</td>
+      <td class="num">${c && c.available && c.files ? html`${c.before} → ${c.after} <b class="${c.delta > 10 ? "bad" : c.delta > 0 ? "warn" : "ok"}">(${c.delta >= 0 ? "+" : ""}${c.delta})</b>` : "—"}</td>
+      <td class="num"><b class="${b.estimate_min && b.active_min > b.estimate_min ? "warn" : ""}">${b.active_min}</b> active<div class="faint">${b.wall_min} wall · ${b.estimate_min || "—"} estimated</div></td>
+      <td class="num">${b.sessions}</td><td class="num">${(b.urls || []).length}</td></tr>`; })}</tbody></table></div>` : none);
+
+  const used = TIERS.filter((t) => rows.some((b) => (b.tier_share || {})[t]));
+  setHTML($("#tierlegend"), html`${(used.length ? used : ["opus", "fable", "sonnet"]).map((t) => html`<span><i class="dot" style="background:var(--${tierKey(t)})"></i>${tierName(t)}</span>`)}`);
+  setHTML($("#mixtable"), rows.length ? html`<div class="scroll"><table class="t"><thead><tr><th>Task</th><th>Planned</th><th>Share of output tokens</th>
+      <th class="num">Output tokens</th><th class="num">Input + cache write</th><th class="num">Cache read</th><th>On plan?</th></tr></thead><tbody>${rows.map((b) => {
+    const t1 = tierTotals([b]), out = Object.values(t1).reduce((n, u) => n + u.out, 0), inp = Object.values(t1).reduce((n, u) => n + u.inp, 0), cr = Object.values(t1).reduce((n, u) => n + u.cr, 0);
+    return html`<tr><td><b>${b.wp_id || b.name}</b><div class="faint">wt-${b.name}</div></td><td>${b.planned_tier ? tierBadge(b.planned_tier) : html`<span class="faint">—</span>`}</td>
+      <td>${out ? html`${mixBar(b)}<div class="faint">${TIERS.filter((t) => (b.tier_share || {})[t]).map((t, i) => html`${i ? " · " : ""}${tierName(t)} ${Math.round(b.tier_share[t] * 100)} %`)}</div>` : html`<span class="faint">no verified responses yet</span>`}</td>
+      <td class="num">${fmt(out)}</td><td class="num">${fmt(inp)}</td><td class="num">${fmt(cr)}</td>
+      <td>${b.tier_mismatch ? html`<span class="chip bad">⚠ off plan</span><div class="bad wrap" style="font-size:12.5px">${b.tier_mismatch_reason}</div>` : out && b.planned_tier ? html`<span class="chip ok">✔ on plan</span>` : html`<span class="faint">—</span>`}</td></tr>`; })}</tbody></table></div>` : none);
+
+  setHTML($("#audit"), rows.length ? html`<table class="t"><thead><tr><th style="width:24%">Task</th><th>Websites (WebFetch) and searches (WebSearch)</th><th style="width:30%">Tools used</th></tr></thead><tbody>${rows.map((b) => {
+    const tools = Object.entries(b.tools || {}).sort((x, y) => y[1] - x[1]);
+    return html`<tr><td><b>${b.wp_id || b.name}</b><div class="faint">wt-${b.name}</div>
+        ${(b.session_ids || []).length ? html`<details class="inl"><summary>${b.session_ids.length} session IDs</summary>${b.session_ids.map((id) => html`<span class="url mono">${id}</span>`)}</details>` : ""}</td>
+      <td>${(b.urls || []).length + (b.searches || []).length ? html`<details class="inl"><summary>${b.urls.length} websites · ${b.searches.length} searches</summary>
+          ${b.urls.map((u) => html`<span class="url mono">🌐 ${u}</span>`)}${b.searches.map((q) => html`<span class="url">🔍 ${q}</span>`)}</details>` : html`<span class="faint">none</span>`}</td>
+      <td>${tools.length ? html`<details class="inl"><summary>${tools.reduce((n, t) => n + t[1], 0)} calls · ${tools.length} tools</summary>
+          ${tools.map(([n, c]) => html`<div class="rowf" style="justify-content:space-between"><span class="mono wrap">${n}</span><span class="num">${c}</span></div>`)}</details>` : html`<span class="faint">none</span>`}</td></tr>`; })}</tbody></table>` : none);
+}
+
+/* ------------------------------------------------------------------ Tab 4: reviews, ADRs, human gate */
+function wpList() {
+  const ids = new Set(S.reviews.map((r) => r.task));
+  S.wts.forEach((w) => w.meta && w.meta.wp_id && ids.add(w.meta.wp_id));
+  const linked = new Set(S.wts.map((w) => (w.meta || {}).wp_id).filter(Boolean));
+  return [...ids].sort((a, b) => (linked.has(b) - linked.has(a)) || (b.startsWith("WP-") - a.startsWith("WP-")) || a.localeCompare(b));
+}
+function defaultWp(list) {             // a work package linked to a worktree, else the task reviewed most recently
+  const linked = S.wts.map((w) => (w.meta || {}).wp_id).filter(Boolean);
+  if (linked.length) return list.find((x) => linked.includes(x)) || list[0] || "";
+  const newest = [...S.reviews].sort((a, b) => String(b.modified || "").localeCompare(String(a.modified || "")))[0];
+  return newest ? newest.task : list[0] || "";
+}
+function drawGate() {
+  const list = wpList();
+  if (!S.gateWp || !list.includes(S.gateWp)) S.gateWp = defaultWp(list);
+  setHTML($("#g-wp"), list.length ? html`${list.map((x) => html`<option value="${x}"${x === S.gateWp ? html` selected` : ""}>${x}</option>`)}` : html`<option value="">no work packages or reviews yet</option>`);
+  const c = S.check && S.check.wp_id === S.gateWp ? S.check : null;
+  const noWt = !!c && !c.worktrees.length;
+  setHTML($("#g-decl"), noWt ? html`<label style="margin-top:12px">No worktree is linked to this work package, so its mode is not recorded. State it to sign:
+      <select id="g-mode"><option value="">— not stated —</option><option value="${MODE_A}"${S.declMode === MODE_A ? html` selected` : ""}>Mode A — GENERAL_PE (I sign this as general power electronics)</option></select></label>
+      <div class="note" style="margin-top:6px">A Mode B work package cannot be signed without its linked worktree: the author could not be checked.</div>` : html``);
+  setHTML($("#g-verdict"), !S.gateWp ? html`<div class="verdict locked"><span style="font-size:26px">🔒</span><div><b>Gate locked</b>pick a work package</div></div>`
+    : !c ? html`<div class="verdict locked"><span style="font-size:26px">…</span><div><b>Checking</b>${S.checkErr || "asking the server"}</div></div>`
+    : c.ready ? html`<div class="verdict ready"><span style="font-size:26px">🔓</span><div><b>Gate ready</b>${c.wp_id}: every condition is met on ${c.review_file}. Approve to record your sign-off.</div></div>`
+    : html`<div class="verdict locked"><span style="font-size:26px">🔒</span><div><b>Gate locked</b>${c.blockers.length} condition${c.blockers.length === 1 ? "" : "s"} not met — see the list</div></div>`);
+  setHTML($("#g-checks"), c ? html`<div class="rowf" style="margin-bottom:12px"><b>Server checks</b>${c.mode ? modeBadge(c.mode) : html`<span class="chip warn">mode unknown</span>`}
+      ${c.review_file ? html`<span class="chip mono">${c.review_file}</span>` : ""}</div>
+      ${c.checks.map((k) => html`<div class="check"><span class="mark ${k.ok ? "ok" : "bad"}">${k.ok ? "✔" : "✖"}</span><div><div class="t">${k.label}</div><div class="d">${k.detail}</div></div></div>`)}`
+    : html`<div class="empty">${S.gateWp ? "Checking…" : "Pick a work package to see its gate conditions."}</div>`);
+  $("#g-approve").disabled = !(c && c.ready);
+  $("#g-reject").disabled = !(S.gateWp && S.signer.length >= 2);
+
+  // latest verdict per task
+  const lat = latestReviews();
+  setHTML($("#verdicts"), list.filter((x) => lat[x]).length ? html`<div class="scroll"><table class="t"><thead><tr><th>Task</th><th>Latest review</th><th>Verdict</th>
+      <th class="num">Open Blocker/Major</th><th class="num">Blocker · Major · Minor</th><th>Read from</th></tr></thead><tbody>${list.filter((x) => lat[x]).map((x) => { const r = lat[x];
+    return html`<tr class="pick${x === S.gateWp ? " sel" : ""}" data-act="pick-wp" data-wp="${x}"><td><b>${x}</b></td><td class="mono wrap">${r.file}</td><td>${verdictChip(r.gate)}</td>
+      <td class="num"><b class="${r.open_blocker_major ? "bad" : "ok"}">${r.open_blocker_major}</b></td><td class="num">${r.counts.Blocker} · ${r.counts.Major} · ${r.counts.Minor}</td>
+      <td>${r.where === "main" ? "main checkout" : "wt-" + r.where}</td></tr>`; })}</tbody></table></div>`
+    : html`<div class="empty">No review reports found under tasks/*/.</div>`);
+
+  // findings inspector
+  const revs = S.reviews.filter((r) => r.task === S.gateWp);
+  const shown = revs.find((r) => r.path === S.gateFile) || revs[revs.length - 1] || null;
+  $("#f-title").textContent = shown ? shown.file : S.gateWp ? "no review for " + S.gateWp : "";
+  setHTML($("#f-rounds"), html`${revs.map((x) => html`<button class="ghost${x === shown ? " on" : ""}" data-act="round" data-path="${x.path}" title="${x.path}">${x.file.replace(/\.md$/, "").replace(/^REVIEW_claude_/, "")} · ${x.gate || "no verdict"}</button>`)}`);
+  const fs = shown ? shown.findings : [];
+  const counts = {All: fs.length, Open: fs.filter((f) => f.status === "Open").length};
+  ["Blocker", "Major", "Minor"].forEach((sv) => { counts[sv] = fs.filter((f) => f.severity === sv).length; });
+  setHTML($("#f-filters"), shown ? html`${Object.entries(counts).map(([n, k]) => html`<button class="ghost${S.filter === n ? " on" : ""}" data-act="filter" data-f="${n}">${n} ${k}</button>`)}` : html``);
+  const rowsF = fs.filter((f) => S.filter === "All" || (S.filter === "Open" ? f.status === "Open" : f.severity === S.filter));
+  setHTML($("#f-rows"), !shown ? html`<div class="empty">No review reports for this work package yet.</div>`
+    : rowsF.length ? html`<div class="scroll"><table class="t"><thead><tr><th>ID</th><th>Severity</th><th>Where</th><th>Finding</th><th>Status</th></tr></thead><tbody>${rowsF.map((f) => html`
+      <tr><td class="mono">${f.id}</td><td class="sev ${["Blocker", "Major", "Minor"].includes(f.severity) ? f.severity : ""}">${f.severity}${f.legacy_severity && f.legacy_severity.toUpperCase() !== String(f.severity).toUpperCase() ? html`<div class="faint" style="font-weight:400">was ${f.legacy_severity}</div>` : ""}</td>
+        <td class="mono wrap" style="max-width:180px">${String(f.location || "").replace(/`/g, "")}</td><td class="wrap">${f.description}</td>
+        <td class="${f.status === "Open" ? "warn" : "ok"}">${f.status}</td></tr>`)}</tbody></table></div>`
+    : html`<div class="empty">No findings match this filter.</div>`);
+
+  // sign-off log
+  setHTML($("#g-log"), S.gates.length ? html`<table class="t"><thead><tr><th>When (UTC)</th><th>Work package</th><th>Decision</th><th>Signer</th><th>Mode</th><th>Review judged</th><th>Note</th></tr></thead><tbody>${S.gates.map((x) => html`
+      <tr><td class="mono">${x.signed_at}</td><td>${x.wp_id}</td><td class="${x.decision === "APPROVE" ? "ok" : "bad"}"><b>${x.decision}</b></td><td>${x.signer}</td>
+        <td>${x.mode ? modeBadge(x.mode) : html`<span class="faint">not recorded</span>`}</td><td class="mono wrap">${x.review_file || ""}${x.verdict ? html` · ${x.verdict}` : ""}</td><td class="wrap">${x.note}</td></tr>`)}</tbody></table>`
+    : html`<div class="empty">No decisions recorded yet.</div>`);
+}
+function drawAdrs() {
+  const a = S.adrs;
+  if (!a || !a.available) { setHTML($("#adr-chips"), html``); setHTML($("#adr-rows"), html`<div class="empty">The register copy docs/architecture/registers/csv/ADR.csv was not found in the repository.</div>`); return; }
+  setHTML($("#adr-chips"), html`<span class="chip"><b>${a.total}</b> decisions</span>${Object.entries(a.by_status).map(([st, n]) => html`
+    <span class="chip ${st === "APPROVED" || st === "ACCEPTED" ? "ok" : st === "PROPOSED" ? "warn" : ""}"><b>${n}</b> ${st}</span>`)}`);
+  const q = S.adrQ.trim().toLowerCase();
+  const hit = a.rows.filter((r) => !q || `${r.id} ${r.title} ${r.status} ${r.gate}`.toLowerCase().includes(q));
+  const shown = q || S.adrAll ? hit : hit.slice(0, 10);
+  setHTML($("#adr-rows"), html`<div class="scroll"><table class="t"><thead><tr><th>ID</th><th>Decision</th><th>Status</th><th>Closure gate</th></tr></thead><tbody>${shown.map((r) => html`
+      <tr><td class="mono"><b>${r.id}</b></td><td class="wrap">${r.title}</td><td><span class="chip ${r.status === "APPROVED" || r.status === "ACCEPTED" ? "ok" : r.status === "PROPOSED" ? "warn" : ""}" title="${r.status_text}">${r.status}</span></td>
+        <td class="wrap">${r.gate}</td></tr>`)}</tbody></table></div>
+    <div class="rowf" style="margin-top:10px"><span class="faint">showing ${shown.length} of ${hit.length}${q ? " matching" : ""}, newest first</span>
+      ${!q && hit.length > 10 ? html`<button class="ghost" data-act="adr-all">${S.adrAll ? "Show the newest 10" : "Show all"}</button>` : ""}</div>`);
+}
+async function refreshCheck() {
+  const wp = S.gateWp;
+  if (!wp) { S.check = null; drawGate(); return; }
+  try {
+    const c = await api(`/api/gates/check?wp_id=${encodeURIComponent(wp)}&signer=${encodeURIComponent(S.signer)}&mode=${encodeURIComponent(S.declMode)}`);
+    if (wp === S.gateWp) { S.check = c; S.checkErr = ""; }
+  } catch (e) { S.check = null; S.checkErr = e.message; }
+  drawGate();
+}
+function pickWp(wp) { S.gateWp = wp; S.gateFile = ""; S.declMode = ""; S.check = null; drawGate(); refreshCheck(); }
+async function signGate(decision) {
+  const body = {wp_id: S.gateWp, decision, signer: S.signer, mode: S.declMode, note: $("#g-note").value.trim()};
+  if (decision === "APPROVE" && !window.confirm(`Record APPROVE for ${body.wp_id} signed by ${body.signer}?\nThe server checks every gate condition again. This only writes to the local sign-off log.`)) return;
+  try {
+    const r = await api("/api/gates", {method: "POST", body: JSON.stringify(body)});
+    toast(`Recorded ${decision} for ${r.wp_id}${r.review_file ? " on " + r.review_file : ""}`); $("#g-note").value = "";
+    S.gates = await api("/api/gates"); drawGate(); drawOverview();
+  } catch (e) { toast(e.message, "err"); refreshCheck(); }
+}
+
+/* ------------------------------------------------------------------ events (delegated; no inline handlers) */
+document.addEventListener("click", (ev) => {
+  const el = ev.target.closest ? ev.target.closest("[data-act]") : null;
+  if (!el) return;
+  const d = el.dataset;
+  switch (d.act) {
+    case "tab": showTab(d.tab); break;
+    case "refresh": loadAll(); break;
+    case "mode": S.mode = d.mode; drawOverview(); break;
+    case "stage": S.stage = d.stage; drawOverview(); break;
+    case "copy": copy(d.cmd); break;
+    case "detail": showDetail(d.name); break;
+    case "remove": removeWt(d.name); break;
+    case "pick-wp": pickWp(d.wp); break;
+    case "round": S.gateFile = d.path; drawGate(); break;
+    case "filter": S.filter = d.f; drawGate(); break;
+    case "adr-all": S.adrAll = !S.adrAll; drawAdrs(); break;
+    case "sign": signGate(d.decision); break;
+  }
+});
+document.addEventListener("change", (ev) => {
+  const t = ev.target;
+  if (t.id === "g-wp") pickWp(t.value);
+  else if (t.id === "g-mode") { S.declMode = t.value; refreshCheck(); }
+  else if (t.id === "kind") $("#kindhint").textContent = KIND_HINT[t.value] || "";
+});
+document.addEventListener("input", (ev) => {
+  const t = ev.target;
+  if (t.id === "g-signer") { S.signer = t.value.trim(); clearTimeout(refreshCheck.h); refreshCheck.h = setTimeout(refreshCheck, 250); drawGateButtons(); }
+  else if (t.id === "adr-q") { S.adrQ = t.value; drawAdrs(); }
+  else if (t.name === "wp_id" && t.form && t.form.id === "newwt") {         // suggest name and branch from the work package ID
+    const v = t.value.trim(), f = t.form;
+    if (!v) return;
+    if (!f.elements.name.dataset.touched) f.elements.name.value = v.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^wp-/, "wp").slice(0, 41);
+    if (!f.elements.branch.dataset.touched) f.elements.branch.value = "task/" + v;
+  } else if ((t.name === "name" || t.name === "branch") && t.form && t.form.id === "newwt") t.dataset.touched = "1";
+});
+document.addEventListener("submit", (ev) => { if (ev.target.id === "newwt") { ev.preventDefault(); createWt(ev.target); } });
+function drawGateButtons() { $("#g-approve").disabled = true; $("#g-reject").disabled = !(S.gateWp && S.signer.length >= 2); }
+
+/* ------------------------------------------------------------------ load */
+async function loadAll() {
+  $("#stamp").textContent = "refreshing…";
+  const safe = (p, d) => api(p).catch((e) => { toast(`${p}: ${e.message}`, "err"); return d; });
+  const [config, wts, reviews, gates, adrs, overview] = await Promise.all([safe("/api/config", null), safe("/api/worktrees", []),
+    safe("/api/reviews", []), safe("/api/gates", []), safe("/api/adrs", null), safe("/api/overview", null)]);
+  Object.assign(S, {config, wts, reviews, gates, adrs, overview});
+  drawOverview(); drawWorktrees(); drawGate(); drawAdrs(); drawBench();     // fast data first
+  await refreshCheck();
+  S.bench = await safe("/api/benchmarks", []);                              // diffs and transcripts take longer
+  drawBench();
+  $("#stamp").textContent = "updated " + new Date().toLocaleTimeString("en-IN", {hour: "2-digit", minute: "2-digit"}) +
+    (config && !config.claude_projects_exists ? " · no transcripts folder" : "");
+}
+$("#kindhint").textContent = KIND_HINT.opus;
+showTab((location.hash || "").replace("#", ""));
+loadAll();
+</script>
+</body>
+</html>

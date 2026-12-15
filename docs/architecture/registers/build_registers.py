@@ -34,7 +34,7 @@ All registers in this part are generated from one data file (`registers/register
 
 {md_table(H['ADR'], ADR)}
 
-Every ADR has a full record in the repository (`docs/adr/DR-nnn.md`) with context, decision, consequences and the evidence behind it. This table is the index. ADR numbers not listed above are not allocated.
+Every ADR has a full record in the repository (`docs/adr/DR-nnn.md`; from ADR-089 on, `docs/adr/ADR-nnn-SLUG.md` in the same number space) with context, decision, consequences and the evidence behind it. This table is the index. ADR numbers not listed above are not allocated.
 
 ## T.2 Open decision register
 
@@ -104,7 +104,7 @@ Reviews 1–7 were run on this revision. The results are recorded as found, incl
 | 3.1-delta (draft) | 05-Dec-2026 | Claude (task CL-01-02) | Part U (reuse library) and Part V (tenancy, identity, Windows-local-to-cloud deployment) |
 | Register corrections (draft) | 06-Dec-2026 | Claude (task CL-04b) | Appendix A rows RC-003, 006, 028, 029, 030, 031, 033, 035, 040, 046 corrected in place; errata RC-063…RC-069 and the DR-002 correction note; WP4A change sheet CS-001 |
 """
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","src","T_governance.md"), "w").write(T)
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","src","T_governance.md"), "w", encoding="utf-8", newline="\n").write(T)
 
 A = f"""# Appendix A — Source reconciliation register
 
@@ -112,7 +112,7 @@ Every material statement taken from, changed in, or rejected from the six source
 
 {md_table(H['RECON'], RECON)}
 """
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","src","Y_appendix_A.md"), "w").write(A)
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","src","Y_appendix_A.md"), "w", encoding="utf-8", newline="\n").write(A)
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment

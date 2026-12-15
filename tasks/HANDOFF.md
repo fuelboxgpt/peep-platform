@@ -1,9 +1,109 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-15 evening IST (S4 closed; records PR from task/S4-REVIEW-r2 open; next S5 entry).
+Last updated: 2026-12-16 ~00:50 IST (PH-05-GOV closed out on the owner's fast track: fix round r1 and the four-tab
+Control Tower committed on `task/PH-05-GOV`, pushed, pull request to `main`; full suite delegated to Linux CI).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-15 evening IST — S4 CLOSED; records PR open
+## 0-now. State at 2026-12-16 ~00:50 IST — PH-05-GOV committed, pushed, pull request to main (merge approved)
+
+- **Owner, 2026-12-16** (`tasks/PH-05-GOV/DECISIONS.md` §3, §4): builder notes PH05GOV-N-01 … N-06 **APPROVED** as
+  built; the two Windows-only failures of `tests/contracts/test_ops_ci_timeout.py` stay untouched; **fast-track
+  closeout**: no full suite on this computer, only the targeted tests; push and merge into `main` approved.
+- **Checks at the closeout:** orchestrator + register tests **209 passed**; ruff (CI scope) and `openapi --check`
+  clean. The 23 planted defects were all KILLED on 15 Dec (not repeated). **The full suite was not completed locally**
+  (a 2-worker run was stopped by the owner at about 61 %, two `F` at 44 % without names in the log, consistent with the
+  two known Windows failures but not proven). **Full-suite verification = Linux CI on the pull request** (owner's
+  exception to DR-087 for this commit; `ci.yml` does not test a bare branch push).
+- **Not done:** no independent review r2 of fix round r1 (review r1 was REWORK_REQUIRED). No open-issue row for the
+  Windows `pytest-timeout` failures. `tools/dashboard/status.py` has no row for this task.
+- Docker container `peep-test-pg-r2` removed; nothing of it is left on this computer.
+- **Next:** check that CI on the PH-05-GOV pull request is green and that it is merged (if CI is red: fix on the
+  branch, do not merge) → sync `main` → new chat → **S5 = PH-05 entry** (`stage-planner`). First PH-05 work packages
+  per ADR-089 §8: `LEGACY_MAP`, `compliance_profile` migration + lockfile pin, Mode B independence and suspect-link
+  rules. Next free IDs unchanged: decision 090 (ADR-090), OI-208, RC-204.
+
+## 0-prev-r1fix. State at 2026-12-15 ~23:50 IST — PH-05-GOV fix round r1 in the working tree, NOT committed
+
+- **Built (working tree of `task/PH-05-GOV`, head still `a7f5f7b`):** all r1 findings answered
+  (`tasks/PH-05-GOV/RESULT.md` §2): escaping template tag and content-security policy (001); strict gate — latest
+  round, accepting verdict, Mode B author and task folder (002, 004; owner answer 3a); duplicate-ID register checks (003);
+  tests for plants 3, 4, 7, 8, 13, 15, 16, 17b, 18b (005); verified-response telemetry (006); quoted
+  `wt.exe -d "<path>" cmd /k claude --model <model>` commands (007); skills aligned (008); `TASK_BRIEF.md`,
+  `DECISIONS.md`, `RESULT.md` (009); ADR-089 §6a and §8 (owner answers 2a, 4a) with register row and generated files.
+  `tools/orchestrator/index.html` is the four-tab Control Tower (Overview & V-Model; Worktrees & 1-Click Terminal
+  Launcher; AI Benchmarks & Telemetry; Reviews, ADRs & Human Gates).
+- **Checks:** ruff (CI scope) and `openapi --check` clean; orchestrator + register tests 209 passed; 23 planted defects
+  (the nine r1 survivors and fourteen more) all KILLED; `pytest -q tests/contracts tests/golden`: 1007 passed,
+  1 skipped, **2 failed**.
+- **Why it is not committed (DR-087):**
+  1. `bash tools/ci/run_tests.sh 4` was stopped at 63 % of the parallel part because the computer ran low on memory;
+     it was not started again. The serial part did not run.
+  2. The two failures are `tests/contracts/test_ops_ci_timeout.py::test_a_hung_test_fails_with_a_traceback_instead_of_hanging`
+     (`[None]`, `[2]`; task OPS-CI-FAST): on Windows `pytest-timeout` ends the whole process. This task does not touch
+     that file.
+- **Owner decisions needed** (`RESULT.md` §7): (1) run the full suite again (2 workers, other programs closed) or
+  leave the full run to CI; (2) accept, fix separately, or fix here the two Windows-only failures. Then builder notes
+  PH05GOV-N-01 … N-06 (`DECISIONS.md` §3, PROPOSED).
+- **Next:** owner answers → full suite → local commit on `task/PH-05-GOV` (no push) → independent review r2
+  (`task-reviewer`, fresh chat) → owner approves push + PR → merge → new chat → S5 = PH-05 entry.
+  Next free IDs unchanged: decision 090 (ADR-090), OI-208, RC-204.
+- Left on this computer: stopped Docker container `peep-test-pg-r2` (throwaway test database, port 5591; start it for
+  the next run or remove it).
+
+## 0-prev-r1. State at 2026-12-15 ~22:30 IST — PH-05-GOV review r1 done: REWORK_REQUIRED, owner answered
+
+- **Review r1** of `task/PH-05-GOV` (independent `task-reviewer`, Opus, fresh context, brief = ADR-089 because there is no
+  `TASK_BRIEF.md`): `tasks/PH-05-GOV/REVIEW_claude_PH-05-GOV_r1.md`. Outcome **REWORK_REQUIRED**: 0 CRITICAL, **3 MAJOR**,
+  6 MINOR, 3 OBSERVATION. Full suite on `461d24a` (bytecode cache off): 3729 passed, 267 skipped + serial 3 passed;
+  ruff (CI scope) and `openapi --check` clean; migration head 0025. Plants: 10 KILLED, 9 SURVIVED (3, 4, 7, 8, 13, 15, 16,
+  17b, 18b). Register files consistent (rebuild identical; xlsx equal cell for cell).
+  - **PR-PH-05-GOV-001 (MAJOR):** `tools/orchestrator/index.html` ~588–589 puts the review file name into `innerHTML`
+    unescaped → script runs on the orchestrator page (can sign gates, create/remove worktrees). No escaping test.
+  - **-002 (MAJOR):** `server.py` `sign_gate` lets the caller pick `review_file` (an older clean round passes while the
+    latest has an open Blocker) and skips the Mode B author-cannot-sign rule when `worktree` is omitted.
+  - **-003 (MAJOR):** `test_registers_in_sync.py` `_rows()` keys by ID, so an exact duplicate (`DR-002` twice, `ADR-089`
+    twice) collapses and is not caught (DR/ADR number collisions are caught).
+  - MINOR: -004 gate ignores the review verdict; -005 surviving plants (bind 0.0.0.0, worktree path match without `/`,
+    CRITICAL→Minor mapping, idle gaps counted as active); -006 one message on the planned tier hides a tier mismatch;
+    -007 unchecked `wt-*` folder name can run code in the copied PowerShell launch command; -008 skills say `ruff check .`
+    (fails on main; CI scope is `src tests migrations tools`), migration rule omits the Alembic wrapper, author skill
+    forbids commits; -009 no TASK_BRIEF/DECISIONS/RESULT, committed without a green full suite.
+  - OBS: -010 "checked in the database" claim is a later WP, verdict parser takes the first verdict word; -011 no test
+    compares `PEEP_Registers.xlsx` (pre-existing); -012 sign-off log append-only by convention only.
+- **Owner answers 2026-12-15 22:25 IST: 1a 2a 3a 4a.**
+  - **Q1 (a):** add `tasks/PH-05-GOV/DECISIONS.md` (ADR-089 approval 19:51 IST, Q-1…Q-5 all (a); these four answers with
+    time) and a short `RESULT_r1.md`, as for every task.
+  - **Q2 (a):** the orchestrator may create and remove worktrees and branches; add one sentence saying so to ADR-089 §8.
+  - **Q3 (a):** strict sign-off: always judge the latest review round, require an ACCEPT/PASS verdict, and refuse a Mode B
+    sign-off when the author cannot be established.
+  - **Q4 (a):** the builder may commit on its own task branch without asking; push, PR and merge still need the owner.
+    Fix the author skill accordingly.
+- Review file and this handoff committed on `task/PH-05-GOV` (not pushed).
+- **Next (new chat, "continue from the handoff, fix PH-05-GOV review r1"):** `builder` fix round r1 on `task/PH-05-GOV`:
+  fix PR-PH-05-GOV-001…009 per the answers above, add tests that kill plants 3, 4, 7, 8, 13, 15, 16, 17b, 18b,
+  `RESPONSE_r1.md`, full suite green → independent review r2 (`task-reviewer`) → owner approves push + PR → merge → new
+  chat → S5 = PH-05 entry. Next free IDs unchanged: decision 090 (ADR-090), OI-208, RC-204.
+
+## 0-prev-gov. State at 2026-12-15 ~20:30 IST — Phase 0 governance (ADR-089) committed locally
+
+- **ADR-089 APPROVED** (owner 2026-12-15 19:51 IST; `docs/adr/ADR-089-NAMING-AND-DUAL-MODE.md`, register row `ADR-089`):
+  IDs from PH-05 (`PH-<NN>` = roadmap phases only, S5 = PH-05; `WP-`, `REQ-`, `ADR-` in one number space with `DR-`,
+  `REV-…-R<N>` / `FND-`, `TC-`, `EVD-`); V-model stages `V-REQ` … `V-SYS`; nothing of S0–S4 renamed (`legacy_id`);
+  Mode A `GENERAL_PE` / Mode B `AUTOMOTIVE_ISO26262_ASPICE` on `ws.product_variant`; model routing opus / fable / sonnet.
+  Drafted as "ADR-059", renumbered (DR-059 exists). Q-1…Q-5 all (a).
+- Built: skills `.claude/skills/peep-vmodel-author`, `peep-i3-reviewer`; local orchestrator `tools/orchestrator/`
+  (`python tools/orchestrator/server.py` → http://127.0.0.1:8090; `pip install radon` for complexity); tests
+  `tests/contracts/test_orchestrator.py`, register sync test now covers `ADR-*.md` and the shared number space.
+- Branch **`task/PH-05-GOV`** in `C:\PEEP\peep-platform`, one commit, **not pushed**. Full suite (DR-087, `tools/ci/run_tests.sh auto`, PostgreSQL 16):
+  3727 passed, 267 skipped, 2 failed + serial 3 passed; the 2 failures were register tests reading a stale bytecode
+  cache of a planted defect (cause shown in the failure text); re-run on a clean cache `tests/contracts tests/golden`
+  926 passed. ruff (CI scope) and `openapi --check` clean.
+- **Next:** independent review of `task/PH-05-GOV` (fresh session, `.claude/agents/task-reviewer.md`) → owner approves
+  push + PR → merge → new chat → S5 = PH-05 entry (`stage-planner`). First PH-05 work packages per ADR-089 §8:
+  `LEGACY_MAP`, `compliance_profile` migration + lockfile pin, Mode B independence and suspect-link rules. Next free
+  IDs: decision 090 (ADR-090), OI-208, RC-204.
+
+## 0-prev-s4closed. State at 2026-12-15 evening IST — S4 CLOSED; records PR open
 
 - Owner answers to S4 stage review round 2 (`tasks/S4/DECISIONS.md` "Round 2 card"): **Q-1…Q-6 all (a)** (Q-5, Q-6 asked
   a second time). DR-079 and RC-203 **APPROVED**; OI-207 widened (PR-S4ST-014 clamp diodes at V_dc,hi, fix in S5);
