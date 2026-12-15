@@ -195,6 +195,21 @@ def test_kb2_raising_the_lower_voltage_changes_the_currents_but_not_the_switchin
                                                                               "p_sw_t_a_s1")]["value"], rel=1e-9)
 
 
+def test_kb2_overmodulation_at_the_lower_voltage_withholds_the_switching_loss_too(stack):
+    """V_dc,lo 600 V gives m = 2√2·415/(√3·600) = 1.130 > 1 (outside the linear model), V_dc,hi 800 V would give
+    0.847. The switching method takes m from V_dc,lo like the currents, so it is OUT_OF_MODEL_RANGE without values;
+    a switching method that took m from V_dc,hi would return values (planted-bug check, plant 2a)."""
+    _need_1_3_0()
+    s = stack
+    assert 2 * math.sqrt(2) * V_LL / (math.sqrt(3) * 600.0) > 1 > 2 * math.sqrt(2) * V_LL / (math.sqrt(3) * 800.0)
+    rev = design(s, analyses=LOSS_ONLY, tj=125.0)
+    o = outs(s, at(s, rev, v_lo=600.0)["id"])
+    for a in LOSS_ONLY:
+        rows = [x for (an, _), x in o.items() if an == a]
+        assert rows and {x["status"] for x in rows} == {"OUT_OF_MODEL_RANGE"}, a
+        assert {x["value"] for x in rows} == {None}, a
+
+
 # ================================================================== KB-3: totals, T_j and the HARD rules follow
 def test_kb3_totals_junction_temperatures_and_tj_rules_move_with_the_upper_voltage(stack):
     _need_1_3_0()
