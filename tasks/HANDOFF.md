@@ -1,10 +1,45 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-16 ~00:50 IST (PH-05-GOV closed out on the owner's fast track: fix round r1 and the four-tab
-Control Tower committed on `task/PH-05-GOV`, pushed, pull request to `main`; full suite delegated to Linux CI).
+Last updated: 2026-12-16 (PR #74 PH-05-GOV merged into `main` at `caedc5e`; PH-05 stage plan and contract lock built
+on `task/PH-05-CONTRACT`).
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-16 ~00:50 IST — PH-05-GOV committed, pushed, pull request to main (merge approved)
+## 0-now. State at 2026-12-16 — PH-05 contract lock: ADR-090 APPROVED, PR #75 open (merge on green CI)
+
+- **Owner, 2026-12-16** (`tasks/PH-05-CONTRACT/DECISIONS.md`): ADR-090 Q-1…Q-4 all **yes** → ADR-090 **APPROVED**
+  (direct 1-hop suspect marking, no transitive cascade). PR #75 = `task/PH-05-CONTRACT`, Auto-fix on.
+- **Closeout (owner instruction):** when PR #75 CI is green → merge, pull `main`, delete `task/PH-05-CONTRACT` →
+  integration branch `dev/PH-05` from `main` (pushed) → worktrees off `dev/PH-05`: `C:\PEEP\worktrees\wt-1`
+  `task/WT-1-CORE`, `wt-2` `task/WT-2-STANDARDS`, `wt-3` `task/WT-3-UI` (these names replace `task/WP-05-00n-*`).
+  Worktree branches merge into `dev/PH-05`; `dev/PH-05` merges into `main` at PH-05 end.
+
+### Earlier the same day — contract lock built
+
+- **PR #74 (PH-05-GOV) merged cleanly** into `main` (merge commit `caedc5e`); working tree clean, `origin/main` =
+  `caedc5e`. Review r2 of fix round r1 was not run (owner fast track); the two Windows-only `test_ops_ci_timeout.py`
+  failures stay as accepted.
+- **Stage plan** `tasks/PH-05/STAGE_PLAN.md` (PROPOSED): contract lock first, then three worktrees with zero file
+  overlap — WT-1 `C:\PEEP\worktrees\wt-1` (opus, MOD-01/03/14/15 backend, only migration writer, 0029+), WT-2
+  `wt-2` (sonnet, `packages/standards/iso26262.v2018.json`, `aspice.v4_1.json`, loader, standards routes), WT-3 `wt-3`
+  (fable, UI: mode selector, V-model board, suspect badges, review/sign-off). Merge order WT-2 → WT-1 → WT-3.
+- **Contract lock** on branch `task/PH-05-CONTRACT` (ADR-090 PROPOSED; `tasks/PH-05-CONTRACT/RESULT.md`): migrations
+  0026 (variant `compliance_profile` + `asil_level` incl. SEooC, Mode B → A needs a new ADR/DR ref; membership roles
+  AUTHOR/REVIEWER/SAFETY_MANAGER/APPROVER; package type STANDARD), 0027 (`wp2.trace_link` + change event → trigger
+  marks direct downstream links `is_suspect`; confirmation clears, Mode B only by an independent REVIEWER /
+  SAFETY_MANAGER; `wp2.work_product_tag`), 0028 (`wp2.review`, `review_item`, `approval_record`; I3 rules in the
+  database). Variant profile API built; WT-1/WT-2 routes locked in OpenAPI as 501 `NOT_IMPLEMENTED`. Head 0028.
+- **Discrepancies recorded** (RESULT §2): profile on the variant, not workspace/project (ADR-089 §4); SEooC as a level
+  value; stored suspect mark vs P.2 ST-1; `membership.roles` already existed; "0020+" → 0026.
+- **Checks:** ruff and `openapi --check` clean; targeted tests (PH-05 DB tests, baseline, knowledge, API,
+  `tests/contracts`, `tests/golden`) — counts in the commit message. Full suite left to Linux CI (owner instruction).
+- **Owner card (ADR-090 §4):** Q-1 variant as home of profile/ASIL; Q-2 SEooC as a level value; Q-3 direct suspect
+  marking; Q-4 501 stubs on `main` until WT-1/WT-2 merge.
+- **Next:** owner approves push + PR of `task/PH-05-CONTRACT` → CI green → merge → create worktrees from that `main`:
+  `git worktree add C:\PEEP\worktrees\wt-1 -b task/WP-05-001-CORE` (and `wt-2` `task/WP-05-002-STD`, `wt-3`
+  `task/WP-05-003-UI`) → one fresh session per worktree with its model tier. Next free IDs: decision 091 (ADR-091),
+  OI-208, RC-204.
+
+## 0-prev-gov-merge. State at 2026-12-16 ~00:50 IST — PH-05-GOV committed, pushed, pull request to main (merge approved)
 
 - **Owner, 2026-12-16** (`tasks/PH-05-GOV/DECISIONS.md` §3, §4): builder notes PH05GOV-N-01 … N-06 **APPROVED** as
   built; the two Windows-only failures of `tests/contracts/test_ops_ci_timeout.py` stay untouched; **fast-track

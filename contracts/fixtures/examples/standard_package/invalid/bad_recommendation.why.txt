@@ -1,0 +1,1 @@
+ASIL_E is not a level and +++ is not a recommendation in the standard's notation (++, +, o).

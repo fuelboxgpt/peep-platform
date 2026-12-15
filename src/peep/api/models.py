@@ -46,12 +46,18 @@ class ProductOut(BaseModel):
 
 class VariantIn(Strict):
     variant_code: str = Field(min_length=1)
+    # PH-05-CONTRACT (ADR-089 §4, ADR-090): Mode A by default; Mode B states its ASIL level
+    compliance_profile: Literal["GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"] = "GENERAL_PE"
+    asil_level: Literal["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "SEooC"] | None = None
 
 
 class VariantOut(BaseModel):
     variant_id: UUID
     product_id: UUID
     variant_code: str
+    compliance_profile: Literal["GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"]
+    asil_level: Literal["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "SEooC"] | None
+    profile_decision_ref: str | None
 
 
 class ProjectPage(BaseModel):

@@ -735,6 +735,10 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
     for method, path in sorted(ROUTE_MAP):
         if method != "GET" or "{" not in path or path.startswith("/assets"):
             continue
+        # PH-05 contract lock (ADR-090 item 7): a route not built yet answers 501 NOT_IMPLEMENTED; it must still never
+        # answer 200 for an unknown id, and once its work package builds it the 404 rule below applies unchanged.
+        locked = "501 until then" in ROUTE_MAP[(method, path)]
+        path = path.replace("{package_id}", "iso26262").replace("{version}", "9.9.9")   # PH-05 standards (WT-2)
         for name in ("revision_id", "run_id", "report_id", "variant_id", "product_id", "project_id", "key",
                      "component_id",                                      # S3-COMP library routes
                      "envelope_id",                                       # S3-ENV envelope reads
@@ -742,6 +746,9 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
             path = path.replace("{" + name + "}", str(uuid.uuid4()))
         assert "{" not in path, path
         r = s.client.get(path)
+        if locked and r.status_code == 501:
+            assert r.json()["code"] == "NOT_IMPLEMENTED", (path, r.text)
+            continue
         assert r.status_code == 404 and r.json()["code"] in ("REVISION_NOT_FOUND", "RESOURCE_NOT_FOUND",
                                                              "PATH_NOT_FOUND"), (path, r.status_code, r.text)
         seen += 1

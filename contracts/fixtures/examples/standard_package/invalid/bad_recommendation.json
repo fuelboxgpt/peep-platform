@@ -1,0 +1,14 @@
+{
+  "package": "aspice",
+  "version": "0.0.1",
+  "package_type": "STANDARD",
+  "change_class": "MAJOR",
+  "standard": "FIXTURE standard",
+  "edition": "FIXTURE edition",
+  "title": "FIXTURE package",
+  "clauses": [],
+  "work_products": [],
+  "tailoring": [{"clause_id": "FIXTURE-1", "method": "FIXTURE method", "by_level": {"ASIL_E": "+++"},
+                 "source_ref": "FIXTURE", "verification": "OWNER_STATED"}],
+  "fmeda_targets": []
+}

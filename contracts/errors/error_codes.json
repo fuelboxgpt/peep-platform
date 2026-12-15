@@ -1327,6 +1327,78 @@
       "surface": "FINDING",
       "severity": "WARNING",
       "user_message": "The output-inductor winding was not designed for this core: {details}"
+    },
+    {
+      "code": "COMPLIANCE_PROFILE_CHANGE_REFUSED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "A product variant cannot move from AUTOMOTIVE_ISO26262_ASPICE back to GENERAL_PE without a new owner decision record (ADR-089 Q-4 a)",
+      "owner": "MOD-02",
+      "source": "PH-05-CONTRACT (NEW, PROPOSED; ADR-089 \u00a74, ADR-090)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Variant {variant} cannot leave Mode B without an owner decision record"
+    },
+    {
+      "code": "TRACE_LINK_IMMUTABLE",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "A trace link is created confirmed and is deleted and re-created, never edited; only the suspect-link triggers change its suspect state",
+      "owner": "MOD-14",
+      "source": "PH-05-CONTRACT (NEW, PROPOSED; ADR-089 \u00a74, ADR-090)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Trace link {link} cannot be edited; delete it and trace again"
+    },
+    {
+      "code": "TRACE_LINK_NOT_SUSPECT",
+      "http_status": 409,
+      "retryable": "after_reload",
+      "meaning": "A confirmation answers a trace link that is not suspect, or not its latest source change",
+      "owner": "MOD-14",
+      "source": "PH-05-CONTRACT (NEW, PROPOSED; ADR-089 \u00a74, ADR-090)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Trace link {link} is not suspect for this change; reload it"
+    },
+    {
+      "code": "REVIEW_ROUND_INVALID",
+      "http_status": 409,
+      "retryable": "after_reload",
+      "meaning": "Review rounds of one subject are numbered 1, 2, 3 \u2026 without gaps",
+      "owner": "MOD-15",
+      "source": "PH-05-CONTRACT (NEW, PROPOSED; ADR-089 \u00a74, ADR-090)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Review round {round} is not the next round of {subject}"
+    },
+    {
+      "code": "REVIEW_VERDICT_INCONSISTENT",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "An accepting review verdict (ACCEPT, ACCEPT_WITH_OBSERVATIONS) has open Blocker or Major findings (ADR-089 \u00a72)",
+      "owner": "MOD-15",
+      "source": "PH-05-CONTRACT (NEW, PROPOSED; ADR-089 \u00a74, ADR-090)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Review {review}: an accepting verdict cannot carry Blocker or Major findings"
+    },
+    {
+      "code": "NOT_IMPLEMENTED",
+      "http_status": 501,
+      "retryable": "no",
+      "meaning": "Route is part of the locked PH-05 contract but its work package has not built it yet",
+      "owner": "all",
+      "source": "PH-05-CONTRACT (NEW, PROPOSED; ADR-089 \u00a74, ADR-090)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{operation} is not built yet"
     }
   ],
   "surface_values": {

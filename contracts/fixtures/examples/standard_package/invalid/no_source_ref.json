@@ -1,0 +1,13 @@
+{
+  "package": "iso26262",
+  "version": "0.0.1",
+  "package_type": "STANDARD",
+  "change_class": "MAJOR",
+  "standard": "FIXTURE standard",
+  "edition": "FIXTURE edition",
+  "title": "FIXTURE package",
+  "clauses": [{"clause_id": "FIXTURE-1", "title": "FIXTURE clause"}],
+  "work_products": [],
+  "tailoring": [],
+  "fmeda_targets": []
+}
