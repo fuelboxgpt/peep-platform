@@ -50,10 +50,11 @@ CREATE TABLE wp2.trace_link (
   target_id          uuid NOT NULL,
   source_fingerprint char(64) NOT NULL CHECK (source_fingerprint ~ '^[0-9a-f]{64}$'),
   is_suspect         boolean NOT NULL DEFAULT false,
-  suspect_change_id  uuid REFERENCES wp2.trace_item_change(id),
+  suspect_change_id  uuid,
   created_by         uuid NOT NULL REFERENCES platform.user_account(user_id),
   created_at         timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
+  FOREIGN KEY (tenant_id, suspect_change_id) REFERENCES wp2.trace_item_change(tenant_id, id),   -- S1 rule 012
   FOREIGN KEY (tenant_id, source_id, source_kind, design_revision_id)
       REFERENCES platform.entity(tenant_id, id, kind, design_revision_id) ON DELETE CASCADE,
   FOREIGN KEY (tenant_id, target_id, target_kind, design_revision_id)
@@ -75,11 +76,12 @@ CREATE TABLE wp2.trace_link_confirmation (
   id                 uuid PRIMARY KEY,
   design_revision_id uuid NOT NULL,
   trace_link_id      uuid NOT NULL,
-  change_id          uuid NOT NULL REFERENCES wp2.trace_item_change(id),
+  change_id          uuid NOT NULL,
   confirmed_by       uuid NOT NULL REFERENCES platform.user_account(user_id),
   rationale          text NOT NULL CHECK (length(rationale) BETWEEN 1 AND 4000),
   confirmed_at       timestamptz NOT NULL DEFAULT now(),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
+  FOREIGN KEY (tenant_id, change_id) REFERENCES wp2.trace_item_change(tenant_id, id),           -- S1 rule 012
   UNIQUE (trace_link_id, change_id),
   UNIQUE (tenant_id, id)
 );

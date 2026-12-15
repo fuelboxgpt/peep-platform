@@ -33,7 +33,8 @@ CREATE TABLE wp2.review (
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
   UNIQUE (design_revision_id, subject_id, round),
   UNIQUE (tenant_id, id),
-  UNIQUE (id, design_revision_id)
+  UNIQUE (id, design_revision_id),
+  UNIQUE (tenant_id, id, design_revision_id)                  -- target of the tenant-scoped FKs (S1 rule 012)
 );
 
 -- ======================================================================= findings of a review round (RECORD)
@@ -47,7 +48,7 @@ CREATE TABLE wp2.review_item (
   required_fix       text CHECK (length(required_fix) BETWEEN 1 AND 4000),
   PRIMARY KEY (review_id, finding_id),
   UNIQUE (tenant_id, review_id, finding_id),
-  FOREIGN KEY (review_id, design_revision_id) REFERENCES wp2.review(id, design_revision_id),
+  FOREIGN KEY (tenant_id, review_id, design_revision_id) REFERENCES wp2.review(tenant_id, id, design_revision_id),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id)
 );
 
@@ -66,7 +67,7 @@ CREATE TABLE wp2.approval_record (
   decision           text NOT NULL CHECK (decision IN ('APPROVED','SELF_APPROVED','REJECTED')),
   rationale          text CHECK (length(rationale) BETWEEN 1 AND 4000),
   decided_at         timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (review_id, design_revision_id) REFERENCES wp2.review(id, design_revision_id),
+  FOREIGN KEY (tenant_id, review_id, design_revision_id) REFERENCES wp2.review(tenant_id, id, design_revision_id),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
   UNIQUE (tenant_id, id)
 );
