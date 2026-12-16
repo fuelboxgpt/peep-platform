@@ -866,6 +866,9 @@ def test_tc_plt_516_mode_b_every_content_write_needs_the_author_role(stack):
     member.call("DELETE", f"/revisions/{rev_a}/requirements/REQ-PLT-002", 204)
 
 
+PERSON_RULE = {"rule": "account_kind PERSON (A-26)"}
+
+
 def test_tc_plt_517_mode_b_signing_roles_are_held_only_by_people_and_members_are_of_the_own_tenant(stack, database):
     """REQ-PLT-503 (A-26, A-31; review R2 FND-016, O-5): in a tenant that works in Mode B, REVIEWER, APPROVER and
     SAFETY_MANAGER go only to accounts recorded as PERSON; a non-person who got a role before cannot review, sign off,
@@ -883,7 +886,8 @@ def test_tc_plt_517_mode_b_signing_roles_are_held_only_by_people_and_members_are
     tag(stack, rev, a)
     rv_body = review_body(a)
     for who in (service, unknown):                                                   # held from before: cannot sign
-        assert who.call("POST", f"/revisions/{rev}/reviews", 403, json=rv_body)["code"] == "APPROVAL_POLICY_VIOLATION"
+        r = who.call("POST", f"/revisions/{rev}/reviews", 403, json=rv_body)
+        assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", PERSON_RULE)    # refused by the service
     body = {"change_id": link["suspect_change_id"], "rationale": "FIXTURE"}
     assert service.call("POST", f"/revisions/{rev}/trace-links/{link['id']}/confirmations", 403,
                         json=body)["code"] == "APPROVAL_POLICY_VIOLATION"
@@ -891,8 +895,8 @@ def test_tc_plt_517_mode_b_signing_roles_are_held_only_by_people_and_members_are
     reviewer = User(stack, "reviewer")
     roles(stack, reviewer.id, "REVIEWER")
     rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=rv_body)
-    assert service.call("POST", f"/revisions/{rev}/approvals", 403,
-                        json=approval_body(a, rv["id"]))["code"] == "APPROVAL_POLICY_VIOLATION"
+    r = service.call("POST", f"/revisions/{rev}/approvals", 403, json=approval_body(a, rv["id"]))
+    assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", PERSON_RULE)
     # the database refuses the same rows written around the services
     assert refused_in_db(stack, "INSERT INTO wp2.review (tenant_id, id, design_revision_id, subject_kind, subject_id, "
                          "subject_fingerprint, round, author_ids, reviewer_id, verdict) "
