@@ -871,7 +871,7 @@ function drawWorktrees() {
   const lat = latestReviews();
   const sorted = [...S.wts].sort((a, b) => (a.foreign - b.foreign) || a.name.localeCompare(b.name));
   setHTML($("#wtlist"), html`${sorted.map((w) => {
-    const m = w.meta || {}, rec = m.model_tier || "opus", r = lat[m.wp_id || ""];
+    const m = w.meta || {}, rec = m.model_tier || "opus", r = lat[w.wp_canon || m.wp_id || ""];
     if (w.foreign) return html`<div class="wt F"><div class="wt-h"><b>wt-${w.name}</b><span class="chip warn">foreign folder — no commands, no actions</span></div>
       <div class="wt-meta"><span class="mono">⎇ ${w.branch}</span><span class="mono wrap">${w.path}</span></div>
       <div class="note" style="margin:0">This folder was not made by this page, and its name or path is not one a launch command can safely quote. Rename or remove it with git yourself.</div></div>`;
@@ -988,14 +988,15 @@ function drawBench() {
 }
 
 /* ------------------------------------------------------------------ Tab 4: reviews, ADRs, human gate */
+function wtWp(w) { return w.wp_canon || (w.meta || {}).wp_id || ""; }   // the server's canonical task ID, as /api/gates/check answers
 function wpList() {
   const ids = new Set(S.reviews.map((r) => r.task));
-  S.wts.forEach((w) => w.meta && w.meta.wp_id && ids.add(w.meta.wp_id));
-  const linked = new Set(S.wts.map((w) => (w.meta || {}).wp_id).filter(Boolean));
+  S.wts.forEach((w) => wtWp(w) && ids.add(wtWp(w)));
+  const linked = new Set(S.wts.map(wtWp).filter(Boolean));
   return [...ids].sort((a, b) => (linked.has(b) - linked.has(a)) || (b.startsWith("WP-") - a.startsWith("WP-")) || a.localeCompare(b));
 }
 function defaultWp(list) {             // a work package linked to a worktree, else the task reviewed most recently
-  const linked = S.wts.map((w) => (w.meta || {}).wp_id).filter(Boolean);
+  const linked = S.wts.map(wtWp).filter(Boolean);
   if (linked.length) return list.find((x) => linked.includes(x)) || list[0] || "";
   const newest = [...S.reviews].sort((a, b) => String(b.modified || "").localeCompare(String(a.modified || "")))[0];
   return newest ? newest.task : list[0] || "";

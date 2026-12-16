@@ -1286,3 +1286,156 @@ def test_a_session_in_the_checkout_of_a_done_task_does_not_make_it_running_live(
     t = _rows(env)
     assert (t["S9-D"]["status"], t["S9-D"]["live"]) == ("Done", False)
     assert (t["S9-L"]["status"], t["S9-L"]["live"]) == ("Running Live", True)
+
+
+# ----------------------------------------------------------------------------------------------- WT-4 fix round 2
+UI = "WP-05-003-UI"
+
+
+def _gate(env, wp, **q):
+    return env["c"].get("/api/gates/check", params={"wp_id": wp, **q}).json()
+
+
+def test_the_gate_panel_works_for_a_worktree_recorded_under_an_alias(env, tmp_path):
+    """R2 FND-001: the worktree is recorded as WT-3-UI, the server answers WP-05-003-UI; the page must list the
+    package once (canonical), choose it by default, accept the server's check and enable Approve."""
+    c, repo = env["c"], env["repo"]
+    _wt(env, "ui", wp_id="WT-3-UI", mode=MODE_A, author="Ann")
+    _review(repo / "tasks" / UI, 1, "PASS")
+    wts = c.get("/api/worktrees").json()
+    assert [w["wp_canon"] for w in wts if w["name"] == "ui"] == [UI] and wts[0]["meta"]["wp_id"] == "WT-3-UI"
+    check = _gate(env, "WT-3-UI", signer="Parvez")
+    assert (check["wp_id"], check["ready"]) == (UI, True)
+    routes = {**_hostile_routes(), "/api/worktrees": wts, "/api/reviews": c.get("/api/reviews").json(),
+              "/api/gates": [], "/api/gates/check*": check}
+    out = _run_page(tmp_path, routes, calls=[["refreshCheck"]],
+                    evals=["S.signer = 'Parvez'; wpList().join()", "S.gateWp", "String($('#g-approve').disabled)"])
+    assert out["evals"][0] == UI, "one entry, canonical, no duplicate"
+    assert out["evals"][1:] == [UI, "false"], out["evals"]
+    verdict = [w["html"] for w in out["writes"] if w["el"] == "#g-verdict"][-1]
+    assert "Gate ready" in verdict and "Checking" not in verdict
+    card = [w["html"] for w in out["writes"] if w["el"] == "#wtlist"][-1]
+    assert "REV-WP-05-003-UI-R1.md: no open B/M" in card and "no review yet" not in card, "the card finds its review"
+
+
+@pytest.mark.parametrize("placement", ["PH-05/WT-3-RESULT.md", "WT-3/RESULT.md", "WT-3-UI/RESULT.md",
+                                       f"{UI}/RESULT.md", f"{UI}/RESULT_r2.md"])
+def test_records_of_a_wave_task_on_main_mean_merged_in_the_registry_and_in_the_gate(env, placement):
+    """R2 FND-002 (N05, N15, N18 side) and FND-004: one rule for 'its records are on main', wherever the wave
+    writes them; the task list and the gate check agree."""
+    repo = env["repo"]
+    folder, name = placement.split("/")
+    (repo / "tasks" / folder).mkdir(exist_ok=True)
+    (repo / "tasks" / folder / name).write_text("r\n", encoding="utf-8")
+    before = _rows(env)[UI]["status"]
+    assert before == "In Review", "an untracked result is a result report, not on main"
+    assert _gate(env, UI)["merged"] is False
+    _commit(repo, "records on main")
+    for ask in (UI, "WT-3", "WT-3-UI"):
+        assert _gate(env, ask)["merged"] is True, ask
+    assert _rows(env)[UI]["status"] == "Done"
+    assert _gate(env, "WP-05-002-STANDARDS")["merged"] is False, "another wave task"
+
+
+def test_a_worktree_recorded_under_an_alias_is_linked_to_its_work_package(env):
+    """R2 FND-002 (N12, N11): Mode B and the author check follow the canonical ID, also for a removed worktree."""
+    c = env["c"]
+    _wt(env, "ui", wp_id="WT-3-UI", mode=MODE_B, author="Ann")
+    _review(env["repo"] / "tasks" / UI, 1, "PASS")
+    check = _gate(env, UI, signer="Ann")
+    assert (check["worktrees"], check["mode"], check["mode_source"], check["authors"]) == (
+        ["ui"], MODE_B, "worktree", ["Ann"])
+    assert check["ready"] is False and "the author cannot sign the gate (I3)" in " ".join(check["blockers"])
+    assert _gate(env, "WT-3", signer="Parvez")["ready"] is True
+    assert c.delete("/api/worktrees/ui", headers={**W, "X-Confirm-Name": "ui"}).status_code == 200
+    gone = _gate(env, UI, signer="Parvez")
+    assert (gone["worktrees"], gone["mode"], gone["mode_source"], gone["ready"]) == (
+        [], MODE_B, "removed worktree", False), "a removed Mode B worktree still makes it Mode B"
+
+
+def test_a_sign_off_is_stored_and_read_under_the_canonical_id(env):
+    """R2 FND-002 (N13, N14): a gate asked for as WT-3 is recorded as WP-05-003-UI; an older record under WT-3-UI
+    still counts as the package's APPROVE (RELEASED)."""
+    c = env["c"]
+    _wt(env, "ui", wp_id="WT-3-UI", mode=MODE_A, author="Ann")
+    _review(env["repo"] / "tasks" / UI, 1, "PASS")
+    r = c.post("/api/gates", headers=W, json={"wp_id": "WT-3", "decision": "APPROVE", "signer": "Parvez"})
+    assert r.status_code == 201 and r.json()["wp_id"] == UI
+    assert [g["wp_id"] for g in c.get("/api/gates").json()] == [UI]
+    path = env["mod"]._gates_file()
+    path.write_text(json.dumps({"wp_id": "WT-3-UI", "decision": "APPROVE", "signer": "Parvez"}) + "\n", encoding="utf-8")
+    pkg = {p["wp_id"]: p for p in c.get("/api/overview").json()["packages"]}
+    assert pkg[UI]["stage"] == "RELEASED"
+    path.write_text(json.dumps({"wp_id": "WT-3-UI", "decision": "REJECT", "signer": "Parvez"}) + "\n", encoding="utf-8")
+    assert {p["wp_id"]: p for p in c.get("/api/overview").json()["packages"]}[UI]["stage"] != "RELEASED"
+
+
+@pytest.mark.parametrize("folder", ["WT-3", "WT-3-UI", UI])
+def test_a_brief_in_any_folder_of_the_wave_task_counts_for_its_stage(env, folder):
+    """R2 FND-002 (N18): the V-model stage reads the task folder under every name of the task."""
+    _wt(env, "ui", wp_id=UI, mode=MODE_A)
+    pkg = {p["wp_id"]: p for p in env["c"].get("/api/overview").json()["packages"]}
+    assert pkg[UI]["stage"] == "V-REQ"
+    (env["repo"] / "tasks" / folder).mkdir(exist_ok=True)
+    (env["repo"] / "tasks" / folder / "TASK_BRIEF.md").write_text("b\n", encoding="utf-8")
+    pkg = {p["wp_id"]: p for p in env["c"].get("/api/overview").json()["packages"]}
+    assert pkg[UI]["stage"] == "V-DESIGN", folder
+
+
+@pytest.mark.parametrize("branch", ["task/WT-4-DASHBOARD-FIX1", "task/WT-4-FIX12", "task/WT-4-DASHBOARD-R2"])
+def test_a_fix_round_branch_has_no_row_of_its_own(env, branch):
+    """R2 FND-003: -FIX<n> is mapped like -R<n>; other names ending in FIX are not."""
+    mod = env["mod"]
+    assert mod._task_of(branch, {}) == "WT-4-DASHBOARD"
+    assert mod._canon("WP-05-003-UI-FIX2") == UI and mod._canon("WT-3-FIX1") == UI
+    for other in ("S4-FIX", "S4-NPCW-FIX", "S3-ST-FIX", "WT-30-FIX1", "WP-05-003-UI-X-FIX1", "WT-4-DASHBOARDFIX1",
+                  "WT-4-DASHBOARD-FIX"):
+        assert mod._canon(other) == other, other
+    fix = _wt(env, "fix", branch=branch)
+    (fix / "x.py").write_text("x = 1\n", encoding="utf-8")
+    _commit(fix, "fix round")
+    t = _rows(env)
+    assert not [i for i in t if "-FIX" in i or i.endswith("-R2")], sorted(t)
+    assert (t["WT-4-DASHBOARD"]["worktree"], t["WT-4-DASHBOARD"]["status"], t["WT-4-DASHBOARD"]["own_commits"]) == (
+        "wt-fix", "In Progress", 1)
+
+
+@pytest.mark.parametrize("folder", ["PH-05", "WT-3", UI])
+def test_a_review_in_the_reviewer_template_name_lands_on_the_wave_row(env, folder):
+    """R2 FND-005: REVIEW_claude_<ID>_r<N>.md names its task like REV-<ID>-R<N>.md does; in tasks/PH-05/ it is never
+    the stage's latest round."""
+    repo, c = env["repo"], env["c"]
+    (repo / "tasks" / "PH-05").mkdir(exist_ok=True)
+    (repo / "tasks" / "PH-05" / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    (repo / "tasks" / folder).mkdir(exist_ok=True)
+    name = "REVIEW_claude_WT-3_r1.md"
+    (repo / "tasks" / folder / name).write_text("\n".join(RED) + "\n\nOutcome: REWORK_REQUIRED\n", encoding="utf-8")
+    assert [r["task"] for r in c.get("/api/reviews").json()] == [UI]
+    t = _rows(env)
+    assert (t[UI]["records"]["review"], t[UI]["review_file"], t[UI]["verdict"]) == (True, name, "REWORK_REQUIRED")
+    assert (t["PH-05"]["records"]["review"], t["PH-05"]["review_file"]) == (False, "")
+    assert _gate(env, "PH-05")["review_file"] == "" and _gate(env, "WT-3")["review_file"] == name
+
+
+@pytest.mark.parametrize("red_in_alias_folder", [True, False])
+def test_two_reviews_of_the_same_round_in_two_folders_fail_closed(env, red_in_alias_folder):
+    """R2 FND-006: whichever folder holds which file, the non-accepting one is judged, the gate is not ready and
+    says the two disagree; the answer does not depend on the file listing order."""
+    repo = env["repo"]
+    old, new = repo / "tasks" / "WT-1", repo / "tasks" / "WP-05-001-CORE"
+    old.mkdir()
+    new.mkdir()
+    red, green = ("WT-1/REV-WT-1-R1.md", "WP-05-001-CORE/REV-WP-05-001-CORE-R1.md")[::1 if red_in_alias_folder else -1]
+    (repo / "tasks" / red).write_text("\n".join(RED) + "\n\nGate status: REWORK_REQUIRED\n", encoding="utf-8")
+    (repo / "tasks" / green).write_text("\nGate status: PASS\n", encoding="utf-8")
+    g = _gate(env, "WP-05-001-CORE", signer="Parvez")
+    assert (g["review_file"], g["verdict"], g["open_blocker_major"], g["ready"]) == (
+        red.split("/")[1], "REWORK_REQUIRED", 1, False)
+    agree = [k for k in g["checks"] if k["key"] == "review_agree"]
+    assert len(agree) == 1 and agree[0]["ok"] is False and green.split("/")[1] in agree[0]["detail"]
+    row = _rows(env)["WP-05-001-CORE"]
+    assert (row["verdict"], row["review_file"]) == ("REWORK_REQUIRED", red.split("/")[1])
+    (repo / "tasks" / red).write_text("\nGate status: PASS\n", encoding="utf-8")        # both accepting: they agree
+    g = _gate(env, "WP-05-001-CORE", signer="Parvez")
+    assert [k["ok"] for k in g["checks"] if k["key"] == "review_agree"] == [True]
+    assert g["verdict"] == "PASS" and g["review_file"] == "REV-WP-05-001-CORE-R1.md", "ties go by file name"

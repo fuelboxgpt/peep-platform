@@ -207,9 +207,12 @@ def _list_worktrees() -> list[dict[str, Any]]:
         # A folder made by hand whose name this tool would refuse (NAME_RE) or whose path is not shell-safe is
         # listed as foreign: shown, but with no metadata, no launch command and no actions (PR-PH-05-GOV-007).
         foreign = not NAME_RE.match(name) or not _path_is_shell_safe(path)
+        meta = {} if foreign else _read_meta(name)
         result.append({"name": name, "path": str(path), "branch": branch,
                        "head": str(wt.get("HEAD", ""))[:10], "foreign": foreign,
-                       "prunable": "prunable" in wt, "meta": {} if foreign else _read_meta(name)})
+                       "prunable": "prunable" in wt, "meta": meta,
+                       # the canonical task ID of the recorded work package (`_canon`): the page lists and compares this
+                       "wp_canon": _canon(str(meta.get("wp_id", ""))) if meta.get("wp_id") else ""})
     return result
 
 
@@ -700,8 +703,8 @@ def benchmarks() -> list[dict[str, Any]]:
 # worktree-style `legacy` ID and the short `key` (WT-<n>). `_wave_entry` resolves any of them, also with a round
 # suffix (`-R2`); every place that takes a task name from a folder, a file name, a branch or a request goes through
 # `_canon`, so a review or folder named `WT-3`, `WT-3-UI` or `WP-05-003-UI` always lands on the same row.
-_ROUND_SUFFIX_RE = re.compile(r"-R\d+$")
-_REVIEW_NAME_RE = re.compile(r"^REV-(.+)-R\d+\.md$")
+_ROUND_SUFFIX_RE = re.compile(r"-(?:R|FIX)\d+$")      # a review round (-R2) or a fix round (-FIX1) of the same task
+_REVIEW_NAME_RE = re.compile(r"^(?:REV-(.+)-R\d+|REVIEW_claude_(.+)_r\d+)\.md$")
 
 
 def _wave_entry(name: str) -> dict[str, Any] | None:
@@ -723,15 +726,37 @@ def _review_task(path: Path) -> str:
     """The task a review file belongs to: the ID in its own name (`REV-<ID>-R<N>.md`) when that names a wave task,
     wherever the file is filed (so `tasks/PH-05/REV-WT-4-R1.md` is WT-4's review, never the stage's); else the name
     of its folder, resolved through the same mapping."""
-    m = _REVIEW_NAME_RE.match(path.name)
-    if m and _wave_entry(m.group(1)):
-        return _canon(m.group(1))
+    named = _review_name_id(path.name)
+    if named and _wave_entry(named):
+        return _canon(named)
     return _canon(path.parent.name)
 
 
-def _names_wave_review(file_name: str) -> bool:
+def _review_name_id(file_name: str) -> str:
+    """The ID in a review file name, in either name form (REV-<ID>-R<N>.md, REVIEW_claude_<ID>_r<N>.md), or ''."""
     m = _REVIEW_NAME_RE.match(file_name)
-    return bool(m and _wave_entry(m.group(1)))
+    return (m.group(1) or m.group(2)) if m else ""
+
+
+def _names_wave_review(file_name: str) -> bool:
+    return bool(_wave_entry(_review_name_id(file_name)))
+
+
+def _accepting(r: dict[str, Any]) -> bool:
+    return r["gate"] in ACCEPTING_VERDICTS and r["open_blocker_major"] == 0
+
+
+def _latest_review(revs: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """The review a gate judges, from one task's reviews (sorted by round): its latest round. When two files of the
+    latest round exist (the same round filed under two names or in two folders) the gate fails closed: the first
+    non-accepting one is judged (ties by file name), and all of that round's files are returned as peers. A file of
+    the same name in main and in a worktree is one report: the worktree's copy counts."""
+    if not revs:
+        return None, []
+    rnd = _round(revs[-1]["file"])
+    by_file = {r["file"]: r for r in revs if _round(r["file"]) == rnd}      # a later copy replaces an earlier one
+    peers = sorted(by_file.values(), key=lambda r: (_accepting(r), r["file"]))
+    return peers[0], peers
 
 
 # ----------------------------------------------------------------------------------------------- reviews
@@ -807,7 +832,7 @@ def reviews() -> list[dict[str, Any]]:
             out.append({"where": where, "path": str(f), **_parse_review(f)})
         except OSError:
             continue
-    return sorted(out, key=lambda r: (r["task"], _round(r["file"]), r["where"] != "main"))
+    return sorted(out, key=lambda r: (r["task"], _round(r["file"]), r["file"], r["where"] != "main"))
 
 
 def _round(file: str) -> int:
@@ -882,7 +907,7 @@ def _gate_check(wp_id: str, signer: str = "", declared_mode: str = "") -> dict[s
       * with no linked worktree the mode is unknown: the signer must state GENERAL_PE, and Mode B is refused.
     """
     revs = [r for r in reviews() if r["task"] == wp_id]
-    latest = revs[-1] if revs else None          # sorted by round, a worktree's copy after main's
+    latest, peers = _latest_review(revs)         # sorted by round, a worktree's copy after main's
     linked = [w for w in _list_worktrees() if not w["foreign"] and _canon(str(w["meta"].get("wp_id", ""))) == wp_id]
     modes = {str(w["meta"].get("mode", "")) for w in linked}
     was_b = MODE_B in _removed_modes(wp_id)
@@ -904,6 +929,10 @@ def _gate_check(wp_id: str, signer: str = "", declared_mode: str = "") -> dict[s
         f"latest round: {latest['file']} ({latest['where']})" if latest
         else f"no REV-*-R<N>.md or REVIEW_claude_*_r<N>.md under tasks/{wp_id}/")
     verdict = latest["gate"] if latest else None
+    if len(peers) > 1:
+        add("review_agree", "Two reviews of the latest round agree", len({_accepting(r) for r in peers}) == 1,
+            ", ".join(f"{r['file']} ({r['where']}): {r['gate'] or 'no verdict'}, {r['open_blocker_major']} open"
+                      for r in peers))
     add("verdict", "The latest review's verdict is PASS or ACCEPT", verdict in ACCEPTING_VERDICTS,
         (verdict or "no explicit verdict line (Gate status: / Outcome)") if latest else "no review")
     n_open = latest["open_blocker_major"] if latest else 0
@@ -932,9 +961,7 @@ def _gate_check(wp_id: str, signer: str = "", declared_mode: str = "") -> dict[s
     add("signer", "A person signs", len(signer) >= 2, signer or "type your name")
     blockers = [f"{c['label']}: {c['detail']}" for c in checks if not c["ok"]]
     # Read-only note for the page: work whose records are on main was merged by the owner, so nothing waits here.
-    wave = _wave_entry(wp_id)
-    folders = tuple(f"tasks/{n}/" for n in ((wave["id"], wave["legacy"], wave["key"]) if wave else (wp_id,)))
-    merged = any(p.startswith(folders) for p in _main_task_files())
+    merged = _records_on(wp_id, _main_task_files())
     reviewed = latest is not None and verdict in ACCEPTING_VERDICTS and n_open == 0
     return {"merged": merged, "merged_reviewed": merged and reviewed, "wp_id": wp_id, "mode": mode, "mode_source": mode_source, "authors": authors,
             "worktrees": [w["name"] for w in linked],
@@ -1052,7 +1079,7 @@ def overview() -> dict[str, Any]:
             files |= {"TASK_BRIEF.md"} if "STAGE_PLAN.md" in shared else set()
             files |= {"RESULT.md"} if any(f.startswith(key + "-RESULT") for f in shared) else set()
         revs = [r for r in all_reviews if r["task"] == wp_id]
-        latest = revs[-1] if revs else None
+        latest, _ = _latest_review(revs)
         facts = {"brief": "TASK_BRIEF.md" in files,
                  "work": any(_has_work(w) for w in linked),
                  "result": any(re.fullmatch(r"RESULT(_r\d+)?\.md", f) for f in files),
@@ -1284,6 +1311,19 @@ def _phase(task_id: str) -> str:
     return WAVE_FOLDER if re.match(r"^WT-\d", task_id) else "S0-S4"
 
 
+def _records_on(wp_id: str, files: set[str]) -> bool:
+    """The one rule for "this task's records are on a ref": a wave task by its result report (tasks/PH-05/<KEY>-RESULT
+    or RESULT in any of its folders); any other task by a file in its folder. Used by the registry and the gate."""
+    wave = _wave_entry(wp_id)
+    marks = _wave_marks(wave) if wave else (f"tasks/{wp_id}/",)
+    return any(p.startswith(marks) for p in files)
+
+
+def _wave_marks(w: dict[str, Any]) -> tuple[str, ...]:
+    return (f"tasks/{WAVE_FOLDER}/{w['key']}-RESULT", f"tasks/{w['id']}/RESULT", f"tasks/{w['legacy']}/RESULT",
+            f"tasks/{w['key']}/RESULT")
+
+
 def _main_task_files(ref: str = MAIN_REF) -> set[str]:
     try:
         return set(_git("ls-tree", "-r", "--name-only", ref, "--", "tasks").splitlines())
@@ -1338,7 +1378,10 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
         local = set(_git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines())
     except HTTPException:
         local = set()
-    latest = {r["task"]: r for r in reviews()}          # sorted by round: the last one per task is the latest
+    by_task: dict[str, list[dict[str, Any]]] = {}
+    for r in reviews():                                  # sorted by round: the latest round of each task
+        by_task.setdefault(r["task"], []).append(r)
+    latest = {t: _latest_review(rs)[0] for t, rs in by_task.items()}
     live = {c["task_id"] for c in radar_now["tasks"] if c["state"] == "LIVE" and c["task_id"]}
     co_by_task: dict[str, dict[str, Any]] = {}
     for co in sorted(cos, key=lambda c: c["kind"] != "worktree"):
@@ -1404,18 +1447,16 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
         files |= own_folder["files"]
         result = any(n.startswith(w["key"] + "-RESULT") or RESULT_RE.match(n) for n in files)
         review = any(n.startswith(("REV-", "REVIEW_")) for n in files)
-        marks = (f"tasks/{WAVE_FOLDER}/{w['key']}-RESULT", f"tasks/{w['id']}/RESULT", f"tasks/{w['legacy']}/RESULT",
-                 f"tasks/{w['key']}/RESULT")
-        on_main = any(p.startswith(marks) for p in main_files)
+        on_main = _records_on(w["id"], main_files)
         co = co_by_task.get(w["id"]) or co_by_name.get(w["worktree"])
         where = (wave_files["where"] if files - own_folder["files"] else []) + own_folder["where"]
         children.append(entry(w["id"], "wave", files, where, on_main, result, review, co, w["title"], w["source"],
-                              integrated=any(p.startswith(marks) for p in integ_files)))
+                              integrated=_records_on(w["id"], integ_files)))
     for tid, folder in folders.items():
         files = folder["files"]
         is_plan = "STAGE_PLAN.md" in files
         row = entry(tid, "stage" if is_plan else "task", files, folder["where"],
-                    any(p.startswith(f"tasks/{tid}/") for p in main_files),
+                    _records_on(tid, main_files),
                     any(RESULT_RE.match(n) for n in files),
                     any(n.startswith(("REV-", "REVIEW_")) and not _names_wave_review(n) for n in files),
                     co_by_task.get(tid),
