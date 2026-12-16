@@ -891,7 +891,9 @@ def _gate_check(wp_id: str, signer: str = "", declared_mode: str = "") -> dict[s
             else "type the signer's name" if not signer else "the author cannot sign the gate (I3)")
     add("signer", "A person signs", len(signer) >= 2, signer or "type your name")
     blockers = [f"{c['label']}: {c['detail']}" for c in checks if not c["ok"]]
-    return {"wp_id": wp_id, "mode": mode, "mode_source": mode_source, "authors": authors,
+    # Read-only note for the page: work whose records are on main was merged by the owner, so nothing waits here.
+    merged = any(p.startswith(f"tasks/{wp_id}/") for p in _main_task_files())
+    return {"merged": merged, "wp_id": wp_id, "mode": mode, "mode_source": mode_source, "authors": authors,
             "worktrees": [w["name"] for w in linked],
             "review_file": latest["file"] if latest else "", "review_where": latest["where"] if latest else "",
             "review_round": _round(latest["file"]) if latest else 0, "verdict": verdict,
@@ -989,12 +991,20 @@ def overview() -> dict[str, Any]:
     all_reviews = reviews()
     approved = {g.get("wp_id") for g in gates() if g.get("decision") == "APPROVE"}
     by_wp: dict[str, list[dict[str, Any]]] = {}
-    for w in wts:
-        if w["meta"].get("wp_id"):
-            by_wp.setdefault(w["meta"]["wp_id"], []).append(w)
+    wave = {w["id"]: w for w in WAVE}
+    for w in wts:      # a wave worktree made by hand has no launcher record: its task/<ID> branch names it
+        wp = w["meta"].get("wp_id") or (w["branch"].removeprefix("task/") if w["branch"].startswith("task/") else "")
+        if w["meta"].get("wp_id") or wp in wave:
+            by_wp.setdefault(wp, []).append(w)
     packages = []
     for wp_id, linked in sorted(by_wp.items()):
-        files = _task_folder_files(wp_id, [REPO] + [Path(w["path"]) for w in linked])
+        roots = [REPO] + [Path(w["path"]) for w in linked]
+        files = _task_folder_files(wp_id, roots)
+        if wp_id in wave:      # the wave keeps its records in tasks/PH-05/ as <KEY>-RESULT.md, under one stage plan
+            key = wave[wp_id]["key"]
+            shared = _task_folder_files(WAVE_FOLDER, roots)
+            files |= {"TASK_BRIEF.md"} if "STAGE_PLAN.md" in shared else set()
+            files |= {"RESULT.md"} if any(f.startswith(key + "-RESULT") for f in shared) else set()
         revs = [r for r in all_reviews if r["task"] == wp_id]
         latest = revs[-1] if revs else None
         facts = {"brief": "TASK_BRIEF.md" in files,
@@ -1006,6 +1016,7 @@ def overview() -> dict[str, Any]:
                  "approved": wp_id in approved}
         modes = {str(w["meta"].get("mode", "")) for w in linked}
         packages.append({"wp_id": wp_id, "mode": MODE_B if MODE_B in modes else MODE_A,
+                         "recorded": all(bool(w["meta"].get("wp_id")) for w in linked),
                          "worktrees": [w["name"] for w in linked], "stage": _stage_of(facts), "facts": facts,
                          "review_file": latest["file"] if latest else "",
                          "verdict": latest["gate"] if latest else None,
@@ -1044,9 +1055,13 @@ MAX_UNTRACKED = 200         # untracked files whose lines are counted per checko
 
 
 def _task_of(branch: str, meta: dict[str, Any]) -> str:
-    """The task a checkout works on: the recorded work package, else the `<ID>` of a `task/<ID>` branch."""
+    """The task a checkout works on: the recorded work package, else the `<ID>` of a `task/<ID>` branch, else the
+    phase of an integration branch `dev/<PHASE>` (work there belongs to the phase as a whole)."""
     wp = str(meta.get("wp_id") or "")
-    return wp or (branch.removeprefix("task/") if branch.startswith("task/") else "")
+    for prefix in ("task/", "dev/"):
+        if not wp and branch.startswith(prefix):
+            wp = branch.removeprefix(prefix)
+    return wp
 
 
 def _checkouts() -> list[dict[str, Any]]:
@@ -1197,10 +1212,15 @@ RESULT_RE = re.compile(r"^RESULT(_r\d+)?\.md$")
 BRIEF_NAMES = ("TASK_BRIEF.md", "TASK_PACKET.md", "STAGE_PLAN.md")
 # Completion of one task by its inferred status. A reading aid: the steps are a convention of this page, not a
 # measurement of remaining work, and never an approval.
-PROGRESS = {"Planned": 0, "In Progress": 40, "In Review": 75, "Done": 100}
+PROGRESS = {"Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 90, "Done": 100}
+INTEGRATION_REF = "dev/PH-05"      # stage plan (3): worktree branches merge here; it merges into main at phase end
+# ADR-089 (2)/(3): the phase the roadmap calls S<n> is PH-<nn>; S0..S4 have fixed short codes
+PH_LABELS = {"S0": "PH-00-SPIKE", "S1": "PH-01-SKEL", "S2": "PH-02-FLOW", "S3": "PH-03-COUPLE", "S4": "PH-04-GEN",
+             **{f"S{n}": f"PH-{n:02d}" for n in range(5, 10)}}
 STATUS_BASIS = {
     "Done": "its records are on main (the owner merged it)",
     "In Review": "a result report or review exists; its records are not on main yet",
+    "Integrated": "merged into the integration branch dev/PH-05; reaches main when the phase is merged",
     "In Progress": "commits of its own or uncommitted changes; no result report yet",
     "Planned": "no result report, no commits of its own",
 }
@@ -1218,9 +1238,9 @@ def _phase(task_id: str) -> str:
     return WAVE_FOLDER if re.match(r"^WT-\d", task_id) else "S0-S4"
 
 
-def _main_task_files() -> set[str]:
+def _main_task_files(ref: str = MAIN_REF) -> set[str]:
     try:
-        return set(_git("ls-tree", "-r", "--name-only", MAIN_REF, "--", "tasks").splitlines())
+        return set(_git("ls-tree", "-r", "--name-only", ref, "--", "tasks").splitlines())
     except HTTPException:
         return set()
 
@@ -1251,6 +1271,7 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
     """
     cos = radar_now["checkouts"]
     main_files = _main_task_files()
+    integ_files = _main_task_files(INTEGRATION_REF) - main_files
     folders: dict[str, dict[str, Any]] = {}
     for co in cos:
         tasks = Path(co["path"]) / "tasks"
@@ -1280,12 +1301,15 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
     co_by_name = {c["name"]: c for c in cos if c["kind"] == "worktree"}
 
     def entry(tid: str, kind: str, files: set[str], where: list[str], on_main: bool, result: bool, review: bool,
-              co: dict[str, Any] | None, title: str = "", source: str = "") -> dict[str, Any]:
+              co: dict[str, Any] | None, title: str = "", source: str = "",
+              integrated: bool = False) -> dict[str, Any]:
         branch = co["branch"] if co else (f"task/{tid}" if f"task/{tid}" in local else "")
         git = (co or {}).get("git") or {}
         own = 0 if on_main or branch not in local else _own_commits(branch)
         if on_main:
             base = "Done"
+        elif integrated:
+            base = "Integrated"
         elif result or review:
             base = "In Review"
         elif own or git.get("uncommitted"):
@@ -1325,7 +1349,9 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
                       for p in main_files)
         co = co_by_task.get(w["id"]) or co_by_name.get(w["worktree"])
         where = (wave_files["where"] if files - own_folder["files"] else []) + own_folder["where"]
-        children.append(entry(w["id"], "wave", files, where, on_main, result, review, co, w["title"], w["source"]))
+        marks = (f"tasks/{WAVE_FOLDER}/{w['key']}-RESULT", f"tasks/{w['id']}/RESULT")
+        children.append(entry(w["id"], "wave", files, where, on_main, result, review, co, w["title"], w["source"],
+                              integrated=any(p.startswith(marks) for p in integ_files)))
     for tid, folder in folders.items():
         files = folder["files"]
         is_plan = "STAGE_PLAN.md" in files
@@ -1333,7 +1359,8 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
                     any(p.startswith(f"tasks/{tid}/") for p in main_files),
                     any(RESULT_RE.match(n) for n in files),
                     any(n.startswith(("REV-", "REVIEW_")) and not n.startswith("REV-WT-") for n in files),
-                    co_by_task.get(tid))
+                    co_by_task.get(tid),
+                    integrated=any(p.startswith(f"tasks/{tid}/RESULT") for p in integ_files))
         if is_plan and tid == WAVE_FOLDER:
             # a stage plan is done when its wave is, not when the plan itself reaches main
             bases = [c["base_status"] for c in children]
@@ -1562,10 +1589,47 @@ def _plan() -> dict[str, Any]:
     return data
 
 
+LIVE_STATUS = {"Done": "DONE", "Planned": "PLANNED"}      # every other task status is drawn as in progress
+LIVE_PHASE = "S5"                                         # = PH-05 (ADR-089 (2)): the phase now being built
+
+
+def _plan_live(data: dict[str, Any]) -> dict[str, Any]:
+    """What the hand-kept plan does not hold yet for the phase being built, read from git: its tasks as map items
+    (marked live) and the phase's start and completion. The recorded rows are returned unchanged beside it."""
+    tasks = [t for t in _registry(_radar()) if t["phase"] == "PH-05" and t["kind"] != "stage"]
+    known = {i["id"] for i in data["items"]}
+    tasks = [t for t in tasks if t["id"] not in known]
+    if not tasks:
+        return {}
+    ids = {t["id"] for t in tasks}
+    needs: dict[str, list[str]] = {t["id"]: [] for t in tasks}
+    for a, b, _kind in ROADMAP_EDGES:
+        src = "S4X" if a == "S0-S4" else a
+        if b in ids and (src in ids or src in known):
+            needs[b].append(src)
+    items = [{"id": t["id"], "label": f"{t['id']} {t['title']}".strip(), "kind": "task",
+              "status": LIVE_STATUS.get(t["base_status"], "ACTIVE"), "phase": LIVE_PHASE, "depends_on": needs[t["id"]],
+              "live": True, "task_status": t["status"]} for t in tasks]
+    start = None
+    try:
+        first = _git("log", "--all", "--diff-filter=A", "--reverse", "--format=%cs", "--", "tasks/PH-05-GOV",
+                     f"tasks/{WAVE_FOLDER}").split()
+        start = (date.fromisoformat(first[0]) - date.fromisoformat(data.get("plan_start", ""))).days if first else None
+    except (HTTPException, ValueError):
+        pass
+    live = {"phase": LIVE_PHASE, "tasks": len(tasks), "done": sum(t["base_status"] == "Done" for t in tasks),
+            "integrated": sum(t["base_status"] == "Integrated" for t in tasks),
+            "pct": round(sum(t["progress"] for t in tasks) / len(tasks)), "start_day": start}
+    return {"items": data["items"] + items, "live": live}
+
+
 @app.get("/api/plan")
 def plan() -> dict[str, Any]:
     """Read-only: the hand-kept plan of tools/dashboard/status.py, and how many days today is after its start."""
     data = dict(_plan())
+    data["ph_labels"] = PH_LABELS
+    if data.get("available"):
+        data.update(_plan_live(data))
     try:
         data["today_day"] = (date.today() - date.fromisoformat(data.get("plan_start", ""))).days
     except ValueError:
