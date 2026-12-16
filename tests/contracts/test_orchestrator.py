@@ -51,7 +51,7 @@ def env(tmp_path, monkeypatch):
     _git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
     _git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init")
     for k, v in (("PEEP_REPO", repo), ("PEEP_WORKTREE_ROOT", root), ("CLAUDE_PROJECTS_DIR", cp),
-                 ("PEEP_ORCH_PORT", "8090")):
+                 ("PEEP_ORCH_PORT", "8090"), ("PEEP_ORCH_REGISTRY_TTL", "0")):
         monkeypatch.setenv(k, str(v))
     for k in ("PEEP_ORCH_STATE", "PEEP_MODEL_OPUS", "PEEP_MODEL_FABLE", "PEEP_MODEL_SONNET"):
         monkeypatch.delenv(k, raising=False)
@@ -700,11 +700,15 @@ def test_every_task_is_listed_with_a_status_inferred_from_git_and_its_records(en
     assert (t["PH-05"]["kind"], t["PH-05"]["status"], t["PH-05"]["progress"]) == ("stage", "Planned", 0), (
         "a stage plan on main is not a finished stage")
     assert got["counts"]["Done"] == 1 and got["progress_rule"] == {
-        "Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 90, "Done": 100}
+        "Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 100, "Done": 100}
     # merged into the phase's integration branch, not on main yet: Integrated, and the gate says what is merged
     _git(repo, "branch", "dev/PH-05", "task/rev")
     t, got = tasks()
-    assert (t["PH-05-REV"]["base_status"], t["PH-05-REV"]["progress"]) == ("Integrated", 90)
+    assert (t["PH-05-REV"]["base_status"], t["PH-05-REV"]["progress"]) == ("Integrated", 100)
+    assert [x.split(":")[0].split(" (")[0] for x in t["PH-05-REV"]["pending"]] == [
+        "independent review", "merge of dev/PH-05 into main at the end of the phase"], "complete, and what is still open"
+    assert t["S1-OLD"]["pending"] == [] and any("merge into dev/PH-05" in x for x in t["PH-05-PROG"]["pending"])
+    assert any(x.startswith("result report") for x in t["PH-05-PROG"]["pending"])
     assert "dev/PH-05" in t["PH-05-REV"]["basis"] and t["S1-OLD"]["status"] == "Done"
     assert c.get("/api/gates/check", params={"wp_id": "S1-OLD"}).json()["merged"] is True
     assert c.get("/api/gates/check", params={"wp_id": "PH-05-REV"}).json()["merged"] is False
@@ -1012,7 +1016,8 @@ def _hostile_routes():
             "roadmap": {"nodes": [
                 {"id": _x("NID"), "label": _x("NLABEL"), "title": _x("NTITLE"), "col": 0, "row": 0, "pct": 50,
                  "state": _x("NSTATE"), "live": True, "total": 1, "by_status": {_x("NBYST"): 1},
-                 "tasks": [{"id": _x("NTASK"), "status": _x("NTSTATUS")}], "upstream": [_x("N2ID")],
+                 "tasks": [{"id": _x("NTASK"), "status": _x("NTSTATUS"), "pending": [_x("NTPEND")]}],
+                 "remark": _x("NREMARK"), "upstream": [_x("N2ID")],
                  "downstream": [], "waiting_on": [_x("NWAIT")], "note": _x("NNOTE")},
                 {"id": _x("N2ID"), "label": _x("N2LABEL"), "title": "t", "col": 1, "row": 0, "pct": 100,
                  "state": "done", "total": 0, "upstream": [], "downstream": [_x("NID")]}],
@@ -1024,7 +1029,8 @@ def _hostile_routes():
                       {"id": "b", "label": "b", "kind": "gate", "status": "BLOCKING", "phase": "p",
                        "depends_on": [_x("PIID"), "b", "nowhere"]},
                       {"id": "c", "label": "c", "kind": "task", "status": "ACTIVE", "phase": _x("PIPHASE"),
-                       "depends_on": ["b"], "live": True, "task_status": _x("PITS")}],
+                       "depends_on": ["b"], "live": True, "task_status": _x("PITS"),
+                       "pending": [_x("PIPEND")]}],
             "ph_labels": {_x("PIPHASE"): _x("PHLAB")}, "live": {"phase": _x("PPH"), "tasks": 2, "done": 1,
                                                                 "integrated": 1, "pct": 60, "start_day": 1},
             "phases": [{"phase": _x("PPH"), "name": _x("PPNAME"), "start_day": 0, "end_day": 3, "target": "t",
@@ -1053,7 +1059,7 @@ RENDERED = ("WP", "BRANCH", "HEAD", "AUTHOR", "TIER", "LAUNCH", "LAUNCH2", "LAUN
             "TPLAN", "TBRANCH", "TWT", "TVER", "TID2", "TDOM", "THOURS", "NID", "NLABEL", "NTITLE", "NBYST", "NTASK",
             "NTSTATUS", "N2ID", "N2LABEL", "NWAIT", "NNOTE", "EKIND",
             # the recorded plan: item map and planned vs actual
-            "PIID", "PILABEL", "PIKIND", "PISTATUS", "PIPHASE", "PPH", "PPNAME", "PPACT", "PITS", "PHLAB")
+            "PIID", "PILABEL", "PIKIND", "PISTATUS", "PIPHASE", "PPH", "PPNAME", "PPACT", "PITS", "PHLAB", "NTPEND", "NREMARK")
 
 
 def test_page_escapes_every_value_that_comes_from_the_repository_or_a_person(tmp_path):
