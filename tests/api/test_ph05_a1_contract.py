@@ -14,10 +14,12 @@ from pydantic import TypeAdapter, ValidationError
 
 from peep.api import errors
 from peep.api import models_ph05 as m
+from peep.api.openapi import render
 
 ROOT = Path(__file__).resolve().parents[2]
 ADR = (ROOT / "docs/adr/ADR-092-PH05-CONTRACT-AMENDMENT-A1.md").read_text(encoding="utf-8")
-OPENAPI = (ROOT / "contracts/openapi/peep-api.v1.json").read_text(encoding="utf-8")
+#: The OpenAPI document the app serves now (the committed file equals it: test_api_contract.py and `openapi --check`).
+OPENAPI = render()
 
 #: The five codes A1 adds, with the HTTP status and owner module ADR-092 gives them.
 A1_CODES = {
@@ -38,7 +40,7 @@ def test_each_new_a1_code_is_catalogued_with_its_status_and_named_by_the_contrac
     r = errors.problem(code, "x", uuid.uuid4())
     assert r.status_code == status and json.loads(r.body)["code"] == code
     assert re.search(rf"\b{status}\s+\**`{code}`", ADR), f"ADR-092 does not name {status} {code}"
-    assert f"``{code}``" in OPENAPI, f"no OpenAPI body or route text names {code}"
+    assert f"``{code}``" in OPENAPI, f"no served OpenAPI body or route text names {code}"
 
 
 def test_no_other_catalogue_code_cites_a1():
@@ -94,6 +96,10 @@ def test_revision_profile_body_carries_rationale_and_decision_ref():
         m.RevisionComplianceIn(compliance_profile="GENERAL_PE")                       # rationale required
     out = m.RevisionComplianceOut.model_json_schema()
     assert {"rationale", "decision_ref", "set_by", "set_at"} <= set(out["required"])
+    with pytest.raises(ValidationError):                                               # returned in the same form
+        m.RevisionComplianceOut(revision_id=uuid.uuid4(), compliance_profile="GENERAL_PE", asil_level=None,
+                                basis="SET_EXPLICITLY", set_by=uuid.uuid4(), set_at="2026-12-16T00:00:00Z",
+                                rationale="FIXTURE", decision_ref="OI-001")
 
 
 # ------------------------------------------------------------------ owner answers A-21 … A-24 are in the contract text
