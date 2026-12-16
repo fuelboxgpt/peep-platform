@@ -47,10 +47,12 @@ section is the only record. Owner's words, condensed:
 What the owner still decides: merging `dev/PH-05` into `main`, decisions on scope, standards and safety content,
 anything marked APPROVED, contract amendments, and every UNKNOWN.
 
-### C. PROPOSED, waiting for the owner's answer — test policy (amends DR-087)
+### C. Test policy — owner answered **yes, CI is enough** (2026-12-16, in chat); amends DR-087, NOT yet registered
 
 Today DR-087 asks for the full suite locally before every code commit. On the owner's Windows computer that is not
-practical (D-8). Proposal:
+practical (D-8). The owner accepted this on 2026-12-16; register it with section B in ADR-091 (DR-087 and the
+"Tests before every commit" rule in `CLAUDE.md` then need the matching edit). Until that is registered, say in each
+commit message which tests ran:
 
 | When | What runs | Where |
 |---|---|---|
@@ -60,7 +62,7 @@ practical (D-8). Proposal:
 | `dev/PH-05` into `main` at phase end | full suite again, plus the stage review | CI |
 
 The integration branch does not remove tests; it moves the expensive run to one place per task (the pull request)
-and keeps `main` always working. Dropping CI is not proposed: the three worktrees were built against mocks and
+and keeps `main` always working. CI is not dropped: the three worktrees were built against mocks and
 locked contracts, and the first real proof that they work together is the full suite on `dev/PH-05`.
 
 ### D. Next steps, in order (what can run in parallel is marked)
@@ -74,7 +76,7 @@ locked contracts, and the first real proof that they work together is the full s
    commits behind; those commits touch only `tools/orchestrator/`, its test file and `tasks/`), push, pull request
    into `dev/PH-05`, CI green, agent merges. WT-1 after WT-2 is in; WT-3 after WT-1 is in (its end-to-end tests need
    WT-1's routes). When WT-1 or WT-2 builds a locked route, the 501 marker leaves `ROUTE_MAP` (stage plan (1)).
-4. **Records, parallel to 1–3, no file overlap:** ADR-091 for section B (and C once answered); `LEGACY_MAP` and its
+4. **Records, parallel to 1–3, no file overlap:** ADR-091 for sections B and C, with the DR-087 and `CLAUDE.md` edits; `LEGACY_MAP` and its
    contract test (ADR-089 (3)); `tools/dashboard/status.py` brought up to date for PH-05 (D-12 needs the owner's
    answer on which recorded S5 items still belong to PH-05).
 5. **Independent review of the dashboard** (#76, #77, already merged) — owed; model opus (Mode A, tooling).
