@@ -2,9 +2,9 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED (owner, in chat, 2026-12-16: OWNER-ANSWERS-R1 A-01 … A-06, and A-17 … A-19 after review round 1). The owner approved the answers and the contract changes they need. Field names, error codes, table and trigger shapes and every other detail beyond the answers stay this amendment's **proposals** (marked "Proposal" below), not owner-approved |
+| Status | APPROVED (owner, in chat, 2026-12-16: OWNER-ANSWERS-R1 A-01 … A-06, A-17 … A-19 after review round 1, and A-21 … A-24 after review round 2). The owner approved the answers and the contract changes they need. Field names, error codes, table and trigger shapes and every other detail beyond the answers stay this amendment's **proposals** (marked "Proposal" below), not owner-approved |
 | Owner | Owner |
-| Source / where specified | `tasks/PH-05/OWNER-ANSWERS-R1.md` A-01 … A-06 and A-17 … A-19 (owner, 2026-12-16); review `tasks/PH-05-CONTRACT-A1/REV-PH-05-CONTRACT-A1-R1.md` and response `RESPONSE_r1.md`; `tasks/WT-1/REV-WT-1-R1.md` (branch `task/WT-1-CORE`) FND-001, -003, -004, -005, -006, -009 and §6 items 1–5, 7; ADR-089 §4; ADR-090 items 1, 2, 5, 7, 8 and Q-2 |
+| Source / where specified | `tasks/PH-05/OWNER-ANSWERS-R1.md` A-01 … A-06, A-17 … A-19 and A-21 … A-24 (owner, 2026-12-16); reviews `tasks/PH-05-CONTRACT-A1/REV-PH-05-CONTRACT-A1-R1.md`, `-R2.md` and responses `RESPONSE_r1.md`, `RESPONSE_r2.md`; `tasks/WT-1/REV-WT-1-R1.md` (branch `task/WT-1-CORE`) FND-001, -003, -004, -005, -006, -009 and §6 items 1–5, 7; ADR-089 §4; ADR-090 items 1, 2, 5, 7, 8 and Q-2 |
 | Amends | ADR-090 (contract lock). ADR-090 stays APPROVED. Where the two differ, this record governs. |
 | Closure gate | Merge of `task/PH-05-CONTRACT-A1` into `dev/PH-05`, then WT-1's fix round builds migration 0029 and the routes to §3 |
 | Register row | `ADR-092` in `register_data.ADR` (ADR-091 is reserved for the owner's working rules) |
@@ -64,15 +64,33 @@ migration 0029. The gate reads the pinned value for frozen revisions, and the va
     been Mode B (a Mode B → Mode A change always records one, ADR-089 Q-4 a), so its old revisions cannot have been
     Mode B. They keep the Mode A rules and their stored value stays UNKNOWN; nothing is inferred into the column.
   - Setting it (Proposal): `PUT /revisions/{revision_id}/compliance-profile` (`RevisionComplianceIn`: profile, ASIL
-    level, rationale) → `RevisionComplianceOut` (profile, ASIL level, `basis`, `set_by`, `set_at`). Caller holds
-    APPROVER (403 `APPROVAL_POLICY_VIOLATION`). Only once and only while UNKNOWN (409
-    `COMPLIANCE_PROFILE_CHANGE_REFUSED`). Works on DRAFT, IN_REVIEW and FROZEN revisions: the frozen 0.1 / 0.2
-    lockfile is not rewritten, the value goes into the revision columns with `set_by` and `set_at`. 501 until WT-1
-    builds it.
+    level, `rationale`, `decision_ref`) → `RevisionComplianceOut` (profile, ASIL level, `basis`, `set_by`, `set_at`,
+    `rationale`, `decision_ref`). Caller holds APPROVER (403 `APPROVAL_POLICY_VIOLATION`). Only once and only while
+    UNKNOWN (409 `COMPLIANCE_PROFILE_CHANGE_REFUSED`). Works on DRAFT, IN_REVIEW and FROZEN revisions: the frozen 0.1 /
+    0.2 lockfile is not rewritten, the value goes into the revision columns with `set_by`, `set_at`, `rationale` and
+    `decision_ref` (§3 item 1). 501 until WT-1 builds it.
+  - **Mode A on a Mode B variant needs an owner decision (owner, A-23).** Setting `GENERAL_PE` on a revision whose
+    variant is or has been Mode B (as defined above) needs `decision_ref`, a reference to an owner decision record, as
+    ADR-089 Q-4 a requires for Mode B → Mode A on the variant. The APPROVER's `rationale` alone is refused with 409
+    `COMPLIANCE_PROFILE_CHANGE_REFUSED`. `decision_ref` has the variant's form (`^(ADR|DR)-[0-9]{3,}$`). Proposal: it
+    is checked like the variant's `decision_ref` today (form only); in every other case `decision_ref` is optional and
+    stored when given. Where it is stored and returned: the revision column `profile_decision_ref` (§3 item 1) and
+    `RevisionComplianceOut.decision_ref`.
+  - **Where `rationale` is stored and returned (Proposal, R2 FND-002 a).** The revision column `profile_set_rationale`
+    (§3 item 1) and `RevisionComplianceOut.rationale`. Both are NULL unless `basis` is `SET_EXPLICITLY`.
   - `basis` ∈ {`DRAFT_CREATION`, `SET_EXPLICITLY`, `LOCKFILE_PIN`, `UNKNOWN`}.
-- **The pin (Proposal).** 0029 adds the same two columns to `wp2.lockfile`, NULL for 0.1 and 0.2 rows. The lockfile
-  writer (`write_header`) writes `peep-lockfile/0.3` with the revision's values. At freeze, the pin is the revision's
-  value: they are equal by construction, and the freeze checks it.
+- **The pin (Proposal; the UNKNOWN case decided by the owner, A-21).** 0029 adds the same two columns to
+  `wp2.lockfile`, NULL for 0.1 and 0.2 rows. The lockfile writer (`write_header`) chooses the version each time it
+  writes the header (at every submit):
+  - the revision has both values (draft-creation value, or set by an APPROVER): `peep-lockfile/0.3` with them;
+  - the revision's profile is UNKNOWN (created before 0029 and not set yet): **`peep-lockfile/0.2`, with section E and
+    without a pin (owner, A-21).** Nothing is defaulted: no `GENERAL_PE` or other value is written into the hashed
+    header. The helpers then return NULL for it (below). A value an APPROVER sets later, also on a revision frozen with
+    a 0.2 lockfile, is read from the revision columns.
+
+  At freeze (Proposal): a 0.3 pin equals the revision's values (equal by construction; the freeze checks it). A 0.2
+  lockfile is accepted only for a revision created before 0029. WT-1 changes the freeze check `_p1` from "section E
+  exactly in 0.2" to "section E in 0.2 and 0.3".
 - **Gate input.** Migration 0029 redefines `platform.revision_profile(tenant, revision)`, and adds
   `platform.revision_asil_level(tenant, revision)`:
   - a FROZEN revision with a 0.3 lockfile returns the lockfile pin;
@@ -124,16 +142,19 @@ refused. Drop or ignore a client-supplied `author_id`; add a refusal code; say w
 - **Database trigger: yes.** 0029 replaces `wp2.tr_review_check` and `wp2.tr_approval_check` (`CREATE OR REPLACE`).
   - Review trigger: sets `author_ids` from `wp2.work_product_author`, whatever the insert gives, and sets
     `author_id` to NULL. Then it applies the refusals above.
-  - The 0028 rule "the author holds AUTHOR" is kept for every derived author (Proposal). The reviewer-role rule is
-    unchanged.
-  - **Consequence of that rule (stated for the owner, review FND-007 a).** The derived authors include `CHANGED` and
-    `INHERITED` authors. In Mode B, the item cannot be reviewed while any of them lacks AUTHOR: every round is
-    refused with `APPROVAL_POLICY_VIOLATION`. This happens when someone changed the item while holding only another
-    role, or when a parent-draft author has since lost AUTHOR. The only remedy is that another APPROVER or
-    ADMINISTRATOR grants that user AUTHOR again. Alternatives: check AUTHOR only for `CREATED` authors; check the role
-    held at the time of the change (recorded in `wp2.work_product_author`); or refuse a Mode B content write by a user
-    without AUTHOR, so the case cannot arise. This is an open question for the owner (§5 item 6); 0029 builds the rule
-    as written unless the owner chooses otherwise.
+  - **AUTHOR role of derived authors (owner, A-24; review R1 FND-007 a).** In Mode B, a content write by a user
+    without the AUTHOR role is refused with 403 `APPROVAL_POLICY_VIOLATION`. So every derived author held AUTHOR when
+    writing, and a review is never blocked by a derived author without the role.
+    - A content write (Proposal) is every write that records a `CREATED` or `CHANGED` row in
+      `wp2.work_product_author` (above): today requirements (`RequirementIn`) and assumptions of use
+      (`AssumptionOfUseIn`), later every kind that becomes a review subject.
+    - Mode B is the revision's profile from `platform.revision_profile`; when it is NULL, the UNKNOWN rule of §2.1
+      applies (Mode B rule when the variant is or has been Mode B).
+    - The check is in the service and, Proposal, in the 0029 trigger that writes the author row, so a write that
+      bypasses the service is refused too.
+    - Consequence (Proposal, follows from A-24 "so the case cannot arise"): the review trigger no longer checks the
+      0028 rule "the author holds AUTHOR" against the derived authors at review time. A later loss of AUTHOR, or an
+      `INHERITED` author, does not block reviews. The reviewer-role rule is unchanged.
   - Column changes (Proposal): `wp2.review.author_id` becomes nullable, and `author_ids uuid[]` is added (NULL on old
     rows) with `CHECK ((author_id IS NULL) = (author_ids IS NOT NULL))`. No RECORD row is updated.
   - The service may check first. The trigger is the authority.
@@ -158,11 +179,19 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
 - **Mode B needs two or more people (owner, A-19).** "Never their own roles" plus I3 independence mean a one-person
   install cannot work in Mode B. Mode B is refused with a clear message on a single-member install: 409
   **`MODE_B_NEEDS_TWO_MEMBERS`** (new). It is raised by `PUT /variants/{variant_id}/compliance-profile` and by variant
-  creation with `AUTOMOTIVE_ISO26262_ASPICE` when the tenant has fewer than two members. LOCAL_SINGLE_USER has no
-  membership row and so has none (Proposal for the count). This route is built today, so WT-1 builds the refusal and
-  adapts the tests that switch a variant to Mode B under LOCAL_SINGLE_USER (`tests/db/test_ph05_api.py`). If a Mode B
-  tenant later drops below two members, nothing changes the variant: the independence rules then block reviews and
-  approvals.
+  creation with `AUTOMOTIVE_ISO26262_ASPICE` when the tenant has fewer than two members that are people.
+  - **Who counts (owner, A-22).** Only members that are people count toward "two or more people". Members that are
+    not people (service or AI accounts) do not count.
+  - How a member is known to be a person (Proposal): `platform.user_account` records no account kind today (the
+    actor kinds `USER` / `SERVICE` / `AI` exist only per request). 0029 records it per user account, for example an
+    `account_kind` ∈ {`PERSON`, `SERVICE`, `AI`}. An account whose kind is not recorded does not count: UNKNOWN is never
+    defaulted to a person. WT-1 proposes the column and how it is set, in its decisions.
+  - LOCAL_SINGLE_USER has no membership row and so has no person member (Proposal for the count).
+  - The variant route and variant creation are built today, so WT-1 builds the refusal and adapts the tests that
+    switch a variant to Mode B under LOCAL_SINGLE_USER (`tests/db/test_ph05_api.py`). The creation body `VariantIn`
+    and `CompliancePolicyIn` both state the refusal.
+  - If a Mode B tenant later drops below two people, nothing changes the variant: the independence rules then block
+    reviews and approvals.
 - **ADMINISTRATOR (Proposal).** It confers only role administration. It is not a reviewer, approver or safety role.
 - **Install (Proposal).** The first holder (ADMINISTRATOR) is granted by an install-time command, never through the
   route. The command is allowed only while the tenant has no APPROVER or ADMINISTRATOR holder. WT-1 names it.
@@ -181,7 +210,8 @@ gate (UNKNOWN is never defaulted), and trace gaps are reported. Amend the gate-f
 
 - **Were the codes contract-bound?** No. `release_blockers` was `list[str]` with free text, and the freeze P1 findings
   are free text. This amendment **binds them** (Proposal): every `VModelBoardOut.release_blockers` entry matches
-  `^<CODE>: .+`, with `<CODE>` from `ReleaseBlockerCode`:
+  `^<CODE>: [^\r\n]+$` (one line per entry), with `<CODE>` from `ReleaseBlockerCode`; `RELEASE_BLOCKER_CODES` is
+  derived from that `Literal`, and a contract test keeps both equal to this table:
 
   | Code | Blocks when (Mode B, for the revision's pinned profile) |
   |---|---|
@@ -238,16 +268,21 @@ trace end, review subject, work product or assumption-of-use target. The built r
 
 One forward-only migration `0029` (revises 0028), written by WT-1 (ADR-090 item 8). It holds §2.1–§2.5:
 
-1. Revision profile columns and the trigger, plus `set_by` and `set_at`; lockfile pin columns. **No backfill:**
-   revisions created before 0029 keep NULL (UNKNOWN) profile and ASIL level (A-17), never the variant's current values.
+1. Revision profile columns and the trigger, plus `set_by`, `set_at`, `profile_set_rationale` and
+   `profile_decision_ref` (Proposal names; A-23, R2 FND-002); lockfile pin columns. **No backfill:** revisions created
+   before 0029 keep NULL (UNKNOWN) profile and ASIL level (A-17), never the variant's current values. **Lockfile of an
+   UNKNOWN revision (owner, A-21):** `write_header` writes `peep-lockfile/0.2` (section E, no pin) while the revision's
+   profile is UNKNOWN, and `peep-lockfile/0.3` once it has both values; nothing is defaulted into the header. The freeze
+   check `_p1` becomes "section E in 0.2 and 0.3".
 2. `platform.revision_profile` and `revision_asil_level` redefined (NULL for UNKNOWN). The UNKNOWN rule of §2.1:
    `PROFILE_UNKNOWN` blocks a RELEASE freeze, and `PUT /revisions/{revision_id}/compliance-profile` sets the values once
-   (APPROVER).
+   (APPROVER); `GENERAL_PE` on a revision of a variant that is or has been Mode B needs `decision_ref` (A-23).
 3. `wp2.work_product_author`, its trigger from `trace_item_change`, the `wp2.review` columns, and the replaced
    `tr_review_check` and `tr_approval_check`. A `DECLARED` round (author_id set, author_ids NULL) is never
-   independent (A-18).
+   independent (A-18). Mode B content writes by a user without AUTHOR are refused (A-24, §2.2).
 4. Membership CHECK with `ADMINISTRATOR`; `platform.role_change` and its triggers. The `MODE_B_NEEDS_TWO_MEMBERS`
-   refusal (A-19) is in the service and, Proposal, in `ws.tr_profile_change` with a member count.
+   refusal (A-19) is in the service and, Proposal, in `ws.tr_profile_change` with a count of members that are
+   people (A-22), and the record of which user accounts are people (Proposal, §2.3).
 5. Entity kind `ASSUMPTION_OF_USE`, `wp2.assumption_of_use` and its guard.
 
 The value sets in 0029 equal the `Literal`s of `peep.api.models_ph05`. Error codes are raised with
@@ -289,16 +324,22 @@ The value sets in 0029 equal the `Literal`s of `peep.api.models_ph05`. Error cod
    amendment.
 4. The link types that close each trace-gap kind. Test-case (`TC-…`) and evidence (`EVD-…`) entities may not exist in
    PH-05, so those gaps would always show.
-5. ~~Backfill of existing revisions~~: decided by the owner (A-17), UNKNOWN and blocked. Still a proposal: which
-   RELEASE freezes the block applies to (variant is or has been Mode B), and the shape of the set route.
-6. Mode A behaviour of A-02 (recorded, not refused). **Owner question:** the "author holds AUTHOR" rule for derived
-   authors, whose consequence is stated in §2.2. Keep it as built, check only `CREATED` authors, check the role held
-   at the time of the change, or refuse Mode B content writes by a user without AUTHOR?
+5. ~~Backfill of existing revisions~~: decided by the owner (A-17), UNKNOWN and blocked. The lockfile of such a
+   revision is decided too (A-21: `peep-lockfile/0.2`, no pin), and so is Mode A on a Mode B variant (A-23:
+   `decision_ref`). Still a proposal: which RELEASE freezes the block applies to (variant is or has been Mode B), the
+   shape of the set route and the column names.
+6. Mode A behaviour of A-02 (recorded, not refused). ~~Owner question: the "author holds AUTHOR" rule for derived
+   authors~~: **answered by the owner (A-24)**, Mode B content writes by a user without AUTHOR are refused (§2.2).
+   Still a proposal: what counts as a content write, and that the review-time AUTHOR check of derived authors is
+   dropped as a consequence.
 7. The install command's name and form (A-03).
 8. Work-package IDs (FND-013): set by OWNER-ANSWERS-R1 A-08 (`WP-05-001-CORE` …); no contract change, out of scope here.
 9. Decided after review round 1: the header placement of the pin and "both APPROVER and ADMINISTRATOR" (A-19,
    owner-confirmed readings); a one-person install cannot run Mode B (A-19); `DECLARED` rounds are not independent
    (A-18).
+10. Decided after review round 2: the lockfile of an UNKNOWN revision (A-21); only people count for Mode B (A-22);
+    Mode A on a Mode B variant's revision needs an owner decision reference (A-23); Mode B content writes need AUTHOR
+    (A-24). Still a proposal: how a user account is recorded as a person (§2.3).
 
 Conflict with the architecture documents: ADR-089 §4 says "section A header". The lockfile schema has a header and an
 array A, not a section-A header. The owner accepted the header (A-19). Recorded in §2.1; ADR-089's wording is not
@@ -315,18 +356,24 @@ changed here.
   - `AsilBasis` on `WorkProductTagOut` and `VModelItemOut`; `AuthorBasis`;
   - `AssumptionOfUseIn`, `AssumptionOfUseOut`, `AssumptionOfUsePage`, `AouKey`;
   - round 1: `ProfileBasis`, `RevisionComplianceIn`, `RevisionComplianceOut`; `PROFILE_UNKNOWN`; nullable
-    `VModelBoardOut.compliance_profile`; `independent` / `author_basis` text (A-18); `CompliancePolicyIn` text (A-19).
-- `src/peep/api/models.py`: `RequirementOut.id`.
+    `VModelBoardOut.compliance_profile`; `independent` / `author_basis` text (A-18); `CompliancePolicyIn` text (A-19);
+  - round 2: `RevisionComplianceIn.decision_ref`, `RevisionComplianceOut.rationale` and `decision_ref` (A-23);
+    `RELEASE_BLOCKER_CODES` derived from `ReleaseBlockerCode` and the one-line blocker pattern `^(…): [^\r\n]+$` (R2
+    FND-004); `CompliancePolicyIn`, `ReviewRoundIn`, `AssumptionOfUseIn` text (A-22, A-24).
+- `src/peep/api/models.py`: `RequirementOut.id`; round 2: `VariantIn` and `RequirementIn` text (A-22, A-24).
 - `src/peep/api/routes/requirements.py`: returns `RequirementOut.id` (A-06).
 - `src/peep/api/routes/compliance.py`: four assumption-of-use routes and `PUT /revisions/{revision_id}/compliance-profile`,
   501 until built.
 - `contracts/openapi/peep-api.v1.json`: regenerated (`python -m peep.api.openapi`).
 - `contracts/errors/error_codes.json`: `REVIEW_INDEPENDENCE_VIOLATION`, `REVIEW_AUTHOR_UNKNOWN`, `ROLE_CHANGE_REFUSED`,
-  `SEOOC_ASSUMPTION_REFUSED`, `MODE_B_NEEDS_TWO_MEMBERS`.
+  `SEOOC_ASSUMPTION_REFUSED`, `MODE_B_NEEDS_TWO_MEMBERS` (round 2: counts people, A-22); round 2: the meaning of
+  `COMPLIANCE_PROFILE_CHANGE_REFUSED` names the revision route (A-23).
 - `contracts/schemas/domain/lockfile.schema.json`: `peep-lockfile/0.3`, `header.compliance_profile`,
   `header.asil_level`; examples `contracts/fixtures/examples/lockfile/{valid,invalid}/a1_*`.
 - `tests/api/test_api_contract.py` (`ROUTE_MAP`) and `tests/db/test_ph05_api.py` (501 list): the new routes;
-  `tests/db/test_ph05_api.py::test_requirement_out_carries_its_entity_id` (A-06).
+  `tests/db/test_ph05_api.py::test_requirement_out_carries_its_entity_id` (A-06); round 2: the revision profile route
+  in the 501 list, and `tests/api/test_ph05_a1_contract.py` (the five new codes by name and status, the blocker codes
+  and pattern, the revision profile body, A-21 … A-24 in the contract text).
 
 ## 7. Evidence
 

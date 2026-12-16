@@ -57,3 +57,15 @@ Sources: `tasks/PH-05-CONTRACT-A1/REV-PH-05-CONTRACT-A1-R1.md` (on `task/PH-05-C
 | A-18 | A1 FND-002 | How are review rounds stored before 0029 (author declared by the reviewer) treated? | **Not independent.** Rounds with `author_basis = DECLARED` do not count as independent for the Mode B release gate; those items need a new review. |
 | A-19 | A1 FND-003, FND-007 | A one-person install cannot run Mode B. Is that acceptable? | **Yes. Mode B needs two or more people.** Mode B is refused with a clear message on a single-member install. Both APPROVER and ADMINISTRATOR may change other members' roles (A-03 reading confirmed). The pin in the lockfile **header** is accepted as the reading of "section A" (A-01). |
 | A-20 | WP-05-002 R2 FND-012 | The Docker image build breaks because `.dockerignore` excludes `packages/`. | **Allow the `.dockerignore` edit** in WP-05-002: add an exception for `packages/standards`, with a check that it is in the image. |
+
+## Answers to the A1 round-2 review (owner, in chat, 2026-12-16)
+
+Source: `tasks/PH-05-CONTRACT-A1/REV-PH-05-CONTRACT-A1-R2.md` (on `task/PH-05-CONTRACT-A1`, `bba00a0`), section 7, as
+relayed by the coordinating session. Applied in ADR-092 by the fix round 2 (`RESPONSE_r2.md`).
+
+| ID | Finding | Question | Owner's answer |
+|---|---|---|---|
+| A-21 | A1 R2 FND-001 | Which lockfile is written for a revision whose profile and ASIL level are UNKNOWN? | **A `peep-lockfile/0.2` lockfile without a profile pin.** Nothing is defaulted. State it in ADR-092 §2.1, §3 item 1 and the lockfile 0.3 schema description. |
+| A-22 | A1 R2 FND-003 (third point) | Who counts toward "two or more people" for Mode B? | **Only members that are people.** Members that are not people (service or AI accounts) do not count. |
+| A-23 | A1 R2 FND-002 (second point) | May an APPROVER set Mode A (`GENERAL_PE`) on an UNKNOWN revision of a Mode B variant with a rationale only? | **No. It needs an owner decision reference** (a decision record, as ADR-089 Q-4 a requires for the variant), not rationale text alone. The contract states where the reference and the rationale are stored and returned. |
+| A-24 | A1 R1 FND-007 (a) | Must every derived author of a Mode B item hold AUTHOR for the item to be reviewable? | **Refuse Mode B content writes by a user without the AUTHOR role** (option c), so the case cannot arise. State it in ADR-092 §5 and the relevant contract descriptions. |

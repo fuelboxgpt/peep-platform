@@ -11,7 +11,7 @@ them are in ``routes/compliance.py`` (WT-1) and ``routes/standards.py`` (WT-2).
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
@@ -38,14 +38,13 @@ DecisionRef = Annotated[str, Field(pattern=r"^(ADR|DR)-[0-9]{3,}$")]
 AsilBasis = Literal["ASSIGNED", "ASSUMED"]          # ASSUMED: the variant level is SEooC (A1, ADR-092 §2.5)
 AuthorBasis = Literal["DERIVED", "DECLARED"]        # DECLARED only for rounds stored before migration 0029 (ADR-092)
 ProfileBasis = Literal["DRAFT_CREATION", "SET_EXPLICITLY", "LOCKFILE_PIN", "UNKNOWN"]   # ADR-092 §2.1 (A-01, A-17)
-# Mode B RELEASE blockers (A1, ADR-092 §2.4): every entry of release_blockers starts with one of these codes and ": ".
-ReleaseBlockerCode = Literal["PROFILE_UNKNOWN", "SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED", "REVIEW_NOT_ACCEPTED",
-                             "REVIEW_STALE", "NO_INDEPENDENT_APPROVAL", "NO_SAFETY_APPROVAL", "APPROVAL_REJECTED",
-                             "CHANGE_TRACKING_MISSING"]
-RELEASE_BLOCKER_CODES: tuple[str, ...] = ("PROFILE_UNKNOWN", "SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED",
-                                          "REVIEW_NOT_ACCEPTED", "REVIEW_STALE", "NO_INDEPENDENT_APPROVAL",
-                                          "NO_SAFETY_APPROVAL", "APPROVAL_REJECTED", "CHANGE_TRACKING_MISSING")
-ReleaseBlocker = Annotated[str, Field(pattern=r"^(" + "|".join(RELEASE_BLOCKER_CODES) + r"): .+")]
+# Mode B RELEASE blockers (A1, ADR-092 §2.4): every entry of release_blockers is one line, starts with one of these codes
+# and ": ". The tuple is derived from the Literal so the two cannot drift (review A1-R2 FND-004).
+ReleaseBlockerCode = Literal["PROFILE_UNKNOWN", "SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED",
+                             "REVIEW_NOT_ACCEPTED", "REVIEW_STALE", "NO_INDEPENDENT_APPROVAL", "NO_SAFETY_APPROVAL",
+                             "APPROVAL_REJECTED", "CHANGE_TRACKING_MISSING"]
+RELEASE_BLOCKER_CODES: tuple[str, ...] = get_args(ReleaseBlockerCode)
+ReleaseBlocker = Annotated[str, Field(pattern=r"^(" + "|".join(RELEASE_BLOCKER_CODES) + r"): [^\r\n]+$")]
 TraceGapKind = Literal["SOURCE", "DESIGN", "TEST_CASE", "EVIDENCE"]                # ADR-089 §4 bidirectional trace
 AouKey = Annotated[str, Field(pattern=r"^AOU-[A-Z0-9][A-Z0-9_.-]{0,62}$")]
 
@@ -55,8 +54,9 @@ V_STAGES: tuple[str, ...] = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", 
 # ------------------------------------------------------------------ MOD-02 compliance profile (built in the lock)
 class CompliancePolicyIn(Strict):
     """``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A
-    needs ``decision_ref``, a new owner decision record (ADR-089 Q-4 a). A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19): Mode B
-    needs two or more people; on a tenant with fewer than two members the change to Mode B is refused (409
+    needs ``decision_ref``, a new owner decision record (ADR-089 Q-4 a). A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19,
+    A-22): Mode B needs two or more people; only members that are people count, members that are not people (service
+    or AI accounts) do not. On a tenant with fewer than two such members the change to Mode B is refused (409
     ``MODE_B_NEEDS_TWO_MEMBERS``). Built by WT-1 in its fix round."""
 
     compliance_profile: ComplianceProfile
@@ -68,11 +68,17 @@ class RevisionComplianceIn(Strict):
     """``PUT /revisions/{revision_id}/compliance-profile`` (A1, ADR-092 §2.1, OWNER-ANSWERS-R1 A-17): sets the profile
     and ASIL level of a revision created before migration 0029, whose values are UNKNOWN. Only a member holding APPROVER
     (403 ``APPROVAL_POLICY_VIOLATION``), only once and only while UNKNOWN (409 ``COMPLIANCE_PROFILE_CHANGE_REFUSED``).
-    Mode B states its ASIL level; Mode A has none (422 otherwise)."""
+    Mode B states its ASIL level; Mode A has none (422 otherwise).
+
+    A-23: ``GENERAL_PE`` (Mode A) on a revision whose variant is or has been Mode B needs ``decision_ref``, an owner
+    decision record (ADR-089 Q-4 a, as for the variant); rationale text alone is refused (409
+    ``COMPLIANCE_PROFILE_CHANGE_REFUSED``). ``rationale`` and ``decision_ref`` are stored with the revision's values
+    (migration 0029, ADR-092 §3 item 1) and returned in ``RevisionComplianceOut``."""
 
     compliance_profile: ComplianceProfile
     asil_level: AsilLevel | None = None
     rationale: str = Field(min_length=1, max_length=4000)
+    decision_ref: DecisionRef | None = None
 
 
 class RevisionComplianceOut(BaseModel):
@@ -83,6 +89,10 @@ class RevisionComplianceOut(BaseModel):
     basis: ProfileBasis
     set_by: UUID | None = Field(description="The APPROVER who set it; only for basis SET_EXPLICITLY")
     set_at: datetime | None
+    rationale: str | None = Field(description="The APPROVER's rationale as stored; only for basis SET_EXPLICITLY")
+    decision_ref: DecisionRef | None = Field(description="Owner decision record as stored (A-23): always present when "
+                                             "Mode A was set on a revision whose variant is or has been Mode B, "
+                                             "otherwise as given; only for basis SET_EXPLICITLY")
 
 
 # ------------------------------------------------------------------ MOD-01 RBAC (WT-1)
@@ -261,7 +271,8 @@ class ReviewRoundIn(Strict):
     changers of the subject (``wp2.work_product_author``, migration 0029); a body with ``author_id`` is refused like any
     unknown field (422 ``REQ_SCHEMA_INVALID``). Mode B: a reviewer among the authors is refused (403
     ``REVIEW_INDEPENDENCE_VIOLATION``), a subject with no recorded author is refused (409 ``REVIEW_AUTHOR_UNKNOWN``);
-    the reviewer holds REVIEWER or SAFETY_MANAGER (database rule, migrations 0028 and 0029)."""
+    the reviewer holds REVIEWER or SAFETY_MANAGER (database rule, migrations 0028 and 0029). Every derived author held
+    AUTHOR when writing: Mode B content writes by a user without the AUTHOR role are refused (A-24)."""
 
     subject_kind: EntityKind
     subject_id: UUID
@@ -334,7 +345,8 @@ class ApprovalPage(BaseModel):
 class AssumptionOfUseIn(Strict):
     """``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety
     element out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a
-    revision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise)."""
+    revision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise). Mode B: a write by a user
+    without the AUTHOR role is refused (403 ``APPROVAL_POLICY_VIOLATION``; A-24, ADR-092 §2.2)."""
 
     key: AouKey
     requirement_id: UUID = Field(description="Entity id of the REQUIREMENT_REVISION it supports (RequirementOut.id)")

@@ -57,6 +57,8 @@ def test_the_compliance_profile_changes_and_mode_b_to_a_needs_a_decision(stack):
     ("GET", "/revisions/{r}/reviews", None),
     ("GET", "/revisions/{r}/approvals", None),
     ("GET", "/revisions/{r}/assumptions-of-use", None),                      # A1, ADR-092 section 2.5
+    ("PUT", "/revisions/{r}/compliance-profile", {"compliance_profile": "AUTOMOTIVE_ISO26262_ASPICE",   # A1, A-17
+                                                  "asil_level": "SEooC", "rationale": "FIXTURE"}),
 ])
 def test_locked_routes_answer_not_implemented_until_built(stack, method, path, body):
     p = stack.call(method, path.format(r=uuid.uuid4()), 501, json=body)

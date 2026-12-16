@@ -700,7 +700,7 @@
       },
       "AssumptionOfUseIn": {
         "additionalProperties": false,
-        "description": "``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety\nelement out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a\nrevision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise).",
+        "description": "``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety\nelement out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a\nrevision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise). Mode B: a write by a user\nwithout the AUTHOR role is refused (403 ``APPROVAL_POLICY_VIOLATION``; A-24, ADR-092 §2.2).",
         "properties": {
           "key": {
             "pattern": "^AOU-[A-Z0-9][A-Z0-9_.-]{0,62}$",
@@ -851,7 +851,7 @@
       },
       "CompliancePolicyIn": {
         "additionalProperties": false,
-        "description": "``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A\nneeds ``decision_ref``, a new owner decision record (ADR-089 Q-4 a). A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19): Mode B\nneeds two or more people; on a tenant with fewer than two members the change to Mode B is refused (409\n``MODE_B_NEEDS_TWO_MEMBERS``). Built by WT-1 in its fix round.",
+        "description": "``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A\nneeds ``decision_ref``, a new owner decision record (ADR-089 Q-4 a). A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19,\nA-22): Mode B needs two or more people; only members that are people count, members that are not people (service\nor AI accounts) do not. On a tenant with fewer than two such members the change to Mode B is refused (409\n``MODE_B_NEEDS_TWO_MEMBERS``). Built by WT-1 in its fix round.",
         "properties": {
           "asil_level": {
             "anyOf": [
@@ -4402,7 +4402,7 @@
       },
       "RequirementIn": {
         "additionalProperties": false,
-        "description": "Fields of a requirement (FR-REQ-002 subset; S2-RUN-a). On PUT the key comes from the path.",
+        "description": "Fields of a requirement (FR-REQ-002 subset; S2-RUN-a). On PUT the key comes from the path.\n\nA1 (ADR-092 §2.2, OWNER-ANSWERS-R1 A-24): in Mode B, a write by a user without the AUTHOR role is refused (403\n``APPROVAL_POLICY_VIOLATION``). Built by WT-1 in its fix round.",
         "properties": {
           "acceptance_criterion": {
             "anyOf": [
@@ -4936,7 +4936,7 @@
       },
       "ReviewRoundIn": {
         "additionalProperties": false,
-        "description": "One review round, written by the reviewer (the caller). The server records the subject's content fingerprint.\nAn accepting verdict carries no Blocker or Major finding.\n\nA1 (ADR-092 §2.2): the body names no author. The server derives the authors from the recorded creators and\nchangers of the subject (``wp2.work_product_author``, migration 0029); a body with ``author_id`` is refused like any\nunknown field (422 ``REQ_SCHEMA_INVALID``). Mode B: a reviewer among the authors is refused (403\n``REVIEW_INDEPENDENCE_VIOLATION``), a subject with no recorded author is refused (409 ``REVIEW_AUTHOR_UNKNOWN``);\nthe reviewer holds REVIEWER or SAFETY_MANAGER (database rule, migrations 0028 and 0029).",
+        "description": "One review round, written by the reviewer (the caller). The server records the subject's content fingerprint.\nAn accepting verdict carries no Blocker or Major finding.\n\nA1 (ADR-092 §2.2): the body names no author. The server derives the authors from the recorded creators and\nchangers of the subject (``wp2.work_product_author``, migration 0029); a body with ``author_id`` is refused like any\nunknown field (422 ``REQ_SCHEMA_INVALID``). Mode B: a reviewer among the authors is refused (403\n``REVIEW_INDEPENDENCE_VIOLATION``), a subject with no recorded author is refused (409 ``REVIEW_AUTHOR_UNKNOWN``);\nthe reviewer holds REVIEWER or SAFETY_MANAGER (database rule, migrations 0028 and 0029). Every derived author held\nAUTHOR when writing: Mode B content writes by a user without the AUTHOR role are refused (A-24).",
         "properties": {
           "findings": {
             "items": {
@@ -5158,7 +5158,7 @@
       },
       "RevisionComplianceIn": {
         "additionalProperties": false,
-        "description": "``PUT /revisions/{revision_id}/compliance-profile`` (A1, ADR-092 §2.1, OWNER-ANSWERS-R1 A-17): sets the profile\nand ASIL level of a revision created before migration 0029, whose values are UNKNOWN. Only a member holding APPROVER\n(403 ``APPROVAL_POLICY_VIOLATION``), only once and only while UNKNOWN (409 ``COMPLIANCE_PROFILE_CHANGE_REFUSED``).\nMode B states its ASIL level; Mode A has none (422 otherwise).",
+        "description": "``PUT /revisions/{revision_id}/compliance-profile`` (A1, ADR-092 §2.1, OWNER-ANSWERS-R1 A-17): sets the profile\nand ASIL level of a revision created before migration 0029, whose values are UNKNOWN. Only a member holding APPROVER\n(403 ``APPROVAL_POLICY_VIOLATION``), only once and only while UNKNOWN (409 ``COMPLIANCE_PROFILE_CHANGE_REFUSED``).\nMode B states its ASIL level; Mode A has none (422 otherwise).\n\nA-23: ``GENERAL_PE`` (Mode A) on a revision whose variant is or has been Mode B needs ``decision_ref``, an owner\ndecision record (ADR-089 Q-4 a, as for the variant); rationale text alone is refused (409\n``COMPLIANCE_PROFILE_CHANGE_REFUSED``). ``rationale`` and ``decision_ref`` are stored with the revision's values\n(migration 0029, ADR-092 §3 item 1) and returned in ``RevisionComplianceOut``.",
         "properties": {
           "asil_level": {
             "anyOf": [
@@ -5186,6 +5186,18 @@
             ],
             "title": "Compliance Profile",
             "type": "string"
+          },
+          "decision_ref": {
+            "anyOf": [
+              {
+                "pattern": "^(ADR|DR)-[0-9]{3,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Ref"
           },
           "rationale": {
             "maxLength": 4000,
@@ -5248,6 +5260,31 @@
             "description": "None = UNKNOWN (created before migration 0029, not set yet)",
             "title": "Compliance Profile"
           },
+          "decision_ref": {
+            "anyOf": [
+              {
+                "pattern": "^(ADR|DR)-[0-9]{3,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Owner decision record as stored (A-23): always present when Mode A was set on a revision whose variant is or has been Mode B, otherwise as given; only for basis SET_EXPLICITLY",
+            "title": "Decision Ref"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The APPROVER's rationale as stored; only for basis SET_EXPLICITLY",
+            "title": "Rationale"
+          },
           "revision_id": {
             "format": "uuid",
             "title": "Revision Id",
@@ -5285,7 +5322,9 @@
           "asil_level",
           "basis",
           "set_by",
-          "set_at"
+          "set_at",
+          "rationale",
+          "decision_ref"
         ],
         "title": "RevisionComplianceOut",
         "type": "object"
@@ -7634,7 +7673,7 @@
           "release_blockers": {
             "description": "Mode B reasons a RELEASE freeze is blocked now; each starts with a ReleaseBlockerCode and ': ' (A1, ADR-092 §2.4). Every requirement of the revision is covered, tagged or not. Empty in Mode A",
             "items": {
-              "pattern": "^(PROFILE_UNKNOWN|SUSPECT_LINK|UNTAGGED|ASIL_MISSING|NOT_REVIEWED|REVIEW_NOT_ACCEPTED|REVIEW_STALE|NO_INDEPENDENT_APPROVAL|NO_SAFETY_APPROVAL|APPROVAL_REJECTED|CHANGE_TRACKING_MISSING): .+",
+              "pattern": "^(PROFILE_UNKNOWN|SUSPECT_LINK|UNTAGGED|ASIL_MISSING|NOT_REVIEWED|REVIEW_NOT_ACCEPTED|REVIEW_STALE|NO_INDEPENDENT_APPROVAL|NO_SAFETY_APPROVAL|APPROVAL_REJECTED|CHANGE_TRACKING_MISSING): [^\\r\\n]+$",
               "type": "string"
             },
             "title": "Release Blockers",
@@ -8009,6 +8048,7 @@
       },
       "VariantIn": {
         "additionalProperties": false,
+        "description": "``POST /products/{product_id}/variants``. A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19, A-22): Mode B\n(``AUTOMOTIVE_ISO26262_ASPICE``) needs two or more people; only members that are people count. On a tenant with\nfewer than two such members, creating a Mode B variant is refused (409 ``MODE_B_NEEDS_TWO_MEMBERS``). Built by WT-1\nin its fix round.",
         "properties": {
           "asil_level": {
             "anyOf": [
