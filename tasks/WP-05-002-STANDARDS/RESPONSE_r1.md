@@ -30,3 +30,7 @@ Windows, `PYTHONPATH=src`, throwaway `postgres:16` (own container, port 55443):
 | `pytest -q` on the two WP test files after the fix | 25 passed |
 | Planted D09, D13, D14 against the two WP test files | each fails 1 test (24 passed, 1 failed) |
 | Full suite | not run locally; CI on the pull request |
+
+Records commit `6a83dd5` ran (its message said "see below"; this is the result): `pytest -q tests/contracts tests/golden`
+= 1040 passed, 1 skipped, 2 failed (the two known `tests/contracts/test_ops_ci_timeout.py` cases, which fail only on this
+computer); `python tools/dashboard/status.py <tmp-dir>` exit 0.
