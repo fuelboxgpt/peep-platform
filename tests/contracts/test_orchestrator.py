@@ -681,7 +681,7 @@ def test_every_task_is_listed_with_a_status_inferred_from_git_and_its_records(en
 
     t, got = tasks()
     assert "templates" not in t and [w["id"] for w in mod.WAVE] == [
-        "WT-2-STANDARDS", "WT-1-CORE", "WT-3-UI", "WT-4-DASHBOARD"]
+        "WP-05-002-STANDARDS", "WP-05-001-CORE", "WP-05-003-UI", "WT-4-DASHBOARD"]
     assert (t["S1-OLD"]["status"], t["S1-OLD"]["phase"], t["S1-OLD"]["mode"], t["S1-OLD"]["progress"]) == (
         "Done", "S0-S4", MODE_A, 100)
     assert (t["S1-OLD"]["verdict"], t["S1-OLD"]["open_blocker_major"]) == ("REWORK_REQUIRED", 1)
@@ -696,7 +696,7 @@ def test_every_task_is_listed_with_a_status_inferred_from_git_and_its_records(en
     assert t["PH-06-NEXT"]["records"]["brief"] is True and t["PH-06-NEXT"]["records"]["result"] is False
     assert (t["WT-4-DASHBOARD"]["status"], t["WT-4-DASHBOARD"]["kind"], t["WT-4-DASHBOARD"]["worktree"]) == (
         "Planned", "wave", "wt-4"), "a branch just created has no work of its own"
-    assert (t["WT-2-STANDARDS"]["status"], t["WT-2-STANDARDS"]["branch"]) == ("Planned", "")
+    assert (t["WP-05-002-STANDARDS"]["status"], t["WP-05-002-STANDARDS"]["branch"]) == ("Planned", "")
     assert (t["PH-05"]["kind"], t["PH-05"]["status"], t["PH-05"]["progress"]) == ("stage", "Planned", 0), (
         "a stage plan on main is not a finished stage")
     assert got["counts"]["Done"] == 1 and got["progress_rule"] == {
@@ -726,17 +726,17 @@ def test_every_task_is_listed_with_a_status_inferred_from_git_and_its_records(en
     assert (t["PH-05"]["status"], t["PH-05"]["progress"]) == ("In Progress", 19)       # (0 + 0 + 0 + 75) / 4
     nodes = {n["id"]: n for n in got["roadmap"]["nodes"]}
     assert [n["id"] for n in got["roadmap"]["nodes"]] == [
-        "S0-S4", "PH-05-GOV", "PH-05-CONTRACT", "WT-2-STANDARDS", "WT-1-CORE", "WT-3-UI", "WT-4-DASHBOARD",
+        "S0-S4", "PH-05-GOV", "PH-05-CONTRACT", "WP-05-002-STANDARDS", "WP-05-001-CORE", "WP-05-003-UI", "WT-4-DASHBOARD",
         "PILOT-2", "PILOT-3"]
     assert (nodes["S0-S4"]["pct"], nodes["S0-S4"]["state"], nodes["S0-S4"]["total"]) == (100, "done", 1)
     assert (nodes["WT-4-DASHBOARD"]["pct"], nodes["WT-4-DASHBOARD"]["state"]) == (75, "active")
     assert (nodes["PH-05-GOV"]["pct"], nodes["PH-05-GOV"]["total"]) == (0, 0), "no record of it here: 0 %, not assumed"
     assert (nodes["PILOT-2"]["pct"], nodes["PILOT-2"]["state"], nodes["PILOT-3"]["upstream"]) == (
         0, "planned", ["PILOT-2"])
-    assert nodes["PILOT-2"]["waiting_on"] == ["WT-2-STANDARDS", "WT-1-CORE", "WT-3-UI", "WT-4-DASHBOARD"]
-    assert nodes["WT-1-CORE"]["upstream"] == ["PH-05-CONTRACT", "WT-2-STANDARDS"]
+    assert nodes["PILOT-2"]["waiting_on"] == ["WP-05-002-STANDARDS", "WP-05-001-CORE", "WP-05-003-UI", "WT-4-DASHBOARD"]
+    assert nodes["WP-05-001-CORE"]["upstream"] == ["PH-05-CONTRACT", "WP-05-002-STANDARDS"]
     edges = {(e["from"], e["to"]): e["kind"] for e in got["roadmap"]["edges"]}
-    assert edges[("WT-2-STANDARDS", "WT-1-CORE")] == edges[("WT-1-CORE", "WT-3-UI")] == "merge order"
+    assert edges[("WP-05-002-STANDARDS", "WP-05-001-CORE")] == edges[("WP-05-001-CORE", "WP-05-003-UI")] == "merge order"
     assert edges[("PH-05-CONTRACT", "WT-4-DASHBOARD")] == edges[("PILOT-2", "PILOT-3")] == "sequence"
     assert all(a in nodes and b in nodes for a, b in edges)
 
@@ -1122,3 +1122,167 @@ def test_page_is_served_with_a_policy_that_runs_only_its_own_script(env):
     assert policy["default-src"] == "'none'" and policy["connect-src"] == "'self'" and policy["base-uri"] == "'none'"
     assert policy["frame-ancestors"] == "'none'" and policy["form-action"] == "'none'"
     assert "\r" not in served and r.headers["x-content-type-options"] == "nosniff"
+
+
+# ----------------------------------------------------------------------------------------------- WT-4 fix round 1
+# REV-WT-4-DASHBOARD-R1 FND-001..005 (owner answer A-08: wave tasks are WP-05-00n-<TOPIC>; ADR-091).
+WAVE_NAMES = {"WP-05-001-CORE": ("WT-1", "WT-1-CORE"), "WP-05-002-STANDARDS": ("WT-2", "WT-2-STANDARDS"),
+              "WP-05-003-UI": ("WT-3", "WT-3-UI"), "WT-4-DASHBOARD": ("WT-4", "WT-4-DASHBOARD")}
+RED = ("| FND-001 | Major | a | b | c | d | Open |",)
+
+
+def _rows(env):
+    return {t["id"]: t for t in env["c"].get("/api/project").json()["tasks"]}
+
+
+def test_every_name_of_a_wave_task_resolves_through_the_one_mapping(env):
+    """FND-001/-002/-004: WAVE is the only table; WT-n, WT-n-TOPIC, WP-05-00n-TOPIC and any -R<n> give one ID."""
+    mod = env["mod"]
+    for wp, (key, legacy) in WAVE_NAMES.items():
+        for name in (wp, key, legacy, wp + "-R2", key + "-R12", legacy + "-R2"):
+            assert mod._canon(name) == wp, name
+    for other in ("PH-05", "S1-OLD", "WT-30", "WT-3-OTHER", "WP-05-004-X", "WP-05-003-UI-X", "", "WT-5"):
+        assert mod._canon(other) == other
+    assert mod._task_of("task/WT-3-UI", {}) == "WP-05-003-UI"
+    assert mod._task_of("task/WP-05-003-UI-R2", {}) == "WP-05-003-UI"
+    assert mod._task_of("task/WT-4-DASHBOARD-R2", {"wp_id": "WT-4-DASHBOARD-R2"}) == "WT-4-DASHBOARD"
+    assert mod._task_of("task/S4-NPCW-FIX", {}) == "S4-NPCW-FIX", "only wave tasks are mapped"
+
+
+PLACEMENTS = ["PH-05/REV-WT-3-R1.md", "PH-05/REV-WT-3-UI-R1.md", "PH-05/REV-WP-05-003-UI-R1.md",
+              "WT-3/REV-WT-3-R1.md", "WT-3-UI/REV-WT-3-UI-R1.md", "WP-05-003-UI/REV-WP-05-003-UI-R1.md",
+              "WT-3/REV-WP-05-003-UI-R1.md"]
+
+
+@pytest.mark.parametrize("placement", PLACEMENTS)
+def test_a_wave_review_lands_on_the_wave_row_wherever_it_is_filed(env, placement):
+    """FND-001/-002: one row per wave task, with the review's verdict and open findings; never a stray Planned row;
+    never the stage's own review round (an accepted-looking WT review must not open the stage gate)."""
+    repo, c = env["repo"], env["c"]
+    (repo / "tasks" / "PH-05").mkdir(exist_ok=True)
+    (repo / "tasks" / "PH-05" / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    folder, name = placement.split("/")
+    (repo / "tasks" / folder).mkdir(exist_ok=True)
+    (repo / "tasks" / folder / name).write_text("\n".join(RED) + "\n\nGate status: REWORK_REQUIRED\n", encoding="utf-8")
+    t = _rows(env)
+    assert set(t) == {"PH-05", "WP-05-001-CORE", "WP-05-002-STANDARDS", "WP-05-003-UI", "WT-4-DASHBOARD"} | (
+        {"WP-05-001-RBAC"} & set(t)), f"no stray row: {sorted(t)}"
+    row = t["WP-05-003-UI"]
+    assert (row["status"], row["records"]["review"], row["verdict"], row["open_blocker_major"]) == (
+        "In Review", True, "REWORK_REQUIRED", 1)
+    assert row["review_file"] == name
+    stage = t["PH-05"]
+    assert (stage["records"]["review"], stage["verdict"], stage["review_file"]) == (False, None, "")
+    assert c.get("/api/gates/check", params={"wp_id": "PH-05"}).json()["review_file"] == ""
+    for ask in ("WP-05-003-UI", "WT-3", "WT-3-UI"):
+        g = c.get("/api/gates/check", params={"wp_id": ask}).json()
+        assert (g["wp_id"], g["review_file"], g["verdict"], g["open_blocker_major"], g["ready"]) == (
+            "WP-05-003-UI", name, "REWORK_REQUIRED", 1, False), ask
+    assert [r["task"] for r in c.get("/api/reviews").json()] == ["WP-05-003-UI"]
+
+
+def test_a_stage_review_still_counts_for_the_stage_and_a_wave_one_does_not(env):
+    """FND-001 / M16: the exclusion is exactly the files that name a wave task."""
+    repo = env["repo"]
+    stage = repo / "tasks" / "PH-05"
+    stage.mkdir()
+    (stage / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    (stage / "REV-WT-4-R1.md").write_text("\nGate status: PASS\n", encoding="utf-8")
+    assert _rows(env)["PH-05"]["records"]["review"] is False
+    (stage / "REV-PH-05-R1.md").write_text("\nGate status: PASS\n", encoding="utf-8")
+    t = _rows(env)
+    assert (t["PH-05"]["records"]["review"], t["PH-05"]["verdict"]) == (True, "PASS")
+    assert (t["WT-4-DASHBOARD"]["records"]["review"], t["WT-4-DASHBOARD"]["review_file"]) == (True, "REV-WT-4-R1.md")
+
+
+def test_a_round_two_branch_has_no_row_of_its_own(env):
+    """FND-004: task/WT-4-DASHBOARD-R2 in a worktree not named wt-4 is the wave task's checkout, not a new task."""
+    repo = env["repo"]
+    r2 = _wt(env, "fix", branch="task/WT-4-DASHBOARD-R2")
+    (r2 / "x.py").write_text("x = 1\n", encoding="utf-8")
+    _commit(r2, "round 2")
+    t = _rows(env)
+    assert not [i for i in t if i.endswith("-R2")], sorted(t)
+    row = t["WT-4-DASHBOARD"]
+    assert (row["worktree"], row["branch"], row["status"], row["own_commits"]) == (
+        "wt-fix", "task/WT-4-DASHBOARD-R2", "In Progress", 1)
+    assert repo.exists()
+
+
+def test_a_merged_task_without_an_accepting_review_is_not_closed_as_reviewed(env):
+    """FND-003 and M08: `merged` needs the folder (`tasks/<ID>/`, not a longer name); `merged_reviewed` needs an
+    accepting latest review with 0 open Blocker/Major; the page says which."""
+    repo, c = env["repo"], env["c"]
+    for name in ("S1-OLDER", "S9-X", "S9-Y", "S9-Z"):
+        (repo / "tasks" / name).mkdir()
+        (repo / "tasks" / name / "RESULT.md").write_text("r\n", encoding="utf-8")
+    _review(repo / "tasks" / "S9-Y", 1, "PASS")
+    _review(repo / "tasks" / "S9-Z", 1, "PASS", rows=RED)
+    _commit(repo, "records on main")
+
+    def g(wp):
+        return c.get("/api/gates/check", params={"wp_id": wp}).json()
+
+    assert g("S1-OLD")["merged"] is False, "S1-OLDER is another task"
+    assert g("S1-OLDER")["merged"] is True
+    assert (g("S9-X")["merged"], g("S9-X")["merged_reviewed"], g("S9-X")["review_file"]) == (True, False, "")
+    assert (g("S9-Y")["merged"], g("S9-Y")["merged_reviewed"]) == (True, True)
+    assert (g("S9-Z")["merged"], g("S9-Z")["merged_reviewed"]) == (True, False), "an open Major is not reviewed"
+    page = PAGE.read_text(encoding="utf-8")
+    assert "c.merged && !c.ready && !c.merged_reviewed" in page and "Merged without an independent review" in page
+    assert page.index("Merged without an independent review") < page.index("Closed — already merged")
+
+
+def test_a_failing_git_call_is_an_error_never_zero_changes(env, monkeypatch, tmp_path):
+    """FND-005 / M07: `_git_state` reports `error` when git fails, for a real failure and for each of its calls."""
+    from fastapi import HTTPException
+
+    mod = env["mod"]
+    plain = tmp_path / "not-a-repo"
+    plain.mkdir()
+    got = mod._git_state(plain)
+    assert "error" in got and "uncommitted" not in got
+    real = mod._git
+    for failing in ("status", "diff", "ls-files"):
+        def fake(*args, _failing=failing, **kw):
+            if args[0] == _failing:
+                raise HTTPException(status_code=409, detail=f"git {_failing}: boom")
+            return real(*args, **kw)
+        monkeypatch.setattr(mod, "_git", fake)
+        got = mod._git_state(env["repo"])
+        assert got == {"error": f"git {failing}: boom"}, failing
+    monkeypatch.setattr(mod, "_git", real)
+    assert mod._git_state(env["repo"])["uncommitted"] == 0
+
+
+def test_a_stage_is_done_only_when_every_wave_task_is_done(env):
+    """FND-005 / M10."""
+    repo = env["repo"]
+    stage = repo / "tasks" / "PH-05"
+    stage.mkdir()
+    (stage / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    (stage / "WT-4-RESULT.md").write_text("r\n", encoding="utf-8")
+    _commit(repo, "plan and one result on main")
+    t = _rows(env)
+    assert t["WT-4-DASHBOARD"]["status"] == "Done"
+    assert (t["PH-05"]["status"], t["PH-05"]["progress"]) == ("In Progress", 25)
+    for key in ("WT-1", "WT-2", "WT-3"):
+        (stage / f"{key}-RESULT.md").write_text("r\n", encoding="utf-8")
+    _commit(repo, "all results on main")
+    t = _rows(env)
+    assert (t["PH-05"]["status"], t["PH-05"]["progress"]) == ("Done", 100)
+
+
+def test_a_session_in_the_checkout_of_a_done_task_does_not_make_it_running_live(env):
+    """FND-005 / M15: Running Live is for tasks that are not Done."""
+    repo = env["repo"]
+    (repo / "tasks" / "S9-D").mkdir()
+    (repo / "tasks" / "S9-D" / "RESULT.md").write_text("r\n", encoding="utf-8")
+    _commit(repo, "S9-D on main")
+    d = _wt(env, "d", wp_id="S9-D")
+    live = _wt(env, "l", wp_id="S9-L")
+    _aged(env, "sd", [_ev(str(d), "m1", "claude-opus-5-5", 5, _ago(10))], 0)
+    _aged(env, "sl", [_ev(str(live), "m2", "claude-opus-5-5", 5, _ago(10))], 0)
+    t = _rows(env)
+    assert (t["S9-D"]["status"], t["S9-D"]["live"]) == ("Done", False)
+    assert (t["S9-L"]["status"], t["S9-L"]["live"]) == ("Running Live", True)
