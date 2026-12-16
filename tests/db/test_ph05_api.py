@@ -63,3 +63,26 @@ def test_the_compliance_profile_changes_and_mode_b_to_a_needs_a_decision(stack):
 def test_locked_routes_answer_not_implemented_until_built(stack, method, path, body):
     p = stack.call(method, path.format(r=uuid.uuid4()), 501, json=body)
     assert p["code"] == "NOT_IMPLEMENTED"
+
+
+# ------------------------------------------------------------------ A-06: RequirementOut.id (ADR-092 §2.6)
+def test_requirement_out_carries_its_entity_id(stack, database):
+    """RequirementOut.id is the platform.entity id of kind REQUIREMENT_REVISION in the requirement's revision, and every
+    requirement route returns the same id (review REV-PH-05-CONTRACT-A1-R1 FND-006)."""
+    import psycopg
+
+    from .test_api import draft
+    from .test_s2runa_api import REQ
+
+    s = stack
+    _, rev = draft(s)
+    created = s.call("POST", f"/revisions/{rev}/requirements", 201, json=REQ)
+    rid = str(uuid.UUID(created["id"]))
+    got = s.call("GET", f"/revisions/{rev}/requirements/{REQ['key']}", 200)
+    listed = s.call("GET", f"/revisions/{rev}/requirements", 200)["items"]
+    body = {k: v for k, v in REQ.items() if k != "key"} | {"rationale": "FIXTURE change"}
+    put = s.call("PUT", f"/revisions/{rev}/requirements/{REQ['key']}", 200, json=body)
+    assert got["id"] == put["id"] == rid and [r["id"] for r in listed] == [rid]
+    with psycopg.connect(database) as conn:                             # the superuser DSN of the test database
+        row = conn.execute("SELECT kind, design_revision_id::text FROM platform.entity WHERE id = %s", (rid,)).fetchone()
+    assert row == ("REQUIREMENT_REVISION", rev)

@@ -37,11 +37,12 @@ EntityKind = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{0,62}$")]
 DecisionRef = Annotated[str, Field(pattern=r"^(ADR|DR)-[0-9]{3,}$")]
 AsilBasis = Literal["ASSIGNED", "ASSUMED"]          # ASSUMED: the variant level is SEooC (A1, ADR-092 §2.5)
 AuthorBasis = Literal["DERIVED", "DECLARED"]        # DECLARED only for rounds stored before migration 0029 (ADR-092)
+ProfileBasis = Literal["DRAFT_CREATION", "SET_EXPLICITLY", "LOCKFILE_PIN", "UNKNOWN"]   # ADR-092 §2.1 (A-01, A-17)
 # Mode B RELEASE blockers (A1, ADR-092 §2.4): every entry of release_blockers starts with one of these codes and ": ".
-ReleaseBlockerCode = Literal["SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED", "REVIEW_NOT_ACCEPTED",
+ReleaseBlockerCode = Literal["PROFILE_UNKNOWN", "SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED", "REVIEW_NOT_ACCEPTED",
                              "REVIEW_STALE", "NO_INDEPENDENT_APPROVAL", "NO_SAFETY_APPROVAL", "APPROVAL_REJECTED",
                              "CHANGE_TRACKING_MISSING"]
-RELEASE_BLOCKER_CODES: tuple[str, ...] = ("SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED",
+RELEASE_BLOCKER_CODES: tuple[str, ...] = ("PROFILE_UNKNOWN", "SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED",
                                           "REVIEW_NOT_ACCEPTED", "REVIEW_STALE", "NO_INDEPENDENT_APPROVAL",
                                           "NO_SAFETY_APPROVAL", "APPROVAL_REJECTED", "CHANGE_TRACKING_MISSING")
 ReleaseBlocker = Annotated[str, Field(pattern=r"^(" + "|".join(RELEASE_BLOCKER_CODES) + r"): .+")]
@@ -54,11 +55,34 @@ V_STAGES: tuple[str, ...] = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", 
 # ------------------------------------------------------------------ MOD-02 compliance profile (built in the lock)
 class CompliancePolicyIn(Strict):
     """``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A
-    needs ``decision_ref``, a new owner decision record (ADR-089 Q-4 a)."""
+    needs ``decision_ref``, a new owner decision record (ADR-089 Q-4 a). A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19): Mode B
+    needs two or more people; on a tenant with fewer than two members the change to Mode B is refused (409
+    ``MODE_B_NEEDS_TWO_MEMBERS``). Built by WT-1 in its fix round."""
 
     compliance_profile: ComplianceProfile
     asil_level: AsilLevel | None = None
     decision_ref: DecisionRef | None = None
+
+
+class RevisionComplianceIn(Strict):
+    """``PUT /revisions/{revision_id}/compliance-profile`` (A1, ADR-092 §2.1, OWNER-ANSWERS-R1 A-17): sets the profile
+    and ASIL level of a revision created before migration 0029, whose values are UNKNOWN. Only a member holding APPROVER
+    (403 ``APPROVAL_POLICY_VIOLATION``), only once and only while UNKNOWN (409 ``COMPLIANCE_PROFILE_CHANGE_REFUSED``).
+    Mode B states its ASIL level; Mode A has none (422 otherwise)."""
+
+    compliance_profile: ComplianceProfile
+    asil_level: AsilLevel | None = None
+    rationale: str = Field(min_length=1, max_length=4000)
+
+
+class RevisionComplianceOut(BaseModel):
+    revision_id: UUID
+    compliance_profile: ComplianceProfile | None = Field(description="None = UNKNOWN (created before migration 0029, "
+                                                         "not set yet)")
+    asil_level: AsilLevel | None
+    basis: ProfileBasis
+    set_by: UUID | None = Field(description="The APPROVER who set it; only for basis SET_EXPLICITLY")
+    set_at: datetime | None
 
 
 # ------------------------------------------------------------------ MOD-01 RBAC (WT-1)
@@ -76,7 +100,8 @@ class MembershipPage(BaseModel):
 class MembershipRolesIn(Strict):
     """``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set).
 
-    A1 (ADR-092 §2.3): only a caller holding APPROVER or ADMINISTRATOR may change roles, never their own; a change that
+    A1 (ADR-092 §2.3; A-03 reading confirmed by A-19): a caller holding APPROVER or ADMINISTRATOR may change other
+    members' roles, never their own; a change that
     leaves the tenant with no APPROVER or ADMINISTRATOR is refused (403 ``ROLE_CHANGE_REFUSED``). The first holder is
     set at install, not through this route."""
 
@@ -198,10 +223,11 @@ class VModelBoardOut(BaseModel):
 
     A1 (ADR-092 §2.1): ``compliance_profile`` and ``asil_level`` are the revision's own values — pinned in the lockfile
     header at freeze, and for a revision not yet frozen the variant's values when the draft was created — not the
-    variant's current values."""
+    variant's current values. A revision created before migration 0029 has UNKNOWN values (``compliance_profile`` None)
+    until an APPROVER sets them (A-17); its release is blocked with ``PROFILE_UNKNOWN``."""
 
     revision_id: UUID
-    compliance_profile: ComplianceProfile
+    compliance_profile: ComplianceProfile | None
     asil_level: AsilLevel | None
     stages: list[VModelStageOut] = Field(min_length=7, max_length=7)
     suspect_link_count: int = Field(ge=0)
@@ -256,9 +282,11 @@ class ReviewRoundOut(BaseModel):
     review_ref: str | None
     author_ids: list[UUID] = Field(description="Authors of the subject when the round was recorded: derived by the "
                                    "server from who created or changed it (A1, ADR-092 §2.2)")
-    author_basis: AuthorBasis = Field(description="DERIVED; DECLARED only for rounds stored before migration 0029")
+    author_basis: AuthorBasis = Field(description="DERIVED; DECLARED only for rounds stored before migration 0029, "
+                                      "whose author the reviewer named")
     reviewer_id: UUID
-    independent: bool = Field(description="reviewer_id is not among author_ids")
+    independent: bool = Field(description="author_basis is DERIVED, author_ids is not empty and reviewer_id is not "
+                              "among them; a DECLARED round is never independent (A-18)")
     verdict: Verdict
     summary: str | None
     findings: list[ReviewFindingOut]

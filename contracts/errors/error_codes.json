@@ -1447,6 +1447,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "Assumption of use refused: {rule}"
+    },
+    {
+      "code": "MODE_B_NEEDS_TWO_MEMBERS",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "A variant cannot use AUTOMOTIVE_ISO26262_ASPICE on a tenant with fewer than two members: I3 independence needs two or more people",
+      "owner": "MOD-02",
+      "source": "PH-05-CONTRACT amendment A1 (NEW, PROPOSED; ADR-092, OWNER-ANSWERS-R1 A-19)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Mode B needs two or more people: this install has {members} member(s). Add members before choosing AUTOMOTIVE_ISO26262_ASPICE"
     }
   ],
   "surface_values": {

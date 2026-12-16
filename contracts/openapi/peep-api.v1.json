@@ -851,7 +851,7 @@
       },
       "CompliancePolicyIn": {
         "additionalProperties": false,
-        "description": "``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A\nneeds ``decision_ref``, a new owner decision record (ADR-089 Q-4 a).",
+        "description": "``PUT /variants/{variant_id}/compliance-profile``. Mode B states its ASIL level; Mode A has none. Mode B → Mode A\nneeds ``decision_ref``, a new owner decision record (ADR-089 Q-4 a). A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19): Mode B\nneeds two or more people; on a tenant with fewer than two members the change to Mode B is refused (409\n``MODE_B_NEEDS_TWO_MEMBERS``). Built by WT-1 in its fix round.",
         "properties": {
           "asil_level": {
             "anyOf": [
@@ -3255,7 +3255,7 @@
       },
       "MembershipRolesIn": {
         "additionalProperties": false,
-        "description": "``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set).\n\nA1 (ADR-092 §2.3): only a caller holding APPROVER or ADMINISTRATOR may change roles, never their own; a change that\nleaves the tenant with no APPROVER or ADMINISTRATOR is refused (403 ``ROLE_CHANGE_REFUSED``). The first holder is\nset at install, not through this route.",
+        "description": "``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set).\n\nA1 (ADR-092 §2.3; A-03 reading confirmed by A-19): a caller holding APPROVER or ADMINISTRATOR may change other\nmembers' roles, never their own; a change that\nleaves the tenant with no APPROVER or ADMINISTRATOR is refused (403 ``ROLE_CHANGE_REFUSED``). The first holder is\nset at install, not through this route.",
         "properties": {
           "roles": {
             "items": {
@@ -5008,7 +5008,7 @@
       "ReviewRoundOut": {
         "properties": {
           "author_basis": {
-            "description": "DERIVED; DECLARED only for rounds stored before migration 0029",
+            "description": "DERIVED; DECLARED only for rounds stored before migration 0029, whose author the reviewer named",
             "enum": [
               "DERIVED",
               "DECLARED"
@@ -5038,7 +5038,7 @@
             "type": "string"
           },
           "independent": {
-            "description": "reviewer_id is not among author_ids",
+            "description": "author_basis is DERIVED, author_ids is not empty and reviewer_id is not among them; a DECLARED round is never independent (A-18)",
             "title": "Independent",
             "type": "boolean"
           },
@@ -5154,6 +5154,140 @@
           "next_cursor"
         ],
         "title": "ReviewRoundPage",
+        "type": "object"
+      },
+      "RevisionComplianceIn": {
+        "additionalProperties": false,
+        "description": "``PUT /revisions/{revision_id}/compliance-profile`` (A1, ADR-092 §2.1, OWNER-ANSWERS-R1 A-17): sets the profile\nand ASIL level of a revision created before migration 0029, whose values are UNKNOWN. Only a member holding APPROVER\n(403 ``APPROVAL_POLICY_VIOLATION``), only once and only while UNKNOWN (409 ``COMPLIANCE_PROFILE_CHANGE_REFUSED``).\nMode B states its ASIL level; Mode A has none (422 otherwise).",
+        "properties": {
+          "asil_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D",
+                  "SEooC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil Level"
+          },
+          "compliance_profile": {
+            "enum": [
+              "GENERAL_PE",
+              "AUTOMOTIVE_ISO26262_ASPICE"
+            ],
+            "title": "Compliance Profile",
+            "type": "string"
+          },
+          "rationale": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "compliance_profile",
+          "rationale"
+        ],
+        "title": "RevisionComplianceIn",
+        "type": "object"
+      },
+      "RevisionComplianceOut": {
+        "properties": {
+          "asil_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "QM",
+                  "ASIL_A",
+                  "ASIL_B",
+                  "ASIL_C",
+                  "ASIL_D",
+                  "SEooC"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asil Level"
+          },
+          "basis": {
+            "enum": [
+              "DRAFT_CREATION",
+              "SET_EXPLICITLY",
+              "LOCKFILE_PIN",
+              "UNKNOWN"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "compliance_profile": {
+            "anyOf": [
+              {
+                "enum": [
+                  "GENERAL_PE",
+                  "AUTOMOTIVE_ISO26262_ASPICE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None = UNKNOWN (created before migration 0029, not set yet)",
+            "title": "Compliance Profile"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          },
+          "set_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The APPROVER who set it; only for basis SET_EXPLICITLY",
+            "title": "Set By"
+          }
+        },
+        "required": [
+          "revision_id",
+          "compliance_profile",
+          "asil_level",
+          "basis",
+          "set_by",
+          "set_at"
+        ],
+        "title": "RevisionComplianceOut",
         "type": "object"
       },
       "RevisionIn": {
@@ -7461,7 +7595,7 @@
         "type": "object"
       },
       "VModelBoardOut": {
-        "description": "``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``).\n\nA1 (ADR-092 §2.1): ``compliance_profile`` and ``asil_level`` are the revision's own values — pinned in the lockfile\nheader at freeze, and for a revision not yet frozen the variant's values when the draft was created — not the\nvariant's current values.",
+        "description": "``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``).\n\nA1 (ADR-092 §2.1): ``compliance_profile`` and ``asil_level`` are the revision's own values — pinned in the lockfile\nheader at freeze, and for a revision not yet frozen the variant's values when the draft was created — not the\nvariant's current values. A revision created before migration 0029 has UNKNOWN values (``compliance_profile`` None)\nuntil an APPROVER sets them (A-17); its release is blocked with ``PROFILE_UNKNOWN``.",
         "properties": {
           "asil_level": {
             "anyOf": [
@@ -7483,17 +7617,24 @@
             "title": "Asil Level"
           },
           "compliance_profile": {
-            "enum": [
-              "GENERAL_PE",
-              "AUTOMOTIVE_ISO26262_ASPICE"
+            "anyOf": [
+              {
+                "enum": [
+                  "GENERAL_PE",
+                  "AUTOMOTIVE_ISO26262_ASPICE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Compliance Profile",
-            "type": "string"
+            "title": "Compliance Profile"
           },
           "release_blockers": {
             "description": "Mode B reasons a RELEASE freeze is blocked now; each starts with a ReleaseBlockerCode and ': ' (A1, ADR-092 §2.4). Every requirement of the revision is covered, tagged or not. Empty in Mode A",
             "items": {
-              "pattern": "^(SUSPECT_LINK|UNTAGGED|ASIL_MISSING|NOT_REVIEWED|REVIEW_NOT_ACCEPTED|REVIEW_STALE|NO_INDEPENDENT_APPROVAL|NO_SAFETY_APPROVAL|APPROVAL_REJECTED|CHANGE_TRACKING_MISSING): .+",
+              "pattern": "^(PROFILE_UNKNOWN|SUSPECT_LINK|UNTAGGED|ASIL_MISSING|NOT_REVIEWED|REVIEW_NOT_ACCEPTED|REVIEW_STALE|NO_INDEPENDENT_APPROVAL|NO_SAFETY_APPROVAL|APPROVAL_REJECTED|CHANGE_TRACKING_MISSING): .+",
               "type": "string"
             },
             "title": "Release Blockers",
@@ -11755,6 +11896,71 @@
           }
         },
         "summary": "Replace an assumption of use (records a change of the item) (PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/compliance-profile": {
+      "put": {
+        "operationId": "put_revision_compliance_api_v1_revisions__revision_id__compliance_profile_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionComplianceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionComplianceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Set the UNKNOWN profile and ASIL level of a revision created before migration 0029 (APPROVER, once) (PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)",
         "tags": [
           "compliance"
         ]

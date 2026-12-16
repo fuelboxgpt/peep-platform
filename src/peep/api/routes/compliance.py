@@ -27,6 +27,8 @@ from peep.api.models_ph05 import (
     ReviewRoundIn,
     ReviewRoundOut,
     ReviewRoundPage,
+    RevisionComplianceIn,
+    RevisionComplianceOut,
     TraceConfirmationIn,
     TraceConfirmationOut,
     TraceLinkIn,
@@ -154,3 +156,11 @@ def put_assumption_of_use(revision_id: UUID, aou_id: UUID, body: AssumptionOfUse
                summary=f"Delete an assumption of use of a DRAFT revision {WT1_A1}")
 def delete_assumption_of_use(revision_id: UUID, aou_id: UUID, s: RevisionWriteDep, response: Response) -> None:
     _todo("delete_assumption_of_use")
+
+
+# ------------------------------------------------------------------ revision profile of pre-0029 revisions (A-17)
+@router.put("/revisions/{revision_id}/compliance-profile", response_model=RevisionComplianceOut,
+            summary=f"Set the UNKNOWN profile and ASIL level of a revision created before migration 0029 "
+                    f"(APPROVER, once) {WT1_A1}")
+def put_revision_compliance(revision_id: UUID, body: RevisionComplianceIn, s: SessionDep) -> RevisionComplianceOut:
+    _todo("put_revision_compliance")

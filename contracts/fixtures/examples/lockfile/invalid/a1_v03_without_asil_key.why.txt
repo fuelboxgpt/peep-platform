@@ -1,0 +1,1 @@
+peep-lockfile/0.3 header without the asil_level key (Mode A): a 0.3 header always carries the key, null in GENERAL_PE, so an absent level is never read as a default (ADR-092 section 2.1)
