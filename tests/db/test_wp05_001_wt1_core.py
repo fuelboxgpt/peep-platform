@@ -1123,6 +1123,12 @@ def test_tc_plt_551_a_child_draft_copies_assumptions_of_use_and_flags_them_once_
     assert put["code"] == "SEOOC_ASSUMPTION_REFUSED"
     stack.call("DELETE", f"/revisions/{child}/assumptions-of-use/{aou}", 204)
     assert stack.call("GET", f"/revisions/{child}/assumptions-of-use", 200)["items"] == []
+    # the database takes an assumption into the non-SEooC child only as a flagged copy of the parent's
+    insert = ("INSERT INTO wp2.assumption_of_use (tenant_id, id, design_revision_id, key, requirement_id, statement, "
+              "created_by, flagged_for_review) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)")
+    for flagged, statement in ((False, body["statement"]), (True, "FIXTURE not the parent's statement")):
+        assert refused_in_db(stack, insert, (stack.tenant, uuid.uuid4(), child, "AOU-931", req_id, statement,
+                                             stack.identity.user_id, flagged)) == "SEOOC_ASSUMPTION_REFUSED"
 
 
 def test_tc_plt_524_the_database_refuses_the_declared_author_of_a_round_as_its_approver(stack, database):
