@@ -19,6 +19,8 @@ import os
 import re
 import shutil
 import subprocess
+import time
+from datetime import UTC, date, datetime, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -593,6 +595,262 @@ def test_skills_and_adr_state_the_repository_rules():
 
 
 # ----------------------------------------------------------------------------------------------- page
+# ----------------------------------------------------------------------------------------------- WT-4: live views
+def _ago(seconds):
+    return (datetime.now(UTC) - timedelta(seconds=seconds)).isoformat()
+
+
+def _commit(cwd, message):
+    _git(cwd, "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
+    _git(cwd, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message)
+
+
+def _aged(env, name, records, seconds):
+    """A session file whose last write was `seconds` ago."""
+    _write_session(env, name, [{**r, "sessionId": name} for r in records])
+    then = time.time() - seconds
+    os.utime(env["cp"] / f"{name}.jsonl", (then, then))
+
+
+def test_radar_shows_live_and_idle_sessions_per_checkout_with_their_git_state(env):
+    """LIVE = written to within 5 minutes, IDLE within 60; matched by each event's own folder; git state per checkout."""
+    mod, c = env["mod"], env["c"]
+    path = _wt(env, "t2", wp_id=WP, model_tier="opus", mode=MODE_B)
+    (path / "new.py").write_text("a = 1\nb = 2\n", encoding="utf-8")                  # untracked: +2
+    (path / "m.py").write_text("def f(x):\n    return x + 1\n", encoding="utf-8")     # modified: +1 -1
+    bash = ("Bash", {"command": "curl -H 'Authorization: SECRET' example", "description": "Run the tests"})
+    _aged(env, "live", [_ev(str(path), "m1", "claude-opus-5-5", 5, _ago(600)),
+                        _ev(str(path) + "/src", "m2", "claude-fable-5-2", 7, _ago(20), [bash])], 0)
+    _aged(env, "idle", [_ev(str(env["repo"]), "m3", "claude-sonnet-5-5", 1, _ago(1200),
+                            [("Edit", {"file_path": "src/a.py", "old_string": "SECRET"})])], 1200)
+    _aged(env, "old", [_ev(str(path), "m4", "claude-opus-5-5", 1, _ago(7200))], 7200)
+    _aged(env, "away", [_ev("/elsewhere", "m5", "claude-opus-5-5", 1, _ago(5))], 0)
+    r = c.get("/api/radar")
+    got = r.json()
+    assert "SECRET" not in r.text, "a command line or file content never reaches the radar"
+    assert got["counts"] == {"LIVE": 1, "IDLE": 1} and (got["live_window_s"], got["idle_window_s"]) == (300, 3600)
+    live, idle = got["tasks"]
+    assert (live["state"], live["worktree"], live["kind"], live["branch"], live["task_id"]) == (
+        "LIVE", "wt-t2", "worktree", "task/t2", WP)
+    assert (live["tier"], live["model"], live["planned_tier"], live["mode"]) == (
+        "fable", "claude-fable-5-2", "opus", MODE_B), "the model of the latest verified response"
+    assert live["last_tool"] == "Bash: Run the tests" and live["session_id"] == "live"
+    assert 590 <= live["elapsed_s"] <= 640 and live["age_s"] <= 30 and live["output_tokens"] == 12
+    assert {k: live["git"][k] for k in ("uncommitted", "untracked", "added", "deleted")} == {
+        "uncommitted": 2, "untracked": 1, "added": 3, "deleted": 1}
+    assert sorted(f["path"] for f in live["git"]["files"]) == ["m.py", "new.py"]
+    assert (idle["state"], idle["kind"], idle["branch"], idle["task_id"], idle["tier"], idle["last_tool"]) == (
+        "IDLE", "main", "main", "", "sonnet", "Edit: src/a.py")
+    assert idle["git"]["uncommitted"] == 0
+    assert {(co["name"], co["state"]) for co in got["checkouts"]} == {(env["repo"].name, "IDLE"), ("wt-t2", "LIVE")}
+    # the same files 400 s later: the live session has gone idle; an hour later nothing is shown
+    later = mod._radar(now=time.time() + 400)
+    assert [t["state"] for t in later["tasks"] if t["session_id"] == "live"] == ["IDLE"]
+    assert mod._radar(now=time.time() + 4000)["tasks"] == []
+    # a checkout whose folder is gone reports an error, never "0 changes"
+    assert mod._git_state(env["root"] / "wt-missing") == {"error": "folder missing"}
+
+
+def test_every_task_is_listed_with_a_status_inferred_from_git_and_its_records(env):
+    mod, c, repo = env["mod"], env["c"], env["repo"]
+
+    def tasks():
+        got = c.get("/api/project").json()
+        return {t["id"]: t for t in got["tasks"]}, got
+
+    (repo / "tasks" / "S1-OLD").mkdir()
+    (repo / "tasks" / "S1-OLD" / "RESULT_r1.md").write_text("r\n", encoding="utf-8")
+    _review(repo / "tasks" / "S1-OLD", 1, "REWORK_REQUIRED", rows=("| FND-001 | Major | a | b | c | d | Open |",))
+    (repo / "tasks" / "PH-05").mkdir()
+    (repo / "tasks" / "PH-05" / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    (repo / "tasks" / "templates").mkdir()
+    (repo / "tasks" / "templates" / "X.md").write_text("t\n", encoding="utf-8")
+    _commit(repo, "records on main")
+    (repo / "tasks" / "PH-06-NEXT").mkdir()                                            # a brief only, not on main
+    (repo / "tasks" / "PH-06-NEXT" / "TASK_BRIEF.md").write_text("b\n", encoding="utf-8")
+    rev = _wt(env, "rev", wp_id="PH-05-REV", mode=MODE_B, model_tier="fable")
+    (rev / "tasks" / "PH-05-REV").mkdir(parents=True)
+    (rev / "tasks" / "PH-05-REV" / "RESULT.md").write_text("r\n", encoding="utf-8")
+    _commit(rev, "result")
+    prog = _wt(env, "prog", wp_id="PH-05-PROG")
+    (prog / "x.py").write_text("x = 1\n", encoding="utf-8")
+    _commit(prog, "work")
+    w4 = _wt(env, "4")                                                                 # folder wt-4: a wave worktree
+    assert mod._own_commits("task/4") == 0 and mod._own_commits("task/prog") == 1
+    assert mod._own_commits("--all") == 0, "not a ref name: never passed to git"
+
+    t, got = tasks()
+    assert "templates" not in t and [w["id"] for w in mod.WAVE] == [
+        "WT-2-STANDARDS", "WT-1-CORE", "WT-3-UI", "WT-4-DASHBOARD"]
+    assert (t["S1-OLD"]["status"], t["S1-OLD"]["phase"], t["S1-OLD"]["mode"], t["S1-OLD"]["progress"]) == (
+        "Done", "S0-S4", MODE_A, 100)
+    assert (t["S1-OLD"]["verdict"], t["S1-OLD"]["open_blocker_major"]) == ("REWORK_REQUIRED", 1)
+    assert (t["PH-05-REV"]["status"], t["PH-05-REV"]["mode"], t["PH-05-REV"]["planned_tier"]) == (
+        "In Review", MODE_B, "fable")
+    assert (t["PH-05-REV"]["branch"], t["PH-05-REV"]["worktree"], t["PH-05-REV"]["progress"]) == (
+        "task/rev", "wt-rev", 75)
+    assert (t["PH-05-PROG"]["status"], t["PH-05-PROG"]["own_commits"], t["PH-05-PROG"]["progress"]) == (
+        "In Progress", 1, 40)
+    assert (t["PH-06-NEXT"]["status"], t["PH-06-NEXT"]["phase"], t["PH-06-NEXT"]["mode"]) == ("Planned", "PH-06", "")
+    assert t["PH-06-NEXT"]["mode_source"] == "not recorded", "an unknown mode is never defaulted"
+    assert t["PH-06-NEXT"]["records"]["brief"] is True and t["PH-06-NEXT"]["records"]["result"] is False
+    assert (t["WT-4-DASHBOARD"]["status"], t["WT-4-DASHBOARD"]["kind"], t["WT-4-DASHBOARD"]["worktree"]) == (
+        "Planned", "wave", "wt-4"), "a branch just created has no work of its own"
+    assert (t["WT-2-STANDARDS"]["status"], t["WT-2-STANDARDS"]["branch"]) == ("Planned", "")
+    assert (t["PH-05"]["kind"], t["PH-05"]["status"], t["PH-05"]["progress"]) == ("stage", "Planned", 0), (
+        "a stage plan on main is not a finished stage")
+    assert got["counts"]["Done"] == 1 and got["progress_rule"] == {
+        "Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 90, "Done": 100}
+    # merged into the phase's integration branch, not on main yet: Integrated, and the gate says what is merged
+    _git(repo, "branch", "dev/PH-05", "task/rev")
+    t, got = tasks()
+    assert (t["PH-05-REV"]["base_status"], t["PH-05-REV"]["progress"]) == ("Integrated", 90)
+    assert "dev/PH-05" in t["PH-05-REV"]["basis"] and t["S1-OLD"]["status"] == "Done"
+    assert c.get("/api/gates/check", params={"wp_id": "S1-OLD"}).json()["merged"] is True
+    assert c.get("/api/gates/check", params={"wp_id": "PH-05-REV"}).json()["merged"] is False
+    assert mod._task_of("dev/PH-05", {}) == "PH-05" and mod._task_of("task/X-1", {}) == "X-1"
+    assert mod._task_of("main", {}) == "" and mod._task_of("dev/PH-05", {"wp_id": "WP-05-001-A"}) == "WP-05-001-A"
+
+    # a LIVE session in a checkout marks its task Running Live; completion stays that of the underlying status
+    _aged(env, "s", [_ev(str(prog), "m1", "claude-opus-5-5", 5, _ago(10))], 0)
+    (w4 / "tasks" / "PH-05").mkdir(parents=True, exist_ok=True)
+    (w4 / "tasks" / "PH-05" / "WT-4-RESULT.md").write_text("r\n", encoding="utf-8")
+    t, got = tasks()
+    assert (t["PH-05-PROG"]["status"], t["PH-05-PROG"]["base_status"], t["PH-05-PROG"]["progress"]) == (
+        "Running Live", "In Progress", 40)
+    assert t["WT-4-DASHBOARD"]["status"] == "In Review"
+    assert (t["PH-05"]["status"], t["PH-05"]["progress"]) == ("In Progress", 19)       # (0 + 0 + 0 + 75) / 4
+    nodes = {n["id"]: n for n in got["roadmap"]["nodes"]}
+    assert [n["id"] for n in got["roadmap"]["nodes"]] == [
+        "S0-S4", "PH-05-GOV", "PH-05-CONTRACT", "WT-2-STANDARDS", "WT-1-CORE", "WT-3-UI", "WT-4-DASHBOARD",
+        "PILOT-2", "PILOT-3"]
+    assert (nodes["S0-S4"]["pct"], nodes["S0-S4"]["state"], nodes["S0-S4"]["total"]) == (100, "done", 1)
+    assert (nodes["WT-4-DASHBOARD"]["pct"], nodes["WT-4-DASHBOARD"]["state"]) == (75, "active")
+    assert (nodes["PH-05-GOV"]["pct"], nodes["PH-05-GOV"]["total"]) == (0, 0), "no record of it here: 0 %, not assumed"
+    assert (nodes["PILOT-2"]["pct"], nodes["PILOT-2"]["state"], nodes["PILOT-3"]["upstream"]) == (
+        0, "planned", ["PILOT-2"])
+    assert nodes["PILOT-2"]["waiting_on"] == ["WT-2-STANDARDS", "WT-1-CORE", "WT-3-UI", "WT-4-DASHBOARD"]
+    assert nodes["WT-1-CORE"]["upstream"] == ["PH-05-CONTRACT", "WT-2-STANDARDS"]
+    edges = {(e["from"], e["to"]): e["kind"] for e in got["roadmap"]["edges"]}
+    assert edges[("WT-2-STANDARDS", "WT-1-CORE")] == edges[("WT-1-CORE", "WT-3-UI")] == "merge order"
+    assert edges[("PH-05-CONTRACT", "WT-4-DASHBOARD")] == edges[("PILOT-2", "PILOT-3")] == "sequence"
+    assert all(a in nodes and b in nodes for a, b in edges)
+
+    # only the owner's merge into main makes a task Done
+    _commit(w4, "WT-4 result")
+    _git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "merge", "-q", "--no-ff", "-m", "merge", "task/4")
+    t, got = tasks()
+    assert (t["WT-4-DASHBOARD"]["status"], t["WT-4-DASHBOARD"]["progress"]) == ("Done", 100)
+    nodes = {n["id"]: n for n in got["roadmap"]["nodes"]}
+    assert nodes["WT-4-DASHBOARD"]["state"] == "done" and "WT-4-DASHBOARD" not in nodes["PILOT-2"]["waiting_on"]
+
+
+def test_project_statistics_are_counted_from_the_files(env):
+    c, repo = env["c"], env["repo"]
+    empty = c.get("/api/project").json()["stats"]
+    assert empty["branch"] == "main"
+    assert all(empty[k] is None for k in ("migrations", "tables", "adr_register_rows", "adr_files", "tests")), (
+        "a number that cannot be read is unknown, never 0")
+    for rel, text in {
+            "migrations/versions/0001_a.py": "x = 1\n", "migrations/versions/0003_b.py": "x = 1\n",
+            "migrations/versions/helper.py": "x = 1\n",
+            "migrations/sql/0001_a.sql": "CREATE TABLE a.x (i int);\ncreate table if not exists a.y (i int);\n"
+                                         "CREATE TABLE z (i int); -- a comment\n",
+            "migrations/sql/0003_b.sql": 'DROP TABLE a.y;\nCREATE TABLE "b"."w1" (i int);\nCREATE TABLE a.x2 (i int);\n',
+            "tests/test_a.py": "def test_one():\n    pass\n\n\nasync def test_two():\n    pass\n\n\n"
+                               "def helper():\n    pass\n\n\nclass TestX:\n    def test_three(self):\n        pass\n",
+            "tests/sub/test_b.py": "def test_four():\n    pass\n", "tests/conftest.py": "def test_not_a_test_file(): ...\n",
+            "docs/adr/DR-001.md": "d\n", "docs/adr/ADR-089-NAMING.md": "d\n", "docs/adr/README.md": "d\n"}.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+    stats = c.get("/api/project").json()["stats"]
+    assert (stats["migrations"], stats["migration_latest"], stats["tables"]) == (2, "0003", 4)
+    assert (stats["tests"], stats["test_files"], stats["adr_files"], stats["adr_register_rows"]) == (4, 2, 2, None)
+
+
+def test_throughput_counts_project_sessions_and_attributes_models_by_branch(env):
+    c, repo = env["c"], str(env["repo"])
+    _write_session(env, "a", [
+        _ev(repo, "m1", "claude-opus-5-5", 10, "2026-12-15T10:00:00Z", gitBranch="task/S1-OLD"),
+        _ev(repo, "m2", "claude-fable-5-2", 30, "2026-12-15T10:01:00Z", gitBranch="task/S1-OLD"),
+        _ev(repo, "m3", "claude-fable-5-2", 4, "2026-12-15T10:02:00Z", gitBranch="main"),
+        _ev("/elsewhere", "m4", "claude-sonnet-5-5", 99, "2026-12-15T10:03:00Z", gitBranch="task/S1-OLD")])
+    _write_session(env, "b", [{**_ev("/elsewhere", "m9", "claude-opus-5-5", 7, "2026-12-15T11:00:00Z"),
+                               "sessionId": "s9"}])
+    got = c.get("/api/throughput").json()
+    assert (got["sessions"], got["output_tokens"]) == (1, 44)
+    assert got["share"] == {"fable": round(34 / 44, 4), "opus": round(10 / 44, 4)}
+    assert got["by_task"] == {"S1-OLD": {"share": {"fable": 0.75, "opus": 0.25}, "dominant": "fable",
+                                         "output_tokens": 40}}
+
+
+PLAN_SCRIPT = """import json, sys
+from pathlib import Path
+out = Path(sys.argv[1])
+graph = [{"id": "A", "label": "A First", "kind": "task", "status": "DONE", "depends_on": "", "phase": "S0"},
+         {"id": "G", "label": "G Gate", "kind": "gate", "status": "BLOCKING", "depends_on": "A,  X-1", "phase": "S1"},
+         {"id": "Z", "label": "Z odd", "kind": "robot", "status": "MAYBE", "depends_on": "G", "phase": "S1"},
+         {"label": "no id"}]
+phases = [{"phase": "S0", "name": "Contracts", "start_day": 0, "end_day": 3, "target": "5-8 Dec", "actual_start_day": 0,
+           "actual_end_day": 2, "forecast_end_day": 2, "actual": "5-7 Dec", "pct": 100, "depends_on": "", "status": "DONE"},
+          {"phase": "S1", "name": "Skeleton", "start_day": 0, "end_day": 6, "target": "5-11 Dec",
+           "actual_start_day": None, "actual_end_day": None, "forecast_end_day": 6, "actual": "not started",
+           "pct": "x", "depends_on": "S0", "status": "NOT_STARTED"}]
+(out / "graph.json").write_text(json.dumps({"rows": graph, "meta": []}), encoding="utf-8")
+(out / "phases.json").write_text(json.dumps({"rows": phases, "meta": [{"label": "status.py", "value": "SOURCE"},
+                                 {"label": "Plan start", "value": "2026-12-05"}]}), encoding="utf-8")
+"""
+
+
+def test_the_recorded_plan_is_read_from_the_dashboard_script(env):
+    """The item map and the planned-vs-actual chart show what tools/dashboard/status.py records, and say when not."""
+    c, repo = env["c"], env["repo"]
+    got = c.get("/api/plan").json()
+    assert (got["available"], got["items"], got["phases"]) == (False, [], [])
+    assert "not in the main checkout" in got["reason"] and got["today_day"] is None
+    script = repo / "tools" / "dashboard" / "status.py"
+    script.parent.mkdir(parents=True)
+    script.write_text(PLAN_SCRIPT, encoding="utf-8")
+    r = c.get("/api/plan")
+    got = r.json()
+    assert "SOURCE" not in r.text, "the script's own source is not passed on"
+    assert (got["available"], got["source"], got["plan_start"]) == (True, "tools/dashboard/status.py", "2026-12-05")
+    assert got["today_day"] == (date.today() - date(2026, 12, 5)).days and got["edited"] == "", "not committed yet"
+    live = [i for i in got["items"] if i.get("live")]              # the phase being built, read from git
+    assert live and {i["phase"] for i in live} == {"S5"} and got["live"]["tasks"] == len(live)
+    assert got["live"]["phase"] == "S5" and 0 <= got["live"]["pct"] <= 100
+    assert (got["ph_labels"]["S5"], got["ph_labels"]["S0"]) == ("PH-05", "PH-00-SPIKE")
+    assert [(i["id"], i["kind"], i["status"], i["phase"], i["depends_on"]) for i in got["items"] if not i.get("live")] == [
+        ("A", "task", "DONE", "S0", []), ("G", "gate", "BLOCKING", "S1", ["A", "X-1"]),
+        ("Z", "task", "PLANNED", "S1", ["G"])], "a row without an id is dropped; unknown kind and status are not passed on"
+    assert got["by_status"] == {"DONE": 1, "BLOCKING": 1, "PLANNED": 1}
+    assert got["unlisted"] == [{"item": "G", "needs": "X-1"}]
+    s0, s1 = got["phases"]
+    assert (s0["phase"], s0["start_day"], s0["end_day"], s0["actual_end_day"], s0["pct"], s0["actual"]) == (
+        "S0", 0, 3, 2, 100, "5-7 Dec")
+    assert (s1["actual_start_day"], s1["forecast_end_day"], s1["pct"], s1["depends_on"]) == (None, 6, 0, ["S0"])
+    _commit(repo, "plan")
+    script.write_text(PLAN_SCRIPT + "# edited\n", encoding="utf-8")       # a changed file is read again
+    assert c.get("/api/plan").json()["available"] is True
+    script.write_text("raise SystemExit('broken tables')\n", encoding="utf-8")
+    got = c.get("/api/plan").json()
+    assert got["available"] is False and got["reason"].startswith("status.py failed") and got["items"] == []
+
+
+def test_the_real_recorded_plan_has_every_dependency_and_all_ten_phases(env, monkeypatch):
+    mod = env["mod"]
+    monkeypatch.setattr(mod, "REPO", ROOT)
+    got = mod._plan()
+    assert got["available"] is True, got.get("reason")
+    ids = {i["id"] for i in got["items"]}
+    assert len(ids) == len(got["items"]) >= 100
+    assert [p["phase"] for p in got["phases"]] == [f"S{n}" for n in range(10)]
+    assert all(isinstance(p["start_day"], int) and isinstance(p["end_day"], int) for p in got["phases"])
+    unknown = sorted({d for i in got["items"] for d in i["depends_on"]} - ids)
+    assert sorted(u["needs"] for u in got["unlisted"]) == unknown, "a dependency that cannot be drawn is reported"
+    assert len(unknown) <= 1, f"the plan names items it does not list: {unknown}"      # today: S2-REL needs OD-06
+
+
 def _script(html):
     return re.search(r"<script>(.*?)</script>", html, re.DOTALL).group(1)
 
@@ -617,6 +875,19 @@ def test_page_has_the_four_tabs_and_names_both_modes():
     assert html.count('<details class="sec"') >= 12, "sections are collapsible"
     assert '"GENERAL_PE"' in html and '"AUTOMOTIVE_ISO26262_ASPICE"' in html
     assert "/api/gates/check?" in html, "the sign-off controls ask the server's gate check"
+    # WT-4: the radar heads tabs 1 and 2; tab 1 also holds the statistics, the roadmap and the list of all tasks
+    panel = {t: html.split(f'<section id="panel-{t}"')[1].split("</section>")[0] for t in ("overview", "worktrees")}
+    assert panel["overview"].index('id="radar-overview"') < panel["overview"].index("Health at a glance")
+    assert panel["worktrees"].index('id="radar-worktrees"') < panel["worktrees"].index("Active worktrees")
+    for needle in ('id="stats"', 'id="roadmap"', 'id="rm-detail"', 'id="reg-q"', 'id="reg-status"', 'id="reg-mode"',
+                   'id="reg-rows"'):
+        assert needle in panel["overview"], needle
+    assert panel["overview"].index('id="roadmap"') < panel["overview"].index('id="planmap"') < panel["overview"].index(
+        'id="gantt"') < panel["overview"].index('id="reg-rows"')
+    assert "tools/dashboard/status.py" in panel["overview"], "the page says where the recorded plan comes from"
+    for path in ("/api/radar", "/api/project", "/api/throughput", "/api/plan"):
+        assert f'"{path}"' in html, path
+    assert "setInterval" not in html, "the radar re-arms one timer, and only in a visible browser tab"
     body = re.search(r"async function signGate\(decision\) \{\n  const body = (\{.*?\});", html).group(1)
     assert body == 'wp_id: S.gateWp, decision, signer: S.signer, mode: S.declMode, note: $("#g-note").value.trim()'.join("{}"), (
         "the page never tells the server which review or worktree to judge")
@@ -718,6 +989,53 @@ def _hostile_routes():
              "diff": {"added": 1, "deleted": 2, "files": 3, "error": _x("DERR"),
                       "complexity": {"available": True, "files": 1, "before": 1, "after": 2, "delta": 1,
                                      "blocks_before": 1, "blocks_after": 1}}}],
+        "/api/radar": {
+            "now": "n", "idle_window_s": 3600, "counts": {"LIVE": 1, "IDLE": 0},
+            "tasks": [{"state": _x("RSTATE"), "worktree": _x("RWT"), "kind": "worktree", "path": "p",
+                       "branch": _x("RBRANCH"), "task_id": _x("RTASK"), "session_id": "s", "model": _x("RMODEL"),
+                       "tier": _x("RTIER"), "mode": MODE_B, "last_event": _x("RLAST"), "elapsed_s": 5, "active_s": 5,
+                       "last_tool": _x("RTOOL"), "git": {"error": _x("RGITERR")}}],
+            "checkouts": [{"kind": "worktree", "name": _x("CNAME"), "branch": _x("CBRANCH"), "task_id": _x("CTASK"),
+                           "state": _x("CSTATE"), "git": {"uncommitted": 1, "added": 1, "deleted": 0,
+                                                          "files": [{"code": "??", "path": _x("CFILE")}]}}]},
+        "/api/project": {
+            "stats": {"branch": "b", "migrations": 1, "migration_latest": _x("MLATEST"), "tables": 1,
+                      "adr_register_rows": 1, "adr_files": 1, "tests": 1, "test_files": 1},
+            "counts": {_x("PCOUNT"): 2},
+            "tasks": [{"id": _x("TID"), "kind": "wave", "phase": _x("TPHASE"), "title": _x("TTITLE"),
+                       "status": _x("TSTATUS"), "basis": _x("TBASIS"), "mode": MODE_B, "mode_source": _x("TMSRC"),
+                       "planned_tier": _x("TPLAN"), "branch": _x("TBRANCH"), "worktree": _x("TWT"),
+                       "records": {"brief": True, "result": True, "review": True}, "review_file": "r",
+                       "verdict": _x("TVER"), "open_blocker_major": 1},
+                      {"id": _x("TID2"), "kind": "task", "phase": "p", "status": "Done", "basis": "", "mode": "",
+                       "records": {}}],
+            "roadmap": {"nodes": [
+                {"id": _x("NID"), "label": _x("NLABEL"), "title": _x("NTITLE"), "col": 0, "row": 0, "pct": 50,
+                 "state": _x("NSTATE"), "live": True, "total": 1, "by_status": {_x("NBYST"): 1},
+                 "tasks": [{"id": _x("NTASK"), "status": _x("NTSTATUS")}], "upstream": [_x("N2ID")],
+                 "downstream": [], "waiting_on": [_x("NWAIT")], "note": _x("NNOTE")},
+                {"id": _x("N2ID"), "label": _x("N2LABEL"), "title": "t", "col": 1, "row": 0, "pct": 100,
+                 "state": "done", "total": 0, "upstream": [], "downstream": [_x("NID")]}],
+                "edges": [{"from": _x("N2ID"), "to": _x("NID"), "kind": _x("EKIND")}]}},
+        "/api/plan": {
+            "available": True, "source": "s", "edited": "", "plan_start": _x("PSTART"), "today_day": 3,
+            "items": [{"id": _x("PIID"), "label": _x("PILABEL"), "kind": _x("PIKIND"), "status": _x("PISTATUS"),
+                       "phase": _x("PIPHASE"), "depends_on": []},
+                      {"id": "b", "label": "b", "kind": "gate", "status": "BLOCKING", "phase": "p",
+                       "depends_on": [_x("PIID"), "b", "nowhere"]},
+                      {"id": "c", "label": "c", "kind": "task", "status": "ACTIVE", "phase": _x("PIPHASE"),
+                       "depends_on": ["b"], "live": True, "task_status": _x("PITS")}],
+            "ph_labels": {_x("PIPHASE"): _x("PHLAB")}, "live": {"phase": _x("PPH"), "tasks": 2, "done": 1,
+                                                                "integrated": 1, "pct": 60, "start_day": 1},
+            "phases": [{"phase": _x("PPH"), "name": _x("PPNAME"), "start_day": 0, "end_day": 3, "target": "t",
+                        "actual_start_day": 0, "actual_end_day": None, "forecast_end_day": 5, "actual": _x("PPACT"),
+                        "pct": 40, "status": "x", "depends_on": []},
+                       {"phase": "q", "name": "n", "start_day": _x("PDAY"), "end_day": None, "target": _x("PPTARGET"),
+                        "actual_start_day": None, "actual_end_day": None, "forecast_end_day": None, "actual": "a",
+                        "pct": _x("PPCT"), "status": "x", "depends_on": []}]},
+        "/api/throughput": {"sessions": 1, "active_h": _x("THOURS"), "output_tokens": 5, "share": {"opus": 1.0},
+                            "by_task": {_x("TID2"): {"share": {"opus": 1.0}, "dominant": _x("TDOM"),
+                                                     "output_tokens": 3}}},
         "/api/worktrees/*": {"branch_line": _x("BL"), "changed": 1, "added": 1, "deleted": 0, "merge_base": _x("MB"),
                              "files": [{"path": _x("DPATH"), "added": 1, "deleted": 0, "untracked": True}],
                              "complexity": {"available": False}},
@@ -728,7 +1046,14 @@ RENDERED = ("WP", "BRANCH", "HEAD", "AUTHOR", "TIER", "LAUNCH", "LAUNCH2", "LAUN
             "FOREIGN", "FPATH", "FBRANCH", "WHERE", "RPATH", "FILE", "GATE", "FID", "SEV", "LSEV", "DESC",
             "WHEN", "GWP", "DEC", "SIGNER", "GREV", "GVER", "NOTE", "ST", "AID", "ATITLE", "ASTATUS", "ASTEXT",
             "AGATE", "OWT", "OSTAGE", "OREV", "OVER", "CREV", "CLABEL", "CDETAIL", "BWP", "PT", "REASON", "URL",
-            "SEARCH", "TOOL", "SID", "DERR", "BL", "MB", "DPATH")
+            "SEARCH", "TOOL", "SID", "DERR", "BL", "MB", "DPATH",
+            # WT-4: radar, statistics, all tasks, roadmap
+            "RSTATE", "RWT", "RBRANCH", "RTASK", "RMODEL", "RTIER", "RLAST", "RTOOL", "RGITERR", "CNAME", "CBRANCH",
+            "CTASK", "CSTATE", "CFILE", "MLATEST", "PCOUNT", "TID", "TPHASE", "TTITLE", "TSTATUS", "TBASIS", "TMSRC",
+            "TPLAN", "TBRANCH", "TWT", "TVER", "TID2", "TDOM", "THOURS", "NID", "NLABEL", "NTITLE", "NBYST", "NTASK",
+            "NTSTATUS", "N2ID", "N2LABEL", "NWAIT", "NNOTE", "EKIND",
+            # the recorded plan: item map and planned vs actual
+            "PIID", "PILABEL", "PIKIND", "PISTATUS", "PIPHASE", "PPH", "PPNAME", "PPACT", "PITS", "PHLAB")
 
 
 def test_page_escapes_every_value_that_comes_from_the_repository_or_a_person(tmp_path):
@@ -738,7 +1063,9 @@ def test_page_escapes_every_value_that_comes_from_the_repository_or_a_person(tmp
     an `<img onerror>` element followed by `"`, `'` and a backtick. None may reach the page as markup, in text or
     inside an attribute; each must be there escaped (so the test also proves the value was rendered at all).
     """
-    out = _run_page(tmp_path, _hostile_routes(), calls=[["showDetail", "t1"]])
+    select = "S.rmNode = S.project.roadmap.nodes[0].id; drawRoadmap(); 'selected'"   # opens the milestone detail
+    out = _run_page(tmp_path, _hostile_routes(), calls=[["showDetail", "t1"]], evals=[select])
+    assert out["evals"] == ["selected"]
     writes = out["writes"]
     assert len(writes) > 30
     everything = "\n".join(w["html"] for w in writes)
@@ -757,7 +1084,12 @@ def test_page_escapes_every_value_that_comes_from_the_repository_or_a_person(tmp
     assert "img" not in seen.tags and "script" not in seen.tags
     assert not [a for a in seen.attrs if a.startswith("on") or a in ("src", "href", "srcdoc")], seen.attrs
     assert seen.attrs <= {"class", "style", "title", "id", "value", "selected", "aria-pressed", "data-act", "data-cmd",
-                          "data-name", "data-mode", "data-stage", "data-wp", "data-path", "data-f"}, seen.attrs
+                          "data-name", "data-mode", "data-stage", "data-wp", "data-path", "data-f",
+                          # WT-4, the roadmap drawing: geometry and accessibility attributes of inline SVG
+                          "data-node", "role", "aria-label", "tabindex", "viewbox", "x", "y", "width", "height", "rx",
+                          "cx", "cy", "r", "d", "marker-end", "markerwidth", "markerheight", "refx", "refy",
+                          "orient"}, seen.attrs
+    assert {"svg", "path", "rect", "text", "marker"} <= seen.tags, "the roadmap is drawn"
 
 
 def test_escape_helper_and_markup_sink_behave_strictly(tmp_path):
