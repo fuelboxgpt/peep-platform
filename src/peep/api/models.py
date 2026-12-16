@@ -45,6 +45,11 @@ class ProductOut(BaseModel):
 
 
 class VariantIn(Strict):
+    """``POST /products/{product_id}/variants``. A1 (ADR-092 §2.3, OWNER-ANSWERS-R1 A-19, A-22): Mode B
+    (``AUTOMOTIVE_ISO26262_ASPICE``) needs two or more people; only members that are people count. On a tenant with
+    fewer than two such members, creating a Mode B variant is refused (409 ``MODE_B_NEEDS_TWO_MEMBERS``). Built by WT-1
+    in its fix round."""
+
     variant_code: str = Field(min_length=1)
     # PH-05-CONTRACT (ADR-089 §4, ADR-090): Mode A by default; Mode B states its ASIL level
     compliance_profile: Literal["GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"] = "GENERAL_PE"
@@ -690,7 +695,10 @@ class ResolveIn(BaseModel):
 
 # ---------------------------------------------------------------------- requirements and allocations (S2-RUN-a)
 class RequirementIn(BaseModel):
-    """Fields of a requirement (FR-REQ-002 subset; S2-RUN-a). On PUT the key comes from the path."""
+    """Fields of a requirement (FR-REQ-002 subset; S2-RUN-a). On PUT the key comes from the path.
+
+    A1 (ADR-092 §2.2, OWNER-ANSWERS-R1 A-24): in Mode B, a write by a user without the AUTHOR role is refused (403
+    ``APPROVAL_POLICY_VIOLATION``). Built by WT-1 in its fix round."""
     model_config = ConfigDict(extra="forbid")
     key: str | None = None
     statement: str
@@ -708,6 +716,8 @@ class RequirementIn(BaseModel):
 
 
 class RequirementOut(BaseModel):
+    id: UUID = Field(description="Entity id (kind REQUIREMENT_REVISION): names the requirement as a trace end, review "
+                     "subject or work product (PH-05 amendment A1, ADR-092 §2.6)")
     key: str
     statement: str
     rationale: str | None
