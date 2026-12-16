@@ -3,7 +3,7 @@
 // own `verified_by` (ADR-089 §2a); the page does not restate it.
 import { V_STAGES, type VModelBoard, type VModelItem, type VModelStage, type VStage } from "../../api";
 import { href } from "../../route";
-import { asilText, isModeB, ReviewStateBadge } from "./shared";
+import { asilText, ReviewStateBadge, rulesOf } from "./shared";
 
 const STAGE_NAME: Record<VStage, string> = {
   "V-REQ": "Requirements", "V-ARCH": "Architecture", "V-DESIGN": "Detailed design", "V-IMPL": "Implementation",
@@ -34,7 +34,7 @@ export function boardProblem(board: VModelBoard): string | null {
 
 export function StageBoard({ board }: { board: VModelBoard }) {
   const problem = boardProblem(board);
-  const modeB = isModeB(board.compliance_profile);
+  const modeB = rulesOf(board.compliance_profile) !== "A";           // UNKNOWN: a missing ASIL is said as in Mode B
   return (
     <>
       {problem && <div className="banner warn" role="alert">{problem}</div>}
@@ -69,7 +69,8 @@ function Item({ item, revisionId, modeB }: { item: VModelItem; revisionId: strin
       <span className="wp-meta">
         {item.process_group && <span className="badge" title="ASPICE process group">{item.process_group}</span>}
         {item.asil
-          ? <span className="badge asil" title="ASIL of the work product">{asilText(item.asil)}</span>
+          ? <span className="badge asil" title={item.asil_basis === "ASSUMED" ? "Assumed ASIL of the SEooC" : "ASIL of the work product"}>
+            {asilText(item.asil)}{item.asil_basis === "ASSUMED" ? " (assumed)" : ""}</span>
           : modeB && <span className="badge mode-unknown" title="No ASIL is recorded for this work product">ASIL not set</span>}
         {item.suspect_links_in > 0 && (
           <span className="badge suspect" title="Suspect links that point at this item: something upstream changed">

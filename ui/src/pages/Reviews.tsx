@@ -3,7 +3,7 @@
 import { get, ph05, type SessionInfo, type VModelItem } from "../api";
 import { Crumbs, useLoad } from "../common";
 import { ReviewPanel } from "../components/ph05/ReviewPanel";
-import { asilText, isModeB, ModeBadge, Refusal, ReviewStateBadge, short } from "../components/ph05/shared";
+import { asilText, ModeBadge, Refusal, ReviewStateBadge, rulesOf, short } from "../components/ph05/shared";
 import { href } from "../route";
 
 export function ReviewsPage({ id, subject }: { id: string; subject: string | null }) {
@@ -16,7 +16,7 @@ export function ReviewsPage({ id, subject }: { id: string; subject: string | nul
   const b = board.data;
   const items: { item: VModelItem; stage: string }[] = (b?.stages ?? []).flatMap((s) => s.items.map((item) => ({ item, stage: s.v_stage })));
   const chosen = subject ? items.find((x) => x.item.entity_id.toLowerCase() === subject.toLowerCase()) ?? null : null;
-  const modeB = isModeB(b?.compliance_profile);
+  const rules = rulesOf(b?.compliance_profile);
   const reloadAll = () => { board.reload(); rounds.reload(); approvals.reload(); };
 
   return (
@@ -27,10 +27,12 @@ export function ReviewsPage({ id, subject }: { id: string; subject: string | nul
         <a href={href.vmodel(id)}>V-model board</a>
       </Crumbs>
       <h1>Review and sign-off {b && <ModeBadge profile={b.compliance_profile} asil={b.asil_level} />}</h1>
-      {b && (modeB
-        ? <p className="small">Mode B: every work product needs an accepted latest review by an independent reviewer (I3) and an
-            independent approval before a RELEASE freeze. Self-approval is not accepted.</p>
-        : <p className="small muted">Mode A: self-approval is allowed; it never counts as an independent review.</p>)}
+      {b && rules === "B" && <p className="small">Mode B: every work product needs an accepted latest review by an independent
+        reviewer (I3) and an independent approval before a RELEASE freeze. Self-approval is not accepted.</p>}
+      {b && rules === "A" && <p className="small muted">Mode A: self-approval is allowed; it never counts as an independent review.</p>}
+      {b && rules === "UNKNOWN" && <p className="small">The compliance profile of this design is UNKNOWN (set on the{" "}
+        <a href={href.vmodel(id)}>V-model board</a> by an APPROVER). PEEP applies the Mode B rules when the variant is or has been
+        Mode B, so this page offers only what Mode B accepts.</p>}
       {board.loading && !b && <p className="muted">Loading…</p>}
       <Refusal error={board.error} />
 
@@ -45,7 +47,8 @@ export function ReviewsPage({ id, subject }: { id: string; subject: string | nul
                   <tr key={item.entity_id} aria-current={chosen?.item === item ? "true" : undefined}>
                     <td><strong>{item.label}</strong> <span className="muted small mono">{item.entity_kind}</span></td>
                     <td className="mono">{stage}</td>
-                    <td>{item.asil ? asilText(item.asil) : <span className="muted small">not set</span>}</td>
+                    <td>{item.asil ? <>{asilText(item.asil)}{item.asil_basis === "ASSUMED" && <span className="muted small"> (assumed, SEooC)</span>}</>
+                      : <span className="unknown">not set</span>}</td>
                     <td><ReviewStateBadge state={item.review_state} />
                       {item.suspect_links_in + item.suspect_links_out > 0 && <> <span className="badge suspect">⚠ suspect links</span></>}</td>
                     <td className="num">{item.latest_round ?? "–"}</td>
@@ -66,7 +69,7 @@ export function ReviewsPage({ id, subject }: { id: string; subject: string | nul
           <Refusal error={rounds.error} />
           <Refusal error={approvals.error} />
           {rounds.data && approvals.data && (
-            <ReviewPanel revisionId={id} subject={chosen.item} modeB={modeB} me={session.data?.user_id ?? null}
+            <ReviewPanel revisionId={id} subject={chosen.item} rules={rules} me={session.data?.user_id ?? null}
               members={members.data} rounds={rounds.data} approvals={approvals.data} onChanged={reloadAll} />
           )}
         </>

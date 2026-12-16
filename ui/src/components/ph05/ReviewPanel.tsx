@@ -1,11 +1,13 @@
 // PH-05 (WT-3): I3 review and sign-off of one work product. The review form posts ReviewRoundIn (the caller is the
-// reviewer), the sign-off form posts ApprovalIn (the caller is the approver). Independence and roles are enforced by
-// the server and the database (migration 0028); the page warns early and shows every refusal as PEEP gave it.
+// reviewer), the sign-off form posts ApprovalIn (the caller is the approver). Amendment A1 (ADR-092 §2.2, A-02): the
+// authors are derived by PEEP from who created or changed the work product; the reviewer names no author. Independence
+// and roles are enforced by the server and the database (migrations 0028, 0029); the page warns early where it can and
+// shows every refusal as PEEP gave it.
 import { useState, type FormEvent } from "react";
 import { APPROVAL_ROLES, DECISIONS, ph05, SEVERITIES, VERDICTS, type Approval, type ApprovalIn, type ApprovalRole,
   type Decision, type Membership, type ReviewRound, type ReviewRoundIn, type Severity, type Verdict, type VModelItem } from "../../api";
 import { Value, when } from "../../common";
-import { Refusal, short } from "./shared";
+import { Refusal, short, type Rules } from "./shared";
 
 const ACCEPTING: Verdict[] = ["ACCEPT", "ACCEPT_WITH_OBSERVATIONS"];
 const VERDICT_TEXT: Record<Verdict, string> = { ACCEPT: "Accept", ACCEPT_WITH_OBSERVATIONS: "Accept with observations",
@@ -13,12 +15,12 @@ const VERDICT_TEXT: Record<Verdict, string> = { ACCEPT: "Accept", ACCEPT_WITH_OB
 const DECISION_TEXT: Record<Decision, string> = { APPROVED: "Approved", SELF_APPROVED: "Self-approved", REJECTED: "Rejected" };
 const FINDING_ID = /^FND-[0-9]{3,}$/;
 const REVIEW_REF = /^REV-WP-[0-9]{2}-[0-9]{3,}-[A-Z0-9]+(-[A-Z0-9]+)*-R[0-9]+$/;
-const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 export type People = Map<string, string>;
 export const who = (people: People, id: string) => people.get(id) ?? short(id);
 
-type Props = { revisionId: string; subject: VModelItem; modeB: boolean; me: string | null; members: Membership[] | null;
+/** `rules`: "A", "B", or "UNKNOWN" (the design's profile is UNKNOWN): the forms then offer only what Mode B accepts. */
+type Props = { revisionId: string; subject: VModelItem; rules: Rules; me: string | null; members: Membership[] | null;
   rounds: ReviewRound[]; approvals: Approval[]; onChanged: () => void };
 
 /** The rounds and approvals of the subject, then the two forms. */
@@ -64,6 +66,12 @@ function roundName(rounds: ReviewRound[], id: string): string {
   return r ? `round ${r.round}` : "review " + short(id);
 }
 
+function notIndependentWhy(r: ReviewRound): string {
+  if (r.author_basis === "DECLARED") return "The author was declared by the reviewer, not derived by PEEP";
+  if (r.author_ids.length === 0) return "No author is recorded";
+  return "The reviewer is among the authors";
+}
+
 function Round({ r, people, latest }: { r: ReviewRound; people: People; latest: boolean }) {
   const accepting = ACCEPTING.includes(r.verdict);
   return (
@@ -73,12 +81,16 @@ function Round({ r, people, latest }: { r: ReviewRound; people: People; latest: 
         {latest && <span className="badge">latest</span>}
         <span className={"badge st " + (accepting ? "ok" : r.verdict === "REJECT" ? "bad" : "open")}>{VERDICT_TEXT[r.verdict] ?? r.verdict}</span>
         {r.independent
-          ? <span className="badge st ok" title="Author and reviewer are different people">Independent (I3)</span>
-          : <span className="badge st bad" title="Author and reviewer are the same person">Not independent</span>}
+          ? <span className="badge st ok" title="The reviewer is not among the authors PEEP derived">Independent (I3)</span>
+          : <span className="badge st bad" title={notIndependentWhy(r)}>Not independent</span>}
         {r.review_ref && <span className="mono small">{r.review_ref}</span>}
       </div>
       <dl className="facts">
-        <dt>Author</dt><dd>{who(people, r.author_id)}</dd>
+        <dt>{r.author_basis === "DECLARED" ? "Author (declared by the reviewer)" : "Authors (derived by PEEP)"}</dt>
+        <dd>{r.author_ids.length === 0 ? <span className="unknown">UNKNOWN: no author recorded</span>
+          : r.author_ids.map((a) => who(people, a)).join(", ")}
+          {r.author_basis === "DECLARED" && <div className="small policy">Recorded before PEEP derived the authors: this round
+            is never independent and does not count for the Mode B release gate. The work product needs a new review round.</div>}</dd>
         <dt>Reviewer</dt><dd>{who(people, r.reviewer_id)}</dd>
         <dt>Reviewed</dt><dd>{when(r.reviewed_at)}</dd>
         <dt>Summary</dt><dd><Value v={r.summary} /></dd>
@@ -102,9 +114,8 @@ function Round({ r, people, latest }: { r: ReviewRound; people: People; latest: 
 
 type Draft = { finding_id: string; severity: Severity | ""; statement: string; required_fix: string };
 
-function ReviewForm({ revisionId, subject, modeB, me, members, nextRound, onChanged }: Props & { nextRound: number }) {
-  // nothing that is an engineering statement is pre-filled: author, verdict and severities start empty
-  const [author, setAuthor] = useState("");
+function ReviewForm({ revisionId, subject, rules, nextRound, onChanged }: Props & { nextRound: number }) {
+  // nothing that is an engineering statement is pre-filled: verdict and severities start empty
   const [verdict, setVerdict] = useState<Verdict | "">("");
   const [ref, setRef] = useState("");
   const [summary, setSummary] = useState("");
@@ -113,23 +124,18 @@ function ReviewForm({ revisionId, subject, modeB, me, members, nextRound, onChan
   const [error, setError] = useState<Error | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  // FND-008: migration 0028 requires the AUTHOR role only in Mode B, so only Mode B narrows the picker to its holders;
-  // Mode A offers every member. No member to offer (or none with AUTHOR in Mode B): the user id is typed instead.
-  const authors = modeB ? (members ?? []).filter((m) => m.roles.includes("AUTHOR")) : (members ?? []);
-  const selfReview = me !== null && author !== "" && author.toLowerCase() === me.toLowerCase();
   const heavy = findings.some((f) => f.severity === "Blocker" || f.severity === "Major");
   const inconsistent = verdict !== "" && ACCEPTING.includes(verdict) && heavy;
   const findingsOk = findings.every((f) => FINDING_ID.test(f.finding_id) && f.severity !== "" && f.statement.trim() !== "")
     && new Set(findings.map((f) => f.finding_id)).size === findings.length;
   const refOk = ref === "" || REVIEW_REF.test(ref);
-  const ready = UUID.test(author) && verdict !== "" && findingsOk && refOk && !inconsistent;
+  const ready = verdict !== "" && findingsOk && refOk && !inconsistent;
   const edit = (i: number, patch: Partial<Draft>) => setFindings(findings.map((f, j) => (j === i ? { ...f, ...patch } : f)));
 
   async function on(e: FormEvent) {
     e.preventDefault();
     if (!ready) return;
-    const body: ReviewRoundIn = { subject_kind: subject.entity_kind, subject_id: subject.entity_id, round: nextRound,
-      author_id: author, verdict,
+    const body: ReviewRoundIn = { subject_kind: subject.entity_kind, subject_id: subject.entity_id, round: nextRound, verdict,
       findings: findings.map((f) => ({ finding_id: f.finding_id, severity: f.severity as Severity, statement: f.statement.trim(),
         ...(f.required_fix.trim() ? { required_fix: f.required_fix.trim() } : {}) })) };
     if (ref) body.review_ref = ref;
@@ -152,31 +158,21 @@ function ReviewForm({ revisionId, subject, modeB, me, members, nextRound, onChan
   return (
     <form className="card form wide" onSubmit={on} aria-label="Record a review round">
       <h3>Record review round {nextRound}</h3>
-      <p className="small muted">You are recorded as the reviewer. PEEP stores the fingerprint of the work product as it is now.</p>
+      <p className="small muted">You are recorded as the reviewer. PEEP stores the fingerprint of the work product as it is now
+        and takes its authors from its own records of who created or changed it; you do not name them.</p>
+      <div className={"banner " + (rules === "A" ? "note" : "warn")} role="note" aria-label="Independence">
+        {rules === "A"
+          ? "If you created or changed this work product, the round is recorded as not independent; it never satisfies an independent-review gate."
+          : "Mode B: PEEP refuses the round if you created or changed this work product (REVIEW_INDEPENDENCE_VIOLATION), or if it has no recorded author (REVIEW_AUTHOR_UNKNOWN)."}
+        {rules === "UNKNOWN" && " The profile of this design is UNKNOWN, so this page applies the Mode B rules; PEEP decides from the variant's history."}
+      </div>
       <div className="row">
-        {authors.length > 0 ? (
-          <label className="stack"><span>Author of the work product</span>
-            <select name="author_id" required value={author} onChange={(e) => setAuthor(e.target.value)}>
-              <option value="">Choose…</option>
-              {authors.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
-            </select></label>
-        ) : (
-          <label className="stack"><span>Author of the work product (user id)</span>
-            <input name="author_id" required value={author} placeholder="user id (UUID)" aria-invalid={author !== "" && !UUID.test(author)}
-              onChange={(e) => setAuthor(e.target.value.trim())} /></label>
-        )}
         <label className="stack"><span>Verdict</span>
           <select name="verdict" required value={verdict} onChange={(e) => setVerdict(e.target.value as Verdict | "")}>
             <option value="">Choose…</option>
             {VERDICTS.map((v) => <option key={v} value={v}>{VERDICT_TEXT[v]}</option>)}
           </select></label>
       </div>
-      {selfReview && (
-        <div className={"banner " + (modeB ? "warn" : "note")} role={modeB ? "alert" : "status"}>
-          You named yourself as the author. {modeB ? "Mode B needs an independent reviewer (I3): PEEP will refuse this round."
-            : "The round will be recorded as not independent; it never satisfies an independent-review gate."}
-        </div>
-      )}
       <label><span>Review reference (optional)</span>
         <input name="review_ref" value={ref} placeholder="REV-WP-05-003-UI-R1" aria-invalid={!refOk}
           onChange={(e) => setRef(e.target.value.trim())} /></label>
@@ -212,7 +208,8 @@ function ReviewForm({ revisionId, subject, modeB, me, members, nextRound, onChan
   );
 }
 
-function SignOffForm({ revisionId, subject, modeB, me, rounds, latest, onChanged }: Props & { latest: ReviewRound | null }) {
+function SignOffForm({ revisionId, subject, rules, me, rounds, latest, onChanged }: Props & { latest: ReviewRound | null }) {
+  const strict = rules !== "A";                  // Mode B, or UNKNOWN (never relaxed to Mode A)
   const [role, setRole] = useState<ApprovalRole | "">("");
   const [decision, setDecision] = useState<Decision | "">("");
   const [rationale, setRationale] = useState("");
@@ -222,9 +219,10 @@ function SignOffForm({ revisionId, subject, modeB, me, rounds, latest, onChanged
 
   // a sign-off rests on the latest round, and only when that round accepts (ApprovalIn; ADR-089 §8)
   const basis = latest && ACCEPTING.includes(latest.verdict) ? latest : null;
-  const iAmAuthor = me !== null && latest !== null && latest.author_id.toLowerCase() === me.toLowerCase();
+  const iAmAuthor = me !== null && latest !== null && latest.author_ids.some((a) => a.toLowerCase() === me.toLowerCase());
+  const notIndependent = latest !== null && ACCEPTING.includes(latest.verdict) && !latest.independent;
   const positive = decision === "APPROVED" || decision === "SELF_APPROVED";
-  const ready = role !== "" && decision !== "" && !(modeB && decision === "SELF_APPROVED");
+  const ready = role !== "" && decision !== "" && !(strict && decision === "SELF_APPROVED");
 
   async function on(e: FormEvent) {
     e.preventDefault();
@@ -259,8 +257,14 @@ function SignOffForm({ revisionId, subject, modeB, me, rounds, latest, onChanged
           An approval rests on the latest round with an accepting verdict; PEEP decides whether to take this one.
         </div>
       )}
-      {modeB && iAmAuthor && (
-        <div className="banner warn" role="alert">You are the author named in the latest round. Mode B refuses an approver who is the author.</div>
+      {strict && iAmAuthor && (
+        <div className="banner warn" role="alert">You are among the authors PEEP recorded in the latest round. Mode B refuses an
+          approver who created or changed the work product (REVIEW_INDEPENDENCE_VIOLATION).</div>
+      )}
+      {strict && notIndependent && (
+        <div className="banner warn" role="alert">The latest round is not independent
+          {latest?.author_basis === "DECLARED" ? " (its author was declared by the reviewer)" : ""}. An approval resting on it does
+          not count for the Mode B release gate; the work product needs a new, independent review round.</div>
       )}
       <div className="row">
         <label className="stack"><span>Signing as</span>
@@ -272,8 +276,9 @@ function SignOffForm({ revisionId, subject, modeB, me, rounds, latest, onChanged
           <select name="decision" required value={decision} onChange={(e) => setDecision(e.target.value as Decision | "")}>
             <option value="">Choose…</option>
             {DECISIONS.map((d) => (
-              <option key={d} value={d} disabled={modeB && d === "SELF_APPROVED"}>
-                {DECISION_TEXT[d]}{modeB && d === "SELF_APPROVED" ? " (not accepted in Mode B)" : ""}</option>
+              <option key={d} value={d} disabled={strict && d === "SELF_APPROVED"}>
+                {DECISION_TEXT[d]}{strict && d === "SELF_APPROVED"
+                  ? (rules === "B" ? " (not accepted in Mode B)" : " (not offered while the profile is UNKNOWN)") : ""}</option>
             ))}
           </select></label>
       </div>

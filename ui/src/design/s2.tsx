@@ -8,7 +8,8 @@ import type { Writer } from "./writer";
 export type Loose = Record<string, unknown>;
 
 // ------------------------------------------------------------------ response types (src/peep/api/models.py)
-export type Requirement = { key: string; statement: string; rationale: string | null; priority: string | null;
+// `id`: the requirement's entity id (PH-05 amendment A1, ADR-092 §2.6, OWNER-ANSWERS-R1 A-06)
+export type Requirement = { id: string; key: string; statement: string; rationale: string | null; priority: string | null;
   acceptance_criterion: string | null; verification_method: string; source: string; relation: string;
   value: number | null; lo: number | null; hi: number | null; unit: string | null; unknown_reason: string | null };
 export type Allocation = { id: string; requirement: string; kind: string; stage_path: string; input_definition: string;

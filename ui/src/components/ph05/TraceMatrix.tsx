@@ -2,25 +2,28 @@
 // warning badge and a confirm form that posts TraceConfirmationIn and so clears the mark. The server decides who may
 // confirm (Mode B: REVIEWER or SAFETY_MANAGER, not the user who made the change); a refusal is shown as given.
 import { useState, type FormEvent } from "react";
-import { ph05, type TraceLink, type VModelBoard } from "../../api";
+import { ph05, type RequirementRef, type TraceLink, type VModelBoard } from "../../api";
 import { when } from "../../common";
 import { Refusal, short } from "./shared";
 
 type Named = { label: string; stage: string };
 
-export function names(board: VModelBoard | null): Map<string, Named> {
+/** Names of link ends by entity id: the board's work products, then the design's requirements by their entity id
+ *  (RequirementOut.id, A1 A-06), so an untagged requirement is named by its key too. Ids are compared lower-case. */
+export function names(board: VModelBoard | null, requirements: RequirementRef[] = []): Map<string, Named> {
   const m = new Map<string, Named>();
-  for (const s of board?.stages ?? []) for (const i of s.items) m.set(i.entity_id, { label: i.label, stage: s.v_stage });
+  for (const s of board?.stages ?? []) for (const i of s.items) m.set(i.entity_id.toLowerCase(), { label: i.label, stage: s.v_stage });
+  for (const r of requirements) if (!m.has(r.id.toLowerCase())) m.set(r.id.toLowerCase(), { label: r.key, stage: "not on the board" });
   return m;
 }
 
-export function TraceMatrix({ revisionId, links, board, onChanged }: {
-  revisionId: string; links: TraceLink[]; board: VModelBoard | null; onChanged: () => void }) {
+export function TraceMatrix({ revisionId, links, board, requirements, onChanged }: {
+  revisionId: string; links: TraceLink[]; board: VModelBoard | null; requirements?: RequirementRef[]; onChanged: () => void }) {
   const [suspectOnly, setSuspectOnly] = useState(false);
   // FND-007: the last refusal lives here, not in the row, so it stays visible after the links are read again (a
   // TRACE_LINK_NOT_SUSPECT refusal removes the row's confirm form with the reload)
   const [refusal, setRefusal] = useState<{ linkId: string; error: Error } | null>(null);
-  const known = names(board);
+  const known = names(board, requirements);
   const suspect = links.filter((l) => l.is_suspect).length;
   const shown = suspectOnly ? links.filter((l) => l.is_suspect) : links;
   return (
@@ -65,7 +68,7 @@ export function TraceMatrix({ revisionId, links, board, onChanged }: {
 }
 
 function End({ id, kind, known }: { id: string; kind: string; known: Map<string, Named> }) {
-  const n = known.get(id);
+  const n = known.get(id.toLowerCase());
   return (
     <>
       {n ? <strong>{n.label}</strong> : <span className="mono" title={id}>{short(id)}</span>}

@@ -57,6 +57,8 @@ export function ModeSwitcher({ variant, onChanged }: { variant: Variant; onChang
         {isModeB(stored) && <><dt>ASIL level</dt><dd><Value v={variant.asil_level ? asilText(variant.asil_level) : null} /></dd></>}
         {variant.profile_decision_ref && <><dt>Decision record</dt><dd className="mono">{variant.profile_decision_ref}</dd></>}
       </dl>
+      <p className="small muted">A change applies to designs created afterwards; each existing design keeps its own profile
+        (shown on its V-model board).</p>
       {saved && <div className="result ok" role="status">Compliance mode saved.</div>}
       {open && (
         <form onSubmit={save} aria-label="Change compliance mode" className="stack">

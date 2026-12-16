@@ -46,3 +46,5 @@ textarea:focus { border-color: var(--teal); outline: none; box-shadow: 0 0 0 3px
 .form.wide { max-width: 760px; }
 .finding-row { border: 1px solid var(--rule-2); border-radius: 4px; padding: 8px 10px; display: grid; gap: 8px; }
 .policy { margin-top: 6px; }
+.blockers li { margin: 4px 0; }
+.badge.blocker-code { background: var(--red-bg); border: 1px solid var(--red); }
