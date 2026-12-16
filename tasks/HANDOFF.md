@@ -27,7 +27,7 @@ Windows (one run stopped at about 66 % after 55 minutes); D-11 two `tests/contra
 on this Windows computer on unchanged code, CI passes them; D-9 `status.py` names `OD-06` without listing it; D-12
 `tools/dashboard/status.py` still describes S5 as "Hardening and migration" and as not started.
 
-### B. Working rules the owner stated on 2026-12-16 (in chat) — NOT yet registered
+### B. Working rules the owner stated on 2026-12-16 (in chat) — registered as ADR-091
 
 These change `tasks/PH-05/STAGE_PLAN.md` (3) and ADR-089 (owner answer Q4 a: "owner approves PR and merge"). A
 records task must register them as **ADR-091** (next free number) and as a row in `register_data.py`; until then this
@@ -47,7 +47,7 @@ section is the only record. Owner's words, condensed:
 What the owner still decides: merging `dev/PH-05` into `main`, decisions on scope, standards and safety content,
 anything marked APPROVED, contract amendments, and every UNKNOWN.
 
-### C. Test policy — owner answered **yes, CI is enough** (2026-12-16, in chat); amends DR-087, NOT yet registered
+### C. Test policy — owner answered **yes, CI is enough** (2026-12-16, in chat); amends DR-087, registered as ADR-091
 
 Today DR-087 asks for the full suite locally before every code commit. On the owner's Windows computer that is not
 practical (D-8). The owner accepted this on 2026-12-16; register it with section B in ADR-091 (DR-087 and the
