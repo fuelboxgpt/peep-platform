@@ -5,7 +5,7 @@
 | Review | `tasks/WP-05-001-CORE/REV-WP-05-001-CORE-R1.md` (was `tasks/WT-1/REV-WT-1-R1.md`; REWORK_REQUIRED: 3 Blocker, 7 Major, 3 Minor) |
 | Work package | `WP-05-001-CORE` (was WT-1; OWNER-ANSWERS-R1 A-08) |
 | Contract built to | ADR-092 (PH-05 contract amendment A1) and OWNER-ANSWERS-R1 A-01 … A-06, A-17 … A-19, A-21 … A-24 |
-| Branch | `task/WT-1-CORE` (local only, not pushed; worktree `C:\PEEP\worktrees\wt-1`); merged `origin/dev/PH-05` first (`6005a36`) |
+| Branch | `task/WT-1-CORE` (pushed, pull request #90 — corrected in fix round 2, review R2 FND-020 c; worktree `C:\PEEP\worktrees\wt-1`); merged `origin/dev/PH-05` first (`6005a36`) |
 | Author | Claude (Opus 5.5, fix-round author session; the round-0 author was Fable 5.2) |
 | Date | 2026-12-17 |
 | Status | Everything new is **PROPOSED**; decisions in `DECISIONS.md` (N-01 … N-13). Nothing approved, nothing merged. |
@@ -24,7 +24,7 @@ with `PEEP_REQUIRE_DB=1`.
 | FND-004 | Major | **Fixed (A-03, A-19; N-04, N-05).** Only a member holding APPROVER or ADMINISTRATOR changes roles. Nobody changes their own roles, an AI actor never does, and the tenant is never left without an APPROVER or ADMINISTRATOR (403 `ROLE_CHANGE_REFUSED`). Every change writes `platform.role_change`. The database refuses a membership change without its record, by a non-holder, or of one's own roles. The first ADMINISTRATOR is granted only by the install command `python -m peep.identity.install administrator`, and only while the tenant has no holder. | 0029 §1; `src/peep/identity/rbac.py`, `install.py`; tests `test_tc_plt_503` (probe P2, M12), `_504` (M15); `test_ph05_contract.py::test_the_database_refuses_a_role_change_by_a_non_holder_or_of_ones_own_roles` |
 | FND-005 | Major | **Fixed (A-04; N-06).** The Mode B gate covers every requirement of the revision. An untagged one is `UNTAGGED`, and each must be reviewed and independently approved. `release_blockers` entries are single lines `CODE: text`, with codes from `ReleaseBlockerCode`. Trace gaps are reported per gate in `VModelBoardOut.trace_gaps` and do not block. Which link types close a gap is an open point (ADR-092 §5 item 4). | `vmodel.py` (`_blockers`, `_gaps`); `test_tc_plt_531` (probe P3), `_534` |
 | FND-006 | Major | **Fixed (A-04).** In Mode B a tag without an ASIL is `ASIL_MISSING`; QM must be stated to waive the safety sign-off. UNKNOWN is never defaulted. On a SEooC revision the tag's ASIL is the assumed ASIL (`asil_basis` `ASSUMED`). | `vmodel.py`; `test_tc_plt_531` (probe P6), `_550` |
-| FND-007 | Major | **Fixed as reported, not built for every kind (N-02).** Change producers exist for requirements and assumptions of use. In Mode B a link from, or a work product of, any other kind is `CHANGE_TRACKING_MISSING` and blocks. The producers for the other 13 CONTENT kinds are deferred to the work packages that own them. | `trace.py` (`TRACKED_KINDS`), `vmodel.py`; `test_tc_plt_534` (probe P10) |
+| FND-007 | Major | **Fixed as reported, not built for every kind (N-02).** Change producers exist for requirements and assumptions of use. In Mode B a link from, or a work product of, any other kind is `CHANGE_TRACKING_MISSING` and blocks. The producers for the other 14 CONTENT kinds (16 in the registry; corrected in fix round 2, R2 FND-020 a) are deferred to the work packages that own them. | `trace.py` (`TRACKED_KINDS`), `vmodel.py`; `test_tc_plt_534` (probe P10) |
 | FND-008 | Major | **Fixed.** The newest record of each approval role on the latest round counts. A newest `REJECTED` of any role is `APPROVAL_REJECTED`, and that role is not approved. | `review.py` (`SubjectState.approved_by`, `rejected_roles`); `test_tc_plt_533` (probe P9) |
 | FND-009 | Major | **Built (A-05).** CONTENT kind `ASSUMPTION_OF_USE` (`wp2.assumption_of_use`, key `AOU-…`, typed FK to the requirement it supports, deleted with it). Routes `GET/POST/PUT/DELETE /revisions/{id}/assumptions-of-use`; the writes are revision edits (If-Match, ETag). 409 `SEOOC_ASSUMPTION_REFUSED` when the revision is not SEooC or the requirement is not in it, checked by the service and the trigger. A change is tracked: it makes links suspect and is recorded as a `CHANGED` author. Whether each SEooC safety requirement needs at least one assumption to pass the gate is open (ADR-092 §5 item 3); it is not a blocker now. | 0029 §5; `src/peep/revision/assumptions.py`; `routes/compliance.py`; `test_tc_plt_550`; `test_ph05_contract.py::test_the_database_refuses_an_assumption_of_use_outside_a_seooc_revision` |
 | FND-010 | Major | **Closed by the owner's answer (ADR-091): the full suite runs in CI on the pull request.** It has not run locally. Section 3 lists the area files that ran, including golden vectors and the 404 sweep. | — |
@@ -127,12 +127,14 @@ the reason given.
 4. **At least one assumption of use per SEooC safety requirement** (ADR-092 §5 item 3): not a blocker now.
 5. **Assumptions of use in the content hash** (N-11): not hashed now. Adding them changes the content serialisation,
    which is a contract change.
-6. **Change producers for the other 13 CONTENT kinds** (N-02): deferred to the owning work packages; until then
+6. **Change producers for the other 14 CONTENT kinds** (corrected in fix round 2) (N-02): deferred to the owning work packages; until then
    `CHANGE_TRACKING_MISSING` blocks Mode B releases that trace them.
 7. **Stale references after the move**: `docs/adr/ADR-092-…md`, `docs/architecture/src/T_governance.md`, the
    ADR-092 row of `register_data.py`, `tasks/HANDOFF.md`, `tasks/PH-05/OWNER-ANSWERS-R1.md` and two other review files
    still name `tasks/WT-1/REV-WT-1-R1.md` or `tasks/PH-05/WT-1-RESULT.md`. They are not edited here, because they are
-   owned by other tasks and the register needs a rebuild. The lead updates them, or they stay as history.
+   owned by other tasks and the register needs a rebuild. The lead updates them, or they stay as history. (Fix round
+   2: ADR-092, its register row, `T_governance.md` and OWNER-ANSWERS-R1 are updated; `tasks/HANDOFF.md` and the
+   review files stay as they are: the lead's and the reviewers' records.)
 8. **A one-person install cannot use Mode B** until the install command records two PERSON accounts (A-19, A-22).
    `tests/db/api_support.two_people` shows the steps (FIXTURE).
 
