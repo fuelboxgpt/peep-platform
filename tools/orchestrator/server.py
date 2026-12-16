@@ -109,6 +109,7 @@ IDLE_CUT_S = 600  # gaps longer than this between transcript events do not count
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 REF_RE = re.compile(r"^(?!-)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]{1,100}(?<![./])$")
 WP_RE = re.compile(r"^WP-\d{2}-\d{3,}-[A-Z0-9]+(-[A-Z0-9]+)*$")
+OPS_RE = re.compile(r"^OPS-\d{3,}-[A-Z0-9]+(-[A-Z0-9]+)*$")  # cross-phase tooling stream (ADR-093)
 LEGACY_TASK_RE = re.compile(r"^[A-Z][A-Z0-9]*(-[A-Za-z0-9]+)*$")
 FINDING_RE = re.compile(r"^\|\s*(FND-\d{3,}|PR-[A-Za-z0-9-]+-\d{3})\s*\|(.*)$")
 CLOSED_CELL_RE = re.compile(r"^CLOSED(\s*\(.*\))?$")  # a status cell, not a description that says "closed"
@@ -250,10 +251,11 @@ def _map_entry(row: Any, problems: list[str]) -> dict[str, Any] | None:
         return out
 
     wp, node, phase, mode, kind = text("wp_id"), text("node"), text("phase"), text("mode"), text("kind") or "task"
-    if wp and not WP_RE.match(wp):
-        problems.append(f"{tid}: wp_id {wp[:60]!r} does not match WP-<NN>-<NNN>-<TOPIC> (ADR-089); ignored")
+    if wp and not (WP_RE.match(wp) or OPS_RE.match(wp)):
+        problems.append(f"{tid}: wp_id {wp[:60]!r} does not match WP-<NN>-<NNN>-<TOPIC> (ADR-089) or "
+                        f"OPS-<NNN>-<TOPIC> (ADR-093); ignored")
         wp = ""
-    if WP_RE.match(tid) and wp != tid:
+    if (WP_RE.match(tid) or OPS_RE.match(tid)) and wp != tid:
         if wp:
             problems.append(f"{tid}: wp_id {wp} differs from the task ID, which is itself a work-package ID")
         wp = tid
@@ -263,7 +265,9 @@ def _map_entry(row: Any, problems: list[str]) -> dict[str, Any] | None:
     if phase and not (MAP_PHASE_RE.match(phase) or phase == CROSS_PHASE):
         problems.append(f"{tid}: phase {phase[:60]!r} is not PH-<NN> or {CROSS_PHASE}; ignored")
         phase = ""
-    if wp and MAP_PHASE_RE.match(phase) and wp[3:5] != phase[3:5]:
+    if OPS_RE.match(wp) and phase != CROSS_PHASE:
+        problems.append(f"{tid}: {wp} is cross-phase tooling (ADR-093), the entry says phase {phase or 'none'}")
+    if WP_RE.match(wp) and MAP_PHASE_RE.match(phase) and wp[3:5] != phase[3:5]:
         problems.append(f"{tid}: {wp} names phase PH-{wp[3:5]}, the entry says {phase}")
     if mode not in ("", MODE_A, MODE_B):
         problems.append(f"{tid}: mode {mode[:60]!r} is not a compliance mode; ignored")

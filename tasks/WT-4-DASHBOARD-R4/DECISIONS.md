@@ -67,3 +67,6 @@ What followed (branch `task/WT-4-DASHBOARD-RUN`, from `origin/dev/PH-05`):
   newest dashboard code and starts the server from it. It writes nothing to git history and leaves the main checkout
   alone.
 - P-2 (ADR-089 §8) and P-3 (signer identity) are unchanged and still open.
+- D-9, owner, 2026-12-17, in chat: "Approve ADR-093". ADR-093 and its register row are APPROVED; the ID map names
+  the dashboard `OPS-001-DASHBOARD` (`WT-4-DASHBOARD` and its folders and branches are aliases); `server.py` accepts
+  `OPS-<nnn>-<TOPIC>` as a work-package ID for cross-phase entries.

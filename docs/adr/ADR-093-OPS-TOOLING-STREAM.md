@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | PROPOSED. The owner chose the options of §2 from a question card in chat on 2026-12-17 (§4, quoted); the card said the record stays PROPOSED until the owner approves it. Not APPROVED. |
+| Status | APPROVED (owner, 2026-12-17, in chat: "Approve ADR-093"), after choosing the options of §2 from a question card the same day (§4, quoted) |
 | Owner | Owner |
 | Source / where specified | Owner answers in chat of 2026-12-17 (§4); `tasks/WT-4-DASHBOARD-R4/DECISIONS.md` D-2, P-1, D-5...D-8; ADR-089 (2), §8; ADR-091 §2 B |
-| Would amend, once approved | ADR-089 (2) (a work-package ID is tied to a roadmap phase); ADR-091 §2 B rules 1 and 2 (every task branch merges into the phase's integration branch) — for tooling work only |
-| Closure gate | Owner approval of this record; then the ID map entry and the first `task/OPS-…` branch |
+| Amends | ADR-089 (2) (a work-package ID is tied to a roadmap phase); ADR-091 §2 B rules 1 and 2 (every task branch merges into the phase's integration branch) — for tooling work only |
+| Closure gate | Merge of this record into `dev/PH-05`; rule 2 from the first tooling task after `dev/PH-05` is merged into `main` |
 | Register row | `ADR-093` in `register_data.ADR` |
 
 ## 1. Context
@@ -22,7 +22,7 @@ Two practical problems follow from the present set-up:
 - The dashboard runs from the main checkout, so it serves whatever branch that checkout is on. Since R4 the page
   chooses the ref its **data** comes from; the **code** no longer has to sit on the branch being worked on.
 
-## 2. Decision (proposed)
+## 2. Decision
 
 1. **A standing stream for tooling that serves every phase**, with its own ID form: `OPS-<nnn>-<TOPIC>`, numbered
    from 001, never reused. The dashboard is `OPS-001-DASHBOARD`. `PH-NN` and `WP-NN-…` keep naming roadmap phases
@@ -43,9 +43,9 @@ Two practical problems follow from the present set-up:
    starts the server; the data still comes from the main checkout and the ref chosen on the page. The script
    commits, pushes and merges nothing and leaves the main checkout alone. No start at logon.
 
-Not part of this record: the ID map still shows no work-package ID for the dashboard, and `server.py` still accepts
-only `WP-…` IDs there. Both change with the approval, not before (no ID is assigned by a PROPOSED record).
-ADR-089 §8 still says the tool "creates and removes local task worktrees" (DECISIONS.md P-2); that amendment is open.
+With the approval the ID map names the dashboard `OPS-001-DASHBOARD` (earlier names are aliases) and `server.py`
+accepts `OPS-<nnn>-<TOPIC>` as a work-package ID, for cross-phase entries only.
+Not part of this record: ADR-089 §8 still says the tool "creates and removes local task worktrees" (DECISIONS.md P-2); that amendment is open.
 
 ## 3. Alternatives considered
 
@@ -65,5 +65,4 @@ Question card of 2026-12-17, answers as given:
 | D-6 | PR #89 is already open against dev/PH-05. Where should it land? | "I am not sure about question and its outcome, PH-05 is not done yet" — not a decision. Pull request #89 was merged into `dev/PH-05` (merge commit `e02beec`) before this record was written, so the question no longer arises; §2 rule 5 covers the time until the phase end. |
 | D-7 | Where should the dashboard run from on this computer in the long term? | "Dedicated worktree (Recommended)" |
 | D-8 | How should the dashboard be started? | "Start script only (Recommended)" |
-
-Open for the owner: approve this record (then `OPS-001-DASHBOARD` goes into the ID map), or change it.
+| D-9 | Approve ADR-093 (OPS tooling stream, dashboard = OPS-001-DASHBOARD)? | "Approve ADR-093" |
