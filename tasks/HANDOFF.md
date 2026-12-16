@@ -1,10 +1,171 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-16 (PR #74 PH-05-GOV merged into `main` at `caedc5e`; PH-05 stage plan and contract lock built
-on `task/PH-05-CONTRACT`).
+Last updated: 2026-12-16 night. Round-1 reviews are done, the owner has answered, and fix rounds and contract
+amendment A1 are in flight. `dev/PH-05` is at `b819dfb` plus this handoff.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-16 — PH-05 contract lock: ADR-090 APPROVED, PR #75 open (merge on green CI)
+## 0-now. State at 2026-12-16 night — round-1 reviews done, owner answered, fixes and amendment A1 in flight
+
+**Start here.** New chat: "Read `tasks/HANDOFF.md` section 0-now and continue." First step of that chat: merge the
+handoff pull request (`task/PH-05-HANDOFF-2` → `dev/PH-05`) if its CI is green and it is still open. Then check each
+open pull request below with `gh pr checks <n>` and work through part D.
+
+The rules in force are ADR-091: the agent merges a task branch into `dev/PH-05` after an independent review passes
+and CI is green; the owner merges `dev/PH-05` into `main`. The owner's answers to the round-1 reviews are
+`tasks/PH-05/OWNER-ANSWERS-R1.md` (A-01 … A-16).
+
+A session can start another session only on the owner's own words in that chat. Anything started on an automated
+event shows up as a card for the owner to click.
+
+### A. Work packages and open pull requests
+
+| WP (was) | Branch / worktree | Round-1 review | Now | Next |
+|---|---|---|---|---|
+| `WP-05-001-CORE` (WT-1) | `task/WT-1-CORE`, `C:\PEEP\worktrees\wt-1`, local only | `tasks/WT-1/REV-WT-1-R1.md` (`ee6637c`): REWORK, 3 Blocker / 7 Major / 3 Minor | waiting on amendment A1 | after A1 merges: fix round 1 (opus) with A-01…A-06, move records to `tasks/WP-05-001-CORE/`, PR, review R2 |
+| `WP-05-002-STANDARDS` (WT-2) | `task/WT-2-STANDARDS`, `wt-2`, **PR #85** | `…/REV-WP-05-002-R1.md`: REWORK, 0 / 3 / 8 | fix round 1 done (`RESPONSE_r1.md`), PR #85 CI running | review R2 (card `task_7a99d3a7`); merge first of the three |
+| `WP-05-003-UI` (WT-3) | `task/WT-3-UI`, `wt-3`, **PR #83** | `…/REV-WT-3-R1.md`: REWORK, 0 / 3 / 7 | fix round 1 done; CI `ui` job green (vitest 151/151 on Node 22); full suite was still running | a second fix pass for A-02 / A-06 once A1 merges, then review R2; merge last (its end-to-end tests need WP-05-001) |
+| Contract amendment A1 (ADR-092 expected) | `task/PH-05-CONTRACT-A1`, **PR #84** | — | drafted (A-01…A-06), CI running | independent review (card `task_b13aace9`), then merge; this unblocks WP-05-001 |
+| Dashboard / Control Tower (WT-4) | merged (#76, #77); review in `tasks/WT-4-DASHBOARD/REV-WT-4-DASHBOARD-R1.md` (PR #80, merged) | REWORK, 0 / 2 / 6 | fix not started | fix round 1 (card `task_2e5bb9ce`, sonnet): review filing per A-08, then review R2 (opus) |
+
+Merged today: #78 (handoff), #80 (dashboard review), #81 (ADR-091), #82 (owner answers).
+
+### B. Known traps
+
+- **Use `PYTHONPATH=src`** for every pytest run in a worktree. Without it, the shared `.venv` has an editable install
+  of `C:\PEEP\peep-platform\src` and tests the main checkout's code.
+- **Use `.venv\Scripts\python.exe`.** The default Python has no pytest. Regenerating the registers needs `openpyxl`;
+  the ADR-091 session used `C:\Program Files\Python39\python`.
+- **Two cases fail only on this computer:** `tests/contracts/test_ops_ci_timeout.py`
+  (`test_a_hung_test_fails_with_a_traceback_instead_of_hanging`). CI passes them. The local `tests/contracts` plus
+  `tests/golden` run takes about 19 minutes.
+- **`git push` from a sub-session can be refused** by the permission check. The coordinating session pushes after the
+  owner's yes. The owner said yes for WT-2 on 2026-12-16.
+- **Records-only scope is wider than the brief assumed:** `register_data.py` is under `docs/`, so CI classes it as
+  records-only and runs no full suite.
+- **The Control Tower still mis-files worktree reviews** (dashboard FND-001 and FND-002) until its fix round merges.
+
+### C. Owner answers of 2026-12-16 (chat), beyond A-01 … A-12
+
+- **A-13:** ADR-091 states the six working rules and the test policy as the owner meant them. It is merged.
+- **A-14:** the WT-2 push was approved.
+- **A-15:** Opus and Fable rank as the **same tier** for "reviewer tier ≥ author tier". ADR-089's model rule still
+  needs this line: a records task.
+- **A-16:** the dashboard fix runs now, in parallel.
+
+### D. Next steps, in order
+
+1. Start or check the three cards: the WP-05-002 R2 review, the A1 review and the dashboard fix.
+2. **A1:** review passes and CI is green → merge #84. Then start the WP-05-001-CORE fix round (opus), in `wt-1`. First
+   merge `origin/dev/PH-05` into it. The brief is findings FND-001 to FND-013 of the R1 review plus A-01 to A-06.
+3. **WP-05-002:** R2 passes and CI is green → merge #85 (first of the three).
+4. **WP-05-001:** fix round 1, then PR, then review R2, then merge (second).
+5. **WP-05-003:** fix pass for A-02 / A-06, then review R2. The R2 reviewer runs the planted-defect check through a
+   draft PR (see `tasks/WP-05-003-UI/RESPONSE_r1.md` §3). Then merge (third).
+6. **Dashboard:** fix round 1, then review R2, then merge.
+7. **Records, in parallel:**
+   - add A-15 to ADR-089's model rule;
+   - `LEGACY_MAP` and its contract test (ADR-089 (3));
+   - bring `tools/dashboard/status.py` up to date for PH-05 (D-12 needs the owner's answer on which S5 items belong
+     to PH-05).
+8. Stage review of PH-05 (`stage-reviewer`), then the PR `dev/PH-05` → `main` for the owner.
+
+## 0-prev-wave. State at 2026-12-16 evening — PH-05 wave built, reviews and merges into `dev/PH-05` pending
+
+(Superseded by 0-now above; kept for its rules, test policy and model table, now registered as ADR-091.)
+
+### A. Where everything is
+
+| Item | State |
+|---|---|
+| `main` | `01b7597` — PH-05-GOV (#74) and PH-05-CONTRACT (#75) merged. Nothing else of PH-05 is on `main`. |
+| `dev/PH-05` (integration branch) | `398aa58` — holds WT-4 dashboard, PR #76 and PR #77 (both merged by the owner, CI green, **no independent review**) |
+| `C:\PEEP\peep-platform` | on `dev/PH-05`, clean, pulled to `398aa58` |
+| WT-1 `C:\PEEP\worktrees\wt-1`, `task/WT-1-CORE` | built, result report `tasks/PH-05/WT-1-RESULT.md`; **local only (not pushed)**, 6 commits behind `dev/PH-05`, no review, no pull request |
+| WT-2 `wt-2`, `task/WT-2-STANDARDS` | same: built, `tasks/WP-05-002-STANDARDS/RESULT_r1.md`, local only, no review, no pull request |
+| WT-3 `wt-3`, `task/WT-3-UI` | same; its last commit records lint passing and vitest blocked by Node 20.11 |
+| WT-4 `wt-4` | free: on `task/PH-05-HANDOFF` (this file). Dashboard work is finished and merged. |
+| Control Tower | `python tools\orchestrator\server.py` from `C:\PEEP\peep-platform` → `http://127.0.0.1:8090`; restart it after a pull |
+
+Open points carried forward (details in `tasks/PH-05/WT-4-RESULT.md`): D-8 no completed local full-suite run on
+Windows (one run stopped at about 66 % after 55 minutes); D-11 two `tests/contracts/test_ops_ci_timeout.py` cases fail
+on this Windows computer on unchanged code, CI passes them; D-9 `status.py` names `OD-06` without listing it; D-12
+`tools/dashboard/status.py` still describes S5 as "Hardening and migration" and as not started.
+
+### B. Working rules the owner stated on 2026-12-16 (in chat) — registered as ADR-091
+
+These change `tasks/PH-05/STAGE_PLAN.md` (3) and ADR-089 (owner answer Q4 a: "owner approves PR and merge"). A
+records task must register them as **ADR-091** (next free number) and as a row in `register_data.py`; until then this
+section is the only record. Owner's words, condensed:
+
+1. **One integration branch per phase** (`dev/PH-05`). It is merged into `main` only when the phase is complete,
+   **by the owner**.
+2. **One branch per task.** A task branch is merged into the integration branch **by the agent**, once the task is
+   complete, independently reviewed and tested. No owner approval per task merge.
+3. **Independent review and merge happen by default**, started by the agent in a fresh agent or session — the owner
+   is not asked first. Author ≠ reviewer stays (DR-061, I3).
+4. **Models** are chosen per task (ADR-089 (5)); the agent proposes or picks.
+5. **Parallel wherever files do not overlap.**
+6. **Sessions stay short:** one task per session. When a session grows long, the agent writes this section anew and
+   suggests a new chat. Every session follows this.
+
+What the owner still decides: merging `dev/PH-05` into `main`, decisions on scope, standards and safety content,
+anything marked APPROVED, contract amendments, and every UNKNOWN.
+
+### C. Test policy — owner answered **yes, CI is enough** (2026-12-16, in chat); amends DR-087, registered as ADR-091
+
+Today DR-087 asks for the full suite locally before every code commit. On the owner's Windows computer that is not
+practical (D-8). The owner accepted this on 2026-12-16; register it with section B in ADR-091 (DR-087 and the
+"Tests before every commit" rule in `CLAUDE.md` then need the matching edit). Until that is registered, say in each
+commit message which tests ran:
+
+| When | What runs | Where |
+|---|---|---|
+| While building, before each commit | ruff, and the test files of the task's own area | local, minutes |
+| Records-only commit | as today: `tests/contracts`, `tests/golden`, `status.py` | local / CI |
+| Pull request into `dev/PH-05` | **the full suite** | CI on GitHub (about 10 minutes, in parallel, not on the owner's computer) |
+| `dev/PH-05` into `main` at phase end | full suite again, plus the stage review | CI |
+
+The integration branch does not remove tests; it moves the expensive run to one place per task (the pull request)
+and keeps `main` always working. CI is not dropped: the three worktrees were built against mocks and
+locked contracts, and the first real proof that they work together is the full suite on `dev/PH-05`.
+
+### D. Next steps, in order (what can run in parallel is marked)
+
+1. **Reviews, three sessions in parallel** — one per worktree, each a fresh session started inside that worktree
+   folder, skill `peep-i3-reviewer`, model **fable** (each worktree carries Mode B rules; ADR-089 (5)). Output:
+   `REV-<ID>-R1.md` with findings. A reviewer never fixes.
+2. **Fix rounds, in parallel** — the author's tier fixes Blocker and Major findings in the same worktree, then a
+   second review round by the reviewer (maximum 3 rounds, DR-061).
+3. **Merges, one after another: WT-2 → WT-1 → WT-3.** For each: merge `dev/PH-05` into the task branch (it is 6
+   commits behind; those commits touch only `tools/orchestrator/`, its test file and `tasks/`), push, pull request
+   into `dev/PH-05`, CI green, agent merges. WT-1 after WT-2 is in; WT-3 after WT-1 is in (its end-to-end tests need
+   WT-1's routes). When WT-1 or WT-2 builds a locked route, the 501 marker leaves `ROUTE_MAP` (stage plan (1)).
+4. **Records, parallel to 1–3, no file overlap:** ADR-091 for sections B and C, with the DR-087 and `CLAUDE.md` edits; `LEGACY_MAP` and its
+   contract test (ADR-089 (3)); `tools/dashboard/status.py` brought up to date for PH-05 (D-12 needs the owner's
+   answer on which recorded S5 items still belong to PH-05).
+5. **Independent review of the dashboard** (#76, #77, already merged) — owed; model opus (Mode A, tooling).
+6. **Stage review** of PH-05 (`stage-reviewer`, fable) after the three merges, then the pull request
+   `dev/PH-05` → `main` for the owner.
+
+### E. Model per kind of work (ADR-089 (5); reviewer tier ≥ author tier)
+
+| Work | Model |
+|---|---|
+| WT-1 fixes: database, RBAC, state machines | opus |
+| WT-2 fixes: contract-bound JSON content and tests | sonnet |
+| WT-3 fixes: UI | fable (owner assignment in the stage plan) |
+| Every independent review that covers a Mode B rule (WT-1, WT-2, WT-3); stage planning; stage review | fable |
+| Dashboard review, Mode A task reviews | opus |
+| Records, registers, handoff, status.py | sonnet |
+
+### F. Session practice
+
+- One task per session, started in that task's worktree folder (the radar matches a session to its folder).
+- At the end of a task, or when the chat is long: rewrite section 0-now here, commit it as records, and tell the
+  owner to start a new chat from it.
+- Never report a test run that did not finish as passed; never merge with a red check.
+
+## 0-prev-contract. State at 2026-12-16 — PH-05 contract lock: ADR-090 APPROVED, PR #75 open (merge on green CI)
 
 - **Owner, 2026-12-16** (`tasks/PH-05-CONTRACT/DECISIONS.md`): ADR-090 Q-1…Q-4 all **yes** → ADR-090 **APPROVED**
   (direct 1-hop suspect marking, no transitive cascade). PR #75 = `task/PH-05-CONTRACT`, Auto-fix on.
