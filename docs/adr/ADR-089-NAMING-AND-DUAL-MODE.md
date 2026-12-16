@@ -159,6 +159,7 @@ cost; when two tiers fit, take the higher one.
 | `sonnet` | Contract-bound work only: CRUD endpoints, JSON standard-package content, schemas, test suites, UI components — when the brief names the contract or schema file it implements. No named contract → `opus` |
 
 - A reviewer's tier is never below the author's; Sonnet work is reviewed by Opus or Fable.
+- Opus and Fable rank as the same tier for "reviewer tier >= author tier": an Opus review of Fable-authored work, and the reverse, is valid (owner answer A-15, `tasks/PH-05/OWNER-ANSWERS-R1.md`, 2026-12-16).
 - An independent review always runs in a fresh session with no authoring context (skill `peep-i3-reviewer`).
 - The tier and the actual model used are both recorded; the orchestrator (`tools/orchestrator/`) reads the actual
   model from the session transcripts, so a mismatch is visible.
