@@ -700,7 +700,16 @@ def test_every_task_is_listed_with_a_status_inferred_from_git_and_its_records(en
     assert (t["PH-05"]["kind"], t["PH-05"]["status"], t["PH-05"]["progress"]) == ("stage", "Planned", 0), (
         "a stage plan on main is not a finished stage")
     assert got["counts"]["Done"] == 1 and got["progress_rule"] == {
-        "Planned": 0, "In Progress": 40, "In Review": 75, "Done": 100}
+        "Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 90, "Done": 100}
+    # merged into the phase's integration branch, not on main yet: Integrated, and the gate says what is merged
+    _git(repo, "branch", "dev/PH-05", "task/rev")
+    t, got = tasks()
+    assert (t["PH-05-REV"]["base_status"], t["PH-05-REV"]["progress"]) == ("Integrated", 90)
+    assert "dev/PH-05" in t["PH-05-REV"]["basis"] and t["S1-OLD"]["status"] == "Done"
+    assert c.get("/api/gates/check", params={"wp_id": "S1-OLD"}).json()["merged"] is True
+    assert c.get("/api/gates/check", params={"wp_id": "PH-05-REV"}).json()["merged"] is False
+    assert mod._task_of("dev/PH-05", {}) == "PH-05" and mod._task_of("task/X-1", {}) == "X-1"
+    assert mod._task_of("main", {}) == "" and mod._task_of("dev/PH-05", {"wp_id": "WP-05-001-A"}) == "WP-05-001-A"
 
     # a LIVE session in a checkout marks its task Running Live; completion stays that of the underlying status
     _aged(env, "s", [_ev(str(prog), "m1", "claude-opus-5-5", 5, _ago(10))], 0)
@@ -807,7 +816,11 @@ def test_the_recorded_plan_is_read_from_the_dashboard_script(env):
     assert "SOURCE" not in r.text, "the script's own source is not passed on"
     assert (got["available"], got["source"], got["plan_start"]) == (True, "tools/dashboard/status.py", "2026-12-05")
     assert got["today_day"] == (date.today() - date(2026, 12, 5)).days and got["edited"] == "", "not committed yet"
-    assert [(i["id"], i["kind"], i["status"], i["phase"], i["depends_on"]) for i in got["items"]] == [
+    live = [i for i in got["items"] if i.get("live")]              # the phase being built, read from git
+    assert live and {i["phase"] for i in live} == {"S5"} and got["live"]["tasks"] == len(live)
+    assert got["live"]["phase"] == "S5" and 0 <= got["live"]["pct"] <= 100
+    assert (got["ph_labels"]["S5"], got["ph_labels"]["S0"]) == ("PH-05", "PH-00-SPIKE")
+    assert [(i["id"], i["kind"], i["status"], i["phase"], i["depends_on"]) for i in got["items"] if not i.get("live")] == [
         ("A", "task", "DONE", "S0", []), ("G", "gate", "BLOCKING", "S1", ["A", "X-1"]),
         ("Z", "task", "PLANNED", "S1", ["G"])], "a row without an id is dropped; unknown kind and status are not passed on"
     assert got["by_status"] == {"DONE": 1, "BLOCKING": 1, "PLANNED": 1}
@@ -1009,7 +1022,11 @@ def _hostile_routes():
             "items": [{"id": _x("PIID"), "label": _x("PILABEL"), "kind": _x("PIKIND"), "status": _x("PISTATUS"),
                        "phase": _x("PIPHASE"), "depends_on": []},
                       {"id": "b", "label": "b", "kind": "gate", "status": "BLOCKING", "phase": "p",
-                       "depends_on": [_x("PIID"), "b", "nowhere"]}],
+                       "depends_on": [_x("PIID"), "b", "nowhere"]},
+                      {"id": "c", "label": "c", "kind": "task", "status": "ACTIVE", "phase": _x("PIPHASE"),
+                       "depends_on": ["b"], "live": True, "task_status": _x("PITS")}],
+            "ph_labels": {_x("PIPHASE"): _x("PHLAB")}, "live": {"phase": _x("PPH"), "tasks": 2, "done": 1,
+                                                                "integrated": 1, "pct": 60, "start_day": 1},
             "phases": [{"phase": _x("PPH"), "name": _x("PPNAME"), "start_day": 0, "end_day": 3, "target": "t",
                         "actual_start_day": 0, "actual_end_day": None, "forecast_end_day": 5, "actual": _x("PPACT"),
                         "pct": 40, "status": "x", "depends_on": []},
@@ -1036,7 +1053,7 @@ RENDERED = ("WP", "BRANCH", "HEAD", "AUTHOR", "TIER", "LAUNCH", "LAUNCH2", "LAUN
             "TPLAN", "TBRANCH", "TWT", "TVER", "TID2", "TDOM", "THOURS", "NID", "NLABEL", "NTITLE", "NBYST", "NTASK",
             "NTSTATUS", "N2ID", "N2LABEL", "NWAIT", "NNOTE", "EKIND",
             # the recorded plan: item map and planned vs actual
-            "PIID", "PILABEL", "PIKIND", "PISTATUS", "PIPHASE", "PPH", "PPNAME", "PPACT")
+            "PIID", "PILABEL", "PIKIND", "PISTATUS", "PIPHASE", "PPH", "PPNAME", "PPACT", "PITS", "PHLAB")
 
 
 def test_page_escapes_every_value_that_comes_from_the_repository_or_a_person(tmp_path):

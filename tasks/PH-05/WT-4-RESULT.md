@@ -108,3 +108,23 @@ Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-
 
 - No completed full-suite run (D-6, D-8), none at all on the rebased branch. No push, no pull request. No independent
   review yet.
+
+## 6. Round 2 — owner's list of confusions (2026-12-16), branch `task/WT-4-DASHBOARD-R2` off `dev/PH-05` `75dcce7`
+
+| Confusion | Cause | Change |
+|---|---|---|
+| S5 and PH-05 both used | Two names for one phase (ADR-089 (2): S5 = PH-05); the page mixed them | Every phase label reads `PH-05 (S5)`; S0–S4 carry their fixed codes (`PH-00-SPIKE` …); titles say PH-00 to PH-09 (S0 to S9) |
+| Planned vs actual shows 0 %, no colour for work in progress | `tools/dashboard/status.py` still records S5 as not started | The PH-05 row is read from git: start day, amber bar, completion; the text says what the record still says |
+| S4 and S5 out of order in the item map | Columns were placed by dependency depth only, so S5 items that need S3 sat left of S4 | One block of columns per phase, in phase order, with a phase heading |
+| WT-1…WT-4 not listed under S5 / PH-05 | They are not in `status.py` | PH-05-GOV, PH-05-CONTRACT and the four worktree tasks are added to the map from git, marked ⎇ |
+| Radar shows no task ID | The main checkout is on `dev/PH-05`, not a `task/…` branch | A `dev/<PHASE>` branch names its phase (`PH-05`), labelled as the integration branch |
+| V-model tracker: purpose unclear, and empty | It listed only worktrees made by its own launcher | A plain note on what it is for; the wave worktrees made by hand are listed by their `task/<ID>` branch |
+| Finished tasks show "Gate locked" | The gate check only knows sign-offs made in this tool | Work whose records are on `main` shows "Closed — already merged"; the approve rules are unchanged |
+| WT-4 merged but still "In Review" | "Done" means on `main`; #76 went into `dev/PH-05` | New status **Integrated** (90 %): merged into `dev/PH-05`, not on `main` yet |
+
+- **D-12 The recorded S5 scope is not what PH-05 is building.** `status.py` describes S5 as "Hardening and migration"
+  (S5-LOCKE, S5-MIG, S5-HARD, five open owner decisions). PH-05 as planned in `tasks/PH-05/STAGE_PLAN.md` builds the
+  dual-mode compliance work. Both now appear in the PH-05 (S5) block of the map. `status.py` was not edited; which
+  of the recorded S5 items still belong to PH-05 is the owner's decision.
+- Checks: `pytest -q tests/contracts/test_orchestrator.py` 83 passed (134 s), ruff clean, page checked in the browser
+  against the real repository. No full-suite run (D-8, D-11 unchanged).
