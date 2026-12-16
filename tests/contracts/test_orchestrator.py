@@ -629,13 +629,24 @@ def test_the_id_map_is_valid_and_carries_the_owner_assignments(env, monkeypatch)
     for t in m["tasks"]:
         assert t["title"] and t["source"], f"{t['id']}: a title and where the name comes from"
         assert t["phase"] == "CROSS-PHASE" or re.match(r"^PH-\d{2}$", t["phase"]), t["id"]
-        if t["wp_id"]:
+        if t["wp_id"].startswith("OPS-"):  # cross-phase tooling stream (ADR-093): never inside a phase
+            assert re.match(r"^OPS-\d{3}-[A-Z0-9-]+$", t["wp_id"]) and t["phase"] == "CROSS-PHASE", t["id"]
+        elif t["wp_id"]:
             assert ADR_089_WP.match(t["wp_id"]) and t["wp_id"][3:5] == t["phase"][3:5], t["id"]
     assert {t["node"]: t["id"] for t in m["tasks"] if t["node"]} == {
-        "WT-1": "WP-05-001-CORE", "WT-2": "WP-05-002-STANDARDS", "WT-3": "WP-05-003-UI", "WT-4": "WT-4-DASHBOARD"}
+        "WT-1": "WP-05-001-CORE", "WT-2": "WP-05-002-STANDARDS", "WT-3": "WP-05-003-UI", "WT-4": "OPS-001-DASHBOARD"}
     assert all(by[i]["wp_id"] == i for i in ("WP-05-001-CORE", "WP-05-002-STANDARDS", "WP-05-003-UI"))
-    # the dashboard task has no work-package ID: the owner has not assigned one, and the map invents none
-    assert (by["WT-4-DASHBOARD"]["wp_id"], by["WT-4-DASHBOARD"]["phase"]) == ("", "CROSS-PHASE")
+    # the dashboard is the first entry of the cross-phase tooling stream (ADR-093, owner 2026-12-17); its earlier
+    # name, branches and records folders still resolve to it, rounds included
+    assert (by["OPS-001-DASHBOARD"]["wp_id"], by["OPS-001-DASHBOARD"]["phase"]) == ("OPS-001-DASHBOARD", "CROSS-PHASE")
+    for name, sub in (("WT-4-DASHBOARD", False), ("task/WT-4-DASHBOARD-R4", True), ("REV-WT-4-DASHBOARD-R2", True)):
+        got = env["mod"]._resolve(name)
+        assert (got["id"], got["in_map"], bool(got["sub"])) == ("OPS-001-DASHBOARD", True, sub), name
+    # an OPS ID inside a roadmap phase is reported, and a look-alike is not taken as a work-package ID
+    problems: list[str] = []
+    env["mod"]._map_entry({"id": "OPS-002-X", "phase": "PH-05", "title": "t"}, problems)
+    assert "cross-phase tooling" in problems[0]
+    assert env["mod"]._map_entry({"id": "T-1", "wp_id": "OPS-2-x", "title": "t"}, problems)["wp_id"] == ""
     assert by["PH-05"]["kind"] == "stage" and by["PH-05"]["branches"] == ["dev/PH-05"]
     # the map holds names only: nothing in it can state a status, a verdict or an approval
     raw = REAL_MAP.read_text(encoding="utf-8")
@@ -658,8 +669,8 @@ def test_every_name_of_a_task_resolves_to_its_one_id(env, monkeypatch):
         assert r(name) == (std, "", True), name
     assert r(f"task/{std}-FIX1") == (std, "FIX1", True) and r("task/WT-2-STANDARDS-FIX2") == (std, "FIX2", True)
     assert r(f"rev/{std}-R2") == (std, "REV-R2", True) and r(f"REV-{std}-R3") == (std, "REV-R3", True)
-    assert r("task/REV-WT-4-DASHBOARD-R1") == ("WT-4-DASHBOARD", "REV-R1", True)
-    assert r("task/WT-4-DASHBOARD-R4") == ("WT-4-DASHBOARD", "R4", True), "a build round, not a task of its own"
+    assert r("task/REV-WT-4-DASHBOARD-R1") == ("OPS-001-DASHBOARD", "REV-R1", True)
+    assert r("task/WT-4-DASHBOARD-R4") == ("OPS-001-DASHBOARD", "R4", True), "a build round, not a task of its own"
     assert r("dev/PH-05") == ("PH-05", "", True)
     assert mod._resolve("task/WT-2-STANDARDS-FIX1")["sub"] == {"kind": "fix", "n": 1, "id": "FIX1",
                                                                "label": "fix round 1"}

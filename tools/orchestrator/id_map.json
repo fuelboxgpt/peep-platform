@@ -59,12 +59,13 @@
       "source": "tasks/PH-05/OWNER-ANSWERS-R1.md A-08; tasks/PH-05/STAGE_PLAN.md (ADR-090)"
     },
     {
-      "id": "WT-4-DASHBOARD", "node": "WT-4", "phase": "CROSS-PHASE",
+      "id": "OPS-001-DASHBOARD", "wp_id": "OPS-001-DASHBOARD", "node": "WT-4", "phase": "CROSS-PHASE",
       "title": "Control Tower dashboard",
+      "aliases": ["WT-4-DASHBOARD"],
       "branches": ["task/WT-4-DASHBOARD"], "worktrees": ["wt-4"],
       "folders": ["WT-4-DASHBOARD"],
-      "source": "owner request of 2026-12-16; not in the ADR-090 stage plan",
-      "note": "No work-package ID assigned. Owner, 2026-12-16 (tasks/WT-4-DASHBOARD-R4/DECISIONS.md D-2): it shall have an ID, not under PH-05, because it serves all of PEEP; the scheme is open."
+      "source": "docs/adr/ADR-093-OPS-TOOLING-STREAM.md (owner, 2026-12-17); owner request of 2026-12-16; not in the ADR-090 stage plan",
+      "note": "Cross-phase tooling stream (ADR-093). The earlier name WT-4-DASHBOARD, its branches and its records folders stay as aliases; nothing is renamed."
     }
   ]
 }
