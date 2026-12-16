@@ -48,3 +48,22 @@ tool is read-only except for the sign-off log, the register row, and that test u
 **P-3 — the signer rule.** Built now: a sign-off (APPROVE or REJECT) needs a name of 2–80 characters with at least
 one letter. The tool cannot prove who typed the name. If a real identity is wanted (for Mode B in particular), that is
 a separate decision.
+
+## Owner answers of 2026-12-17 (after the hand-over; how the dashboard is run and merged in the long term)
+
+| No. | Question | Owner answer (verbatim) |
+|---|---|---|
+| D-5 | How should dashboard (tooling) work be identified and merged from now on? | "OPS stream to main (Recommended)" |
+| D-6 | PR #89 is already open against dev/PH-05. Where should it land? | "I am not sure about question and its outcome, PH-05 is not done yet" — not a decision; #89 was merged into `dev/PH-05` (`e02beec`) meanwhile. |
+| D-7 | Where should the dashboard run from on this computer in the long term? | "Dedicated worktree (Recommended)" |
+| D-8 | How should the dashboard be started? | "Start script only (Recommended)" |
+
+What followed (branch `task/WT-4-DASHBOARD-RUN`, from `origin/dev/PH-05`):
+
+- P-1 is now `docs/adr/ADR-093-OPS-TOOLING-STREAM.md` and register row `ADR-093`, status **PROPOSED**: the card said
+  the record waits for the owner's approval. The ID map still assigns no work-package ID to the dashboard; its note
+  points to ADR-093.
+- D-7, D-8: `tools/orchestrator/start.ps1`. It keeps a detached worktree `worktrees\control-tower` on the ref with the
+  newest dashboard code and starts the server from it. It writes nothing to git history and leaves the main checkout
+  alone.
+- P-2 (ADR-089 §8) and P-3 (signer identity) are unchanged and still open.

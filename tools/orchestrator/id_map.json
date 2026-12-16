@@ -64,7 +64,7 @@
       "branches": ["task/WT-4-DASHBOARD"], "worktrees": ["wt-4"],
       "folders": ["WT-4-DASHBOARD"],
       "source": "owner request of 2026-12-16; not in the ADR-090 stage plan",
-      "note": "No work-package ID assigned. Owner, 2026-12-16 (tasks/WT-4-DASHBOARD-R4/DECISIONS.md D-2): it shall have an ID, not under PH-05, because it serves all of PEEP; the scheme is open."
+      "note": "No work-package ID assigned. Owner, 2026-12-16 (tasks/WT-4-DASHBOARD-R4/DECISIONS.md D-2): it shall have an ID, not under PH-05, because it serves all of PEEP; the scheme is open. Proposed 2026-12-17: OPS-001-DASHBOARD (docs/adr/ADR-093-OPS-TOOLING-STREAM.md, PROPOSED; not assigned until the owner approves it)."
     }
   ]
 }
