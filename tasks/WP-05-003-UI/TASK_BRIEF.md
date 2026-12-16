@@ -54,3 +54,23 @@ job `ui` on the pull request (OWNER-ANSWERS-R1 A-12).
 | Routes `#/revisions/{id}/vmodel`, `…/reviews[/{id}]` | "parses the board and review addresses" |
 | PH-05 routes answer 501 until built (ADR-090) | "says 'not built yet' while the server answers 501" |
 | Stage plan §2: "e2e once WT-1 merges" | none yet — `ui/e2e/ph05*` follows WP-05-001-CORE's merge (N-05) |
+
+## 4. Fix round 2: scope added by contract amendment A1 (ADR-092, APPROVED) and the lead's instruction
+
+Lead's instruction for fix round 2 (2026-12-17): apply OWNER-ANSWERS-R1 A-02 (derived review authors; the reviewer
+declares no author) and A-06 (`RequirementOut.id` used as the entity id), and the A1 contract changes that concern the
+UI: the design's compliance profile / ASIL pin with UNKNOWN and the APPROVER's set action, SEooC assumptions of use,
+release blockers from the gate, the new error codes with their catalogue messages, role administration. Built against
+`contracts/openapi/peep-api.v1.json` and `contracts/errors/error_codes.json`, not against WP-05-001-CORE's code.
+
+| Requirement (source) | Test cases (`ui/src/wt3.ph05.test.tsx` unless named) |
+|---|---|
+| A-02, ADR-092 §2.2: no author in `ReviewRoundIn`; derived `author_ids` / `author_basis` shown | "A-02: posts ReviewRoundIn without an author and shows REVIEW_INDEPENDENCE_VIOLATION with its meaning"; "a round shows the authors PEEP derived, by name"; "a round without a recorded author reads UNKNOWN"; "Mode B: an approver among the derived authors is warned before posting"; `wt3.a1.contract.test.ts` "ReviewRoundIn names no author …" |
+| A-18: a DECLARED round is never independent | "A-18: a round with a declared author is never independent and Mode B sign-off says it does not count" |
+| A-06, ADR-092 §2.6: `RequirementOut.id` | "names a link end that is an untagged requirement by its key, through RequirementOut.id (A-06)"; "SEooC: lists the assumptions of use by requirement key …"; `wt3.a1.contract.test.ts` "names joins requirements by RequirementOut.id …", "RequirementOut carries its entity id …" |
+| A-01, A-17, A-23, ADR-092 §2.1: the design's own profile; UNKNOWN never defaulted; APPROVER sets it | "shows the design's own profile, not the variant's …"; "A-17: an UNKNOWN profile is said, never defaulted, and an APPROVER sets profile, ASIL and rationale"; "A-23: Mode A on a design whose variant has been Mode B needs an owner decision record"; "A-23: Mode A on a design of a variant that was never Mode B needs no decision record"; "an UNKNOWN profile cannot be set from the page by a member without APPROVER"; "UNKNOWN profile: the page never says Mode A and does not offer self-approval"; `wt3.a1.contract.test.ts` "rulesOf …", "wasModeB …" |
+| A-04, ADR-092 §2.4: release blockers by code, trace gaps reported | "lists release blockers by code with their meaning, and a line without a contract code as sent"; "reports trace gaps per gate in Mode B, and none in Mode A"; `wt3.a1.contract.test.ts` "release blocker codes equal the pattern …", "parseBlocker …", "every blocker code and every trace-gap kind has plain words" |
+| A-05, ADR-092 §2.5: SEooC assumptions of use | "SEooC: lists the assumptions of use by requirement key and records one with If-Match (A-05, A-06)"; "SEooC: a refused assumption shows SEOOC_ASSUMPTION_REFUSED with its meaning"; "no assumptions of use on a design that is not SEooC" |
+| A-03, A-19, ADR-092 §2.3: role administration | "an APPROVER changes another member's roles with the complete set; never their own"; "an ADMINISTRATOR may change roles too, and ROLE_CHANGE_REFUSED is shown with its meaning"; "a member without APPROVER or ADMINISTRATOR sees the roles read-only"; `wt3.a1.contract.test.ts` "roles equal MembershipRolesIn …", "the members page has its own address" |
+| A-19, A-22: Mode B needs two people | "shows MODE_B_NEEDS_TWO_MEMBERS with PEEP's message and its meaning (A-19, A-22)" |
+| Error catalogue: the five A1 codes | `wt3.a1.contract.test.ts` "every explained code is a catalogue code", "explains the five A1 codes and the amended COMPLIANCE_PROFILE_CHANGE_REFUSED"; the refusal cases above |

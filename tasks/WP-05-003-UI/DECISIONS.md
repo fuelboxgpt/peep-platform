@@ -30,3 +30,25 @@ contract amendments drafted in another task; not merged when this round was writ
 | N-06 | Compliance mode of the work package stated in `TASK_BRIEF.md` §1 (shows both modes; keeps the Mode B record rules) | PROPOSED — the owner gave no mode for this work package |
 | N-07 | The review file keeps the reviewer's name `REV-WT-3-R1.md` after the move (content unchanged; the orchestrator reads any `REV-*-R*.md` in the folder) | PROPOSED |
 | N-08 | Fix round 1 changes files of the plan's list only (`ui/src/components/ph05/*`, `ui/src/*.ph05.test.tsx`) and records under `tasks/WP-05-003-UI/` | — |
+
+## Fix round 2 (amendment A1, ADR-092) — author's choices, PROPOSED
+
+Owner answers this round builds on (word for word in `tasks/PH-05/OWNER-ANSWERS-R1.md`): A-02, A-06 (named by the
+lead's instruction), and the A1 answers the UI shows: A-03, A-04, A-05, A-17, A-18, A-19, A-22, A-23, A-24.
+
+| ID | Choice (plain words) | Options (chosen first) | Impact | Status |
+|---|---|---|---|---|
+| N-09 | A design whose compliance profile is UNKNOWN gets the Mode B forms: self-approval is not offered, the Mode B warnings show, and no page says "Mode A" | (a) Mode B forms; PEEP decides (ADR-092 §2.1: UNKNOWN never relaxes a Mode B rule). (b) Copy ADR-092's proposed rule "variant is or has been Mode B" into the review page. (c) Offer everything and let PEEP refuse | (a): an old design of a variant that was never Mode B cannot be self-approved from the page until an APPROVER sets its profile. (b) duplicates a server rule that is still a proposal | PROPOSED |
+| N-10 | The set-profile form asks for an owner decision record when Mode A is chosen and the variant is Mode B, has a stored decision record, or could not be read | (a) as said (A-23; ADR-092 §2.1 defines "has been Mode B" by the stored decision record). (b) Ask only when the variant is Mode B now. (c) Never ask; PEEP refuses | (a) can ask for a record PEEP would not need when the variant could not be read | PROPOSED |
+| N-11 | The set-profile form is hidden when the member list and the session show that the caller does not hold APPROVER; shown with a note when either cannot be read | (a) as said. (b) Always show it. (c) Hide it whenever the roles are not known | (a): a LOCAL_SINGLE_USER install (no membership row) sees "You do not hold APPROVER" | PROPOSED |
+| N-12 | Role administration is a new page `#/members` ("Members and roles" in the main navigation): `ui/src/pages/Members.tsx`, `route.ts`, `App.tsx` | (a) separate page. (b) A card on the variant page | Touches `route.ts` and `App.tsx` again (D-3 accepted them for the first two pages) | PROPOSED |
+| N-13 | The design's stored profile basis, `set_by`, rationale and decision record are shown only right after setting: the contract has `PUT /revisions/{id}/compliance-profile` but no read route for `RevisionComplianceOut`, and `VModelBoardOut` carries only profile and ASIL level | (a) show what the contract gives; ask (Q-3). (b) Invent a read | A later visitor cannot see who set an UNKNOWN design's profile, or why | PROPOSED; owner question Q-3 |
+| N-14 | Trace gaps are listed in Mode B and UNKNOWN only (the contract: empty in Mode A); the assumptions-of-use section appears only when the design's own ASIL level is SEooC; their writes only in DRAFT, with If-Match = the design's ETag like every design edit | — | — | PROPOSED |
+| N-15 | A DOM-free test file `ui/src/wt3.a1.contract.test.ts` (`@vitest-environment node`) compares the UI's value sets, blocker codes and refusal texts with `contracts/` and tests the pure helpers. It runs on Node 20 too, so its planted defects were run here | — | Reads `../contracts/` from `ui/` (CI checks out the whole repository) | PROPOSED |
+
+## Owner questions from fix round 2 (not decided by the author)
+
+| ID | Question | Options (recommended first) | Impact |
+|---|---|---|---|
+| Q-3 | Should PEEP offer a read of a design's compliance record (basis, who set it, when, rationale, decision record)? | (a) Contract amendment: `GET /revisions/{id}/compliance-profile` → `RevisionComplianceOut`. (b) Add the fields to `VModelBoardOut`. (c) No: shown only right after setting (as built) | Without (a) or (b) the APPROVER's rationale and decision record are stored but not visible in the UI later |
+| Q-4 | A-25 … A-36 (announced: reviewers, approvers and safety managers must be person accounts) — should the members page show which members are people and refuse those roles for non-people? | (a) Yes, after a contract amendment adds the account kind to `MembershipOut`. (b) No: PEEP refuses, the page shows the refusal | `MembershipOut` has no account kind today; the page cannot tell people from service or AI accounts |
