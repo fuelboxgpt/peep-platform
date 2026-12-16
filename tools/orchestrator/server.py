@@ -1,4 +1,4 @@
-"""PEEP orchestrator — a local control plane for task worktrees (ADR-089 §8).
+"""PEEP Control Tower — a local, read-only view of the project (ADR-089 §8; redesign R4, owner 2026-12-16).
 
 Run (from the repository root, in the project venv):
     pip install radon     # optional, for cyclomatic complexity; the rest are project dependencies
@@ -6,41 +6,46 @@ Run (from the repository root, in the project venv):
 then open http://127.0.0.1:8090
 
 What it does:
-  * creates, lists, inspects and removes git worktrees named wt-<name> under the worktree root;
-  * shows the exact, quoted Windows Terminal command (`wt.exe -d "<path>" cmd /k claude --model ...`) that starts
-    an official Claude Code session in a worktree (it never starts, wraps or proxies a sign-in, and never sends
-    anything to a model: 0 extra tokens); a worktree whose folder name or path is not shell-safe gets no command;
-  * reads Claude Code's own session transcripts (~/.claude/projects/**/*.jsonl) to measure each task:
-    +LOC/-LOC, radon complexity delta, URLs fetched and searches run, estimated vs actual time,
-    tokens per model;
+  * names every task through ONE mapping, tools/orchestrator/id_map.json (task ID, work-package ID, roadmap node,
+    phase, branches, worktrees, records folders, title). The radar, the task list, the roadmap, the recorded plan,
+    the reviews, the sign-offs and the benchmarks all resolve names through it; fix rounds and review rounds are
+    subtasks of their task. A name the map does not know is shown as it is and marked, never guessed;
+  * reads RECORDS (tasks/, review reports, the decision register, the recorded plan, the file counts) from one
+    source ref, straight from git objects: by default the integration branch as the remote has it (the highest
+    dev/PH-<NN>; main when there is none), or the branch asked for with `?ref=`. LIVE STATE (git status of every
+    checkout, records not committed yet, Claude Code sessions) is read from the working trees and transcripts.
+    Every answer carries a `source` block: which ref, which commit, committed when, read when;
+  * reads Claude Code's own session transcripts (~/.claude/projects/**/*.jsonl) to measure each task: +LOC/-LOC,
+    radon complexity delta, URLs fetched and searches run, time, tokens per model;
   * lists review findings (REV-*.md, legacy REVIEW_claude_*.md) and records Human Gate sign-offs locally. An
     APPROVE is judged on the latest review round only, needs an accepting verdict (PASS / ACCEPT /
-    ACCEPT_WITH_OBSERVATIONS) and 0 open Blocker/Major, and in Mode B needs a linked worktree with a recorded
-    author who is not the signer (owner answer Q3 a, 2026-12-15);
-  * WT-4 (read-only additions): a live radar of the Claude Code sessions writing to a transcript right now
-    (LIVE: last 5 minutes, IDLE: last 60) per checkout with its `git status --short`; a registry of every task
-    under tasks/* and of the PH-05 worktree wave with a status inferred from git and the records; project
-    statistics counted from the files; and a roadmap of milestones whose completion is computed, never typed in;
+    ACCEPT_WITH_OBSERVATIONS) and 0 open Blocker/Major, and in Mode B needs a linked checkout with a recorded
+    author who is not the signer (owner answer Q3 a, 2026-12-15). No decision, APPROVE or REJECT, is recorded
+    without a signer: a name of 2 to 80 characters with at least one letter, after trimming (R4-FND-001);
   * shows the recorded plan of tools/dashboard/status.py (item dependency map, planned vs actual dates, S0-S9).
     That data is typed in by hand there; the page says so and never mixes it with what it reads from git.
 
-What it never does: commit, push, merge, open pull requests, force-remove a worktree, delete a branch, or
-approve anything on the owner's behalf. A sign-off is an append-only local record of the owner's own decision; the
-log is a convenience record, not audit evidence (ADR-089 §4 puts the Mode B approval record in the database).
+What it never does: fetch, commit, push, merge, open pull requests, create or remove a worktree or a branch
+(removed in R4 on the owner's decision of 2026-12-16; ADR-089 §8 still describes the earlier tool, see
+tasks/WT-4-DASHBOARD-R4/DECISIONS.md), or approve anything on the owner's behalf. The only thing it writes is the
+sign-off log: an append-only local record of the owner's own decision, a convenience record and not audit evidence
+(ADR-089 §4 puts the Mode B approval record in the database). Metadata files written by the earlier worktree
+launcher (author, mode, planned model) are still read, never written.
 
 Configuration (environment variables, Windows defaults):
     PEEP_REPO              C:\\PEEP\\peep-platform
     PEEP_WORKTREE_ROOT     C:\\PEEP\\worktrees
-    PEEP_ORCH_STATE        <PEEP_WORKTREE_ROOT>\\.orchestrator   (task metadata, gate sign-offs)
+    PEEP_ORCH_STATE        <PEEP_WORKTREE_ROOT>\\.orchestrator   (sign-off log; metadata of the earlier launcher)
+    PEEP_ORCH_ID_MAP       tools/orchestrator/id_map.json
     CLAUDE_PROJECTS_DIR    ~/.claude/projects
     PEEP_ORCH_PORT         8090
-    PEEP_MODEL_OPUS / PEEP_MODEL_FABLE / PEEP_MODEL_SONNET   model names used in the launch commands
 """
 from __future__ import annotations
 
 import base64
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -49,6 +54,7 @@ import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from itertools import pairwise
 from pathlib import Path
@@ -146,11 +152,6 @@ def _check_name(name: str) -> str:
     return name
 
 
-def _check_ref(ref: str, what: str) -> str:
-    if not REF_RE.match(ref):
-        raise HTTPException(status_code=400, detail=f"{what}: not a safe git ref name")
-    return ref
-
 
 def _wt_path(name: str) -> Path:
     path = (WT_ROOT / f"wt-{_check_name(name)}").resolve()
@@ -168,19 +169,437 @@ def _read_meta(name: str) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def _write_meta(name: str, meta: dict[str, Any]) -> None:
-    path = _meta_path(name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+# git answers that several views need within one page load (the list of branches, the list of checkouts) are kept
+# for a few seconds; 0 turns this off (the tests do). Nothing that a person changes on the page depends on it.
+SNAPSHOT_TTL_S = float(os.environ.get("PEEP_ORCH_SNAPSHOT_TTL", "5") or 0)
+_snapshots: dict[str, tuple[float, Any, Any]] = {}
+
+
+_snapshot_locks: dict[str, threading.Lock] = {}
+
+
+def _snapshot(name: str, make: Any) -> Any:
+    """A live reading that several views of one page load share: read once, kept for SNAPSHOT_TTL_S seconds. Two
+    requests that want the same reading at the same time wait for one read instead of starting two."""
+    def fresh() -> Any:
+        hit = _snapshots.get(name)
+        return hit if hit and hit[1] == str(REPO) and hit[0] + SNAPSHOT_TTL_S > time.monotonic() else None
+
+    with _lock:
+        hit = fresh()
+        if hit:
+            return hit[2]
+        gate = _snapshot_locks.setdefault(name, threading.Lock())
+    with gate:
+        with _lock:
+            hit = fresh()
+            if hit:
+                return hit[2]
+        value = make()
+        with _lock:
+            if len(_snapshots) > 400:
+                _snapshots.clear()
+            _snapshots[name] = (time.monotonic(), str(REPO), value)
+    return value
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+# ----------------------------------------------------------------------------------------------- ID map
+# THE one source of names (owner request of 2026-12-16, R4): tools/orchestrator/id_map.json links task ID,
+# work-package ID, roadmap node, phase, branches, worktrees, records folders and title. Every view resolves the name
+# it meets (a folder, a branch, a review file, a request) through `_resolve`; nothing else decides what a task is
+# called. The map holds names only: status, completion and verdicts stay computed. A name the map does not know is
+# shown as it is and marked `in_map: False`, never guessed into a task.
+ID_MAP_FILE = Path(os.environ.get("PEEP_ORCH_ID_MAP", str(HERE / "id_map.json")))
+CROSS_PHASE = "CROSS-PHASE"          # work that serves every phase (tooling); never counted into a phase
+UNKNOWN_PHASE = "UNKNOWN"            # no record says which phase: shown as unknown, never defaulted
+MAP_PHASE_RE = re.compile(r"^PH-\d{2}$")
+NODE_RE = re.compile(r"^[A-Z][A-Z0-9]{0,7}-\d{1,3}$")
+FOLDER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+SUB_RE = re.compile(r"^-(FIX|R)(\d+)$")
+RECORD_PATH_RE = re.compile(r"^(?!/)(?!.*\.\.)[A-Za-z0-9._/-]{1,200}$")   # a file that proves a task without a folder
+NEW_SCHEME_RE = re.compile(r"^(?:(?:PH|WP)-\d{2}(?![0-9])|WT-\d)")      # names of the PH-05 scheme: must be in the map
+_id_map_cache: dict[str, Any] = {}
+
+
+def _map_entry(row: Any, problems: list[str]) -> dict[str, Any] | None:
+    """One entry of the map, checked. Whatever is not a valid name is dropped and reported in `problems`."""
+    if not isinstance(row, dict) or not isinstance(row.get("id"), str):
+        problems.append("an entry without an id was dropped")
+        return None
+    tid = row["id"].strip()
+    if not (WP_RE.match(tid) or LEGACY_TASK_RE.match(tid)):
+        problems.append(f"{tid[:60]!r}: not a task ID (WP-<NN>-<NNN>-<TOPIC> or a legacy task ID); entry dropped")
+        return None
+
+    def text(key: str) -> str:
+        value = row.get(key)
+        return value.strip() if isinstance(value, str) else ""
+
+    def names(key: str, rule: re.Pattern[str]) -> list[str]:
+        out = []
+        values = row.get(key)
+        for v in values if isinstance(values, list) else []:
+            if isinstance(v, str) and rule.match(v):
+                out.append(v)
+            else:
+                problems.append(f"{tid}: {key}: {str(v)[:60]!r} is not a valid name; ignored")
+        return out
+
+    wp, node, phase, mode, kind = text("wp_id"), text("node"), text("phase"), text("mode"), text("kind") or "task"
+    if wp and not WP_RE.match(wp):
+        problems.append(f"{tid}: wp_id {wp[:60]!r} does not match WP-<NN>-<NNN>-<TOPIC> (ADR-089); ignored")
+        wp = ""
+    if WP_RE.match(tid) and wp != tid:
+        if wp:
+            problems.append(f"{tid}: wp_id {wp} differs from the task ID, which is itself a work-package ID")
+        wp = tid
+    if node and not NODE_RE.match(node):
+        problems.append(f"{tid}: node {node[:60]!r} is not a roadmap node name; ignored")
+        node = ""
+    if phase and not (MAP_PHASE_RE.match(phase) or phase == CROSS_PHASE):
+        problems.append(f"{tid}: phase {phase[:60]!r} is not PH-<NN> or {CROSS_PHASE}; ignored")
+        phase = ""
+    if wp and MAP_PHASE_RE.match(phase) and wp[3:5] != phase[3:5]:
+        problems.append(f"{tid}: {wp} names phase PH-{wp[3:5]}, the entry says {phase}")
+    if mode not in ("", MODE_A, MODE_B):
+        problems.append(f"{tid}: mode {mode[:60]!r} is not a compliance mode; ignored")
+        mode = ""
+    if kind not in ("task", "stage"):
+        problems.append(f"{tid}: kind {kind[:60]!r} is not task or stage; read as task")
+        kind = "task"
+    return {"id": tid, "wp_id": wp, "node": node, "phase": phase, "title": text("title")[:200], "kind": kind,
+            "mode": mode, "author": text("author")[:80], "branches": names("branches", REF_RE),
+            "worktrees": names("worktrees", FOLDER_RE),
+            "folders": names("folders", FOLDER_RE) if "folders" in row else [tid],
+            "aliases": names("aliases", FOLDER_RE), "records": names("records", RECORD_PATH_RE),
+            "source": text("source")[:300], "note": text("note")[:400]}
+
+
+def _id_map() -> dict[str, Any]:
+    """The ID map, read again whenever its file changed. A broken or missing file gives an empty map and says why."""
+    try:
+        st = ID_MAP_FILE.stat()
+        key: tuple[Any, ...] = (str(ID_MAP_FILE), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = (str(ID_MAP_FILE), None, None)
+    if _id_map_cache.get("key") == key:
+        return _id_map_cache["data"]
+    problems: list[str] = []
+    raw: Any = {}
+    if key[1] is None:
+        problems.append(f"{ID_MAP_FILE.name}: file not found; every name is shown as it is")
+    else:
+        try:
+            raw = json.loads(ID_MAP_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            problems.append(f"{ID_MAP_FILE.name}: cannot be read ({type(exc).__name__}); every name is shown as it is")
+    raw = raw if isinstance(raw, dict) else {}
+    rows = raw.get("tasks")
+    tasks = [t for t in (_map_entry(r, problems) for r in (rows if isinstance(rows, list) else [])) if t]
+    by_id: dict[str, dict[str, Any]] = {}
+    by_alias: dict[str, dict[str, Any]] = {}
+    by_branch: dict[str, dict[str, Any]] = {}
+    by_worktree: dict[str, dict[str, Any]] = {}
+
+    def claim(index: dict[str, dict[str, Any]], name: str, task: dict[str, Any], what: str) -> None:
+        other = index.get(name)
+        if other is not None and other is not task:
+            problems.append(f"{what} {name}: claimed by {other['id']} and by {task['id']}; {other['id']} keeps it")
+        else:
+            index[name] = task
+
+    for t in tasks:
+        if t["id"] in by_id:
+            problems.append(f"{t['id']}: listed twice; the first entry is used")
+            continue
+        by_id[t["id"]] = t
+    tasks = list(by_id.values())
+    for t in tasks:
+        own = [t["id"], t["wp_id"], t["node"], *t["aliases"], *t["folders"],
+               *(b.removeprefix("task/") for b in t["branches"] if b.startswith("task/"))]
+        for name in dict.fromkeys(n for n in own if n):
+            claim(by_alias, name, t, "name")
+        for b in t["branches"]:
+            claim(by_branch, b, t, "branch")
+        for w in t["worktrees"]:
+            claim(by_worktree, w, t, "worktree")
+    phases = raw.get("phases") if isinstance(raw.get("phases"), dict) else {}
+    data = {"file": str(ID_MAP_FILE), "version": raw.get("version"), "tasks": tasks, "by_id": by_id,
+            "by_alias": by_alias, "by_branch": by_branch, "by_worktree": by_worktree, "problems": problems,
+            "phases": {str(k): str(v) for k, v in phases.items() if MAP_PHASE_RE.match(str(k))},
+            "modified": _iso(st.st_mtime) if key[1] is not None else None}
+    _id_map_cache.update(key=key, data=data)
+    return data
+
+
+def _sub(kind: str, n: int | None) -> dict[str, Any]:
+    """A subtask of a task: a fix round, a build round or a review round. It is never a task of its own."""
+    if kind == "review":
+        return {"kind": kind, "n": n, "id": f"REV-R{n}" if n else "REV", "label": f"review R{n}" if n else "review"}
+    if kind == "fix":
+        return {"kind": kind, "n": n, "id": f"FIX{n}", "label": f"fix round {n}"}
+    return {"kind": "round", "n": n, "id": f"R{n}", "label": f"build round {n}"}
+
+
+def _resolve(name: str) -> dict[str, Any]:
+    """What a name (a branch, a records folder, the ID inside a review file name, an ID typed in) stands for.
+
+    Returns `{"id", "task", "sub", "in_map"}`: the canonical task ID and the map entry, and `sub` when the name is a
+    fix round (`<alias>-FIX<n>`), a build round (`<alias>-R<n>`) or a review round (`rev/<alias>[-R<n>]`,
+    `REV-<alias>-R<n>`) of that task. The longest alias wins, so `PH-05-CONTRACT-A1` is never read as a round of
+    `PH-05-CONTRACT`. A name the map does not know keeps its own text as ID (`in_map: False`) when it is shaped like
+    a task ID, and is empty otherwise.
+    """
+    m = _id_map()
+    raw = str(name or "").strip()
+    task = m["by_branch"].get(raw)
+    if task is not None:
+        return {"id": task["id"], "task": task, "sub": None, "in_map": True}
+    rest, review = raw, False
+    for prefix in ("task/", "rev/", "review/", "dev/"):
+        if rest.startswith(prefix):
+            rest, review = rest[len(prefix):], prefix in ("rev/", "review/")
+            break
+    if rest.startswith("REV-"):
+        rest, review = rest[4:], True
+    best: tuple[str, dict[str, Any], re.Match[str] | None] | None = None
+    for alias, entry in m["by_alias"].items():
+        if rest == alias:
+            hit = None
+        elif rest.startswith(alias + "-") and (hit := SUB_RE.match(rest[len(alias):])):
+            pass
+        else:
+            continue
+        if best is None or len(alias) > len(best[0]):
+            best = (alias, entry, hit)
+    if best is not None:
+        _alias, entry, hit = best
+        sub = None
+        if review:
+            sub = _sub("review", int(hit.group(2)) if hit and hit.group(1) == "R" else None)
+        elif hit:
+            sub = _sub("fix" if hit.group(1) == "FIX" else "round", int(hit.group(2)))
+        return {"id": entry["id"], "task": entry, "sub": sub, "in_map": True}
+    shaped = bool(WP_RE.match(rest) or LEGACY_TASK_RE.match(rest))
+    return {"id": rest if shaped else "", "task": None, "sub": _sub("review", None) if review and shaped else None,
+            "in_map": False}
+
+
+def _ids(task_id: str) -> dict[str, Any]:
+    """The names of one task for a row of any view: task ID, work-package ID, roadmap node, title."""
+    entry = _id_map()["by_id"].get(task_id)
+    if entry is None:
+        return {"task_id": task_id, "wp_id": "", "node": "", "title": "", "in_map": False,
+                "needs_map": bool(NEW_SCHEME_RE.match(task_id))}
+    return {"task_id": entry["id"], "wp_id": entry["wp_id"], "node": entry["node"], "title": entry["title"],
+            "in_map": True, "needs_map": False}
+
+
+@app.get("/api/idmap")
+def id_map() -> dict[str, Any]:
+    """Read-only: the ID map as the tool reads it, and every problem found in it."""
+    m = _id_map()
+    return {"file": m["file"], "version": m["version"], "modified": m["modified"], "tasks": m["tasks"],
+            "phases": m["phases"], "problems": m["problems"]}
+
+
+# ----------------------------------------------------------------------------------------------- source ref
+# Default rule (owner, 2026-12-16): records are read from the integration branch, live state from the worktrees.
+# The integration branch is found, never typed in: the highest `dev/PH-<NN>` git knows, as the remote has it
+# (`origin/dev/PH-05`) when there is one, because merges happen on GitHub; `main` when there is no such branch.
+# The page never fetches: it shows the commit of the ref and its date, and says when the local branch differs.
+INTEGRATION_RE = re.compile(r"^(?:[A-Za-z0-9._-]+/)?dev/PH-(\d{2})$")
+_ref_cache: dict[tuple[str, str], Any] = {}
+REF_CACHE_MAX = 400
+
+
+def _refs() -> dict[str, Any]:
+    """Every branch git knows (local and remote-tracking) with its commit and date, and the default source ref."""
+    return _snapshot("refs", _read_refs)
+
+
+def _read_refs() -> dict[str, Any]:
+    try:
+        out = _git("for-each-ref", "--format=%(refname)%09%(objectname)%09%(committerdate:iso-strict)",
+                   "refs/heads", "refs/remotes")
+    except HTTPException:
+        out = ""
+    rows: list[dict[str, Any]] = []
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3 or parts[0].endswith("/HEAD"):
+            continue
+        remote = parts[0].startswith("refs/remotes/")
+        name = parts[0].removeprefix("refs/remotes/" if remote else "refs/heads/")
+        if REF_RE.match(name):
+            rows.append({"name": name, "kind": "remote" if remote else "local", "sha": parts[1],
+                         "committed": parts[2]})
+    by_name = {r["name"]: r for r in rows}
+
+    def pick(short: str) -> str:
+        remote = next((r["name"] for r in rows if r["kind"] == "remote" and r["name"].split("/", 1)[-1] == short), "")
+        return remote or (short if short in by_name else "")
+
+    numbers = sorted({m.group(1) for r in rows if (m := INTEGRATION_RE.match(r["name"]))})
+    integration = pick(f"dev/PH-{numbers[-1]}") if numbers else ""
+    mainline = pick("main") or pick("master")
+    default = integration or mainline or (rows[0]["name"] if rows else "")
+    for r in rows:
+        resolved = _resolve(r["name"])
+        r["role"] = ("integration" if r["name"] == integration else "main" if r["name"] == mainline
+                     else "phase" if INTEGRATION_RE.match(r["name"]) else "task" if resolved["id"] else "other")
+        r["task_id"] = resolved["id"]
+    fetched = None
+    try:
+        common = Path(_git("rev-parse", "--git-common-dir").strip())
+        fetched = _iso(((common if common.is_absolute() else REPO / common) / "FETCH_HEAD").stat().st_mtime)
+    except (HTTPException, OSError):
+        pass
+    return {"refs": rows, "by_name": by_name, "default": default, "integration": integration, "mainline": mainline,
+            "fetched": fetched,
+            "rule": "records from the integration branch (the highest dev/PH-<NN>, as the remote has it; main when "
+                    "there is none); live state from the worktrees"}
+
+
+def _source(ref: str | None = None) -> dict[str, Any]:
+    """The ref the records of one answer are read from: the one asked for (it must be a branch git lists), else the
+    default. Every answer carries this block, so every view can say where its numbers came from and when."""
+    known = _refs()
+    name = (ref or "").strip() or known["default"]
+    row = known["by_name"].get(name)
+    if (ref or "").strip() and row is None:
+        raise HTTPException(status_code=400, detail="ref: not a branch this repository lists (see /api/refs)")
+
+    def sha(n: str) -> str:
+        return known["by_name"][n]["sha"] if n in known["by_name"] else ""
+
+    local = name.split("/", 1)[-1] if row and row["kind"] == "remote" else ""
+    return {"ref": name, "sha": row["sha"] if row else "", "short": row["sha"][:10] if row else "",
+            "committed": row["committed"] if row else None, "is_default": name == known["default"],
+            "default": known["default"], "integration": known["integration"],
+            "integration_sha": sha(known["integration"]), "mainline": known["mainline"],
+            "mainline_sha": sha(known["mainline"]), "fetched": known["fetched"], "read_at": _now(),
+            "local_branch": local if local in known["by_name"] else "",
+            "local_differs": bool(local in known["by_name"] and row and known["by_name"][local]["sha"] != row["sha"]),
+            "rule": known["rule"], "records": f"git objects of {name}" if row else "no branch found",
+            "live": "working trees of every checkout, and the Claude Code transcripts on this computer"}
+
+
+@app.get("/api/refs")
+def refs() -> dict[str, Any]:
+    """Read-only: the branches a view can be read from, which one is the default, and why."""
+    known = _refs()
+    return {"refs": known["refs"], "default": known["default"], "integration": known["integration"],
+            "mainline": known["mainline"], "fetched": known["fetched"], "rule": known["rule"],
+            "source": _source(None)}
+
+
+def _cached(sha: str, what: str, make: Any) -> Any:
+    """A value that depends only on a commit: computed once per commit (a commit never changes)."""
+    key = (sha, what)
+    with _lock:
+        if key in _ref_cache:
+            return _ref_cache[key]
+    value = make()
+    with _lock:
+        if len(_ref_cache) >= REF_CACHE_MAX:
+            _ref_cache.clear()
+        _ref_cache[key] = value
+    return value
+
+
+def _ref_tree(sha: str, prefix: str = "") -> list[str]:
+    """Every file path of a commit under `prefix` (empty list when the commit cannot be read)."""
+    if not sha:
+        return []
+
+    def read() -> list[str]:
+        try:
+            out = _git("-c", "core.quotepath=off", "ls-tree", "-r", "--name-only", sha, "--", *([prefix] if prefix else []))
+        except HTTPException:
+            return []
+        return [p for p in out.splitlines() if p and "\n" not in p]
+
+    return _cached(sha, "tree:" + prefix, read)
+
+
+def _ref_texts(sha: str, paths: list[str]) -> dict[str, str]:
+    """The text of several files of a commit, in one git process (`cat-file --batch`). Missing files are left out."""
+    paths = [p for p in paths if p and "\n" not in p]
+    if not sha or not paths:
+        return {}
+    request = "".join(f"{sha}:{p}\n" for p in paths).encode("utf-8")
+    try:
+        proc = subprocess.run(["git", "cat-file", "--batch"], cwd=str(REPO), input=request, capture_output=True,
+                              timeout=120, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return {}
+    data, pos, out = proc.stdout, 0, {}
+    for path in paths:
+        end = data.find(b"\n", pos)
+        if end < 0:
+            break
+        head = data[pos:end].split()
+        pos = end + 1
+        if len(head) != 3 or not head[2].isdigit():      # "<name> missing"
+            continue
+        size = int(head[2])
+        if head[1] == b"blob":
+            out[path] = data[pos:pos + size].decode("utf-8", errors="replace")
+        pos += size + 1
+    return out
+
+
+def _ref_text(sha: str, path: str) -> str | None:
+    return _ref_texts(sha, [path]).get(path)
+
+
+FILE_PATH_RE = re.compile(r"^tasks/[A-Za-z0-9][A-Za-z0-9._-]{0,80}/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.md$")
+FILE_MAX = 400_000
+
+
+@app.get("/api/file")
+def record_file(path: str, where: str = "ref", name: str = "", ref: str | None = None) -> dict[str, Any]:
+    """Read-only: the text of one record under tasks/ (a review report, a result report), from the source ref or
+    from the working tree of a checkout. Only `tasks/<folder>/<file>.md`; nothing else can be asked for."""
+    if not FILE_PATH_RE.fullmatch(path) or ".." in path:
+        raise HTTPException(status_code=400, detail="path: only tasks/<folder>/<file>.md")
+    if where == "ref":
+        src = _source(ref)
+        text = _ref_text(src["sha"], path)
+        origin = f"{src['ref']} @ {src['short']}"
+    elif where == "worktree":
+        co = next((c for c in _checkouts() if c["name"] == name), None)
+        if co is None:
+            raise HTTPException(status_code=404, detail="no such checkout")
+        root = Path(co["path"]).resolve()
+        target = (root / path).resolve()
+        if root not in target.parents:
+            raise HTTPException(status_code=400, detail="path outside the checkout")
+        try:
+            text = target.read_text(encoding="utf-8", errors="replace") if target.is_file() else None
+        except OSError:
+            text = None
+        origin = f"working tree of {co['name']} (branch {co['branch']})"
+    else:
+        raise HTTPException(status_code=400, detail="where: ref or worktree")
+    if text is None:
+        raise HTTPException(status_code=404, detail=f"{path} is not in {origin}")
+    return {"path": path, "where": where, "origin": origin, "truncated": len(text) > FILE_MAX,
+            "text": text[:FILE_MAX]}
+
+
 # ----------------------------------------------------------------------------------------------- worktrees
 def _porcelain() -> list[dict[str, Any]]:
     """Every checkout git knows (the main one first), as the key/value blocks of `git worktree list --porcelain`."""
+    return _snapshot("worktrees", _read_porcelain)
+
+
+def _read_porcelain() -> list[dict[str, Any]]:
     out = _git("worktree", "list", "--porcelain")
     items, cur = [], {}
     for line in out.splitlines() + [""]:
@@ -194,117 +613,26 @@ def _porcelain() -> list[dict[str, Any]]:
     return items
 
 
-def _list_worktrees() -> list[dict[str, Any]]:
-    items = _porcelain()
-    root = _norm(WT_ROOT.resolve())
-    result = []
-    for wt in items:
-        path = Path(str(wt.get("worktree", "")))
-        if _norm(path.parent) != root or not path.name.startswith("wt-"):
-            continue
-        name = path.name[3:]
-        branch = str(wt.get("branch", "")).removeprefix("refs/heads/") or "(detached)"
-        # A folder made by hand whose name this tool would refuse (NAME_RE) or whose path is not shell-safe is
-        # listed as foreign: shown, but with no metadata, no launch command and no actions (PR-PH-05-GOV-007).
-        foreign = not NAME_RE.match(name) or not _path_is_shell_safe(path)
-        result.append({"name": name, "path": str(path), "branch": branch,
-                       "head": str(wt.get("HEAD", ""))[:10], "foreign": foreign,
-                       "prunable": "prunable" in wt, "meta": {} if foreign else _read_meta(name)})
-    return result
-
 
 def _path_is_shell_safe(path: str | Path) -> bool:
     return not UNSAFE_PATH_RE.search(str(path))
-
-
-def _launch(path: Path) -> dict[str, str]:
-    """Per tier, the Windows Terminal command that opens a tab in the worktree and starts Claude Code there.
-
-    The folder is always passed as one double-quoted argument. A path that holds a character a shell interprets
-    inside double quotes gets no command at all (empty dict) instead of an escaped one.
-    """
-    text = str(path).rstrip("\\/")
-    if not _path_is_shell_safe(text):
-        return {}
-    return {tier: f'wt.exe -d "{text}" cmd /k claude --model {model}' for tier, model in TIER_MODEL.items()}
-
-
-def _checks(path: Path) -> dict[str, str]:
-    """PowerShell commands for the checks CI runs, to copy and run in the worktree; none if a path is unsafe."""
-    text, py = str(path).rstrip("\\/"), str(REPO / ".venv" / "Scripts" / "python.exe")
-    if not (_path_is_shell_safe(text) and _path_is_shell_safe(py)):
-        return {}
-    go = f'cd "{text}"; '
-    return {"ruff": f'{go}& "{py}" -m ruff check src tests migrations tools',
-            "openapi": f'{go}$env:PYTHONPATH="src"; & "{py}" -m peep.api.openapi --check',
-            "pytest": f'{go}$env:PYTHONPATH="src"; & "{py}" -m pytest -q tests/contracts tests/golden'}
-
-
-class WorktreeIn(BaseModel):
-    name: str = Field(description="short name; the folder becomes wt-<name>")
-    branch: str = Field(description="branch to check out; created from base if it does not exist")
-    base: str = "main"
-    wp_id: str = Field("", description="WP-<NN>-<NNN>-<TOPIC> or a legacy task ID")
-    model_tier: str = "opus"
-    mode: str = "GENERAL_PE"
-    estimate_min: int = Field(0, ge=0, le=100_000)
-    author: str = ""
 
 
 @app.get("/api/config")
 def config() -> dict[str, Any]:
     return {"repo": str(REPO), "worktree_root": str(WT_ROOT), "state": str(STATE),
             "claude_projects": str(CLAUDE_PROJECTS), "radon": HAVE_RADON, "tier_model": TIER_MODEL,
+            "id_map": str(ID_MAP_FILE), "writes": ["sign-off log (POST /api/gates)"],
             "repo_exists": (REPO / ".git").exists(), "claude_projects_exists": CLAUDE_PROJECTS.exists()}
 
 
-@app.get("/api/worktrees")
-def worktrees() -> list[dict[str, Any]]:
-    result = _list_worktrees()
-    for wt in result:
-        wt["launch"] = {} if wt["foreign"] else _launch(Path(wt["path"]))
-        wt["checks"] = {} if wt["foreign"] else _checks(Path(wt["path"]))
-    return result
+def _merge_base(path: Path, base: str, head: str = "") -> str:
+    """The merge base of a checkout's HEAD with `base`. Given the HEAD commit, it is computed once per pair of
+    commits (two commits always have the same merge base)."""
+    def read() -> str:
+        return _git("merge-base", base, "HEAD", cwd=path).strip()
 
-
-@app.post("/api/worktrees", status_code=201)
-def create_worktree(body: WorktreeIn) -> dict[str, Any]:
-    path = _wt_path(body.name)
-    branch, base = _check_ref(body.branch, "branch"), _check_ref(body.base, "base")
-    if body.wp_id and not (WP_RE.match(body.wp_id) or LEGACY_TASK_RE.match(body.wp_id)):
-        raise HTTPException(status_code=400, detail="wp_id: WP-<NN>-<NNN>-<TOPIC> or a legacy task ID")
-    if body.model_tier not in TIER_MODEL:
-        raise HTTPException(status_code=400, detail=f"model_tier: one of {sorted(TIER_MODEL)}")
-    if body.mode not in (MODE_A, MODE_B):
-        raise HTTPException(status_code=400, detail="mode: GENERAL_PE or AUTOMOTIVE_ISO26262_ASPICE")
-    if path.exists():
-        raise HTTPException(status_code=409, detail=f"{path} already exists")
-    with _lock:
-        WT_ROOT.mkdir(parents=True, exist_ok=True)
-        exists = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"],
-                                cwd=str(REPO), capture_output=True, check=False).returncode == 0
-        if exists:
-            _git("worktree", "add", "--", str(path), branch)
-        else:
-            _git("worktree", "add", "-b", branch, "--", str(path), base)
-        meta = body.model_dump()
-        meta.update(created=_now(), base_commit=_git("rev-parse", base).strip(), path=str(path))
-        _write_meta(body.name, meta)
-    return {"name": body.name, "path": str(path), "branch": branch, "launch": _launch(path), "meta": meta}
-
-
-@app.get("/api/worktrees/{name}/status")
-def worktree_status(name: str) -> dict[str, Any]:
-    path = _wt_path(name)
-    out = _git("status", "--porcelain=v1", "-b", cwd=path)
-    lines = out.splitlines()
-    header = lines[0][3:] if lines and lines[0].startswith("## ") else ""
-    files = [{"code": ln[:2], "path": ln[3:]} for ln in lines[1:]]
-    return {"name": name, "branch_line": header, "changed": len(files), "files": files[:500]}
-
-
-def _merge_base(path: Path, base: str) -> str:
-    return _git("merge-base", base, "HEAD", cwd=path).strip()
+    return _cached(base, "merge-base:" + head, read) if head else read()
 
 
 def _blocks(code: str | None) -> int:
@@ -326,11 +654,8 @@ def _complexity(code: str | None) -> int | None:
         return None
 
 
-def _diff(name: str) -> dict[str, Any]:
-    path = _wt_path(name)
-    meta = _read_meta(name)
-    base = meta.get("base_commit") or meta.get("base") or "main"
-    mb = _merge_base(path, base)
+def _diff(path: Path, mb: str) -> dict[str, Any]:
+    """Lines and complexity changed in a checkout since commit `mb` (committed and uncommitted work)."""
     # merge base against the working tree: committed and uncommitted changes of this task
     numstat = _git("diff", "--numstat", "-M", mb, cwd=path)
     files, added, deleted = [], 0, 0
@@ -377,31 +702,10 @@ def _diff(name: str) -> dict[str, Any]:
                 cc_after, cc_files = cc_after + after, cc_files + 1
                 blk_after += _blocks(text)
         files.append(entry)
-    return {"name": name, "merge_base": mb[:10], "files": files, "added": added, "deleted": deleted,
+    return {"merge_base": mb[:10], "files": files, "added": added, "deleted": deleted,
             "complexity": {"available": HAVE_RADON, "files": cc_files, "before": cc_before,
                            "after": cc_after, "delta": cc_after - cc_before,
                            "blocks_before": blk_before, "blocks_after": blk_after}}
-
-
-@app.get("/api/worktrees/{name}/diff")
-def worktree_diff(name: str) -> dict[str, Any]:
-    return _diff(name)
-
-
-@app.delete("/api/worktrees/{name}")
-def delete_worktree(name: str, request: Request) -> dict[str, Any]:
-    path = _wt_path(name)
-    if request.headers.get("x-confirm-name") != name:
-        raise HTTPException(status_code=400, detail="send header X-Confirm-Name with the worktree name")
-    with _lock:
-        # never --force: git refuses when the worktree has uncommitted or untracked changes
-        _git("worktree", "remove", "--", str(path))
-        meta_file = _meta_path(name)
-        if meta_file.exists():
-            archive = STATE / "tasks" / "removed"
-            archive.mkdir(parents=True, exist_ok=True)
-            meta_file.replace(archive / f"{name}-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}.json")
-    return {"removed": str(path), "branch_kept": True}
 
 
 # ----------------------------------------------------------------------------------------------- transcripts
@@ -657,54 +961,99 @@ def sessions(worktree: str | None = None) -> list[dict[str, Any]]:
             for s in sorted(chosen, key=lambda s: s["start"] or 0, reverse=True)]
 
 
+def _diff_base(path: Path, src: dict[str, Any], head: str = "") -> str:
+    """Where a checkout's own work starts: its merge base with the integration ref (else the main ref)."""
+    for sha in (src.get("integration_sha"), src.get("mainline_sha")):
+        if sha:
+            try:
+                return _merge_base(path, sha, head)
+            except HTTPException:
+                continue
+    return ""
+
+
+def _checkout_diff(co: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
+    """What one checkout holds ahead of the integration ref: `{"diff": …}` or `{"error": …}`.
+
+    A checkout with nothing uncommitted holds exactly its HEAD commit, so its diff is kept per (HEAD, merge base);
+    one with uncommitted work is measured again on every reading."""
+    path = Path(co["path"])
+    try:
+        base = _diff_base(path, src, co.get("head", ""))
+        if not base:
+            raise HTTPException(status_code=409, detail="no integration or main ref to measure against")
+        state = _git_state(path)
+        if co.get("head") and not state.get("error") and not state.get("uncommitted"):
+            return {"diff": _cached(base, f"diff:{co['head']}:{path}", lambda: _diff(path, base))}
+        return {"diff": _diff(path, base)}
+    except (HTTPException, OSError, subprocess.TimeoutExpired) as exc:
+        return {"error": f"{co['name']}: {str(getattr(exc, 'detail', exc))[:200]}"}
+
+
 @app.get("/api/benchmarks")
-def benchmarks() -> list[dict[str, Any]]:
+def benchmarks(ref: str | None = None) -> dict[str, Any]:
+    """Read-only: per task ID of the map, what its checkouts cost and produced (every checkout of the task and of
+    its fix and review rounds counts for the task; a checkout the map does not know is its own row, marked)."""
+    src = _source(ref)
     all_s = _sessions()
+    groups: dict[str, dict[str, Any]] = {}
+    cos = _checkouts()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        diffs = dict(zip((c["path"] for c in cos), pool.map(lambda c: _checkout_diff(c, src), cos), strict=True))
+    for co in cos:
+        key = co["task_id"] or f"(no task) {co['branch']}"
+        groups.setdefault(key, {"cos": [], "task_id": co["task_id"]})["cos"].append(co)
     rows = []
-    for wt in _list_worktrees():
-        ss = _sessions_for(Path(wt["path"]), all_s)
+    for key, g in groups.items():
+        ss: list[dict[str, Any]] = []
+        diff_summary: dict[str, Any] = {"added": 0, "deleted": 0, "files": 0, "errors": [],
+                                        "complexity": {"available": HAVE_RADON, "files": 0, "before": 0, "after": 0,
+                                                       "delta": 0, "blocks_before": 0, "blocks_after": 0}}
+        for co in g["cos"]:
+            ss.extend(_sessions_for(Path(co["path"]), all_s))
+            measured = diffs[co["path"]]
+            if "error" in measured:
+                diff_summary["errors"].append(measured["error"])
+                continue
+            d = measured["diff"]
+            diff_summary["added"] += d["added"]
+            diff_summary["deleted"] += d["deleted"]
+            diff_summary["files"] += len(d["files"])
+            for k in ("files", "before", "after", "delta", "blocks_before", "blocks_after"):
+                diff_summary["complexity"][k] += d["complexity"][k]
         total = _merge([{"times": [], "urls": s["urls"], "searches": s["searches"], "tokens": s["tokens"],
                          "models": s["models"], "tools": s["tools"]} for s in ss])
         starts = [s["start"] for s in ss if s["start"]]
         ends = [s["end"] for s in ss if s["end"]]
-        try:
-            diff = _diff(wt["name"])
-            diff_summary = {"added": diff["added"], "deleted": diff["deleted"], "files": len(diff["files"]),
-                            "complexity": diff["complexity"]}
-        except HTTPException as exc:
-            diff_summary = {"error": exc.detail}
-        meta = wt["meta"]
-        used_tiers = sorted(total["tokens"])
-        planned = meta.get("model_tier", "")
+        planned = next((c["planned_tier"] for c in g["cos"] if c["planned_tier"]), "")
         mix = _model_mix(total["tokens"], planned)
+        ids = _ids(g["task_id"]) if g["task_id"] else {"task_id": "", "wp_id": "", "node": "", "title": "",
+                                                       "in_map": False, "needs_map": False}
         rows.append({
-            "name": wt["name"], "branch": wt["branch"], "wp_id": meta.get("wp_id", ""),
-            "foreign": wt["foreign"], "planned_tier": planned, "used_tiers": used_tiers,
+            "name": key, **ids,
+            "checkouts": [{"name": c["name"], "branch": c["branch"], "sub": c["sub"]["id"] if c["sub"] else ""}
+                          for c in g["cos"]],
+            "planned_tier": planned, "used_tiers": sorted(total["tokens"]),
             "tier_share": mix["share"], "dominant_tier": mix["dominant"], "planned_share": mix["planned_share"],
             "lower_tier_share": mix["lower_tier_share"],
             "tier_mismatch": mix["mismatch"], "tier_mismatch_reason": mix["reason"],
-            "mode": meta.get("mode", ""), "sessions": len(ss), "session_ids": [s["session_id"] for s in ss],
-            "estimate_min": meta.get("estimate_min", 0),
+            "mode": next((c["mode"] for c in g["cos"] if c["mode"]), ""), "sessions": len(ss),
+            "session_ids": [s["session_id"] for s in ss],
+            "estimate_min": next((c["estimate_min"] for c in g["cos"] if c["estimate_min"]), 0),
             "active_min": round(sum(s["active_s"] for s in ss) / 60, 1),
             "wall_min": round((max(ends) - min(starts)) / 60, 1) if starts and ends else 0,
             "first": _iso(min(starts)) if starts else None, "last": _iso(max(ends)) if ends else None,
             "tokens": total["tokens"], "models": total["models"], "urls": sorted(set(total["urls"])),
             "searches": sorted(set(total["searches"])), "tools": total["tools"], "diff": diff_summary,
         })
-    return rows
+    rows.sort(key=lambda r: (not r["in_map"], _natural(r["name"])))
+    return {"source": src, "measured_against": src["integration"] or src["mainline"], "rows": rows}
 
 
 # ----------------------------------------------------------------------------------------------- reviews
-def _review_files() -> list[tuple[str, Path]]:
-    places = [("main", REPO)] + [(wt["name"], Path(wt["path"])) for wt in _list_worktrees()]
-    found = []
-    for where, root in places:
-        tasks = root / "tasks"
-        if not tasks.exists():
-            continue
-        for pattern in ("REV-*-R*.md", "REVIEW_claude_*_r*.md"):
-            found.extend((where, f) for f in tasks.glob(f"*/{pattern}"))
-    return found
+REVIEW_FILE_RE = re.compile(r"^(?:REV-(?P<new>.+)-R(?P<n>\d+)|REVIEW_claude_(?P<old>.+)_r(?P<m>\d+))\.md$")
+NODE_RESULT_RE = re.compile(r"^(?P<node>[A-Z][A-Z0-9]{0,7}-\d{1,3})-RESULT[A-Za-z0-9_.-]*\.md$")
+_live_review_cache: dict[str, tuple[int, int, str, dict[str, Any]]] = {}
 
 
 def _verdict_word(cell: str) -> str | None:
@@ -716,14 +1065,18 @@ def _verdict_word(cell: str) -> str | None:
 def _verdict(text: str) -> str | None:
     """The review's explicit overall verdict, or None.
 
-    Read only where a report states its verdict, in this order: a `Gate status:` line (REV-*.md, ADR-089); the
+    Read only where a report states its verdict, in this order: a `Gate status: …` line (REV-*.md, ADR-089); the
     `| Outcome | … |` or `| Verdict | … |` row of the header table; an `Outcome:` or `Verdict:` line; the first
     line under a `## Verdict` / `## Outcome` heading (legacy reports). The first of these places that exists
     rules, even if it holds no verdict word. A verdict word that merely occurs somewhere in the text (a
     quotation, a finding, an earlier round) is never taken (PR-PH-05-GOV-010 b).
+
+    A heading is not a verdict line (R4-FND-003): `## 6. Gate status` above `Gate status: PASS` used to be taken as
+    the place and, holding no verdict word, made a PASS report read as "no explicit verdict". The `Gate status`
+    line therefore needs its colon, and a heading line is never that line.
     """
-    lead = r"^[\s>*_#\d.-]*"
-    for pattern in (lead + r"Gate status\b[^\n]*", r"^\|\s*\**(?:Outcome|Verdict)\**\s*\|([^\n]*)",
+    lead = r"^(?!\s*#)[\s>*_\d.-]*"
+    for pattern in (lead + r"Gate status\**\s*:[^\n]*", r"^\|\s*\**(?:Outcome|Verdict)\**\s*\|([^\n]*)",
                     lead + r"(?:Outcome|Verdict)\**\s*:[^\n]*", r"^#+\s*(?:Verdict|Outcome)\s*\n+([^\n]+)"):
         m = re.search(pattern, text, re.MULTILINE)
         if m:
@@ -731,8 +1084,26 @@ def _verdict(text: str) -> str | None:
     return None
 
 
-def _parse_review(path: Path) -> dict[str, Any]:
-    text = path.read_text(encoding="utf-8", errors="replace")
+def _round(file: str) -> int:
+    m = re.search(r"[-_][rR](\d+)\.md$", file)
+    return int(m.group(1)) if m else 0
+
+
+def _review_owner(folder: str, file: str) -> dict[str, Any]:
+    """The task a review file belongs to: the ID in its own name when the map knows it (so a review filed in the
+    stage folder, or in a folder named after the worktree, lands on its task), else the task of its folder."""
+    m = REVIEW_FILE_RE.match(file)
+    if m:
+        named = _resolve(m.group("new") or m.group("old"))
+        if named["in_map"]:
+            return named
+    by_folder = _resolve(folder)
+    return by_folder if by_folder["id"] else {"id": folder, "task": None, "sub": None, "in_map": False}
+
+
+def _parse_review_text(text: str, path: str) -> dict[str, Any]:
+    """One review report (`path` = tasks/<folder>/<file>): its findings, its verdict and the names of its task."""
+    folder, file = path.split("/")[-2], path.split("/")[-1]
     findings = []
     for line in text.splitlines():
         m = FINDING_RE.match(line.strip())
@@ -750,40 +1121,102 @@ def _parse_review(path: Path) -> dict[str, Any]:
                          "legacy_severity": severity_raw,
                          "location": cells[1] if len(cells) > 1 else "",
                          "description": cells[2] if len(cells) > 2 else "", "status": status})
-    gate = _verdict(text)
+    owner = _review_owner(folder, file)
+    n = _round(file)
     open_bm = sum(1 for f in findings if f["status"] == "Open" and f["severity"] in ("Blocker", "Major"))
-    return {"file": path.name, "task": path.parent.name, "findings": findings, "gate": gate,
-            "modified": _iso(path.stat().st_mtime),
+    return {"file": file, "path": path, "folder": folder, "task": owner["id"], **_ids(owner["id"]), "round": n,
+            "round_id": f"R{n}" if n else "", "findings": findings, "gate": _verdict(text),
             "open_blocker_major": open_bm,
-            "counts": {s: sum(1 for f in findings if f["severity"] == s)
-                       for s in ("Blocker", "Major", "Minor")}}
+            "counts": {s: sum(1 for f in findings if f["severity"] == s) for s in ("Blocker", "Major", "Minor")}}
+
+
+def _parse_review(path: Path) -> dict[str, Any]:
+    """A review report on disk (used for a file in a working tree)."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return {**_parse_review_text(text, f"tasks/{path.parent.name}/{path.name}"), "modified": _iso(path.stat().st_mtime)}
+
+
+def _is_review_path(path: str) -> bool:
+    parts = path.split("/")
+    return len(parts) == 3 and parts[0] == "tasks" and bool(REVIEW_FILE_RE.match(parts[2]))
+
+
+def _reviews(src: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every review report: the records of the source ref, and — as live state — any report in a working tree that
+    the ref does not hold in the same words (not committed yet, or committed on a branch that is not merged).
+
+    Sorted by task, then round; within one round the ref's copy comes before a working tree's, and a file in the
+    task's own folder before one filed elsewhere, so "the latest round" is the same file on every call.
+    """
+    sha = src["sha"]
+    map_key = _id_map_cache.get("key")
+
+    def from_ref() -> dict[str, Any]:
+        paths = [p for p in _ref_tree(sha, "tasks") if _is_review_path(p)]
+        texts = _ref_texts(sha, paths)
+        return {p: (hashlib.sha256(t.encode("utf-8")).hexdigest(), _parse_review_text(t, p))
+                for p, t in texts.items()}
+
+    recorded = _cached(sha, f"reviews:{map_key}", from_ref) if sha else {}
+    out = [{**r, "where": "ref", "where_name": src["ref"], "modified": None} for _d, r in recorded.values()]
+    for co in _checkouts():
+        tasks = Path(co["path"]) / "tasks"
+        if not tasks.is_dir():
+            continue
+        for pattern in ("REV-*-R*.md", "REVIEW_claude_*_r*.md"):
+            for f in tasks.glob(f"*/{pattern}"):
+                rel = f"tasks/{f.parent.name}/{f.name}"
+                try:
+                    st = f.stat()
+                    hit = _live_review_cache.get(str(f))
+                    if hit is None or hit[:2] != (st.st_mtime_ns, st.st_size) or hit[3].get("_map") != map_key:
+                        text = f.read_text(encoding="utf-8", errors="replace")
+                        parsed = {**_parse_review_text(text, rel), "modified": _iso(st.st_mtime), "_map": map_key}
+                        hit = (st.st_mtime_ns, st.st_size, hashlib.sha256(text.encode("utf-8")).hexdigest(), parsed)
+                        _live_review_cache[str(f)] = hit
+                except OSError:
+                    continue
+                if rel in recorded and recorded[rel][0] == hit[2]:
+                    continue                        # the working tree holds the record itself
+                out.append({**{k: v for k, v in hit[3].items() if k != "_map"}, "where": "worktree",
+                            "where_name": co["name"]})
+    seen: set[tuple[str, str]] = set()
+    unique = []
+    for r in sorted(out, key=lambda r: (r["task"], r["round"], r["where"] != "ref", r["folder"] != r["task"],
+                                        r["path"], r["where_name"])):
+        digest = (r["path"], json.dumps(r["findings"], sort_keys=True) + str(r["gate"]))
+        if r["where"] == "worktree" and digest in seen:
+            continue                                # the same unmerged file checked out in several worktrees
+        seen.add(digest)
+        unique.append({**r, "key": f"{r['where']}|{r['where_name']}|{r['path']}"})
+    return unique
 
 
 @app.get("/api/reviews")
-def reviews() -> list[dict[str, Any]]:
-    out = []
-    for where, f in _review_files():
-        try:
-            out.append({"where": where, "path": str(f), **_parse_review(f)})
-        except OSError:
-            continue
-    return sorted(out, key=lambda r: (r["task"], _round(r["file"]), r["where"] != "main"))
-
-
-def _round(file: str) -> int:
-    m = re.search(r"[-_][rR](\d+)\.md$", file)
-    return int(m.group(1)) if m else 0
+def reviews(ref: str | None = None) -> dict[str, Any]:
+    src = _source(ref)
+    return {"source": src, "reviews": _reviews(src)}
 
 
 # ----------------------------------------------------------------------------------------------- human gate
+SIGNER_MAX = 80
+
+
 class GateIn(BaseModel):
     wp_id: str
     decision: str = Field(description="APPROVE or REJECT")
-    signer: str = Field(min_length=2, max_length=80)
-    mode: str = Field("", description="only when no worktree is linked: the signer states GENERAL_PE")
-    worktree: str = Field("", description="optional; must be a worktree linked to the work package")
+    signer: str = Field("", max_length=400)
+    mode: str = Field("", description="only when no mode is recorded: the signer states GENERAL_PE")
+    worktree: str = Field("", description="optional; must be a checkout linked to the task")
     review_file: str = Field("", description="optional; must be the latest review round, never an older one")
     note: str = Field("", max_length=2000)
+
+
+def _signer_name(value: str) -> str:
+    """The signer as recorded: white space collapsed and trimmed. Empty when it does not name a person: at least
+    two characters and one letter, at most 80 (R4-FND-001: a name of blanks was recorded as an empty signer)."""
+    name = " ".join(str(value or "").split())
+    return name if 2 <= len(name) <= SIGNER_MAX and any(ch.isalpha() for ch in name) else ""
 
 
 def _gates_file() -> Path:
@@ -798,16 +1231,23 @@ def gates() -> list[dict[str, Any]]:
     rows = []
     for line in f.read_text(encoding="utf-8").splitlines():
         try:
-            rows.append(json.loads(line))
+            row = json.loads(line)
         except json.JSONDecodeError:
             continue
+        if isinstance(row, dict):
+            tid = _resolve(str(row.get("task_id") or row.get("wp_id") or ""))["id"] or str(row.get("wp_id") or "")
+            ids = _ids(tid)
+            rows.append({**row, "task_id": tid, "work_package_id": ids["wp_id"], "node": ids["node"],
+                         "signer_missing": not _signer_name(str(row.get("signer", "")))})
     return rows[::-1]
 
 
 def _check_wp(wp_id: str) -> str:
+    """A task named in a request: checked for shape, then resolved through the ID map (any alias gives the task)."""
     if not (WP_RE.match(wp_id) or LEGACY_TASK_RE.match(wp_id)):
         raise HTTPException(status_code=400, detail="wp_id: WP-<NN>-<NNN>-<TOPIC> or a legacy task ID")
-    return wp_id
+    resolved = _resolve(wp_id)
+    return resolved["id"] if resolved["in_map"] and not resolved["sub"] else wp_id
 
 
 def _same_person(a: str, b: str) -> bool:
@@ -816,53 +1256,122 @@ def _same_person(a: str, b: str) -> bool:
     return bool(norm(a)) and norm(a) == norm(b)
 
 
-def _removed_modes(wp_id: str) -> set[str]:
-    """Modes of worktrees of this work package that were removed (their metadata is archived, never deleted)."""
+def _removed_modes(task_id: str) -> set[str]:
+    """Modes recorded for worktrees of this task that are gone: those an earlier version of the tool removed (it
+    archived their metadata) and those removed with git since (their metadata file is still there, the worktree is
+    not). A task that was Mode B stays Mode B when its worktree goes."""
     modes = set()
-    folder = STATE / "tasks" / "removed"
-    for f in folder.glob("*.json") if folder.exists() else ():
+    folder = STATE / "tasks"
+    present = {c["name"] for c in _checkouts()}
+    gone = [f for f in (folder.glob("*.json") if folder.exists() else ()) if f"wt-{f.stem}" not in present]
+    for f in [*gone, *((folder / "removed").glob("*.json") if (folder / "removed").exists() else ())]:
         try:
             meta = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if isinstance(meta, dict) and meta.get("wp_id") == wp_id:
+        if isinstance(meta, dict) and _resolve(str(meta.get("wp_id", "")))["id"] == task_id:
             modes.add(str(meta.get("mode", "")))
     return modes
 
 
-def _gate_check(wp_id: str, signer: str = "", declared_mode: str = "") -> dict[str, Any]:
-    """Every condition of the Human Gate for one work package, judged by the server (owner answer Q3 a).
+def _owned(sha: str) -> dict[str, set[str]]:
+    """Per task ID, the record files of one commit that belong to it (`tasks/<folder>/<file>` paths)."""
+    def read() -> dict[str, set[str]]:
+        out: dict[str, set[str]] = {}
+        for p in _ref_tree(sha, "tasks"):
+            owner = _record_owner(p)
+            if owner:
+                out.setdefault(owner, set()).add(p)
+        return out
+    return _cached(sha, f"owned:{_id_map_cache.get('key')}", read) if sha else {}
 
-    The caller chooses nothing but the work package and the signer's name:
-      * the review judged is always the latest round found for the work package;
+
+def _record_owner(path: str) -> str:
+    """The task a record file under tasks/ belongs to: a review report or `<NODE>-RESULT…md` names its task in its
+    own file name; every other file belongs to the task of its folder (a fix-round folder to its parent task)."""
+    parts = path.split("/")
+    if len(parts) != 3 or parts[0] != "tasks" or parts[1] == "templates":
+        return ""
+    folder, file = parts[1], parts[2]
+    if REVIEW_FILE_RE.match(file):
+        return _review_owner(folder, file)["id"]
+    m = NODE_RESULT_RE.match(file)
+    if m and m.group("node") in _id_map()["by_alias"]:
+        return _id_map()["by_alias"][m.group("node")]["id"]
+    resolved = _resolve(folder)
+    if resolved["id"]:
+        return resolved["id"]
+    return folder if WP_RE.match(folder) or LEGACY_TASK_RE.match(folder) else ""
+
+
+def _is_result(path: str) -> bool:
+    name = path.split("/")[-1]
+    return bool(RESULT_RE.match(name) or NODE_RESULT_RE.match(name))
+
+
+def _on_ref(task_id: str, sha: str) -> bool:
+    """Is the task on a ref? A task of the map: its result report is there, or every file the map names as its
+    record. Any other task (S0–S4): any record of it is."""
+    if not sha:
+        return False
+    files = _owned(sha).get(task_id, set())
+    entry = _id_map()["by_id"].get(task_id)
+    if entry is None or entry["kind"] == "stage":
+        return bool(files)
+    if any(_is_result(p) for p in files):
+        return True
+    # a task without a records folder: the files the map names as its record (an ADR, for one) are all there
+    tree = _cached(sha, "treeset", lambda: frozenset(_ref_tree(sha)))
+    return bool(entry["records"]) and all(p in tree for p in entry["records"])
+
+
+def _linked(task_id: str, cos: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """The checkouts that work on a task itself (not on a fix or review round of it)."""
+    return [c for c in (_checkouts() if cos is None else cos) if c["task_id"] == task_id and not c["sub"]]
+
+
+def _gate_check(task_id: str, signer: str = "", declared_mode: str = "",
+                src: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Every condition of the Human Gate for one task, judged by the server (owner answer Q3 a).
+
+    The caller chooses nothing but the task and the signer's name:
+      * the review judged is always the latest round found for the task (records of the source ref, then live
+        copies in the working trees);
       * it must carry an explicit accepting verdict (ACCEPTING_VERDICTS) and 0 open Blocker/Major findings;
-      * the compliance mode comes from the worktrees linked to the work package (Mode B if any is, or was);
-      * Mode B needs a linked worktree whose folder exists, a recorded author on every linked worktree, and a
-        signer who is none of the authors; if any of these cannot be verified the gate stays closed;
-      * with no linked worktree the mode is unknown: the signer must state GENERAL_PE, and Mode B is refused.
+      * the compliance mode comes from the records: the metadata of a linked checkout or the ID map (Mode B if any
+        says so, or said so);
+      * Mode B needs a linked checkout whose folder exists, a recorded author, and a signer who is none of the
+        authors; if any of these cannot be verified the gate stays closed;
+      * with no recorded mode the signer must state GENERAL_PE, and Mode B is refused;
+      * a person signs: the name, trimmed, has 2 to 80 characters and at least one letter. This holds for every
+        decision that is recorded, APPROVE and REJECT alike.
     """
-    revs = [r for r in reviews() if r["task"] == wp_id]
-    latest = revs[-1] if revs else None          # sorted by round, a worktree's copy after main's
-    linked = [w for w in _list_worktrees() if not w["foreign"] and w["meta"].get("wp_id") == wp_id]
-    modes = {str(w["meta"].get("mode", "")) for w in linked}
-    was_b = MODE_B in _removed_modes(wp_id)
-    if MODE_B in modes or was_b or (not linked and declared_mode == MODE_B):
+    src = src or _source(None)
+    entry = _id_map()["by_id"].get(task_id)
+    revs = [r for r in _reviews(src) if r["task"] == task_id]
+    latest = revs[-1] if revs else None
+    linked = _linked(task_id)
+    recorded = {c["mode"] for c in linked} | {entry["mode"] if entry else ""}
+    recorded.discard("")
+    was_b = MODE_B in _removed_modes(task_id)
+    if MODE_B in recorded or was_b or (not recorded and declared_mode == MODE_B):
         mode = MODE_B
-    elif (linked and modes <= {MODE_A}) or (not linked and declared_mode == MODE_A):
+    elif recorded or declared_mode == MODE_A:
         mode = MODE_A
     else:
         mode = ""
-    mode_source = "worktree" if linked else "removed worktree" if was_b else "declared" if mode else ""
-    authors = sorted({str(w["meta"].get("author", "")).strip() for w in linked} - {""})
-    signer = signer.strip()
+    mode_source = ("worktree" if any(c["mode"] for c in linked) else "ID map" if entry and entry["mode"]
+                   else "removed worktree" if was_b else "declared" if mode else "")
+    authors = sorted(({c["author"] for c in linked} | {entry["author"] if entry else ""}) - {""})
+    signer = _signer_name(signer)
     checks: list[dict[str, Any]] = []
 
     def add(key: str, label: str, ok: bool, detail: str) -> None:
         checks.append({"key": key, "label": label, "ok": ok, "detail": detail})
 
     add("review", "A review report exists", latest is not None,
-        f"latest round: {latest['file']} ({latest['where']})" if latest
-        else f"no REV-*-R<N>.md or REVIEW_claude_*_r<N>.md under tasks/{wp_id}/")
+        f"latest round: {latest['file']} ({latest['where_name']})" if latest
+        else f"no REV-*-R<N>.md or REVIEW_claude_*_r<N>.md for {task_id}")
     verdict = latest["gate"] if latest else None
     add("verdict", "The latest review's verdict is PASS or ACCEPT", verdict in ACCEPTING_VERDICTS,
         (verdict or "no explicit verdict line (Gate status: / Outcome)") if latest else "no review")
@@ -871,42 +1380,52 @@ def _gate_check(wp_id: str, signer: str = "", declared_mode: str = "") -> dict[s
         f"{n_open} open" if latest else "no review")
     add("mode", "The compliance mode is known", bool(mode),
         f"{mode} (from: {mode_source})" if mode
-        else "a linked worktree has no recorded mode" if linked
-        else "no worktree is linked to this work package: state GENERAL_PE to sign it as Mode A")
+        else "no mode is recorded for this task: state GENERAL_PE to sign it as Mode A")
     if mode == MODE_B:
-        present = [w for w in linked if not w["prunable"] and Path(w["path"]).is_dir()]
+        present = [c for c in linked if not c["prunable"] and Path(c["path"]).is_dir()]
         add("task_folder", "Mode B: the task folder (linked worktree) can be verified",
             bool(linked) and len(present) == len(linked),
-            ", ".join("wt-" + w["name"] for w in present) if linked and len(present) == len(linked)
+            ", ".join(c["name"] for c in present) if linked and len(present) == len(linked)
             else "no linked worktree" if not linked else "a linked worktree folder is missing")
-        missing = [w["name"] for w in linked if not str(w["meta"].get("author", "")).strip()]
-        author_known = bool(linked) and not missing
+        missing = [] if entry and entry["author"] else [c["name"] for c in linked if not c["author"]]
+        author_known = bool(linked) and bool(authors) and not missing
         add("author", "Mode B: the author is recorded", author_known,
             "author: " + ", ".join(authors) if author_known
-            else "no linked worktree" if not linked else "no author recorded for wt-" + ", wt-".join(missing))
+            else "no linked worktree" if not linked else "no author recorded for " + ", ".join(missing or ["this task"]))
         independent = author_known and bool(signer) and not any(_same_person(a, signer) for a in authors)
         add("independence", "Mode B: Author != Approver (I3)", independent,
             "the signer is not an author" if independent
             else "cannot be verified" if not author_known
             else "type the signer's name" if not signer else "the author cannot sign the gate (I3)")
-    add("signer", "A person signs", len(signer) >= 2, signer or "type your name")
+    add("signer", "A person signs", bool(signer), signer or "type your name (2 to 80 characters, at least one letter)")
     blockers = [f"{c['label']}: {c['detail']}" for c in checks if not c["ok"]]
-    # Read-only note for the page: work whose records are on main was merged by the owner, so nothing waits here.
-    merged = any(p.startswith(f"tasks/{wp_id}/") for p in _main_task_files())
-    return {"merged": merged, "wp_id": wp_id, "mode": mode, "mode_source": mode_source, "authors": authors,
-            "worktrees": [w["name"] for w in linked],
-            "review_file": latest["file"] if latest else "", "review_where": latest["where"] if latest else "",
-            "review_round": _round(latest["file"]) if latest else 0, "verdict": verdict,
-            "open_blocker_major": n_open, "rounds": len(revs),
+    # Read-only notes for the page: where the task's records already are. Neither is a sign-off.
+    merged = _on_ref(task_id, src["mainline_sha"])
+    integrated = not merged and _on_ref(task_id, src["integration_sha"])
+    reviewed = latest is not None and verdict in ACCEPTING_VERDICTS and n_open == 0
+    signed = [g for g in gates() if g.get("task_id") == task_id]
+    return {"merged": merged, "integrated": integrated, "reviewed": reviewed,
+            "last_sign_off": {k: signed[0].get(k) for k in ("decision", "signer", "signed_at", "review_file")}
+            if signed else None,
+            **_ids(task_id), "wp_id": task_id, "work_package_id": _ids(task_id)["wp_id"],
+            "mode": mode, "mode_source": mode_source, "authors": authors, "signer": signer,
+            "worktrees": [c["name"] for c in linked],
+            "review_file": latest["file"] if latest else "", "review_path": latest["path"] if latest else "",
+            "review_where": latest["where"] if latest else "", "review_where_name": latest["where_name"] if latest else "",
+            "review_round": latest["round"] if latest else 0, "verdict": verdict,
+            "open_blocker_major": n_open, "rounds": len(revs), "source": src,
             "checks": checks, "blockers": blockers, "ready": not blockers}
 
 
 @app.get("/api/gates/check")
 def gate_check(wp_id: str, signer: str = "", mode: str = "") -> dict[str, Any]:
-    """Read-only: what an APPROVE for this work package would be judged on, and whether it would be recorded."""
+    """Read-only: what an APPROVE for this task would be judged on, and whether it would be recorded.
+
+    Always judged on the default source (the integration branch and the working trees): the source-ref selector of
+    the page cannot steer a sign-off to an older or a task-branch copy of a review."""
     if mode not in ("", MODE_A, MODE_B):
         raise HTTPException(status_code=400, detail="mode: GENERAL_PE or AUTOMOTIVE_ISO26262_ASPICE")
-    return _gate_check(_check_wp(wp_id), signer[:80], mode)
+    return _gate_check(_check_wp(wp_id), signer[:400], mode, _source(None))
 
 
 @app.post("/api/gates", status_code=201)
@@ -915,21 +1434,31 @@ def sign_gate(body: GateIn) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="decision: APPROVE or REJECT")
     if body.mode not in ("", MODE_A, MODE_B):
         raise HTTPException(status_code=400, detail="mode: GENERAL_PE or AUTOMOTIVE_ISO26262_ASPICE")
-    state = _gate_check(_check_wp(body.wp_id), body.signer, body.mode)
+    task_id = _check_wp(body.wp_id)
+    signer = _signer_name(body.signer)
+    if not signer:      # before anything else, for every decision: nothing is ever recorded without a signer
+        raise HTTPException(status_code=422, detail=(
+            "signer: a person's name is required (2 to 80 characters, at least one letter); "
+            "no decision is recorded without a signer"))
+    state = _gate_check(task_id, signer, body.mode, _source(None))
     if body.decision == "APPROVE":
         # the caller cannot steer the check: a named review or worktree must be the one the server judged
         if body.review_file and body.review_file != state["review_file"]:
             raise HTTPException(status_code=409, detail=(
                 f"{body.review_file} is not the latest review round; the gate is judged on "
                 f"{state['review_file'] or 'the latest review (none found)'}"))
-        if body.worktree and body.worktree not in state["worktrees"]:
-            raise HTTPException(status_code=409, detail=f"worktree {body.worktree} is not linked to {body.wp_id}")
+        if body.worktree and not {body.worktree, "wt-" + body.worktree} & set(state["worktrees"]):
+            raise HTTPException(status_code=409, detail=f"worktree {body.worktree} is not linked to {task_id}")
         if not state["ready"]:
             raise HTTPException(status_code=409, detail="gate closed — " + "; ".join(state["blockers"]))
-    record = {"wp_id": body.wp_id, "decision": body.decision, "signer": body.signer.strip(), "note": body.note,
+    record = {"wp_id": task_id, "task_id": task_id, "work_package_id": state["work_package_id"],
+              "node": state["node"], "decision": body.decision, "signer": signer, "note": body.note,
               "mode": state["mode"], "mode_source": state["mode_source"], "worktrees": state["worktrees"],
-              "authors": state["authors"], "review_file": state["review_file"], "verdict": state["verdict"],
-              "open_blocker_major": state["open_blocker_major"], "signed_at": _now()}
+              "authors": state["authors"], "review_file": state["review_file"],
+              "review_path": state["review_path"], "review_round": state["review_round"],
+              "review_where": state["review_where"], "review_where_name": state["review_where_name"],
+              "verdict": state["verdict"], "open_blocker_major": state["open_blocker_major"],
+              "source_ref": state["source"]["ref"], "source_sha": state["source"]["short"], "signed_at": _now()}
     with _lock:
         STATE.mkdir(parents=True, exist_ok=True)
         with _gates_file().open("a", encoding="utf-8") as fh:  # append-only
@@ -939,26 +1468,7 @@ def sign_gate(body: GateIn) -> dict[str, Any]:
 
 # ----------------------------------------------------------------------------------------------- overview
 V_STAGES = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS")
-
-
-def _task_folder_files(wp_id: str, roots: list[Path]) -> set[str]:
-    names: set[str] = set()
-    for root in roots:
-        folder = root / "tasks" / wp_id
-        if folder.is_dir():
-            names.update(f.name for f in folder.iterdir() if f.is_file())
-    return names
-
-
-def _has_work(wt: dict[str, Any]) -> bool:
-    """Commits on the branch since its base, or uncommitted changes, in a worktree."""
-    base = wt["meta"].get("base_commit") or wt["meta"].get("base") or "main"
-    path = Path(wt["path"])
-    try:
-        ahead = int(_git("rev-list", "--count", f"{base}..HEAD", cwd=path).strip() or 0)
-        return ahead > 0 or bool(_git("status", "--porcelain=v1", cwd=path).strip())
-    except (HTTPException, ValueError, OSError):
-        return False
+V_ENDS = ("RELEASED", "MERGED")     # after the V: an APPROVE sign-off recorded here / its records on main
 
 
 def _stage_of(facts: dict[str, bool]) -> str:
@@ -972,6 +1482,7 @@ def _stage_of(facts: dict[str, bool]) -> str:
       review, verdict not accepting         -> V-INT    (rework and re-review)
       accepting review, no APPROVE sign-off -> V-SYS    (waiting for the Human Gate)
       APPROVE recorded                      -> RELEASED
+    V-ARCH is never inferred: no record of this repository tells the tool that an architecture stage was passed.
     """
     if facts["approved"]:
         return "RELEASED"
@@ -985,45 +1496,38 @@ def _stage_of(facts: dict[str, bool]) -> str:
 
 
 @app.get("/api/overview")
-def overview() -> dict[str, Any]:
-    """Read-only: mode counts and, per work package linked to a worktree, its inferred V-model stage."""
-    wts = [w for w in _list_worktrees() if not w["foreign"]]
-    all_reviews = reviews()
-    approved = {g.get("wp_id") for g in gates() if g.get("decision") == "APPROVE"}
-    by_wp: dict[str, list[dict[str, Any]]] = {}
-    wave = {w["id"]: w for w in WAVE}
-    for w in wts:      # a wave worktree made by hand has no launcher record: its task/<ID> branch names it
-        wp = w["meta"].get("wp_id") or (w["branch"].removeprefix("task/") if w["branch"].startswith("task/") else "")
-        if w["meta"].get("wp_id") or wp in wave:
-            by_wp.setdefault(wp, []).append(w)
+def overview(ref: str | None = None) -> dict[str, Any]:
+    """Read-only: per work package from PH-05 onward (the same rows and IDs as the task list), its inferred V-model
+    stage. Work of PH-00 to PH-04 is not placed on the V: ADR-089 §2a applies from PH-05."""
+    src = _source(ref)
+    approved = {g["task_id"] for g in gates() if g.get("decision") == "APPROVE" and not g.get("signer_missing")}
     packages = []
-    for wp_id, linked in sorted(by_wp.items()):
-        roots = [REPO] + [Path(w["path"]) for w in linked]
-        files = _task_folder_files(wp_id, roots)
-        if wp_id in wave:      # the wave keeps its records in tasks/PH-05/ as <KEY>-RESULT.md, under one stage plan
-            key = wave[wp_id]["key"]
-            shared = _task_folder_files(WAVE_FOLDER, roots)
-            files |= {"TASK_BRIEF.md"} if "STAGE_PLAN.md" in shared else set()
-            files |= {"RESULT.md"} if any(f.startswith(key + "-RESULT") for f in shared) else set()
-        revs = [r for r in all_reviews if r["task"] == wp_id]
-        latest = revs[-1] if revs else None
-        facts = {"brief": "TASK_BRIEF.md" in files,
-                 "work": any(_has_work(w) for w in linked),
-                 "result": any(re.fullmatch(r"RESULT(_r\d+)?\.md", f) for f in files),
-                 "review": latest is not None,
-                 "accepted": bool(latest and latest["gate"] in ACCEPTING_VERDICTS
-                                  and not latest["open_blocker_major"]),
-                 "approved": wp_id in approved}
-        modes = {str(w["meta"].get("mode", "")) for w in linked}
-        packages.append({"wp_id": wp_id, "mode": MODE_B if MODE_B in modes else MODE_A,
-                         "recorded": all(bool(w["meta"].get("wp_id")) for w in linked),
-                         "worktrees": [w["name"] for w in linked], "stage": _stage_of(facts), "facts": facts,
-                         "review_file": latest["file"] if latest else "",
-                         "verdict": latest["gate"] if latest else None,
-                         "open_blocker_major": latest["open_blocker_major"] if latest else 0})
-    n_b = sum(1 for w in wts if w["meta"].get("mode") == MODE_B)
-    return {"stages": list(V_STAGES), "packages": packages,
-            "modes": {MODE_A: len(wts) - n_b, MODE_B: n_b}, "worktrees": len(wts)}
+    for t in _tasks_now(src):
+        legacy = t["phase"] in LEGACY_PHASES or (t["phase"] == UNKNOWN_PHASE and not t["needs_map"] and not t["in_map"])
+        if t["kind"] == "stage" or legacy:
+            continue
+        facts = {"brief": t["records"]["brief"], "work": bool(t["ahead"] or t["uncommitted"] or t["records"]["result"]
+                                                              or t["base_status"] in ("Integrated", "Done")),
+                 "result": t["records"]["result"], "review": bool(t["review_file"]),
+                 "accepted": bool(t["review_file"]) and t["verdict"] in ACCEPTING_VERDICTS
+                 and not t["open_blocker_major"],
+                 "approved": t["id"] in approved}
+        stage = _stage_of(facts)
+        if stage != "RELEASED" and t["base_status"] == "Done":
+            stage = "MERGED"
+        packages.append({"wp_id": t["id"], "task_id": t["id"], "work_package_id": t["wp_id"], "node": t["node"],
+                         "title": t["title"], "in_map": t["in_map"], "phase": t["phase"], "mode": t["mode"],
+                         "status": t["status"], "base_status": t["base_status"], "flags": t["flags"],
+                         "worktrees": t["worktrees"], "branch": t["branch"], "stage": stage, "facts": facts,
+                         "review_file": t["review_file"], "review_path": t["review_path"],
+                         "review_where": t["review_where"], "review_where_name": t["review_where_name"],
+                         "review_round": t["review_round"], "verdict": t["verdict"],
+                         "open_blocker_major": t["open_blocker_major"]})
+    modes = {MODE_A: 0, MODE_B: 0, "": 0}
+    for p in packages:
+        modes[p["mode"] if p["mode"] in modes else ""] += 1
+    return {"source": src, "stages": list(V_STAGES), "ends": list(V_ENDS), "packages": packages, "modes": modes,
+            "not_inferred": ["V-ARCH"]}
 
 
 # ----------------------------------------------------------------------------------------------- ADR register
@@ -1032,21 +1536,29 @@ def _status_word(status: str) -> str:
     return m.group(1) if m else "OTHER"
 
 
-@app.get("/api/adrs")
-def adrs() -> dict[str, Any]:
-    """Read-only summary of the decision register, from its generated copy `registers/csv/ADR.csv`."""
-    path = REPO / "docs" / "architecture" / "registers" / "csv" / "ADR.csv"
-    if not path.exists():
-        return {"available": False, "source": str(path), "total": 0, "by_status": {}, "rows": []}
-    with path.open(encoding="utf-8", newline="") as fh:
-        raw = list(csv.DictReader(fh))
+ADR_CSV = "docs/architecture/registers/csv/ADR.csv"
+
+
+def _adrs(src: dict[str, Any]) -> dict[str, Any]:
+    text = _ref_text(src["sha"], ADR_CSV) if src["sha"] else None
+    if text is None:
+        return {"available": False, "source": f"{ADR_CSV} @ {src['ref'] or 'no ref'}", "total": 0, "by_status": {},
+                "rows": []}
+    raw = list(csv.DictReader(io.StringIO(text, newline="")))
     rows = [{"id": r.get("ID", ""), "title": r.get("Title", ""), "status": _status_word(r.get("Status", "")),
              "status_text": r.get("Status", "")[:300], "gate": r.get("Closure gate", "")[:200]} for r in raw]
     by_status: dict[str, int] = {}
     for r in rows:
         by_status[r["status"]] = by_status.get(r["status"], 0) + 1
-    return {"available": True, "source": str(path), "total": len(rows),
+    return {"available": True, "source": f"{ADR_CSV} @ {src['ref']}", "total": len(rows),
             "by_status": dict(sorted(by_status.items(), key=lambda kv: -kv[1])), "rows": rows[::-1]}
+
+
+@app.get("/api/adrs")
+def adrs(ref: str | None = None) -> dict[str, Any]:
+    """Read-only summary of the decision register, from its generated copy `registers/csv/ADR.csv` on the ref."""
+    src = _source(ref)
+    return {**_adrs(src), "src": src}
 
 
 # ----------------------------------------------------------------------------------------------- live radar
@@ -1054,18 +1566,21 @@ LIVE_S, IDLE_S = 300, 3600  # a session that wrote to its transcript within 5 mi
 MAX_UNTRACKED = 200         # untracked files whose lines are counted per checkout
 
 
-def _task_of(branch: str, meta: dict[str, Any]) -> str:
-    """The task a checkout works on: the recorded work package, else the `<ID>` of a `task/<ID>` branch, else the
-    phase of an integration branch `dev/<PHASE>` (work there belongs to the phase as a whole)."""
-    wp = str(meta.get("wp_id") or "")
-    for prefix in ("task/", "dev/"):
-        if not wp and branch.startswith(prefix):
-            wp = branch.removeprefix(prefix)
-    return wp
+
+def _task_of(branch: str, meta: dict[str, Any]) -> dict[str, Any]:
+    """The task a checkout works on, through the ID map: the task recorded in old worktree metadata, else what its
+    branch names (`task/<alias>`, a fix or review round of one, or the integration branch of a phase)."""
+    recorded = str(meta.get("wp_id") or "")
+    resolved = _resolve(recorded) if recorded else {"id": "", "task": None, "sub": None, "in_map": False}
+    if not resolved["id"] and (branch in _id_map()["by_branch"]
+                               or branch.startswith(("task/", "rev/", "review/", "dev/"))):
+        resolved = _resolve(branch)
+    return resolved
 
 
 def _checkouts() -> list[dict[str, Any]]:
-    """The main checkout and every git worktree, wherever it is (kind: main / worktree under the root / other)."""
+    """The main checkout and every git worktree, wherever it is (kind: main / worktree under the root / other),
+    each with the task the ID map gives it."""
     main, root = _norm(REPO.resolve()), _norm(WT_ROOT.resolve())
     out = []
     for wt in _porcelain():
@@ -1080,10 +1595,14 @@ def _checkouts() -> list[dict[str, Any]]:
                 meta = _read_meta(path.name[3:])
         else:
             kind = "other"
+        task = _task_of(branch, meta)
         out.append({"kind": kind, "name": path.name, "path": str(path), "branch": branch,
                     "head": str(wt.get("HEAD", ""))[:10], "prunable": "prunable" in wt,
                     "mode": str(meta.get("mode", "")), "planned_tier": str(meta.get("model_tier", "")),
-                    "task_id": _task_of(branch, meta)})
+                    "author": str(meta.get("author", "")).strip(),
+                    "estimate_min": meta.get("estimate_min", 0) if isinstance(meta.get("estimate_min"), int) else 0,
+                    "task_id": task["id"], "sub": task["sub"], **{k: v for k, v in _ids(task["id"]).items()
+                                                                 if k != "task_id"}})
     return out
 
 
@@ -1103,12 +1622,20 @@ def _git_state(path: Path) -> dict[str, Any]:
     +LOC counts the lines of untracked text files too (they are new work); a failing git call is reported in
     `error`, never as zero changes.
     """
+    return _snapshot("git-state:" + str(path), lambda: _read_git_state(path))
+
+
+def _read_git_state(path: Path) -> dict[str, Any]:
     if not path.is_dir():
         return {"error": "folder missing"}
     try:
         status = [ln for ln in _git("status", "--short", cwd=path, timeout=30).splitlines() if ln.strip()]
-        numstat = _git("diff", "--numstat", "HEAD", cwd=path, timeout=30)
-        others = _git("ls-files", "--others", "--exclude-standard", cwd=path, timeout=30).splitlines()
+        # a clean checkout needs no second and third git call: nothing tracked changed, nothing untracked
+        tracked = any(not ln.startswith("??") for ln in status)
+        untracked = any(ln.startswith("??") for ln in status)
+        numstat = _git("diff", "--numstat", "HEAD", cwd=path, timeout=30) if tracked else ""
+        others = (_git("ls-files", "--others", "--exclude-standard", cwd=path, timeout=30).splitlines()
+                  if untracked else [])
     except (HTTPException, OSError, subprocess.TimeoutExpired) as exc:
         return {"error": str(getattr(exc, "detail", exc))[:300]}
     added = deleted = 0
@@ -1153,8 +1680,10 @@ def _radar(now: float | None = None) -> dict[str, Any]:
             g = groups.setdefault((co["path"], session["session_id"]), {"co": co, "parts": [], "last": 0.0})
             g["parts"].append(part)
             g["last"] = max(g["last"], ends[cwd], mtime if cwd == newest else 0)
-    for co in cos:
-        co["git"] = _git_state(Path(co["path"]))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        states = list(pool.map(lambda c: _git_state(Path(c["path"])), cos))
+    for co, git_state in zip(cos, states, strict=True):
+        co["git"] = git_state
         co["state"] = ""
     by_path = {c["path"]: c for c in cos}
     cards = []
@@ -1174,7 +1703,8 @@ def _radar(now: float | None = None) -> dict[str, Any]:
         start = merged["start"] or g["last"]
         cards.append({
             "state": state, "worktree": co["name"], "kind": co["kind"], "path": co["path"], "branch": co["branch"],
-            "task_id": co["task_id"], "session_id": session_id, "model": model, "tier": _tier(model) if model else "",
+            "task_id": co["task_id"], "sub": co["sub"], "wp_id": co["wp_id"], "node": co["node"],
+            "title": co["title"], "in_map": co["in_map"], "needs_map": co["needs_map"], "session_id": session_id, "model": model, "tier": _tier(model) if model else "",
             "planned_tier": co["planned_tier"], "mode": co["mode"],
             "started": _iso(start), "last_event": _iso(g["last"]), "age_s": max(0, round(age)),
             "elapsed_s": max(0, round(g["last"] - start)), "active_s": merged["active_s"],
@@ -1194,85 +1724,94 @@ def radar() -> dict[str, Any]:
 
 
 # ----------------------------------------------------------------------------------------------- project view
-MAIN_REF = "main"
-WAVE_FOLDER = "PH-05"   # the stage whose plan (tasks/PH-05/STAGE_PLAN.md, ADR-090) defines the worktree wave
-# The parallel wave in its merge order (stage plan §3: WT-2 -> WT-1 -> WT-3). A wave task writes its result report
-# as tasks/PH-05/<key>-RESULT.md; its state is read from git and that file, nothing here says how far it is.
-WAVE = (
-    {"id": "WT-2-STANDARDS", "key": "WT-2", "worktree": "wt-2", "title": "Standards packages (ISO 26262, ASPICE)",
-     "source": "tasks/PH-05/STAGE_PLAN.md (ADR-090)"},
-    {"id": "WT-1-CORE", "key": "WT-1", "worktree": "wt-1", "title": "Compliance core: trace, suspect links, reviews",
-     "source": "tasks/PH-05/STAGE_PLAN.md (ADR-090)"},
-    {"id": "WT-3-UI", "key": "WT-3", "worktree": "wt-3", "title": "Product UI: mode selector, V-model board",
-     "source": "tasks/PH-05/STAGE_PLAN.md (ADR-090)"},
-    {"id": "WT-4-DASHBOARD", "key": "WT-4", "worktree": "wt-4", "title": "Control Tower dashboard",
-     "source": "owner request of 2026-12-16; not in the ADR-090 stage plan"},
-)
 RESULT_RE = re.compile(r"^RESULT(_r\d+)?\.md$")
+RESPONSE_RE = re.compile(r"^RESPONSE_r(\d+)\.md$")
 BRIEF_NAMES = ("TASK_BRIEF.md", "TASK_PACKET.md", "STAGE_PLAN.md")
 # Completion of one task by its inferred status. A reading aid: the steps are a convention of this page, not a
 # measurement of remaining work, and never an approval.
 PROGRESS = {"Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 100, "Done": 100}
-INTEGRATION_REF = "dev/PH-05"      # stage plan (3): worktree branches merge here; it merges into main at phase end
 # ADR-089 (2)/(3): the phase the roadmap calls S<n> is PH-<nn>; S0..S4 have fixed short codes
 PH_LABELS = {"S0": "PH-00-SPIKE", "S1": "PH-01-SKEL", "S2": "PH-02-FLOW", "S3": "PH-03-COUPLE", "S4": "PH-04-GEN",
              **{f"S{n}": f"PH-{n:02d}" for n in range(5, 10)}}
-STATUS_BASIS = {
-    "Done": "its records are on main (the owner merged it)",
-    "In Review": "a result report or review exists; its records are not on main yet",
-    "Integrated": "complete: merged into the integration branch dev/PH-05; not on main until the phase is merged",
-    "In Progress": "commits of its own or uncommitted changes; no result report yet",
-    "Planned": "no result report, no commits of its own",
-}
+LEGACY_PHASES = tuple(f"PH-{n:02d}" for n in range(5))      # PH-00 … PH-04 = S0 … S4: built before the ID scheme
 TABLE_RE = re.compile(r"\bcreate\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?"
                       r"(\"?\w+\"?(?:\.\"?\w+\"?)?)", re.IGNORECASE)
 DROP_RE = re.compile(r"\bdrop\s+table\s+(?:if\s+exists\s+)?(\"?\w+\"?(?:\.\"?\w+\"?)?)", re.IGNORECASE)
 TEST_DEF_RE = re.compile(r"^[ \t]*(?:async[ \t]+)?def[ \t]+test_\w+", re.MULTILINE)
+SUB_ORDER = {"round": 0, "fix": 1, "review": 2}
 
 
-def _phase(task_id: str) -> str:
-    """Roadmap phase of a task ID: PH-NN and WP-NN names say it; the wave belongs to its stage; the rest is S0-S4."""
-    m = re.match(r"^(?:PH|WP)-(\d{2})\b", task_id)
+def _status_basis(src: dict[str, Any]) -> dict[str, str]:
+    main, integ = src["mainline"] or "main", src["integration"] or "the integration branch"
+    return {
+        "Done": f"its records are on {main} (the owner merged it)",
+        "In Review": f"a result report or review exists; its records are not on {main} yet",
+        "Integrated": f"complete: its result report is on {integ}; not on {main} until the phase is merged",
+        "In Progress": f"commits ahead of {integ}, or uncommitted changes; no result report yet",
+        "Planned": f"no result report, no commit ahead of {integ}",
+    }
+
+
+def _phase(task_id: str, plan_phase: dict[str, str] | None = None) -> str:
+    """The roadmap phase of a task, `PH-<NN>`: what the ID map says; else what the ID itself says (PH-NN…, WP-NN…,
+    S<n>…); else what the recorded plan says for that item; else UNKNOWN — never a default."""
+    entry = _id_map()["by_id"].get(task_id)
+    if entry and entry["phase"]:
+        return entry["phase"]
+    m = re.match(r"^(?:PH|WP)-(\d{2})(?![0-9])", task_id)
     if m:
         return f"PH-{m.group(1)}"
-    return WAVE_FOLDER if re.match(r"^WT-\d", task_id) else "S0-S4"
+    m = re.match(r"^S(\d)(?![0-9])", (plan_phase or {}).get(task_id, "") or task_id)
+    return f"PH-0{m.group(1)}" if m else UNKNOWN_PHASE
 
 
-def _main_task_files(ref: str = MAIN_REF) -> set[str]:
-    try:
-        return set(_git("ls-tree", "-r", "--name-only", ref, "--", "tasks").splitlines())
-    except HTTPException:
-        return set()
+def _phase_label(phase: str) -> str:
+    if MAP_PHASE_RE.match(phase):
+        s = f"S{int(phase[3:])}"
+        return f"{PH_LABELS.get(s, phase)} ({s})"
+    return "cross-phase (tooling)" if phase == CROSS_PHASE else "phase not recorded"
 
 
-def _own_commits(branch: str) -> int:
-    """Commits that are on this local branch and on no other local branch (0 for a branch just created)."""
-    if not REF_RE.match(branch):
-        return 0
-    try:
-        return int(_git("rev-list", "--count", branch, "--not", f"--exclude={branch}", "--branches").strip() or 0)
-    except (HTTPException, ValueError):
-        return 0
+def _ahead(tip: str, base: str) -> int | None:
+    """Commits on `tip` that `base` does not have (R4, problem 10: counted against the integration ref, not against
+    "every other local branch", so a branch that a review branch was cut from still counts its own work)."""
+    if not tip or not base:
+        return None
+
+    def count() -> int | None:
+        try:
+            return int(_git("rev-list", "--count", f"{base}..{tip}").strip() or 0)
+        except (HTTPException, ValueError):
+            return None
+
+    return _cached(base, "ahead:" + tip, count)
 
 
 def _natural(text: str) -> list[Any]:
-    return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", text)]
+    return [(0, int(p)) if p.isdigit() else (1, p) for p in re.split(r"(\d+)", text)]
 
 
-def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
-    """Every task: each folder under tasks/ of any checkout, and the worktree wave. Status is inferred, in this order:
+def _registry(radar_now: dict[str, Any], src: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every task, under the one ID the map gives it. Records come from the source ref; a record that exists only in
+    a working tree, the checkouts and the sessions are live state. Status is inferred, in this order:
 
-      Done        its records are on main (only the owner merges);
-      In Review   a result report or a review exists, not on main yet;
-      In Progress its branch has commits of its own, or its checkout has uncommitted changes;
+      Done        its records are on the main ref (only the owner merges);
+      Integrated  its result report is on the integration ref, not on main yet;
+      In Review   a result report or a review exists;
+      In Progress a branch of the task has commits ahead of the integration ref, or a checkout has uncommitted changes;
       Planned     none of these.
-    A task that is not Done and has a LIVE session in its checkout is shown as Running Live; `base_status` keeps
-    the status above, and completion is taken from it.
+    A task that is not Done and has a LIVE session in one of its checkouts is shown as Running Live; `base_status`
+    keeps the status above, and completion is taken from it. Fix rounds and review rounds are `subtasks` of their
+    task; they are never rows of their own.
     """
+    m = _id_map()
     cos = radar_now["checkouts"]
-    main_files = _main_task_files()
-    integ_files = _main_task_files(INTEGRATION_REF) - main_files
-    folders: dict[str, dict[str, Any]] = {}
+    sha, main_sha, integ_sha = src["sha"], src["mainline_sha"], src["integration_sha"]
+    main_name, integ_name = src["mainline"] or "main", src["integration"] or "the integration branch"
+    base_sha = integ_sha or main_sha
+    owned = _owned(sha)
+    ref_paths = set(_ref_tree(sha, "tasks"))
+    live_records: dict[str, dict[str, set[str]]] = {}
     for co in cos:
         tasks = Path(co["path"]) / "tasks"
         try:
@@ -1280,197 +1819,283 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
         except OSError:
             continue
         for d in dirs:
-            if d.name == "templates" or not (WP_RE.match(d.name) or LEGACY_TASK_RE.match(d.name)):
-                continue
-            folder = folders.setdefault(d.name, {"files": set(), "where": []})
             try:
-                folder["files"].update(x.name for x in d.iterdir() if x.is_file())
+                names = [x.name for x in d.iterdir() if x.is_file()]
             except OSError:
                 continue
-            folder["where"].append(co["name"])
-    try:
-        local = set(_git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines())
-    except HTTPException:
-        local = set()
-    latest = {r["task"]: r for r in reviews()}          # sorted by round: the last one per task is the latest
-    live = {c["task_id"] for c in radar_now["tasks"] if c["state"] == "LIVE" and c["task_id"]}
-    co_by_task: dict[str, dict[str, Any]] = {}
-    for co in sorted(cos, key=lambda c: c["kind"] != "worktree"):
+            for n in names:
+                rel = f"tasks/{d.name}/{n}"
+                owner = "" if rel in ref_paths else _record_owner(rel)
+                if owner:
+                    live_records.setdefault(owner, {}).setdefault(rel, set()).add(co["name"])
+    plan_phase = {i["id"]: i["phase"] for i in _plan(src).get("items", [])}
+    local = {r["name"]: r["sha"] for r in _refs()["refs"] if r["kind"] == "local"}
+    reviews_of: dict[str, list[dict[str, Any]]] = {}
+    for r in _reviews(src):
+        reviews_of.setdefault(r["task"], []).append(r)
+    live_ids = {c["task_id"] for c in radar_now["tasks"] if c["state"] == "LIVE" and c["task_id"]}
+    cos_of: dict[str, list[dict[str, Any]]] = {}
+    for co in cos:
         if co["task_id"]:
-            co_by_task.setdefault(co["task_id"], co)
-    co_by_name = {c["name"]: c for c in cos if c["kind"] == "worktree"}
+            cos_of.setdefault(co["task_id"], []).append(co)
+    sub_branches: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for name in local:
+        if name.startswith(("task/", "rev/", "review/")):
+            r = _resolve(name)
+            if r["id"] and r["sub"]:
+                sub_branches.setdefault(r["id"], []).append((name, r["sub"]))
+    basis = _status_basis(src)
+    stage_plans = {p.split("/")[1] for p in ref_paths if p.endswith("/STAGE_PLAN.md")}
 
-    def entry(tid: str, kind: str, files: set[str], where: list[str], on_main: bool, result: bool, review: bool,
-              co: dict[str, Any] | None, title: str = "", source: str = "",
-              integrated: bool = False) -> dict[str, Any]:
-        branch = co["branch"] if co else (f"task/{tid}" if f"task/{tid}" in local else "")
-        git = (co or {}).get("git") or {}
-        own = 0 if on_main or branch not in local else _own_commits(branch)
+    def row(tid: str) -> dict[str, Any]:
+        entry = m["by_id"].get(tid)
+        ids = _ids(tid)
+        paths, live = owned.get(tid, set()), live_records.get(tid, {})
+        names = {p.split("/")[-1] for p in (*paths, *live)}
+        result = any(_is_result(p) for p in (*paths, *live))
+        revs = reviews_of.get(tid, [])
+        rev = revs[-1] if revs else None
+        mine = cos_of.get(tid, [])
+        own = [c for c in mine if not c["sub"]]
+        branches = list(dict.fromkeys([*(b for b in (entry["branches"] if entry else [f"task/{tid}"]) if b in local),
+                                       *(c["branch"] for c in own if c["branch"] in local)]))
+        counts = [n for n in (_ahead(local[b], base_sha) for b in branches if local[b] != base_sha) if n is not None]
+        ahead = max(counts, default=0)
+        uncommitted = sum((c.get("git") or {}).get("uncommitted", 0) or 0 for c in own if c["kind"] != "main")
+        on_main = _on_ref(tid, main_sha)
+        integrated = not on_main and bool(integ_sha) and integ_sha != main_sha and _on_ref(tid, integ_sha)
         if on_main:
             base = "Done"
         elif integrated:
             base = "Integrated"
-        elif result or review:
+        elif result or rev:
             base = "In Review"
-        elif own or git.get("uncommitted"):
+        elif ahead or uncommitted:
             base = "In Progress"
         else:
             base = "Planned"
-        phase = _phase(tid)
-        if co and co["mode"] in (MODE_A, MODE_B):
-            mode, mode_source = co["mode"], "recorded for its worktree"
-        elif phase == "S0-S4":
+        kind = entry["kind"] if entry else ("stage" if "STAGE_PLAN.md" in names else "task")
+        phase = _phase(tid, plan_phase)
+        legacy = not ids["in_map"] and not ids["needs_map"]
+        if entry and entry["mode"]:
+            mode, mode_source = entry["mode"], "recorded in the ID map"
+        elif any(c["mode"] in (MODE_A, MODE_B) for c in own):
+            mode, mode_source = next(c["mode"] for c in own if c["mode"]), "recorded for its worktree"
+        elif legacy or phase in LEGACY_PHASES:
             mode, mode_source = MODE_A, "work before PH-05 is GENERAL_PE (ADR-089 (4))"
         else:
             mode, mode_source = "", "not recorded"
-        rev = latest.get(tid)
-        is_live = tid in live and base != "Done"
+        accepted = bool(rev) and rev["gate"] in ACCEPTING_VERDICTS and not rev["open_blocker_major"]
+        is_live = tid in live_ids and base != "Done"
         pending: list[str] = []                      # what is still open, from the records alone
         if base != "Done" and kind != "stage":
             if not result:
                 pending.append("result report (the author's own account of what was built and tested)")
-            if not review:
+            if not rev:
                 pending.append("independent review: no review report yet")
-            elif rev and (rev["gate"] not in ACCEPTING_VERDICTS or rev["open_blocker_major"]):
+            elif not accepted:
                 pending.append(f"review not accepting: {rev['gate'] or 'no explicit verdict'}, "
                                f"{rev['open_blocker_major']} open Blocker/Major")
             if not integrated:
-                pending.append(f"merge into {INTEGRATION_REF} (pull request with green CI)")
-            pending.append(f"merge of {INTEGRATION_REF} into main at the end of the phase (owner)")
-        return {"id": tid, "kind": kind, "phase": phase, "title": title, "source": source,
+                pending.append(f"merge into {integ_name} (pull request with green CI)")
+            pending.append(f"merge of {integ_name} into {main_name} at the end of the phase (owner)")
+        flags: list[str] = []
+        if ids["needs_map"]:
+            flags.append("not in the ID map: shown under the name of its folder or branch")
+        if not legacy and kind != "stage" and base in ("Integrated", "Done") and not accepted:
+            flags.append("merged without an accepting independent review on record"
+                         + (f" (latest: {rev['file']}, {rev['gate'] or 'no explicit verdict'}, "
+                            f"{rev['open_blocker_major']} open Blocker/Major)" if rev else " (no review report)"))
+        subs: dict[tuple[str, Any], dict[str, Any]] = {}
+
+        def sub(s: dict[str, Any]) -> dict[str, Any]:
+            return subs.setdefault((s["kind"], s["n"]), {
+                **s, "branches": [], "worktrees": [], "ahead": None, "uncommitted": 0, "live": False,
+                "review_file": "", "review_path": "", "review_where": "", "review_where_name": "", "verdict": None,
+                "open_blocker_major": 0, "response": ""})
+
+        for name, s in sub_branches.get(tid, []):
+            item = sub(s)
+            item["branches"].append(name)
+            n = _ahead(local[name], base_sha)
+            item["ahead"] = n if item["ahead"] is None else max(item["ahead"], n or 0)
+        for c in mine:
+            if c["sub"]:
+                item = sub(c["sub"])
+                item["worktrees"].append(c["name"])
+                item["uncommitted"] += (c.get("git") or {}).get("uncommitted", 0) or 0
+                item["live"] = item["live"] or c.get("state") == "LIVE"
+        for r in revs:
+            item = sub(_sub("review", r["round"] or None))
+            item.update(review_file=r["file"], review_path=r["path"], review_where=r["where"],
+                        review_where_name=r["where_name"], verdict=r["gate"],
+                        open_blocker_major=r["open_blocker_major"])
+        for n in names:
+            hit = RESPONSE_RE.match(n)
+            if hit:
+                sub(_sub("fix", int(hit.group(1))))["response"] = n
+        for item in subs.values():
+            item["state"] = ("review report: " + (item["verdict"] or "no explicit verdict") if item["review_file"]
+                             else "branch not readable" if item["branches"] and item["ahead"] is None
+                             else f"{item['ahead']} commit{'' if item['ahead'] == 1 else 's'} ahead of {integ_name}"
+                             if item["ahead"] else f"nothing ahead of {integ_name}" if item["branches"]
+                             else "response on record" if item["response"] else "")
+        return {"id": tid, **ids, "kind": kind, "phase": phase, "phase_label": _phase_label(phase), "legacy": legacy,
+                "source": entry["source"] if entry else "", "note": entry["note"] if entry else "",
+                "aliases": sorted({a for a, e in m["by_alias"].items() if e is entry and a != tid}) if entry else [],
                 "status": "Running Live" if is_live else base, "base_status": base, "live": is_live,
-                "basis": STATUS_BASIS[base], "progress": PROGRESS[base], "pending": pending, "mode": mode, "mode_source": mode_source,
-                "planned_tier": co["planned_tier"] if co else "", "branch": branch,
-                "worktree": co["name"] if co else "", "where": sorted(set(where)),
-                "own_commits": own, "uncommitted": git.get("uncommitted", 0),
-                "records": {"brief": any(n in BRIEF_NAMES or "PLAN" in n for n in files), "result": result,
-                            "review": review, "files": len(files)},
-                "review_file": rev["file"] if rev else "", "verdict": rev["gate"] if rev else None,
-                "open_blocker_major": rev["open_blocker_major"] if rev else 0}
+                "basis": basis[base], "progress": PROGRESS[base], "pending": pending, "flags": flags,
+                "mode": mode, "mode_source": mode_source,
+                "planned_tier": next((c["planned_tier"] for c in own if c["planned_tier"]), ""),
+                "branch": branches[0] if branches else "", "branches": branches,
+                "worktree": own[0]["name"] if own else "", "worktrees": [c["name"] for c in own],
+                "where": sorted({w for ws in live.values() for w in ws}),
+                "ahead": ahead, "uncommitted": uncommitted,
+                "records": {"brief": any(n in BRIEF_NAMES or "PLAN" in n for n in names)
+                            or bool(ids["node"]) and phase in stage_plans,
+                            "result": result, "review": bool(rev), "files": len(names),
+                            "on_ref": len(paths), "live_only": len(live)},
+                "review_file": rev["file"] if rev else "", "review_path": rev["path"] if rev else "",
+                "review_where": rev["where"] if rev else "", "review_where_name": rev["where_name"] if rev else "",
+                "review_round": rev["round"] if rev else 0, "verdict": rev["gate"] if rev else None,
+                "open_blocker_major": rev["open_blocker_major"] if rev else 0, "rounds": len(revs),
+                "subtasks": sorted(subs.values(), key=lambda s: (s["n"] or 0, SUB_ORDER[s["kind"]]))}
 
-    out = []
-    wave_files = folders.get(WAVE_FOLDER, {"files": set(), "where": []})
-    children = []
-    for w in WAVE:
-        own_folder = folders.pop(w["id"], {"files": set(), "where": []})
-        files = {n for n in wave_files["files"] if n.startswith((w["key"] + "-", f"REV-{w['key']}-"))}
-        files |= own_folder["files"]
-        result = any(n.startswith(w["key"] + "-RESULT") or RESULT_RE.match(n) for n in files)
-        review = any(n.startswith(("REV-", "REVIEW_")) for n in files)
-        on_main = any(p.startswith((f"tasks/{WAVE_FOLDER}/{w['key']}-RESULT", f"tasks/{w['id']}/RESULT"))
-                      for p in main_files)
-        co = co_by_task.get(w["id"]) or co_by_name.get(w["worktree"])
-        where = (wave_files["where"] if files - own_folder["files"] else []) + own_folder["where"]
-        marks = (f"tasks/{WAVE_FOLDER}/{w['key']}-RESULT", f"tasks/{w['id']}/RESULT")
-        children.append(entry(w["id"], "wave", files, where, on_main, result, review, co, w["title"], w["source"],
-                              integrated=any(p.startswith(marks) for p in integ_files)))
-    for tid, folder in folders.items():
-        files = folder["files"]
-        is_plan = "STAGE_PLAN.md" in files
-        row = entry(tid, "stage" if is_plan else "task", files, folder["where"],
-                    any(p.startswith(f"tasks/{tid}/") for p in main_files),
-                    any(RESULT_RE.match(n) for n in files),
-                    any(n.startswith(("REV-", "REVIEW_")) and not n.startswith("REV-WT-") for n in files),
-                    co_by_task.get(tid),
-                    integrated=any(p.startswith(f"tasks/{tid}/RESULT") for p in integ_files))
-        if is_plan and tid == WAVE_FOLDER:
-            # a stage plan is done when its wave is, not when the plan itself reaches main
-            bases = [c["base_status"] for c in children]
-            base = ("Done" if all(b == "Done" for b in bases)
-                    else "Planned" if all(b == "Planned" for b in bases) else "In Progress")
-            row["live"] = any(c["live"] for c in children)
-            row.update(base_status=base, status="Running Live" if row["live"] else base,
-                       basis=f"from its wave: {', '.join(c['id'] + ' ' + c['base_status'] for c in children)}",
-                       progress=round(sum(c["progress"] for c in children) / len(children)))
-        out.append(row)
-    out.extend(children)
-    listed = {t["id"] for t in out}
-    shown = {t["worktree"] for t in out if t["worktree"]}
-    for tid, co in co_by_task.items():      # a checkout working on a task that has no records folder yet
-        if tid not in listed and co["name"] not in shown and co["kind"] != "main":
-            out.append(entry(tid, "task", set(), [], False, False, False, co))
-    return sorted(out, key=lambda t: (t["phase"] != "S0-S4", t["phase"], t["kind"] == "wave", _natural(t["id"])))
+    ids_all = list(dict.fromkeys([*m["by_id"], *owned, *live_records,
+                                  *(c["task_id"] for c in cos if c["task_id"] and c["kind"] != "main")]))
+    rows = [row(tid) for tid in ids_all]
+    order = {tid: i for i, tid in enumerate(m["by_id"])}
+    for r in rows:
+        if r["kind"] != "stage" or not r["in_map"]:
+            continue
+        # a stage is done when its tasks are, not when the plan itself reaches main
+        children = [c for c in rows if c["phase"] == r["phase"] and c["kind"] == "task" and not c["legacy"]]
+        if not children:
+            continue
+        bases = [c["base_status"] for c in children]
+        base = ("Done" if all(b == "Done" for b in bases)
+                else "Planned" if all(b == "Planned" for b in bases) else "In Progress")
+        r["live"] = any(c["live"] for c in children)
+        r.update(base_status=base, status="Running Live" if r["live"] else base,
+                 basis=f"from its tasks: {', '.join(c['id'] + ' ' + c['base_status'] for c in children)}",
+                 progress=round(sum(c["progress"] for c in children) / len(children)))
+
+    def rank(t: dict[str, Any]) -> tuple[Any, ...]:
+        late = 0 if t["legacy"] else 2 if t["phase"] in (CROSS_PHASE, UNKNOWN_PHASE) else 1
+        return (late, t["phase"], t["kind"] != "stage", order.get(t["id"], len(order)), _natural(t["id"]))
+
+    return sorted(rows, key=rank)
 
 
-def _stats() -> dict[str, Any]:
-    """Counts read from the files of the main checkout as it is now (its branch is named). None = cannot be read."""
-    out: dict[str, Any] = {"branch": None, "migrations": None, "migration_latest": None, "tables": None,
-                           "adr_register_rows": None, "adr_files": None, "tests": None, "test_files": None}
-    try:
-        out["branch"] = _git("rev-parse", "--abbrev-ref", "HEAD").strip()
-    except HTTPException:
-        pass
-    mig = REPO / "migrations"
-    if (mig / "versions").is_dir():
-        numbers = sorted(m.group(1) for f in (mig / "versions").glob("*.py") if (m := re.match(r"(\d{4})_", f.name)))
-        out["migrations"], out["migration_latest"] = len(numbers), numbers[-1] if numbers else None
-        tables: set[str] = set()
-        for f in sorted(p for p in mig.rglob("*") if p.suffix in (".sql", ".py") and p.is_file()):
-            text = f.read_text(encoding="utf-8", errors="replace")
-            tables |= {m.group(1).replace('"', "").lower() for m in TABLE_RE.finditer(text)}
-            tables -= {m.group(1).replace('"', "").lower() for m in DROP_RE.finditer(text)}
-        out["tables"] = len(tables)
-    register = adrs()
+def _stats(src: dict[str, Any]) -> dict[str, Any]:
+    """Counts read from the files of the source ref (the commit, not a working tree). None = cannot be read."""
+    out: dict[str, Any] = {"ref": src["ref"] or None, "sha": src["short"], "migrations": None,
+                           "migration_latest": None, "tables": None, "adr_register_rows": None, "adr_files": None,
+                           "tests": None, "test_files": None}
+    sha = src["sha"]
+    if not sha:
+        return out
+
+    def count() -> dict[str, Any]:
+        got: dict[str, Any] = {}
+        tree = _ref_tree(sha)
+        numbers = sorted(m.group(1) for p in tree if (m := re.match(r"^migrations/versions/(\d{4})_[^/]*\.py$", p)))
+        if any(p.startswith("migrations/versions/") for p in tree):
+            got["migrations"], got["migration_latest"] = len(numbers), numbers[-1] if numbers else None
+            sources = sorted(p for p in tree if p.startswith("migrations/") and p.endswith((".sql", ".py")))
+            texts = _ref_texts(sha, sources)
+            tables: set[str] = set()
+            for p in sources:
+                text = texts.get(p, "")
+                tables |= {m.group(1).replace('"', "").lower() for m in TABLE_RE.finditer(text)}
+                tables -= {m.group(1).replace('"', "").lower() for m in DROP_RE.finditer(text)}
+            got["tables"] = len(tables)
+        if any(p.startswith("docs/adr/") for p in tree):
+            got["adr_files"] = sum(1 for p in tree if re.match(r"^docs/adr/(ADR|DR)-\d+[^/]*\.md$", p))
+        tests = [p for p in tree if p.startswith("tests/") and re.match(r"^test_[^/]*\.py$", p.split("/")[-1])]
+        if any(p.startswith("tests/") for p in tree):
+            texts = _ref_texts(sha, tests)
+            got["test_files"] = len(tests)
+            got["tests"] = sum(len(TEST_DEF_RE.findall(texts.get(p, ""))) for p in tests)
+        return got
+
+    out.update(_cached(sha, "stats", count))
+    register = _adrs(src)
     if register["available"]:
         out["adr_register_rows"] = register["total"]
-    if (REPO / "docs" / "adr").is_dir():
-        out["adr_files"] = sum(1 for f in (REPO / "docs" / "adr").glob("*.md") if re.match(r"(ADR|DR)-\d+", f.name))
-    if (REPO / "tests").is_dir():
-        files = [f for f in (REPO / "tests").rglob("test_*.py") if f.is_file()]
-        out["test_files"] = len(files)
-        out["tests"] = sum(len(TEST_DEF_RE.findall(f.read_text(encoding="utf-8", errors="replace"))) for f in files)
     return out
 
 
-# Milestones in roadmap order. `col`/`row` place a node on the map; `phase` or `tasks` say which registry rows
-# count towards it. Pilot #2 and Pilot #3 have no work package yet, so they compute to 0 %.
-ROADMAP = (
-    {"id": "S0-S4", "label": "S0–S4", "title": "Pilot #1 · UPS", "col": 0, "row": 1.5, "phase": "S0-S4"},
-    {"id": "PH-05-GOV", "label": "PH-05-GOV", "title": "Governance · ADR-089", "col": 1, "row": 1.5,
-     "tasks": ("PH-05-GOV",)},
-    {"id": "PH-05-CONTRACT", "label": "PH-05-CONTRACT", "title": "Contract lock · migrations 0026–0028 · ADR-090",
-     "col": 2, "row": 1.5, "tasks": ("PH-05-CONTRACT",)},
-    *({"id": w["id"], "label": w["key"], "title": w["title"], "col": 3, "row": i, "tasks": (w["id"],),
-       "note": w["source"]} for i, w in enumerate(WAVE)),
+# Milestones in roadmap order. `col`/`row` place a node on the map. A milestone names a task of the ID map (`task`),
+# the tasks built before the ID scheme (`legacy`), or nothing yet (Pilot #2 and Pilot #3 have no work package, so
+# they compute to 0 %). The tasks of the parallel wave are not typed in here: they are the entries of the ID map
+# that carry a roadmap node (WT-n), in the order of the map (the merge order of the stage plan, §3).
+ROADMAP_HEAD = (
+    {"id": "S0-S4", "label": "PH-00…04", "title": "Pilot #1 · UPS (S0–S4)", "col": 0, "row": 1.5, "legacy": True},
+    {"task": "PH-05-GOV", "col": 1, "row": 1.5},
+    {"task": "PH-05-CONTRACT", "col": 2, "row": 1.5},
+)
+ROADMAP_TAIL = (
     {"id": "PILOT-2", "label": "Pilot #2", "title": "Modular automotive BMS · SEooC · ASIL D", "col": 4, "row": 1.5,
-     "tasks": (), "note": "Mode B; no stage plan or work package yet (named in the owner request of 2026-12-16)"},
-    {"id": "PILOT-3", "label": "Pilot #3", "title": "Smart fast charger", "col": 5, "row": 1.5, "tasks": (),
+     "note": "Mode B; no stage plan or work package yet (named in the owner request of 2026-12-16)"},
+    {"id": "PILOT-3", "label": "Pilot #3", "title": "Smart fast charger", "col": 5, "row": 1.5,
      "note": "no stage plan or work package yet (named in the owner request of 2026-12-16)"},
 )
-ROADMAP_EDGES = (
-    ("S0-S4", "PH-05-GOV", "sequence"), ("PH-05-GOV", "PH-05-CONTRACT", "sequence"),
-    *(("PH-05-CONTRACT", w["id"], "sequence") for w in WAVE),
-    ("WT-2-STANDARDS", "WT-1-CORE", "merge order"), ("WT-1-CORE", "WT-3-UI", "merge order"),
-    *((w["id"], "PILOT-2", "sequence") for w in WAVE),
-    ("PILOT-2", "PILOT-3", "sequence"),
-)
+MERGE_ORDER = (("WT-2", "WT-1"), ("WT-1", "WT-3"))      # stage plan (3), by roadmap node
 
 
-# The task list costs several git calls per checkout. The page asks for it twice per load (project, plan), so one
-# answer is kept for a few seconds; 0 turns this off (the tests do).
+def _roadmap_plan() -> tuple[list[dict[str, Any]], list[tuple[str, str, str]]]:
+    """The milestones and arrows of the roadmap, with every task named through the ID map."""
+    m = _id_map()
+    nodes: list[dict[str, Any]] = []
+    for n in ROADMAP_HEAD:
+        if "task" in n:
+            e = m["by_id"].get(n["task"])
+            nodes.append({"id": n["task"], "label": n["task"], "title": e["title"] if e else "not in the ID map",
+                          "col": n["col"], "row": n["row"], "tasks": (n["task"],)})
+        else:
+            nodes.append(dict(n))
+    wave = [e for e in m["tasks"] if e["node"] and e["kind"] == "task"]
+    for i, e in enumerate(wave):
+        nodes.append({"id": e["id"], "label": e["node"], "title": f"{e['id']} · {e['title']}", "col": 3, "row": i,
+                      "tasks": (e["id"],), "note": e["source"], "node": e["node"], "wp_id": e["wp_id"]})
+    nodes.extend(dict(n) for n in ROADMAP_TAIL)
+    by_node = {e["node"]: e["id"] for e in wave}
+    edges = [("S0-S4", "PH-05-GOV", "sequence"), ("PH-05-GOV", "PH-05-CONTRACT", "sequence"),
+             *(("PH-05-CONTRACT", e["id"], "sequence") for e in wave),
+             *((by_node[a], by_node[b], "merge order") for a, b in MERGE_ORDER if a in by_node and b in by_node),
+             *((e["id"], "PILOT-2", "sequence") for e in wave), ("PILOT-2", "PILOT-3", "sequence")]
+    return nodes, edges
+
+
+# The task list costs several git calls per checkout. The page asks for it several times per load, so one answer per
+# source commit is kept for a few seconds; 0 turns this off (the tests do).
 REGISTRY_TTL_S = float(os.environ.get("PEEP_ORCH_REGISTRY_TTL", "20") or 0)
 _registry_cache: dict[str, Any] = {}
 
 
-def _tasks_now() -> list[dict[str, Any]]:
+def _tasks_now(src: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    src = src or _source(None)
+    key = (str(REPO), src["sha"], src["integration_sha"], src["mainline_sha"], _id_map()["modified"])
     with _lock:
-        hit = _registry_cache.get("at", 0) + REGISTRY_TTL_S > time.monotonic() and _registry_cache.get("repo") == REPO
+        hit = _registry_cache.get("at", 0) + REGISTRY_TTL_S > time.monotonic() and _registry_cache.get("key") == key
         if hit:
             return _registry_cache["tasks"]
-    tasks = _registry(_radar())
+    tasks = _registry(_radar(), src)
     with _lock:
-        _registry_cache.update(at=time.monotonic(), repo=REPO, tasks=tasks)
+        _registry_cache.update(at=time.monotonic(), key=key, tasks=tasks)
     return tasks
 
 
 def _roadmap(tasks: list[dict[str, Any]]) -> dict[str, Any]:
     by_id = {t["id"]: t for t in tasks}
+    plan_nodes, plan_edges = _roadmap_plan()
     nodes = []
-    for n in ROADMAP:
-        if "phase" in n:
-            members = [t for t in tasks if t["phase"] == n["phase"]]
+    for n in plan_nodes:
+        if n.get("legacy"):
+            members = [t for t in tasks if t["legacy"]]
         else:
-            members = [by_id[i] for i in n["tasks"] if i in by_id]
+            members = [by_id[i] for i in n.get("tasks", ()) if i in by_id]
         pct = round(sum(t["progress"] for t in members) / len(members)) if members else 0
         is_live = any(t["live"] for t in members)
         state = "done" if members and pct == 100 else "live" if is_live else "active" if pct else "planned"
@@ -1478,28 +2103,36 @@ def _roadmap(tasks: list[dict[str, Any]]) -> dict[str, Any]:
         for t in members:
             by_status[t["status"]] = by_status.get(t["status"], 0) + 1
         nodes.append({"id": n["id"], "label": n["label"], "title": n["title"], "col": n["col"], "row": n["row"],
-                      "note": n.get("note", ""), "phase": n.get("phase", ""), "pct": pct, "state": state,
+                      "note": n.get("note", ""), "legacy": bool(n.get("legacy")), "node": n.get("node", ""),
+                      "wp_id": n.get("wp_id", ""), "pct": pct, "state": state,
                       "live": is_live, "total": len(members), "by_status": by_status,
                       "remark": "complete · not on main yet" if members and pct == 100 and any(
                           t["base_status"] == "Integrated" for t in members) else "",
+                      "flags": sorted({f for t in members for f in t["flags"]}) if not n.get("legacy") else [],
                       "tasks": [{"id": t["id"], "status": t["status"], "pending": t["pending"]}
                                 for t in members if t["status"] != "Done"][:40],
-                      "upstream": [a for a, b, _ in ROADMAP_EDGES if b == n["id"]],
-                      "downstream": [b for a, b, _ in ROADMAP_EDGES if a == n["id"]]})
+                      "upstream": [a for a, b, _ in plan_edges if b == n["id"]],
+                      "downstream": [b for a, b, _ in plan_edges if a == n["id"]]})
     pct_of = {n["id"]: n["pct"] for n in nodes}
     for n in nodes:
-        n["waiting_on"] = [u for u in n["upstream"] if pct_of[u] < 100]
-    return {"nodes": nodes, "edges": [{"from": a, "to": b, "kind": k} for a, b, k in ROADMAP_EDGES]}
+        n["waiting_on"] = [u for u in n["upstream"] if pct_of.get(u, 0) < 100]
+    return {"nodes": nodes, "edges": [{"from": a, "to": b, "kind": k} for a, b, k in plan_edges]}
 
 
 @app.get("/api/project")
-def project() -> dict[str, Any]:
-    """Read-only: project statistics, the registry of all tasks and the roadmap, from git and the files alone."""
-    tasks = _tasks_now()
+def project(ref: str | None = None) -> dict[str, Any]:
+    """Read-only: project statistics, the registry of all tasks and the roadmap. Records from the source ref, live
+    state from the worktrees; the answer says which ref and when."""
+    src = _source(ref)
+    tasks = _tasks_now(src)
     counts: dict[str, int] = {}
     for t in tasks:
         counts[t["status"]] = counts.get(t["status"], 0) + 1
-    return {"main_ref": MAIN_REF, "stats": _stats(), "tasks": tasks, "counts": counts,
+    m = _id_map()
+    return {"source": src, "main_ref": src["mainline"], "integration_ref": src["integration"],
+            "id_map": {"file": m["file"], "tasks": len(m["tasks"]), "problems": m["problems"],
+                       "modified": m["modified"]},
+            "stats": _stats(src), "tasks": tasks, "counts": counts,
             "progress_rule": PROGRESS, "roadmap": _roadmap(tasks)}
 
 
@@ -1537,13 +2170,18 @@ def throughput() -> dict[str, Any]:
                     agg = by_branch.setdefault(branch, {}).setdefault(tier, dict.fromkeys(USAGE_KEYS, 0))
                     for k, v in u.items():
                         agg[k] += v
+    per_task: dict[str, dict[str, dict[str, int]]] = {}
+    for branch, tiers in by_branch.items():        # a fix or review branch counts for its task (ID map)
+        tid = _task_of(branch, {})["id"] if branch.startswith(("task/", "rev/", "review/")) else ""
+        for tier, u in tiers.items() if tid else ():
+            agg = per_task.setdefault(tid, {}).setdefault(tier, dict.fromkeys(USAGE_KEYS, 0))
+            for k, v in u.items():
+                agg[k] += v
     by_task = {}
-    for branch, tiers in by_branch.items():
-        if branch.startswith("task/"):
-            mix = _model_mix(tiers, "")
-            by_task[branch.removeprefix("task/")] = {
-                "share": mix["share"], "dominant": mix["dominant"],
-                "output_tokens": sum(u["output_tokens"] for u in tiers.values())}
+    for tid, tiers in per_task.items():
+        mix = _model_mix(tiers, "")
+        by_task[tid] = {"share": mix["share"], "dominant": mix["dominant"],
+                        "output_tokens": sum(u["output_tokens"] for u in tiers.values())}
     mix = _model_mix(tokens, "")
     return {"sessions": len(session_ids), "active_h": round(active / 3600, 1), "first": _iso(first),
             "last": _iso(last), "tokens": tokens, "share": mix["share"],
@@ -1565,24 +2203,27 @@ def _names(value: Any) -> list[str]:
     return [n.strip()[:80] for n in str(value or "").split(",") if n.strip()]
 
 
-def _plan() -> dict[str, Any]:
+def _plan(src: dict[str, Any] | None = None) -> dict[str, Any]:
     """The recorded plan: what `python tools/dashboard/status.py <dir>` writes as graph.json and phases.json.
 
-    The script is the project's own (CLAUDE.md runs it for records-only commits); it is run in a temporary folder,
-    with the interpreter of this server, and only when its file changed. Its tables are kept by hand, so everything
-    returned here is a record of what was typed in, not something read from git.
+    The script is the project's own (CLAUDE.md runs it for records-only commits). It is read from the source ref,
+    written to a temporary folder and run there with the interpreter of this server, once per version of the file.
+    Its tables are kept by hand, so everything returned here is a record of what was typed in, not read from git.
     """
-    script = REPO.joinpath(*PLAN_SCRIPT)
-    missing = {"available": False, "source": "/".join(PLAN_SCRIPT), "items": [], "phases": []}
-    if not script.is_file():
-        return {**missing, "reason": "the file is not in the main checkout"}
-    st = script.stat()
-    key = (str(script), st.st_mtime, st.st_size)
+    src = src or _source(None)
+    rel = "/".join(PLAN_SCRIPT)
+    missing = {"available": False, "source": rel, "ref": src["ref"], "items": [], "phases": []}
+    code = _ref_text(src["sha"], rel) if src["sha"] else None
+    if code is None:
+        return {**missing, "reason": f"the file is not on {src['ref'] or 'any branch'}"}
+    key = hashlib.sha256(code.encode("utf-8")).hexdigest()
     if _plan_cache.get("key") == key:
-        return _plan_cache["data"]
+        return {**_plan_cache["data"], "ref": src["ref"]}
     with tempfile.TemporaryDirectory() as tmp:
         try:
-            proc = subprocess.run([sys.executable, str(script), tmp], cwd=str(REPO), capture_output=True, text=True,
+            script = Path(tmp) / "status.py"
+            script.write_text(code, encoding="utf-8", newline="\n")
+            proc = subprocess.run([sys.executable, str(script), tmp], cwd=tmp, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=60, check=False)
             if proc.returncode != 0:
                 return {**missing, "reason": "status.py failed: " + proc.stderr.strip()[-300:]}
@@ -1609,10 +2250,10 @@ def _plan() -> dict[str, Any]:
     for it in items:
         by_status[it["status"]] = by_status.get(it["status"], 0) + 1
     try:        # when the tables were last changed, from git (a file's own time is only when it was checked out)
-        edited = _git("log", "-1", "--format=%cI", "--", "/".join(PLAN_SCRIPT)).strip()
+        edited = _git("log", "-1", "--format=%cI", src["sha"], "--", rel).strip()
     except HTTPException:
         edited = ""
-    data = {"available": True, "source": "/".join(PLAN_SCRIPT), "edited": edited, "plan_start": plan_start,
+    data = {"available": True, "source": rel, "ref": src["ref"], "edited": edited, "plan_start": plan_start,
             "items": items, "phases": rows, "by_status": by_status,
             # a dependency on something the plan does not list cannot be drawn: it is reported, not dropped silently
             "unlisted": [{"item": it["id"], "needs": d} for it in items for d in it["depends_on"]
@@ -1622,46 +2263,65 @@ def _plan() -> dict[str, Any]:
 
 
 LIVE_STATUS = {"Done": "DONE", "Integrated": "DONE", "Planned": "PLANNED"}      # every other task status is drawn as in progress
-LIVE_PHASE = "S5"                                         # = PH-05 (ADR-089 (2)): the phase now being built
+def _live_phase(src: dict[str, Any]) -> str:
+    """The phase now being built, as PH-<NN>: the phase of the integration branch (dev/PH-<NN>); with no such
+    branch, the highest phase a task of the ID map names. Empty when neither says."""
+    m = re.search(r"(?:^|/)dev/PH-(\d{2})$", src.get("integration") or "")
+    if m:
+        return f"PH-{m.group(1)}"
+    named = sorted(t["phase"] for t in _id_map()["tasks"] if MAP_PHASE_RE.match(t["phase"]))
+    return named[-1] if named else ""
 
 
-def _plan_live(data: dict[str, Any]) -> dict[str, Any]:
+def _plan_live(data: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
     """What the hand-kept plan does not hold yet for the phase being built, read from git: its tasks as map items
-    (marked live) and the phase's start and completion. The recorded rows are returned unchanged beside it."""
-    tasks = [t for t in _tasks_now() if t["phase"] == "PH-05" and t["kind"] != "stage"]
+    (marked live, under the IDs of the ID map) and the phase's start and completion. The recorded rows are returned
+    unchanged beside it."""
+    live_phase = _live_phase(src)
+    if not live_phase:
+        return {}
+    label = f"S{int(live_phase[3:])}"                      # the plan script names phases S0..S9
+    tasks = [t for t in _tasks_now(src) if t["kind"] != "stage" and not t["legacy"]
+             and t["phase"] in (live_phase, CROSS_PHASE)]
     known = {i["id"] for i in data["items"]}
     tasks = [t for t in tasks if t["id"] not in known]
     if not tasks:
         return {}
     ids = {t["id"] for t in tasks}
     needs: dict[str, list[str]] = {t["id"]: [] for t in tasks}
-    for a, b, _kind in ROADMAP_EDGES:
-        src = "S4X" if a == "S0-S4" else a
-        if b in ids and (src in ids or src in known):
-            needs[b].append(src)
-    items = [{"id": t["id"], "label": f"{t['id']} {t['title']}".strip(), "kind": "task",
-              "status": LIVE_STATUS.get(t["base_status"], "ACTIVE"), "phase": LIVE_PHASE, "depends_on": needs[t["id"]],
-              "live": True, "task_status": t["status"], "pending": t["pending"]} for t in tasks]
+    for a, b, _kind in _roadmap_plan()[1]:
+        upstream = "S4X" if a == "S0-S4" else a
+        if b in ids and (upstream in ids or upstream in known):
+            needs[b].append(upstream)
+    items = [{"id": t["id"], "label": " ".join(x for x in (t["id"], f"({t['node']})" if t["node"] else "",
+                                                           t["title"]) if x),
+              "kind": "task", "status": LIVE_STATUS.get(t["base_status"], "ACTIVE"), "phase": label,
+              "depends_on": needs[t["id"]], "live": True, "task_status": t["status"], "pending": t["pending"],
+              "wp_id": t["wp_id"], "node": t["node"]} for t in tasks]
+    counted = [t for t in tasks if t["phase"] == live_phase]
     start = None
     try:
-        first = _git("log", "--all", "--diff-filter=A", "--reverse", "--format=%cs", "--", "tasks/PH-05-GOV",
-                     f"tasks/{WAVE_FOLDER}").split()
+        first = _git("log", "--diff-filter=A", "--reverse", "--format=%cs", src["sha"], "--", f"tasks/{live_phase}-GOV",
+                     f"tasks/{live_phase}").split()
         start = (date.fromisoformat(first[0]) - date.fromisoformat(data.get("plan_start", ""))).days if first else None
     except (HTTPException, ValueError):
         pass
-    live = {"phase": LIVE_PHASE, "tasks": len(tasks), "done": sum(t["base_status"] == "Done" for t in tasks),
-            "integrated": sum(t["base_status"] == "Integrated" for t in tasks),
-            "pct": round(sum(t["progress"] for t in tasks) / len(tasks)), "start_day": start}
+    live = {"phase": label, "tasks": len(counted), "done": sum(t["base_status"] == "Done" for t in counted),
+            "integrated": sum(t["base_status"] == "Integrated" for t in counted),
+            "pct": round(sum(t["progress"] for t in counted) / len(counted)) if counted else 0, "start_day": start}
     return {"items": data["items"] + items, "live": live}
 
 
 @app.get("/api/plan")
-def plan() -> dict[str, Any]:
-    """Read-only: the hand-kept plan of tools/dashboard/status.py, and how many days today is after its start."""
-    data = dict(_plan())
+def plan(ref: str | None = None) -> dict[str, Any]:
+    """Read-only: the hand-kept plan of tools/dashboard/status.py as the source ref has it, and how many days today
+    is after its start."""
+    src = _source(ref)
+    data = dict(_plan(src))
+    data["src"] = src
     data["ph_labels"] = PH_LABELS
     if data.get("available"):
-        data.update(_plan_live(data))
+        data.update(_plan_live(data, src))
     try:
         data["today_day"] = (date.today() - date.fromisoformat(data.get("plan_start", ""))).days
     except ValueError:
