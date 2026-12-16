@@ -1,4 +1,4 @@
-"""WP-05-002 (PH-05 WT-2): the shipped standard packages against the locked schema and the stage plan's done-when rules.
+"""WP-05-002-STANDARDS (PH-05 WT-2): the shipped standard packages against the locked schema and the stage plan's done-when rules.
 
 No database. The package content is not FIXTURE: ``aspice`` identifiers are copied from the published PAM 4.1,
 ``iso26262`` clause identifiers from the public Contents pages, and the FMEDA targets are the owner's values
@@ -7,12 +7,14 @@ No database. The package content is not FIXTURE: ``aspice`` identifiers are copi
 
 import copy
 import re
+import uuid
 
 import pytest
 
 from peep.knowledge import standards
 from peep.knowledge.loader import load_file
 from peep.shared.canonical import sha256_hex
+from peep.shared.errors import PortError
 
 from .conftest import CONTRACTS
 
@@ -23,6 +25,38 @@ EXAMPLES = CONTRACTS / "fixtures" / "examples" / "standard_package"
 @pytest.fixture(scope="module")
 def packages():
     return {k: load_file(standards.STANDARDS_DIR / f) for k, f in FILES.items()}
+
+
+# FND-005 (REV-WP-05-002-STANDARDS-R1): the content of the shipped files is pinned. A changed clause title, clause
+# reference or source_ref changes the hash and fails here; the change then needs a deliberate update of this table
+# AND a new package version (a published version is immutable, PACKAGE_IMMUTABLE). Not a check against the standard.
+SHIPPED_CONTENT_HASH = {
+    "aspice": "b99fa3e8712d89c5eafcca1b24f6566c1c5cbba1698f2cf0da62fb17d0fcf15c",
+    "iso26262": "b9f18df038aabd1ab1fc96a4268c2dfeae1146fc69c4183b030e76beaaac9edb",
+}
+
+
+@pytest.mark.parametrize("package_id", sorted(FILES))
+def test_standard_shipped_package_content_is_pinned(packages, package_id):
+    pkg = packages[package_id]
+    assert pkg["version"] == "1.0.0", "the pinned hashes belong to version 1.0.0: a content change needs a new version"
+    assert sha256_hex(pkg) == SHIPPED_CONTENT_HASH[package_id]
+
+
+def test_standard_package_files_are_copied_into_the_docker_image():
+    """FND-007: without this line an installed image finds no standard files and GET /standards stays empty."""
+    dockerfile = (standards.STANDARDS_DIR.parents[1] / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY packages/standards ./packages/standards" in dockerfile.splitlines()
+
+
+def test_standard_publishing_from_an_empty_or_missing_directory_is_an_error(tmp_path):
+    """FND-006: no package files is PACKAGE_SCHEMA_INVALID, never a silent success. The check comes before any
+    database access, so no connection is needed."""
+    for directory in (tmp_path, tmp_path / "missing"):
+        with pytest.raises(PortError) as e:
+            standards.publish_shipped_standards(None, tenant_id=uuid.uuid4(), publisher=uuid.uuid4(),
+                                                directory=directory)
+        assert e.value.code == "PACKAGE_SCHEMA_INVALID"
 
 
 def test_standard_directory_holds_exactly_the_two_packages():
@@ -55,7 +89,7 @@ def test_standard_iso26262_covers_parts_2_to_6_8_and_9_only(packages):
 
 
 def test_standard_iso26262_fmeda_targets_are_the_owner_stated_values(packages):
-    """The owner's values (WT-2 brief, 2026-12-16); OWNER_STATED until checked against the licensed ISO 26262-5 text."""
+    """The owner's values (OWNER-ANSWERS-R1 A-07, 2026-12-16); OWNER_STATED until checked against the licensed ISO 26262-5 text."""
     got = {f["asil"]: (f["spfm_min_pct"], f["lfm_min_pct"], f["pmhf_max_fit"], f["verification"])
            for f in packages["iso26262"]["fmeda_targets"]}
     assert got == {"ASIL_B": (90, 60, 100, "OWNER_STATED"), "ASIL_C": (97, 80, 100, "OWNER_STATED"),

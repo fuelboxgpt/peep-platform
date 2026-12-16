@@ -137,8 +137,8 @@ ROUTE_MAP = {
     ("POST", "/api/v1/revisions/{revision_id}/reviews"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-1 builds, 501 until then)",
     ("GET", "/api/v1/revisions/{revision_id}/approvals"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-1 builds, 501 until then)",
     ("POST", "/api/v1/revisions/{revision_id}/approvals"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-1 builds, 501 until then)",
-    ("GET", "/api/v1/standards"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002)",
-    ("GET", "/api/v1/standards/{package_id}/{version}"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002)",
+    ("GET", "/api/v1/standards"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002-STANDARDS)",
+    ("GET", "/api/v1/standards/{package_id}/{version}"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002-STANDARDS)",
 }
 
 
