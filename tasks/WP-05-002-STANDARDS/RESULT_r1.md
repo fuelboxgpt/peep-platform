@@ -1,4 +1,4 @@
-# WT-2 (WP-05-002) — result: standard packages `iso26262` and `aspice`
+# WT-2 (WP-05-002-STANDARDS) — result: standard packages `iso26262` and `aspice`
 
 Branch `task/WT-2-STANDARDS` from `dev/PH-05` `01b7597`, worktree `C:\PEEP\worktrees\wt-2`. Owner brief 2026-12-16.
 Authority: ADR-089 §4, ADR-090 items 6–8, `tasks/PH-05/STAGE_PLAN.md`,
@@ -13,8 +13,8 @@ pushed, not reviewed. Nothing here is APPROVED.
 | `iso26262` 1.0.0, ISO 26262:2018 Parts 2–6, 8, 9: 171 clause identifiers; FMEDA targets for ASIL B, C, D (`OWNER_STATED`) | `packages/standards/iso26262.v2018.json` |
 | Loader: schema + consistency checks, publication as `STANDARD` rows of `wp2.package_version`, catalogue reads, `resolve` for the lockfile pin, `python -m peep.knowledge.standards` | `src/peep/knowledge/standards.py` (new) |
 | Routes `GET /standards`, `GET /standards/{package_id}/{version}` return their locked bodies (paths, parameters and models unchanged) | `src/peep/api/routes/standards.py` (bodies only) |
-| Tests | `tests/contracts/test_wp05_002_standard_packages.py` (18), `tests/db/test_wp05_002_standards_api.py` (3) |
-| Stage-plan follow-ups for a built route | `tests/api/test_api_contract.py` (`ROUTE_MAP`: "501 until then" removed for the two routes), `tests/db/test_ph05_api.py` (the two standards rows removed from the 501 test) |
+| Tests | `tests/contracts/test_wp05_002_standard_packages.py` (17 at `26b2341`, not 18 as first reported: FND-010; 21 after fix round 1), `tests/db/test_wp05_002_standards_api.py` (3; 4 after fix round 1) |
+| Stage-plan follow-ups for a built route | `tests/api/test_api_contract.py` (`ROUTE_MAP`: "501 until then" removed for the two routes), `tests/db/test_ph05_api.py` (the two standards rows removed from the 501 test; **outside WT-2's write list, FND-011**: the edit is needed because the two routes no longer answer 501, and is recorded here; the stage plan should name this file as a follow-up of every built route) |
 
 ## 2. Where each value comes from
 
@@ -82,3 +82,18 @@ worktrees build in parallel. To be recorded on `dev/PH-05` (owner or a records t
 
 Next: independent review (`peep-i3-reviewer`, fresh session), then merge into `dev/PH-05` first in the order
 WT-2 → WT-1 → WT-3 (owner). Not pushed, no PR.
+
+## 7. Fix round 1 (after `REV-WP-05-002-STANDARDS-R1`)
+
+The work package ID is `WP-05-002-STANDARDS` (OWNER-ANSWERS-R1 A-08); this report and the review moved from
+`tasks/PH-05/WT-2-RESULT.md` and `tasks/WP-05-002/` to `tasks/WP-05-002-STANDARDS/`. The sections above are the report
+of `26b2341` and are kept as written, apart from the corrections of FND-010 and FND-011. Section 5 describes the
+first build: the owner's speed rule is replaced by the owner's rule that CI on the pull request is the full run
+(FND-002, ADR-091). The answers to each finding are in `RESPONSE_r1.md`.
+
+**Discrepancy recorded (FND-009), not fixed here.** ADR-090 item 6 says every clause and work product carries
+`source_ref`. The locked response bodies (`src/peep/api/models_ph05.py:277-287`) have no `source_ref` on clauses and
+work products, no clause `process_group` and no `licence_note`. The two routes follow the locked bodies; the files carry
+`source_ref` on every row. A reader of the API cannot see where a clause comes from. CLAUDE.md: a conflict between the
+architecture and the contract is recorded, not resolved silently. A contract amendment would be on `main` and is the
+owner's call if the UI needs the provenance.

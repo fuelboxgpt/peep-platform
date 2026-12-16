@@ -17,7 +17,7 @@ handoff pull request (`task/PH-05-HANDOFF` → `dev/PH-05`) if its CI is green a
 | `dev/PH-05` (integration branch) | `398aa58` — holds WT-4 dashboard, PR #76 and PR #77 (both merged by the owner, CI green, **no independent review**) |
 | `C:\PEEP\peep-platform` | on `dev/PH-05`, clean, pulled to `398aa58` |
 | WT-1 `C:\PEEP\worktrees\wt-1`, `task/WT-1-CORE` | built, result report `tasks/PH-05/WT-1-RESULT.md`; **local only (not pushed)**, 6 commits behind `dev/PH-05`, no review, no pull request |
-| WT-2 `wt-2`, `task/WT-2-STANDARDS` | same: built, `WT-2-RESULT.md`, local only, no review, no pull request |
+| WT-2 `wt-2`, `task/WT-2-STANDARDS` | same: built, `tasks/WP-05-002-STANDARDS/RESULT_r1.md`, local only, no review, no pull request |
 | WT-3 `wt-3`, `task/WT-3-UI` | same; its last commit records lint passing and vitest blocked by Node 20.11 |
 | WT-4 `wt-4` | free: on `task/PH-05-HANDOFF` (this file). Dashboard work is finished and merged. |
 | Control Tower | `python tools\orchestrator\server.py` from `C:\PEEP\peep-platform` → `http://127.0.0.1:8090`; restart it after a pull |
