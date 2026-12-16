@@ -33,12 +33,23 @@ def publish(s: Stack):
         return standards.publish_shipped_standards(c, tenant_id=s.tenant, publisher=s.identity.user_id)
 
 
-@pytest.fixture
-def stack(database):
+def _published(database: str) -> Stack:
     s = Stack(database, uuid.uuid4().hex[:6], publish=False)
     assert s.call("GET", "/standards", 200) == {"items": [], "next_cursor": None}      # nothing loaded: an empty list
     assert [p.action for p in publish(s)] == ["PUBLISHED", "PUBLISHED"]
     return s
+
+
+@pytest.fixture
+def stack(database):
+    return _published(database)
+
+
+@pytest.fixture
+def private_stack(private_database):
+    """The same install in a database of the test's own: for a test that names every package row it can see (SYSTEM
+    packages published by other tests of the session persist and are visible to every tenant)."""
+    return _published(private_database)
 
 
 def test_standard_packages_are_listed_read_and_tenant_isolated(stack, database):
@@ -76,7 +87,10 @@ def test_standard_packages_are_listed_read_and_tenant_isolated(stack, database):
     problem(other.client.get("/api/v1/standards/iso26262/1.0.0"), 404, "RESOURCE_NOT_FOUND")
 
 
-def test_standard_publication_is_idempotent_immutable_and_checked(stack):
+def test_standard_publication_is_idempotent_immutable_and_checked(private_stack):
+    """Own database (review WP-05-001-CORE R2 FND-017): the two exact-list assertions below see only this install's
+    rows, so they do not depend on which tests ran before on the same worker."""
+    stack = private_stack
     assert [p.action for p in publish(stack)] == ["ALREADY_PUBLISHED", "ALREADY_PUBLISHED"]
     changed = copy.deepcopy(load_file(ISO))
     changed["title"] = "FIXTURE changed title"

@@ -23,12 +23,14 @@ the source of no EVIDENCED_BY link. Untagged requirements have no gate yet (they
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from uuid import UUID
 
 import psycopg
 
 from peep.db.session import unit_of_work
+from peep.identity import rbac
 from peep.revision import state_port as wp2
 from peep.revision import trace
 from peep.shared.actors import ActorKind
@@ -39,6 +41,7 @@ from peep.workflow import review
 V_STAGES = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS")
 VERIFIED_BY = {"V-REQ": "V-SYS", "V-ARCH": "V-INT", "V-DESIGN": "V-UNIT"}       # ADR-089 §2a
 SAFETY_ASIL = ("ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D")
+SAFETY_RANK = ("QM", *SAFETY_ASIL)
 REQ = "REQUIREMENT_REVISION"
 DESIGN_OUT = ("ALLOCATED_TO", "SATISFIED_BY", "REALISES", "IMPLEMENTS")
 DESIGN_IN = ("ALLOCATES",)
@@ -88,6 +91,11 @@ class Board:
     suspect_link_count: int
     release_blockers: tuple[str, ...]
     trace_gaps: tuple[TraceGap, ...]
+
+
+def lowers(old: str | None, new: str | None) -> bool:
+    """A-25: the change lowers a known ASIL — to a lower level (QM < ASIL_A < … < ASIL_D) or to none."""
+    return old is not None and (new is None or SAFETY_RANK.index(new) < SAFETY_RANK.index(old))
 
 
 def asil_basis(asil: str | None, level: str | None) -> str | None:
@@ -176,7 +184,7 @@ def _blockers(g: _Gate) -> list[str]:
             out.append(f"NOT_REVIEWED: {name} has no review round")
             continue
         if st.stale:
-            out.append(f"REVIEW_STALE: {name} changed after review round {rv.round}")
+            out.append(f"REVIEW_STALE: {name} changed (content or ASIL) after review round {rv.round}")
             continue
         if rv.verdict not in review.ACCEPTING:
             out.append(f"REVIEW_NOT_ACCEPTED: {name}: review round {rv.round} has verdict {rv.verdict}")
@@ -250,7 +258,9 @@ class VModelServiceImpl:
 
         Timeout: 10 s. Errors: REVISION_NOT_FOUND, REVISION_FROZEN, REVISION_NOT_EDITABLE, REVISION_CONFLICT,
         REQ_SCHEMA_INVALID (unknown stage; a base practice without its process group), RESOURCE_NOT_FOUND (the entity
-        is not of this revision and kind), STATUS_NOT_PERMITTED (AI actor).
+        is not of this revision and kind), STATUS_NOT_PERMITTED (AI actor); Mode B: APPROVAL_POLICY_VIOLATION (the
+        caller lacks AUTHOR, A-30; lowers an ASIL without APPROVER, A-25). A changed ASIL is recorded in
+        ``wp2.work_product_tag_change`` and makes a review round that judged another ASIL STALE (A-25).
         """
         ctx.with_budget(10).check("put_work_product_tag")
         if ctx.actor.kind == ActorKind.AI:
@@ -265,6 +275,20 @@ class VModelServiceImpl:
             if not trace.entity_exists(c, revision, entity_kind, entity_id):
                 raise PortError("RESOURCE_NOT_FOUND", f"{entity_kind} {entity_id} is not an entity of this revision",
                                 details={"kind": entity_kind, "id": str(entity_id)})
+            trace.require_author(c, self.tenant, revision, ctx.actor.id, "tagging a work product")      # A-30
+            old = c.execute("SELECT asil FROM wp2.work_product_tag WHERE design_revision_id = %s AND entity_id = %s",
+                            (revision, entity_id)).fetchone()
+            old_asil = old[0] if old else None
+            if old_asil != asil:
+                # A-25: only an APPROVER lowers a known ASIL (to a lower level, or removes it); every ASIL change is a
+                # RECORD naming its writer, and a review round judged another ASIL is STALE afterwards
+                if (trace.revision_mode_b(c, self.tenant, revision) and lowers(old_asil, asil)
+                        and not rbac.has_role(c, self.tenant, ctx.actor.id, "APPROVER")):
+                    raise PortError("APPROVAL_POLICY_VIOLATION", f"only an APPROVER lowers the ASIL of a work product "
+                                    f"({old_asil} to {asil or 'none'}; A-25)", details={"required_roles": ["APPROVER"]})
+                c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, "
+                          "entity_kind, new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,%s,%s,%s,0)",
+                          (self.tenant, uuid.uuid4(), revision, entity_id, entity_kind, asil, ctx.actor.id))
             row = c.execute(
                 "INSERT INTO wp2.work_product_tag (tenant_id, design_revision_id, entity_id, entity_kind, v_stage, "
                 "process_group, base_practice, asil) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) "

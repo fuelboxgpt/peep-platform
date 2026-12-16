@@ -19,8 +19,10 @@ change record names its changer (``CHANGED``, written by the database); a child 
 Mode rules come from ``platform.revision_mode_b``: the revision's pinned profile, and for a revision whose profile is
 UNKNOWN the Mode B rules when its variant is or has been Mode B (ADR-092 §2.1). Mode A (GENERAL_PE): links are marked
 suspect and anyone may confirm. Mode B: the confirmer holds REVIEWER or SAFETY_MANAGER and is not the user who changed
-the source; a suspect link is deleted (re-traced) only under the same rule (review FND-002), and the re-trace is written
-to the append-only audit trail; a content write needs the AUTHOR role (A-24).
+the source and is an account recorded as a person (A-26); a suspect link is deleted (re-traced), also by deleting an
+end, only under the same rule, with a ``wp2.trace_link_retrace`` RECORD the database requires for every such delete,
+cascades included (A-27), and an audit event; every content write (create, edit, tag, link, delete) needs AUTHOR
+(A-24, A-30).
 """
 
 from __future__ import annotations
@@ -161,9 +163,10 @@ def record_created(c, tenant: UUID, revision: UUID, kind: str, item: UUID, user:
 
 
 def require_author(c, tenant: UUID, revision: UUID, user: UUID, what: str) -> None:
-    """A-24: in Mode B a content write needs the AUTHOR role (the database refuses it too)."""
+    """A-24, A-30: in Mode B every content write — create, edit, tag, link, delete — needs the AUTHOR role (the database
+    refuses the writes that carry their writer too: author rows, tag-change and re-trace records)."""
     if revision_mode_b(c, tenant, revision) and not rbac.has_role(c, tenant, user, "AUTHOR"):
-        raise PortError("APPROVAL_POLICY_VIOLATION", f"{what} in Mode B needs the AUTHOR role (OWNER-ANSWERS-R1 A-24)",
+        raise PortError("APPROVAL_POLICY_VIOLATION", f"{what} in Mode B needs the AUTHOR role (OWNER-ANSWERS-R1 A-24, A-30)",
                         details={"required_roles": ["AUTHOR"]})
 
 
@@ -174,27 +177,42 @@ def authors(c, revision: UUID, item: UUID) -> list[UUID]:
 
 
 def check_retrace(c, tenant: UUID, revision: UUID, actor: UUID, *, link_id: UUID | None = None,
-                  item_id: UUID | None = None, what: str) -> list[UUID]:
-    """Mode B rule for removing a suspect link (by deleting it, or an item at one of its ends): the caller holds
-    REVIEWER or SAFETY_MANAGER and is not the user whose change made it suspect (ADR-089 §4; review FND-002). Returns
-    the suspect links that go, for the audit record. Call as ``peep_wp2``."""
-    sql = ("SELECT l.id, c.changed_by FROM wp2.trace_link l JOIN wp2.trace_item_change c ON c.id = l.suspect_change_id "
-           "WHERE l.design_revision_id = %s AND l.is_suspect")
+                  item_ids: list[UUID] | None = None, what: str) -> list[tuple[UUID, UUID]]:
+    """Mode B rule for removing a suspect link (by deleting it, or an item at one of its ends, or an item whose delete
+    takes such an end with it): the caller holds REVIEWER or SAFETY_MANAGER, is an account recorded as a person (A-26)
+    and is not the user whose change made it suspect (ADR-089 §4; A-27). Returns (link, change) of the suspect links that
+    go; ``record_retrace`` writes their records before the delete, which the database requires (A-27). Call as
+    ``peep_wp2``."""
+    sql = ("SELECT l.id, l.suspect_change_id, c.changed_by FROM wp2.trace_link l "
+           "JOIN wp2.trace_item_change c ON c.id = l.suspect_change_id WHERE l.design_revision_id = %s AND l.is_suspect")
     args: list = [revision]
     if link_id is not None:
         sql += " AND l.id = %s"
         args.append(link_id)
-    if item_id is not None:
-        sql += " AND (l.source_id = %s OR l.target_id = %s)"
-        args += [item_id, item_id]
-    rows = c.execute(sql, args).fetchall()
+    if item_ids is not None:
+        sql += " AND (l.source_id = ANY(%s) OR l.target_id = ANY(%s))"
+        args += [list(item_ids), list(item_ids)]
+    rows = c.execute(sql + " ORDER BY l.id", args).fetchall()
     if not rows or not revision_mode_b(c, tenant, revision):
         return []
-    if any(changer == actor for _, changer in rows):
+    if any(changer == actor for _, _, changer in rows):
         raise PortError("APPROVAL_POLICY_VIOLATION", f"I3 independence: the user who changed the source cannot {what} "
                         "a suspect trace link; an independent REVIEWER or SAFETY_MANAGER re-traces it (ADR-089 §4)")
     rbac.require_role(c, tenant, actor, CONFIRMERS, f"re-tracing a suspect link ({what}, Mode B)")
-    return [r[0] for r in rows]
+    rbac.require_person(c, actor, "re-tracing a suspect link")                                    # A-26
+    return [(r[0], r[1]) for r in rows]
+
+
+def record_retrace(c, tenant: UUID, revision: UUID, ctx: CallContext, retraced: list[tuple[UUID, UUID]]) -> None:
+    """Before the delete: one ``wp2.trace_link_retrace`` RECORD per suspect link removed (the database refuses the delete
+    without it, A-27) and one append-only audit event ``RETRACE_SUSPECT_LINK``."""
+    for lid, cid in retraced:
+        c.execute("INSERT INTO wp2.trace_link_retrace (tenant_id, id, design_revision_id, trace_link_id, change_id, "
+                  "retraced_by, txid) VALUES (%s,%s,%s,%s,%s,%s,0)", (tenant, uuid.uuid4(), revision, lid, cid,
+                                                                     ctx.actor.id))
+        c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
+                  "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,'RETRACE_SUSPECT_LINK','TRACE_LINK',%s,%s,0,'')",
+                  (tenant, ctx.actor.id, ctx.actor.kind.value, lid, ctx.correlation_id))
 
 
 def suspect_count(c, revision: UUID) -> int:
@@ -291,6 +309,7 @@ class TraceServiceImpl:
             raise PortError("REQ_SCHEMA_INVALID", "a trace link joins two different items", details={"field": "target_id"})
         with self._uow() as c:
             _editable(c, revision, ctx)
+            require_author(c, self.tenant, revision, ctx.actor.id, "writing a trace link")         # A-30
             fp = fingerprint(c, revision, source_kind, source_id)
             if fp is None:
                 raise _missing("source", source_kind, source_id)
@@ -315,11 +334,12 @@ class TraceServiceImpl:
         _human(ctx, "delete trace links")
         with self._uow() as c:
             _editable(c, revision, ctx)
+            require_author(c, self.tenant, revision, ctx.actor.id, "deleting a trace link")        # A-30
             retraced = check_retrace(c, self.tenant, revision, ctx.actor.id, link_id=link_id, what="delete")
+            record_retrace(c, self.tenant, revision, ctx, retraced)
             if c.execute("DELETE FROM wp2.trace_link WHERE id = %s AND design_revision_id = %s RETURNING id",
                          (link_id, revision)).fetchone() is None:
                 raise _no_link(link_id)
-            audit_retrace(c, self.tenant, ctx, retraced)
 
     def confirm(self, ctx: CallContext, revision: UUID, link_id: UUID, change_id: UUID, rationale: str) -> Confirmation:
         """Clear a suspect mark with an append-only confirmation record (the caller confirms).
@@ -348,6 +368,7 @@ class TraceServiceImpl:
                     raise PortError("APPROVAL_POLICY_VIOLATION", "I3 independence: the user who changed the source cannot "
                                     "confirm its suspect link (ADR-089 §4)")
                 rbac.require_role(c, self.tenant, ctx.actor.id, CONFIRMERS, "confirming a suspect link (Mode B)")
+                rbac.require_person(c, ctx.actor.id, "confirming a suspect link")                      # A-26
             row = c.execute(
                 "INSERT INTO wp2.trace_link_confirmation (tenant_id, id, design_revision_id, trace_link_id, change_id, "
                 "confirmed_by, rationale) VALUES (%s,%s,%s,%s,%s,%s,%s) "
@@ -357,14 +378,6 @@ class TraceServiceImpl:
 
 
 # ---------------------------------------------------------------------- helpers
-def audit_retrace(c, tenant: UUID, ctx: CallContext, link_ids: list[UUID]) -> None:
-    """Append-only record of a Mode B re-trace (one audit event per suspect link removed)."""
-    for lid in link_ids:
-        c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
-                  "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,'RETRACE_SUSPECT_LINK','TRACE_LINK',%s,%s,0,'')",
-                  (tenant, ctx.actor.id, ctx.actor.kind.value, lid, ctx.correlation_id))
-
-
 def _human(ctx: CallContext, what: str) -> None:
     if ctx.actor.kind == ActorKind.AI:
         raise PortError("STATUS_NOT_PERMITTED", f"an AI actor cannot {what}; it may only propose")

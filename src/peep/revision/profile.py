@@ -66,7 +66,8 @@ class RevisionProfileServiceImpl:
         Works on DRAFT, IN_REVIEW and FROZEN revisions (a frozen lockfile is never rewritten). Timeout: 5 s. Errors:
         REQ_SCHEMA_INVALID (Mode B without, or Mode A with, an ASIL level; blank rationale), REVISION_NOT_FOUND,
         COMPLIANCE_PROFILE_CHANGE_REFUSED (not UNKNOWN; already set; GENERAL_PE without decision_ref on a revision of a
-        variant that is or has been Mode B), APPROVAL_POLICY_VIOLATION (the caller does not hold APPROVER),
+        variant that is or has been Mode B), APPROVAL_POLICY_VIOLATION (the caller does not hold APPROVER; Mode B: the
+        caller is not an account recorded as a person, A-26),
         STATUS_NOT_PERMITTED (AI actor).
         """
         ctx.with_budget(5).check("put_revision_compliance")
@@ -89,6 +90,8 @@ class RevisionProfileServiceImpl:
                                 details={"basis": current.basis})
             rbac.require_role(c, self.tenant, ctx.actor.id, ("APPROVER",), "setting an UNKNOWN revision profile (A-17)")
             ever_b = c.execute("SELECT platform.revision_variant_ever_mode_b(%s,%s)", (self.tenant, revision)).fetchone()[0]
+            if ever_b or compliance_profile == trace.MODE_B:
+                rbac.require_person(c, ctx.actor.id, "setting a revision's profile")                      # A-26
             if compliance_profile == "GENERAL_PE" and ever_b and decision_ref is None:
                 raise PortError("COMPLIANCE_PROFILE_CHANGE_REFUSED", "GENERAL_PE on a revision of a variant that is or "
                                 "has been Mode B needs decision_ref, an owner decision record (A-23; ADR-089 Q-4 a)",

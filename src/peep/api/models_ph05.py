@@ -345,8 +345,8 @@ class ApprovalPage(BaseModel):
 class AssumptionOfUseIn(Strict):
     """``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety
     element out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a
-    revision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise). Mode B: a write by a user
-    without the AUTHOR role is refused (403 ``APPROVAL_POLICY_VIOLATION``; A-24, ADR-092 §2.2)."""
+    revision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise). Mode B: a write or delete by
+    a user without the AUTHOR role is refused (403 ``APPROVAL_POLICY_VIOLATION``; A-24, A-30, ADR-092 §2.2)."""
 
     key: AouKey
     requirement_id: UUID = Field(description="Entity id of the REQUIREMENT_REVISION it supports (RequirementOut.id)")
@@ -361,6 +361,9 @@ class AssumptionOfUseOut(BaseModel):
     statement: str
     created_by: UUID
     created_at: datetime
+    flagged_for_review: bool = Field(description="True for an assumption of use copied into a child draft whose ASIL "
+                                     "level is no longer SEooC: kept as a record, flagged for review, never changed "
+                                     "there, only deleted (OWNER-ANSWERS-R1 A-32; ADR-092 §2.5)")
 
 
 class AssumptionOfUsePage(BaseModel):

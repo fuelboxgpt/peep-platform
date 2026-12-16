@@ -264,12 +264,6 @@ def own_profile(c, revision: UUID) -> tuple[str | None, str | None]:
     return (row[0], row[1]) if row[0] is not None else (row[2], row[3])
 
 
-def created_before_0029(c, revision: UUID) -> bool:
-    """True for a revision that has no draft-creation profile (created before migration 0029)."""
-    row = c.execute("SELECT compliance_profile FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()
-    return row is not None and row[0] is None
-
-
 def stored_document(c, revision: UUID) -> dict[str, Any] | None:
     """The lockfile as stored: header row plus the current sections (None if no header exists)."""
     row = c.execute("SELECT lockfile_schema, generated_at, generator_version, lockfile_hash, compliance_profile, "

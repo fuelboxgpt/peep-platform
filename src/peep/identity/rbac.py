@@ -14,7 +14,9 @@ database (migration 0029) applies the same rules and refuses a role change witho
 while the tenant has no APPROVER or ADMINISTRATOR.
 
 People (A-22): ``platform.user_account.account_kind`` records PERSON, SERVICE or AI once (``record_account_kind``,
-install-time). An account whose kind is not recorded is UNKNOWN and never counts as a person.
+install-time). An account whose kind is not recorded is UNKNOWN and never counts as a person. In Mode B only people
+hold REVIEWER, APPROVER and SAFETY_MANAGER and sign (A-26). A new member is an account of the tenant: its recorded
+``home_tenant_id`` (written by the local bootstrap) is this tenant (A-31).
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ from peep.shared.errors import PortError
 ROLES = ("AUTHOR", "REVIEWER", "SAFETY_MANAGER", "APPROVER", "ADMINISTRATOR")
 ADMINISTERS = ("APPROVER", "ADMINISTRATOR")                       # roles that may change other members' roles (A-03)
 ACCOUNT_KINDS = ("PERSON", "SERVICE", "AI")
+SIGNING = ("REVIEWER", "APPROVER", "SAFETY_MANAGER")             # held only by people in Mode B (A-26)
 
 
 @dataclass(frozen=True)
@@ -75,7 +78,9 @@ class RbacServiceImpl:
 
         Timeout: 5 s. Errors: REQ_SCHEMA_INVALID (unknown or repeated role), ROLE_CHANGE_REFUSED (AI actor; the caller
         holds neither APPROVER nor ADMINISTRATOR; the caller's own roles; no APPROVER or ADMINISTRATOR would be left),
-        RESOURCE_NOT_FOUND (no such user account).
+        RESOURCE_NOT_FOUND (no such user account). A new member is an account of this tenant (A-31); in a tenant
+        working in Mode B the roles REVIEWER, APPROVER and SAFETY_MANAGER go only to an account recorded as a person
+        (A-26); both are ROLE_CHANGE_REFUSED and database rules too.
         """
         ctx.with_budget(5).check("put_membership_roles")
         if ctx.actor.kind == ActorKind.AI:
@@ -92,6 +97,15 @@ class RbacServiceImpl:
             if user is None:
                 raise PortError("RESOURCE_NOT_FOUND", f"user {user_id} not found", details={"kind": "user", "id": str(user_id)})
             stored = _ordered(roles)
+            member = c.execute("SELECT 1 FROM platform.membership WHERE tenant_id = %s AND user_id = %s",
+                               (self.tenant, user_id)).fetchone()
+            home = c.execute("SELECT home_tenant_id FROM platform.user_account WHERE user_id = %s", (user_id,)).fetchone()[0]
+            if member is None and home != self.tenant:                                         # A-31
+                raise _refused("only accounts of the own tenant are added as members (A-31); the account's tenant is "
+                               + ("not recorded" if home is None else "another tenant"))
+            if set(stored) & set(SIGNING) and tenant_has_mode_b(c, self.tenant) and not is_person(c, user_id):
+                raise _refused("in Mode B the roles REVIEWER, APPROVER and SAFETY_MANAGER are held only by an account "
+                               "recorded as a person (A-26)")
             left = c.execute("SELECT 1 FROM platform.membership WHERE tenant_id = %s AND user_id <> %s "
                              "AND roles && %s::text[] LIMIT 1", (self.tenant, user_id, list(ADMINISTERS))).fetchone()
             if left is None and not set(stored) & set(ADMINISTERS):
@@ -157,3 +171,22 @@ def require_role(c, tenant: UUID, user: UUID, roles: tuple[str, ...], what: str)
 def person_member_count(c, tenant: UUID) -> int:
     """Members of the tenant whose account is recorded as PERSON (A-22). Callable under any module role."""
     return int(c.execute("SELECT platform.person_member_count(%s)", (tenant,)).fetchone()[0])
+
+
+def is_person(c, user: UUID) -> bool:
+    """True when the user account is recorded as PERSON (A-22, A-26); an UNKNOWN kind is never a person. Callable under
+    any module role."""
+    return bool(c.execute("SELECT platform.account_is_person(%s)", (user,)).fetchone()[0])
+
+
+def require_person(c, user: UUID, what: str) -> None:
+    """A-26: in Mode B a reviewer, approver, safety manager, confirmer or re-tracer is an account recorded as a person
+    (APPROVAL_POLICY_VIOLATION otherwise; the database refuses it too). The caller decides that Mode B applies."""
+    if not is_person(c, user):
+        raise PortError("APPROVAL_POLICY_VIOLATION", f"{what} in Mode B is done only by an account recorded as a person "
+                        "(A-26)", details={"rule": "account_kind PERSON (A-26)"})
+
+
+def tenant_has_mode_b(c, tenant: UUID) -> bool:
+    """True when a variant of the tenant has the profile AUTOMOTIVE_ISO26262_ASPICE (database helper; N-16)."""
+    return bool(c.execute("SELECT platform.tenant_has_mode_b(%s)", (tenant,)).fetchone()[0])

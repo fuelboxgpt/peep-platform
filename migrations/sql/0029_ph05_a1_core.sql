@@ -17,6 +17,11 @@
 -- 4. Roles (A-03, A-19, A-22): ADMINISTRATOR, platform.role_change and its rules, the record of which user accounts are
 --    people (platform.user_account.account_kind), Mode B needs two or more people.
 -- 5. SEooC assumptions of use (A-05): entity kind ASSUMPTION_OF_USE, wp2.assumption_of_use and its guard.
+-- Fix round 2 (review REV-WP-05-001-CORE-R2; owner answers A-25 … A-32, 2026-12-17; 0029 was not yet merged, so it is
+-- amended in place): ASIL lowering by an APPROVER only and the reviewed ASIL (A-25); signing roles only for people in
+-- Mode B (A-26); the re-trace record and the delete guard on suspect links (A-27); new members of the own tenant only
+-- (A-31); assumptions of use copied into a child that is no longer SEooC, flagged for review (A-32); the insert trigger
+-- refuses a revision whose variant it cannot see (FND-021).
 -- Numbered 0029; revises 0028. Compatibility: EXPAND (nullable columns, new tables, replaced trigger functions, one
 -- widened CHECK, one NOT NULL dropped). Forward-only (Rev 3.0 M.9).
 
@@ -25,8 +30,12 @@ SET ROLE peep_owner;
 -- ======================================================================= 4a. people (A-22)
 -- account_kind: PERSON, SERVICE or AI, recorded once by an install-time command (peep.identity.install); NULL = not
 -- recorded = UNKNOWN, which never counts as a person (UNKNOWN is never defaulted).
+-- home_tenant_id (A-31, fix round 2; N-17 PROPOSED): the tenant whose install created the account (written by the local
+-- bootstrap with the account). NULL = not recorded = UNKNOWN: such an account is never "of" a tenant, so it cannot be
+-- added as a new member. Recorded once.
 ALTER TABLE platform.user_account
-  ADD COLUMN account_kind text CONSTRAINT user_account_account_kind_check CHECK (account_kind IN ('PERSON','SERVICE','AI'));
+  ADD COLUMN account_kind text CONSTRAINT user_account_account_kind_check CHECK (account_kind IN ('PERSON','SERVICE','AI')),
+  ADD COLUMN home_tenant_id uuid REFERENCES platform.tenant(tenant_id);
 
 CREATE FUNCTION platform.tr_account_kind_once() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, platform AS $$
@@ -35,10 +44,36 @@ BEGIN
     PERFORM platform.raise_code('RECORD_IMMUTABLE',
       format('user account %s: account_kind %s is recorded once', OLD.user_id, OLD.account_kind));
   END IF;
+  IF OLD.home_tenant_id IS NOT NULL AND NEW.home_tenant_id IS DISTINCT FROM OLD.home_tenant_id THEN
+    PERFORM platform.raise_code('RECORD_IMMUTABLE',
+      format('user account %s: home_tenant_id is recorded once', OLD.user_id));
+  END IF;
   RETURN NEW;
 END $$;
-CREATE TRIGGER tr_account_kind_once BEFORE UPDATE OF account_kind ON platform.user_account
+CREATE TRIGGER tr_account_kind_once BEFORE UPDATE OF account_kind, home_tenant_id ON platform.user_account
   FOR EACH ROW EXECUTE FUNCTION platform.tr_account_kind_once();
+
+-- The account is recorded as a person (A-22, A-26). UNKNOWN (NULL) is never a person.
+CREATE FUNCTION platform.account_is_person(p_user uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, platform AS $$
+  SELECT coalesce((SELECT account_kind = 'PERSON' FROM platform.user_account WHERE user_id = p_user), false) $$;
+
+-- The tenant works in Mode B: one of its variants has the profile AUTOMOTIVE_ISO26262_ASPICE now (A-26, N-16 PROPOSED).
+CREATE FUNCTION platform.tenant_has_mode_b(p_tenant uuid) RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, platform, ws AS $$
+  SELECT EXISTS (SELECT 1 FROM ws.product_variant v
+                  WHERE v.tenant_id = p_tenant AND v.compliance_profile = 'AUTOMOTIVE_ISO26262_ASPICE') $$;
+
+-- Mode B signing check (A-26): a reviewer, approver, safety manager, confirmer or re-tracer is an account recorded as a
+-- person.
+CREATE FUNCTION platform.require_person(p_user uuid, p_what text) RETURNS void
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, platform AS $$
+BEGIN
+  IF NOT platform.account_is_person(p_user) THEN
+    PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+      format('%s in Mode B is done only by an account recorded as a person; user %s is not (A-26)', p_what, p_user));
+  END IF;
+END $$;
 
 -- ======================================================================= 4b. roles (A-03, A-19)
 ALTER TABLE platform.membership DROP CONSTRAINT membership_roles_check;
@@ -86,6 +121,21 @@ BEGIN
             OR platform.has_role(NEW.tenant_id, NEW.changed_by, 'ADMINISTRATOR')) THEN
       PERFORM platform.raise_code('ROLE_CHANGE_REFUSED', 'changing roles needs APPROVER or ADMINISTRATOR (A-03)');
     END IF;
+    -- A-31: a new member is an account of this tenant (recorded home tenant); UNKNOWN is never this tenant
+    IF NOT EXISTS (SELECT 1 FROM platform.membership m WHERE m.tenant_id = NEW.tenant_id AND m.user_id = NEW.user_id)
+       AND NOT EXISTS (SELECT 1 FROM platform.user_account u WHERE u.user_id = NEW.user_id
+                         AND u.home_tenant_id = NEW.tenant_id) THEN
+      PERFORM platform.raise_code('ROLE_CHANGE_REFUSED',
+        format('user %s is not an account of this tenant; only accounts of the own tenant are added as members (A-31)',
+               NEW.user_id));
+    END IF;
+  END IF;
+  -- A-26: in Mode B the roles REVIEWER, APPROVER and SAFETY_MANAGER are held only by accounts recorded as a person
+  IF NEW.new_roles && ARRAY['REVIEWER','APPROVER','SAFETY_MANAGER']::text[] AND platform.tenant_has_mode_b(NEW.tenant_id)
+     AND NOT platform.account_is_person(NEW.user_id) THEN
+    PERFORM platform.raise_code('ROLE_CHANGE_REFUSED',
+      format('in Mode B the roles REVIEWER, APPROVER and SAFETY_MANAGER are held only by an account recorded as a '
+             'person; user %s is not (A-26)', NEW.user_id));
   END IF;
   RETURN NEW;
 END $$;
@@ -153,6 +203,11 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     SELECT v.compliance_profile, v.asil_level INTO NEW.compliance_profile, NEW.asil_level
       FROM ws.product_variant v WHERE v.variant_id = NEW.variant_id AND v.tenant_id = NEW.tenant_id;
+    IF NOT FOUND THEN                  -- never stored as UNKNOWN without a word (review R2 FND-021); the error class is
+      RAISE EXCEPTION USING ERRCODE = 'foreign_key_violation',      -- the one the composite FK would raise (S1 R-03)
+        MESSAGE = format('RESOURCE_NOT_FOUND: variant %s of revision %s not found in tenant %s: the revision cannot '
+                         'take its profile', NEW.variant_id, NEW.id, NEW.tenant_id);
+    END IF;
     RETURN NEW;
   END IF;
   IF (NEW.compliance_profile, NEW.asil_level) IS DISTINCT FROM (OLD.compliance_profile, OLD.asil_level) THEN
@@ -205,6 +260,10 @@ BEGIN
   END IF;
   IF NOT platform.has_role(NEW.tenant_id, NEW.set_by, 'APPROVER') THEN
     PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION', 'the profile of an UNKNOWN revision is set by an APPROVER (A-17)');
+  END IF;
+  IF NEW.compliance_profile = 'AUTOMOTIVE_ISO26262_ASPICE'
+     OR platform.revision_variant_ever_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
+    PERFORM platform.require_person(NEW.set_by, 'setting a revision''s profile');                     -- A-26
   END IF;
   IF NEW.compliance_profile = 'GENERAL_PE' AND NEW.decision_ref IS NULL
      AND platform.revision_variant_ever_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
@@ -288,10 +347,137 @@ BEGIN
       PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
         'a suspect link is confirmed by a REVIEWER or SAFETY_MANAGER (Mode B)');
     END IF;
+    PERFORM platform.require_person(NEW.confirmed_by, 'confirming a suspect link');                    -- A-26
   END IF;
   RETURN NEW;
 END $$;
 SET ROLE peep_owner;
+
+-- Re-trace of a suspect link (A-27, fix round 2; replaces the service-only rule of N-07): one RECORD per suspect link
+-- removed in Mode B, written in the transaction that deletes the link (txid set by the trigger). The delete guard on
+-- wp2.trace_link below refuses every delete of a suspect link in Mode B — direct, or by the cascade of deleting an end
+-- entity of any kind — that has no such record of its own transaction.
+CREATE TABLE wp2.trace_link_retrace (
+  tenant_id          uuid NOT NULL,
+  id                 uuid PRIMARY KEY,
+  design_revision_id uuid NOT NULL,
+  trace_link_id      uuid NOT NULL,                      -- no FK: the link is deleted, the record stays
+  change_id          uuid NOT NULL,
+  retraced_by        uuid NOT NULL REFERENCES platform.user_account(user_id),
+  txid               bigint NOT NULL,
+  retraced_at        timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
+  FOREIGN KEY (tenant_id, change_id) REFERENCES wp2.trace_item_change(tenant_id, id),
+  UNIQUE (tenant_id, id)
+);
+CREATE INDEX ix_trace_link_retrace_link ON wp2.trace_link_retrace (trace_link_id, txid);
+
+CREATE FUNCTION wp2.tr_retrace_check() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+DECLARE l record; changer uuid;
+BEGIN
+  NEW.txid := txid_current();                                      -- whatever the caller gives
+  SELECT * INTO l FROM wp2.trace_link
+   WHERE id = NEW.trace_link_id AND tenant_id = NEW.tenant_id AND design_revision_id = NEW.design_revision_id;
+  IF NOT FOUND THEN
+    PERFORM platform.raise_code('RESOURCE_NOT_FOUND', format('trace link %s not found', NEW.trace_link_id));
+  END IF;
+  IF NOT l.is_suspect OR l.suspect_change_id IS DISTINCT FROM NEW.change_id THEN
+    PERFORM platform.raise_code('TRACE_LINK_NOT_SUSPECT',
+      format('trace link %s is not suspect for change %s', NEW.trace_link_id, NEW.change_id));
+  END IF;
+  IF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
+    SELECT changed_by INTO changer FROM wp2.trace_item_change WHERE id = NEW.change_id;
+    IF changer = NEW.retraced_by THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        'I3 independence: the user who changed the source cannot re-trace its suspect link (ADR-089 §4; A-27)');
+    END IF;
+    IF NOT (platform.has_role(NEW.tenant_id, NEW.retraced_by, 'REVIEWER')
+            OR platform.has_role(NEW.tenant_id, NEW.retraced_by, 'SAFETY_MANAGER')) THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        'a suspect link is re-traced by a REVIEWER or SAFETY_MANAGER (Mode B; A-27)');
+    END IF;
+    IF NOT platform.has_role(NEW.tenant_id, NEW.retraced_by, 'AUTHOR') THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION', 'a Mode B delete needs the AUTHOR role (A-30)');
+    END IF;
+    PERFORM platform.require_person(NEW.retraced_by, 're-tracing a suspect link');                    -- A-26
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION wp2.tr_trace_link_retrace_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+BEGIN
+  IF OLD.is_suspect AND platform.revision_mode_b(OLD.tenant_id, OLD.design_revision_id)
+     AND NOT EXISTS (SELECT 1 FROM wp2.trace_link_retrace x
+                      WHERE x.trace_link_id = OLD.id AND x.change_id = OLD.suspect_change_id
+                        AND x.txid = txid_current()) THEN
+    PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+      format('trace link %s is suspect: in Mode B it is removed (also by deleting one of its ends) only with a '
+             're-trace record of an independent REVIEWER or SAFETY_MANAGER; re-trace it first through '
+             'DELETE /revisions/{revision_id}/trace-links/{link_id} (ADR-089 §4; A-27)', OLD.id));
+  END IF;
+  RETURN OLD;
+END $$;
+
+-- ======================================================================= ASIL of a work product (A-25, A-30)
+-- One RECORD per change of a tag's ASIL, written in the transaction that changes it (txid and old_asil set by the
+-- trigger): names who changed it. Mode B: the writer holds AUTHOR (A-30); lowering a known ASIL (to a lower level, or
+-- removing it) needs APPROVER (A-25). The tag guard below refuses a Mode B ASIL update without its record.
+CREATE TABLE wp2.work_product_tag_change (
+  tenant_id          uuid NOT NULL,
+  id                 uuid PRIMARY KEY,
+  design_revision_id uuid NOT NULL,
+  entity_id          uuid NOT NULL,
+  entity_kind        text NOT NULL CHECK (entity_kind ~ '^[A-Z][A-Z0-9_]{0,62}$'),
+  old_asil           text CHECK (old_asil IN ('QM','ASIL_A','ASIL_B','ASIL_C','ASIL_D')),
+  new_asil           text CHECK (new_asil IN ('QM','ASIL_A','ASIL_B','ASIL_C','ASIL_D')),
+  changed_by         uuid NOT NULL REFERENCES platform.user_account(user_id),
+  txid               bigint NOT NULL,
+  changed_at         timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
+  UNIQUE (tenant_id, id)
+);
+CREATE INDEX ix_work_product_tag_change_entity ON wp2.work_product_tag_change (design_revision_id, entity_id, txid);
+
+CREATE FUNCTION platform.asil_rank(p_asil text) RETURNS integer
+  LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
+  SELECT CASE p_asil WHEN 'QM' THEN 0 WHEN 'ASIL_A' THEN 1 WHEN 'ASIL_B' THEN 2 WHEN 'ASIL_C' THEN 3
+                     WHEN 'ASIL_D' THEN 4 END $$;
+
+CREATE FUNCTION wp2.tr_tag_change_check() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+BEGIN
+  NEW.txid := txid_current();                                      -- whatever the caller gives
+  NEW.old_asil := (SELECT t.asil FROM wp2.work_product_tag t
+                    WHERE t.design_revision_id = NEW.design_revision_id AND t.entity_id = NEW.entity_id);
+  IF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
+    IF NOT platform.has_role(NEW.tenant_id, NEW.changed_by, 'AUTHOR') THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION', 'a Mode B tag write needs the AUTHOR role (A-30)');
+    END IF;
+    IF NEW.old_asil IS NOT NULL
+       AND (NEW.new_asil IS NULL OR platform.asil_rank(NEW.new_asil) < platform.asil_rank(NEW.old_asil))
+       AND NOT platform.has_role(NEW.tenant_id, NEW.changed_by, 'APPROVER') THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        format('only an APPROVER lowers the ASIL of a work product (%s to %s; A-25)', NEW.old_asil,
+               coalesce(NEW.new_asil, 'none')));
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION wp2.tr_tag_asil_guard() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+BEGIN
+  IF NEW.asil IS DISTINCT FROM OLD.asil AND platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id)
+     AND NOT EXISTS (SELECT 1 FROM wp2.work_product_tag_change x
+                      WHERE x.design_revision_id = NEW.design_revision_id AND x.entity_id = NEW.entity_id
+                        AND x.txid = txid_current() AND x.new_asil IS NOT DISTINCT FROM NEW.asil) THEN
+    PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+      format('the ASIL of %s changes in Mode B only with its wp2.work_product_tag_change record (A-25)', NEW.entity_id));
+  END IF;
+  RETURN NEW;
+END $$;
 
 -- ======================================================================= 3. derived authors (A-02, A-18, A-24)
 -- Who created, changed or (in a child draft) inherited an item of a revision. RECORD; item columns are not a foreign
@@ -363,6 +549,7 @@ END $$;
 
 ALTER TABLE wp2.review
   ALTER COLUMN author_id DROP NOT NULL,
+  ADD COLUMN subject_asil text CHECK (subject_asil IN ('QM','ASIL_A','ASIL_B','ASIL_C','ASIL_D')),
   ADD COLUMN author_ids uuid[],
   ADD CONSTRAINT review_author_basis_check CHECK ((author_id IS NULL) = (author_ids IS NOT NULL));
 
@@ -392,7 +579,11 @@ BEGIN
    WHERE a.tenant_id = NEW.tenant_id AND a.design_revision_id = NEW.design_revision_id AND a.entity_id = NEW.subject_id;
   NEW.author_ids := authors;
   NEW.author_id := NULL;
+  -- A-25: the ASIL the round judged; a later change of the tag's ASIL makes the round and its sign-offs STALE
+  NEW.subject_asil := (SELECT t.asil FROM wp2.work_product_tag t
+                        WHERE t.design_revision_id = NEW.design_revision_id AND t.entity_id = NEW.subject_id);
   IF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
+    PERFORM platform.require_person(NEW.reviewer_id, 'reviewing');                                       -- A-26
     IF cardinality(authors) = 0 THEN
       PERFORM platform.raise_code('REVIEW_AUTHOR_UNKNOWN',
         format('no author is recorded for %s %s; it cannot be reviewed in Mode B', NEW.subject_kind, NEW.subject_id));
@@ -463,6 +654,7 @@ BEGIN
       PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
         format('the approver does not hold %s (Mode B)', NEW.approval_role));
     END IF;
+    PERFORM platform.require_person(NEW.approver_id, 'signing off');                                     -- A-26
   ELSIF NEW.decision = 'APPROVED' AND NEW.approver_id = ANY (authors) THEN
     PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
       'an author approving their own work product records SELF_APPROVED (RK-17)');
@@ -483,6 +675,8 @@ CREATE TABLE wp2.assumption_of_use (
   statement          text NOT NULL CHECK (length(statement) BETWEEN 1 AND 4000),
   created_by         uuid NOT NULL REFERENCES platform.user_account(user_id),
   created_at         timestamptz NOT NULL DEFAULT now(),
+  -- A-32: copied into a child draft of a revision that is no longer a SEooC; kept as a record and flagged for review
+  flagged_for_review boolean NOT NULL DEFAULT false,
   UNIQUE (design_revision_id, key),
   UNIQUE (tenant_id, id),
   FOREIGN KEY (tenant_id, design_revision_id) REFERENCES wp2.design_revision(tenant_id, id),
@@ -497,10 +691,21 @@ INSERT INTO platform.entity_kind VALUES ('ASSUMPTION_OF_USE', 'WP2', true, 'CONT
 
 CREATE FUNCTION wp2.tr_assumption_of_use_check() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+DECLARE parent uuid;
 BEGIN
   IF platform.revision_asil_level(NEW.tenant_id, NEW.design_revision_id) IS DISTINCT FROM 'SEooC' THEN
-    PERFORM platform.raise_code('SEOOC_ASSUMPTION_REFUSED',
-      format('revision %s is not developed as a SEooC (its ASIL level is not SEooC)', NEW.design_revision_id));
+    -- A-32: the child-draft copy of a parent's assumption of use (same key and statement), flagged for review, is the
+    -- one insert allowed outside a SEooC revision; it is never changed there
+    SELECT parent_revision_id INTO parent FROM wp2.design_revision WHERE id = NEW.design_revision_id;
+    IF NOT (TG_OP = 'INSERT' AND NEW.flagged_for_review AND EXISTS (
+              SELECT 1 FROM wp2.assumption_of_use p WHERE p.design_revision_id = parent AND p.tenant_id = NEW.tenant_id
+                 AND p.key = NEW.key AND p.statement = NEW.statement)) THEN
+      PERFORM platform.raise_code('SEOOC_ASSUMPTION_REFUSED',
+        format('revision %s is not developed as a SEooC (its ASIL level is not SEooC)', NEW.design_revision_id));
+    END IF;
+  END IF;
+  IF TG_OP = 'UPDATE' AND NEW.flagged_for_review IS DISTINCT FROM OLD.flagged_for_review THEN
+    PERFORM platform.raise_code('RECORD_IMMUTABLE', 'flagged_for_review of an assumption of use never changes');
   END IF;
   IF NOT EXISTS (SELECT 1 FROM platform.entity e WHERE e.id = NEW.requirement_id AND e.kind = 'REQUIREMENT_REVISION'
                     AND e.design_revision_id = NEW.design_revision_id AND e.tenant_id = NEW.tenant_id) THEN
@@ -529,14 +734,24 @@ ALTER FUNCTION wp2.tr_item_change_copy_check() OWNER TO peep_integrity;
 ALTER FUNCTION wp2.tr_author_check() OWNER TO peep_integrity;
 ALTER FUNCTION wp2.tr_change_author() OWNER TO peep_integrity;
 ALTER FUNCTION wp2.tr_assumption_of_use_check() OWNER TO peep_integrity;
+ALTER FUNCTION platform.account_is_person(uuid) OWNER TO peep_integrity;
+ALTER FUNCTION platform.tenant_has_mode_b(uuid) OWNER TO peep_integrity;
+ALTER FUNCTION platform.require_person(uuid, text) OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr_retrace_check() OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr_trace_link_retrace_guard() OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr_tag_change_check() OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr_tag_asil_guard() OWNER TO peep_integrity;
 REVOKE CREATE ON SCHEMA platform, wp2, ws FROM peep_integrity;
 
 GRANT SELECT ON platform.user_account, platform.role_change, wp2.lockfile, wp2.revision_profile_set,
-  wp2.work_product_author, wp2.assumption_of_use TO peep_integrity;
+  wp2.work_product_author, wp2.assumption_of_use, wp2.trace_link_retrace, wp2.work_product_tag,
+  wp2.work_product_tag_change TO peep_integrity;
 GRANT INSERT ON wp2.work_product_author TO peep_integrity;
 
 GRANT EXECUTE ON FUNCTION platform.person_member_count(uuid), platform.revision_variant_ever_mode_b(uuid, uuid),
-  platform.revision_profile_of(uuid, uuid), platform.revision_asil_level(uuid, uuid), platform.revision_mode_b(uuid, uuid)
+  platform.revision_profile_of(uuid, uuid), platform.revision_asil_level(uuid, uuid), platform.revision_mode_b(uuid, uuid),
+  platform.account_is_person(uuid), platform.tenant_has_mode_b(uuid), platform.require_person(uuid, text),
+  platform.asil_rank(text)
   TO peep_wp2, peep_ws, peep_identity, peep_integrity;
 
 CREATE TRIGGER tr_check BEFORE INSERT ON platform.role_change
@@ -550,6 +765,15 @@ CREATE CONSTRAINT TRIGGER tr_roles_recorded AFTER INSERT OR UPDATE OF roles ON p
 
 CREATE TRIGGER tr_check BEFORE INSERT ON wp2.revision_profile_set
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_revision_profile_set_check();
+
+CREATE TRIGGER tr_check BEFORE INSERT ON wp2.trace_link_retrace
+  FOR EACH ROW EXECUTE FUNCTION wp2.tr_retrace_check();
+CREATE TRIGGER tr_retrace_guard BEFORE DELETE ON wp2.trace_link
+  FOR EACH ROW EXECUTE FUNCTION wp2.tr_trace_link_retrace_guard();
+CREATE TRIGGER tr_check BEFORE INSERT ON wp2.work_product_tag_change
+  FOR EACH ROW EXECUTE FUNCTION wp2.tr_tag_change_check();
+CREATE TRIGGER tr_asil_guard BEFORE UPDATE ON wp2.work_product_tag
+  FOR EACH ROW EXECUTE FUNCTION wp2.tr_tag_asil_guard();
 
 CREATE TRIGGER tr_copy_check BEFORE INSERT ON wp2.trace_item_change
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_item_change_copy_check();
@@ -566,7 +790,8 @@ CREATE TRIGGER tr2_registry AFTER DELETE ON wp2.assumption_of_use
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['wp2.revision_profile_set','wp2.work_product_author'] LOOP
+  FOREACH t IN ARRAY ARRAY['wp2.revision_profile_set','wp2.work_product_author','wp2.trace_link_retrace',
+                           'wp2.work_product_tag_change'] LOOP
     EXECUTE format('CREATE TRIGGER tr3_mutability BEFORE INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW '
                    'EXECUTE FUNCTION platform.tr3_mutability(''RECORD'')', t);
     EXECUTE format('CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON %s FOR EACH STATEMENT '
@@ -576,12 +801,13 @@ BEGIN
           'EXECUTE FUNCTION platform.tr3_mutability(''CONTENT'')';
   EXECUTE 'CREATE TRIGGER tr_truncate_forbidden BEFORE TRUNCATE ON wp2.assumption_of_use FOR EACH STATEMENT '
           'EXECUTE FUNCTION wp2.tr_package_immutable()';
-  FOREACH t IN ARRAY ARRAY['wp2.revision_profile_set','wp2.work_product_author','wp2.assumption_of_use'] LOOP
+  FOREACH t IN ARRAY ARRAY['wp2.revision_profile_set','wp2.work_product_author','wp2.assumption_of_use',
+                           'wp2.trace_link_retrace','wp2.work_product_tag_change'] LOOP
     EXECUTE format('CREATE TRIGGER tr06_tenant BEFORE INSERT OR UPDATE ON %s FOR EACH ROW '
                    'EXECUTE FUNCTION platform.tr6_tenant_consistency()', t);
   END LOOP;
   FOREACH t IN ARRAY ARRAY['platform.role_change','wp2.revision_profile_set','wp2.work_product_author',
-                           'wp2.assumption_of_use'] LOOP
+                           'wp2.assumption_of_use','wp2.trace_link_retrace','wp2.work_product_tag_change'] LOOP
     EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %s FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('CREATE POLICY tenant_isolation ON %s USING (tenant_id = platform.current_tenant()) '
@@ -591,7 +817,8 @@ END $$;
 
 -- MOD-01 (peep_identity) records role changes; MOD-14 / MOD-15 (peep_wp2) write the WP2 tables. No UPDATE on RECORD rows.
 GRANT SELECT, INSERT ON platform.role_change TO peep_identity;
-GRANT SELECT, INSERT ON wp2.revision_profile_set, wp2.work_product_author TO peep_wp2;
+GRANT SELECT, INSERT ON wp2.revision_profile_set, wp2.work_product_author, wp2.trace_link_retrace,
+  wp2.work_product_tag_change TO peep_wp2;
 GRANT SELECT, INSERT, UPDATE, DELETE ON wp2.assumption_of_use TO peep_wp2;
 
 RESET ROLE;

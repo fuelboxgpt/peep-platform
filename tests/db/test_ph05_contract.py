@@ -23,11 +23,11 @@ F0, F1, F2 = "0" * 64, "1" * 64, "2" * 64           # FIXTURE content fingerprin
 
 # ------------------------------------------------------------------ helpers
 def new_user(sql, tenant, roles=None, name="fixture-user"):
-    """A FIXTURE person; with ``roles`` a membership, written with its platform.role_change record (migration 0029) by
+    """A FIXTURE person of the tenant (home tenant recorded, A-31); with ``roles`` a membership, written with its platform.role_change record (migration 0029) by
     the tenant's FIXTURE administrator, installed on first use."""
     uid = uuid.uuid4()
-    sql("peep_identity", tenant, "INSERT INTO platform.user_account (user_id, display_name, auth_mode, account_kind) "
-        "VALUES (%s,%s,'LOCAL_SINGLE_USER','PERSON')", (uid, name))
+    sql("peep_identity", tenant, "INSERT INTO platform.user_account (user_id, display_name, auth_mode, account_kind, "
+        "home_tenant_id) VALUES (%s,%s,'LOCAL_SINGLE_USER','PERSON',%s)", (uid, name, tenant))
     if roles is not None:
         grant(sql, tenant, uid, roles, admin(sql, tenant))
     return uid
@@ -236,8 +236,8 @@ def test_the_database_refuses_mode_b_without_two_people(sql, world):
     refused()
     for kind in ("SERVICE", None):
         uid = uuid.uuid4()
-        sql("peep_identity", tenant, "INSERT INTO platform.user_account (user_id, display_name, auth_mode, account_kind) "
-            "VALUES (%s,'fixture-account','LOCAL_SINGLE_USER',%s)", (uid, kind))
+        sql("peep_identity", tenant, "INSERT INTO platform.user_account (user_id, display_name, auth_mode, account_kind, "
+            "home_tenant_id) VALUES (%s,'fixture-account','LOCAL_SINGLE_USER',%s,%s)", (uid, kind, tenant))
         grant(sql, tenant, uid, [], a)
         refused()
     new_user(sql, tenant)                                              # a person who is not a member does not count

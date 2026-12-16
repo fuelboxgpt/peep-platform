@@ -219,14 +219,18 @@ class RequirementServiceImpl:
         from peep.revision import trace
         with self._uow() as c:
             self._editable(c, revision, ctx)
+            trace.require_author(c, self.tenant, revision, ctx.actor.id, "deleting a requirement")      # A-30
             cur = self._one(c, revision, key)
-            # Mode B: deleting an end of a suspect link re-traces it (review FND-002)
-            retraced = trace.check_retrace(c, self.tenant, revision, ctx.actor.id, item_id=cur.id, what="delete an end of")
+            # Mode B: deleting an end of a suspect link re-traces it — the requirement's own links and the links of the
+            # assumptions of use that go with it (review R2 FND-014 a; A-27); the records come before the delete
+            from peep.revision import assumptions
+            ends = [cur.id] + [a.id for a in assumptions.list_for_revision(c, revision) if a.requirement_id == cur.id]
+            retraced = trace.check_retrace(c, self.tenant, revision, ctx.actor.id, item_ids=ends, what="delete an end of")
+            trace.record_retrace(c, self.tenant, revision, ctx, retraced)
             with as_module(c, "peep_wp5"):
                 wp5_alloc.check_requirement_lock(c, revision, cur, "deleting")      # PR-S2ST-015
                 n = wp5_alloc.remove_for_requirement(c, revision, cur.id)
             c.execute("DELETE FROM req.requirement WHERE id = %s", (cur.id,))
-            trace.audit_retrace(c, self.tenant, ctx, retraced)
             return n
 
     # ------------------------------------------------------------------ helpers

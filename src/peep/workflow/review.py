@@ -13,7 +13,9 @@ triggers) is the authority; the rules are checked here first so the refusal name
 * Mode B (the revision's pinned profile, or UNKNOWN on a variant that is or has been Mode B): a subject without a
   recorded author cannot be reviewed (409 REVIEW_AUTHOR_UNKNOWN); a reviewer or approver among the authors is refused
   (403 REVIEW_INDEPENDENCE_VIOLATION); the reviewer holds REVIEWER or SAFETY_MANAGER; an approval rests on a review round,
-  is never SELF_APPROVED and the approver holds the role signed with (403 APPROVAL_POLICY_VIOLATION).
+  is never SELF_APPROVED and the approver holds the role signed with (403 APPROVAL_POLICY_VIOLATION); reviewer and
+  approver are accounts recorded as people (A-26). A round records the ASIL it judged; a later ASIL change makes the
+  round and its sign-offs STALE (A-25).
 * Mode A (GENERAL_PE): no role is needed and an author may review (the round is then not independent); an author
   approving records SELF_APPROVED, which never counts as independent.
 
@@ -43,7 +45,7 @@ MODE_B = trace.MODE_B
 ACCEPTING = ("ACCEPT", "ACCEPT_WITH_OBSERVATIONS")
 APPROVAL_ROLES = ("APPROVER", "SAFETY_MANAGER")
 _REVIEW_COLS = ("id, design_revision_id, subject_kind, subject_id, subject_fingerprint, round, review_ref, author_id, "
-                "author_ids, reviewer_id, verdict, summary, reviewed_at")
+                "author_ids, reviewer_id, verdict, summary, reviewed_at, subject_asil")
 _APPROVAL_COLS = ("a.id, a.design_revision_id, a.subject_kind, a.subject_id, a.review_id, a.approver_id, "
                   "a.approval_role, a.decision, a.rationale, a.decided_at")
 
@@ -72,6 +74,12 @@ class ReviewRound:
     summary: str | None
     reviewed_at: datetime
     findings: tuple[Finding, ...] = ()
+    subject_asil: str | None = None         # the tag's ASIL the round judged (A-25); None: untagged or no ASIL
+
+    def asil_changed(self, current: str | None) -> bool:
+        """A-25: the subject's ASIL now differs from the one this round judged. Only a DERIVED round recorded it (a
+        DECLARED round is never independent anyway, A-18)."""
+        return self.author_basis == "DERIVED" and current != self.subject_asil
 
     @property
     def independent(self) -> bool:
@@ -121,7 +129,13 @@ def _round(r, findings: tuple[Finding, ...]) -> ReviewRound:
     declared = r[8] is None
     authors = (r[7],) if declared else tuple(r[8])
     return ReviewRound(r[0], r[1], r[2], r[3], r[4].strip(), r[5], r[6], authors, "DECLARED" if declared else "DERIVED",
-                       r[9], r[10], r[11], r[12], findings)
+                       r[9], r[10], r[11], r[12], findings, r[13])
+
+
+def _asils(c, revision: UUID) -> dict[UUID, str | None]:
+    """The current ASIL of every tagged work product of the revision (MOD-14's tag table, same module owner)."""
+    return dict(c.execute("SELECT entity_id, asil FROM wp2.work_product_tag WHERE design_revision_id = %s",
+                          (revision,)).fetchall())
 
 
 def _rounds(c, revision: UUID, subject: UUID | None = None) -> list[ReviewRound]:
@@ -140,19 +154,23 @@ def _rounds(c, revision: UUID, subject: UUID | None = None) -> list[ReviewRound]
 
 
 def _approvals(c, revision: UUID, subject: UUID | None = None) -> list[Approval]:
-    sql = (f"SELECT {_APPROVAL_COLS}, r.subject_fingerprint FROM wp2.approval_record a "
+    sql = (f"SELECT {_APPROVAL_COLS}, r.subject_fingerprint, r.subject_asil, r.author_ids IS NOT NULL "
+           "FROM wp2.approval_record a "
            "LEFT JOIN wp2.review r ON r.id = a.review_id WHERE a.design_revision_id = %s")
     args: list = [revision]
     if subject is not None:
         sql += " AND a.subject_id = %s"
         args.append(subject)
     out, current = [], {}
+    asils = _asils(c, revision)
     for r in c.execute(sql + " ORDER BY a.decided_at, a.id", args).fetchall():
         key = (r[2], r[3])
         if key not in current:
             current[key] = trace.fingerprint(c, revision, r[2], r[3])
-        # P.2 ST-6: stale when the subject no longer has the content the review judged (or no longer exists)
-        stale = current[key] is None or (r[10] is not None and r[10].strip() != current[key])
+        # P.2 ST-6: stale when the subject no longer has the content the review judged (or no longer exists); A-25: or
+        # its ASIL is no longer the one a derived round judged
+        stale = current[key] is None or (r[10] is not None and r[10].strip() != current[key]) \
+            or (r[4] is not None and bool(r[12]) and asils.get(r[3]) != r[11])
         out.append(Approval(*r[:10], stale))
     return out
 
@@ -161,7 +179,7 @@ def _approvals(c, revision: UUID, subject: UUID | None = None) -> list[Approval]
 def subject_states(c, revision: UUID) -> dict[UUID, SubjectState]:
     """Review state of every reviewed or approved subject of the revision. Call as ``peep_wp2``.
 
-    The latest round decides: content changed since → STALE; REWORK_REQUIRED → IN_REWORK; REJECT → REJECTED; an
+    The latest round decides: content, or the tag's ASIL (A-25), changed since → STALE; REWORK_REQUIRED → IN_REWORK; REJECT → REJECTED; an
     accepting verdict → ACCEPTED, then the newest record of each approval role resting on that round: any REJECTED →
     REJECTED, else any APPROVED → APPROVED, else SELF_APPROVED. With no round, the newest approval decides (Mode A).
     """
@@ -172,6 +190,7 @@ def subject_states(c, revision: UUID) -> dict[UUID, SubjectState]:
     for a in _approvals(c, revision):
         by_subject.setdefault(a.subject_id, []).append(a)
     out: dict[UUID, SubjectState] = {}
+    asils = _asils(c, revision)
     for subject in set(latest) | set(by_subject):
         rv = latest.get(subject)
         resting = [a for a in by_subject.get(subject, []) if a.review_id == (rv.id if rv else None)]
@@ -183,7 +202,8 @@ def subject_states(c, revision: UUID) -> dict[UUID, SubjectState]:
                 state = "STALE"
             out[subject] = SubjectState(state, None, None, bool(resting and resting[-1].stale), newest, authors)
             continue
-        if trace.fingerprint(c, revision, rv.subject_kind, subject) != rv.subject_fingerprint:
+        if (trace.fingerprint(c, revision, rv.subject_kind, subject) != rv.subject_fingerprint
+                or rv.asil_changed(asils.get(subject))):                           # A-25: an ASIL change is a change
             out[subject] = SubjectState("STALE", rv.round, rv, True, newest, authors)
             continue
         if rv.verdict not in ACCEPTING:
@@ -255,6 +275,7 @@ class ReviewServiceImpl:
                 if reviewer in authors:
                     raise _independence(reviewer, subject_id, "review")
                 rbac.require_role(c, self.tenant, reviewer, ("REVIEWER", "SAFETY_MANAGER"), "reviewing (Mode B)")
+                rbac.require_person(c, reviewer, "reviewing")                                            # A-26
             c.execute("INSERT INTO wp2.review (tenant_id, id, design_revision_id, subject_kind, subject_id, "
                       "subject_fingerprint, round, review_ref, author_id, author_ids, reviewer_id, verdict, summary) "
                       "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,NULL,'{}',%s,%s,%s)",
@@ -304,6 +325,7 @@ class ReviewServiceImpl:
                 if approver in authors:
                     raise _independence(approver, subject_id, "approve")
                 rbac.require_role(c, self.tenant, approver, (approval_role,), f"signing off as {approval_role} (Mode B)")
+                rbac.require_person(c, approver, "signing off")                                          # A-26
             c.execute("INSERT INTO wp2.approval_record (tenant_id, id, design_revision_id, subject_kind, subject_id, "
                       "review_id, approver_id, approval_role, decision, rationale) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                       (self.tenant, aid, revision, subject_kind, subject_id, review_id, approver, approval_role,

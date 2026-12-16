@@ -7,9 +7,11 @@ of the same revision). The requirement's work-product tag ``asil`` is its assume
 in ``peep.revision.vmodel``).
 
 An assumption of use is CONTENT of the revision (entity kind ASSUMPTION_OF_USE, owner WP2): written only while DRAFT
-with the N-115 edit check, copied into a child draft, deleted with its requirement. Its creation names its author
+with the N-115 edit check, copied into a child draft, deleted with its requirement. A child draft of a SEooC parent
+whose variant is no longer SEooC still gets the parent's assumptions of use, as records flagged for review
+(``flagged_for_review``; A-32): they are not changed there, only deleted. Its creation names its author
 (CREATED) and a change is recorded through MOD-14's change port (CHANGED, suspect marks, review staleness). Mode B: a
-write by a user without AUTHOR is refused (A-24). Refusals: SEOOC_ASSUMPTION_REFUSED (not a SEooC revision, or the
+write or delete by a user without AUTHOR is refused (A-24, A-30). Refusals: SEOOC_ASSUMPTION_REFUSED (not a SEooC revision, or the
 target is not a requirement of the revision; also a database rule), RESOURCE_EXISTS (the key is taken).
 """
 
@@ -29,7 +31,7 @@ from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
 KIND = "ASSUMPTION_OF_USE"
-_COLS = "id, design_revision_id, key, requirement_id, statement, created_by, created_at"
+_COLS = "id, design_revision_id, key, requirement_id, statement, created_by, created_at, flagged_for_review"
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,7 @@ class AssumptionOfUse:
     statement: str
     created_by: UUID
     created_at: datetime
+    flagged_for_review: bool = False        # A-32: copied into a child draft that is no longer a SEooC
 
 
 def _row(r) -> AssumptionOfUse:
@@ -116,10 +119,11 @@ class AssumptionServiceImpl:
         with self._uow() as c:
             trace._editable(c, revision, ctx)
             self._one(c, revision, aou_id)
-            retraced = trace.check_retrace(c, self.tenant, revision, ctx.actor.id, item_id=aou_id,
+            trace.require_author(c, self.tenant, revision, ctx.actor.id, "deleting an assumption of use")   # A-30
+            retraced = trace.check_retrace(c, self.tenant, revision, ctx.actor.id, item_ids=[aou_id],
                                            what="delete an end of")
+            trace.record_retrace(c, self.tenant, revision, ctx, retraced)
             c.execute("DELETE FROM wp2.assumption_of_use WHERE id = %s", (aou_id,))
-            trace.audit_retrace(c, self.tenant, ctx, retraced)
 
     # ------------------------------------------------------------------ helpers
     def _writable(self, c, ctx: CallContext, revision: UUID, requirement_id: UUID) -> None:
