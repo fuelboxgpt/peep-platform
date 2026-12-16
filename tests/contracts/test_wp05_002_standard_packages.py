@@ -32,7 +32,7 @@ def packages():
 # AND a new package version (a published version is immutable, PACKAGE_IMMUTABLE). Not a check against the standard.
 SHIPPED_CONTENT_HASH = {
     "aspice": "b99fa3e8712d89c5eafcca1b24f6566c1c5cbba1698f2cf0da62fb17d0fcf15c",
-    "iso26262": "b9f18df038aabd1ab1fc96a4268c2dfeae1146fc69c4183b030e76beaaac9edb",
+    "iso26262": "edcb6537945854210135395eae4a299cd56b20d58321be7ebd7999273ca3b2a5",
 }
 
 
@@ -45,8 +45,18 @@ def test_standard_shipped_package_content_is_pinned(packages, package_id):
 
 def test_standard_package_files_are_copied_into_the_docker_image():
     """FND-007: without this line an installed image finds no standard files and GET /standards stays empty."""
-    dockerfile = (standards.STANDARDS_DIR.parents[1] / "Dockerfile").read_text(encoding="utf-8")
+    root = standards.STANDARDS_DIR.parents[1]
+    dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY packages/standards ./packages/standards" in dockerfile.splitlines()
+    # FND-012: the build context must contain the folder, or `docker build` fails ("not found"). .dockerignore rules:
+    # the last matching line wins; `packages/*` excludes, `!packages/standards` re-includes.
+    verdict = None
+    for line in (root / ".dockerignore").read_text(encoding="utf-8").splitlines():
+        if line.strip() in ("packages", "packages/", "packages/*", "packages/standards"):
+            verdict = "excluded"
+        elif line.strip() == "!packages/standards":
+            verdict = "included"
+    assert verdict in (None, "included"), "packages/standards is excluded from the Docker build context"
 
 
 def test_standard_publishing_from_an_empty_or_missing_directory_is_an_error(tmp_path):

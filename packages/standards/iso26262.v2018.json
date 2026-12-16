@@ -185,6 +185,6 @@
   "fmeda_targets": [
     {"asil": "ASIL_B", "spfm_min_pct": 90, "lfm_min_pct": 60, "pmhf_max_fit": 100, "source_ref": "Owner statement, tasks/PH-05/OWNER-ANSWERS-R1.md A-07 (2026-12-16): ASIL B SPFM >= 90 %, LFM >= 60 %, PMHF < 100 FIT. The licensed text of ISO 26262-5:2018, clauses 8 and 9, has not been checked", "verification": "OWNER_STATED"},
     {"asil": "ASIL_C", "spfm_min_pct": 97, "lfm_min_pct": 80, "pmhf_max_fit": 100, "source_ref": "Owner statement, tasks/PH-05/OWNER-ANSWERS-R1.md A-07 (2026-12-16): ASIL C SPFM >= 97 %, LFM >= 80 %, PMHF < 100 FIT. The licensed text of ISO 26262-5:2018, clauses 8 and 9, has not been checked", "verification": "OWNER_STATED"},
-    {"asil": "ASIL_D", "spfm_min_pct": 99, "lfm_min_pct": 90, "pmhf_max_fit": 10, "source_ref": "Owner statement of 2026-12-16 (WT-2 brief): ASIL D SPFM >= 99 %, LFM >= 90 %, PMHF < 10 FIT. Not yet checked against the licensed text of ISO 26262-5:2018, clauses 8 and 9", "verification": "OWNER_STATED"}
+    {"asil": "ASIL_D", "spfm_min_pct": 99, "lfm_min_pct": 90, "pmhf_max_fit": 10, "source_ref": "Owner statement, tasks/PH-05/STAGE_PLAN.md:32 (2026-12-16): ASIL D SPFM >= 99 %, LFM >= 90 %, PMHF < 10 FIT. The licensed text of ISO 26262-5:2018, clauses 8 and 9, has not been checked", "verification": "OWNER_STATED"}
   ]
 }

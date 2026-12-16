@@ -98,30 +98,26 @@ def test_standard_publication_is_idempotent_immutable_and_checked(stack):
     assert [p["package_type"] for p in stack.call("GET", "/packages", 200)["items"]] == ["STANDARD", "STANDARD"]
 
 
-def test_standard_tenant_package_wins_over_a_system_package_of_the_same_id_and_version(stack, database):
-    """FND-006 (N-30): a SYSTEM ``iso26262@1.0.0`` with other content (FIXTURE) does not hide the tenant's own."""
+def test_standard_tenant_package_wins_over_a_system_package_of_the_same_id_and_version(private_database):
+    """FND-006 (N-30): a SYSTEM ``iso26262@1.0.0`` with other content (FIXTURE) does not hide the tenant's own.
+    Own database (FND-015): the SYSTEM row is never visible to another test and nothing needs undoing."""
+    database = private_database
+    stack = Stack(database, uuid.uuid4().hex[:6], publish=False)
+    assert [p.action for p in publish(stack)] == ["PUBLISHED", "PUBLISHED"]
     system = copy.deepcopy(load_file(ISO))
     system["title"] = "FIXTURE system copy, other content"
-    system_id = uuid.uuid4()
     with psycopg.connect(database) as c, release_unit_of_work(c) as u:
         u.execute("INSERT INTO wp2.package_version (id, scope, tenant_id, package_id, version, package_type, "
                   "declared_change_class, content, content_hash, published_by) VALUES "
                   "(%s,'SYSTEM',NULL,'iso26262','1.0.0','STANDARD','MAJOR',%s,%s,%s)",
-                  (system_id, json.dumps(system), sha256_hex(system), stack.identity.user_id))
-    try:
-        own_hash = sha256_hex(load_file(ISO))
-        listed = {i["package_id"]: i for i in stack.call("GET", "/standards", 200)["items"]}
-        assert listed["iso26262"]["content_hash"] == own_hash
-        assert not listed["iso26262"]["title"].startswith("FIXTURE")
-        assert stack.call("GET", "/standards/iso26262/1.0.0", 200)["content_hash"] == own_hash
-        assert len([i for i in listed.values() if i["package_id"] == "iso26262"]) == 1
-        other = Stack(database, uuid.uuid4().hex[:6], publish=False)        # another tenant sees the SYSTEM one
-        assert other.call("GET", "/standards/iso26262/1.0.0", 200)["content_hash"] == sha256_hex(system)
-    finally:                                  # the database is shared by the tests of this session
-        with psycopg.connect(database, autocommit=True) as c:
-            c.execute("ALTER TABLE wp2.package_version DISABLE TRIGGER USER")
-            c.execute("DELETE FROM wp2.package_version WHERE id = %s", (system_id,))
-            c.execute("ALTER TABLE wp2.package_version ENABLE TRIGGER USER")
+                  (uuid.uuid4(), json.dumps(system), sha256_hex(system), stack.identity.user_id))
+    own_hash = sha256_hex(load_file(ISO))
+    listed = stack.call("GET", "/standards", 200)["items"]
+    iso = [i for i in listed if i["package_id"] == "iso26262"]
+    assert len(iso) == 1 and iso[0]["content_hash"] == own_hash and not iso[0]["title"].startswith("FIXTURE")
+    assert stack.call("GET", "/standards/iso26262/1.0.0", 200)["content_hash"] == own_hash
+    other = Stack(database, uuid.uuid4().hex[:6], publish=False)        # another tenant sees the SYSTEM one
+    assert other.call("GET", "/standards/iso26262/1.0.0", 200)["content_hash"] == sha256_hex(system)
 
 
 def test_standard_package_is_pinned_in_lockfile_section_a_of_a_variant_revision(stack):
