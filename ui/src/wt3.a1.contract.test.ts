@@ -106,5 +106,7 @@ describe("A1 helpers", () => {
     expect(m.get(ID.toLowerCase())?.label).toBe("FIXTURE board label");
     expect(m.get("00000000-0000-4000-8000-000000000002")).toEqual({ label: "FIXTURE-REQ-2", stage: "not on the board" });
     expect(names(null, reqs).get(ID.toLowerCase())?.label).toBe("FIXTURE-REQ-1");
+    // an id sent in capitals is still found by the lower-case lookup of a link end (planted defect P-08)
+    expect(names(null, [{ id: ID, key: "FIXTURE-REQ-1", statement: "s" }]).get(ID.toLowerCase())?.label).toBe("FIXTURE-REQ-1");
   });
 });
