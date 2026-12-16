@@ -113,7 +113,9 @@ function ReviewForm({ revisionId, subject, modeB, me, members, nextRound, onChan
   const [error, setError] = useState<Error | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
-  const authors = (members ?? []).filter((m) => m.roles.includes("AUTHOR"));
+  // FND-008: migration 0028 requires the AUTHOR role only in Mode B, so only Mode B narrows the picker to its holders;
+  // Mode A offers every member. No member to offer (or none with AUTHOR in Mode B): the user id is typed instead.
+  const authors = modeB ? (members ?? []).filter((m) => m.roles.includes("AUTHOR")) : (members ?? []);
   const selfReview = me !== null && author !== "" && author.toLowerCase() === me.toLowerCase();
   const heavy = findings.some((f) => f.severity === "Blocker" || f.severity === "Major");
   const inconsistent = verdict !== "" && ACCEPTING.includes(verdict) && heavy;

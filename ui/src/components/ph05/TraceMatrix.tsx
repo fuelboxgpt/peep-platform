@@ -17,6 +17,9 @@ export function names(board: VModelBoard | null): Map<string, Named> {
 export function TraceMatrix({ revisionId, links, board, onChanged }: {
   revisionId: string; links: TraceLink[]; board: VModelBoard | null; onChanged: () => void }) {
   const [suspectOnly, setSuspectOnly] = useState(false);
+  // FND-007: the last refusal lives here, not in the row, so it stays visible after the links are read again (a
+  // TRACE_LINK_NOT_SUSPECT refusal removes the row's confirm form with the reload)
+  const [refusal, setRefusal] = useState<{ linkId: string; error: Error } | null>(null);
   const known = names(board);
   const suspect = links.filter((l) => l.is_suspect).length;
   const shown = suspectOnly ? links.filter((l) => l.is_suspect) : links;
@@ -30,6 +33,13 @@ export function TraceMatrix({ revisionId, links, board, onChanged }: {
         <label className="check"><input type="checkbox" checked={suspectOnly} onChange={(e) => setSuspectOnly(e.target.checked)} />
           <span>Show suspect links only</span></label>
       </div>
+      {refusal && (
+        <div className="card" role="group" aria-label="Last refused confirmation">
+          <p className="small">Confirmation of link <span className="mono">{short(refusal.linkId)}</span> was refused:</p>
+          <Refusal error={refusal.error} />
+          <button type="button" className="secondary" onClick={() => setRefusal(null)}>Dismiss</button>
+        </div>
+      )}
       {shown.length === 0 ? <p className="muted">{links.length === 0 ? "No trace links yet." : "No suspect links."}</p> : (
         <div className="hscroll"><table className="list" aria-label="Trace links">
           <thead><tr><th>Source</th><th>Link</th><th>Target</th><th>State</th><th>Created</th><th>Action</th></tr></thead>
@@ -43,7 +53,8 @@ export function TraceMatrix({ revisionId, links, board, onChanged }: {
                   ? <span className="badge suspect" title="The source changed after this link was made or last confirmed">⚠ Suspect</span>
                   : <span className="badge st ok">Current</span>}</td>
                 <td className="small">{when(l.created_at)}</td>
-                <td>{l.is_suspect && <Confirm revisionId={revisionId} link={l} onChanged={onChanged} />}</td>
+                <td>{l.is_suspect && <Confirm revisionId={revisionId} link={l} onChanged={onChanged}
+                  onRefused={(error) => setRefusal(error ? { linkId: l.id, error } : null)} />}</td>
               </tr>
             ))}
           </tbody>
@@ -63,11 +74,11 @@ function End({ id, kind, known }: { id: string; kind: string; known: Map<string,
   );
 }
 
-function Confirm({ revisionId, link, onChanged }: { revisionId: string; link: TraceLink; onChanged: () => void }) {
+function Confirm({ revisionId, link, onChanged, onRefused }: { revisionId: string; link: TraceLink; onChanged: () => void;
+  onRefused: (error: Error | null) => void }) {
   const [open, setOpen] = useState(false);
   const [rationale, setRationale] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
   // the confirmation names the change that made the link suspect; without it there is nothing to confirm against
   if (!link.suspect_change_id)
     return <span className="small muted">PEEP did not name the change that made this link suspect, so it cannot be confirmed here.</span>;
@@ -76,12 +87,12 @@ function Confirm({ revisionId, link, onChanged }: { revisionId: string; link: Tr
   async function on(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError(null);
+    onRefused(null);
     try {
       await ph05.confirmLink(revisionId, link.id, { change_id: changeId, rationale: rationale.trim() });
       onChanged();
     } catch (err) {
-      setError(err as Error);
+      onRefused(err as Error);                   // shown above the table by TraceMatrix, so the reload cannot hide it
       onChanged();                               // the link may have been confirmed or changed elsewhere: read again
     } finally {
       setBusy(false);
@@ -97,9 +108,8 @@ function Confirm({ revisionId, link, onChanged }: { revisionId: string; link: Tr
       </label>
       <div className="actions tight">
         <button type="submit" disabled={busy || rationale.trim() === ""}>{busy ? "Saving…" : "Confirm and clear"}</button>
-        <button type="button" className="secondary" disabled={busy} onClick={() => { setOpen(false); setError(null); }}>Cancel</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
       </div>
-      <Refusal error={error} />
     </form>
   );
 }

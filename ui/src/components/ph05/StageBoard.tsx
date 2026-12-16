@@ -7,7 +7,7 @@ import { asilText, isModeB, ReviewStateBadge } from "./shared";
 
 const STAGE_NAME: Record<VStage, string> = {
   "V-REQ": "Requirements", "V-ARCH": "Architecture", "V-DESIGN": "Detailed design", "V-IMPL": "Implementation",
-  "V-UNIT": "Unit verification", "V-INT": "Integration verification", "V-SYS": "System verification",
+  "V-UNIT": "Unit verification", "V-INT": "Integration verification", "V-SYS": "System validation",
 };
 
 /** Where a stage sits in the V. A stage that names its verifying stage is on the left arm; the verifying stage takes
