@@ -1399,6 +1399,54 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "{operation} is not built yet"
+    },
+    {
+      "code": "REVIEW_INDEPENDENCE_VIOLATION",
+      "http_status": 403,
+      "retryable": "no",
+      "meaning": "Mode B: the reviewer or approver is among the authors the server derived for the subject (who created or changed it)",
+      "owner": "MOD-15",
+      "source": "PH-05-CONTRACT amendment A1 (NEW, PROPOSED; ADR-092, OWNER-ANSWERS-R1 A-02)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "{user} created or changed {subject} and cannot review or approve it"
+    },
+    {
+      "code": "REVIEW_AUTHOR_UNKNOWN",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "Mode B: no author is recorded for the review subject, so independence cannot be checked (UNKNOWN is never defaulted)",
+      "owner": "MOD-15",
+      "source": "PH-05-CONTRACT amendment A1 (NEW, PROPOSED; ADR-092, OWNER-ANSWERS-R1 A-02)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "No author is recorded for {subject}; it cannot be reviewed in Mode B"
+    },
+    {
+      "code": "ROLE_CHANGE_REFUSED",
+      "http_status": 403,
+      "retryable": "no",
+      "meaning": "A role change by a caller without APPROVER or ADMINISTRATOR, of the caller's own roles, by an AI actor, or one that leaves the tenant without an APPROVER or ADMINISTRATOR",
+      "owner": "MOD-01",
+      "source": "PH-05-CONTRACT amendment A1 (NEW, PROPOSED; ADR-092, OWNER-ANSWERS-R1 A-03)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Role change refused: {rule}"
+    },
+    {
+      "code": "SEOOC_ASSUMPTION_REFUSED",
+      "http_status": 409,
+      "retryable": "no",
+      "meaning": "An assumption of use on a revision whose pinned ASIL level is not SEooC, or for an entity that is not a requirement of the revision",
+      "owner": "MOD-14",
+      "source": "PH-05-CONTRACT amendment A1 (NEW, PROPOSED; ADR-092, OWNER-ANSWERS-R1 A-05)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Assumption of use refused: {rule}"
     }
   ],
   "surface_values": {

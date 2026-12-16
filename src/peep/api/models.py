@@ -708,6 +708,8 @@ class RequirementIn(BaseModel):
 
 
 class RequirementOut(BaseModel):
+    id: UUID = Field(description="Entity id (kind REQUIREMENT_REVISION): names the requirement as a trace end, review "
+                     "subject or work product (PH-05 amendment A1, ADR-092 §2.6)")
     key: str
     statement: str
     rationale: str | None

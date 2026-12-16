@@ -56,6 +56,7 @@ def test_the_compliance_profile_changes_and_mode_b_to_a_needs_a_decision(stack):
     ("GET", "/revisions/{r}/vmodel", None),
     ("GET", "/revisions/{r}/reviews", None),
     ("GET", "/revisions/{r}/approvals", None),
+    ("GET", "/revisions/{r}/assumptions-of-use", None),                      # A1, ADR-092 section 2.5
     ("GET", "/standards", None),
     ("GET", "/standards/iso26262/1.0.0", None),
 ])

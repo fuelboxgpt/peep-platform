@@ -1,0 +1,276 @@
+# ADR-092 — PH-05 contract amendment A1: profile pin, derived review authors, role administration, Mode B gate, SEooC assumptions of use, requirement id
+
+| Field | Value |
+|---|---|
+| Status | APPROVED (owner, in chat, 2026-12-16: OWNER-ANSWERS-R1 A-01 … A-06). The owner approved the six answers and the contract changes they need. Field names, error codes, table and trigger shapes and every other detail beyond the answers are this amendment's **proposals** (marked "Proposal" below) and are not owner-approved |
+| Owner | Owner |
+| Source / where specified | `tasks/PH-05/OWNER-ANSWERS-R1.md` A-01 … A-06 (owner, 2026-12-16; branch `task/PH-05-OWNER-ANSWERS`); `tasks/WT-1/REV-WT-1-R1.md` (branch `task/WT-1-CORE`) FND-001, -003, -004, -005, -006, -009 and §6 items 1–5, 7; ADR-089 §4; ADR-090 items 1, 2, 5, 7, 8 and Q-2 |
+| Amends | ADR-090 (contract lock). ADR-090 stays APPROVED. Where the two differ, this record governs. |
+| Closure gate | Merge of `task/PH-05-CONTRACT-A1` into `dev/PH-05`, then WT-1's fix round builds migration 0029 and the routes to §3 |
+| Register row | `ADR-092` in `register_data.ADR` (ADR-091 is reserved for the owner's working rules) |
+
+## 1. Context
+
+The round-1 review of WT-1 (`REV-WT-1-R1`, REWORK_REQUIRED) found that the locked contract of ADR-090 cannot carry
+four rules of ADR-089 §4:
+
+- the compliance profile is not pinned at freeze (FND-001);
+- the author of a reviewed work product is whatever the reviewer writes (FND-003);
+- every user can change every role, their own included (FND-004);
+- the Mode B RELEASE gate looks only at tagged items, and it defaults a missing ASIL (FND-005, FND-006).
+
+Two items of ADR-090 are also not built yet: the SEooC assumptions of use (FND-009, ADR-090 Q-2) and a requirement's
+entity id (review §6 item 7). The owner answered all six on 2026-12-16 (OWNER-ANSWERS-R1 A-01 … A-06) and approved the
+contract changes. This record states those changes.
+
+ADR-090 item 8 is kept: one migration writer. **WT-1 writes migration 0029** in its fix round, to §3 below. This
+amendment adds no migration. It changes the machine contracts (OpenAPI bodies, error catalogue, lockfile schema) and
+the 501 placeholder routes. The only code it changes is where a built route has to return a new required field
+(A-06).
+
+## 2. Decision
+
+### 2.1 A-01 — compliance profile and ASIL level pinned at freeze (FND-001)
+
+Owner: pin the profile and the ASIL level at freeze. Add a profile field and an ASIL field to lockfile section A, with
+migration 0029. The gate reads the pinned value for frozen revisions, and the value at draft creation otherwise.
+
+- **Where in the lockfile (Proposal; discrepancy recorded).** Lockfile section A is an *array of package pins*
+  (`lockfile.schema.json`, S1 §4.6). It has no single place for a field. ADR-089 §4 says "section A **header**,
+  DR-009". The fields therefore go into the lockfile **header**, which `lockfile_hash` covers, under a new schema
+  version `peep-lockfile/0.3`:
+  - `header.compliance_profile` ∈ {`GENERAL_PE`, `AUTOMOTIVE_ISO26262_ASPICE`};
+  - `header.asil_level` ∈ {`QM`, `ASIL_A` … `ASIL_D`, `SEooC`} in Mode B, and `null` in Mode A. The key is always
+    present in 0.3; a missing Mode B level is invalid, never defaulted.
+  - 0.3 carries section E like 0.2. 0.1 and 0.2 lockfiles carry no pin and stay valid.
+
+  If the owner reads "section A" literally, the alternative is to make A an object with a `packages` array. That
+  changes the hash of every existing lockfile (§4).
+- **Draft-creation value (Proposal).** Migration 0029 adds `compliance_profile` and `asil_level` to
+  `wp2.design_revision`:
+  - a BEFORE INSERT trigger copies them from the variant, whatever the caller gives;
+  - they are immutable afterwards;
+  - same CHECKs as `ws.product_variant`, including "ASIL level iff Mode B".
+
+  A child draft takes the variant's values **at its own creation**, not the parent's. This follows ADR-089 §4: a
+  profile change "affects only revisions created afterwards".
+- **Existing revisions (Proposal).** 0029 backfills them from their variant's *current* values. This is the only value
+  recorded; it is listed in §5.
+- **The pin (Proposal).** 0029 adds the same two columns to `wp2.lockfile`, NULL for 0.1 and 0.2 rows. The lockfile
+  writer (`write_header`) writes `peep-lockfile/0.3` with the revision's values. At freeze, the pin is the revision's
+  value: they are equal by construction, and the freeze checks it.
+- **Gate input.** Migration 0029 redefines `platform.revision_profile(tenant, revision)`, and adds
+  `platform.revision_asil_level(tenant, revision)`. For a FROZEN revision they return the lockfile pin. Otherwise they
+  return the revision's draft-creation value. They never return the variant's current value. Every 0027 and 0028
+  trigger and the V-model gate read these helpers.
+- **API.** `VModelBoardOut.compliance_profile` and `asil_level` are now the revision's values as above. Field names
+  and types are unchanged. A changed variant profile no longer changes the board of an existing revision (probe P8).
+
+### 2.2 A-02 — the author of a reviewed work product is derived (FND-003)
+
+Owner: the system derives the author from who created or changed the item. A reviewer or approver among them is
+refused. Drop or ignore a client-supplied `author_id`; add a refusal code; say whether a database trigger enforces it.
+
+- **Body.** `ReviewRoundIn.author_id` is **dropped**. `ReviewRoundIn` forbids unknown fields, so a body that still
+  sends `author_id` is refused with 422 `REQ_SCHEMA_INVALID`. It is never silently used. (Proposal: drop rather than
+  ignore, so a stale client fails loudly.)
+- **Out body (Proposal).** `ReviewRoundOut.author_id` is replaced by:
+  - `author_ids: list[UUID]`: the derived authors when the round was recorded;
+  - `author_basis`: `DERIVED`, or `DECLARED` for rounds stored before 0029, which keep their declared author as the
+    only entry.
+
+  `independent` = `author_ids` is not empty and `reviewer_id` is not in it. A round with no recorded author is never
+  independent.
+- **Recorded facts (Proposal).** 0029 adds `wp2.work_product_author` (RECORD: tenant, id, `design_revision_id`,
+  `entity_kind`, `entity_id`, `user_id`, `basis` ∈ {`CREATED`, `CHANGED`, `INHERITED`}, `recorded_at`).
+  - `CREATED` is written by the producer that creates a CONTENT entity that can be a review subject (requirement,
+    assumption of use, and later kinds).
+  - `CHANGED` is written by an AFTER INSERT trigger on `wp2.trace_item_change`, so every recorded change names its
+    changer without a second producer call.
+  - `INHERITED` rows are written by the child-draft copy for each copied entity, with the id remapped. The parent's
+    authors stay authors of the copy.
+
+  The derived authors of a subject = the distinct `user_id` of its rows in the revision.
+- **Refusals and codes.**
+  - Mode B, reviewer among the derived authors: 403 **`REVIEW_INDEPENDENCE_VIOLATION`** (new).
+  - Mode B, approver among the review's `author_ids` ∪ the subject's current derived authors: 403
+    `REVIEW_INDEPENDENCE_VIOLATION`.
+  - Mode B, subject with no recorded author: 409 **`REVIEW_AUTHOR_UNKNOWN`** (new; UNKNOWN is never defaulted).
+  - Mode A (Proposal; the owner's answer names no mode): a reviewer among the authors is recorded as not independent,
+    and an author's approval must be `SELF_APPROVED`, as 0028 does today (RK-17).
+- **Database trigger: yes.** 0029 replaces `wp2.tr_review_check` and `wp2.tr_approval_check` (`CREATE OR REPLACE`).
+  - Review trigger: sets `author_ids` from `wp2.work_product_author`, whatever the insert gives, and sets
+    `author_id` to NULL. Then it applies the refusals above.
+  - The 0028 rule "the author holds AUTHOR" is kept for every derived author (Proposal). The reviewer-role rule is
+    unchanged.
+  - Column changes (Proposal): `wp2.review.author_id` becomes nullable, and `author_ids uuid[]` is added (NULL on old
+    rows) with `CHECK ((author_id IS NULL) = (author_ids IS NOT NULL))`. No RECORD row is updated.
+  - The service may check first. The trigger is the authority.
+
+### 2.3 A-03 — who may change roles (FND-004)
+
+Owner: only a member holding APPROVER, or a new administrator role, may change roles, never their own. The first
+holder is set at install. Amend the role enum or route rule if contract-bound.
+
+- **Role enum (contract-bound, amended).** `Role` gains **`ADMINISTRATOR`**. `MembershipRolesIn.roles` allows up to 5.
+  0029 widens `membership_roles_check` to the five names. Until 0029 is merged, the `Literal` leads the CHECK by this
+  one value. The 501 route cannot write it.
+- **Route rule.** `PUT /memberships/{user_id}/roles` refuses 403 **`ROLE_CHANGE_REFUSED`** (new) when:
+  - the caller holds neither APPROVER nor ADMINISTRATOR;
+  - `user_id` is the caller;
+  - the caller is an AI actor (Proposal);
+  - the change would leave the tenant with no member holding APPROVER or ADMINISTRATOR (Proposal: otherwise nobody
+    could change roles again).
+
+  Path and body are unchanged.
+- **ADMINISTRATOR (Proposal).** It confers only role administration. It is not a reviewer, approver or safety role.
+- **Install (Proposal).** The first holder (ADMINISTRATOR) is granted by an install-time command, never through the
+  route. The command is allowed only while the tenant has no APPROVER or ADMINISTRATOR holder. WT-1 names it.
+- **Database (Proposal).** The database does not know the caller today; only `peep.tenant_id` is set. 0029 adds
+  `platform.role_change`: a RECORD of tenant, id, `user_id`, `changed_by` (NULL only for `basis = INSTALL`), `basis`
+  ∈ {`INSTALL`, `MEMBER`}, `old_roles`, `new_roles`, `txid`, `changed_at`.
+  - A BEFORE INSERT trigger enforces the rule above for `MEMBER`, and "no holder yet" for `INSTALL`.
+  - A deferred constraint trigger on `platform.membership` INSERT or UPDATE OF `roles` requires a matching
+    `role_change` row in the same transaction, and at least one APPROVER or ADMINISTRATOR afterwards.
+  - Test fixtures that seed roles in SQL must write the `INSTALL` or `MEMBER` record.
+
+### 2.4 A-04 — what the Mode B RELEASE gate covers (FND-005, FND-006)
+
+Owner: every requirement of the revision is tagged, reviewed and independently approved. A missing ASIL blocks the
+gate (UNKNOWN is never defaulted), and trace gaps are reported. Amend the gate-finding codes if contract-bound.
+
+- **Were the codes contract-bound?** No. `release_blockers` was `list[str]` with free text, and the freeze P1 findings
+  are free text. This amendment **binds them** (Proposal): every `VModelBoardOut.release_blockers` entry matches
+  `^<CODE>: .+`, with `<CODE>` from `ReleaseBlockerCode`:
+
+  | Code | Blocks when (Mode B, for the revision's pinned profile) |
+  |---|---|
+  | `SUSPECT_LINK` | a trace link of the revision is suspect (ADR-090 item 3) |
+  | `UNTAGGED` | a requirement of the revision has no work-product tag; every requirement is covered, tagged or not |
+  | `ASIL_MISSING` | a tagged work product (every requirement included) has no `asil`; `QM` must be stated to waive the safety sign-off |
+  | `NOT_REVIEWED` | no review round on the item |
+  | `REVIEW_NOT_ACCEPTED` | the latest round's verdict is `REWORK_REQUIRED` or `REJECT` |
+  | `REVIEW_STALE` | the item changed after its latest round (P.2 ST-6) |
+  | `NO_INDEPENDENT_APPROVAL` | no current `APPROVED` by an `APPROVER` who is not among the authors, on the latest accepting, independent round |
+  | `NO_SAFETY_APPROVAL` | `asil` ∈ ASIL_A … ASIL_D and no current `APPROVED` by a `SAFETY_MANAGER` (ADR-089 §4 "Author != Safety approver") |
+  | `APPROVAL_REJECTED` | the newest record of an approval role is `REJECTED` (Proposal; FND-008: the newest record per role counts) |
+  | `CHANGE_TRACKING_MISSING` | the item's kind has no change producer, so suspect marks and staleness cannot be computed (Proposal; FND-007) |
+
+  The freeze P1 findings carry the same entries with the prefix `MODE_B_GATE: ` (gate findings stay under P1,
+  review §6 item 6).
+- **Trace gaps (reported, not blocking).** `VModelBoardOut.trace_gaps: list[TraceGapOut]`. Each entry has `v_stage`
+  (the gate), `entity_id`, `entity_kind`, `label` and `missing` ∈ {`SOURCE`, `DESIGN`, `TEST_CASE`, `EVIDENCE`}. These
+  are the four traces of ADR-089 §4: requirement up to source, down to design, to at least one test case; test case
+  to evidence. The list is empty in Mode A. Which link types count for each `missing` value is WT-1's proposal, to be
+  recorded in its decisions (§5).
+
+### 2.5 A-05 — SEooC assumed ASIL and assumptions of use (FND-009; ADR-090 Q-2)
+
+Owner: built in WT-1's fix round, in migration 0029; define the contract shape here.
+
+- **Assumed ASIL (Proposal).** When the revision's pinned `asil_level` is `SEooC`, the `asil` of a requirement's
+  work-product tag **is** its assumed ASIL. `WorkProductTagOut.asil_basis` and `VModelItemOut.asil_basis` say
+  `ASSUMED` there, and `ASSIGNED` otherwise (`null` when `asil` is null). The basis is computed, not stored. A missing
+  assumed ASIL is `ASIL_MISSING` (§2.4).
+- **Assumptions of use (Proposal).** 0029 adds the CONTENT entity kind `ASSUMPTION_OF_USE` and the table
+  `wp2.assumption_of_use`:
+  - columns: tenant, `id` = entity id, `design_revision_id`, `key` matching `^AOU-[A-Z0-9][A-Z0-9_.-]{0,62}$` (unique
+    per revision), `requirement_id`, `statement` (1–4000), `created_by`, `created_at`;
+  - `requirement_id` is a typed FK to a `REQUIREMENT_REVISION` entity of the same revision, ON DELETE CASCADE: "each
+    traced to the requirement it supports" (ADR-089 §4);
+  - an insert is refused with 409 **`SEOOC_ASSUMPTION_REFUSED`** (new) unless the pinned level is `SEooC`;
+  - DRAFT-only writes as for other content; copied into a child draft with the requirement id remapped; a change
+    records `wp2.trace_item_change`, and a creation records `wp2.work_product_author` `CREATED`.
+- **Routes (contract-first, 501 until built, If-Match on writes):**
+  - `GET /revisions/{revision_id}/assumptions-of-use?requirement_id=` → `AssumptionOfUsePage`;
+  - `POST /revisions/{revision_id}/assumptions-of-use` (`AssumptionOfUseIn`) → 201 `AssumptionOfUseOut`;
+  - `PUT /revisions/{revision_id}/assumptions-of-use/{aou_id}` → `AssumptionOfUseOut`;
+  - `DELETE /revisions/{revision_id}/assumptions-of-use/{aou_id}` → 204.
+
+### 2.6 A-06 — `RequirementOut` carries the entity id
+
+`RequirementOut.id: UUID` is the requirement's entity id (kind `REQUIREMENT_REVISION`). A client can name it as a
+trace end, review subject, work product or assumption-of-use target. The built requirement routes return it
+(`routes/requirements.py`, one line). `RequirementIn` is unchanged; the key stays the path parameter.
+
+## 3. Migration 0029 — what WT-1 builds (contract for the fix round)
+
+One forward-only migration `0029` (revises 0028), written by WT-1 (ADR-090 item 8). It holds §2.1–§2.5:
+
+1. Revision profile columns and the trigger; lockfile pin columns; backfill.
+2. `platform.revision_profile` and `revision_asil_level` redefined.
+3. `wp2.work_product_author`, its trigger from `trace_item_change`, the `wp2.review` columns, and the replaced
+   `tr_review_check` and `tr_approval_check`.
+4. Membership CHECK with `ADMINISTRATOR`; `platform.role_change` and its triggers.
+5. Entity kind `ASSUMPTION_OF_USE`, `wp2.assumption_of_use` and its guard.
+
+The value sets in 0029 equal the `Literal`s of `peep.api.models_ph05`. Error codes are raised with
+`platform.raise_code` using the four new catalogue codes. WT-1 then removes "501 until then" from the routes it builds
+(`tests/api/test_api_contract.py` `ROUTE_MAP`).
+
+## 4. Alternatives considered
+
+- **A-01**
+  - Section A turned into an object holding the package array and the pin: changes the hash of every stored lockfile.
+  - The pin as a pseudo-package entry inside the A array: mixes two kinds of row.
+  - The variant's current value until freeze: against ADR-089 §4.
+- **A-02**
+  - Keep `author_id` and ignore it silently.
+  - Derive authors from `trace_item_change` alone: creation is not recorded there.
+  - Derive them from `platform.audit_event`: ordinary writes are not audited there.
+- **A-03**
+  - Service check only, with no database record.
+  - ADMINISTRATOR also confers approval authority.
+- **A-04**
+  - Keep free-text blockers.
+  - A separate structured `blockers` list beside the strings: two lists for one fact.
+  - Trace gaps as blockers: the owner said "reported".
+- **A-05**
+  - A separate `assumed_asil` column beside the tag's `asil`.
+  - Assumptions of use as trace links of a new link type: P.1 vocabulary change.
+  - One assumption of use supporting several requirements.
+
+## 5. Not decided by the owner's answers (recorded, not resolved)
+
+1. **FND-002 (Blocker): a suspect link cleared by delete and re-create.** No owner answer covers it, and this
+   amendment does not change the trace-link contract. WT-1 can refuse it in the service with the existing
+   `APPROVAL_POLICY_VIOLATION`. An append-only re-trace record, or a database rule, needs a table in 0029 and an owner
+   decision.
+2. FND-008 "newest record per role counts" (`APPROVAL_REJECTED`) and FND-007 `CHANGE_TRACKING_MISSING` are reviewer
+   fixes, proposed here as codes. The owner has not ruled on them.
+3. Whether a SEooC safety requirement must have at least one assumption of use to pass the gate. Not a blocker in this
+   amendment.
+4. The link types that close each trace-gap kind. Test-case (`TC-…`) and evidence (`EVD-…`) entities may not exist in
+   PH-05, so those gaps would always show.
+5. Backfill of existing revisions from the variant's current profile (§2.1).
+6. Mode A behaviour of A-02 (recorded, not refused), and the "author holds AUTHOR" rule for derived authors.
+7. The install command's name and form (A-03).
+8. Work-package IDs (FND-013): set by OWNER-ANSWERS-R1 A-08 (`WP-05-001-CORE` …); no contract change, out of scope here.
+
+Conflict with the architecture documents: ADR-089 §4 says "section A header". The lockfile schema has a header and an
+array A, not a section-A header. Recorded in §2.1, not resolved in the architecture source.
+
+## 6. Changed contract files
+
+- `src/peep/api/models_ph05.py`:
+  - `Role` + `ADMINISTRATOR`; `MembershipRolesIn` max 5 roles and its rule;
+  - `ReviewRoundIn` without `author_id`; `ReviewRoundOut.author_ids` and `author_basis`;
+  - `ApprovalIn` rule text;
+  - `ReleaseBlockerCode`, `ReleaseBlocker`, `TraceGapKind`, `TraceGapOut`; `VModelBoardOut.release_blockers` pattern
+    and `trace_gaps`; revision-pinned `compliance_profile` and `asil_level`;
+  - `AsilBasis` on `WorkProductTagOut` and `VModelItemOut`; `AuthorBasis`;
+  - `AssumptionOfUseIn`, `AssumptionOfUseOut`, `AssumptionOfUsePage`, `AouKey`.
+- `src/peep/api/models.py`: `RequirementOut.id`.
+- `src/peep/api/routes/requirements.py`: returns `RequirementOut.id` (A-06).
+- `src/peep/api/routes/compliance.py`: four assumption-of-use routes, 501 until built.
+- `contracts/openapi/peep-api.v1.json`: regenerated (`python -m peep.api.openapi`).
+- `contracts/errors/error_codes.json`: `REVIEW_INDEPENDENCE_VIOLATION`, `REVIEW_AUTHOR_UNKNOWN`, `ROLE_CHANGE_REFUSED`,
+  `SEOOC_ASSUMPTION_REFUSED`.
+- `contracts/schemas/domain/lockfile.schema.json`: `peep-lockfile/0.3`, `header.compliance_profile`,
+  `header.asil_level`; examples `contracts/fixtures/examples/lockfile/{valid,invalid}/a1_*`.
+- `tests/api/test_api_contract.py` (`ROUTE_MAP`) and `tests/db/test_ph05_api.py` (501 list): the new routes.
+
+## 7. Evidence
+
+This record; `tasks/PH-05/OWNER-ANSWERS-R1.md`; `tasks/WT-1/REV-WT-1-R1.md` (on `task/WT-1-CORE`); the files of §6;
+`tests/contracts/test_schemas.py` (lockfile examples). Migration 0029 and its tests: WT-1 fix round.

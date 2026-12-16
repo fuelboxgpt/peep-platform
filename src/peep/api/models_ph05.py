@@ -1,9 +1,11 @@
 """PH-05 locked API contract: compliance profile, RBAC, trace links and suspect marks, V-model board, reviews and
-approvals, versioned standards — task PH-05-CONTRACT (ADR-089 §2, §2a, §4, §8; ADR-090 PROPOSED).
+approvals, versioned standards — task PH-05-CONTRACT (ADR-089 §2, §2a, §4, §8; ADR-090), amended by A1 (ADR-092:
+profile pin, derived review authors, role administration, Mode B gate codes and trace gaps, SEooC assumptions of use).
 
 These bodies are the contract the three PH-05 worktrees build against (tasks/PH-05/STAGE_PLAN.md). They change only
-by a contract amendment on ``main``, never inside a worktree. Value sets equal the CHECK constraints of migrations
-0026–0028. The routes that use them are in ``routes/compliance.py`` (WT-1) and ``routes/standards.py`` (WT-2).
+by a contract amendment, never inside a worktree. Value sets equal the CHECK constraints of migrations 0026–0028 and,
+for the values A1 adds (role ADMINISTRATOR), of migration 0029, which WT-1 writes to ADR-092 §3. The routes that use
+them are in ``routes/compliance.py`` (WT-1) and ``routes/standards.py`` (WT-2).
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ from peep.api.models import Strict
 ComplianceProfile = Literal["GENERAL_PE", "AUTOMOTIVE_ISO26262_ASPICE"]
 AsilLevel = Literal["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "SEooC"]          # variant level (ADR-090)
 Asil = Literal["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D"]                        # work product (ADR-089 §4)
-Role = Literal["AUTHOR", "REVIEWER", "SAFETY_MANAGER", "APPROVER"]
+Role = Literal["AUTHOR", "REVIEWER", "SAFETY_MANAGER", "APPROVER", "ADMINISTRATOR"]  # ADMINISTRATOR: A1 (ADR-092)
 VStage = Literal["V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS"]   # ADR-089 §2a, in V order
 ProcessGroup = Literal["SYS", "HWE", "SWE"]
 LinkType = Literal["DERIVES_FROM", "ALLOCATED_TO", "SATISFIED_BY", "REALISES", "IMPLEMENTS", "ALLOCATES",
@@ -33,6 +35,18 @@ ReviewState = Literal["NOT_REVIEWED", "IN_REWORK", "ACCEPTED", "APPROVED", "SELF
 Fingerprint = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 EntityKind = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{0,62}$")]
 DecisionRef = Annotated[str, Field(pattern=r"^(ADR|DR)-[0-9]{3,}$")]
+AsilBasis = Literal["ASSIGNED", "ASSUMED"]          # ASSUMED: the variant level is SEooC (A1, ADR-092 §2.5)
+AuthorBasis = Literal["DERIVED", "DECLARED"]        # DECLARED only for rounds stored before migration 0029 (ADR-092)
+# Mode B RELEASE blockers (A1, ADR-092 §2.4): every entry of release_blockers starts with one of these codes and ": ".
+ReleaseBlockerCode = Literal["SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED", "REVIEW_NOT_ACCEPTED",
+                             "REVIEW_STALE", "NO_INDEPENDENT_APPROVAL", "NO_SAFETY_APPROVAL", "APPROVAL_REJECTED",
+                             "CHANGE_TRACKING_MISSING"]
+RELEASE_BLOCKER_CODES: tuple[str, ...] = ("SUSPECT_LINK", "UNTAGGED", "ASIL_MISSING", "NOT_REVIEWED",
+                                          "REVIEW_NOT_ACCEPTED", "REVIEW_STALE", "NO_INDEPENDENT_APPROVAL",
+                                          "NO_SAFETY_APPROVAL", "APPROVAL_REJECTED", "CHANGE_TRACKING_MISSING")
+ReleaseBlocker = Annotated[str, Field(pattern=r"^(" + "|".join(RELEASE_BLOCKER_CODES) + r"): .+")]
+TraceGapKind = Literal["SOURCE", "DESIGN", "TEST_CASE", "EVIDENCE"]                # ADR-089 §4 bidirectional trace
+AouKey = Annotated[str, Field(pattern=r"^AOU-[A-Z0-9][A-Z0-9_.-]{0,62}$")]
 
 V_STAGES: tuple[str, ...] = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS")
 
@@ -60,9 +74,13 @@ class MembershipPage(BaseModel):
 
 
 class MembershipRolesIn(Strict):
-    """``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set)."""
+    """``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set).
 
-    roles: list[Role] = Field(max_length=4)
+    A1 (ADR-092 §2.3): only a caller holding APPROVER or ADMINISTRATOR may change roles, never their own; a change that
+    leaves the tenant with no APPROVER or ADMINISTRATOR is refused (403 ``ROLE_CHANGE_REFUSED``). The first holder is
+    set at install, not through this route."""
+
+    roles: list[Role] = Field(max_length=5)
 
     @field_validator("roles")
     @classmethod
@@ -139,6 +157,9 @@ class WorkProductTagOut(BaseModel):
     process_group: ProcessGroup | None
     base_practice: str | None
     asil: Asil | None
+    asil_basis: AsilBasis | None = Field(description="ASSUMED when the revision's pinned ASIL level is SEooC (the tag's "
+                                         "asil is the SEooC's assumed ASIL), ASSIGNED otherwise; None when asil is None "
+                                         "(A1, ADR-092 §2.5)")
 
 
 class VModelItemOut(BaseModel):
@@ -147,6 +168,7 @@ class VModelItemOut(BaseModel):
     label: str = Field(description="Human key of the item, e.g. the requirement key or the design path")
     process_group: ProcessGroup | None
     asil: Asil | None
+    asil_basis: AsilBasis | None = Field(description="As WorkProductTagOut.asil_basis")
     suspect_links_in: int = Field(ge=0, description="Suspect links whose target is this item")
     suspect_links_out: int = Field(ge=0, description="Suspect links whose source is this item")
     review_state: ReviewState
@@ -159,16 +181,35 @@ class VModelStageOut(BaseModel):
     items: list[VModelItemOut]
 
 
+class TraceGapOut(BaseModel):
+    """One missing trace of one item, reported per gate (ADR-089 §4 "Gaps are reported per gate"; A1, ADR-092 §2.4).
+    Reported, not blocking."""
+
+    v_stage: VStage = Field(description="The gate (stage) of the item")
+    entity_id: UUID
+    entity_kind: str
+    label: str
+    missing: TraceGapKind = Field(description="SOURCE: requirement has no trace up to its source; DESIGN: none down to "
+                                  "design; TEST_CASE: none to a test case; EVIDENCE: test case has none to evidence")
+
+
 class VModelBoardOut(BaseModel):
-    """``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``)."""
+    """``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``).
+
+    A1 (ADR-092 §2.1): ``compliance_profile`` and ``asil_level`` are the revision's own values — pinned in the lockfile
+    header at freeze, and for a revision not yet frozen the variant's values when the draft was created — not the
+    variant's current values."""
 
     revision_id: UUID
     compliance_profile: ComplianceProfile
     asil_level: AsilLevel | None
     stages: list[VModelStageOut] = Field(min_length=7, max_length=7)
     suspect_link_count: int = Field(ge=0)
-    release_blockers: list[str] = Field(description="Mode B reasons a RELEASE freeze is blocked now (suspect links, "
-                                        "missing reviews or approvals); empty in Mode A")
+    release_blockers: list[ReleaseBlocker] = Field(
+        description="Mode B reasons a RELEASE freeze is blocked now; each starts with a ReleaseBlockerCode and ': ' "
+                    "(A1, ADR-092 §2.4). Every requirement of the revision is covered, tagged or not. Empty in Mode A")
+    trace_gaps: list[TraceGapOut] = Field(description="Mode B trace gaps per gate (reported, not blocking); empty in "
+                                          "Mode A (A1, ADR-092 §2.4)")
 
 
 # ------------------------------------------------------------------ MOD-15 universal review and I3 (WT-1)
@@ -188,14 +229,18 @@ class ReviewFindingOut(BaseModel):
 
 class ReviewRoundIn(Strict):
     """One review round, written by the reviewer (the caller). The server records the subject's content fingerprint.
-    An accepting verdict carries no Blocker or Major finding. Mode B: author != reviewer, roles AUTHOR and REVIEWER /
-    SAFETY_MANAGER (database rule, migration 0028)."""
+    An accepting verdict carries no Blocker or Major finding.
+
+    A1 (ADR-092 §2.2): the body names no author. The server derives the authors from the recorded creators and
+    changers of the subject (``wp2.work_product_author``, migration 0029); a body with ``author_id`` is refused like any
+    unknown field (422 ``REQ_SCHEMA_INVALID``). Mode B: a reviewer among the authors is refused (403
+    ``REVIEW_INDEPENDENCE_VIOLATION``), a subject with no recorded author is refused (409 ``REVIEW_AUTHOR_UNKNOWN``);
+    the reviewer holds REVIEWER or SAFETY_MANAGER (database rule, migrations 0028 and 0029)."""
 
     subject_kind: EntityKind
     subject_id: UUID
     round: int = Field(ge=1)
     review_ref: Annotated[str, Field(pattern=r"^REV-WP-[0-9]{2}-[0-9]{3,}-[A-Z0-9]+(-[A-Z0-9]+)*-R[0-9]+$")] | None = None
-    author_id: UUID
     verdict: Verdict
     summary: str | None = Field(default=None, min_length=1, max_length=4000)
     findings: list[ReviewFindingIn] = Field(default_factory=list)
@@ -209,9 +254,11 @@ class ReviewRoundOut(BaseModel):
     subject_fingerprint: Fingerprint
     round: int
     review_ref: str | None
-    author_id: UUID
+    author_ids: list[UUID] = Field(description="Authors of the subject when the round was recorded: derived by the "
+                                   "server from who created or changed it (A1, ADR-092 §2.2)")
+    author_basis: AuthorBasis = Field(description="DERIVED; DECLARED only for rounds stored before migration 0029")
     reviewer_id: UUID
-    independent: bool = Field(description="author_id != reviewer_id")
+    independent: bool = Field(description="reviewer_id is not among author_ids")
     verdict: Verdict
     summary: str | None
     findings: list[ReviewFindingOut]
@@ -225,7 +272,8 @@ class ReviewRoundPage(BaseModel):
 
 class ApprovalIn(Strict):
     """A sign-off by the caller. Rests on the latest review round with an accepting verdict; Mode B refuses
-    SELF_APPROVED and an approver who is the author, and needs the role (migration 0028)."""
+    SELF_APPROVED and needs the role (migration 0028). A1 (ADR-092 §2.2): Mode B refuses an approver among the
+    subject's derived authors (403 ``REVIEW_INDEPENDENCE_VIOLATION``); Mode A records it as SELF_APPROVED (RK-17)."""
 
     subject_kind: EntityKind
     subject_id: UUID
@@ -251,6 +299,32 @@ class ApprovalOut(BaseModel):
 
 class ApprovalPage(BaseModel):
     items: list[ApprovalOut]
+    next_cursor: str | None
+
+
+# ------------------------------------------------------------------ SEooC assumptions of use (WT-1; A1, ADR-092 §2.5)
+class AssumptionOfUseIn(Strict):
+    """``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety
+    element out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a
+    revision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise)."""
+
+    key: AouKey
+    requirement_id: UUID = Field(description="Entity id of the REQUIREMENT_REVISION it supports (RequirementOut.id)")
+    statement: str = Field(min_length=1, max_length=4000)
+
+
+class AssumptionOfUseOut(BaseModel):
+    id: UUID = Field(description="Entity id (kind ASSUMPTION_OF_USE)")
+    revision_id: UUID
+    key: str
+    requirement_id: UUID
+    statement: str
+    created_by: UUID
+    created_at: datetime
+
+
+class AssumptionOfUsePage(BaseModel):
+    items: list[AssumptionOfUseOut]
     next_cursor: str | None
 
 

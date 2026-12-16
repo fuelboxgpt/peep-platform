@@ -1,0 +1,1 @@
+peep-lockfile/0.3, AUTOMOTIVE_ISO26262_ASPICE with asil_level null: Mode B always pins an ASIL level, UNKNOWN is never defaulted (ADR-090 item 1, ADR-092)

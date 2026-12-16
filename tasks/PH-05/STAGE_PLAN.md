@@ -14,6 +14,8 @@ lock). Base: `main` after `task/PH-05-CONTRACT` is merged. IDs per ADR-089 §2: 
 | Package format | `contracts/schemas/domain/standard_package.schema.json`; package type `STANDARD` |
 | Errors | `COMPLIANCE_PROFILE_CHANGE_REFUSED`, `TRACE_LINK_IMMUTABLE`, `TRACE_LINK_NOT_SUSPECT`, `REVIEW_ROUND_INVALID`, `REVIEW_VERDICT_INCONSISTENT`, `NOT_IMPLEMENTED`; I3 and role refusals use the existing `APPROVAL_POLICY_VIOLATION` |
 
+**Amendment A1 (ADR-092, 2026-12-16, OWNER-ANSWERS-R1 A-01…A-06).** Lockfile `peep-lockfile/0.3` with the compliance pin in the header; review authors derived by the server (`ReviewRoundIn.author_id` dropped); role `ADMINISTRATOR` and the role-change rule; Mode B gate blocker codes and `trace_gaps` on the board; SEooC assumptions of use (4 routes, 501 until built); `RequirementOut.id`. New errors `REVIEW_INDEPENDENCE_VIOLATION`, `REVIEW_AUTHOR_UNKNOWN`, `ROLE_CHANGE_REFUSED`, `SEOOC_ASSUMPTION_REFUSED`. WT-1 builds migration 0029 to ADR-092 §3 in its fix round.
+
 **Lock rules.** No worktree edits a locked artefact. A needed change is a contract amendment: a small commit on `main`
 (owner approves), then each worktree rebases. Only WT-1 adds migrations (0029, 0030, … in its own linear chain), so
 `main` keeps one Alembic head (`tests/contracts/test_migration_heads.py`).

@@ -1,0 +1,1 @@
+peep-lockfile/0.3 without compliance_profile: a 0.3 header always carries the compliance pin (ADR-092)

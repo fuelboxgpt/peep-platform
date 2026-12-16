@@ -395,7 +395,7 @@
       },
       "ApprovalIn": {
         "additionalProperties": false,
-        "description": "A sign-off by the caller. Rests on the latest review round with an accepting verdict; Mode B refuses\nSELF_APPROVED and an approver who is the author, and needs the role (migration 0028).",
+        "description": "A sign-off by the caller. Rests on the latest review round with an accepting verdict; Mode B refuses\nSELF_APPROVED and needs the role (migration 0028). A1 (ADR-092 §2.2): Mode B refuses an approver among the\nsubject's derived authors (403 ``REVIEW_INDEPENDENCE_VIOLATION``); Mode A records it as SELF_APPROVED (RK-17).",
         "properties": {
           "approval_role": {
             "enum": [
@@ -696,6 +696,113 @@
           "content_hash"
         ],
         "title": "AssignmentOut",
+        "type": "object"
+      },
+      "AssumptionOfUseIn": {
+        "additionalProperties": false,
+        "description": "``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety\nelement out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a\nrevision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise).",
+        "properties": {
+          "key": {
+            "pattern": "^AOU-[A-Z0-9][A-Z0-9_.-]{0,62}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "requirement_id": {
+            "description": "Entity id of the REQUIREMENT_REVISION it supports (RequirementOut.id)",
+            "format": "uuid",
+            "title": "Requirement Id",
+            "type": "string"
+          },
+          "statement": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "requirement_id",
+          "statement"
+        ],
+        "title": "AssumptionOfUseIn",
+        "type": "object"
+      },
+      "AssumptionOfUseOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "uuid",
+            "title": "Created By",
+            "type": "string"
+          },
+          "id": {
+            "description": "Entity id (kind ASSUMPTION_OF_USE)",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "requirement_id": {
+            "format": "uuid",
+            "title": "Requirement Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "key",
+          "requirement_id",
+          "statement",
+          "created_by",
+          "created_at"
+        ],
+        "title": "AssumptionOfUseOut",
+        "type": "object"
+      },
+      "AssumptionOfUsePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssumptionOfUseOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AssumptionOfUsePage",
         "type": "object"
       },
       "BindingIn": {
@@ -3096,7 +3203,8 @@
                 "AUTHOR",
                 "REVIEWER",
                 "SAFETY_MANAGER",
-                "APPROVER"
+                "APPROVER",
+                "ADMINISTRATOR"
               ],
               "type": "string"
             },
@@ -3147,7 +3255,7 @@
       },
       "MembershipRolesIn": {
         "additionalProperties": false,
-        "description": "``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set).",
+        "description": "``PUT /memberships/{user_id}/roles``: the complete role set of the member (replaces the stored set).\n\nA1 (ADR-092 §2.3): only a caller holding APPROVER or ADMINISTRATOR may change roles, never their own; a change that\nleaves the tenant with no APPROVER or ADMINISTRATOR is refused (403 ``ROLE_CHANGE_REFUSED``). The first holder is\nset at install, not through this route.",
         "properties": {
           "roles": {
             "items": {
@@ -3155,11 +3263,12 @@
                 "AUTHOR",
                 "REVIEWER",
                 "SAFETY_MANAGER",
-                "APPROVER"
+                "APPROVER",
+                "ADMINISTRATOR"
               ],
               "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 5,
             "title": "Roles",
             "type": "array"
           }
@@ -4459,6 +4568,12 @@
             ],
             "title": "Hi"
           },
+          "id": {
+            "description": "Entity id (kind REQUIREMENT_REVISION): names the requirement as a trace end, review subject or work product (PH-05 amendment A1, ADR-092 §2.6)",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -4547,6 +4662,7 @@
           }
         },
         "required": [
+          "id",
           "key",
           "statement",
           "rationale",
@@ -4820,13 +4936,8 @@
       },
       "ReviewRoundIn": {
         "additionalProperties": false,
-        "description": "One review round, written by the reviewer (the caller). The server records the subject's content fingerprint.\nAn accepting verdict carries no Blocker or Major finding. Mode B: author != reviewer, roles AUTHOR and REVIEWER /\nSAFETY_MANAGER (database rule, migration 0028).",
+        "description": "One review round, written by the reviewer (the caller). The server records the subject's content fingerprint.\nAn accepting verdict carries no Blocker or Major finding.\n\nA1 (ADR-092 §2.2): the body names no author. The server derives the authors from the recorded creators and\nchangers of the subject (``wp2.work_product_author``, migration 0029); a body with ``author_id`` is refused like any\nunknown field (422 ``REQ_SCHEMA_INVALID``). Mode B: a reviewer among the authors is refused (403\n``REVIEW_INDEPENDENCE_VIOLATION``), a subject with no recorded author is refused (409 ``REVIEW_AUTHOR_UNKNOWN``);\nthe reviewer holds REVIEWER or SAFETY_MANAGER (database rule, migrations 0028 and 0029).",
         "properties": {
-          "author_id": {
-            "format": "uuid",
-            "title": "Author Id",
-            "type": "string"
-          },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/ReviewFindingIn"
@@ -4889,7 +5000,6 @@
           "subject_kind",
           "subject_id",
           "round",
-          "author_id",
           "verdict"
         ],
         "title": "ReviewRoundIn",
@@ -4897,10 +5007,23 @@
       },
       "ReviewRoundOut": {
         "properties": {
-          "author_id": {
-            "format": "uuid",
-            "title": "Author Id",
+          "author_basis": {
+            "description": "DERIVED; DECLARED only for rounds stored before migration 0029",
+            "enum": [
+              "DERIVED",
+              "DECLARED"
+            ],
+            "title": "Author Basis",
             "type": "string"
+          },
+          "author_ids": {
+            "description": "Authors of the subject when the round was recorded: derived by the server from who created or changed it (A1, ADR-092 §2.2)",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Author Ids",
+            "type": "array"
           },
           "findings": {
             "items": {
@@ -4915,7 +5038,7 @@
             "type": "string"
           },
           "independent": {
-            "description": "author_id != reviewer_id",
+            "description": "reviewer_id is not among author_ids",
             "title": "Independent",
             "type": "boolean"
           },
@@ -4993,7 +5116,8 @@
           "subject_fingerprint",
           "round",
           "review_ref",
-          "author_id",
+          "author_ids",
+          "author_basis",
           "reviewer_id",
           "independent",
           "verdict",
@@ -7112,6 +7236,58 @@
         "title": "TraceConfirmationOut",
         "type": "object"
       },
+      "TraceGapOut": {
+        "description": "One missing trace of one item, reported per gate (ADR-089 §4 \"Gaps are reported per gate\"; A1, ADR-092 §2.4).\nReported, not blocking.",
+        "properties": {
+          "entity_id": {
+            "format": "uuid",
+            "title": "Entity Id",
+            "type": "string"
+          },
+          "entity_kind": {
+            "title": "Entity Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "missing": {
+            "description": "SOURCE: requirement has no trace up to its source; DESIGN: none down to design; TEST_CASE: none to a test case; EVIDENCE: test case has none to evidence",
+            "enum": [
+              "SOURCE",
+              "DESIGN",
+              "TEST_CASE",
+              "EVIDENCE"
+            ],
+            "title": "Missing",
+            "type": "string"
+          },
+          "v_stage": {
+            "description": "The gate (stage) of the item",
+            "enum": [
+              "V-REQ",
+              "V-ARCH",
+              "V-DESIGN",
+              "V-IMPL",
+              "V-UNIT",
+              "V-INT",
+              "V-SYS"
+            ],
+            "title": "V Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "v_stage",
+          "entity_id",
+          "entity_kind",
+          "label",
+          "missing"
+        ],
+        "title": "TraceGapOut",
+        "type": "object"
+      },
       "TraceLinkIn": {
         "additionalProperties": false,
         "description": "A new authored trace link; both ends are entities of the revision. The server records the source's current\ncontent fingerprint; a new link is never suspect.",
@@ -7285,7 +7461,7 @@
         "type": "object"
       },
       "VModelBoardOut": {
-        "description": "``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``).",
+        "description": "``GET /revisions/{revision_id}/vmodel``: always the seven stages in V order (``V_STAGES``).\n\nA1 (ADR-092 §2.1): ``compliance_profile`` and ``asil_level`` are the revision's own values — pinned in the lockfile\nheader at freeze, and for a revision not yet frozen the variant's values when the draft was created — not the\nvariant's current values.",
         "properties": {
           "asil_level": {
             "anyOf": [
@@ -7315,8 +7491,9 @@
             "type": "string"
           },
           "release_blockers": {
-            "description": "Mode B reasons a RELEASE freeze is blocked now (suspect links, missing reviews or approvals); empty in Mode A",
+            "description": "Mode B reasons a RELEASE freeze is blocked now; each starts with a ReleaseBlockerCode and ': ' (A1, ADR-092 §2.4). Every requirement of the revision is covered, tagged or not. Empty in Mode A",
             "items": {
+              "pattern": "^(SUSPECT_LINK|UNTAGGED|ASIL_MISSING|NOT_REVIEWED|REVIEW_NOT_ACCEPTED|REVIEW_STALE|NO_INDEPENDENT_APPROVAL|NO_SAFETY_APPROVAL|APPROVAL_REJECTED|CHANGE_TRACKING_MISSING): .+",
               "type": "string"
             },
             "title": "Release Blockers",
@@ -7340,6 +7517,14 @@
             "minimum": 0.0,
             "title": "Suspect Link Count",
             "type": "integer"
+          },
+          "trace_gaps": {
+            "description": "Mode B trace gaps per gate (reported, not blocking); empty in Mode A (A1, ADR-092 §2.4)",
+            "items": {
+              "$ref": "#/components/schemas/TraceGapOut"
+            },
+            "title": "Trace Gaps",
+            "type": "array"
           }
         },
         "required": [
@@ -7348,7 +7533,8 @@
           "asil_level",
           "stages",
           "suspect_link_count",
-          "release_blockers"
+          "release_blockers",
+          "trace_gaps"
         ],
         "title": "VModelBoardOut",
         "type": "object"
@@ -7372,6 +7558,22 @@
               }
             ],
             "title": "Asil"
+          },
+          "asil_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ASSIGNED",
+                  "ASSUMED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As WorkProductTagOut.asil_basis",
+            "title": "Asil Basis"
           },
           "entity_id": {
             "format": "uuid",
@@ -7447,6 +7649,7 @@
           "label",
           "process_group",
           "asil",
+          "asil_basis",
           "suspect_links_in",
           "suspect_links_out",
           "review_state",
@@ -7951,6 +8154,22 @@
             ],
             "title": "Asil"
           },
+          "asil_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ASSIGNED",
+                  "ASSUMED"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ASSUMED when the revision's pinned ASIL level is SEooC (the tag's asil is the SEooC's assumed ASIL), ASSIGNED otherwise; None when asil is None (A1, ADR-092 §2.5)",
+            "title": "Asil Basis"
+          },
           "base_practice": {
             "anyOf": [
               {
@@ -8007,7 +8226,8 @@
           "v_stage",
           "process_group",
           "base_practice",
-          "asil"
+          "asil",
+          "asil_basis"
         ],
         "title": "WorkProductTagOut",
         "type": "object"
@@ -11186,6 +11406,355 @@
           }
         },
         "summary": "Sign off a work product (the caller is the approver) (PH-05 WT-1; NEW, PH-05-CONTRACT)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/assumptions-of-use": {
+      "get": {
+        "operationId": "list_assumptions_of_use_api_v1_revisions__revision_id__assumptions_of_use_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "requirement_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Requirement Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssumptionOfUsePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the SEooC assumptions of use of a revision (PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)",
+        "tags": [
+          "compliance"
+        ]
+      },
+      "post": {
+        "operationId": "create_assumption_of_use_api_v1_revisions__revision_id__assumptions_of_use_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssumptionOfUseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssumptionOfUseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Record an assumption of use for a safety requirement (SEooC revisions only) (PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/assumptions-of-use/{aou_id}": {
+      "delete": {
+        "operationId": "delete_assumption_of_use_api_v1_revisions__revision_id__assumptions_of_use__aou_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aou_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Aou Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Delete an assumption of use of a DRAFT revision (PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)",
+        "tags": [
+          "compliance"
+        ]
+      },
+      "put": {
+        "operationId": "put_assumption_of_use_api_v1_revisions__revision_id__assumptions_of_use__aou_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "aou_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Aou Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssumptionOfUseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssumptionOfUseOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Replace an assumption of use (records a change of the item) (PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)",
         "tags": [
           "compliance"
         ]
