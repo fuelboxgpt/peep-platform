@@ -224,6 +224,12 @@ class RevisionServiceImpl:
         with as_module(c, "peep_wp5"):                                # WP5's analysis plan (S2-METH)
             wp5_port.copy_rows(c, self.tenant, source, target, id_map)
         copy_table(c, "wp2.lockfile_method_pin", "binding_key", source, target, id_map)   # section C, after WP5's rows
+        # PH-05 (review FND-001 b; ADR-092 §2.2, §2.5): MOD-14's rows after every module's registry rows — SEooC
+        # assumptions of use, work-product tags, authors (INHERITED), trace links with their suspect marks
+        from peep.revision import trace, vmodel
+        copy_table(c, "wp2.assumption_of_use", "key", source, target, id_map)
+        vmodel.copy_rows(c, source, target, id_map)
+        trace.copy_rows(c, self.tenant, source, target, id_map)
         ctx.check("create_draft")
         self._verify_copy(c, source, target)
 
@@ -542,8 +548,19 @@ class RevisionServiceImpl:
         stored = doc["header"]["lockfile_hash"]
         if lockfile.lockfile_hash(doc["header"], lockfile.body(doc)) != stored:
             f.append("lockfile_hash differs from a recomputation of the stored sections")
-        if ("E" in doc) != (doc["header"]["lockfile_schema"] == "peep-lockfile/0.2"):     # DR-062: E exactly in 0.2
-            f.append(f"section E is {'present' if 'E' in doc else 'absent'} in a {doc['header']['lockfile_schema']} lockfile")
+        schema = doc["header"]["lockfile_schema"]
+        if ("E" in doc) != (schema in lockfile.WITH_E):          # DR-062: E exactly in 0.2 and 0.3 (ADR-092)
+            f.append(f"section E is {'present' if 'E' in doc else 'absent'} in a {schema} lockfile")
+        # ADR-092 §2.1: a 0.3 pin equals the revision's own values; a lockfile without a pin is accepted only for a
+        # revision created before migration 0029 (A-21)
+        own = lockfile.own_profile(c, revision)
+        if schema == lockfile.LOCKFILE_SCHEMA:
+            pin = (doc["header"].get("compliance_profile"), doc["header"].get("asil_level"))
+            if pin != own:
+                f.append(f"the lockfile pin {pin[0]} / {pin[1]} differs from the revision's profile {own[0]} / {own[1]}")
+        elif schema == lockfile.UNPINNED_SCHEMA and not lockfile.created_before_0029(c, revision):
+            f.append(f"a {schema} lockfile carries no compliance pin; a revision created after migration 0029 needs "
+                     f"{lockfile.LOCKFILE_SCHEMA}")
         if not doc["A"]:
             f.append("section A is empty")
         pinned_ids = set()

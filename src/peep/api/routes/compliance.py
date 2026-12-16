@@ -1,8 +1,9 @@
 """PH-05 locked routes of WT-1 (MOD-01 RBAC, MOD-14 trace links and V-model board, MOD-15 reviews and approvals) —
 task PH-05-CONTRACT (ADR-089 §2, §2a, §4, §8); SEooC assumptions of use added by amendment A1 (ADR-092 §2.5).
 
-Built by WT-1 (tasks/PH-05/STAGE_PLAN.md): each route calls one service operation of ``peep.identity.rbac``,
-``peep.revision.trace``, ``peep.revision.vmodel`` or ``peep.workflow.review``. Paths, methods, parameters and bodies
+Built by WP-05-001-CORE (was WT-1; tasks/PH-05/STAGE_PLAN.md, ADR-092): each route calls one service operation of
+``peep.identity.rbac``, ``peep.revision.trace``, ``peep.revision.vmodel``, ``peep.revision.assumptions``,
+``peep.revision.profile`` or ``peep.workflow.review``. Paths, methods, parameters and bodies
 (``peep.api.models_ph05``) are the locked contract; a change of those is a contract amendment on ``main``. Revision
 content writes (trace links, tags) take If-Match like every revision write (N.2) and send the new version as ETag.
 """
@@ -33,6 +34,7 @@ from peep.api.models_ph05 import (
     RevisionComplianceOut,
     TraceConfirmationIn,
     TraceConfirmationOut,
+    TraceGapOut,
     TraceLinkIn,
     TraceLinkOut,
     TraceLinkPage,
@@ -43,19 +45,15 @@ from peep.api.models_ph05 import (
     WorkProductTagOut,
 )
 from peep.identity.rbac import Member, RbacServiceImpl
+from peep.revision.assumptions import AssumptionOfUse, AssumptionServiceImpl
+from peep.revision.profile import RevisionProfileServiceImpl
 from peep.revision.trace import TraceLink, TraceServiceImpl
 from peep.revision.vmodel import Tag, VModelServiceImpl
-from peep.shared.errors import PortError
 from peep.workflow.review import Approval, Finding, ReviewRound, ReviewServiceImpl
 
 router = APIRouter(tags=["compliance"])
-WT1 = "(PH-05 WT-1; NEW, PH-05-CONTRACT)"
+WT1 = "(PH-05 WT-1; NEW, PH-05-CONTRACT)"            # summary texts are part of the locked OpenAPI document
 WT1_A1 = "(PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)"
-
-
-def _todo(operation: str):
-    raise PortError("NOT_IMPLEMENTED", f"{operation} is part of the locked PH-05 contract; WT-1 builds it",
-                    details={"operation": operation})
 
 
 def _trace(s: Session) -> TraceServiceImpl:
@@ -79,8 +77,15 @@ def _tag(t: Tag) -> WorkProductTagOut:
 
 
 def _round(r: ReviewRound) -> ReviewRoundOut:
-    return ReviewRoundOut(**{**r.__dict__, "findings": [ReviewFindingOut(**f.__dict__) for f in r.findings]},
-                          independent=r.independent)
+    return ReviewRoundOut(id=r.id, revision_id=r.revision_id, subject_kind=r.subject_kind, subject_id=r.subject_id,
+                          subject_fingerprint=r.subject_fingerprint, round=r.round, review_ref=r.review_ref,
+                          author_ids=list(r.author_ids), author_basis=r.author_basis, reviewer_id=r.reviewer_id,
+                          independent=r.independent, verdict=r.verdict, summary=r.summary,
+                          findings=[ReviewFindingOut(**f.__dict__) for f in r.findings], reviewed_at=r.reviewed_at)
+
+
+def _aou(a: AssumptionOfUse) -> AssumptionOfUseOut:
+    return AssumptionOfUseOut(**a.__dict__)
 
 
 def _approval(a: Approval) -> ApprovalOut:
@@ -155,7 +160,8 @@ def get_vmodel_board(revision_id: UUID, s: SessionDep) -> VModelBoardOut:
         revision_id=b.revision_id, compliance_profile=b.compliance_profile, asil_level=b.asil_level,
         stages=[VModelStageOut(v_stage=stage, verified_by=verified_by, items=[VModelItemOut(**i.__dict__) for i in items])
                 for stage, verified_by, items in b.stages],
-        suspect_link_count=b.suspect_link_count, release_blockers=list(b.release_blockers))
+        suspect_link_count=b.suspect_link_count, release_blockers=list(b.release_blockers),
+        trace_gaps=[TraceGapOut(**g.__dict__) for g in b.trace_gaps])
 
 
 # ------------------------------------------------------------------ MOD-15 reviews and approvals
@@ -171,7 +177,7 @@ def list_reviews(revision_id: UUID, p: PageDep, s: SessionDep,
              summary=f"Record a review round with its findings (the caller is the reviewer) {WT1}")
 def create_review(revision_id: UUID, body: ReviewRoundIn, s: SessionDep) -> ReviewRoundOut:
     return _round(_review(s).create_review(
-        s.ctx, revision_id, body.subject_kind, body.subject_id, body.round, None, body.verdict,
+        s.ctx, revision_id, body.subject_kind, body.subject_id, body.round, body.verdict,
         [Finding(**f.model_dump()) for f in body.findings], review_ref=body.review_ref, summary=body.summary))
 
 
@@ -195,27 +201,36 @@ def create_approval(revision_id: UUID, body: ApprovalIn, s: SessionDep) -> Appro
             summary=f"List the SEooC assumptions of use of a revision {WT1_A1}")
 def list_assumptions_of_use(revision_id: UUID, p: PageDep, s: SessionDep,
                             requirement_id: Annotated[UUID | None, Query()] = None) -> AssumptionOfUsePage:
-    _todo("list_assumptions_of_use")
+    items = AssumptionServiceImpl(s.conn, s.tenant).list(s.ctx, revision_id, requirement_id)
+    page, nxt = paginate(items, lambda a: (a.key, str(a.id)), p)
+    return AssumptionOfUsePage(items=[_aou(a) for a in page], next_cursor=nxt)
 
 
 @router.post("/revisions/{revision_id}/assumptions-of-use", status_code=201, response_model=AssumptionOfUseOut,
              summary=f"Record an assumption of use for a safety requirement (SEooC revisions only) {WT1_A1}")
 def create_assumption_of_use(revision_id: UUID, body: AssumptionOfUseIn, s: RevisionWriteDep,
                              response: Response) -> AssumptionOfUseOut:
-    _todo("create_assumption_of_use")
+    with edited(response, revision_id):
+        a = AssumptionServiceImpl(s.conn, s.tenant).create(s.ctx, revision_id, body.key, body.requirement_id,
+                                                           body.statement)
+    return _aou(a)
 
 
 @router.put("/revisions/{revision_id}/assumptions-of-use/{aou_id}", response_model=AssumptionOfUseOut,
             summary=f"Replace an assumption of use (records a change of the item) {WT1_A1}")
 def put_assumption_of_use(revision_id: UUID, aou_id: UUID, body: AssumptionOfUseIn, s: RevisionWriteDep,
                           response: Response) -> AssumptionOfUseOut:
-    _todo("put_assumption_of_use")
+    with edited(response, revision_id):
+        a = AssumptionServiceImpl(s.conn, s.tenant).replace(s.ctx, revision_id, aou_id, body.key, body.requirement_id,
+                                                            body.statement)
+    return _aou(a)
 
 
 @router.delete("/revisions/{revision_id}/assumptions-of-use/{aou_id}", status_code=204,
                summary=f"Delete an assumption of use of a DRAFT revision {WT1_A1}")
 def delete_assumption_of_use(revision_id: UUID, aou_id: UUID, s: RevisionWriteDep, response: Response) -> None:
-    _todo("delete_assumption_of_use")
+    with edited(response, revision_id):
+        AssumptionServiceImpl(s.conn, s.tenant).delete(s.ctx, revision_id, aou_id)
 
 
 # ------------------------------------------------------------------ revision profile of pre-0029 revisions (A-17)
@@ -223,4 +238,6 @@ def delete_assumption_of_use(revision_id: UUID, aou_id: UUID, s: RevisionWriteDe
             summary=f"Set the UNKNOWN profile and ASIL level of a revision created before migration 0029 "
                     f"(APPROVER, once) {WT1_A1}")
 def put_revision_compliance(revision_id: UUID, body: RevisionComplianceIn, s: SessionDep) -> RevisionComplianceOut:
-    _todo("put_revision_compliance")
+    r = RevisionProfileServiceImpl(s.conn, s.tenant).set_unknown(s.ctx, revision_id, body.compliance_profile,
+                                                                  body.asil_level, body.rationale, body.decision_ref)
+    return RevisionComplianceOut(**r.__dict__)

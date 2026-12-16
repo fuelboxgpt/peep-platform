@@ -161,8 +161,10 @@ class RequirementServiceImpl:
         ctx.with_budget(10).check("create_requirement")
         self._human(ctx)
         d = validate(fields)
+        from peep.revision import trace
         with self._uow() as c:
             self._editable(c, revision, ctx)
+            trace.require_author(c, self.tenant, revision, ctx.actor.id, "writing a requirement")     # A-24
             if c.execute("SELECT 1 FROM req.requirement WHERE design_revision_id = %s AND key = %s",
                          (revision, d["key"])).fetchone():
                 raise PortError("RESOURCE_EXISTS", f"requirement {d['key']} already exists in this revision")
@@ -172,6 +174,7 @@ class RequirementServiceImpl:
                       (self.tenant, rid, revision))
             c.execute(f"INSERT INTO req.requirement (tenant_id, id, design_revision_id, {_COLS}) VALUES "
                       f"(%s,%s,%s,{', '.join(['%s'] * len(FIELDS))})", (self.tenant, rid, revision, *[d[k] for k in FIELDS]))
+            trace.record_created(c, self.tenant, revision, "REQUIREMENT_REVISION", rid, ctx.actor.id)   # A-02
             return self._one(c, revision, d["key"])
 
     def update(self, ctx: CallContext, revision: UUID, key: str, fields: dict[str, Any]) -> Requirement:
@@ -182,9 +185,12 @@ class RequirementServiceImpl:
             raise PortError("REQ_SCHEMA_INVALID", f"the body key {fields['key']!r} differs from {key}; a key change "
                             "is delete and create")
         d = validate({**fields, "key": key})
+        from peep.revision import trace
         with self._uow() as c:
             self._editable(c, revision, ctx)
+            trace.require_author(c, self.tenant, revision, ctx.actor.id, "writing a requirement")     # A-24
             cur = self._one(c, revision, key)
+            before = trace.fingerprint(c, revision, "REQUIREMENT_REVISION", cur.id)
             from peep.analysis import allocations as wp5_alloc
             reads = ("relation", "value", "lo", "hi", "unit", "unknown_reason")       # what a run reads of it
             if any(_same(getattr(cur, k)) != _same(d[k]) for k in reads):
@@ -195,9 +201,9 @@ class RequirementServiceImpl:
             c.execute(f"UPDATE req.requirement SET {sets} WHERE id = %s",
                       (*[d[k] for k in FIELDS if k != "key"], cur.id))
             new = self._one(c, revision, key)
-            # PH-05 WT-1 (ADR-089 §4): a changed requirement marks its downstream trace links suspect (MOD-14's port)
-            from peep.revision import trace
-            trace.record_item_change(c, self.tenant, revision, "REQUIREMENT_REVISION", cur.id, ctx.actor.id)
+            # PH-05 (ADR-089 §4; ADR-092 §2.2): a changed requirement marks its downstream trace links suspect and names
+            # its changer as an author (MOD-14's port); an unchanged PUT records nothing
+            trace.record_item_change(c, self.tenant, revision, "REQUIREMENT_REVISION", cur.id, ctx.actor.id, before)
             # a value allocated to an input obeys that input's validity range (PR-S2ST-003): WP5's port decides
             with as_module(c, "peep_wp5"):
                 wp5_alloc.check_requirement_ranges(c, revision, new)
@@ -210,13 +216,17 @@ class RequirementServiceImpl:
 
         ctx.with_budget(10).check("delete_requirement")
         self._human(ctx)
+        from peep.revision import trace
         with self._uow() as c:
             self._editable(c, revision, ctx)
             cur = self._one(c, revision, key)
+            # Mode B: deleting an end of a suspect link re-traces it (review FND-002)
+            retraced = trace.check_retrace(c, self.tenant, revision, ctx.actor.id, item_id=cur.id, what="delete an end of")
             with as_module(c, "peep_wp5"):
                 wp5_alloc.check_requirement_lock(c, revision, cur, "deleting")      # PR-S2ST-015
                 n = wp5_alloc.remove_for_requirement(c, revision, cur.id)
             c.execute("DELETE FROM req.requirement WHERE id = %s", (cur.id,))
+            trace.audit_retrace(c, self.tenant, ctx, retraced)
             return n
 
     # ------------------------------------------------------------------ helpers

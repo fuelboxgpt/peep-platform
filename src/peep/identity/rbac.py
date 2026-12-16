@@ -1,29 +1,39 @@
-"""MOD-01 RBAC: the tenant's members and their roles (``platform.membership.roles``) — PH-05 WT-1 (ADR-089 §4, ADR-090).
+"""MOD-01 RBAC: the tenant's members and their roles (``platform.membership.roles``) — PH-05 WP-05-001-CORE (ADR-089 §4,
+ADR-090, ADR-092 §2.3).
 
-Roles: AUTHOR, REVIEWER, SAFETY_MANAGER, APPROVER (CHECK of migration 0026). The module role ``peep_identity`` owns
-``platform.membership`` and ``platform.user_account``; other modules ask through the port functions at the end of this
-file (``has_role``, ``require_role``), which call the database helper ``platform.has_role`` and need no table grant.
+Roles: AUTHOR, REVIEWER, SAFETY_MANAGER, APPROVER and ADMINISTRATOR (CHECK of migration 0029). The module role
+``peep_identity`` owns ``platform.membership``, ``platform.user_account`` and ``platform.role_change``; other modules
+ask through the port functions at the end of this file (``has_role``, ``require_role``), which call the database helper
+``platform.has_role`` and need no table grant.
 
-Who may change roles (NEW, PROPOSED — WT-1 N-01): the account of a LOCAL_SINGLE_USER install administers its own
-tenant (Part V.4: the local account is created at install); any other caller needs a membership that holds APPROVER.
-The role rules of reviews, approvals and suspect-link confirmations are checked again by the database triggers of
-migrations 0027 and 0028; the checks here give the refusal before any row is written.
+Who may change roles (OWNER-ANSWERS-R1 A-03, A-19; ADR-092 §2.3): a member holding APPROVER or ADMINISTRATOR, never
+for their own membership, never an AI actor, and never so that the tenant is left without an APPROVER or
+ADMINISTRATOR. Refusals are 403 ``ROLE_CHANGE_REFUSED``. Every change writes a ``platform.role_change`` RECORD; the
+database (migration 0029) applies the same rules and refuses a role change without its record. The first holder
+(ADMINISTRATOR) is granted by the install command ``python -m peep.identity.install`` (``install_administrator``), only
+while the tenant has no APPROVER or ADMINISTRATOR.
+
+People (A-22): ``platform.user_account.account_kind`` records PERSON, SERVICE or AI once (``record_account_kind``,
+install-time). An account whose kind is not recorded is UNKNOWN and never counts as a person.
 """
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from uuid import UUID
 
 import psycopg
 
 from peep.db.session import unit_of_work
-from peep.identity.local import AUTH_MODE, Principal
+from peep.identity.local import Principal
 from peep.shared.actors import ActorKind
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
-ROLES = ("AUTHOR", "REVIEWER", "SAFETY_MANAGER", "APPROVER")
+ROLES = ("AUTHOR", "REVIEWER", "SAFETY_MANAGER", "APPROVER", "ADMINISTRATOR")
+ADMINISTERS = ("APPROVER", "ADMINISTRATOR")                       # roles that may change other members' roles (A-03)
+ACCOUNT_KINDS = ("PERSON", "SERVICE", "AI")
 
 
 @dataclass(frozen=True)
@@ -35,6 +45,10 @@ class Member:
 
 def _ordered(roles) -> tuple[str, ...]:
     return tuple(r for r in ROLES if r in set(roles))
+
+
+def _refused(rule: str) -> PortError:
+    return PortError("ROLE_CHANGE_REFUSED", f"role change refused: {rule}", details={"rule": rule})
 
 
 class RbacServiceImpl:
@@ -59,29 +73,72 @@ class RbacServiceImpl:
     def set_roles(self, ctx: CallContext, caller: Principal, user_id: UUID, roles: list[str]) -> Member:
         """Replace the member's role set (creates the membership when the user has none in this tenant).
 
-        Timeout: 5 s. Errors: REQ_SCHEMA_INVALID (unknown or repeated role), STATUS_NOT_PERMITTED (AI actor),
-        APPROVAL_POLICY_VIOLATION (the caller may not administer roles), RESOURCE_NOT_FOUND (no such user account).
+        Timeout: 5 s. Errors: REQ_SCHEMA_INVALID (unknown or repeated role), ROLE_CHANGE_REFUSED (AI actor; the caller
+        holds neither APPROVER nor ADMINISTRATOR; the caller's own roles; no APPROVER or ADMINISTRATOR would be left),
+        RESOURCE_NOT_FOUND (no such user account).
         """
         ctx.with_budget(5).check("put_membership_roles")
         if ctx.actor.kind == ActorKind.AI:
-            raise PortError("STATUS_NOT_PERMITTED", "an AI actor cannot change roles")
+            raise _refused("an AI actor cannot change roles")
         if len(set(roles)) != len(roles) or not set(roles) <= set(ROLES):
             raise PortError("REQ_SCHEMA_INVALID", f"roles are distinct values of {', '.join(ROLES)}",
                             details={"field": "roles"})
+        if user_id == caller.user_id:
+            raise _refused("a member never changes their own roles (A-03)")
         with self._uow() as c:
-            if caller.auth_mode != AUTH_MODE and not has_role(c, self.tenant, caller.user_id, "APPROVER"):
-                raise PortError("APPROVAL_POLICY_VIOLATION", "changing roles needs the APPROVER role")
+            if not any(has_role(c, self.tenant, caller.user_id, r) for r in ADMINISTERS):
+                raise _refused("changing roles needs APPROVER or ADMINISTRATOR (A-03)")
             user = c.execute("SELECT display_name FROM platform.user_account WHERE user_id = %s", (user_id,)).fetchone()
             if user is None:
                 raise PortError("RESOURCE_NOT_FOUND", f"user {user_id} not found", details={"kind": "user", "id": str(user_id)})
             stored = _ordered(roles)
-            c.execute("INSERT INTO platform.membership (tenant_id, user_id, roles) VALUES (%s,%s,%s) "
-                      "ON CONFLICT (tenant_id, user_id) DO UPDATE SET roles = EXCLUDED.roles",
-                      (self.tenant, user_id, list(stored)))
+            left = c.execute("SELECT 1 FROM platform.membership WHERE tenant_id = %s AND user_id <> %s "
+                             "AND roles && %s::text[] LIMIT 1", (self.tenant, user_id, list(ADMINISTERS))).fetchone()
+            if left is None and not set(stored) & set(ADMINISTERS):
+                raise _refused("the change would leave the tenant with no member holding APPROVER or ADMINISTRATOR")
+            _record(c, self.tenant, user_id, caller.user_id, "MEMBER", stored)
             c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
                       "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,'SET_MEMBERSHIP_ROLES','MEMBERSHIP',%s,%s,0,'')",
                       (self.tenant, ctx.actor.id, ctx.actor.kind.value, user_id, ctx.correlation_id))
         return Member(user_id, user[0], stored)
+
+
+def _record(c, tenant: UUID, user_id: UUID, changed_by: UUID | None, basis: str, roles: tuple[str, ...]) -> None:
+    """The role_change RECORD first (its trigger reads the old roles), then the membership row."""
+    c.execute("INSERT INTO platform.role_change (tenant_id, id, user_id, changed_by, basis, old_roles, new_roles, txid) "
+              "VALUES (%s,%s,%s,%s,%s,'{}',%s,0)", (tenant, uuid.uuid4(), user_id, changed_by, basis, list(roles)))
+    c.execute("INSERT INTO platform.membership (tenant_id, user_id, roles) VALUES (%s,%s,%s) "
+              "ON CONFLICT (tenant_id, user_id) DO UPDATE SET roles = EXCLUDED.roles", (tenant, user_id, list(roles)))
+
+
+# ---------------------------------------------------------------------- install-time operations (no route)
+def install_administrator(conn: psycopg.Connection, tenant: UUID, user_id: UUID) -> Member:
+    """Grant ADMINISTRATOR to the first holder of the tenant (ADR-092 §2.3, install). Refused with ROLE_CHANGE_REFUSED
+    once the tenant has an APPROVER or ADMINISTRATOR. The user's other roles, if any, are kept."""
+    with unit_of_work(conn, "peep_identity", tenant) as c:
+        user = c.execute("SELECT display_name FROM platform.user_account WHERE user_id = %s", (user_id,)).fetchone()
+        if user is None:
+            raise PortError("RESOURCE_NOT_FOUND", f"user {user_id} not found", details={"kind": "user", "id": str(user_id)})
+        if c.execute("SELECT 1 FROM platform.membership WHERE tenant_id = %s AND roles && %s::text[] LIMIT 1",
+                     (tenant, list(ADMINISTERS))).fetchone():
+            raise _refused("the install grant is allowed only while the tenant has no APPROVER or ADMINISTRATOR")
+        old = c.execute("SELECT roles FROM platform.membership WHERE tenant_id = %s AND user_id = %s",
+                        (tenant, user_id)).fetchone()
+        roles = _ordered(set(old[0] if old else ()) | {"ADMINISTRATOR"})
+        _record(c, tenant, user_id, None, "INSTALL", roles)
+    return Member(user_id, user[0], roles)
+
+
+def record_account_kind(conn: psycopg.Connection, tenant: UUID, user_id: UUID, kind: str) -> None:
+    """Record once whether a user account is a PERSON, a SERVICE or an AI account (A-22). An account already recorded
+    with another kind is refused (RECORD_IMMUTABLE); the same kind again is a no-op."""
+    if kind not in ACCOUNT_KINDS:
+        raise PortError("REQ_SCHEMA_INVALID", f"account kind must be one of {', '.join(ACCOUNT_KINDS)}",
+                        details={"field": "account_kind"})
+    with unit_of_work(conn, "peep_identity", tenant) as c:
+        if c.execute("UPDATE platform.user_account SET account_kind = %s WHERE user_id = %s RETURNING 1",
+                     (kind, user_id)).fetchone() is None:
+            raise PortError("RESOURCE_NOT_FOUND", f"user {user_id} not found", details={"kind": "user", "id": str(user_id)})
 
 
 # ---------------------------------------------------------------------- MOD-01's role port (other modules)
@@ -95,3 +152,8 @@ def require_role(c, tenant: UUID, user: UUID, roles: tuple[str, ...], what: str)
     if not any(has_role(c, tenant, user, r) for r in roles):
         raise PortError("APPROVAL_POLICY_VIOLATION", f"{what} needs the role {' or '.join(roles)}",
                         details={"required_roles": list(roles)})
+
+
+def person_member_count(c, tenant: UUID) -> int:
+    """Members of the tenant whose account is recorded as PERSON (A-22). Callable under any module role."""
+    return int(c.execute("SELECT platform.person_member_count(%s)", (tenant,)).fetchone()[0])

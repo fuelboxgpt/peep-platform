@@ -1,19 +1,22 @@
-"""PH-05 contract lock through HTTP: the variant's compliance profile (built) and the locked A1 routes of WT-1 (501 until
-WT-1 builds them; the WT-1 core routes are built, tests/db/test_wp05_001_wt1_core.py; the WT-2 standards routes are
-built, tests/db/test_wp05_002_standards_api.py). Task PH-05-CONTRACT; FIXTURE data only."""
+"""PH-05 contract lock through HTTP: the variant's compliance profile. The WT-1 core and A1 routes are built and tested
+in tests/db/test_wp05_001_wt1_core.py (WP-05-001-CORE); the WT-2 standards routes in
+tests/db/test_wp05_002_standards_api.py. Mode B needs two people (A-19, A-22): ``two_people`` records them (FIXTURE).
+Task PH-05-CONTRACT; FIXTURE data only."""
 
 import uuid
 
 import pytest
 
-from .api_support import Stack
+from .api_support import Stack, two_people
 
 pytestmark = pytest.mark.db
 
 
 @pytest.fixture
 def stack(database):
-    return Stack(database, uuid.uuid4().hex[:6])
+    s = Stack(database, uuid.uuid4().hex[:6])
+    two_people(s)
+    return s
 
 
 def product(s: Stack) -> str:
@@ -46,16 +49,6 @@ def test_the_compliance_profile_changes_and_mode_b_to_a_needs_a_decision(stack):
     assert (a["compliance_profile"], a["asil_level"], a["profile_decision_ref"]) == ("GENERAL_PE", None, "ADR-091")
     stack.call("PUT", path, 422, json={"compliance_profile": "GENERAL_PE", "decision_ref": "OI-001"})
     stack.call("PUT", f"/variants/{uuid.uuid4()}/compliance-profile", 404, json={"compliance_profile": "GENERAL_PE"})
-
-
-@pytest.mark.parametrize("method, path, body", [
-    ("GET", "/revisions/{r}/assumptions-of-use", None),                      # A1, ADR-092 section 2.5
-    ("PUT", "/revisions/{r}/compliance-profile", {"compliance_profile": "AUTOMOTIVE_ISO26262_ASPICE",   # A1, A-17
-                                                  "asil_level": "SEooC", "rationale": "FIXTURE"}),
-])
-def test_locked_routes_answer_not_implemented_until_built(stack, method, path, body):
-    p = stack.call(method, path.format(r=uuid.uuid4()), 501, json=body)
-    assert p["code"] == "NOT_IMPLEMENTED"
 
 
 # ------------------------------------------------------------------ A-06: RequirementOut.id (ADR-092 §2.6)

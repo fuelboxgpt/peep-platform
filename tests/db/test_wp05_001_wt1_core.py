@@ -1,9 +1,12 @@
-"""PH-05 WT-1 through HTTP: RBAC roles (MOD-01), requirement change producer (MOD-03), trace links, suspect marks and
-the V-model board (MOD-14), reviews and approvals with I3 independence (MOD-15). Task WT-1 (tasks/PH-05/STAGE_PLAN.md;
-ADR-089 §2, §2a, §4, §8). Users, requirements and rationales are FIXTURE values.
+"""PH-05 WP-05-001-CORE (was WT-1) through HTTP: RBAC roles and their administration (MOD-01), the requirement change
+producer (MOD-03), trace links, suspect marks and the V-model board with the Mode B RELEASE gate (MOD-14), reviews and
+approvals with I3 independence on derived authors (MOD-15), the revision profile pin and SEooC assumptions of use.
+Task WP-05-001-CORE (tasks/PH-05/STAGE_PLAN.md; ADR-089 §2, §2a, §4, §8; ADR-092; OWNER-ANSWERS-R1 A-01 … A-06,
+A-17 … A-19, A-21 … A-24). Users, requirements, rationales and decision references are FIXTURE values.
 
 Every Mode B refusal is asked through the public route, as the user it is refused for (one API app per user, all in the
-stack's tenant).
+stack's tenant). The stack's local user is the tenant's first ADMINISTRATOR (install grant) and a PERSON; ``deputy`` is a
+second ADMINISTRATOR, so the stack's own roles can be changed by someone other than the stack (A-03).
 """
 
 import uuid
@@ -14,22 +17,29 @@ import pytest
 from fastapi.testclient import TestClient
 
 from peep.api.app import create_app
+from peep.identity import rbac
 from peep.identity.local import bootstrap
+from peep.shared.actors import Actor, ActorKind
+from peep.shared.context import CallContext
+from peep.shared.errors import PortError
 
 from .api_support import BASE_URL, Stack
 
 pytestmark = pytest.mark.db
 MODE_B = "AUTOMOTIVE_ISO26262_ASPICE"
 REQ = "REQUIREMENT_REVISION"
+AOU = "ASSUMPTION_OF_USE"
 
 
 class User:
-    """One more FIXTURE user of the stack's tenant, signed in on an API app of their own."""
+    """One more FIXTURE user of the stack's tenant (recorded as a PERSON), signed in on an API app of their own."""
 
-    def __init__(self, stack: Stack, name: str):
+    def __init__(self, stack: Stack, name: str, kind: str | None = "PERSON"):
         self.identity = replace(stack.identity, user_id=uuid.uuid4(), windows_user=f"PC01\\fixture-{name}")
         with psycopg.connect(stack.dsn) as c:
             bootstrap(c, self.identity)
+            if kind:
+                rbac.record_account_kind(c, stack.tenant, self.identity.user_id, kind)
         self.id = str(self.identity.user_id)
         self.client = TestClient(create_app(replace(stack.settings, identity=self.identity)), base_url=BASE_URL)
         t = self.client.post("/api/v1/session:ticket", json={"install_key": stack.key})
@@ -42,52 +52,70 @@ class User:
 
 
 @pytest.fixture
-def stack(database):
+def bare(database):
+    """A fresh install: one local user, no role holder yet."""
     s = Stack(database, uuid.uuid4().hex[:6], publish=False)
     s.database = database
     s.id = str(s.identity.user_id)
     return s
 
 
-def revision(s: Stack, mode_b: bool = False) -> str:
+@pytest.fixture
+def stack(bare):
+    """The install after the install command: the local user is a PERSON and the first ADMINISTRATOR; a second person,
+    ``deputy``, holds ADMINISTRATOR too (two people: Mode B is allowed)."""
+    with psycopg.connect(bare.dsn) as c:
+        rbac.record_account_kind(c, bare.tenant, bare.identity.user_id, "PERSON")
+        rbac.install_administrator(c, bare.tenant, bare.identity.user_id)
+    bare.deputy = User(bare, "deputy")
+    bare.call("PUT", f"/memberships/{bare.deputy.id}/roles", 200, json={"roles": ["ADMINISTRATOR"]})
+    return bare
+
+
+def roles(s: Stack, user_id: str, *names: str) -> dict:
+    """Set a member's roles as an administrator who is not that member (the stack keeps ADMINISTRATOR)."""
+    if user_id == s.id:
+        return s.deputy.call("PUT", f"/memberships/{user_id}/roles", 200, json={"roles": ["ADMINISTRATOR", *names]})
+    return s.call("PUT", f"/memberships/{user_id}/roles", 200, json={"roles": list(names)})
+
+
+def revision(s: Stack, mode_b: bool = False, level: str = "ASIL_D") -> str:
     prj = s.call("POST", "/projects", 201, json={"project_code": f"P-{uuid.uuid4().hex[:6]}", "name": "FIXTURE project"})
     prd = s.call("POST", "/products", 201, json={"project_id": prj["project_id"], "product_code": "BMS", "name": "FIXTURE"})
-    body = {"variant_code": "V1", **({"compliance_profile": MODE_B, "asil_level": "ASIL_D"} if mode_b else {})}
+    body = {"variant_code": "V1", **({"compliance_profile": MODE_B, "asil_level": level} if mode_b else {})}
     var = s.call("POST", f"/products/{prd['product_id']}/variants", 201, json=body)
+    s.variant = var["variant_id"]
     return s.call("POST", f"/variants/{var['variant_id']}/revisions", 201)["revision_id"]
-
-
-def requirement(s: Stack, rev: str, key: str, statement: str = "FIXTURE statement") -> str:
-    """Create a requirement; return its entity id (the requirement body carries none, so it is read from the table)."""
-    s.call("POST", f"/revisions/{rev}/requirements", 201, json=req_body(key, statement))
-    with psycopg.connect(s.database) as c:
-        return str(c.execute("SELECT id FROM req.requirement WHERE design_revision_id = %s AND key = %s",
-                             (rev, key)).fetchone()[0])
 
 
 def req_body(key: str, statement: str) -> dict:
     return {"key": key, "statement": statement, "verification_method": "TEST", "source": "FIXTURE", "relation": "NONE"}
 
 
-def link_body(src: str, dst: str, link_type: str = "DERIVES_FROM") -> dict:
-    return {"link_type": link_type, "source_kind": REQ, "source_id": src, "target_kind": REQ, "target_id": dst}
+def requirement(who, rev: str, key: str, statement: str = "FIXTURE statement") -> str:
+    """Create a requirement; its entity id comes from RequirementOut.id (A-06)."""
+    return who.call("POST", f"/revisions/{rev}/requirements", 201, json=req_body(key, statement))["id"]
 
 
-def suspect_link(s: Stack, rev: str) -> tuple[str, str, dict]:
-    """Two requirements, a link a → b, then a change of a: returns (a, b, the suspect link)."""
+def change(who, rev: str, key: str, statement: str = "FIXTURE changed"):
+    return who.call("PUT", f"/revisions/{rev}/requirements/{key}", 200, json=req_body(key, statement))
+
+
+def link_body(src: str, dst: str, link_type: str = "DERIVES_FROM", src_kind: str = REQ, dst_kind: str = REQ) -> dict:
+    return {"link_type": link_type, "source_kind": src_kind, "source_id": src, "target_kind": dst_kind, "target_id": dst}
+
+
+def suspect_link(s, rev: str, changer=None) -> tuple[str, str, dict]:
+    """Two requirements, a link a → b, then a change of a (by ``changer``, default the stack): (a, b, the suspect link)."""
     a, b = requirement(s, rev, "REQ-PLT-001"), requirement(s, rev, "REQ-PLT-002")
     s.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, b))
-    s.call("PUT", f"/revisions/{rev}/requirements/REQ-PLT-001", 200, json=req_body("REQ-PLT-001", "FIXTURE changed"))
+    change(changer or s, rev, "REQ-PLT-001")
     (link,) = s.call("GET", f"/revisions/{rev}/trace-links?suspect_only=true", 200)["items"]
     return a, b, link
 
 
-def roles(s: Stack, user_id: str, *names: str) -> dict:
-    return s.call("PUT", f"/memberships/{user_id}/roles", 200, json={"roles": list(names)})
-
-
-def review_body(subject: str, author: str, rnd: int = 1, verdict: str = "ACCEPT", findings=()) -> dict:
-    return {"subject_kind": REQ, "subject_id": subject, "round": rnd, "author_id": author, "verdict": verdict,
+def review_body(subject: str, rnd: int = 1, verdict: str = "ACCEPT", findings=(), kind: str = REQ) -> dict:
+    return {"subject_kind": kind, "subject_id": subject, "round": rnd, "verdict": verdict,
             "findings": [{"finding_id": f"FND-{i:03d}", "severity": sev, "statement": "FIXTURE finding"}
                          for i, sev in enumerate(findings, 1)]}
 
@@ -96,17 +124,44 @@ def approval_body(subject: str, review_id: str | None, decision: str = "APPROVED
     return {"subject_kind": REQ, "subject_id": subject, "review_id": review_id, "approval_role": role, "decision": decision}
 
 
-# ------------------------------------------------------------------ MOD-01 RBAC
+def tag(s, rev: str, item: str, stage: str = "V-REQ", asil: str | None = "ASIL_D", kind: str = REQ) -> dict:
+    return s.call("PUT", f"/revisions/{rev}/work-products/{item}/tag", 200,
+                  json={"entity_kind": kind, "v_stage": stage, **({"asil": asil} if asil else {})})
+
+
+def codes(blockers: list[str]) -> list[str]:
+    return [b.split(":", 1)[0] for b in blockers]
+
+
+def board(s, rev: str) -> dict:
+    return s.call("GET", f"/revisions/{rev}/vmodel", 200)
+
+
+def as_superuser(database: str, sql: str, args=()) -> None:
+    """Simulate rows stored before migration 0029 (FIXTURE): the triggers are bypassed for this statement only."""
+    with psycopg.connect(database) as c:
+        c.execute("SET session_replication_role = replica")
+        c.execute(sql, args)
+
+
+def frozen_fixture(database: str, rev: str) -> None:
+    """Mark a revision FROZEN (WORKING) around the triggers (FIXTURE hashes): the copy and pin rules are tested without
+    building a freezable structure."""
+    as_superuser(database, "UPDATE wp2.design_revision SET state = 'FROZEN', freeze_class = 'WORKING', frozen_at = now(), "
+                 "lockfile_hash = coalesce(lockfile_hash, repeat('f', 64)), content_hash = repeat('e', 64) WHERE id = %s",
+                 (rev,))
+
+
+# ------------------------------------------------------------------ MOD-01 RBAC (A-03, A-19)
 def test_tc_plt_501_membership_roles_are_listed_and_replaced(stack):
-    """REQ-PLT-501: the tenant's members carry the four RBAC roles; a PUT replaces the complete set."""
-    assert stack.call("GET", "/memberships", 200) == {"items": [], "next_cursor": None}
-    m = roles(stack, stack.id, "REVIEWER", "AUTHOR")
-    assert (m["user_id"], m["roles"]) == (stack.id, ["AUTHOR", "REVIEWER"])
-    assert roles(stack, stack.id, "APPROVER")["roles"] == ["APPROVER"]
+    """REQ-PLT-501: the tenant's members carry the five RBAC roles; a PUT replaces the complete set."""
+    listed = {x["user_id"]: x["roles"] for x in stack.call("GET", "/memberships", 200)["items"]}
+    assert listed == {stack.id: ["ADMINISTRATOR"], stack.deputy.id: ["ADMINISTRATOR"]}
     other = User(stack, "second")
-    roles(stack, other.id, "SAFETY_MANAGER")
-    listed = stack.call("GET", "/memberships", 200)["items"]
-    assert {(x["user_id"], tuple(x["roles"])) for x in listed} == {(stack.id, ("APPROVER",)), (other.id, ("SAFETY_MANAGER",))}
+    m = roles(stack, other.id, "REVIEWER", "AUTHOR")
+    assert (m["user_id"], m["roles"]) == (other.id, ["AUTHOR", "REVIEWER"])
+    assert roles(stack, other.id, "SAFETY_MANAGER", "APPROVER")["roles"] == ["SAFETY_MANAGER", "APPROVER"]
+    assert roles(stack, stack.id, "AUTHOR")["roles"] == ["AUTHOR", "ADMINISTRATOR"]
     assert roles(stack, other.id)["roles"] == []
 
 
@@ -114,7 +169,92 @@ def test_tc_plt_502_role_changes_are_refused_for_unknown_users_and_values(stack)
     """REQ-PLT-501: no membership for a user that does not exist; role names outside the value set are refused."""
     assert stack.call("PUT", f"/memberships/{uuid.uuid4()}/roles", 404, json={"roles": ["AUTHOR"]})["code"] == "RESOURCE_NOT_FOUND"
     for bad in (["ENGINEER"], ["AUTHOR", "AUTHOR"]):
-        assert stack.call("PUT", f"/memberships/{stack.id}/roles", 422, json={"roles": bad})["code"] == "REQ_SCHEMA_INVALID"
+        assert stack.call("PUT", f"/memberships/{stack.deputy.id}/roles", 422, json={"roles": bad})["code"] == "REQ_SCHEMA_INVALID"
+
+
+def test_tc_plt_503_only_an_approver_or_administrator_changes_roles_and_never_their_own(bare):
+    """REQ-PLT-503 (A-03, A-19; review FND-004): a LOCAL_SINGLE_USER account without APPROVER or ADMINISTRATOR is refused;
+    the install grant makes the first ADMINISTRATOR once; nobody changes their own roles; the last holder stays."""
+    other = User(bare, "other")
+    refused = bare.call("PUT", f"/memberships/{other.id}/roles", 403, json={"roles": ["REVIEWER"]})
+    assert refused["code"] == "ROLE_CHANGE_REFUSED"                          # no role holder yet: nobody administers
+    with psycopg.connect(bare.dsn) as c:
+        assert rbac.install_administrator(c, bare.tenant, bare.identity.user_id).roles == ("ADMINISTRATOR",)
+        with pytest.raises(PortError) as e:                                   # only while there is no holder
+            rbac.install_administrator(c, bare.tenant, other.identity.user_id)
+        assert e.value.code == "ROLE_CHANGE_REFUSED"
+    own = bare.call("PUT", f"/memberships/{bare.id}/roles", 403, json={"roles": ["AUTHOR"]})
+    assert (own["code"], own["details"]) == ("ROLE_CHANGE_REFUSED", {"rule": "a member never changes their own roles (A-03)"})
+    bare.call("PUT", f"/memberships/{other.id}/roles", 200, json={"roles": ["AUTHOR", "REVIEWER"]})
+    assert other.call("PUT", f"/memberships/{bare.id}/roles", 403, json={"roles": []})["code"] == "ROLE_CHANGE_REFUSED"
+    bare.call("PUT", f"/memberships/{other.id}/roles", 200, json={"roles": ["APPROVER"]})
+    # an APPROVER may change other members' roles, but not remove the last APPROVER or ADMINISTRATOR
+    assert other.call("PUT", f"/memberships/{bare.id}/roles", 200, json={"roles": ["AUTHOR"]})["roles"] == ["AUTHOR"]
+    last = bare.call("PUT", f"/memberships/{other.id}/roles", 403, json={"roles": []})     # bare no longer administers
+    assert last["code"] == "ROLE_CHANGE_REFUSED"
+    third = User(bare, "third")
+    other.call("PUT", f"/memberships/{third.id}/roles", 200, json={"roles": ["REVIEWER"]})
+    with psycopg.connect(bare.dsn) as c:                                      # leaving no holder is refused by the service
+        with pytest.raises(PortError) as e:
+            rbac.RbacServiceImpl(c, bare.tenant).set_roles(
+                CallContext(actor=Actor(third.identity.user_id, ActorKind.USER)),
+                replace(_principal(bare), user_id=third.identity.user_id), other.identity.user_id, [])
+        assert e.value.code == "ROLE_CHANGE_REFUSED"
+
+
+def _principal(s):
+    from peep.identity.local import Principal
+    return Principal(s.identity.user_id, s.tenant, s.identity.organisation_id, s.identity.windows_user)
+
+
+def test_tc_plt_504_an_ai_actor_never_changes_roles_and_the_database_needs_the_record(stack, database):
+    """REQ-PLT-503 (review FND-011 M15; ADR-092 §2.3): the service refuses an AI actor; a membership change written
+    without its platform.role_change record, or one by a non-holder, is refused by the database."""
+    other = User(stack, "other")
+    with psycopg.connect(stack.dsn) as c:
+        with pytest.raises(PortError) as e:
+            rbac.RbacServiceImpl(c, stack.tenant).set_roles(CallContext(actor=Actor(uuid.uuid4(), ActorKind.AI)),
+                                                            _principal(stack), other.identity.user_id, ["AUTHOR"])
+        assert e.value.code == "ROLE_CHANGE_REFUSED"
+        from peep.db.session import unit_of_work
+        with pytest.raises(PortError) as e, unit_of_work(c, "peep_identity", stack.tenant) as u:
+            u.execute("INSERT INTO platform.membership (tenant_id, user_id, roles) VALUES (%s,%s,%s)",
+                      (stack.tenant, other.identity.user_id, ["APPROVER"]))
+        assert e.value.code == "ROLE_CHANGE_REFUSED"
+        with pytest.raises(PortError) as e, unit_of_work(c, "peep_identity", stack.tenant) as u:
+            u.execute("INSERT INTO platform.role_change (tenant_id, id, user_id, changed_by, basis, old_roles, new_roles, "
+                      "txid) VALUES (%s,%s,%s,%s,'MEMBER','{}',%s,0)",
+                      (stack.tenant, uuid.uuid4(), stack.identity.user_id, other.identity.user_id, ["APPROVER"]))
+        assert e.value.code == "ROLE_CHANGE_REFUSED"                          # other holds no administering role
+
+
+def test_tc_plt_505_mode_b_needs_two_people(bare):
+    """REQ-PLT-505 (A-19, A-22): Mode B is refused while the tenant has fewer than two members recorded as people;
+    service and AI accounts, and accounts whose kind is not recorded, do not count."""
+    prj = bare.call("POST", "/projects", 201, json={"project_code": "P-2P", "name": "FIXTURE"})
+    prd = bare.call("POST", "/products", 201, json={"project_id": prj["project_id"], "product_code": "BMS", "name": "FIXTURE"})
+    body = {"variant_code": "B1", "compliance_profile": MODE_B, "asil_level": "ASIL_D"}
+    path = f"/products/{prd['product_id']}/variants"
+    assert bare.call("POST", path, 409, json=body)["code"] == "MODE_B_NEEDS_TWO_MEMBERS"
+    var = bare.call("POST", path, 201, json={"variant_code": "A1"})["variant_id"]
+    with psycopg.connect(bare.dsn) as c:
+        rbac.install_administrator(c, bare.tenant, bare.identity.user_id)    # a member whose kind is not recorded
+    service, unknown = User(bare, "service", "SERVICE"), User(bare, "unknown", None)
+    for u in (service, unknown):
+        bare.call("PUT", f"/memberships/{u.id}/roles", 200, json={"roles": []})
+    refused = bare.call("PUT", f"/variants/{var}/compliance-profile", 409, json={"compliance_profile": MODE_B, "asil_level": "QM"})
+    assert refused["code"] == "MODE_B_NEEDS_TWO_MEMBERS"
+    with psycopg.connect(bare.dsn) as c:
+        rbac.record_account_kind(c, bare.tenant, bare.identity.user_id, "PERSON")
+        with pytest.raises(PortError) as e:                                   # recorded once
+            rbac.record_account_kind(c, bare.tenant, bare.identity.user_id, "SERVICE")
+        assert e.value.code == "RECORD_IMMUTABLE"
+    assert bare.call("POST", path, 409, json=body)["code"] == "MODE_B_NEEDS_TWO_MEMBERS"     # one person
+    person = User(bare, "person")
+    bare.call("PUT", f"/memberships/{person.id}/roles", 200, json={"roles": []})
+    assert bare.call("POST", path, 201, json=body)["compliance_profile"] == MODE_B
+    assert bare.call("PUT", f"/variants/{var}/compliance-profile", 200,
+                     json={"compliance_profile": MODE_B, "asil_level": "QM"})["asil_level"] == "QM"
 
 
 # ------------------------------------------------------------------ MOD-14 trace links
@@ -161,10 +301,10 @@ def test_tc_plt_511_trace_link_writes_keep_the_if_match_edit_check(stack):
                                ("PUT", f"/work-products/{a}/tag", {"entity_kind": REQ, "v_stage": "V-REQ"})):
         stale = stack.client.request(method, f"/api/v1/revisions/{rev}{path}", json=body, headers={"If-Match": etag})
         assert stale.status_code == 409 and stale.json()["code"] == "REVISION_CONFLICT", stale.text
-    tag = stack.client.put(f"/api/v1/revisions/{rev}/work-products/{a}/tag", json={"entity_kind": REQ, "v_stage": "V-REQ"},
-                           headers={"If-Match": r.headers["etag"]})
-    assert tag.status_code == 200 and tag.headers["etag"] not in (etag, r.headers["etag"])
-    gone = stack.client.delete(f"/api/v1/revisions/{rev}/trace-links/{r.json()['id']}", headers={"If-Match": tag.headers["etag"]})
+    tg = stack.client.put(f"/api/v1/revisions/{rev}/work-products/{a}/tag", json={"entity_kind": REQ, "v_stage": "V-REQ"},
+                          headers={"If-Match": r.headers["etag"]})
+    assert tg.status_code == 200 and tg.headers["etag"] not in (etag, r.headers["etag"])
+    gone = stack.client.delete(f"/api/v1/revisions/{rev}/trace-links/{r.json()['id']}", headers={"If-Match": tg.headers["etag"]})
     assert gone.status_code == 204 and gone.headers["etag"]
 
 
@@ -185,18 +325,18 @@ def test_tc_plt_512_a_changed_requirement_marks_its_downstream_links_suspect_and
     again = stack.call("POST", path, 409, json={"change_id": link["suspect_change_id"], "rationale": "FIXTURE"})
     assert again["code"] == "TRACE_LINK_NOT_SUSPECT"
     # an unchanged PUT of the source, and a change of the target, mark nothing
-    stack.call("PUT", f"/revisions/{rev}/requirements/REQ-PLT-001", 200, json=req_body("REQ-PLT-001", "FIXTURE changed"))
-    stack.call("PUT", f"/revisions/{rev}/requirements/REQ-PLT-002", 200, json=req_body("REQ-PLT-002", "FIXTURE target changed"))
+    change(stack, rev, "REQ-PLT-001")
+    change(stack, rev, "REQ-PLT-002", "FIXTURE target changed")
     assert stack.call("GET", f"/revisions/{rev}/trace-links?suspect_only=true", 200)["items"] == []
 
 
 def test_tc_plt_513_mode_b_suspect_link_is_confirmed_only_by_an_independent_reviewer(stack):
     """REQ-PLT-512 (Mode B, I3): the changer cannot confirm; the confirmer holds REVIEWER or SAFETY_MANAGER."""
+    roles(stack, stack.id, "AUTHOR", "REVIEWER")
     rev = revision(stack, mode_b=True)
     _, _, link = suspect_link(stack, rev)
     path = f"/revisions/{rev}/trace-links/{link['id']}/confirmations"
     body = {"change_id": link["suspect_change_id"], "rationale": "FIXTURE re-checked"}
-    roles(stack, stack.id, "AUTHOR", "REVIEWER")
     assert stack.call("POST", path, 403, json=body)["code"] == "APPROVAL_POLICY_VIOLATION"        # the changer
     other = User(stack, "reviewer")
     assert other.call("POST", path, 403, json=body)["code"] == "APPROVAL_POLICY_VIOLATION"        # no role
@@ -205,21 +345,68 @@ def test_tc_plt_513_mode_b_suspect_link_is_confirmed_only_by_an_independent_revi
     assert stack.call("GET", f"/revisions/{rev}/trace-links?suspect_only=true", 200)["items"] == []
 
 
-# ------------------------------------------------------------------ MOD-15 reviews and approvals
+def test_tc_plt_514_mode_b_suspect_link_is_not_cleared_by_deleting_and_creating_it_again(stack):
+    """REQ-PLT-512 (review FND-002, probe P1): the changer may neither delete the suspect link nor an end of it; an
+    independent REVIEWER re-traces it and the re-trace is recorded in the append-only audit trail."""
+    roles(stack, stack.id, "AUTHOR", "REVIEWER")                 # the changer holds REVIEWER: still refused
+    rev = revision(stack, mode_b=True)
+    _, _, link = suspect_link(stack, rev)
+    path = f"/revisions/{rev}/trace-links/{link['id']}"
+    assert stack.call("DELETE", path, 403)["code"] == "APPROVAL_POLICY_VIOLATION"
+    assert stack.call("DELETE", f"/revisions/{rev}/requirements/REQ-PLT-002", 403)["code"] == "APPROVAL_POLICY_VIOLATION"
+    reviewer = User(stack, "reviewer")
+    assert reviewer.call("DELETE", path, 403)["code"] == "APPROVAL_POLICY_VIOLATION"              # no role
+    roles(stack, reviewer.id, "REVIEWER")
+    reviewer.call("DELETE", path, 204)
+    assert "SUSPECT_LINK" not in codes(board(stack, rev)["release_blockers"])
+    with psycopg.connect(stack.database) as c:
+        assert c.execute("SELECT actor_id::text FROM platform.audit_event WHERE action = 'RETRACE_SUSPECT_LINK' "
+                         "AND object_id = %s", (link["id"],)).fetchall() == [(reviewer.id,)]
+    # Mode A keeps the S2 behaviour: anyone may delete
+    rev_a = revision(stack)
+    _, _, la = suspect_link(stack, rev_a)
+    stack.call("DELETE", f"/revisions/{rev_a}/trace-links/{la['id']}", 204)
+
+
+# ------------------------------------------------------------------ A-24: Mode B content writes need AUTHOR
+def test_tc_plt_515_mode_b_content_writes_need_the_author_role(stack):
+    """REQ-PLT-515 (A-24): in Mode B a requirement is created or changed only by a holder of AUTHOR (service and
+    database); Mode A needs no role."""
+    rev = revision(stack, mode_b=True)
+    refused = stack.call("POST", f"/revisions/{rev}/requirements", 403, json=req_body("REQ-PLT-001", "FIXTURE"))
+    assert (refused["code"], refused["details"]) == ("APPROVAL_POLICY_VIOLATION", {"required_roles": ["AUTHOR"]})
+    roles(stack, stack.id, "AUTHOR")
+    requirement(stack, rev, "REQ-PLT-001")
+    writer = User(stack, "writer")
+    assert writer.call("PUT", f"/revisions/{rev}/requirements/REQ-PLT-001", 403,
+                       json=req_body("REQ-PLT-001", "FIXTURE changed"))["code"] == "APPROVAL_POLICY_VIOLATION"
+    with psycopg.connect(stack.dsn) as c:                    # the database refuses the CHANGED author row too
+        from peep.db.session import unit_of_work
+        with unit_of_work(c, "peep_wp2", stack.tenant) as u:
+            rid = u.execute("SELECT id FROM req.requirement WHERE design_revision_id = %s", (rev,)).fetchone()[0]
+        with pytest.raises(PortError) as e, unit_of_work(c, "peep_wp2", stack.tenant) as u:
+            u.execute("INSERT INTO wp2.trace_item_change (tenant_id, id, design_revision_id, item_kind, item_id, "
+                      "new_fingerprint, changed_by) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                      (stack.tenant, uuid.uuid4(), rev, REQ, rid, "1" * 64, writer.identity.user_id))
+        assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+    requirement(writer, revision(stack), "REQ-PLT-001")                       # Mode A: no role needed
+
+
+# ------------------------------------------------------------------ MOD-15 reviews and approvals (A-02, A-18)
 def test_tc_plt_520_mode_a_review_and_self_approval_stay_flexible(stack):
-    """REQ-PLT-520 (Mode A): no role is needed and the author may review; their own sign-off is SELF_APPROVED."""
+    """REQ-PLT-520 (Mode A): no role is needed and an author may review (not independent); their sign-off is
+    SELF_APPROVED."""
     rev = revision(stack)
     a = requirement(stack, rev, "REQ-PLT-001")
     rpath, apath = f"/revisions/{rev}/reviews", f"/revisions/{rev}/approvals"
-    bad = stack.call("POST", rpath, 422, json=review_body(a, stack.id, findings=("Major",)))
+    bad = stack.call("POST", rpath, 422, json=review_body(a, findings=("Major",)))
     assert bad["code"] == "REVIEW_VERDICT_INCONSISTENT"
-    assert stack.call("POST", rpath, 409, json=review_body(a, stack.id, rnd=2))["code"] == "REVIEW_ROUND_INVALID"
-    assert stack.call("POST", rpath, 404, json=review_body(str(uuid.uuid4()), stack.id))["code"] == "RESOURCE_NOT_FOUND"
-    assert stack.call("POST", rpath, 404, json=review_body(a, str(uuid.uuid4())))["code"] == "RESOURCE_NOT_FOUND"
-    r1 = stack.call("POST", rpath, 201, json=review_body(a, stack.id, verdict="REWORK_REQUIRED", findings=("Major", "Minor")))
-    assert (r1["round"], r1["reviewer_id"], r1["independent"], [f["severity"] for f in r1["findings"]]) == \
-        (1, stack.id, False, ["Major", "Minor"])
-    r2 = stack.call("POST", rpath, 201, json=review_body(a, stack.id, rnd=2, verdict="ACCEPT_WITH_OBSERVATIONS", findings=("Minor",)))
+    assert stack.call("POST", rpath, 409, json=review_body(a, rnd=2))["code"] == "REVIEW_ROUND_INVALID"
+    assert stack.call("POST", rpath, 404, json=review_body(str(uuid.uuid4())))["code"] == "RESOURCE_NOT_FOUND"
+    r1 = stack.call("POST", rpath, 201, json=review_body(a, verdict="REWORK_REQUIRED", findings=("Major", "Minor")))
+    assert (r1["round"], r1["reviewer_id"], r1["author_ids"], r1["author_basis"], r1["independent"],
+            [f["severity"] for f in r1["findings"]]) == (1, stack.id, [stack.id], "DERIVED", False, ["Major", "Minor"])
+    r2 = stack.call("POST", rpath, 201, json=review_body(a, rnd=2, verdict="ACCEPT_WITH_OBSERVATIONS", findings=("Minor",)))
     assert [x["round"] for x in stack.call("GET", rpath + f"?subject_id={a}", 200)["items"]] == [1, 2]
 
     for body in (approval_body(a, r1["id"], "SELF_APPROVED"),        # not the latest round
@@ -229,43 +416,60 @@ def test_tc_plt_520_mode_a_review_and_self_approval_stay_flexible(stack):
     assert stack.call("POST", apath, 404, json=approval_body(a, str(uuid.uuid4())))["code"] == "RESOURCE_NOT_FOUND"
     ok = stack.call("POST", apath, 201, json=approval_body(a, r2["id"], "SELF_APPROVED"))
     assert (ok["approver_id"], ok["decision"], ok["review_id"], ok["stale"]) == (stack.id, "SELF_APPROVED", r2["id"], False)
-    stack.call("PUT", f"/revisions/{rev}/requirements/REQ-PLT-001", 200, json=req_body("REQ-PLT-001", "FIXTURE changed"))
+    change(stack, rev, "REQ-PLT-001")
     assert [x["stale"] for x in stack.call("GET", apath, 200)["items"]] == [True]      # P.2 ST-6
 
 
-def test_tc_plt_521_mode_b_refuses_a_review_by_the_author_or_without_the_roles(stack):
-    """REQ-PLT-521 (Mode B, I3): author != reviewer; the author holds AUTHOR, the reviewer REVIEWER or SAFETY_MANAGER."""
+def test_tc_plt_521_mode_b_review_authors_are_derived_and_the_reviewer_is_not_among_them(stack, database):
+    """REQ-PLT-521 (A-02; review FND-003, probe P4): a body naming an author is refused; the creator and every changer
+    are authors; a reviewer among them, or without the role, is refused; a subject without a recorded author cannot be
+    reviewed."""
     rev = revision(stack, mode_b=True)
+    roles(stack, stack.id, "AUTHOR", "REVIEWER")
     a = requirement(stack, rev, "REQ-PLT-001")
     path = f"/revisions/{rev}/reviews"
-    reviewer = User(stack, "reviewer")
-    roles(stack, stack.id, "AUTHOR", "REVIEWER")
-    assert stack.call("POST", path, 403, json=review_body(a, stack.id))["code"] == "APPROVAL_POLICY_VIOLATION"     # own work
-    assert reviewer.call("POST", path, 403, json=review_body(a, stack.id))["code"] == "APPROVAL_POLICY_VIOLATION"  # no role
+    assert stack.call("POST", path, 422, json={**review_body(a), "author_id": stack.id})["code"] == "REQ_SCHEMA_INVALID"
+    assert stack.call("POST", path, 403, json=review_body(a))["code"] == "REVIEW_INDEPENDENCE_VIOLATION"     # creator
+    editor, reviewer = User(stack, "editor"), User(stack, "reviewer")
+    roles(stack, editor.id, "AUTHOR", "REVIEWER")
+    change(editor, rev, "REQ-PLT-001")
+    assert editor.call("POST", path, 403, json=review_body(a))["code"] == "REVIEW_INDEPENDENCE_VIOLATION"    # changer
+    assert reviewer.call("POST", path, 403, json=review_body(a))["code"] == "APPROVAL_POLICY_VIOLATION"      # no role
     roles(stack, reviewer.id, "REVIEWER")
-    roles(stack, stack.id, "REVIEWER")
-    assert reviewer.call("POST", path, 403, json=review_body(a, stack.id))["code"] == "APPROVAL_POLICY_VIOLATION"  # author role
-    roles(stack, stack.id, "AUTHOR")
-    ok = reviewer.call("POST", path, 201, json=review_body(a, stack.id))
-    assert (ok["author_id"], ok["reviewer_id"], ok["independent"]) == (stack.id, reviewer.id, True)
+    ok = reviewer.call("POST", path, 201, json=review_body(a))
+    assert (sorted(ok["author_ids"]), ok["author_basis"], ok["reviewer_id"], ok["independent"]) == \
+        (sorted([stack.id, editor.id]), "DERIVED", reviewer.id, True)
     assert stack.call("GET", path, 200)["items"][0]["id"] == ok["id"]
+    # a subject whose creation was not recorded (written around the producer, FIXTURE): REVIEW_AUTHOR_UNKNOWN
+    nid = uuid.uuid4()
+    with psycopg.connect(database) as c:
+        c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,%s,true,'CONTENT',%s)", (stack.tenant, nid, REQ, rev))
+        c.execute("INSERT INTO req.requirement (tenant_id, id, design_revision_id, key, statement, relation, "
+                  "verification_method, source) VALUES (%s,%s,%s,'REQ-PLT-009','FIXTURE','NONE','TEST','FIXTURE')",
+                  (stack.tenant, nid, rev))
+    assert reviewer.call("POST", path, 409, json=review_body(str(nid)))["code"] == "REVIEW_AUTHOR_UNKNOWN"
 
 
-def test_tc_plt_522_mode_b_refuses_an_approval_by_the_author_a_self_approval_or_a_missing_role(stack):
-    """REQ-PLT-522 (Mode B, I3): author != approver, SELF_APPROVED is refused, the approver holds the role signed with."""
+def test_tc_plt_522_mode_b_refuses_an_approval_by_an_author_a_self_approval_or_a_missing_role(stack):
+    """REQ-PLT-522 (Mode B, I3): an approver among the derived authors is refused (also signing as SAFETY_MANAGER),
+    SELF_APPROVED is refused, the approver holds the role signed with."""
+    roles(stack, stack.id, "AUTHOR", "APPROVER", "SAFETY_MANAGER")
     rev = revision(stack, mode_b=True)
     a = requirement(stack, rev, "REQ-PLT-001")
-    reviewer, approver = User(stack, "reviewer"), User(stack, "approver")
-    roles(stack, stack.id, "AUTHOR", "APPROVER", "SAFETY_MANAGER")
+    reviewer, approver, editor = User(stack, "reviewer"), User(stack, "approver"), User(stack, "editor")
     roles(stack, reviewer.id, "REVIEWER")
-    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a, stack.id))
+    roles(stack, editor.id, "AUTHOR", "APPROVER")
+    change(editor, rev, "REQ-PLT-001")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
     path = f"/revisions/{rev}/approvals"
 
-    def refused(who, body):
-        assert who.call("POST", path, 403, json=body)["code"] == "APPROVAL_POLICY_VIOLATION"
-    refused(stack, approval_body(a, rv["id"]))                              # the author, even holding APPROVER
-    refused(stack, approval_body(a, rv["id"], role="SAFETY_MANAGER"))       # author != safety approver
-    refused(approver, approval_body(a, rv["id"]))                           # no role
+    def refused(who, body, code="APPROVAL_POLICY_VIOLATION"):
+        assert who.call("POST", path, 403, json=body)["code"] == code
+    refused(stack, approval_body(a, rv["id"]), "REVIEW_INDEPENDENCE_VIOLATION")                         # the creator
+    refused(stack, approval_body(a, rv["id"], role="SAFETY_MANAGER"), "REVIEW_INDEPENDENCE_VIOLATION")  # author != safety
+    refused(editor, approval_body(a, rv["id"]), "REVIEW_INDEPENDENCE_VIOLATION")                        # a changer
+    refused(approver, approval_body(a, rv["id"]))                                                       # no role
     roles(stack, approver.id, "APPROVER")
     refused(approver, approval_body(a, rv["id"], "SELF_APPROVED"))
     refused(approver, approval_body(a, None))                               # an approval rests on a review round
@@ -275,65 +479,100 @@ def test_tc_plt_522_mode_b_refuses_an_approval_by_the_author_a_self_approval_or_
     assert (ok["approver_id"], ok["decision"], ok["approval_role"], ok["stale"]) == (approver.id, "APPROVED", "APPROVER", False)
 
 
-# ------------------------------------------------------------------ V-model board and the Mode B RELEASE gate
+def test_tc_plt_523_a_round_with_a_declared_author_is_never_independent(stack, database):
+    """REQ-PLT-523 (A-18): a review round stored before migration 0029 (FIXTURE row with author_id, no author_ids) is
+    DECLARED, not independent, and does not satisfy the gate even with an APPROVER's sign-off."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="QM")
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="QM")
+    reviewer, approver = User(stack, "reviewer"), User(stack, "approver")
+    roles(stack, reviewer.id, "REVIEWER")
+    roles(stack, approver.id, "APPROVER")
+    with psycopg.connect(stack.dsn) as c:
+        from peep.db.session import unit_of_work
+        with unit_of_work(c, "peep_wp2", stack.tenant) as u:
+            from peep.revision import trace
+            fp = trace.fingerprint(u, uuid.UUID(rev), REQ, uuid.UUID(a))
+    rid = uuid.uuid4()
+    as_superuser(database, "INSERT INTO wp2.review (tenant_id, id, design_revision_id, subject_kind, subject_id, "
+                 "subject_fingerprint, round, author_id, reviewer_id, verdict) VALUES (%s,%s,%s,%s,%s,%s,1,%s,%s,'ACCEPT')",
+                 (stack.tenant, rid, rev, REQ, a, fp, uuid.UUID(stack.id), uuid.UUID(reviewer.id)))
+    (rv,) = stack.call("GET", f"/revisions/{rev}/reviews", 200)["items"]
+    assert (rv["author_basis"], rv["author_ids"], rv["independent"]) == ("DECLARED", [stack.id], False)
+    approver.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, str(rid)))
+    assert codes(board(stack, rev)["release_blockers"]) == ["NO_INDEPENDENT_APPROVAL"]
+    assert "declared author" in board(stack, rev)["release_blockers"][0]
+
+
+# ------------------------------------------------------------------ V-model board and the Mode B RELEASE gate (A-04)
 def test_tc_plt_530_the_board_has_seven_stages_and_mode_a_names_no_release_blocker(stack):
-    """REQ-PLT-530: the board always carries the seven V stages; Mode A reports suspect links but no blocker."""
+    """REQ-PLT-530: the board always carries the seven V stages; Mode A reports suspect links, no blocker, no gap."""
     rev = revision(stack)
     a, b, _ = suspect_link(stack, rev)
-    tag = stack.call("PUT", f"/revisions/{rev}/work-products/{a}/tag", 200,
-                     json={"entity_kind": REQ, "v_stage": "V-REQ", "process_group": "SYS", "base_practice": "FIXTURE.BP1"})
-    assert (tag["entity_id"], tag["v_stage"], tag["process_group"], tag["asil"]) == (a, "V-REQ", "SYS", None)
-    stack.call("PUT", f"/revisions/{rev}/work-products/{b}/tag", 200, json={"entity_kind": REQ, "v_stage": "V-ARCH"})
-    stack.call("PUT", f"/revisions/{rev}/work-products/{b}/tag", 200, json={"entity_kind": REQ, "v_stage": "V-DESIGN"})
+    tg = stack.call("PUT", f"/revisions/{rev}/work-products/{a}/tag", 200,
+                    json={"entity_kind": REQ, "v_stage": "V-REQ", "process_group": "SYS", "base_practice": "FIXTURE.BP1"})
+    assert (tg["entity_id"], tg["v_stage"], tg["process_group"], tg["asil"], tg["asil_basis"]) == (a, "V-REQ", "SYS", None, None)
+    tag(stack, rev, b, "V-ARCH", None)
+    assert tag(stack, rev, b, "V-DESIGN", "QM")["asil_basis"] == "ASSIGNED"
     assert stack.call("PUT", f"/revisions/{rev}/work-products/{uuid.uuid4()}/tag", 404,
                       json={"entity_kind": REQ, "v_stage": "V-REQ"})["code"] == "RESOURCE_NOT_FOUND"
-    board = stack.call("GET", f"/revisions/{rev}/vmodel", 200)
-    assert [(s["v_stage"], s["verified_by"]) for s in board["stages"]] == [
+    bd = board(stack, rev)
+    assert [(s["v_stage"], s["verified_by"]) for s in bd["stages"]] == [
         ("V-REQ", "V-SYS"), ("V-ARCH", "V-INT"), ("V-DESIGN", "V-UNIT"), ("V-IMPL", None), ("V-UNIT", None),
         ("V-INT", None), ("V-SYS", None)]
-    items = {s["v_stage"]: s["items"] for s in board["stages"]}
+    items = {s["v_stage"]: s["items"] for s in bd["stages"]}
     assert [(i["label"], i["suspect_links_out"], i["suspect_links_in"], i["review_state"], i["latest_round"])
             for i in items["V-REQ"]] == [("REQ-PLT-001", 1, 0, "NOT_REVIEWED", None)]
     assert [(i["label"], i["suspect_links_in"]) for i in items["V-DESIGN"]] == [("REQ-PLT-002", 1)] and not items["V-ARCH"]
-    assert (board["compliance_profile"], board["asil_level"], board["suspect_link_count"], board["release_blockers"]) == \
-        ("GENERAL_PE", None, 1, [])
+    assert (bd["compliance_profile"], bd["asil_level"], bd["suspect_link_count"], bd["release_blockers"], bd["trace_gaps"]) == \
+        ("GENERAL_PE", None, 1, [], [])
     assert stack.call("GET", f"/revisions/{uuid.uuid4()}/vmodel", 404)["code"] == "REVISION_NOT_FOUND"
 
 
-def test_tc_plt_531_mode_b_release_is_blocked_until_links_are_confirmed_and_work_products_independently_approved(stack):
-    """REQ-PLT-531 (Mode B): a suspect link, a missing accepted review or a missing independent approval blocks the
-    RELEASE freeze; a safety work product needs the SAFETY_MANAGER sign-off."""
-    rev = revision(stack, mode_b=True)
-    a, _, link = suspect_link(stack, rev)
-    reviewer, approver = User(stack, "reviewer"), User(stack, "approver")
+def test_tc_plt_531_mode_b_gate_covers_every_requirement_and_reports_every_code(stack):
+    """REQ-PLT-531 (A-04; review FND-005, FND-006, FND-011 M09, M16): every requirement is covered, tagged or not; a
+    missing ASIL blocks; a suspect link, a missing, rejected, stale review or a missing independent / safety sign-off
+    blocks; a RELEASE freeze through the route is refused with the same findings under P1."""
     roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a, b, link = suspect_link(stack, rev)
+    reviewer, approver, safety = User(stack, "reviewer"), User(stack, "approver"), User(stack, "safety")
     roles(stack, reviewer.id, "REVIEWER")
-    roles(stack, approver.id, "APPROVER", "SAFETY_MANAGER")
-    stack.call("PUT", f"/revisions/{rev}/work-products/{a}/tag", 200,
-               json={"entity_kind": REQ, "v_stage": "V-REQ", "asil": "ASIL_D"})
+    roles(stack, approver.id, "APPROVER")
+    roles(stack, safety.id, "SAFETY_MANAGER")
+    tag(stack, rev, a, asil=None)
+    assert codes(board(stack, rev)["release_blockers"]) == [
+        "SUSPECT_LINK", "UNTAGGED", "NOT_REVIEWED", "ASIL_MISSING", "NOT_REVIEWED"]       # b first: no stage yet
+    tag(stack, rev, a)
+    tag(stack, rev, b, "V-ARCH", "QM")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(b, verdict="REWORK_REQUIRED",
+                                                                                   findings=("Major",)))
+    assert codes(board(stack, rev)["release_blockers"]) == ["SUSPECT_LINK", "NOT_REVIEWED", "REVIEW_NOT_ACCEPTED"]
 
-    def board():
-        b = stack.call("GET", f"/revisions/{rev}/vmodel", 200)
-        return b["release_blockers"], b["stages"][0]["items"][0]["review_state"]
-    blockers, state = board()
-    assert state == "NOT_REVIEWED" and len(blockers) == 2 and "suspect trace link" in blockers[0]
-    assert "REQ-PLT-001" in blockers[1] and "NOT_REVIEWED" in blockers[1]
-
-    # the freeze evaluation reports the same blockers under P1 of a RELEASE freeze
+    # the freeze route reports the same blockers under P1 of a RELEASE freeze and refuses it
     stack.call("POST", f"/revisions/{rev}:submit", 200)
     p1 = next(p for p in stack.call("GET", f"/revisions/{rev}/release-check", 200)["preconditions"] if p["precondition"] == "P1")
-    assert not p1["passed"] and [f for f in p1["findings"] if f.startswith("MODE_B_GATE: ")] == [f"MODE_B_GATE: {b}" for b in blockers]
+    gate = [f for f in p1["findings"] if f.startswith("MODE_B_GATE: ")]
+    assert not p1["passed"] and gate == [f"MODE_B_GATE: {x}" for x in board(stack, rev)["release_blockers"]]
+    refused = approver.client.post(f"/api/v1/revisions/{rev}:freeze", json={"freeze_class": "RELEASE"},
+                                   headers={"Idempotency-Key": f"fixture-{uuid.uuid4().hex}"})
+    assert refused.status_code == 409 and "P1" in refused.json()["details"]["failed"], refused.text
+    assert "MODE_B_GATE: SUSPECT_LINK" in refused.json()["detail"]
 
     reviewer.call("POST", f"/revisions/{rev}/trace-links/{link['id']}/confirmations", 201,
                   json={"change_id": link["suspect_change_id"], "rationale": "FIXTURE re-checked"})   # allowed IN_REVIEW
-    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a, stack.id))
-    blockers, state = board()
-    assert state == "ACCEPTED" and len(blockers) == 1 and "no independent approval" in blockers[0]
-    approver.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
-    blockers, state = board()
-    assert state == "APPROVED" and len(blockers) == 1 and "SAFETY_MANAGER" in blockers[0]
-    approver.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"], role="SAFETY_MANAGER"))
-    assert board() == ([], "APPROVED")
+    ra = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    rb = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(b, rnd=2))
+    assert rv["round"] == 1
+    assert codes(board(stack, rev)["release_blockers"]) == ["NO_INDEPENDENT_APPROVAL", "NO_SAFETY_APPROVAL",
+                                                             "NO_INDEPENDENT_APPROVAL"]
+    approver.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, ra["id"]))
+    approver.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(b, rb["id"]))
+    assert codes(board(stack, rev)["release_blockers"]) == ["NO_SAFETY_APPROVAL"]            # QM needs no safety sign-off
+    safety.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, ra["id"], role="SAFETY_MANAGER"))
+    bd = board(stack, rev)
+    assert bd["release_blockers"] == [] and bd["stages"][0]["items"][0]["review_state"] == "APPROVED"
     p1 = next(p for p in stack.call("GET", f"/revisions/{rev}/release-check", 200)["preconditions"] if p["precondition"] == "P1")
     assert not [f for f in p1["findings"] if f.startswith("MODE_B_GATE")]
 
@@ -347,17 +586,226 @@ def test_tc_plt_532_mode_a_release_check_carries_no_mode_b_gate_finding(stack):
     assert not [f for p in checks for f in p["findings"] if "MODE_B_GATE" in f]
 
 
+def test_tc_plt_533_a_changed_approved_item_is_stale_and_a_withdrawn_safety_sign_off_blocks(stack):
+    """REQ-PLT-531 (review FND-008 probe P9, FND-011 M09, probe P7): after approval a change makes the review STALE;
+    the newest record per approval role counts — a SAFETY_MANAGER's REJECTED is not undone by an APPROVER's APPROVED."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a)
+    reviewer, safety = User(stack, "reviewer"), User(stack, "safety")
+    roles(stack, reviewer.id, "REVIEWER")
+    roles(stack, safety.id, "SAFETY_MANAGER", "APPROVER")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    path = f"/revisions/{rev}/approvals"
+    safety.call("POST", path, 201, json=approval_body(a, rv["id"], role="SAFETY_MANAGER"))
+    safety.call("POST", path, 201, json=approval_body(a, rv["id"]))
+    assert board(stack, rev)["release_blockers"] == []
+    safety.call("POST", path, 201, json=approval_body(a, rv["id"], "REJECTED", role="SAFETY_MANAGER"))
+    safety.call("POST", path, 201, json=approval_body(a, rv["id"]))
+    bd = board(stack, rev)
+    assert codes(bd["release_blockers"]) == ["NO_SAFETY_APPROVAL", "APPROVAL_REJECTED"]
+    assert bd["stages"][0]["items"][0]["review_state"] == "REJECTED"
+    safety.call("POST", path, 201, json=approval_body(a, rv["id"], role="SAFETY_MANAGER"))
+    assert board(stack, rev)["release_blockers"] == []
+    change(stack, rev, "REQ-PLT-001")
+    bd = board(stack, rev)
+    assert codes(bd["release_blockers"]) == ["REVIEW_STALE"] and bd["stages"][0]["items"][0]["review_state"] == "STALE"
+
+
+def test_tc_plt_534_untracked_kinds_are_reported_and_trace_gaps_are_listed_per_gate(stack):
+    """REQ-PLT-534 (review FND-007; A-04 trace gaps, N-06): a link from, or a work product of, a kind without change
+    producer is CHANGE_TRACKING_MISSING; tagged requirements report SOURCE, DESIGN and TEST_CASE gaps, a test case
+    without evidence EVIDENCE."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a, b, c = (requirement(stack, rev, f"REQ-PLT-00{i}") for i in (1, 2, 3))
+    for x in (a, b, c):
+        tag(stack, rev, x, asil="QM")
+    stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, b, "DERIVES_FROM"))
+    stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, b, "ALLOCATED_TO"))
+    stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, c, "VERIFIED_BY"))
+    gaps = {(g["label"], g["missing"]) for g in board(stack, rev)["trace_gaps"]}
+    assert gaps == {("REQ-PLT-002", "SOURCE"), ("REQ-PLT-002", "DESIGN"), ("REQ-PLT-002", "TEST_CASE"),
+                    ("REQ-PLT-003", "SOURCE"), ("REQ-PLT-003", "DESIGN"), ("REQ-PLT-003", "TEST_CASE")}
+    assert all(g["v_stage"] == "V-REQ" and g["entity_kind"] == REQ for g in board(stack, rev)["trace_gaps"])
+    # an entity of a kind without change producer (a freeze evaluation's registry kind is not CONTENT; use the
+    # revision's own design root through the registry, FIXTURE): no tracked kind, so the gate says so
+    from peep.revision import trace
+    assert trace.TRACKED_KINDS == {REQ, AOU}
+    from peep.revision.vmodel import Tag, _blockers, _gaps, _Gate
+    g = _Gate("AUTOMOTIVE_ISO26262_ASPICE", "QM", True, [], {}, [], {},
+              [trace.TraceLink(uuid.uuid4(), uuid.UUID(rev), "SATISFIED_BY", "DESIGN_OBJECT", uuid.uuid4(), REQ,
+                               uuid.UUID(a), "0" * 64, False, None, uuid.UUID(stack.id), None)])
+    assert codes(_blockers(g)) == ["CHANGE_TRACKING_MISSING"]
+    # a tagged test case (a work product of another kind, FIXTURE) that verifies a requirement but has no evidence link
+    tc = uuid.uuid4()
+    verified = trace.TraceLink(uuid.uuid4(), uuid.UUID(rev), "VERIFIED_BY", REQ, uuid.UUID(a), "TEST_CASE", tc, "0" * 64,
+                               False, None, uuid.UUID(stack.id), None)
+    g = replace(g, links=[verified], tags=[Tag(tc, "TEST_CASE", "V-SYS", None, None, None)])
+    assert [(x.entity_id, x.missing) for x in _gaps(g)] == [(tc, "EVIDENCE")]
+    g = replace(g, links=[verified, replace(verified, link_type="EVIDENCED_BY", source_kind="TEST_CASE", source_id=tc,
+                                            target_kind="EVIDENCE", target_id=uuid.uuid4())])
+    assert _gaps(g) == []
+
+
+# ------------------------------------------------------------------ profile pin (A-01, A-17, A-21, A-23)
 def test_tc_plt_540_unknown_and_foreign_revisions_are_not_found_on_every_wt1_route(stack, database):
     """REQ-PLT-510: a revision of another tenant is as unknown as one that does not exist (row-level security)."""
     rev = revision(stack)
     a = requirement(stack, rev, "REQ-PLT-001")
     other = Stack(database, uuid.uuid4().hex[:6], publish=False)
     for who, r in ((stack, str(uuid.uuid4())), (other, rev)):
-        for path in ("trace-links", "vmodel", "reviews", "approvals"):
+        for path in ("trace-links", "vmodel", "reviews", "approvals", "assumptions-of-use"):
             assert who.call("GET", f"/revisions/{r}/{path}", 404)["code"] == "REVISION_NOT_FOUND"
-        assert who.call("POST", f"/revisions/{r}/reviews", 404, json=review_body(a, stack.id))["code"] == "REVISION_NOT_FOUND"
+        assert who.call("POST", f"/revisions/{r}/reviews", 404, json=review_body(a))["code"] == "REVISION_NOT_FOUND"
         assert who.call("POST", f"/revisions/{r}/approvals", 404,
                         json=approval_body(a, None, "SELF_APPROVED"))["code"] == "REVISION_NOT_FOUND"
         assert who.call("POST", f"/revisions/{r}/trace-links/{uuid.uuid4()}/confirmations", 404,
                         json={"change_id": str(uuid.uuid4()), "rationale": "FIXTURE"})["code"] == "REVISION_NOT_FOUND"
+        assert who.call("PUT", f"/revisions/{r}/compliance-profile", 404,
+                        json={"compliance_profile": "GENERAL_PE", "rationale": "FIXTURE"})["code"] == "REVISION_NOT_FOUND"
     assert other.call("GET", "/memberships", 200)["items"] == []
+
+
+def test_tc_plt_541_the_profile_is_pinned_at_draft_creation_and_in_the_lockfile(stack):
+    """REQ-PLT-541 (A-01; review FND-001 a, probe P8): a later change of the variant's profile does not change an
+    existing revision; submit writes a peep-lockfile/0.3 header with the pin."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    suspect_link(stack, rev)
+    stack.call("PUT", f"/variants/{stack.variant}/compliance-profile", 200,
+               json={"compliance_profile": "GENERAL_PE", "decision_ref": "DR-999"})
+    bd = board(stack, rev)
+    assert (bd["compliance_profile"], bd["asil_level"]) == (MODE_B, "ASIL_D") and "SUSPECT_LINK" in codes(bd["release_blockers"])
+    stack.call("POST", f"/revisions/{rev}:submit", 200)
+    newer = stack.call("POST", f"/variants/{stack.variant}/revisions", 201)["revision_id"]
+    assert (board(stack, newer)["compliance_profile"], board(stack, newer)["release_blockers"]) == ("GENERAL_PE", [])
+    head = stack.call("GET", f"/revisions/{rev}/lockfile", 200)["header"]
+    assert (head["lockfile_schema"], head["compliance_profile"], head["asil_level"]) == ("peep-lockfile/0.3", MODE_B, "ASIL_D")
+    v = stack.call("POST", f"/revisions/{rev}/lockfile:verify", 200)
+    assert v["lockfile_hash_ok"] and v["mismatches"] == [], v
+    stack.call("PUT", f"/revisions/{rev}/compliance-profile", 409,
+               json={"compliance_profile": MODE_B, "asil_level": "QM", "rationale": "FIXTURE"})   # not UNKNOWN
+
+
+def test_tc_plt_542_a_revision_created_before_0029_is_unknown_until_an_approver_sets_it(stack, database):
+    """REQ-PLT-542 (A-17, A-21, A-23): a pre-0029 revision (FIXTURE: its columns emptied around the triggers) has an
+    UNKNOWN profile, never the variant's; a Mode B variant's release is blocked with PROFILE_UNKNOWN; submit writes
+    peep-lockfile/0.2 without a pin; an APPROVER sets it once; GENERAL_PE on a Mode B variant needs decision_ref."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s", (rev,))
+    bd = board(stack, rev)
+    assert (bd["compliance_profile"], bd["asil_level"], codes(bd["release_blockers"])) == (None, None, ["PROFILE_UNKNOWN"])
+    a = requirement(stack, rev, "REQ-PLT-001")                         # UNKNOWN keeps the Mode B rules (AUTHOR held)
+    assert "UNTAGGED" in codes(board(stack, rev)["release_blockers"])
+    stack.call("POST", f"/revisions/{rev}:submit", 200)
+    head = stack.call("GET", f"/revisions/{rev}/lockfile", 200)["header"]
+    assert head["lockfile_schema"] == "peep-lockfile/0.2" and "compliance_profile" not in head
+    p1 = next(p for p in stack.call("GET", f"/revisions/{rev}/release-check", 200)["preconditions"] if p["precondition"] == "P1")
+    assert "MODE_B_GATE: PROFILE_UNKNOWN" in " ".join(p1["findings"]) and "carries no compliance pin" not in " ".join(p1["findings"])
+
+    path = f"/revisions/{rev}/compliance-profile"
+    approver = User(stack, "approver")
+    a_body = {"compliance_profile": "GENERAL_PE", "rationale": "FIXTURE: the owner moved this revision to Mode A"}
+    assert approver.call("PUT", path, 403, json=a_body)["code"] == "APPROVAL_POLICY_VIOLATION"
+    roles(stack, approver.id, "APPROVER")
+    assert approver.call("PUT", path, 409, json=a_body)["code"] == "COMPLIANCE_PROFILE_CHANGE_REFUSED"     # A-23
+    approver.call("PUT", path, 422, json={**a_body, "asil_level": "QM"})
+    out = approver.call("PUT", path, 200, json={**a_body, "decision_ref": "ADR-999"})
+    assert (out["compliance_profile"], out["asil_level"], out["basis"], out["set_by"], out["rationale"],
+            out["decision_ref"]) == ("GENERAL_PE", None, "SET_EXPLICITLY", approver.id, a_body["rationale"], "ADR-999")
+    assert approver.call("PUT", path, 409, json={**a_body, "decision_ref": "ADR-999"})["code"] == \
+        "COMPLIANCE_PROFILE_CHANGE_REFUSED"                                                             # only once
+    bd = board(stack, rev)
+    assert (bd["compliance_profile"], bd["release_blockers"]) == ("GENERAL_PE", [])
+    stack.call("POST", f"/revisions/{rev}:return", 200, json={"comments": "FIXTURE"})
+    stack.call("POST", f"/revisions/{rev}:submit", 200)
+    head = stack.call("GET", f"/revisions/{rev}/lockfile", 200)["header"]
+    assert (head["lockfile_schema"], head["compliance_profile"], head["asil_level"]) == ("peep-lockfile/0.3", "GENERAL_PE", None)
+    assert a
+
+
+def test_tc_plt_543_a_mode_a_variant_never_in_mode_b_keeps_mode_a_rules_for_unknown_revisions(stack, database):
+    """REQ-PLT-542 (ADR-092 §2.1): a pre-0029 revision of a variant that never was Mode B is not blocked and the APPROVER
+    may set GENERAL_PE with a rationale only."""
+    rev = revision(stack)
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s", (rev,))
+    requirement(stack, rev, "REQ-PLT-001")                                 # Mode A rules: no AUTHOR needed
+    assert board(stack, rev)["release_blockers"] == []
+    roles(stack, stack.deputy.id, "ADMINISTRATOR", "APPROVER")
+    out = stack.deputy.call("PUT", f"/revisions/{rev}/compliance-profile", 200,
+                            json={"compliance_profile": "GENERAL_PE", "rationale": "FIXTURE"})
+    assert (out["basis"], out["decision_ref"]) == ("SET_EXPLICITLY", None)
+
+
+def test_tc_plt_544_a_frozen_revision_reads_its_lockfile_pin(stack, database):
+    """REQ-PLT-541 (ADR-092 §2.1): a FROZEN revision with a 0.3 lockfile reads the pin (basis LOCKFILE_PIN)."""
+    rev = revision(stack, mode_b=True, level="ASIL_B")
+    stack.call("POST", f"/revisions/{rev}:submit", 200)
+    frozen_fixture(database, rev)
+    with psycopg.connect(database) as c:
+        row = c.execute("SELECT * FROM platform.revision_profile_of(%s,%s)", (stack.tenant, rev)).fetchone()
+    assert row == (MODE_B, "ASIL_B", "LOCKFILE_PIN")
+
+
+# ------------------------------------------------------------------ child draft copy (review FND-001 b)
+def test_tc_plt_545_a_child_draft_copies_links_tags_authors_and_suspect_marks(stack, database):
+    """REQ-PLT-545 (review FND-001 b; N-03): a child draft carries the parent's trace links (a suspect link stays suspect
+    with the same changer), work-product tags and authors (INHERITED)."""
+    rev = revision(stack)
+    a, b, link = suspect_link(stack, rev)
+    tag(stack, rev, a, asil="QM")
+    stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(b, a, "SATISFIED_BY"))
+    frozen_fixture(database, rev)
+    child = stack.call("POST", f"/variants/{stack.variant}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    links = stack.call("GET", f"/revisions/{child}/trace-links", 200)["items"]
+    assert sorted((x["link_type"], x["is_suspect"]) for x in links) == [("DERIVES_FROM", True), ("SATISFIED_BY", False)]
+    ids = {r["key"]: r["id"] for r in stack.call("GET", f"/revisions/{child}/requirements", 200)["items"]}
+    sus = next(x for x in links if x["is_suspect"])
+    assert (sus["source_id"], sus["target_id"]) == (ids["REQ-PLT-001"], ids["REQ-PLT-002"]) and sus["suspect_change_id"] != link["suspect_change_id"]
+    with psycopg.connect(database) as c:
+        assert c.execute("SELECT changed_by::text, copied_from FROM wp2.trace_item_change WHERE id = %s",
+                         (sus["suspect_change_id"],)).fetchone() == (stack.id, uuid.UUID(link["suspect_change_id"]))
+        assert c.execute("SELECT DISTINCT basis, user_id::text FROM wp2.work_product_author WHERE design_revision_id = %s",
+                         (child,)).fetchall() == [("INHERITED", stack.id)]
+    (item,) = board(stack, child)["stages"][0]["items"]
+    assert (item["entity_id"], item["asil"]) == (ids["REQ-PLT-001"], "QM")
+
+
+# ------------------------------------------------------------------ SEooC assumptions of use (A-05)
+def test_tc_plt_550_seooc_assumptions_of_use_are_written_traced_and_copied(stack):
+    """REQ-PLT-550 (A-05; review FND-009): on a SEooC revision an assumption of use is recorded for a requirement;
+    the requirement's tag ASIL is ASSUMED; a change is recorded (suspect link, CHANGED author); refusals."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="SEooC")
+    a = requirement(stack, rev, "REQ-PLT-001")
+    assert tag(stack, rev, a, asil="ASIL_C")["asil_basis"] == "ASSUMED"
+    path = f"/revisions/{rev}/assumptions-of-use"
+    body = {"key": "AOU-001", "requirement_id": a, "statement": "FIXTURE: the integrator limits the DC-link voltage"}
+    etag = stack.client.get(f"/api/v1/revisions/{rev}").headers["etag"]
+    r = stack.client.post(f"/api/v1{path}", json=body, headers={"If-Match": etag})
+    assert r.status_code == 201 and r.headers["etag"] != etag, r.text
+    x = r.json()
+    assert (x["key"], x["requirement_id"], x["created_by"], x["revision_id"]) == ("AOU-001", a, stack.id, rev)
+    assert stack.call("POST", path, 409, json=body)["code"] == "RESOURCE_EXISTS"
+    assert stack.call("POST", path, 409, json={**body, "key": "AOU-002", "requirement_id": str(uuid.uuid4())})["code"] == \
+        "SEOOC_ASSUMPTION_REFUSED"
+    assert stack.call("GET", f"{path}?requirement_id={a}", 200)["items"][0]["id"] == x["id"]
+    assert stack.call("GET", f"{path}?requirement_id={uuid.uuid4()}", 200)["items"] == []
+    stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(x["id"], a, "DERIVES_FROM", AOU))
+    stack.call("PUT", f"{path}/{x['id']}", 200, json={**body, "statement": "FIXTURE changed"})
+    assert codes(board(stack, rev)["release_blockers"]).count("SUSPECT_LINK") == 1
+    writer = User(stack, "writer")
+    assert writer.call("PUT", f"{path}/{x['id']}", 403, json=body)["code"] == "APPROVAL_POLICY_VIOLATION"     # A-24
+    assert stack.call("PUT", f"{path}/{uuid.uuid4()}", 404, json=body)["code"] == "RESOURCE_NOT_FOUND"
+    # not a SEooC revision
+    rev_d = revision(stack, mode_b=True)
+    d = requirement(stack, rev_d, "REQ-PLT-001")
+    assert stack.call("POST", f"/revisions/{rev_d}/assumptions-of-use", 409,
+                      json={**body, "requirement_id": d})["code"] == "SEOOC_ASSUMPTION_REFUSED"
+    # deleting: DRAFT only; deleting the requirement takes its assumptions with it
+    second = stack.call("POST", path, 201, json={**body, "key": "AOU-002"})
+    stack.call("DELETE", f"{path}/{second['id']}", 204)
+    assert [i["key"] for i in stack.call("GET", path, 200)["items"]] == ["AOU-001"]

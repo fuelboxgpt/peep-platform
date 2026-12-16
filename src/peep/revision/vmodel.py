@@ -1,18 +1,24 @@
-"""MOD-14 V-model board and the Mode B RELEASE gate (``wp2.work_product_tag``, migration 0027) — PH-05 WT-1.
+"""MOD-14 V-model board and the Mode B RELEASE gate (``wp2.work_product_tag``, migration 0027) — PH-05 WP-05-001-CORE
+(ADR-089 §2a, §4; ADR-092 §2.1, §2.4, §2.5; OWNER-ANSWERS-R1 A-04, A-17, A-18).
 
 A work product is an entity of the revision that carries a tag: its V-model stage (ADR-089 §2a), ASPICE process group
 and base practice, and ASIL (ADR-089 §4). The board lists the tagged work products in the seven stages, each with its
-suspect-link counts (MOD-14) and review state (MOD-15 port).
+suspect-link counts (MOD-14) and review state (MOD-15 port). Profile and ASIL level are the revision's own (lockfile pin,
+draft-creation value or the APPROVER's explicit value; None = UNKNOWN), never the variant's current values.
 
-Mode B RELEASE gate (ADR-089 §4; rule detail NEW, PROPOSED — WT-1 N-03). ``release_blockers`` names, for a revision
-whose variant is AUTOMOTIVE_ISO26262_ASPICE:
+Mode B RELEASE gate (A-04). ``release_blockers`` covers **every requirement of the revision, tagged or not**, and every
+other tagged work product. Each entry is one line ``<CODE>: <text>`` with a code of ``models_ph05.ReleaseBlockerCode``:
+PROFILE_UNKNOWN, SUSPECT_LINK, UNTAGGED, ASIL_MISSING (UNKNOWN is never defaulted: QM must be stated), NOT_REVIEWED,
+REVIEW_NOT_ACCEPTED, REVIEW_STALE, NO_INDEPENDENT_APPROVAL (a DECLARED round never counts, A-18), NO_SAFETY_APPROVAL,
+APPROVAL_REJECTED (the newest record of a role is REJECTED, FND-008), CHANGE_TRACKING_MISSING (a kind without change
+producer, FND-007). The gate applies when ``platform.revision_mode_b`` is true (Mode B, or UNKNOWN on a variant that is
+or has been Mode B); in Mode A the list is empty.
 
-* every suspect trace link (it blocks the RELEASE freeze until confirmed or re-traced);
-* every work product whose latest review round is missing, not accepting, not independent, or of older content;
-* every work product without an APPROVED sign-off, by someone other than the author, resting on that round — and,
-  for a safety work product (tag ASIL A–D), without one signed as SAFETY_MANAGER.
-
-In Mode A the list is empty: reviews and approvals are recorded but block nothing beyond what S2–S4 enforce.
+Trace gaps (reported, not blocking; WP-05-001-CORE N-06, PROPOSED link-type reading): for each tagged requirement,
+SOURCE when it is the source of no DERIVES_FROM link; DESIGN when it is neither the source of an ALLOCATED_TO,
+SATISFIED_BY, REALISES or IMPLEMENTS link nor the target of an ALLOCATES link; TEST_CASE when it is the source of no
+VERIFIED_BY link; and for each tagged item that is the target of a VERIFIED_BY link (a test case), EVIDENCE when it is
+the source of no EVIDENCED_BY link. Untagged requirements have no gate yet (they are UNTAGGED blockers).
 """
 
 from __future__ import annotations
@@ -29,11 +35,13 @@ from peep.shared.actors import ActorKind
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 from peep.workflow import review
-from peep.workspace.service import WorkspaceServiceImpl
 
 V_STAGES = ("V-REQ", "V-ARCH", "V-DESIGN", "V-IMPL", "V-UNIT", "V-INT", "V-SYS")
 VERIFIED_BY = {"V-REQ": "V-SYS", "V-ARCH": "V-INT", "V-DESIGN": "V-UNIT"}       # ADR-089 §2a
 SAFETY_ASIL = ("ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D")
+REQ = "REQUIREMENT_REVISION"
+DESIGN_OUT = ("ALLOCATED_TO", "SATISFIED_BY", "REALISES", "IMPLEMENTS")
+DESIGN_IN = ("ALLOCATES",)
 _TAG_COLS = "entity_id, entity_kind, v_stage, process_group, base_practice, asil"
 
 
@@ -45,6 +53,7 @@ class Tag:
     process_group: str | None
     base_practice: str | None
     asil: str | None
+    asil_basis: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,6 +63,7 @@ class BoardItem:
     label: str
     process_group: str | None
     asil: str | None
+    asil_basis: str | None
     suspect_links_in: int
     suspect_links_out: int
     review_state: str
@@ -61,48 +71,167 @@ class BoardItem:
 
 
 @dataclass(frozen=True)
+class TraceGap:
+    v_stage: str
+    entity_id: UUID
+    entity_kind: str
+    label: str
+    missing: str
+
+
+@dataclass(frozen=True)
 class Board:
     revision_id: UUID
-    compliance_profile: str
+    compliance_profile: str | None
     asil_level: str | None
     stages: tuple[tuple[str, str | None, tuple[BoardItem, ...]], ...]      # (v_stage, verified_by, items)
     suspect_link_count: int
     release_blockers: tuple[str, ...]
+    trace_gaps: tuple[TraceGap, ...]
 
 
-def _tags(c, revision: UUID) -> list[Tag]:
-    return [Tag(*r) for r in c.execute(f"SELECT {_TAG_COLS} FROM wp2.work_product_tag WHERE design_revision_id = %s "
-                                       "ORDER BY entity_kind, entity_id", (revision,)).fetchall()]
+def asil_basis(asil: str | None, level: str | None) -> str | None:
+    """ASSUMED when the revision's ASIL level is SEooC (the tag's asil is the assumed ASIL), ASSIGNED otherwise; None
+    when the tag has no asil (ADR-092 §2.5)."""
+    if asil is None:
+        return None
+    return "ASSUMED" if level == "SEooC" else "ASSIGNED"
 
 
-def _labels(c, revision: UUID, tags: list[Tag]) -> dict[UUID, str]:
-    """The human key of each item: a requirement's key; for other kinds the kind and id (their owners expose no label
-    port yet — WT-1 N-04)."""
-    keys = dict(c.execute("SELECT id, key FROM req.requirement WHERE design_revision_id = %s", (revision,)).fetchall())
-    return {t.entity_id: keys.get(t.entity_id) or f"{t.entity_kind} {t.entity_id}" for t in tags}
+def _tags(c, revision: UUID, level: str | None) -> list[Tag]:
+    return [Tag(*r, asil_basis=asil_basis(r[5], level))
+            for r in c.execute(f"SELECT {_TAG_COLS} FROM wp2.work_product_tag WHERE design_revision_id = %s "
+                               "ORDER BY entity_kind, entity_id", (revision,)).fetchall()]
 
 
-def _blockers(tags: list[Tag], labels: dict[UUID, str], states: dict[UUID, review.SubjectState], suspect: int) -> list[str]:
-    out = [f"{suspect} suspect trace link(s) must be confirmed or re-traced"] if suspect else []
-    for t in sorted(tags, key=lambda t: (V_STAGES.index(t.v_stage), labels[t.entity_id])):
-        st = states.get(t.entity_id, review.SubjectState("NOT_REVIEWED", None))
-        name = f"{t.v_stage} {labels[t.entity_id]}"
-        if st.state in ("NOT_REVIEWED", "IN_REWORK", "REJECTED", "STALE", "SELF_APPROVED"):
-            out.append(f"{name}: review state {st.state}; the latest round must accept the current content")
-        elif not st.independent_approval_roles:
-            out.append(f"{name}: no independent approval rests on review round {st.latest_round}")
-        elif t.asil in SAFETY_ASIL and "SAFETY_MANAGER" not in st.independent_approval_roles:
-            out.append(f"{name}: a safety work product ({t.asil}) needs a SAFETY_MANAGER sign-off")
+def _labels(c, revision: UUID) -> dict[UUID, str]:
+    """Human keys: a requirement's key, an assumption of use's key (WP2's own tables). Other kinds show kind and id (their
+    owners expose no label port yet — WT-1 N-04)."""
+    rows = c.execute("SELECT id, key FROM req.requirement WHERE design_revision_id = %s UNION ALL "
+                     "SELECT id, key FROM wp2.assumption_of_use WHERE design_revision_id = %s", (revision, revision))
+    return dict(rows.fetchall())
+
+
+def _requirements(c, revision: UUID) -> list[UUID]:
+    return [r[0] for r in c.execute("SELECT id FROM req.requirement WHERE design_revision_id = %s ORDER BY key",
+                                    (revision,)).fetchall()]
+
+
+@dataclass(frozen=True)
+class _Gate:
+    """Everything the gate and the gaps read, in one transaction."""
+
+    profile: str | None
+    level: str | None
+    mode_b: bool
+    tags: list[Tag]
+    labels: dict[UUID, str]
+    requirements: list[UUID]
+    states: dict[UUID, review.SubjectState]
+    links: list[trace.TraceLink]
+
+    def label(self, kind: str, item: UUID) -> str:
+        return self.labels.get(item) or f"{kind} {item}"
+
+
+def _read(c, tenant: UUID, revision: UUID) -> _Gate:
+    prof = trace.revision_profile_of(c, tenant, revision)
+    profile, level = (prof[0], prof[1]) if prof else (None, None)
+    return _Gate(profile, level, trace.revision_mode_b(c, tenant, revision), _tags(c, revision, level),
+                 _labels(c, revision), _requirements(c, revision), review.subject_states(c, revision),
+                 trace.links(c, revision))
+
+
+def _blockers(g: _Gate) -> list[str]:
+    if not g.mode_b:
+        return []
+    out: list[str] = []
+    if g.profile is None:
+        out.append("PROFILE_UNKNOWN: the revision was created before migration 0029 and its profile and ASIL level are "
+                   "UNKNOWN; a member holding APPROVER sets them (PUT /revisions/{revision_id}/compliance-profile)")
+    for x in g.links:
+        ends = f"{x.link_type} {g.label(x.source_kind, x.source_id)} -> {g.label(x.target_kind, x.target_id)}"
+        if x.is_suspect:
+            out.append(f"SUSPECT_LINK: {ends} is suspect (change {x.suspect_change_id}); an independent REVIEWER or "
+                       "SAFETY_MANAGER confirms or re-traces it")
+        if x.source_kind not in trace.TRACKED_KINDS:
+            out.append(f"CHANGE_TRACKING_MISSING: {ends}: {x.source_kind} has no change producer, so the link cannot be "
+                       "marked suspect")
+    tags = {t.entity_id: t for t in g.tags}
+    items = [(tags[i].v_stage if i in tags else "", REQ, i) for i in g.requirements]
+    items += [(t.v_stage, t.entity_kind, t.entity_id) for t in g.tags if t.entity_id not in set(g.requirements)]
+    for stage, kind, item in sorted(items, key=lambda x: (V_STAGES.index(x[0]) if x[0] else -1, g.label(x[1], x[2]))):
+        name = f"{stage} {g.label(kind, item)}".strip()
+        tag = tags.get(item)
+        if tag is None:
+            out.append(f"UNTAGGED: {name} has no work-product tag (V-model stage, ASIL)")
+        elif tag.asil is None:
+            out.append(f"ASIL_MISSING: {name} has no ASIL; state QM to waive the safety sign-off")
+        if kind not in trace.TRACKED_KINDS:
+            out.append(f"CHANGE_TRACKING_MISSING: {name}: {kind} has no change producer, so review staleness cannot be "
+                       "computed")
+        st = g.states.get(item)
+        rv = st.latest if st else None
+        if rv is None:
+            out.append(f"NOT_REVIEWED: {name} has no review round")
+            continue
+        if st.stale:
+            out.append(f"REVIEW_STALE: {name} changed after review round {rv.round}")
+            continue
+        if rv.verdict not in review.ACCEPTING:
+            out.append(f"REVIEW_NOT_ACCEPTED: {name}: review round {rv.round} has verdict {rv.verdict}")
+            continue
+        if not st.approved_by("APPROVER"):
+            why = (f"review round {rv.round} names a declared author (stored before migration 0029); a new round on "
+                   "derived authors is needed" if rv.author_basis == "DECLARED"
+                   else f"review round {rv.round} is not independent" if not rv.independent
+                   else f"no current APPROVED sign-off by an APPROVER who is not an author on review round {rv.round}")
+            out.append(f"NO_INDEPENDENT_APPROVAL: {name}: {why}")
+        if tag is not None and tag.asil in SAFETY_ASIL and not st.approved_by("SAFETY_MANAGER"):
+            out.append(f"NO_SAFETY_APPROVAL: {name} ({tag.asil}) needs a current APPROVED sign-off by a SAFETY_MANAGER "
+                       "who is not an author")
+        for role in st.rejected_roles():
+            out.append(f"APPROVAL_REJECTED: {name}: the newest {role} sign-off on review round {rv.round} is REJECTED")
     return out
+
+
+def _gaps(g: _Gate) -> list[TraceGap]:
+    if not g.mode_b:
+        return []
+    out_types: dict[UUID, set[str]] = {}
+    in_types: dict[UUID, set[str]] = {}
+    for x in g.links:
+        out_types.setdefault(x.source_id, set()).add(x.link_type)
+        in_types.setdefault(x.target_id, set()).add(x.link_type)
+    gaps: list[TraceGap] = []
+    for t in sorted(g.tags, key=lambda t: (V_STAGES.index(t.v_stage), g.label(t.entity_kind, t.entity_id))):
+        o, i = out_types.get(t.entity_id, set()), in_types.get(t.entity_id, set())
+        missing = []
+        if t.entity_kind == REQ:
+            if "DERIVES_FROM" not in o:
+                missing.append("SOURCE")
+            if not (o & set(DESIGN_OUT) or i & set(DESIGN_IN)):
+                missing.append("DESIGN")
+            if "VERIFIED_BY" not in o:
+                missing.append("TEST_CASE")
+        elif "VERIFIED_BY" in i and "EVIDENCED_BY" not in o:
+            missing.append("EVIDENCE")
+        gaps += [TraceGap(t.v_stage, t.entity_id, t.entity_kind, g.label(t.entity_kind, t.entity_id), m) for m in missing]
+    return gaps
 
 
 # ---------------------------------------------------------------------- MOD-14's gate port (the freeze, the board)
 def release_blockers(c, tenant: UUID, revision: UUID) -> list[str]:
-    """Mode B reasons a RELEASE freeze of the revision is blocked now; empty in Mode A. Call as ``peep_wp2``."""
-    if trace.revision_profile(c, tenant, revision) != trace.MODE_B:
-        return []
-    tags = _tags(c, revision)
-    return _blockers(tags, _labels(c, revision, tags), review.subject_states(c, revision), trace.suspect_count(c, revision))
+    """Mode B reasons a RELEASE freeze of the revision is blocked now (``<CODE>: <text>``); empty in Mode A. Call as
+    ``peep_wp2``."""
+    return _blockers(_read(c, tenant, revision))
+
+
+def copy_rows(c, source: UUID, target: UUID, id_map: dict[UUID, UUID]) -> None:
+    """Copy the work-product tags of a parent into its child draft (entity ids remapped; review FND-001 b). Call as
+    ``peep_wp2`` after every module copied its registry rows."""
+    from peep.db.copying import copy_table
+    copy_table(c, "wp2.work_product_tag", "entity_id", source, target, id_map)
 
 
 class VModelServiceImpl:
@@ -143,30 +272,24 @@ class VModelServiceImpl:
                 f"process_group = EXCLUDED.process_group, base_practice = EXCLUDED.base_practice, asil = EXCLUDED.asil "
                 f"RETURNING {_TAG_COLS}",
                 (self.tenant, revision, entity_id, entity_kind, v_stage, process_group, base_practice, asil)).fetchone()
-            return Tag(*row)
+            level = c.execute("SELECT platform.revision_asil_level(%s,%s)", (self.tenant, revision)).fetchone()[0]
+            return Tag(*row, asil_basis=asil_basis(row[5], level))
 
     def board(self, ctx: CallContext, revision: UUID) -> Board:
         """The seven stages in V order with their tagged work products. Timeout: 10 s. Errors: REVISION_NOT_FOUND."""
         ctx.with_budget(10).check("get_vmodel_board")
         with self._uow() as c:
-            profile = trace.revision_profile(c, self.tenant, revision)
-            if profile is None or wp2.revision_state(c, revision) is None:
+            if wp2.revision_state(c, revision) is None:
                 raise PortError("REVISION_NOT_FOUND", f"design revision {revision} not found")
-            variant = c.execute("SELECT variant_id FROM wp2.design_revision WHERE id = %s", (revision,)).fetchone()[0]
-            tags = _tags(c, revision)
-            labels = _labels(c, revision, tags)
-            states = review.subject_states(c, revision)
+            g = _read(c, self.tenant, revision)
             into, out = trace.suspect_counts_by_item(c, revision)
             suspect = trace.suspect_count(c, revision)
-        # MOD-02 owns the variant: its ASIL level is read through the workspace port, in a transaction of its own
-        asil_level = WorkspaceServiceImpl(self.conn, self.tenant).get_variant(ctx, variant).asil_level
         none = review.SubjectState("NOT_REVIEWED", None)
         stages = []
         for stage in V_STAGES:
-            items = sorted((BoardItem(t.entity_id, t.entity_kind, labels[t.entity_id], t.process_group, t.asil,
-                                      into.get(t.entity_id, 0), out.get(t.entity_id, 0),
-                                      states.get(t.entity_id, none).state, states.get(t.entity_id, none).latest_round)
-                            for t in tags if t.v_stage == stage), key=lambda i: (i.label, str(i.entity_id)))
+            items = sorted((BoardItem(t.entity_id, t.entity_kind, g.label(t.entity_kind, t.entity_id), t.process_group,
+                                      t.asil, t.asil_basis, into.get(t.entity_id, 0), out.get(t.entity_id, 0),
+                                      g.states.get(t.entity_id, none).state, g.states.get(t.entity_id, none).latest_round)
+                            for t in g.tags if t.v_stage == stage), key=lambda i: (i.label, str(i.entity_id)))
             stages.append((stage, VERIFIED_BY.get(stage), tuple(items)))
-        blockers = _blockers(tags, labels, states, suspect) if profile == trace.MODE_B else []
-        return Board(revision, profile, asil_level, tuple(stages), suspect, tuple(blockers))
+        return Board(revision, g.profile, g.level, tuple(stages), suspect, tuple(_blockers(g)), tuple(_gaps(g)))

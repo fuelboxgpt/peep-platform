@@ -1,18 +1,26 @@
-"""MOD-14 authored trace links and suspect marks (``wp2.trace_link``, migration 0027) — PH-05 WT-1 (ADR-089 §4).
+"""MOD-14 authored trace links and suspect marks (``wp2.trace_link``, migration 0027) and the change and author records
+of revision items (``wp2.trace_item_change``, ``wp2.work_product_author``, migration 0029) — PH-05 WP-05-001-CORE
+(ADR-089 §4; ADR-092 §2.1, §2.2).
 
 A link joins two registry entities of one design revision. It is read from either end (``item_id`` filter: links whose
 source *or* target is the item), created and deleted while the revision is DRAFT, never edited. The database owns the
 suspect mark: a change record (``wp2.trace_item_change``) marks the direct downstream links of the changed item, a
 confirmation record (``wp2.trace_link_confirmation``) clears the mark; this module only inserts those records.
 
-Content fingerprint (NEW, PROPOSED — WT-1 N-02). The fingerprint of a REQUIREMENT_REVISION is the SHA-256 of its fields
-by name (no row UUIDs). A kind without a fingerprint function here has the fingerprint of its kind and id: it never
-changes, so links from such an item are not marked suspect until that kind's owner records changes through
-``record_item_change`` with a content fingerprint of its own.
+Content fingerprint (WP-05-001-CORE N-02, PROPOSED). The fingerprint of a REQUIREMENT_REVISION or ASSUMPTION_OF_USE is
+the SHA-256 of its fields by name (no row UUIDs). These are the kinds with a change producer (``TRACKED_KINDS``). A kind
+without one has the fingerprint of its kind and id: it never changes, so the Mode B gate reports every link from such an
+item and every review of it as ``CHANGE_TRACKING_MISSING`` (review FND-007) instead of treating it as confirmed.
 
-Mode A (GENERAL_PE): links are marked suspect and anyone may confirm. Mode B (AUTOMOTIVE_ISO26262_ASPICE): the
-confirmer holds REVIEWER or SAFETY_MANAGER and is not the user who changed the source (database rule, checked here
-first for the refusal message).
+Authors (A-02). Each producer records ``CREATED`` when it creates a CONTENT item that can be a review subject; every
+change record names its changer (``CHANGED``, written by the database); a child draft inherits its parent's authors
+(``INHERITED``). The derived authors of a subject are the distinct users of its rows in the revision.
+
+Mode rules come from ``platform.revision_mode_b``: the revision's pinned profile, and for a revision whose profile is
+UNKNOWN the Mode B rules when its variant is or has been Mode B (ADR-092 §2.1). Mode A (GENERAL_PE): links are marked
+suspect and anyone may confirm. Mode B: the confirmer holds REVIEWER or SAFETY_MANAGER and is not the user who changed
+the source; a suspect link is deleted (re-traced) only under the same rule (review FND-002), and the re-trace is written
+to the append-only audit trail; a content write needs the AUTHOR role (A-24).
 """
 
 from __future__ import annotations
@@ -36,6 +44,7 @@ from peep.shared.errors import PortError
 MODE_B = "AUTOMOTIVE_ISO26262_ASPICE"
 LINK_TYPES = ("DERIVES_FROM", "ALLOCATED_TO", "SATISFIED_BY", "REALISES", "IMPLEMENTS", "ALLOCATES", "VERIFIED_BY",
               "EVIDENCED_BY", "SUPERSEDES")
+CONFIRMERS = ("REVIEWER", "SAFETY_MANAGER")
 _COLS = ("id, design_revision_id, link_type, source_kind, source_id, target_kind, target_id, source_fingerprint, "
          "is_suspect, suspect_change_id, created_by, created_at")
 
@@ -78,7 +87,20 @@ def _requirement_fingerprint(c, revision: UUID, item: UUID) -> str | None:
     return None if r is None else sha256_hex({"kind": "REQUIREMENT_REVISION", **{k: getattr(r, k) for k in req.FIELDS}})
 
 
-_FINGERPRINT: dict[str, Callable[..., str | None]] = {"REQUIREMENT_REVISION": _requirement_fingerprint}
+def _assumption_fingerprint(c, revision: UUID, item: UUID) -> str | None:
+    r = c.execute("SELECT key, requirement_id, statement FROM wp2.assumption_of_use WHERE design_revision_id = %s "
+                  "AND id = %s", (revision, item)).fetchone()
+    if r is None:
+        return None
+    # the supported requirement by its key, not its row id, so the fingerprint survives the child-draft copy
+    key = c.execute("SELECT key FROM req.requirement WHERE id = %s", (r[1],)).fetchone()
+    return sha256_hex({"kind": "ASSUMPTION_OF_USE", "key": r[0], "requirement": key[0] if key else None,
+                       "statement": r[2]})
+
+
+_FINGERPRINT: dict[str, Callable[..., str | None]] = {"REQUIREMENT_REVISION": _requirement_fingerprint,
+                                                      "ASSUMPTION_OF_USE": _assumption_fingerprint}
+TRACKED_KINDS: frozenset[str] = frozenset(_FINGERPRINT)       # kinds with a change producer (FND-007)
 
 
 def entity_exists(c, revision: UUID, kind: str, item: UUID) -> bool:
@@ -96,27 +118,83 @@ def fingerprint(c, revision: UUID, kind: str, item: UUID) -> str | None:
     return fp or sha256_hex({"kind": kind, "id": str(item)})
 
 
+# ---------------------------------------------------------------------- the profile in force (ADR-092 §2.1)
 def revision_profile(c, tenant: UUID, revision: UUID) -> str | None:
-    """The compliance profile in force for the revision (its variant's); None when the revision does not exist."""
+    """The compliance profile in force for the revision (lockfile pin when FROZEN with a 0.3 lockfile, else the value at
+    draft creation or set by an APPROVER); None when it is UNKNOWN or the revision does not exist."""
     return c.execute("SELECT platform.revision_profile(%s,%s)", (tenant, revision)).fetchone()[0]
 
 
-# ---------------------------------------------------------------------- MOD-14's change port (producers: MOD-03, …)
-def record_item_change(c, tenant: UUID, revision: UUID, kind: str, item: UUID, changed_by: UUID) -> UUID | None:
-    """Record that an item's content changed, so the database marks its direct downstream links suspect.
+def revision_profile_of(c, tenant: UUID, revision: UUID) -> tuple[str | None, str | None, str] | None:
+    """(profile, ASIL level, basis) of the revision; None when the revision does not exist in the tenant."""
+    row = c.execute("SELECT compliance_profile, asil_level, basis FROM platform.revision_profile_of(%s,%s)",
+                    (tenant, revision)).fetchone()
+    return None if row is None else (row[0], row[1], row[2])
 
-    Writes one ``wp2.trace_item_change`` row when a link from the item was confirmed at another fingerprint; returns its
-    id, or None when no link is affected (nothing is written). Call as ``peep_wp2`` inside the transaction that changed
-    the item, after the change.
-    """
+
+def revision_mode_b(c, tenant: UUID, revision: UUID) -> bool:
+    """True when the Mode B rules apply: the profile in force is Mode B, or it is UNKNOWN and the variant is or has been
+    Mode B (UNKNOWN never relaxes a Mode B rule)."""
+    return bool(c.execute("SELECT platform.revision_mode_b(%s,%s)", (tenant, revision)).fetchone()[0])
+
+
+# ---------------------------------------------------------------------- MOD-14's change and author port (producers)
+def record_item_change(c, tenant: UUID, revision: UUID, kind: str, item: UUID, changed_by: UUID,
+                       previous: str | None = None) -> UUID | None:
+    """Record that an item's content changed: the database marks its direct downstream links suspect and names the
+    changer as an author (CHANGED). ``previous`` is the fingerprint before the change; nothing is written when the
+    content is unchanged, or when the item does not exist. Call as ``peep_wp2`` inside the transaction that changed the
+    item, after the change. Errors: APPROVAL_POLICY_VIOLATION (Mode B, the changer lacks AUTHOR; database rule)."""
     new = fingerprint(c, revision, kind, item)
-    if new is None or c.execute("SELECT 1 FROM wp2.trace_link WHERE design_revision_id = %s AND source_id = %s "
-                                "AND source_fingerprint <> %s LIMIT 1", (revision, item, new)).fetchone() is None:
+    if new is None or new == previous:
         return None
     cid = uuid.uuid4()
     c.execute("INSERT INTO wp2.trace_item_change (tenant_id, id, design_revision_id, item_kind, item_id, new_fingerprint, "
               "changed_by) VALUES (%s,%s,%s,%s,%s,%s,%s)", (tenant, cid, revision, kind, item, new, changed_by))
     return cid
+
+
+def record_created(c, tenant: UUID, revision: UUID, kind: str, item: UUID, user: UUID) -> None:
+    """Name the creator of a new CONTENT item as its author (CREATED). Call as ``peep_wp2`` after the item's insert."""
+    c.execute("INSERT INTO wp2.work_product_author (tenant_id, id, design_revision_id, entity_kind, entity_id, user_id, "
+              "basis) VALUES (%s,%s,%s,%s,%s,%s,'CREATED')", (tenant, uuid.uuid4(), revision, kind, item, user))
+
+
+def require_author(c, tenant: UUID, revision: UUID, user: UUID, what: str) -> None:
+    """A-24: in Mode B a content write needs the AUTHOR role (the database refuses it too)."""
+    if revision_mode_b(c, tenant, revision) and not rbac.has_role(c, tenant, user, "AUTHOR"):
+        raise PortError("APPROVAL_POLICY_VIOLATION", f"{what} in Mode B needs the AUTHOR role (OWNER-ANSWERS-R1 A-24)",
+                        details={"required_roles": ["AUTHOR"]})
+
+
+def authors(c, revision: UUID, item: UUID) -> list[UUID]:
+    """The derived authors of an item of the revision, by id."""
+    return [r[0] for r in c.execute("SELECT DISTINCT user_id FROM wp2.work_product_author WHERE design_revision_id = %s "
+                                    "AND entity_id = %s ORDER BY user_id", (revision, item)).fetchall()]
+
+
+def check_retrace(c, tenant: UUID, revision: UUID, actor: UUID, *, link_id: UUID | None = None,
+                  item_id: UUID | None = None, what: str) -> list[UUID]:
+    """Mode B rule for removing a suspect link (by deleting it, or an item at one of its ends): the caller holds
+    REVIEWER or SAFETY_MANAGER and is not the user whose change made it suspect (ADR-089 §4; review FND-002). Returns
+    the suspect links that go, for the audit record. Call as ``peep_wp2``."""
+    sql = ("SELECT l.id, c.changed_by FROM wp2.trace_link l JOIN wp2.trace_item_change c ON c.id = l.suspect_change_id "
+           "WHERE l.design_revision_id = %s AND l.is_suspect")
+    args: list = [revision]
+    if link_id is not None:
+        sql += " AND l.id = %s"
+        args.append(link_id)
+    if item_id is not None:
+        sql += " AND (l.source_id = %s OR l.target_id = %s)"
+        args += [item_id, item_id]
+    rows = c.execute(sql, args).fetchall()
+    if not rows or not revision_mode_b(c, tenant, revision):
+        return []
+    if any(changer == actor for _, changer in rows):
+        raise PortError("APPROVAL_POLICY_VIOLATION", f"I3 independence: the user who changed the source cannot {what} "
+                        "a suspect trace link; an independent REVIEWER or SAFETY_MANAGER re-traces it (ADR-089 §4)")
+    rbac.require_role(c, tenant, actor, CONFIRMERS, f"re-tracing a suspect link ({what}, Mode B)")
+    return [r[0] for r in rows]
 
 
 def suspect_count(c, revision: UUID) -> int:
@@ -134,6 +212,38 @@ def suspect_counts_by_item(c, revision: UUID) -> tuple[dict[UUID, int], dict[UUI
         out[src] = out.get(src, 0) + 1
         into[dst] = into.get(dst, 0) + 1
     return into, out
+
+
+def links(c, revision: UUID) -> list[TraceLink]:
+    return [_link(r) for r in c.execute(f"SELECT {_COLS} FROM wp2.trace_link WHERE design_revision_id = %s "
+                                        "ORDER BY created_at, id", (revision,)).fetchall()]
+
+
+# ---------------------------------------------------------------------- child draft (S1 §6.3; review FND-001 b)
+def copy_rows(c, tenant: UUID, source: UUID, target: UUID, id_map: dict[UUID, UUID]) -> None:
+    """Copy MOD-14's rows of a parent into its child draft, after every module copied its registry rows: authors
+    (as INHERITED), trace links, and the change records that keep a link suspect in the copy (WP-05-001-CORE N-03).
+    Call as ``peep_wp2``."""
+    for kind, item, user in c.execute("SELECT DISTINCT entity_kind, entity_id, user_id FROM wp2.work_product_author "
+                                      "WHERE design_revision_id = %s ORDER BY 1, 2, 3", (source,)).fetchall():
+        if item in id_map:
+            c.execute("INSERT INTO wp2.work_product_author (tenant_id, id, design_revision_id, entity_kind, entity_id, "
+                      "user_id, basis) VALUES (%s,%s,%s,%s,%s,%s,'INHERITED')",
+                      (tenant, uuid.uuid4(), target, kind, id_map[item], user))
+    parent_links = links(c, source)
+    for x in parent_links:              # a new link starts confirmed at the parent's confirmed fingerprint
+        c.execute("INSERT INTO wp2.trace_link (tenant_id, id, design_revision_id, link_type, source_kind, source_id, "
+                  "target_kind, target_id, source_fingerprint, created_by, created_at) "
+                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (tenant, uuid.uuid4(), target, x.link_type, x.source_kind, id_map[x.source_id], x.target_kind,
+                   id_map[x.target_id], x.source_fingerprint, x.created_by, x.created_at))
+    for cid in sorted({x.suspect_change_id for x in parent_links if x.is_suspect}):
+        kind, item, fp, by, at = c.execute("SELECT item_kind, item_id, new_fingerprint, changed_by, changed_at "
+                                           "FROM wp2.trace_item_change WHERE id = %s", (cid,)).fetchone()
+        # the database marks the copied links from the item suspect again, with the same changer
+        c.execute("INSERT INTO wp2.trace_item_change (tenant_id, id, design_revision_id, item_kind, item_id, "
+                  "new_fingerprint, changed_by, changed_at, copied_from) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (tenant, uuid.uuid4(), target, kind, id_map[item], fp.strip(), by, at, cid))
 
 
 class TraceServiceImpl:
@@ -198,14 +308,18 @@ class TraceServiceImpl:
             return _link(row)
 
     def delete(self, ctx: CallContext, revision: UUID, link_id: UUID) -> None:
-        """Delete a link (re-trace). Errors: as ``create``; RESOURCE_NOT_FOUND when the revision has no such link."""
+        """Delete a link (re-trace). Mode B: a suspect link is deleted only by a REVIEWER or SAFETY_MANAGER who did not
+        make the change, and the re-trace is audited (review FND-002). Errors: as ``create``; RESOURCE_NOT_FOUND when the
+        revision has no such link; APPROVAL_POLICY_VIOLATION (Mode B re-trace rule)."""
         ctx.with_budget(10).check("delete_trace_link")
         _human(ctx, "delete trace links")
         with self._uow() as c:
             _editable(c, revision, ctx)
+            retraced = check_retrace(c, self.tenant, revision, ctx.actor.id, link_id=link_id, what="delete")
             if c.execute("DELETE FROM wp2.trace_link WHERE id = %s AND design_revision_id = %s RETURNING id",
                          (link_id, revision)).fetchone() is None:
                 raise _no_link(link_id)
+            audit_retrace(c, self.tenant, ctx, retraced)
 
     def confirm(self, ctx: CallContext, revision: UUID, link_id: UUID, change_id: UUID, rationale: str) -> Confirmation:
         """Clear a suspect mark with an append-only confirmation record (the caller confirms).
@@ -228,13 +342,12 @@ class TraceServiceImpl:
             if not link[0] or link[1] != change_id:
                 raise PortError("TRACE_LINK_NOT_SUSPECT", f"trace link {link_id} is not suspect for change {change_id}",
                                 details={"suspect_change_id": str(link[1]) if link[1] else None})
-            if revision_profile(c, self.tenant, revision) == MODE_B:
+            if revision_mode_b(c, self.tenant, revision):
                 changer = c.execute("SELECT changed_by FROM wp2.trace_item_change WHERE id = %s", (change_id,)).fetchone()[0]
                 if changer == ctx.actor.id:
                     raise PortError("APPROVAL_POLICY_VIOLATION", "I3 independence: the user who changed the source cannot "
                                     "confirm its suspect link (ADR-089 §4)")
-                rbac.require_role(c, self.tenant, ctx.actor.id, ("REVIEWER", "SAFETY_MANAGER"),
-                                  "confirming a suspect link (Mode B)")
+                rbac.require_role(c, self.tenant, ctx.actor.id, CONFIRMERS, "confirming a suspect link (Mode B)")
             row = c.execute(
                 "INSERT INTO wp2.trace_link_confirmation (tenant_id, id, design_revision_id, trace_link_id, change_id, "
                 "confirmed_by, rationale) VALUES (%s,%s,%s,%s,%s,%s,%s) "
@@ -244,6 +357,14 @@ class TraceServiceImpl:
 
 
 # ---------------------------------------------------------------------- helpers
+def audit_retrace(c, tenant: UUID, ctx: CallContext, link_ids: list[UUID]) -> None:
+    """Append-only record of a Mode B re-trace (one audit event per suspect link removed)."""
+    for lid in link_ids:
+        c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
+                  "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,'RETRACE_SUSPECT_LINK','TRACE_LINK',%s,%s,0,'')",
+                  (tenant, ctx.actor.id, ctx.actor.kind.value, lid, ctx.correlation_id))
+
+
 def _human(ctx: CallContext, what: str) -> None:
     if ctx.actor.kind == ActorKind.AI:
         raise PortError("STATUS_NOT_PERMITTED", f"an AI actor cannot {what}; it may only propose")

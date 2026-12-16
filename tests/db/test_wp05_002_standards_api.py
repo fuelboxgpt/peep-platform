@@ -20,7 +20,7 @@ from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
-from .api_support import Stack, problem
+from .api_support import Stack, problem, two_people
 
 pytestmark = pytest.mark.db
 
@@ -126,6 +126,7 @@ def test_standard_package_is_pinned_in_lockfile_section_a_of_a_variant_revision(
     prj = stack.call("POST", "/projects", 201, json={"project_code": f"P-{uuid.uuid4().hex[:6]}", "name": "FIXTURE"})
     prd = stack.call("POST", "/products", 201, json={"project_id": prj["project_id"], "product_code": "BMS",
                                                      "name": "FIXTURE"})["product_id"]
+    two_people(stack)                                    # Mode B needs two people (A-19, A-22; FIXTURE)
     var = stack.call("POST", f"/products/{prd}/variants", 201, json={
         "variant_code": "BMS", "compliance_profile": "AUTOMOTIVE_ISO26262_ASPICE", "asil_level": "ASIL_D"})["variant_id"]
     rev = uuid.UUID(stack.call("POST", f"/variants/{var}/revisions", 201, json={})["revision_id"])

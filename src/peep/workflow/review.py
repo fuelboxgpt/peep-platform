@@ -1,25 +1,31 @@
-"""MOD-15 universal review workflow: review rounds, findings and approval records (migration 0028) — PH-05 WT-1.
+"""MOD-15 universal review workflow: review rounds, findings and approval records (migrations 0028, 0029) — PH-05
+WP-05-001-CORE.
 
 ADR-089 §2 (FND ids, severities; an accepting verdict has no Blocker or Major finding), §4 (I3 independence), §8
-(a sign-off rests on the latest round with an accepting verdict); T.2 OD-TEN-4 / RK-17 (Mode A self-approval).
+(a sign-off rests on the latest round with an accepting verdict); T.2 OD-TEN-4 / RK-17 (Mode A self-approval);
+ADR-092 §2.2 (OWNER-ANSWERS-R1 A-02, A-18, A-24).
 
 The caller of ``create_review`` is the reviewer; the caller of ``create_approval`` is the approver. Every row is a
-RECORD (append-only). The rules are enforced by the database triggers of migration 0028; the Mode B rules are checked
-here first so the refusal names the rule before any row is written:
+RECORD (append-only). The authors of a subject are **derived**: the users recorded as having created, changed or
+inherited it (``wp2.work_product_author``, MOD-14's author port); the client names no author. The database (0029
+triggers) is the authority; the rules are checked here first so the refusal names the rule before any row is written:
 
-* Mode B (AUTOMOTIVE_ISO26262_ASPICE): author != reviewer, author holds AUTHOR, reviewer holds REVIEWER or
-  SAFETY_MANAGER; an approval rests on a review round, is never SELF_APPROVED, the approver is not the author and
-  holds the role signed with.
-* Mode A (GENERAL_PE): no role is needed and the author may review; an author approving their own work product records
-  SELF_APPROVED, which never counts as independent.
+* Mode B (the revision's pinned profile, or UNKNOWN on a variant that is or has been Mode B): a subject without a
+  recorded author cannot be reviewed (409 REVIEW_AUTHOR_UNKNOWN); a reviewer or approver among the authors is refused
+  (403 REVIEW_INDEPENDENCE_VIOLATION); the reviewer holds REVIEWER or SAFETY_MANAGER; an approval rests on a review round,
+  is never SELF_APPROVED and the approver holds the role signed with (403 APPROVAL_POLICY_VIOLATION).
+* Mode A (GENERAL_PE): no role is needed and an author may review (the round is then not independent); an author
+  approving records SELF_APPROVED, which never counts as independent.
 
-The tables are in schema ``wp2`` and written under the role ``peep_wp2`` (grants of migration 0028).
+A round stored before 0029 keeps its declared author (``author_basis`` DECLARED) and is never independent (A-18).
+For the gate the newest record of each approval role counts (a later REJECTED cancels that role's earlier APPROVED;
+review FND-008).
 """
 
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
@@ -35,8 +41,9 @@ from peep.shared.errors import PortError
 
 MODE_B = trace.MODE_B
 ACCEPTING = ("ACCEPT", "ACCEPT_WITH_OBSERVATIONS")
+APPROVAL_ROLES = ("APPROVER", "SAFETY_MANAGER")
 _REVIEW_COLS = ("id, design_revision_id, subject_kind, subject_id, subject_fingerprint, round, review_ref, author_id, "
-                "reviewer_id, verdict, summary, reviewed_at")
+                "author_ids, reviewer_id, verdict, summary, reviewed_at")
 _APPROVAL_COLS = ("a.id, a.design_revision_id, a.subject_kind, a.subject_id, a.review_id, a.approver_id, "
                   "a.approval_role, a.decision, a.rationale, a.decided_at")
 
@@ -58,7 +65,8 @@ class ReviewRound:
     subject_fingerprint: str
     round: int
     review_ref: str | None
-    author_id: UUID
+    author_ids: tuple[UUID, ...]
+    author_basis: str                       # DERIVED, or DECLARED for a round stored before migration 0029
     reviewer_id: UUID
     verdict: str
     summary: str | None
@@ -67,7 +75,8 @@ class ReviewRound:
 
     @property
     def independent(self) -> bool:
-        return self.author_id != self.reviewer_id
+        """A-18: only a DERIVED round with at least one author, none of them the reviewer, is independent."""
+        return self.author_basis == "DERIVED" and bool(self.author_ids) and self.reviewer_id not in self.author_ids
 
 
 @dataclass(frozen=True)
@@ -91,7 +100,28 @@ class SubjectState:
 
     state: str
     latest_round: int | None
-    independent_approval_roles: frozenset[str] = frozenset()   # roles of APPROVED sign-offs on the current content
+    latest: ReviewRound | None = None
+    stale: bool = False
+    newest_by_role: dict[str, Approval] = field(default_factory=dict)   # newest record per approval role, latest round
+    authors: frozenset[UUID] = frozenset()                               # the subject's derived authors now
+
+    def approved_by(self, role: str) -> bool:
+        """The newest record of ``role`` on the latest round is APPROVED, by someone who is not an author, and the round
+        is independent (A-18) — what NO_INDEPENDENT_APPROVAL / NO_SAFETY_APPROVAL ask for."""
+        a = self.newest_by_role.get(role)
+        rv = self.latest
+        return (a is not None and rv is not None and rv.independent and a.decision == "APPROVED" and not a.stale
+                and a.approver_id not in rv.author_ids and a.approver_id not in self.authors)
+
+    def rejected_roles(self) -> list[str]:
+        return [r for r in APPROVAL_ROLES if r in self.newest_by_role and self.newest_by_role[r].decision == "REJECTED"]
+
+
+def _round(r, findings: tuple[Finding, ...]) -> ReviewRound:
+    declared = r[8] is None
+    authors = (r[7],) if declared else tuple(r[8])
+    return ReviewRound(r[0], r[1], r[2], r[3], r[4].strip(), r[5], r[6], authors, "DECLARED" if declared else "DERIVED",
+                       r[9], r[10], r[11], r[12], findings)
 
 
 def _rounds(c, revision: UUID, subject: UUID | None = None) -> list[ReviewRound]:
@@ -106,8 +136,7 @@ def _rounds(c, revision: UUID, subject: UUID | None = None) -> list[ReviewRound]
             "SELECT review_id, finding_id, severity, statement, required_fix FROM wp2.review_item "
             "WHERE design_revision_id = %s ORDER BY review_id, finding_id", (revision,)).fetchall():
         items.setdefault(rid, []).append(Finding(fid, sev, statement, fix))
-    return [ReviewRound(r[0], r[1], r[2], r[3], r[4].strip(), r[5], r[6], r[7], r[8], r[9], r[10], r[11],
-                        tuple(items.get(r[0], ()))) for r in rows]
+    return [_round(r, tuple(items.get(r[0], ()))) for r in rows]
 
 
 def _approvals(c, revision: UUID, subject: UUID | None = None) -> list[Approval]:
@@ -132,9 +161,9 @@ def _approvals(c, revision: UUID, subject: UUID | None = None) -> list[Approval]
 def subject_states(c, revision: UUID) -> dict[UUID, SubjectState]:
     """Review state of every reviewed or approved subject of the revision. Call as ``peep_wp2``.
 
-    The latest round decides: REWORK_REQUIRED → IN_REWORK, REJECT → REJECTED, an accepting verdict → ACCEPTED, then the
-    newest approval resting on that round (or, with no round at all, the newest approval) → APPROVED, SELF_APPROVED or
-    REJECTED. A subject whose content changed after the latest round is STALE.
+    The latest round decides: content changed since → STALE; REWORK_REQUIRED → IN_REWORK; REJECT → REJECTED; an
+    accepting verdict → ACCEPTED, then the newest record of each approval role resting on that round: any REJECTED →
+    REJECTED, else any APPROVED → APPROVED, else SELF_APPROVED. With no round, the newest approval decides (Mode A).
     """
     latest: dict[UUID, ReviewRound] = {}
     for r in _rounds(c, revision):
@@ -146,22 +175,25 @@ def subject_states(c, revision: UUID) -> dict[UUID, SubjectState]:
     for subject in set(latest) | set(by_subject):
         rv = latest.get(subject)
         resting = [a for a in by_subject.get(subject, []) if a.review_id == (rv.id if rv else None)]
+        newest = {a.approval_role: a for a in resting}            # ordered by time: the newest per role wins
+        authors = frozenset(trace.authors(c, revision, subject))
         if rv is None:
             state = resting[-1].decision if resting else "NOT_REVIEWED"
             if resting and resting[-1].stale:
                 state = "STALE"
-            out[subject] = SubjectState(state, None)
+            out[subject] = SubjectState(state, None, None, bool(resting and resting[-1].stale), newest, authors)
             continue
         if trace.fingerprint(c, revision, rv.subject_kind, subject) != rv.subject_fingerprint:
-            out[subject] = SubjectState("STALE", rv.round)
+            out[subject] = SubjectState("STALE", rv.round, rv, True, newest, authors)
             continue
         if rv.verdict not in ACCEPTING:
-            out[subject] = SubjectState("IN_REWORK" if rv.verdict == "REWORK_REQUIRED" else "REJECTED", rv.round)
+            state = "IN_REWORK" if rv.verdict == "REWORK_REQUIRED" else "REJECTED"
+            out[subject] = SubjectState(state, rv.round, rv, False, newest, authors)
             continue
-        state = resting[-1].decision if resting else "ACCEPTED"
-        roles = frozenset(a.approval_role for a in resting
-                          if a.decision == "APPROVED" and a.approver_id != rv.author_id) if rv.independent else frozenset()
-        out[subject] = SubjectState(state, rv.round, roles)
+        decisions = {a.decision for a in newest.values()}
+        state = ("REJECTED" if "REJECTED" in decisions else "APPROVED" if "APPROVED" in decisions
+                 else "SELF_APPROVED" if "SELF_APPROVED" in decisions else "ACCEPTED")
+        out[subject] = SubjectState(state, rv.round, rv, False, newest, authors)
     return out
 
 
@@ -192,14 +224,15 @@ class ReviewServiceImpl:
 
     # ------------------------------------------------------------------ writes (RECORD rows)
     def create_review(self, ctx: CallContext, revision: UUID, subject_kind: str, subject_id: UUID, round_no: int,
-                      author_id: UUID, verdict: str, findings: list[Finding], review_ref: str | None = None,
+                      verdict: str, findings: list[Finding], review_ref: str | None = None,
                       summary: str | None = None) -> ReviewRound:
-        """Record one review round and its findings in one transaction; the caller is the reviewer.
+        """Record one review round and its findings in one transaction; the caller is the reviewer, the authors are
+        derived.
 
-        Timeout: 10 s. Errors: REVISION_NOT_FOUND, RESOURCE_NOT_FOUND (the subject is not an entity of the revision,
-        or the author is not a user account), REQ_SCHEMA_INVALID (a finding id given twice), REVIEW_ROUND_INVALID
-        (not the next round), REVIEW_VERDICT_INCONSISTENT (accepting verdict with a Blocker or Major finding),
-        APPROVAL_POLICY_VIOLATION (Mode B independence and roles), STATUS_NOT_PERMITTED (AI actor).
+        Timeout: 10 s. Errors: REVISION_NOT_FOUND, RESOURCE_NOT_FOUND (the subject is not an entity of the revision),
+        REQ_SCHEMA_INVALID (a finding id given twice), REVIEW_ROUND_INVALID (not the next round),
+        REVIEW_VERDICT_INCONSISTENT (accepting verdict with a Blocker or Major finding); Mode B: REVIEW_AUTHOR_UNKNOWN,
+        REVIEW_INDEPENDENCE_VIOLATION, APPROVAL_POLICY_VIOLATION (reviewer role); STATUS_NOT_PERMITTED (AI actor).
         """
         ctx.with_budget(10).check("create_review")
         _human(ctx, "review")
@@ -209,31 +242,29 @@ class ReviewServiceImpl:
                             details={"field": "findings"})
         reviewer = ctx.actor.id
         rid = uuid.uuid4()
-        try:
-            with self._uow() as c:
-                _visible(c, revision)
-                fp = trace.fingerprint(c, revision, subject_kind, subject_id)
-                if fp is None:
-                    raise _no_subject(subject_kind, subject_id)
-                if trace.revision_profile(c, self.tenant, revision) == MODE_B:
-                    if author_id == reviewer:
-                        raise PortError("APPROVAL_POLICY_VIOLATION", "I3 independence: the author cannot review their "
-                                        "own work product (ADR-089 §4)")
-                    rbac.require_role(c, self.tenant, author_id, ("AUTHOR",), "the author of a reviewed work product (Mode B)")
-                    rbac.require_role(c, self.tenant, reviewer, ("REVIEWER", "SAFETY_MANAGER"), "reviewing (Mode B)")
-                c.execute("INSERT INTO wp2.review (tenant_id, id, design_revision_id, subject_kind, subject_id, "
-                          "subject_fingerprint, round, review_ref, author_id, reviewer_id, verdict, summary) "
-                          "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                          (self.tenant, rid, revision, subject_kind, subject_id, fp, round_no, review_ref, author_id,
-                           reviewer, verdict, summary))
-                for f in findings:
-                    c.execute("INSERT INTO wp2.review_item (tenant_id, design_revision_id, review_id, finding_id, "
-                              "severity, statement, required_fix) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-                              (self.tenant, revision, rid, f.finding_id, f.severity, f.statement, f.required_fix))
-                _audit(c, self.tenant, ctx, "RECORD_REVIEW", "REVIEW", rid)
-        except psycopg.errors.ForeignKeyViolation as e:
-            raise PortError("RESOURCE_NOT_FOUND", f"author {author_id} is not a user account",
-                            details={"kind": "user", "id": str(author_id)}) from e
+        with self._uow() as c:
+            _visible(c, revision)
+            fp = trace.fingerprint(c, revision, subject_kind, subject_id)
+            if fp is None:
+                raise _no_subject(subject_kind, subject_id)
+            if trace.revision_mode_b(c, self.tenant, revision):
+                authors = trace.authors(c, revision, subject_id)
+                if not authors:
+                    raise PortError("REVIEW_AUTHOR_UNKNOWN", f"no author is recorded for {subject_kind} {subject_id}; it "
+                                    "cannot be reviewed in Mode B", details={"subject": str(subject_id)})
+                if reviewer in authors:
+                    raise _independence(reviewer, subject_id, "review")
+                rbac.require_role(c, self.tenant, reviewer, ("REVIEWER", "SAFETY_MANAGER"), "reviewing (Mode B)")
+            c.execute("INSERT INTO wp2.review (tenant_id, id, design_revision_id, subject_kind, subject_id, "
+                      "subject_fingerprint, round, review_ref, author_id, author_ids, reviewer_id, verdict, summary) "
+                      "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,NULL,'{}',%s,%s,%s)",
+                      (self.tenant, rid, revision, subject_kind, subject_id, fp, round_no, review_ref, reviewer,
+                       verdict, summary))
+            for f in findings:
+                c.execute("INSERT INTO wp2.review_item (tenant_id, design_revision_id, review_id, finding_id, "
+                          "severity, statement, required_fix) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                          (self.tenant, revision, rid, f.finding_id, f.severity, f.statement, f.required_fix))
+            _audit(c, self.tenant, ctx, "RECORD_REVIEW", "REVIEW", rid)
         with self._uow() as c:                                    # the verdict rule is checked at commit; read back after
             return next(r for r in _rounds(c, revision, subject_id) if r.id == rid)
 
@@ -244,8 +275,9 @@ class ReviewServiceImpl:
 
         Timeout: 10 s. Errors: REVISION_NOT_FOUND, RESOURCE_NOT_FOUND (subject, or review round, not in the revision),
         APPROVAL_POLICY_VIOLATION (not the latest round, a non-accepting round, another subject's round; Mode B: no
-        round, SELF_APPROVED, the approver is the author or lacks the role; Mode A: APPROVED without a round or by the
-        author), STATUS_NOT_PERMITTED (AI actor).
+        round, SELF_APPROVED, the role is not held; Mode A: APPROVED without a round or by an author),
+        REVIEW_INDEPENDENCE_VIOLATION (Mode B: the approver is among the round's or the subject's authors),
+        STATUS_NOT_PERMITTED (AI actor).
         """
         ctx.with_budget(10).check("create_approval")
         _human(ctx, "approve")
@@ -255,22 +287,22 @@ class ReviewServiceImpl:
             _visible(c, revision)
             if not trace.entity_exists(c, revision, subject_kind, subject_id):
                 raise _no_subject(subject_kind, subject_id)
-            author = None
+            authors = set(trace.authors(c, revision, subject_id))
             if review_id is not None:
-                rv = c.execute("SELECT author_id FROM wp2.review WHERE id = %s AND design_revision_id = %s",
-                               (review_id, revision)).fetchone()
-                if rv is None:
+                rv = next((r for r in _rounds(c, revision, subject_id) if r.id == review_id), None)
+                if rv is None and c.execute("SELECT 1 FROM wp2.review WHERE id = %s AND design_revision_id = %s",
+                                            (review_id, revision)).fetchone() is None:
                     raise PortError("RESOURCE_NOT_FOUND", f"review round {review_id} not found in this revision",
                                     details={"kind": "review", "id": str(review_id)})
-                author = rv[0]
-            if trace.revision_profile(c, self.tenant, revision) == MODE_B:
+                if rv is not None:
+                    authors |= set(rv.author_ids)
+            if trace.revision_mode_b(c, self.tenant, revision):
                 if review_id is None:
                     raise PortError("APPROVAL_POLICY_VIOLATION", "an approval rests on a review round (Mode B)")
                 if decision == "SELF_APPROVED":
                     raise PortError("APPROVAL_POLICY_VIOLATION", "SELF_APPROVED is refused in Mode B (ADR-089 §4)")
-                if approver == author:
-                    raise PortError("APPROVAL_POLICY_VIOLATION", "I3 independence: the author cannot approve their own "
-                                    "work product (ADR-089 §4)")
+                if approver in authors:
+                    raise _independence(approver, subject_id, "approve")
                 rbac.require_role(c, self.tenant, approver, (approval_role,), f"signing off as {approval_role} (Mode B)")
             c.execute("INSERT INTO wp2.approval_record (tenant_id, id, design_revision_id, subject_kind, subject_id, "
                       "review_id, approver_id, approval_role, decision, rationale) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
@@ -294,6 +326,11 @@ def _visible(c, revision: UUID) -> None:
 def _no_subject(kind: str, subject: UUID) -> PortError:
     return PortError("RESOURCE_NOT_FOUND", f"subject {kind} {subject} is not an entity of this revision",
                      details={"kind": kind, "id": str(subject)})
+
+
+def _independence(user: UUID, subject: UUID, what: str) -> PortError:
+    return PortError("REVIEW_INDEPENDENCE_VIOLATION", f"I3 independence: user {user} created or changed {subject} and "
+                     f"cannot {what} it (ADR-089 §4)", details={"user": str(user), "subject": str(subject)})
 
 
 def _audit(c, tenant: UUID, ctx: CallContext, action: str, kind: str, object_id: UUID) -> None:

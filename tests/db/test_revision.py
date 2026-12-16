@@ -85,7 +85,9 @@ def test_r03_submit_generates_header_a_b_c_d(r):
     assert doc["C"] == [] and doc["D"] == []
     # section E (runtime pins, DR-062): the running software, part of the hashed lockfile
     from peep.revision import runtime
-    assert doc["header"]["lockfile_schema"] == "peep-lockfile/0.2" and doc["E"] == runtime.current()
+    assert doc["header"]["lockfile_schema"] == "peep-lockfile/0.3" and doc["E"] == runtime.current()
+    # the revision's compliance profile is pinned in the header (ADR-092 §2.1, A-01; migration 0029)
+    assert (doc["header"]["compliance_profile"], doc["header"]["asil_level"]) == ("GENERAL_PE", None)
     assert set(doc["E"]) >= {"evaluator", "unit_library", "instantiation_engine", "planner", "python", "numeric_stack"}
     assert doc["header"]["design_revision_id"] == str(r.rev) and len(doc["header"]["lockfile_hash"]) == 64
 
