@@ -1141,6 +1141,24 @@ def _is_review_path(path: str) -> bool:
     return len(parts) == 3 and parts[0] == "tasks" and bool(REVIEW_FILE_RE.match(parts[2]))
 
 
+def _accepting(r: dict[str, Any]) -> bool:
+    return r["gate"] in ACCEPTING_VERDICTS and r["open_blocker_major"] == 0
+
+
+def _latest_review(revs: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """The review a gate judges, from one task's reviews (sorted by round): its latest round. When two files of the
+    latest round exist (the same round filed under two names or in two folders) the gate fails closed: a
+    non-accepting one is judged (ties by file name), and all of that round's files are returned as peers. A file of
+    the same name on the ref and in a working tree is one report: the working tree's copy counts.
+    (REV-WT-4-DASHBOARD-R2 FND-006, carried over from PR #87.)"""
+    if not revs:
+        return None, []
+    rnd = revs[-1]["round"]
+    by_file = {r["file"]: r for r in revs if r["round"] == rnd}          # a later copy replaces an earlier one
+    peers = sorted(by_file.values(), key=lambda r: (_accepting(r), r["file"]))
+    return peers[0], peers
+
+
 def _reviews(src: dict[str, Any]) -> list[dict[str, Any]]:
     """Every review report: the records of the source ref, and — as live state — any report in a working tree that
     the ref does not hold in the same words (not committed yet, or committed on a branch that is not merged).
@@ -1349,7 +1367,7 @@ def _gate_check(task_id: str, signer: str = "", declared_mode: str = "",
     src = src or _source(None)
     entry = _id_map()["by_id"].get(task_id)
     revs = [r for r in _reviews(src) if r["task"] == task_id]
-    latest = revs[-1] if revs else None
+    latest, peers = _latest_review(revs)
     linked = _linked(task_id)
     recorded = {c["mode"] for c in linked} | {entry["mode"] if entry else ""}
     recorded.discard("")
@@ -1373,6 +1391,10 @@ def _gate_check(task_id: str, signer: str = "", declared_mode: str = "",
         f"latest round: {latest['file']} ({latest['where_name']})" if latest
         else f"no REV-*-R<N>.md or REVIEW_claude_*_r<N>.md for {task_id}")
     verdict = latest["gate"] if latest else None
+    if len(peers) > 1:
+        add("review_agree", "Two reviews of the latest round agree", len({_accepting(r) for r in peers}) == 1,
+            ", ".join(f"{r['file']} ({r['where_name']}): {r['gate'] or 'no verdict'}, {r['open_blocker_major']} open"
+                      for r in peers))
     add("verdict", "The latest review's verdict is PASS or ACCEPT", verdict in ACCEPTING_VERDICTS,
         (verdict or "no explicit verdict line (Gate status: / Outcome)") if latest else "no review")
     n_open = latest["open_blocker_major"] if latest else 0
@@ -1854,7 +1876,7 @@ def _registry(radar_now: dict[str, Any], src: dict[str, Any]) -> list[dict[str, 
         names = {p.split("/")[-1] for p in (*paths, *live)}
         result = any(_is_result(p) for p in (*paths, *live))
         revs = reviews_of.get(tid, [])
-        rev = revs[-1] if revs else None
+        rev = _latest_review(revs)[0]
         mine = cos_of.get(tid, [])
         own = [c for c in mine if not c["sub"]]
         branches = list(dict.fromkeys([*(b for b in (entry["branches"] if entry else [f"task/{tid}"]) if b in local),

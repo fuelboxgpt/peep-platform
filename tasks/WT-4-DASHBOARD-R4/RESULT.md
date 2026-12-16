@@ -63,3 +63,27 @@ No file under `src/` was touched.
 - Overlap with the open fix rounds of PR #87 (same two files) was not resolved; whoever merges second will have
   conflicts in `server.py` and `index.html`.
 - Proposals P-1 (ID for cross-phase tooling), P-2 (ADR-089 §8 amendment) and P-3 (signer identity) wait for the owner.
+
+## 6. Merge of `dev/PH-05` after PR #87 (2026-12-16, pull request #89)
+
+PR #87 (fix rounds 1 and 2 of WT-4-DASHBOARD) was merged into `dev/PH-05` while this task was built and changed the
+same three files. `dev/PH-05` was merged into this branch:
+
+- `server.py`, `index.html`: this branch's version kept. PR #87's `WAVE` name table and `_canon` are replaced by the
+  ID map, which does the same job from one file. One rule of PR #87 was missing here and was carried over: two
+  review files of the same latest round fail closed (`_latest_review`, check "Two reviews of the latest round agree",
+  REV-WT-4-DASHBOARD-R2 FND-006).
+- Tests: PR #87's 18 tests were written against the removed API (worktree routes, `WAVE`). They were rewritten
+  against the ID map and kept as 11 tests (27 cases) under "carried over from PR #87": a review lands on its task
+  wherever it is filed, stage review vs task review, merged without accepting review, failing git call is an error,
+  stage done only when its tasks are, a done task is not Running Live, records on main in any folder of the task,
+  alias-recorded worktree (mode, author, removed worktree), sign-off stored under the one ID, brief in any folder,
+  two reviews of one round. Dropped: the tests of `_canon` / `WAVE` themselves (the ID-map tests cover the names)
+  and the page test of the worktree card (the card is gone).
+- One difference found and left: a task that is not in the ID map (a legacy S-task) and is merged without an
+  accepting review is not flagged on the task list; the gate check still answers `reviewed: false` for it. PR #87
+  showed that on the gate panel only, as this page does.
+
+Tests after the merge: ruff passed; `pytest tests/contracts/test_orchestrator.py -n 6`: 113 passed, 4 failed on
+slips in the adapted tests (an existing folder, an untracked file, the flag above); corrected and those 4 rerun:
+passed. The whole file was not rerun once more after that; CI runs the full suite.

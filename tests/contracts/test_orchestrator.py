@@ -1597,3 +1597,220 @@ def test_page_is_served_with_a_policy_that_runs_only_its_own_script(env):
     assert policy["default-src"] == "'none'" and policy["connect-src"] == "'self'" and policy["base-uri"] == "'none'"
     assert policy["frame-ancestors"] == "'none'" and policy["form-action"] == "'none'"
     assert "\r" not in served and r.headers["x-content-type-options"] == "nosniff"
+
+
+# ----------------------------------------------------------------------------------------------- carried over from PR #87
+# The findings of REV-WT-4-DASHBOARD-R1 (FND-001..005) and -R2 (FND-001..006), fixed in PR #87 on the old code, are
+# held here against the R4 design: the names of a task come from the ID map (tests above), no longer from a WAVE
+# table, so these tests use the test map (STD = node WT-2, alias WT-2-STD; WP = node WT-1).
+RED = ("| FND-001 | Major | a | b | c | d | Open |",)
+
+
+def _rows(env):
+    return {t["id"]: t for t in env["c"].get("/api/project").json()["tasks"]}
+
+
+def _gate(env, wp, **q):
+    return env["c"].get("/api/gates/check", params={"wp_id": wp, **q}).json()
+
+
+@pytest.mark.parametrize("placement", ["PH-05/REV-WT-2-R1.md", "PH-05/REV-WT-2-STD-R1.md", f"PH-05/REV-{STD}-R1.md",
+                                       "WT-2/REV-WT-2-R1.md", f"{STD}/REV-{STD}-R1.md", f"WT-2/REV-{STD}-R1.md",
+                                       "PH-05/REVIEW_claude_WT-2_r1.md", f"{STD}/REVIEW_claude_WT-2_r1.md"])
+def test_a_review_lands_on_its_task_wherever_and_under_whichever_name_it_is_filed(env, placement):
+    """R1 FND-001/-002, R2 FND-005: one row per task with the review's verdict; never a stray row for an alias;
+    never the stage's own review round (an accepted-looking task review must not open the stage gate)."""
+    repo, c = env["repo"], env["c"]
+    (repo / "tasks" / "PH-05").mkdir(exist_ok=True)
+    (repo / "tasks" / "PH-05" / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    folder, name = placement.split("/")
+    (repo / "tasks" / folder).mkdir(exist_ok=True)
+    word = "Outcome" if name.startswith("REVIEW_") else "Gate status"
+    (repo / "tasks" / folder / name).write_text("\n".join(RED) + f"\n\n{word}: REWORK_REQUIRED\n", encoding="utf-8")
+    t = _rows(env)
+    assert not [i for i in t if i in ("WT-2", "WT-2-STD")], f"no stray row: {sorted(t)}"
+    row = t[STD]
+    assert (row["records"]["review"], row["verdict"], row["open_blocker_major"], row["review_file"]) == (
+        True, "REWORK_REQUIRED", 1, name)
+    assert (t["PH-05"]["verdict"], t["PH-05"]["review_file"]) == (None, "")
+    assert _gate(env, "PH-05")["review_file"] == ""
+    for ask in (STD, "WT-2", "WT-2-STD"):
+        g = _gate(env, ask)
+        assert (g["task_id"], g["review_file"], g["verdict"], g["open_blocker_major"], g["ready"]) == (
+            STD, name, "REWORK_REQUIRED", 1, False), ask
+    assert [r["task"] for r in c.get("/api/reviews").json()["reviews"]] == [STD]
+
+
+def test_a_stage_review_counts_for_the_stage_and_a_task_review_filed_there_does_not(env):
+    """R1 FND-001: the exclusion is exactly the files that name a task of the map."""
+    stage = env["repo"] / "tasks" / "PH-05"
+    stage.mkdir()
+    (stage / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    (stage / "REV-WT-4-R1.md").write_text("\nGate status: PASS\n", encoding="utf-8")
+    assert _rows(env)["PH-05"]["review_file"] == ""
+    (stage / "REV-PH-05-R1.md").write_text("\nGate status: PASS\n", encoding="utf-8")
+    t = _rows(env)
+    assert (t["PH-05"]["review_file"], t["PH-05"]["verdict"]) == ("REV-PH-05-R1.md", "PASS")
+    assert (t["WT-4-DASH"]["records"]["review"], t["WT-4-DASH"]["review_file"]) == (True, "REV-WT-4-R1.md")
+
+
+def test_a_merged_task_without_an_accepting_review_is_not_shown_as_reviewed(env):
+    """R1 FND-003: `merged` needs the task's own folder (not a longer name); `reviewed` needs an accepting latest
+    review with 0 open Blocker/Major; the page says which."""
+    repo = env["repo"]
+    for name in ("S1-OLDER", "S9-X", "S9-Y", "S9-Z"):
+        (repo / "tasks" / name).mkdir()
+        (repo / "tasks" / name / "RESULT.md").write_text("r\n", encoding="utf-8")
+    _review(repo / "tasks" / "S9-Y", 1, "PASS")
+    _review(repo / "tasks" / "S9-Z", 1, "PASS", rows=RED)
+    _commit(repo, "records on main")
+    assert _gate(env, "S1-OLD")["merged"] is False, "S1-OLDER is another task"
+    assert _gate(env, "S1-OLDER")["merged"] is True
+    x, y, z = _gate(env, "S9-X"), _gate(env, "S9-Y"), _gate(env, "S9-Z")
+    assert (x["merged"], x["reviewed"], x["review_file"], x["ready"]) == (True, False, "", False)
+    assert (y["merged"], y["reviewed"]) == (True, True)
+    assert (z["merged"], z["reviewed"]) == (True, False), "an open Major is not reviewed"
+    page = PAGE.read_text(encoding="utf-8")
+    assert "Its latest review is not an accepting one" in page and "Already merged" in page
+
+
+def test_a_failing_git_call_is_an_error_never_zero_changes(env, monkeypatch, tmp_path):
+    """R1 FND-005: the git state of a checkout reports `error` when git fails, for each of its calls."""
+    from fastapi import HTTPException
+
+    mod, repo = env["mod"], env["repo"]
+    plain = tmp_path / "not-a-repo"
+    plain.mkdir()
+    got = mod._read_git_state(plain)
+    assert "error" in got and "uncommitted" not in got
+    assert mod._read_git_state(repo)["uncommitted"] == 0
+    (repo / "tracked.txt").write_text("t\n", encoding="utf-8")
+    _commit(repo, "a tracked file")
+    (repo / "tracked.txt").write_text("changed\n", encoding="utf-8")      # a tracked change and an untracked file:
+    (repo / "new.txt").write_text("n\n", encoding="utf-8")                 # every git call of the reader is made
+    assert mod._read_git_state(repo)["uncommitted"] == 2
+    real = mod._git
+    for failing in ("status", "diff", "ls-files"):
+        def fake(*args, _failing=failing, **kw):
+            if args[0] == _failing:
+                raise HTTPException(status_code=409, detail=f"git {_failing}: boom")
+            return real(*args, **kw)
+        monkeypatch.setattr(mod, "_git", fake)
+        got = mod._read_git_state(repo)
+        assert "boom" in got.get("error", "") and "uncommitted" not in got, failing
+
+
+def test_a_stage_is_done_only_when_every_task_of_its_phase_is_done(env):
+    """R1 FND-005: a stage plan on main is not a finished stage."""
+    repo = env["repo"]
+    stage = repo / "tasks" / "PH-05"
+    stage.mkdir()
+    (stage / "STAGE_PLAN.md").write_text("plan\n", encoding="utf-8")
+    (stage / "WT-2-RESULT.md").write_text("r\n", encoding="utf-8")
+    _commit(repo, "plan and one result on main")
+    t = _rows(env)
+    assert t[STD]["status"] == "Done"
+    assert (t["PH-05"]["status"], t["PH-05"]["progress"]) == ("In Progress", 50)
+    (stage / "WT-1-RESULT.md").write_text("r\n", encoding="utf-8")
+    _commit(repo, "all results on main")
+    t = _rows(env)
+    assert (t["PH-05"]["status"], t["PH-05"]["progress"]) == ("Done", 100)
+
+
+def test_a_session_in_the_checkout_of_a_done_task_does_not_make_it_running_live(env):
+    """R1 FND-005: Running Live is for tasks that are not Done."""
+    repo = env["repo"]
+    (repo / "tasks" / "S9-D").mkdir()
+    (repo / "tasks" / "S9-D" / "RESULT.md").write_text("r\n", encoding="utf-8")
+    _commit(repo, "S9-D on main")
+    d = _wt(env, "d", wp_id="S9-D")
+    _aged(env, "sd", [_ev(str(d), "m1", "claude-opus-5-5", 5, _ago(10))], 0)
+    t = _rows(env)
+    assert (t["S9-D"]["status"], t["S9-D"]["live"]) == ("Done", False)
+
+
+@pytest.mark.parametrize("placement", ["PH-05/WT-2-RESULT.md", "WT-2/RESULT.md", "WT-2-STD/RESULT.md",
+                                       f"{STD}/RESULT.md", f"{STD}/RESULT_r2.md"])
+def test_records_of_a_task_on_main_mean_merged_in_the_task_list_and_in_the_gate(env, placement):
+    """R2 FND-002/-004: one rule for "its records are on main", wherever they are written; list and gate agree."""
+    repo = env["repo"]
+    folder, name = placement.split("/")
+    (repo / "tasks" / folder).mkdir(exist_ok=True)
+    (repo / "tasks" / folder / name).write_text("r\n", encoding="utf-8")
+    assert _rows(env)[STD]["status"] == "In Review", "an uncommitted result is a result report, not on main"
+    assert _gate(env, STD)["merged"] is False
+    _commit(repo, "records on main")
+    for ask in (STD, "WT-2", "WT-2-STD"):
+        assert _gate(env, ask)["merged"] is True, ask
+    assert _rows(env)[STD]["status"] == "Done"
+    assert _gate(env, WP)["merged"] is False, "another task"
+
+
+def test_a_worktree_recorded_under_an_alias_is_linked_to_its_task(env):
+    """R2 FND-001/-002: mode and the author check follow the task's one ID, also when the worktree is gone."""
+    _wt(env, "ui", wp_id="WT-2-STD", mode=MODE_B, author="Ann")
+    _review(env["repo"] / "tasks" / STD, 1, "PASS")
+    check = _gate(env, STD, signer="Ann")
+    assert (check["task_id"], check["worktrees"], check["mode"], check["mode_source"], check["authors"]) == (
+        STD, ["wt-ui"], MODE_B, "worktree", ["Ann"])
+    assert check["ready"] is False and "the author cannot sign the gate (I3)" in " ".join(check["blockers"])
+    assert _gate(env, "WT-2", signer="Parvez")["ready"] is True
+    _git(env["repo"], "worktree", "remove", str(env["root"] / "wt-ui"))
+    gone = _gate(env, STD, signer="Parvez")
+    assert (gone["worktrees"], gone["mode"], gone["mode_source"], gone["ready"]) == (
+        [], MODE_B, "removed worktree", False), "a removed Mode B worktree still makes it Mode B"
+
+
+def test_a_sign_off_is_stored_and_read_under_the_one_id(env):
+    """R2 FND-002: a gate asked for as WT-2 is recorded as the task; an older log line under an alias still counts
+    as the task's APPROVE (RELEASED)."""
+    c = env["c"]
+    _wt(env, "ui", wp_id="WT-2-STD", mode=MODE_A, author="Ann")
+    _review(env["repo"] / "tasks" / STD, 1, "PASS")
+    r = c.post("/api/gates", headers=W, json={"wp_id": "WT-2", "decision": "APPROVE", "signer": "Parvez"})
+    assert r.status_code == 201 and r.json()["task_id"] == STD
+    assert [g["task_id"] for g in c.get("/api/gates").json()] == [STD]
+
+    def stage():
+        return {p["task_id"]: p for p in c.get("/api/overview").json()["packages"]}[STD]["stage"]
+
+    path = env["mod"]._gates_file()
+    path.write_text(json.dumps({"wp_id": "WT-2-STD", "decision": "APPROVE", "signer": "Parvez"}) + "\n", encoding="utf-8")
+    assert stage() == "RELEASED"
+    path.write_text(json.dumps({"wp_id": "WT-2-STD", "decision": "REJECT", "signer": "Parvez"}) + "\n", encoding="utf-8")
+    assert stage() != "RELEASED"
+
+
+@pytest.mark.parametrize("folder", ["WT-2", "WT-2-STD", STD])
+def test_a_brief_in_any_folder_of_the_task_counts_for_its_stage(env, folder):
+    """R2 FND-002: the V-model stage reads the task's records under every name of the task."""
+    def package():
+        return {p["task_id"]: p for p in env["c"].get("/api/overview").json()["packages"]}[STD]
+
+    assert (package()["stage"], package()["facts"]["brief"]) == ("V-REQ", False)
+    (env["repo"] / "tasks" / folder).mkdir(exist_ok=True)
+    (env["repo"] / "tasks" / folder / "TASK_BRIEF.md").write_text("b\n", encoding="utf-8")
+    assert package()["facts"]["brief"] is True and package()["stage"] != "V-REQ", folder
+
+
+@pytest.mark.parametrize("red_in_alias_folder", [True, False])
+def test_two_reviews_of_the_same_round_in_two_folders_fail_closed(env, red_in_alias_folder):
+    """R2 FND-006: whichever folder holds which file, the non-accepting one is judged, the gate is not ready and
+    says the two disagree; the answer does not depend on the file listing order."""
+    repo = env["repo"]
+    (repo / "tasks" / "WT-1").mkdir(exist_ok=True)
+    (repo / "tasks" / WP).mkdir(exist_ok=True)
+    red, green = ("WT-1/REV-WT-1-R1.md", f"{WP}/REV-{WP}-R1.md")[::1 if red_in_alias_folder else -1]
+    (repo / "tasks" / red).write_text("\n".join(RED) + "\n\nGate status: REWORK_REQUIRED\n", encoding="utf-8")
+    (repo / "tasks" / green).write_text("\nGate status: PASS\n", encoding="utf-8")
+    g = _gate(env, WP, signer="Parvez", mode=MODE_A)
+    assert (g["review_file"], g["verdict"], g["open_blocker_major"], g["ready"]) == (
+        red.split("/")[1], "REWORK_REQUIRED", 1, False)
+    agree = [k for k in g["checks"] if k["key"] == "review_agree"]
+    assert len(agree) == 1 and agree[0]["ok"] is False and green.split("/")[1] in agree[0]["detail"]
+    row = _rows(env)[WP]
+    assert (row["verdict"], row["review_file"]) == ("REWORK_REQUIRED", red.split("/")[1])
+    (repo / "tasks" / red).write_text("\nGate status: PASS\n", encoding="utf-8")        # both accepting: they agree
+    g = _gate(env, WP, signer="Parvez", mode=MODE_A)
+    assert [k["ok"] for k in g["checks"] if k["key"] == "review_agree"] == [True]
+    assert g["verdict"] == "PASS" and g["review_file"] == f"REV-{WP}-R1.md", "ties go by file name"
