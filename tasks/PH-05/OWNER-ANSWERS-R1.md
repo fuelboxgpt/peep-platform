@@ -36,3 +36,24 @@ owner's own statement and does not claim to be the ISO 26262-5 text.
 | WT-1 FND-010, WT-2 FND-002, WT-2 question 3, WT-3 FND-002, WT-3 D-5 (no local full suite) | The owner's answer of 2026-12-16 that the full suite in CI on the pull request is enough (`tasks/HANDOFF.md` 0-now C, being registered as ADR-091). CI must be green before each merge into `dev/PH-05`. |
 | WT-1 question 6 (gate findings under P1) | Kept under P1 for PH-05. The author and the reviewer agree. |
 | WT-3 D-3 (files outside the plan's list) | Accepted. They are needed and overlap with no other worktree. |
+
+## Later answers the same evening (owner, in chat, 2026-12-16)
+
+| ID | Question | Owner's answer |
+|---|---|---|
+| A-13 | Does ADR-091 (pull request 81) state the six working rules and the test policy as meant? | **Yes.** ADR-091 is merged. |
+| A-14 | May the coordinating session push `task/WT-2-STANDARDS` and open its pull request? The permission check had refused the fix session's push. | **Yes.** Pushed; pull request #85. |
+| A-15 | Does Fable rank above Opus for "reviewer tier ≥ author tier" (ADR-089 (5))? | **No. They are the same tier.** Opus reviews of Fable-authored work, and the reverse, are valid. ADR-089's model rule needs this line. |
+| A-16 | When should the dashboard (WT-4) round-1 findings be fixed? | **Now, in parallel.** Only `tools/orchestrator/` is touched. |
+
+## Answers to the A1 review and the WP-05-002 round-2 review (owner, in chat, 2026-12-16)
+
+Sources: `tasks/PH-05-CONTRACT-A1/REV-PH-05-CONTRACT-A1-R1.md` (on `task/PH-05-CONTRACT-A1`, `8817154`) and
+`tasks/WP-05-002-STANDARDS/REV-WP-05-002-STANDARDS-R2.md` (on `task/WT-2-STANDARDS`, `30dc540`).
+
+| ID | Finding | Question | Owner's answer |
+|---|---|---|---|
+| A-17 | A1 FND-001 | Revisions created before migration 0029 have no pinned profile or ASIL. | **UNKNOWN; the gate blocks.** They are not filled from the variant's current values. A Mode B release of such a revision is blocked until a member holding APPROVER sets its profile and ASIL explicitly. |
+| A-18 | A1 FND-002 | How are review rounds stored before 0029 (author declared by the reviewer) treated? | **Not independent.** Rounds with `author_basis = DECLARED` do not count as independent for the Mode B release gate; those items need a new review. |
+| A-19 | A1 FND-003, FND-007 | A one-person install cannot run Mode B. Is that acceptable? | **Yes. Mode B needs two or more people.** Mode B is refused with a clear message on a single-member install. Both APPROVER and ADMINISTRATOR may change other members' roles (A-03 reading confirmed). The pin in the lockfile **header** is accepted as the reading of "section A" (A-01). |
+| A-20 | WP-05-002 R2 FND-012 | The Docker image build breaks because `.dockerignore` excludes `packages/`. | **Allow the `.dockerignore` edit** in WP-05-002: add an exception for `packages/standards`, with a check that it is in the image. |

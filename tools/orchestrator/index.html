@@ -274,7 +274,7 @@
           <span><i class="sw CONDITIONAL"></i>passed in part</span><span><i class="sw"></i>planned</span><span>rounded box: gate · thick border: phase exit</span>
           <span>⎇ = read from git, not from the recorded plan</span><span>click a box to focus on it, click it again to show all</span></div>
         <p class="note" style="margin:0 0 10px"><b>One phase, two names:</b> the phase the roadmap calls S5 is PH-05 (ADR-089); S6 is PH-06, and so on. Columns are grouped by phase, in order.</p>
-        <div id="planmap"></div>
+        <div id="planmap"></div><div id="pm-detail"></div>
         <p class="note" id="plan-note"></p></div></details>
     <details class="sec" open><summary><h2>Planned vs actual, PH-00 to PH-09 (S0 to S9)</h2><span class="sub">dashed: planned dates · green: finished · amber: in progress · grey: not started</span></summary>
       <div class="body"><div id="gantt"></div>
@@ -285,13 +285,13 @@
         <div class="regf">
           <label>Search (ID, title, branch, worktree, model)<input id="reg-q" placeholder="e.g. S4, WT-2, opus, review" autocomplete="off"></label>
           <label>Status<select id="reg-status"><option value="">All statuses</option><option>Done</option><option>Running Live</option>
-            <option>Integrated</option><option>In Review</option><option>In Progress</option><option>Planned</option></select></label>
+            <option value="Integrated">Complete · not on main</option><option>In Review</option><option>In Progress</option><option>Planned</option></select></label>
           <label>Compliance mode<select id="reg-mode"><option value="">All modes</option><option value="A">Mode A — General PE</option>
             <option value="B">Mode B — ISO 26262 + ASPICE</option><option value="none">Not recorded</option></select></label>
           <label>Phase<select id="reg-phase"></select></label>
         </div>
         <div id="reg-rows"></div>
-        <p class="note">Status is <b>inferred</b>: Done = the task's records are on <code>main</code> (only the owner merges); Integrated = merged into <code>dev/PH-05</code>, the branch that collects PH-05 before it goes to <code>main</code>; In Review = a result report or
+        <p class="note">Status is <b>inferred</b>: Done = the task's records are on <code>main</code> (only the owner merges); Complete · not on main = merged into <code>dev/PH-05</code>, the branch that collects PH-05 before you merge it into <code>main</code> (100 %); In Review = a result report or
           review exists but is not on <code>main</code>; In Progress = commits of its own or uncommitted changes; Planned = none of these; Running Live =
           not done and a LIVE session in its checkout. The model is read from the transcripts still on this computer, by the branch each response was written on.</p></div></details>
     <details class="sec" open><summary><h2>Health at a glance</h2><span class="sub">live from git, the review reports and the sign-off log</span></summary>
@@ -541,7 +541,8 @@ function drawRadar() {
 
 /* ------------------------------------------------------------------ Tab 1: statistics, roadmap, all tasks */
 const ST_CLASS = {"Done": "st-done", "Running Live": "st-live", "In Review": "st-review", "Integrated": "st-done", "In Progress": "st-progress"};
-const statusBadge = (st) => html`<span class="st ${ST_CLASS[st] || ""}">${st === "Running Live" ? "● " : ""}${st}</span>`;
+const statusBadge = (st) => html`<span class="st ${ST_CLASS[st] || ""}">${st === "Running Live" ? "● " : ""}${st === "Integrated" ? "Complete · not on main" : st}</span>`;
+const pendingList = (list) => (list || []).length ? html`<ul style="margin:4px 0 8px 18px;padding:0">${list.map((x) => html`<li>${x}</li>`)}</ul>` : html`<div class="muted" style="margin:4px 0 8px">nothing pending</div>`;
 const shareText = (share) => TIERS.filter((t) => (share || {})[t]).map((t) => `${tierName(t)} ${Math.round(share[t] * 100)} %`).join(" · ");
 function drawStats() {
   const p = S.project, s = (p && p.stats) || {}, c = (p && p.counts) || {}, th = S.thru;
@@ -551,7 +552,7 @@ function drawStats() {
     ${tile(s.migrations ? "g" : "y", "DB migrations · tables", html`${v(s.migrations)} · ${v(s.tables)}`, s.migration_latest ? html`latest migration <span class="mono">${s.migration_latest}</span> · tables from CREATE TABLE` : "migrations folder not found")}
     ${tile(s.adr_register_rows ? "g" : "y", "Decision records", v(s.adr_register_rows), html`register rows (DR + ADR) · ${v(s.adr_files)} files in docs/adr`)}
     ${tile(s.tests ? "g" : "y", "Tests", v(s.tests), html`test functions in ${v(s.test_files)} files (static count)`)}
-    ${tile(live ? "y" : "g", "Tasks", fmt(total), html`${Number(c.Done) || 0} done · ${live} live · ${Number(c.Integrated) || 0} integrated · ${Number(c["In Review"]) || 0} in review · ${Number(c["In Progress"]) || 0} in progress · ${Number(c.Planned) || 0} planned`)}
+    ${tile(live ? "y" : "g", "Tasks", fmt(total), html`${Number(c.Done) || 0} done · ${live} live · ${Number(c.Integrated) || 0} complete, not on main · ${Number(c["In Review"]) || 0} in review · ${Number(c["In Progress"]) || 0} in progress · ${Number(c.Planned) || 0} planned`)}
     ${tile(th ? "g" : "y", "AI throughput", th ? kfmt(th.output_tokens) : S.thruRead ? "—" : "…",
            th ? html`output tokens · ${fmt(th.sessions)} sessions · ${th.active_h} h active${shareText(th.share) ? html`<br>${shareText(th.share)}` : ""}` : S.thruRead ? "transcripts not available" : "reading the transcripts…")}`);
   $("#stats-note").textContent = p ? `Counted in the main checkout as it is now (branch ${s.branch || "unknown"}). Tests are counted as test functions in the source, so parametrised cases count once. Throughput covers the transcripts still on this computer.` : "";
@@ -588,7 +589,7 @@ function drawRoadmap() {
       <rect class="box" x="${x}" y="${y}" width="${RM.w}" height="${RM.h}" rx="10"></rect>
       ${n.live ? html`<circle class="lv" cx="${x + RM.w - 4}" cy="${y + 4}" r="6"></circle>` : ""}
       <text class="t1" x="${x + 12}" y="${y + 23}">${clip(n.label, 16)}</text><text class="pc" x="${x + RM.w - 12}" y="${y + 23}">${p} %</text>
-      <text class="t2" x="${x + 12}" y="${y + 41}">${clip(n.title, 28)}</text>
+      <text class="t2" x="${x + 12}" y="${y + 41}">${clip(n.remark || n.title, 28)}</text>
       <rect class="track" x="${x + 12}" y="${y + 50}" width="${RM.w - 24}" height="6" rx="3"></rect>
       <rect class="bar" x="${x + 12}" y="${y + 50}" width="${(RM.w - 24) * p / 100}" height="6" rx="3"></rect></g>`;
   });
@@ -600,13 +601,14 @@ function drawRoadmap() {
   setHTML($("#rm-detail"), !cur ? html`<p class="note">No milestone selected. Click a box (or focus it and press Enter) to highlight its upstream and downstream arrows.</p>` : html`
     <div class="guide"><div class="rowf" style="justify-content:space-between"><span class="mono muted">${cur.id}</span><span class="chip">${Math.round(Number(cur.pct) || 0)} % complete</span></div>
       <h3>${cur.label} · ${cur.title}</h3>
+      ${cur.remark ? html`<div class="note" style="margin:0 0 8px"><b>${cur.remark}</b> — it reaches main when you merge dev/PH-05 at the end of the phase.</div>` : ""}
       <div class="rowf">${cur.total ? html`<span>${cur.total} task${cur.total === 1 ? "" : "s"}:</span>${Object.entries(cur.by_status || {}).map(([st, k]) => html`<span>${k} × ${statusBadge(st)}</span>`)}` : html`<span class="muted">No work package yet, so nothing to measure.</span>`}</div>
       <div class="lbl">Upstream — must be complete first</div>
       <div class="rowf" style="margin-top:6px">${(cur.upstream || []).length ? cur.upstream.map(link) : html`<span class="muted">nothing: this is where the roadmap starts</span>`}</div>
       ${(cur.waiting_on || []).length ? html`<div class="note warn" style="margin-top:6px">Still waiting on ${cur.waiting_on.map((id) => (by[id] || {}).label || id).join(", ")}.</div>` : ""}
       <div class="lbl">Downstream — waits for this</div>
       <div class="rowf" style="margin-top:6px">${(cur.downstream || []).length ? cur.downstream.map(link) : html`<span class="muted">nothing yet: the last milestone on the map</span>`}</div>
-      ${(cur.tasks || []).length ? html`<div class="lbl">Tasks not done</div><div class="rowf" style="margin-top:6px">${cur.tasks.map((t) => html`<span><b>${t.id}</b> ${statusBadge(t.status)}</span>`)}</div>` : ""}
+      ${(cur.tasks || []).length ? html`<div class="lbl">Still pending</div>${cur.tasks.map((t) => html`<div style="margin-top:6px"><b>${t.id}</b> ${statusBadge(t.status)}${pendingList(t.pending)}</div>`)}` : cur.total ? html`<div class="lbl">Still pending</div><div class="muted" style="margin-top:6px">nothing: every task is on main</div>` : ""}
       ${cur.note ? html`<div class="note">${cur.note}</div>` : ""}
       ${cur.total ? html`<div style="margin-top:12px"><button class="ghost" data-act="rm-registry" data-node="${cur.id}">Show its tasks in the list below</button></div>` : ""}</div>`);
 }
@@ -673,6 +675,15 @@ function drawPlanMap() {
   const items = planVisible(), {col, row, deps, bands} = planLayout(items), HEAD = 26;
   $("#pm-sub").textContent = `showing ${items.length} of ${all.length} items · the recorded plan${plan.live ? `, plus ${plan.live.tasks} ${phLabel(plan.live.phase)} tasks read from git` : ""}`;
   $("#plan-note").textContent = `These statuses are typed in by hand in ${plan.source} (${plan.edited ? "last changed in git on " + String(plan.edited).slice(0, 10) : "not committed yet"}); they are a record, not read from git. The roadmap above and the task list below are read from git.` + ((plan.unlisted || []).length ? ` Not drawn, because the plan does not list the item needed: ${plan.unlisted.map((u) => `${u.item} needs ${u.needs}`).join("; ")}.` : "");
+  const foc = all.find((i) => i.id === S.pmFocus), byAll = Object.fromEntries(all.map((i) => [i.id, i]));
+  const open = foc ? (foc.depends_on || []).map((d) => byAll[d]).filter((d) => d && PM_STATUS[d.status] !== "DONE") : [];
+  setHTML($("#pm-detail"), !foc ? html`<p class="note">Click a box to see what is still pending for it.</p>` : html`<div class="guide">
+    <div class="rowf" style="justify-content:space-between"><span class="mono muted">${foc.id} · ${phLabel(foc.phase)}</span><span class="chip">${foc.live ? "read from git" : "recorded in status.py"}</span></div>
+    <h3>${foc.label}</h3>
+    <div class="lbl">Status</div><div style="margin-top:4px">${foc.live ? statusBadge(foc.task_status) : foc.status}</div>
+    <div class="lbl">Still pending</div>${foc.live ? pendingList(foc.pending)
+      : PM_STATUS[foc.status] === "DONE" ? html`<div class="muted" style="margin:4px 0 8px">nothing: recorded as done</div>`
+      : pendingList([foc.kind === "decision" ? "your decision" : `the item itself: recorded as ${foc.status}`, ...open.map((d) => `waits for ${d.label} (${d.status})`)])}</div>`);
   if (!items.length) { setHTML($("#planmap"), html`<div class="empty">No item matches this selection.</div>`); return; }
   const xy = (i) => ({x: PM.x0 + col[i.id] * PM.cw, y: HEAD + PM.y0 + row[i.id] * PM.rh});
   const W = PM.x0 * 2 + PM.w + Math.max(...items.map((i) => col[i.id])) * PM.cw, Ht = HEAD + PM.y0 * 2 + PM.h + Math.max(...items.map((i) => row[i.id])) * PM.rh;

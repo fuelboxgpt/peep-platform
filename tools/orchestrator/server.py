@@ -1212,7 +1212,7 @@ RESULT_RE = re.compile(r"^RESULT(_r\d+)?\.md$")
 BRIEF_NAMES = ("TASK_BRIEF.md", "TASK_PACKET.md", "STAGE_PLAN.md")
 # Completion of one task by its inferred status. A reading aid: the steps are a convention of this page, not a
 # measurement of remaining work, and never an approval.
-PROGRESS = {"Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 90, "Done": 100}
+PROGRESS = {"Planned": 0, "In Progress": 40, "In Review": 75, "Integrated": 100, "Done": 100}
 INTEGRATION_REF = "dev/PH-05"      # stage plan (3): worktree branches merge here; it merges into main at phase end
 # ADR-089 (2)/(3): the phase the roadmap calls S<n> is PH-<nn>; S0..S4 have fixed short codes
 PH_LABELS = {"S0": "PH-00-SPIKE", "S1": "PH-01-SKEL", "S2": "PH-02-FLOW", "S3": "PH-03-COUPLE", "S4": "PH-04-GEN",
@@ -1220,7 +1220,7 @@ PH_LABELS = {"S0": "PH-00-SPIKE", "S1": "PH-01-SKEL", "S2": "PH-02-FLOW", "S3": 
 STATUS_BASIS = {
     "Done": "its records are on main (the owner merged it)",
     "In Review": "a result report or review exists; its records are not on main yet",
-    "Integrated": "merged into the integration branch dev/PH-05; reaches main when the phase is merged",
+    "Integrated": "complete: merged into the integration branch dev/PH-05; not on main until the phase is merged",
     "In Progress": "commits of its own or uncommitted changes; no result report yet",
     "Planned": "no result report, no commits of its own",
 }
@@ -1325,9 +1325,21 @@ def _registry(radar_now: dict[str, Any]) -> list[dict[str, Any]]:
             mode, mode_source = "", "not recorded"
         rev = latest.get(tid)
         is_live = tid in live and base != "Done"
+        pending: list[str] = []                      # what is still open, from the records alone
+        if base != "Done" and kind != "stage":
+            if not result:
+                pending.append("result report (the author's own account of what was built and tested)")
+            if not review:
+                pending.append("independent review: no review report yet")
+            elif rev and (rev["gate"] not in ACCEPTING_VERDICTS or rev["open_blocker_major"]):
+                pending.append(f"review not accepting: {rev['gate'] or 'no explicit verdict'}, "
+                               f"{rev['open_blocker_major']} open Blocker/Major")
+            if not integrated:
+                pending.append(f"merge into {INTEGRATION_REF} (pull request with green CI)")
+            pending.append(f"merge of {INTEGRATION_REF} into main at the end of the phase (owner)")
         return {"id": tid, "kind": kind, "phase": phase, "title": title, "source": source,
                 "status": "Running Live" if is_live else base, "base_status": base, "live": is_live,
-                "basis": STATUS_BASIS[base], "progress": PROGRESS[base], "mode": mode, "mode_source": mode_source,
+                "basis": STATUS_BASIS[base], "progress": PROGRESS[base], "pending": pending, "mode": mode, "mode_source": mode_source,
                 "planned_tier": co["planned_tier"] if co else "", "branch": branch,
                 "worktree": co["name"] if co else "", "where": sorted(set(where)),
                 "own_commits": own, "uncommitted": git.get("uncommitted", 0),
@@ -1434,6 +1446,23 @@ ROADMAP_EDGES = (
 )
 
 
+# The task list costs several git calls per checkout. The page asks for it twice per load (project, plan), so one
+# answer is kept for a few seconds; 0 turns this off (the tests do).
+REGISTRY_TTL_S = float(os.environ.get("PEEP_ORCH_REGISTRY_TTL", "20") or 0)
+_registry_cache: dict[str, Any] = {}
+
+
+def _tasks_now() -> list[dict[str, Any]]:
+    with _lock:
+        hit = _registry_cache.get("at", 0) + REGISTRY_TTL_S > time.monotonic() and _registry_cache.get("repo") == REPO
+        if hit:
+            return _registry_cache["tasks"]
+    tasks = _registry(_radar())
+    with _lock:
+        _registry_cache.update(at=time.monotonic(), repo=REPO, tasks=tasks)
+    return tasks
+
+
 def _roadmap(tasks: list[dict[str, Any]]) -> dict[str, Any]:
     by_id = {t["id"]: t for t in tasks}
     nodes = []
@@ -1451,7 +1480,10 @@ def _roadmap(tasks: list[dict[str, Any]]) -> dict[str, Any]:
         nodes.append({"id": n["id"], "label": n["label"], "title": n["title"], "col": n["col"], "row": n["row"],
                       "note": n.get("note", ""), "phase": n.get("phase", ""), "pct": pct, "state": state,
                       "live": is_live, "total": len(members), "by_status": by_status,
-                      "tasks": [{"id": t["id"], "status": t["status"]} for t in members if t["status"] != "Done"][:40],
+                      "remark": "complete · not on main yet" if members and pct == 100 and any(
+                          t["base_status"] == "Integrated" for t in members) else "",
+                      "tasks": [{"id": t["id"], "status": t["status"], "pending": t["pending"]}
+                                for t in members if t["status"] != "Done"][:40],
                       "upstream": [a for a, b, _ in ROADMAP_EDGES if b == n["id"]],
                       "downstream": [b for a, b, _ in ROADMAP_EDGES if a == n["id"]]})
     pct_of = {n["id"]: n["pct"] for n in nodes}
@@ -1463,7 +1495,7 @@ def _roadmap(tasks: list[dict[str, Any]]) -> dict[str, Any]:
 @app.get("/api/project")
 def project() -> dict[str, Any]:
     """Read-only: project statistics, the registry of all tasks and the roadmap, from git and the files alone."""
-    tasks = _registry(_radar())
+    tasks = _tasks_now()
     counts: dict[str, int] = {}
     for t in tasks:
         counts[t["status"]] = counts.get(t["status"], 0) + 1
@@ -1589,14 +1621,14 @@ def _plan() -> dict[str, Any]:
     return data
 
 
-LIVE_STATUS = {"Done": "DONE", "Planned": "PLANNED"}      # every other task status is drawn as in progress
+LIVE_STATUS = {"Done": "DONE", "Integrated": "DONE", "Planned": "PLANNED"}      # every other task status is drawn as in progress
 LIVE_PHASE = "S5"                                         # = PH-05 (ADR-089 (2)): the phase now being built
 
 
 def _plan_live(data: dict[str, Any]) -> dict[str, Any]:
     """What the hand-kept plan does not hold yet for the phase being built, read from git: its tasks as map items
     (marked live) and the phase's start and completion. The recorded rows are returned unchanged beside it."""
-    tasks = [t for t in _registry(_radar()) if t["phase"] == "PH-05" and t["kind"] != "stage"]
+    tasks = [t for t in _tasks_now() if t["phase"] == "PH-05" and t["kind"] != "stage"]
     known = {i["id"] for i in data["items"]}
     tasks = [t for t in tasks if t["id"] not in known]
     if not tasks:
@@ -1609,7 +1641,7 @@ def _plan_live(data: dict[str, Any]) -> dict[str, Any]:
             needs[b].append(src)
     items = [{"id": t["id"], "label": f"{t['id']} {t['title']}".strip(), "kind": "task",
               "status": LIVE_STATUS.get(t["base_status"], "ACTIVE"), "phase": LIVE_PHASE, "depends_on": needs[t["id"]],
-              "live": True, "task_status": t["status"]} for t in tasks]
+              "live": True, "task_status": t["status"], "pending": t["pending"]} for t in tasks]
     start = None
     try:
         first = _git("log", "--all", "--diff-filter=A", "--reverse", "--format=%cs", "--", "tasks/PH-05-GOV",
