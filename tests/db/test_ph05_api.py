@@ -1,5 +1,5 @@
-"""PH-05 contract lock through HTTP: the variant's compliance profile (built) and the locked WT-1 / WT-2 routes (501 until
-their work package builds them). Task PH-05-CONTRACT; FIXTURE data only."""
+"""PH-05 contract lock through HTTP: the variant's compliance profile (built) and the locked WT-1 routes (501 until
+WT-1 builds them; the WT-2 standards routes are built, tests/db/test_wp05_002_standards_api.py). Task PH-05-CONTRACT; FIXTURE data only."""
 
 import uuid
 
@@ -57,8 +57,6 @@ def test_the_compliance_profile_changes_and_mode_b_to_a_needs_a_decision(stack):
     ("GET", "/revisions/{r}/reviews", None),
     ("GET", "/revisions/{r}/approvals", None),
     ("GET", "/revisions/{r}/assumptions-of-use", None),                      # A1, ADR-092 section 2.5
-    ("GET", "/standards", None),
-    ("GET", "/standards/iso26262/1.0.0", None),
 ])
 def test_locked_routes_answer_not_implemented_until_built(stack, method, path, body):
     p = stack.call(method, path.format(r=uuid.uuid4()), 501, json=body)
