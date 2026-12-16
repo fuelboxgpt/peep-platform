@@ -10,6 +10,7 @@ worksheets
 tests
 packages/*
 !packages/fixtures
+!packages/standards
 tasks
 tools
 ui/node_modules

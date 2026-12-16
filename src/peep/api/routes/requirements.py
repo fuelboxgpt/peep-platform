@@ -43,7 +43,7 @@ def _alloc(s: Session) -> AllocationServiceImpl:
 
 
 def _rout(r: Requirement) -> RequirementOut:
-    return RequirementOut(**{k: getattr(r, k) for k in FIELDS})
+    return RequirementOut(id=r.id, **{k: getattr(r, k) for k in FIELDS})      # id: A1 (ADR-092 §2.6)
 
 
 def _aout(a: AllocationInfo) -> AllocationOut:

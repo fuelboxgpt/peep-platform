@@ -1,5 +1,5 @@
 """PH-05 locked routes of WT-1 (MOD-01 RBAC, MOD-14 trace links and V-model board, MOD-15 reviews and approvals) —
-task PH-05-CONTRACT (ADR-089 §2, §2a, §4, §8).
+task PH-05-CONTRACT (ADR-089 §2, §2a, §4, §8); SEooC assumptions of use added by amendment A1 (ADR-092 §2.5).
 
 Contract only: every route answers 501 NOT_IMPLEMENTED until WT-1 builds it (tasks/PH-05/STAGE_PLAN.md). WT-1 replaces
 the bodies, never the paths, methods, parameters or bodies (``peep.api.models_ph05``); a change of those is a contract
@@ -18,12 +18,17 @@ from peep.api.models_ph05 import (
     ApprovalIn,
     ApprovalOut,
     ApprovalPage,
+    AssumptionOfUseIn,
+    AssumptionOfUseOut,
+    AssumptionOfUsePage,
     MembershipOut,
     MembershipPage,
     MembershipRolesIn,
     ReviewRoundIn,
     ReviewRoundOut,
     ReviewRoundPage,
+    RevisionComplianceIn,
+    RevisionComplianceOut,
     TraceConfirmationIn,
     TraceConfirmationOut,
     TraceLinkIn,
@@ -37,6 +42,7 @@ from peep.shared.errors import PortError
 
 router = APIRouter(tags=["compliance"])
 WT1 = "(PH-05 WT-1; NEW, PH-05-CONTRACT)"
+WT1_A1 = "(PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)"
 
 
 def _todo(operation: str):
@@ -122,3 +128,39 @@ def list_approvals(revision_id: UUID, p: PageDep, s: SessionDep,
              summary=f"Sign off a work product (the caller is the approver) {WT1}")
 def create_approval(revision_id: UUID, body: ApprovalIn, s: SessionDep) -> ApprovalOut:
     _todo("create_approval")
+
+
+# ------------------------------------------------------------------ SEooC assumptions of use (A1, ADR-092 §2.5)
+@router.get("/revisions/{revision_id}/assumptions-of-use", response_model=AssumptionOfUsePage,
+            summary=f"List the SEooC assumptions of use of a revision {WT1_A1}")
+def list_assumptions_of_use(revision_id: UUID, p: PageDep, s: SessionDep,
+                            requirement_id: Annotated[UUID | None, Query()] = None) -> AssumptionOfUsePage:
+    _todo("list_assumptions_of_use")
+
+
+@router.post("/revisions/{revision_id}/assumptions-of-use", status_code=201, response_model=AssumptionOfUseOut,
+             summary=f"Record an assumption of use for a safety requirement (SEooC revisions only) {WT1_A1}")
+def create_assumption_of_use(revision_id: UUID, body: AssumptionOfUseIn, s: RevisionWriteDep,
+                             response: Response) -> AssumptionOfUseOut:
+    _todo("create_assumption_of_use")
+
+
+@router.put("/revisions/{revision_id}/assumptions-of-use/{aou_id}", response_model=AssumptionOfUseOut,
+            summary=f"Replace an assumption of use (records a change of the item) {WT1_A1}")
+def put_assumption_of_use(revision_id: UUID, aou_id: UUID, body: AssumptionOfUseIn, s: RevisionWriteDep,
+                          response: Response) -> AssumptionOfUseOut:
+    _todo("put_assumption_of_use")
+
+
+@router.delete("/revisions/{revision_id}/assumptions-of-use/{aou_id}", status_code=204,
+               summary=f"Delete an assumption of use of a DRAFT revision {WT1_A1}")
+def delete_assumption_of_use(revision_id: UUID, aou_id: UUID, s: RevisionWriteDep, response: Response) -> None:
+    _todo("delete_assumption_of_use")
+
+
+# ------------------------------------------------------------------ revision profile of pre-0029 revisions (A-17)
+@router.put("/revisions/{revision_id}/compliance-profile", response_model=RevisionComplianceOut,
+            summary=f"Set the UNKNOWN profile and ASIL level of a revision created before migration 0029 "
+                    f"(APPROVER, once) {WT1_A1}")
+def put_revision_compliance(revision_id: UUID, body: RevisionComplianceIn, s: SessionDep) -> RevisionComplianceOut:
+    _todo("put_revision_compliance")

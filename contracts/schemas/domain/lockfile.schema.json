@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://peep.local/contracts/schemas/domain/lockfile.schema.json",
-  "title": "Design-revision lockfile (S1 \u00a74.6, DRAFT 0.1.0)",
-  "description": "Header and sections A\u2013E. lockfile_hash = SHA-256 of canonical JSON (src/peep/shared/canonical.py) of the header (without the hash) and every section present. Section C holds exactly the method bindings the analysis plan requires; empty is valid when the plan is empty (GC-01, APPROVED). D empty without assignments. E (runtime pins, OD-06 APPROVED by DR-062) is present exactly when lockfile_schema is peep-lockfile/0.2; lockfiles generated before DR-062 are peep-lockfile/0.1 without E.",
+  "title": "Design-revision lockfile (S1 \u00a74.6, DRAFT 0.1.0; compliance pin: ADR-092)",
+  "description": "Header and sections A\u2013E. lockfile_hash = SHA-256 of canonical JSON (src/peep/shared/canonical.py) of the header (without the hash) and every section present. Section C holds exactly the method bindings the analysis plan requires; empty is valid when the plan is empty (GC-01, APPROVED). D empty without assignments. E (runtime pins, OD-06 APPROVED by DR-062) is present exactly when lockfile_schema is peep-lockfile/0.2 or peep-lockfile/0.3; lockfiles generated before DR-062 are peep-lockfile/0.1 without E. peep-lockfile/0.3 (PH-05 amendment A1, ADR-092 \u00a72.1) adds the compliance pin to the header: compliance_profile and asil_level in force for the revision (the variant's values when the draft was created, or the values an APPROVER set), written with the header and covered by lockfile_hash; asil_level is null exactly in GENERAL_PE and never defaulted in AUTOMOTIVE_ISO26262_ASPICE. 0.1 and 0.2 lockfiles carry no pin. A revision whose profile is UNKNOWN (created before migration 0029 and not yet set by an APPROVER) gets a peep-lockfile/0.2 lockfile, with section E and without a pin (OWNER-ANSWERS-R1 A-21): UNKNOWN has no 0.3 form and is never written as a value. 0.3 is written only when the revision has both values.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -27,7 +27,8 @@
         "lockfile_schema": {
           "enum": [
             "peep-lockfile/0.1",
-            "peep-lockfile/0.2"
+            "peep-lockfile/0.2",
+            "peep-lockfile/0.3"
           ]
         },
         "design_revision_id": {
@@ -43,6 +44,25 @@
         },
         "lockfile_hash": {
           "$ref": "../common/ids.schema.json#/$defs/sha256"
+        },
+        "compliance_profile": {
+          "description": "Compliance profile pinned at freeze (ADR-089 \u00a74 Pinning; ADR-092). Only in peep-lockfile/0.3.",
+          "enum": [
+            "GENERAL_PE",
+            "AUTOMOTIVE_ISO26262_ASPICE"
+          ]
+        },
+        "asil_level": {
+          "description": "Variant ASIL level pinned at freeze (ADR-090 item 1; ADR-092). null exactly in GENERAL_PE. Only in peep-lockfile/0.3.",
+          "enum": [
+            "QM",
+            "ASIL_A",
+            "ASIL_B",
+            "ASIL_C",
+            "ASIL_D",
+            "SEooC",
+            null
+          ]
         }
       }
     },
@@ -259,7 +279,10 @@
           "header": {
             "properties": {
               "lockfile_schema": {
-                "const": "peep-lockfile/0.2"
+                "enum": [
+                  "peep-lockfile/0.2",
+                  "peep-lockfile/0.3"
+                ]
               }
             }
           }
@@ -275,6 +298,87 @@
           "required": [
             "E"
           ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "properties": {
+              "lockfile_schema": {
+                "const": "peep-lockfile/0.3"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "header": {
+            "required": [
+              "compliance_profile",
+              "asil_level"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "header": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "compliance_profile"
+                  ]
+                },
+                {
+                  "required": [
+                    "asil_level"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "header": {
+            "required": [
+              "compliance_profile"
+            ],
+            "properties": {
+              "compliance_profile": {
+                "const": "AUTOMOTIVE_ISO26262_ASPICE"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "header": {
+            "properties": {
+              "asil_level": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "header": {
+            "properties": {
+              "asil_level": {
+                "type": "null"
+              }
+            }
+          }
         }
       }
     }

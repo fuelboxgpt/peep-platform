@@ -137,8 +137,13 @@ ROUTE_MAP = {
     ("POST", "/api/v1/revisions/{revision_id}/reviews"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-1 builds, 501 until then)",
     ("GET", "/api/v1/revisions/{revision_id}/approvals"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-1 builds, 501 until then)",
     ("POST", "/api/v1/revisions/{revision_id}/approvals"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-1 builds, 501 until then)",
-    ("GET", "/api/v1/standards"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-2 builds, 501 until then)",
-    ("GET", "/api/v1/standards/{package_id}/{version}"): "NEW PH-05-CONTRACT (ADR-090 item 7; WT-2 builds, 501 until then)",
+    ("GET", "/api/v1/revisions/{revision_id}/assumptions-of-use"): "NEW PH-05-CONTRACT amendment A1 (ADR-092 section 2.5; WT-1 builds, 501 until then)",
+    ("POST", "/api/v1/revisions/{revision_id}/assumptions-of-use"): "NEW PH-05-CONTRACT amendment A1 (ADR-092 section 2.5; WT-1 builds, 501 until then)",
+    ("PUT", "/api/v1/revisions/{revision_id}/assumptions-of-use/{aou_id}"): "NEW PH-05-CONTRACT amendment A1 (ADR-092 section 2.5; WT-1 builds, 501 until then)",
+    ("DELETE", "/api/v1/revisions/{revision_id}/assumptions-of-use/{aou_id}"): "NEW PH-05-CONTRACT amendment A1 (ADR-092 section 2.5; WT-1 builds, 501 until then)",
+    ("PUT", "/api/v1/revisions/{revision_id}/compliance-profile"): "NEW PH-05-CONTRACT amendment A1 (ADR-092 section 2.1, A-17; WT-1 builds, 501 until then)",
+    ("GET", "/api/v1/standards"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002-STANDARDS)",
+    ("GET", "/api/v1/standards/{package_id}/{version}"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002-STANDARDS)",
 }
 
 
