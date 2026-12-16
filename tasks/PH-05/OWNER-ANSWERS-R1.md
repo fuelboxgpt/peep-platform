@@ -36,3 +36,12 @@ owner's own statement and does not claim to be the ISO 26262-5 text.
 | WT-1 FND-010, WT-2 FND-002, WT-2 question 3, WT-3 FND-002, WT-3 D-5 (no local full suite) | The owner's answer of 2026-12-16 that the full suite in CI on the pull request is enough (`tasks/HANDOFF.md` 0-now C, being registered as ADR-091). CI must be green before each merge into `dev/PH-05`. |
 | WT-1 question 6 (gate findings under P1) | Kept under P1 for PH-05. The author and the reviewer agree. |
 | WT-3 D-3 (files outside the plan's list) | Accepted. They are needed and overlap with no other worktree. |
+
+## Later answers the same evening (owner, in chat, 2026-12-16)
+
+| ID | Question | Owner's answer |
+|---|---|---|
+| A-13 | Does ADR-091 (pull request 81) state the six working rules and the test policy as meant? | **Yes.** ADR-091 is merged. |
+| A-14 | May the coordinating session push `task/WT-2-STANDARDS` and open its pull request? The permission check had refused the fix session's push. | **Yes.** Pushed; pull request #85. |
+| A-15 | Does Fable rank above Opus for "reviewer tier ≥ author tier" (ADR-089 (5))? | **No. They are the same tier.** Opus reviews of Fable-authored work, and the reverse, are valid. ADR-089's model rule needs this line. |
+| A-16 | When should the dashboard (WT-4) round-1 findings be fixed? | **Now, in parallel.** Only `tools/orchestrator/` is touched. |
