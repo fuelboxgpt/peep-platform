@@ -65,6 +65,9 @@ const variant = (over: Record<string, unknown> = {}) => ({ variant_id: VID, prod
 const NOT_BUILT: [number, unknown] = [501, { code: "NOT_IMPLEMENTED", status: 501, detail: "FIXTURE not built" }];
 const REFUSED: [number, unknown] = [403, { code: "APPROVAL_POLICY_VIOLATION", status: 403, detail: "FIXTURE: the reviewer is the author" }];
 
+/** The stage sections of the board; the work products inside a stage are list items too, so they are left out. */
+const stageSections = (board: HTMLElement) => within(board).getAllByRole("listitem").filter((el) => el.tagName === "SECTION");
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.location.hash = ""; });
 
 describe("PH-05 routes", () => {
@@ -142,7 +145,7 @@ describe("V-model board", () => {
         confirmed_by: ME, rationale: "FIXTURE rationale", confirmed_at: "2026-12-16T03:00:00Z" }] });
     render(<VModelPage id={RID} />);
     const stages = await screen.findByRole("list", { name: "V-model stages" });
-    expect(within(stages).getAllByRole("listitem").length).toBe(7);
+    expect(stageSections(stages).length).toBe(7);
     expect(within(stages).getByText("⚠ 1 suspect out")).toBeTruthy();
     expect(within(stages).getByText("⚠ 1 suspect in")).toBeTruthy();
     expect(within(stages).getByText("ASIL not set")).toBeTruthy();       // a missing ASIL is said, not defaulted to QM
@@ -195,7 +198,7 @@ describe("V-model board", () => {
       [`/revisions/${RID}/trace-links`]: [200, page([])], "/standards": [200, page([])] });
     render(<VModelPage id={RID} />);
     expect(await screen.findByText(/the contract is "V-REQ, V-ARCH, V-DESIGN, V-IMPL, V-UNIT, V-INT, V-SYS"/)).toBeTruthy();
-    expect(within(screen.getByRole("list", { name: "V-model stages" })).getAllByRole("listitem").length).toBe(7);
+    expect(stageSections(screen.getByRole("list", { name: "V-model stages" })).length).toBe(7);
   });
   it("Mode A: the board says suspect links and reviews are information only (FND-009)", async () => {
     serve({ [`/revisions/${RID}/vmodel`]: [200, board({ compliance_profile: "GENERAL_PE", asil_level: null, release_blockers: [] })],

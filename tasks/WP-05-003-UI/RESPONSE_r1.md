@@ -28,6 +28,7 @@ Owner answers cited as "OWNER-ANSWERS-R1 A-nn" (`tasks/PH-05/OWNER-ANSWERS-R1.md
 | `python -m ruff check src tests migrations tools` (both times) | `All checks passed!` |
 | `PYTHONPATH=src python -m peep.api.openapi --check` (both times) | `openapi: up to date` |
 | `npm test` (vitest) | **not run here**: Node 20.11 cannot start jsdom (FND-001); CI only (A-12) |
+| CI `ui` job, PR #83, first run (run 49796704339) | vitest ran: `Tests 2 failed \| 149 passed (151)`, `Test Files 1 failed \| 6 passed (7)`. Both failures `expected 9 to be 7` at `wt3.ph05.test.tsx:145` (the author's round-0 board case) and `:198` (the new board-breach case): counting `listitem` inside the board also counted the two work-product `<li>` rows. Test fault, not a UI fault: the cases now count only the stage `<section>` items. Fixed in the next commit; the second CI run decides FND-001 |
 | `pytest -q` / `tests/contracts tests/golden` | **not run here**: the change touches no Python; CI on the pull request is the full run (ADR-091) |
 
 Merge: `origin/dev/PH-05` (`bbc9ace`) merged into `task/WT-3-UI` without conflict before the push.
