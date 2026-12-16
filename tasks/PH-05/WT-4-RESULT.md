@@ -67,6 +67,11 @@ Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-
   are not identified. That run was on the old base, which lacked two CI fixes to `tests/api/test_api_contract.py` and
   `tests/db/test_s2st_api.py` that `dev/PH-05` has; whether those were the two failures is not known. The container was
   removed. Earlier full runs in the records were on Linux with a local socket.
+  **Corrected 2026-12-16 (REV-WT-4-DASHBOARD-R1 FND-007; fix round 1):** "no full-suite result for this branch" is
+  overtaken. CI ran the full suite on pull request #76 and on pull request #77, both green (`scope`, `test (1)`,
+  `test (2)`, `test (3)`, `ui`, `stack` = SUCCESS), and the owner accepted CI on the pull request as the full-suite run
+  (ADR-091; DR-087 amendment). The 2 unnamed failures of the stopped local run were not identified; D-11 names the two
+  Windows-only failures.
 - **D-11 Two contract tests fail on this Windows computer, with or without this change.** After the rebase,
   `pytest -q tests/contracts tests/golden -n 4`: 1019 passed, 1 skipped, **2 failed** — both cases of
   `tests/contracts/test_ops_ci_timeout.py::test_a_hung_test_fails_with_a_traceback_instead_of_hanging`. The same test
@@ -76,6 +81,9 @@ Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-
 - **D-9 The recorded plan names an item it does not list:** in `tools/dashboard/status.py`, `S2-REL` depends on
   `OD-06`, which has no row in `GRAPH`. The file was not changed; the page says under the map that this one
   dependency is not drawn.
+  **Corrected 2026-12-16 (FND-007):** `OD-06` is listed in `status.py`, as a decision (`status.py:326`, APPROVED /
+  DONE, DR-062). What it lacks is a row in the item graph `GRAPH` that `S2-REL` (`status.py:392`) depends from. So the
+  plan does not name an item it does not list; it has a dependency on a decision that is not drawn as an item.
 - **D-10 Two sources, kept apart.** The item map and the planned-vs-actual chart show what is typed into `status.py`
   (last changed in git 2026-12-15); the 9-milestone roadmap, the task list and the radar are read from git. The two
   can disagree; the page labels each.
@@ -106,7 +114,7 @@ Mode: recorded worktree metadata if any; tasks before PH-05 are GENERAL_PE (ADR-
 
 ## 5. Not done
 
-- No completed full-suite run (D-6, D-8), none at all on the rebased branch. No push, no pull request. No independent
+- No completed local full-suite run (D-6, D-8; CI on pull requests #76 and #77 is green, see the D-8 correction). No push, no pull request. No independent
   review yet.
 
 ## 6. Round 2 — owner's list of confusions (2026-12-16), branch `task/WT-4-DASHBOARD-R2` off `dev/PH-05` `75dcce7`
