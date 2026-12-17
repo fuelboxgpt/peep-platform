@@ -13,6 +13,6 @@ def test_the_migration_chain_has_exactly_one_head():
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
-    assert script.get_heads() == ["0030"]          # WP-05-001-CORE-FIX1: 0030 (INSTALL_ROLES) revises 0029 (ADR-092 §3)
+    assert script.get_heads() == ["0031"]          # PH-05-STAGE-R1-FIX1: 0031 (A-53, A-56) revises 0030 (INSTALL_ROLES)
     chain = [r.revision for r in script.walk_revisions()]
-    assert chain[:11] == ["0030", "0029", "0028", "0027", "0026", "0025", "0024", "0023", "0020", "0016", "0014"]
+    assert chain[:12] == ["0031", "0030", "0029", "0028", "0027", "0026", "0025", "0024", "0023", "0020", "0016", "0014"]

@@ -11,7 +11,8 @@ other tagged work product. Each entry is one line ``<CODE>: <text>`` with a code
 PROFILE_UNKNOWN, SUSPECT_LINK, UNTAGGED, ASIL_MISSING (UNKNOWN is never defaulted: QM must be stated), NOT_REVIEWED,
 REVIEW_NOT_ACCEPTED, REVIEW_STALE, NO_INDEPENDENT_APPROVAL (a DECLARED round never counts, A-18), NO_SAFETY_APPROVAL,
 APPROVAL_REJECTED (the newest record of a role is REJECTED, FND-008), CHANGE_TRACKING_MISSING (a kind without change
-producer, FND-007). The gate applies when ``platform.revision_mode_b`` is true (Mode B, or UNKNOWN on a variant that is
+producer, FND-007: one line per such kind the revision holds at all — stage review R1 FND-003, owner answer A-54 — and
+one per link from, or tagged work product of, such a kind). The gate applies when ``platform.revision_mode_b`` is true (Mode B, or UNKNOWN on a variant that is
 or has been Mode B); in Mode A the list is empty.
 
 Trace gaps (reported, not blocking; WP-05-001-CORE N-06, PROPOSED link-type reading): for each tagged requirement,
@@ -98,16 +99,18 @@ def lowers(old: str | None, new: str | None) -> bool:
     return old is not None and (new is None or SAFETY_RANK.index(new) < SAFETY_RANK.index(old))
 
 
-def asil_basis(asil: str | None, level: str | None) -> str | None:
-    """ASSUMED when the revision's ASIL level is SEooC (the tag's asil is the assumed ASIL), ASSIGNED otherwise; None
-    when the tag has no asil (ADR-092 §2.5)."""
-    if asil is None:
+def asil_basis(asil: str | None, level: str | None, profile: str | None) -> str | None:
+    """ASSUMED when the revision's ASIL level is SEooC (the tag's asil is the assumed ASIL), ASSIGNED otherwise (another
+    Mode B level, or Mode A, which has no level); None when the tag has no asil (ADR-092 §2.5) or the revision's profile
+    and ASIL level are UNKNOWN (stage review R1 FND-011: whether the ASIL is assigned or assumed is not known then;
+    UNKNOWN is never defaulted)."""
+    if asil is None or profile is None:
         return None
     return "ASSUMED" if level == "SEooC" else "ASSIGNED"
 
 
-def _tags(c, revision: UUID, level: str | None) -> list[Tag]:
-    return [Tag(*r, asil_basis=asil_basis(r[5], level))
+def _tags(c, revision: UUID, level: str | None, profile: str | None) -> list[Tag]:
+    return [Tag(*r, asil_basis=asil_basis(r[5], level, profile))
             for r in c.execute(f"SELECT {_TAG_COLS} FROM wp2.work_product_tag WHERE design_revision_id = %s "
                                "ORDER BY entity_kind, entity_id", (revision,)).fetchall()]
 
@@ -120,9 +123,35 @@ def _labels(c, revision: UUID) -> dict[UUID, str]:
     return dict(rows.fetchall())
 
 
+def _untracked_content(c, revision: UUID) -> tuple[tuple[str, int], ...]:
+    """(kind, count) of the revision's registry entities of every CONTENT kind without a change producer (A-34, A-45,
+    A-54), by kind."""
+    return tuple((r[0], int(r[1])) for r in c.execute(
+        "SELECT e.kind, count(*) FROM platform.entity e JOIN platform.entity_kind k ON k.kind = e.kind "
+        "WHERE e.design_revision_id = %s AND k.mutability_class = 'CONTENT' AND NOT (e.kind = ANY (%s)) "
+        "GROUP BY e.kind ORDER BY e.kind", (revision, sorted(trace.TRACKED_KINDS))).fetchall())
+
+
 def _requirements(c, revision: UUID) -> list[UUID]:
     return [r[0] for r in c.execute("SELECT id FROM req.requirement WHERE design_revision_id = %s ORDER BY key",
                                     (revision,)).fetchall()]
+
+
+def sign_off_roles(asil: str | None) -> tuple[str, ...]:
+    """The sign-off roles the Mode B release gate needs on one work product (A-04; ADR-089 §4): an APPROVER always, and a
+    SAFETY_MANAGER too when its ASIL is A–D (QM, or no ASIL, needs none: ASIL_MISSING blocks that case on its own)."""
+    return ("APPROVER", "SAFETY_MANAGER") if asil in SAFETY_ASIL else ("APPROVER",)
+
+
+def _needed(mode_b: bool, tags: list[Tag], requirements: list[UUID]) -> dict[UUID, tuple[str, ...]]:
+    """The sign-off roles the gate needs, per subject it covers (every requirement, tagged or not, and every other tagged
+    work product); empty where the gate does not apply (``platform.revision_mode_b`` false: Mode A, or UNKNOWN on a
+    variant that never was Mode B). The gate (``_blockers``) and the sign-off list (``needed_for_release``, task review
+    PH-05-STAGE-R1-FIX1 r2 PR-007, owner answer (a) of 2026-12-18) both ask this."""
+    if not mode_b:
+        return {}
+    asil = {t.entity_id: t.asil for t in tags}
+    return {item: sign_off_roles(asil.get(item)) for item in [*requirements, *asil]}
 
 
 @dataclass(frozen=True)
@@ -137,6 +166,7 @@ class _Gate:
     requirements: list[UUID]
     states: dict[UUID, review.SubjectState]
     links: list[trace.TraceLink]
+    untracked: tuple[tuple[str, int], ...] = ()            # (kind, count): content without change producer (A-54)
 
     def label(self, kind: str, item: UUID) -> str:
         return self.labels.get(item) or f"{kind} {item}"
@@ -145,9 +175,9 @@ class _Gate:
 def _read(c, tenant: UUID, revision: UUID) -> _Gate:
     prof = trace.revision_profile_of(c, tenant, revision)
     profile, level = (prof[0], prof[1]) if prof else (None, None)
-    return _Gate(profile, level, trace.revision_mode_b(c, tenant, revision), _tags(c, revision, level),
+    return _Gate(profile, level, trace.revision_mode_b(c, tenant, revision), _tags(c, revision, level, profile),
                  _labels(c, revision), _requirements(c, revision), review.subject_states(c, revision),
-                 trace.links(c, revision))
+                 trace.links(c, revision), _untracked_content(c, revision))
 
 
 def _blockers(g: _Gate) -> list[str]:
@@ -157,6 +187,11 @@ def _blockers(g: _Gate) -> list[str]:
     if g.profile is None:
         out.append("PROFILE_UNKNOWN: the revision was created before migration 0029 and its profile and ASIL level are "
                    "UNKNOWN; a member holding APPROVER sets them (PUT /revisions/{revision_id}/compliance-profile)")
+    for kind, n in g.untracked:
+        # A-54 (A-34, A-45): every Mode B release is blocked while the design holds content of a kind without a change
+        # producer, tagged or not, linked or not: PEEP could not tell whether it changed after a review
+        out.append(f"CHANGE_TRACKING_MISSING: {kind} ({n} in this design) has no change producer, so PEEP cannot tell "
+                   "whether it changed after a review; a Mode B release waits for that producer (A-34, A-54)")
     for x in g.links:
         ends = f"{x.link_type} {g.label(x.source_kind, x.source_id)} -> {g.label(x.target_kind, x.target_id)}"
         if x.is_suspect:
@@ -166,6 +201,7 @@ def _blockers(g: _Gate) -> list[str]:
             out.append(f"CHANGE_TRACKING_MISSING: {ends}: {x.source_kind} has no change producer, so the link cannot be "
                        "marked suspect")
     tags = {t.entity_id: t for t in g.tags}
+    needed = _needed(g.mode_b, g.tags, g.requirements)
     items = [(tags[i].v_stage if i in tags else "", REQ, i) for i in g.requirements]
     items += [(t.v_stage, t.entity_kind, t.entity_id) for t in g.tags if t.entity_id not in set(g.requirements)]
     for stage, kind, item in sorted(items, key=lambda x: (V_STAGES.index(x[0]) if x[0] else -1, g.label(x[1], x[2]))):
@@ -189,14 +225,15 @@ def _blockers(g: _Gate) -> list[str]:
         if rv.verdict not in review.ACCEPTING:
             out.append(f"REVIEW_NOT_ACCEPTED: {name}: review round {rv.round} has verdict {rv.verdict}")
             continue
-        if not st.approved_by("APPROVER"):
+        if "APPROVER" in needed[item] and not st.approved_by("APPROVER"):
             why = (f"review round {rv.round} names a declared author (stored before migration 0029); a new round on "
                    "derived authors is needed" if rv.author_basis == "DECLARED"
                    else f"review round {rv.round} is not independent" if not rv.independent
+                   else f"the reviewer of round {rv.round} is now among the authors (A-53)" if not st.independent_now
                    else f"no current APPROVED sign-off by an APPROVER who is not an author on review round {rv.round}")
             out.append(f"NO_INDEPENDENT_APPROVAL: {name}: {why}")
-        if tag is not None and tag.asil in SAFETY_ASIL and not st.approved_by("SAFETY_MANAGER"):
-            out.append(f"NO_SAFETY_APPROVAL: {name} ({tag.asil}) needs a current APPROVED sign-off by a SAFETY_MANAGER "
+        if "SAFETY_MANAGER" in needed[item] and not st.approved_by("SAFETY_MANAGER"):
+            out.append(f"NO_SAFETY_APPROVAL: {name} ({tags[item].asil}) needs a current APPROVED sign-off by a SAFETY_MANAGER "
                        "who is not an author")
         for role in st.rejected_roles():
             out.append(f"APPROVAL_REJECTED: {name}: the newest {role} sign-off on review round {rv.round} is REJECTED")
@@ -235,6 +272,12 @@ def release_blockers(c, tenant: UUID, revision: UUID) -> list[str]:
     return _blockers(_read(c, tenant, revision))
 
 
+def sign_offs_needed(c, tenant: UUID, revision: UUID) -> dict[UUID, tuple[str, ...]]:
+    """The sign-off roles the Mode B RELEASE gate needs, per subject it covers (``_needed``); empty where it does not
+    apply. Call as ``peep_wp2``."""
+    return _needed(trace.revision_mode_b(c, tenant, revision), _tags(c, revision, None, None), _requirements(c, revision))
+
+
 def copy_rows(c, source: UUID, target: UUID, id_map: dict[UUID, UUID]) -> None:
     """Copy the work-product tags of a parent into its child draft (entity ids remapped; review FND-001 b). Call as
     ``peep_wp2`` after every module copied its registry rows."""
@@ -260,7 +303,9 @@ class VModelServiceImpl:
         REQ_SCHEMA_INVALID (unknown stage; a base practice without its process group), RESOURCE_NOT_FOUND (the entity
         is not of this revision and kind), STATUS_NOT_PERMITTED (AI actor); Mode B: APPROVAL_POLICY_VIOLATION (the
         caller lacks AUTHOR, A-30; lowers an ASIL without APPROVER, A-25). A changed ASIL is recorded in
-        ``wp2.work_product_tag_change`` and makes a review round that judged another ASIL STALE (A-25).
+        ``wp2.work_product_tag_change`` and makes a review round that judged another ASIL STALE (A-25); its writer
+        becomes an author of the work product (database, migration 0031, A-53), so in Mode B never its reviewer or
+        approver.
         """
         ctx.with_budget(10).check("put_work_product_tag")
         if ctx.actor.kind == ActorKind.AI:
@@ -296,8 +341,9 @@ class VModelServiceImpl:
                 f"process_group = EXCLUDED.process_group, base_practice = EXCLUDED.base_practice, asil = EXCLUDED.asil "
                 f"RETURNING {_TAG_COLS}",
                 (self.tenant, revision, entity_id, entity_kind, v_stage, process_group, base_practice, asil)).fetchone()
-            level = c.execute("SELECT platform.revision_asil_level(%s,%s)", (self.tenant, revision)).fetchone()[0]
-            return Tag(*row, asil_basis=asil_basis(row[5], level))
+            prof = trace.revision_profile_of(c, self.tenant, revision)
+            profile, level = (prof[0], prof[1]) if prof else (None, None)
+            return Tag(*row, asil_basis=asil_basis(row[5], level, profile))
 
     def board(self, ctx: CallContext, revision: UUID) -> Board:
         """The seven stages in V order with their tagged work products. Timeout: 10 s. Errors: REVISION_NOT_FOUND."""

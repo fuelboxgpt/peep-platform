@@ -13,8 +13,9 @@ without one has the fingerprint of its kind and id: it never changes, so the Mod
 item and every review of it as ``CHANGE_TRACKING_MISSING`` (review FND-007) instead of treating it as confirmed.
 
 Authors (A-02). Each producer records ``CREATED`` when it creates a CONTENT item that can be a review subject; every
-change record names its changer (``CHANGED``, written by the database); a child draft inherits its parent's authors
-(``INHERITED``). The derived authors of a subject are the distinct users of its rows in the revision.
+change record names its changer (``CHANGED``, written by the database); every change of a work product's ASIL names its
+writer (``ASIL_CHANGED``, written by the database from the tag-change record, migration 0031, A-53); a child draft
+inherits its parent's authors (``INHERITED``). The derived authors of a subject are the distinct users of its rows in the revision.
 
 Mode rules come from ``platform.revision_mode_b``: the revision's pinned profile, and for a revision whose profile is
 UNKNOWN the Mode B rules when its variant is or has been Mode B (ADR-092 §2.1). Mode A (GENERAL_PE): links are marked
@@ -176,6 +177,22 @@ def authors(c, revision: UUID, item: UUID) -> list[UUID]:
                                     "AND entity_id = %s ORDER BY user_id", (revision, item)).fetchall()]
 
 
+def authors_by_item(c, revision: UUID) -> dict[UUID, frozenset[UUID]]:
+    """The derived authors of every item of the revision that has any (one read for a list of review rounds)."""
+    out: dict[UUID, set[UUID]] = {}
+    for item, user in c.execute("SELECT DISTINCT entity_id, user_id FROM wp2.work_product_author "
+                                "WHERE design_revision_id = %s", (revision,)).fetchall():
+        out.setdefault(item, set()).add(user)
+    return {k: frozenset(v) for k, v in out.items()}
+
+
+def content_author_known(c, revision: UUID, item: UUID) -> bool:
+    """A creator, changer or inheritor of the item's content is recorded — not only writers of its ASIL (A-53 makes them
+    authors too, but they say nothing of who wrote the content; N-04). Mode B reviews only such an item."""
+    return c.execute("SELECT 1 FROM wp2.work_product_author WHERE design_revision_id = %s AND entity_id = %s "
+                     "AND basis <> 'ASIL_CHANGED' LIMIT 1", (revision, item)).fetchone() is not None
+
+
 def check_retrace(c, tenant: UUID, revision: UUID, actor: UUID, *, link_id: UUID | None = None,
                   item_ids: list[UUID] | None = None, what: str) -> list[tuple[UUID, UUID]]:
     """Mode B rule for removing a suspect link (by deleting it, or an item at one of its ends, or an item whose delete
@@ -243,12 +260,16 @@ def copy_rows(c, tenant: UUID, source: UUID, target: UUID, id_map: dict[UUID, UU
     """Copy MOD-14's rows of a parent into its child draft, after every module copied its registry rows: authors
     (as INHERITED), trace links, and the change records that keep a link suspect in the copy (WP-05-001-CORE N-03).
     Call as ``peep_wp2``."""
-    for kind, item, user in c.execute("SELECT DISTINCT entity_kind, entity_id, user_id FROM wp2.work_product_author "
-                                      "WHERE design_revision_id = %s ORDER BY 1, 2, 3", (source,)).fetchall():
+    # a user who only wrote the item's ASIL in the parent stays an ASIL writer in the child (ASIL_CHANGED, A-53): it
+    # names no author of the content, so an item of a kind without producer stays REVIEW_AUTHOR_UNKNOWN (N-04)
+    for kind, item, user, asil_only in c.execute(
+            "SELECT entity_kind, entity_id, user_id, bool_and(basis = 'ASIL_CHANGED') FROM wp2.work_product_author "
+            "WHERE design_revision_id = %s GROUP BY 1, 2, 3 ORDER BY 1, 2, 3", (source,)).fetchall():
         if item in id_map:
             c.execute("INSERT INTO wp2.work_product_author (tenant_id, id, design_revision_id, entity_kind, entity_id, "
-                      "user_id, basis) VALUES (%s,%s,%s,%s,%s,%s,'INHERITED')",
-                      (tenant, uuid.uuid4(), target, kind, id_map[item], user))
+                      "user_id, basis) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                      (tenant, uuid.uuid4(), target, kind, id_map[item], user,
+                       "ASIL_CHANGED" if asil_only else "INHERITED"))
     parent_links = links(c, source)
     for x in parent_links:              # a new link starts confirmed at the parent's confirmed fingerprint
         c.execute("INSERT INTO wp2.trace_link (tenant_id, id, design_revision_id, link_type, source_kind, source_id, "

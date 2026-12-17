@@ -69,8 +69,16 @@ def _norm(name: str) -> str:
 def bootstrap(conn: psycopg.Connection, cfg: LocalIdentityConfig) -> bool:
     """Create the local tenant, organisation and user account once (install step). Returns True when it wrote rows.
 
-    Idempotent: a second run with the same configuration writes nothing. A run with a different configuration for an
-    existing tenant is refused (the install is not silently re-bound to another account).
+    Idempotent: a second run with the same configuration writes nothing. A configured user id that is already bound to
+    another account (another Windows user name or sign-in mode) is refused (the install is not silently re-bound to
+    another account).
+
+    A run with a **different** user id for an existing tenant is not refused: it creates a second user account whose
+    home tenant is that tenant (no membership, no roles; it becomes a member only when an ADMINISTRATOR adds it through
+    the members route). This is possible but **not supported in PH-05**: PEEP offers no way to add a second person in
+    this phase (owner answer A-58, 2026-12-17; a later phase). The PH-05 browser test uses it on the CI runner only, to
+    start its second FIXTURE person (task PH-05-STAGE-R1-FIX1 N-01; owner 2026-12-18, review r1 PR-003: wording
+    corrected, behaviour unchanged).
     """
     with unit_of_work(conn, "peep_identity", cfg.tenant_id) as c:
         user = c.execute("SELECT display_name, auth_mode FROM platform.user_account WHERE user_id = %s",

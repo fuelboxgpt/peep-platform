@@ -24,11 +24,11 @@ contract amendments drafted in another task; not merged when this round was writ
 |---|---|---|
 | N-01 | `ui/src/route.ts` and `ui/src/App.tsx` edited for the two new pages | Accepted by the owner (D-3) |
 | N-02 | "V-model" column in the designs table of `ui/src/pages/Variant.tsx` | Accepted by the owner (D-3) |
-| N-03 | Trace "matrix" is a link table (one row per link), not a source × target grid | PROPOSED |
-| N-04 | The review form blocks an accepting verdict with a Blocker / Major finding before posting (server stays the authority) | PROPOSED |
-| N-05 | No `ui/e2e/ph05*` until WP-05-001-CORE (WT-1) merges | PROPOSED |
-| N-06 | Compliance mode of the work package stated in `TASK_BRIEF.md` §1 (shows both modes; keeps the Mode B record rules) | PROPOSED — the owner gave no mode for this work package |
-| N-07 | The review file keeps the reviewer's name `REV-WT-3-R1.md` after the move (content unchanged; the orchestrator reads any `REV-*-R*.md` in the folder) | PROPOSED |
+| N-03 | Trace "matrix" is a link table (one row per link), not a source × target grid | **APPROVED** (owner, 2026-12-17, as built; OWNER-ANSWERS-R1 A-57) — was PROPOSED |
+| N-04 | The review form blocks an accepting verdict with a Blocker / Major finding before posting (server stays the authority) | **APPROVED** (owner, 2026-12-17, as built; OWNER-ANSWERS-R1 A-57) — was PROPOSED |
+| N-05 | No `ui/e2e/ph05*` until WP-05-001-CORE (WT-1) merges | PROPOSED — overtaken: the owner answered A-52 "Build it" (2026-12-18); `ui/e2e/ph05.spec.ts` is built in PH-05-STAGE-R1-FIX1, whose N-08 proposes closing this row |
+| N-06 | Compliance mode of the work package stated in `TASK_BRIEF.md` §1 (shows both modes; keeps the Mode B record rules) | **APPROVED** (owner, 2026-12-17, as built; OWNER-ANSWERS-R1 A-57) — was PROPOSED, the owner gave no mode for this work package |
+| N-07 | The review file keeps the reviewer's name `REV-WT-3-R1.md` after the move (content unchanged; the orchestrator reads any `REV-*-R*.md` in the folder) | **APPROVED** (owner, 2026-12-17, as built; OWNER-ANSWERS-R1 A-57) — was PROPOSED |
 | N-08 | Fix round 1 changes files of the plan's list only (`ui/src/components/ph05/*`, `ui/src/*.ph05.test.tsx`) and records under `tasks/WP-05-003-UI/` | — |
 
 ## Fix round 2 (amendment A1, ADR-092) — author's choices (N-10 … N-15 approved as built by the owner 2026-12-17, A-44)

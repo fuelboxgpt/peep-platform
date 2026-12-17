@@ -218,6 +218,9 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
     the local bootstrap with the account and recorded once; an account whose home tenant is another tenant or not
     recorded is not added (403 `ROLE_CHANGE_REFUSED`, service and trigger). Existing members are not affected.
   - LOCAL_SINGLE_USER has no membership row and so has no person member (Proposal for the count).
+    *Note 2026-12-18 (PH-05-STAGE-R1-FIX1, stage review R1 FND-009; the sentence above is kept as written): since
+    0029 / 0030 the install commands `administrator` and `roles` give the single-user account a membership row; it
+    counts as one person member once its kind is recorded as PERSON, so Mode B still needs a second person (A-22).*
   - The variant route and variant creation are built today, so WT-1 builds the refusal and adapts the tests that
     switch a variant to Mode B under LOCAL_SINGLE_USER (`tests/db/test_ph05_api.py`). The creation body `VariantIn`
     and `CompliancePolicyIn` both state the refusal.
@@ -237,6 +240,29 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
   - Note (ADR-095, owner 2026-12-17): migration 0030 adds a third record type, `INSTALL_ROLES`, with no changer. It
     is written by `python -m peep.identity.install roles` and accepted only on a `LOCAL_SINGLE_USER` install with
     exactly one account. `INSTALL`, `MEMBER` and the route rule above are unchanged.
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1, stage review R1 FND-009): so after 0030 `changed_by` is NULL for
+    `basis` `INSTALL` **and** `INSTALL_ROLES` (constraint `role_change_changer_check`), not "only for `INSTALL`" as the
+    first bullet of this item says; that bullet is kept as written. ADR-090 item 2 stays as history.*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1; owner answers A-53, A-56; migration 0031): the writer of a change of a work
+    product's ASIL is recorded as one of its authors (`wp2.work_product_author` basis `ASIL_CHANGED`), so in Mode B
+    that person is neither its reviewer nor its approver; an item whose only recorded author wrote its ASIL stays
+    `REVIEW_AUTHOR_UNKNOWN`. A user account's `auth_mode` is recorded once (`RECORD_IMMUTABLE`).*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1 fix round r1; owner answer (a) to task review r1 PR-002): `ReviewRoundOut`
+    gains `independent_now` — `independent`, and the reviewer is not among the subject's derived authors now. The stored
+    `independent` keeps its meaning; the Mode B gate counts the latest round only while `independent_now` is true, and
+    the Reviews page and the V-model board show "Not independent now" (register RC-206; task decisions N-13, N-14).*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1 fix round r1; owner answer (a) to task decision N-15): `ApprovalOut` gains
+    `counts_now` — the gate's own rule for that sign-off (newest record of its role on the latest round, `APPROVED`, not
+    stale, the round independent now, the approver not among the subject's authors then or now). `decision` and
+    `stale` keep their meaning; the sign-off list and the V-model board show "Sign-off does not count now" in Mode B
+    (register RC-207).*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1 fix round r2; owner answer (a) to task review r2 PR-007): `ApprovalOut` gains
+    `needed_for_release` — the gate needs this record: the gate applies to the revision (`platform.revision_mode_b`),
+    the subject is a requirement or a tagged work product, the role is APPROVER (or SAFETY_MANAGER on an ASIL A–D
+    subject), and it is the newest record of its role on the latest round; the same rule the gate's `_blockers` applies.
+    "Sign-off does not count now" is shown only for a needed, `APPROVED`, not stale sign-off with `counts_now` false, so
+    the screen marks a sign-off only where the release-blocker list has a line for it; the note above ("in Mode B") is
+    kept as written (register RC-208; task decision N-16).*
 
 ### 2.4 A-04 — what the Mode B RELEASE gate covers (FND-005, FND-006)
 

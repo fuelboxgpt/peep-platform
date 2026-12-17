@@ -227,12 +227,19 @@ export type ReviewFinding = { finding_id: string; severity: Severity; statement:
 export type ReviewRoundIn = { subject_kind: string; subject_id: string; round: number; review_ref?: string;
   verdict: Verdict; summary?: string; findings: { finding_id: string; severity: Severity; statement: string; required_fix?: string }[] };
 export type ReviewRound = { id: string; revision_id: string; subject_kind: string; subject_id: string; subject_fingerprint: string;
-  round: number; review_ref: string | null; author_ids: string[]; author_basis: AuthorBasis; reviewer_id: string; independent: boolean; verdict: Verdict;
+  round: number; review_ref: string | null; author_ids: string[]; author_basis: AuthorBasis; reviewer_id: string; independent: boolean;
+  /** independent, and the reviewer is not among the authors now (A-53; task review PH-05-STAGE-R1-FIX1 r1 PR-002) */
+  independent_now: boolean; verdict: Verdict;
   summary: string | null; findings: ReviewFinding[]; reviewed_at: string };
 export type ApprovalIn = { subject_kind: string; subject_id: string; review_id?: string; approval_role: ApprovalRole;
   decision: Decision; rationale?: string };
 export type Approval = { id: string; revision_id: string; subject_kind: string; subject_id: string; review_id: string | null;
-  approver_id: string; approval_role: ApprovalRole; decision: Decision; rationale: string | null; decided_at: string; stale: boolean };
+  approver_id: string; approval_role: ApprovalRole; decision: Decision; rationale: string | null; decided_at: string; stale: boolean;
+  /** the Mode B release gate counts this sign-off now (PH-05-STAGE-R1-FIX1 N-15) */
+  counts_now: boolean;
+  /** the Mode B release gate needs this sign-off: it applies, the role is needed on the subject, and this is the newest
+   *  record of its role on the latest round (task review PH-05-STAGE-R1-FIX1 r2 PR-007) */
+  needed_for_release: boolean };
 export type StandardSummary = { package_id: "iso26262" | "aspice"; version: string; title: string; edition: string; content_hash: string };
 export type StandardWorkProduct = { work_product_id: string; name: string; clause_refs: string[]; process_group: ProcessGroup | null };
 export type Standard = StandardSummary & { clauses: { clause_id: string; title: string; work_products: string[] }[];
@@ -243,7 +250,10 @@ export type RevisionComplianceIn = { compliance_profile: ComplianceProfile; asil
 export type RevisionCompliance = { revision_id: string; compliance_profile: ComplianceProfile | null; asil_level: AsilLevel | null;
   basis: ProfileBasis; set_by: string | null; set_at: string | null; rationale: string | null; decision_ref: string | null };
 export type AssumptionOfUseIn = { key: string; requirement_id: string; statement: string };
-export type AssumptionOfUse = AssumptionOfUseIn & { id: string; revision_id: string; created_by: string; created_at: string };
+/** `flagged_for_review` (A-32; AssumptionOfUseOut): copied into a child draft whose ASIL level is no longer SEooC — kept as
+ *  a record, never changed there, only deleted. */
+export type AssumptionOfUse = AssumptionOfUseIn & { id: string; revision_id: string; created_by: string; created_at: string;
+  flagged_for_review: boolean };
 /** The fields of RequirementOut the PH-05 screens use; `id` is the requirement's entity id (A1, ADR-092 §2.6, A-06). */
 export type RequirementRef = { id: string; key: string; statement: string };
 

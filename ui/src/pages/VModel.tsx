@@ -1,6 +1,6 @@
 // PH-05 (WT-3): the V-model page of a design: the design's own compliance profile (A1: with the APPROVER's set action
 // while it is UNKNOWN), release blockers and trace gaps, the seven-stage board, the trace link matrix, the SEooC
-// assumptions of use, and the work products the loaded standards name.
+// assumptions of use (and the flagged ones of a former SEooC), and the work products the loaded standards name.
 import { get, ph05, type Revision, type SessionInfo, type Variant } from "../api";
 import { Crumbs, ErrorBox, StateBadge, useLoad } from "../common";
 import { Assumptions } from "../components/ph05/Assumptions";
@@ -18,6 +18,10 @@ export function VModelPage({ id }: { id: string }) {
   const variant = useLoad(() => (vid ? get<Variant>(`/variants/${vid}`) : Promise.resolve(null)), "variant-of:" + (vid ?? ""));
   const board = useLoad(() => ph05.board(id), "vmodel:" + id);
   const links = useLoad(() => ph05.traceLinks(id), "trace-links:" + id);
+  // the review rounds, for the "not independent now" mark on the board (task review PH-05-STAGE-R1-FIX1 r1 PR-002)
+  const rounds = useLoad(() => ph05.reviews(id), "reviews:" + id);
+  // the sign-offs, for the "sign-off does not count now" mark (owner answer (a) to N-15)
+  const approvals = useLoad(() => ph05.approvals(id), "approvals:" + id);
   // the design's requirements by entity id (RequirementOut.id, A-06): names of link ends that are not on the board
   const reqs = useLoad(() => ph05.requirements(id), "vmodel-reqs:" + id);
   const session = useLoad(() => get<SessionInfo>("/session"), "session");
@@ -25,7 +29,7 @@ export function VModelPage({ id }: { id: string }) {
   const b = board.data;
   const rules = rulesOf(b?.compliance_profile);
   const people = new Map((members.data ?? []).map((m) => [m.user_id, m.display_name]));
-  const reloadAll = () => { board.reload(); links.reload(); };
+  const reloadAll = () => { board.reload(); links.reload(); rounds.reload(); approvals.reload(); };
   return (
     <section>
       <Crumbs>
@@ -52,7 +56,9 @@ export function VModelPage({ id }: { id: string }) {
           )}
           <RevisionProfile board={b} variant={variant.data} me={session.data?.user_id ?? null} members={members.data}
             membersError={members.error} onChanged={reloadAll} />
-          <StageBoard board={b} />
+          <Refusal error={rounds.error} />
+          <Refusal error={approvals.error} />
+          <StageBoard board={b} rounds={rounds.data} approvals={approvals.data} />
           {rules !== "A" && (
             <>
               <h2>Trace gaps</h2>
@@ -69,7 +75,9 @@ export function VModelPage({ id }: { id: string }) {
       {links.data && <TraceMatrix revisionId={id} links={links.data} board={b}
         requirements={reqs.data ?? []} onChanged={reloadAll} />}
 
-      {b && b.asil_level === "SEooC" && rev.data && <Assumptions rev={rev.data} reloadRev={rev.reload} people={people} />}
+      {/* shown on a SEooC design, and on any design that holds assumptions of use: a child draft of a former SEooC keeps
+          them flagged for review until they are deleted (A-32; stage review R1 FND-005) */}
+      {b && rev.data && <Assumptions rev={rev.data} seooc={b.asil_level === "SEooC"} reloadRev={rev.reload} people={people} />}
 
       <h2>Work products named by the standards</h2>
       <p className="muted small">Taken as they are from the loaded standard packages. The packages give a process group, not a

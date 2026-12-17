@@ -146,7 +146,8 @@ def _audit(c, tenant: UUID, actor_id: UUID, actor_kind: str, user_id: UUID, corr
 # ---------------------------------------------------------------------- install-time operations (no route)
 def install_administrator(conn: psycopg.Connection, tenant: UUID, user_id: UUID) -> Member:
     """Grant ADMINISTRATOR to the first holder of the tenant (ADR-092 §2.3, install). Refused with ROLE_CHANGE_REFUSED
-    once the tenant has an APPROVER or ADMINISTRATOR. The user's other roles, if any, are kept."""
+    once the tenant has an APPROVER or ADMINISTRATOR. The user's other roles, if any, are kept. Recorded as a
+    ``platform.role_change`` of basis INSTALL and a SET_MEMBERSHIP_ROLES audit event whose actor is the account itself."""
     with unit_of_work(conn, "peep_identity", tenant) as c:
         user = c.execute("SELECT display_name FROM platform.user_account WHERE user_id = %s", (user_id,)).fetchone()
         if user is None:
@@ -158,6 +159,9 @@ def install_administrator(conn: psycopg.Connection, tenant: UUID, user_id: UUID)
                         (tenant, user_id)).fetchone()
         roles = _ordered(set(old[0] if old else ()) | {"ADMINISTRATOR"})
         _record(c, tenant, user_id, None, "INSTALL", roles)
+        # every install-time role change writes its audit event too, as install_roles does (stage review R1 FND-012);
+        # the actor is the account itself, the person at the PC
+        _audit(c, tenant, user_id, ActorKind.USER.value, user_id, uuid.uuid4())
     return Member(user_id, user[0], roles)
 
 
@@ -176,7 +180,7 @@ def install_roles(conn: psycopg.Connection, tenant: UUID, user_id: UUID, roles: 
     _check_role_names(roles)
     stored = _ordered(roles)
     with unit_of_work(conn, "peep_identity", tenant) as c:
-        user = c.execute("SELECT display_name, auth_mode FROM platform.user_account WHERE user_id = %s",
+        user = c.execute("SELECT display_name, auth_mode, home_tenant_id FROM platform.user_account WHERE user_id = %s",
                          (user_id,)).fetchone()
         if user is None:
             raise PortError("RESOURCE_NOT_FOUND", f"user {user_id} not found", details={"kind": "user", "id": str(user_id)})
@@ -186,6 +190,12 @@ def install_roles(conn: psycopg.Connection, tenant: UUID, user_id: UUID, roles: 
         accounts = {r[0] for r in c.execute(
             "SELECT user_id FROM platform.user_account WHERE home_tenant_id = %s "
             "UNION SELECT user_id FROM platform.membership WHERE tenant_id = %s", (tenant, tenant)).fetchall()}
+        if not accounts and user[2] is None:
+            # an install created before migration 0029: the account has no recorded tenant and no membership yet, so
+            # the tenant has no account at all (stage review R1 FND-008); `administrator` makes it the first member
+            raise _refused("the account has no recorded tenant and is not a member yet (an install created before "
+                           "migration 0029); run `python -m peep.identity.install administrator` first, then `roles`",
+                           accounts=0)
         if accounts != {user_id}:
             e = _refused("the install command changes roles only when the tenant has exactly one user account "
                          "(accounts of the tenant plus members)", accounts=len(accounts))

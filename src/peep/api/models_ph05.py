@@ -193,8 +193,9 @@ class WorkProductTagOut(BaseModel):
     base_practice: str | None
     asil: Asil | None
     asil_basis: AsilBasis | None = Field(description="ASSUMED when the revision's pinned ASIL level is SEooC (the tag's "
-                                         "asil is the SEooC's assumed ASIL), ASSIGNED otherwise; None when asil is None "
-                                         "(A1, ADR-092 §2.5)")
+                                         "asil is the SEooC's assumed ASIL), ASSIGNED otherwise; None when asil is None, "
+                                         "or while the revision's profile and ASIL level are UNKNOWN (A1, ADR-092 §2.5; "
+                                         "UNKNOWN is never defaulted, PH-05 stage review R1 FND-011)")
 
 
 class VModelItemOut(BaseModel):
@@ -298,6 +299,11 @@ class ReviewRoundOut(BaseModel):
     reviewer_id: UUID
     independent: bool = Field(description="author_basis is DERIVED, author_ids is not empty and reviewer_id is not "
                               "among them; a DECLARED round is never independent (A-18)")
+    independent_now: bool = Field(description="independent, and reviewer_id is not among the subject's derived authors "
+                                  "now: false once the reviewer has written the subject's content or its ASIL after the "
+                                  "round, even if changed back (A-53). independent keeps what was recorded with the "
+                                  "round; the Mode B release gate counts the latest round only while independent_now is "
+                                  "true (owner answer 2026-12-18 to task review PH-05-STAGE-R1-FIX1 r1 PR-002)")
     verdict: Verdict
     summary: str | None
     findings: list[ReviewFindingOut]
@@ -334,6 +340,23 @@ class ApprovalOut(BaseModel):
     rationale: str | None
     decided_at: datetime
     stale: bool = Field(description="The subject changed after the review the approval rests on (P.2 ST-6)")
+    counts_now: bool = Field(description="The Mode B release gate counts this sign-off now: the newest record of its "
+                             "role on the subject's latest review round, APPROVED, not stale, the round independent "
+                             "now, and the approver not among the subject's authors then or now (false once the "
+                             "approver has written the subject's content or its ASIL after signing, even if changed "
+                             "back, A-53). decision and stale keep what was recorded (owner answer (a) of 2026-12-18 "
+                             "to PH-05-STAGE-R1-FIX1 N-15). Computed in every mode; it matters only where "
+                             "needed_for_release is true")
+    needed_for_release: bool = Field(description="The Mode B release gate needs this sign-off: the gate applies to the "
+                                     "revision (its profile is Mode B, or UNKNOWN on a variant that is or has been Mode "
+                                     "B), the subject is a requirement or a tagged work product, the role is APPROVER, "
+                                     "or SAFETY_MANAGER on a subject whose ASIL is ASIL_A to ASIL_D, and this is the "
+                                     "newest record of its role on the subject's latest review round. False in Mode A, "
+                                     "on an UNKNOWN revision of a variant that never was Mode B, for a SAFETY_MANAGER "
+                                     "sign-off of a QM item and for a replaced record. A needed APPROVED sign-off that "
+                                     "is not stale and does not count now has a release blocker (NO_INDEPENDENT_APPROVAL "
+                                     "or NO_SAFETY_APPROVAL) (task review PH-05-STAGE-R1-FIX1 r2 PR-007, owner answer "
+                                     "(a) of 2026-12-18)")
 
 
 class ApprovalPage(BaseModel):

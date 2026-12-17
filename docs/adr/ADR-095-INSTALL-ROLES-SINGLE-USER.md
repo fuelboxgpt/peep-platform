@@ -40,11 +40,15 @@ SAFETY_MANAGER. The install command grants only ADMINISTRATOR, and A-03 forbids 
 
 ## 4. Builder choices (PROPOSED, `tasks/WP-05-001-CORE-FIX1/DECISIONS.md`)
 
-These stay PROPOSED until the owner decides them:
+These stay PROPOSED until the owner decides them (*note 2026-12-18: N-01 … N-05 were approved as built by the owner on
+2026-12-17, OWNER-ANSWERS-R1 A-57; N-06 stays PROPOSED with its reason corrected*):
 
 - N-01: the audit actor is the account itself.
 - N-02: a repeated run writes another record.
 - N-03: refusals print `refused: <CODE>: <message>` and exit 1.
 - N-04: role names are taken exactly as typed.
 - N-05: helpers are shared with `set_roles`.
-- N-06: the A-26 check is kept although it cannot be reached on a single-user install.
+- N-06: the A-26 check is kept ~~although it cannot be reached on a single-user install~~. *Corrected 2026-12-18
+  (PH-05-STAGE-R1-FIX1, stage review R1 FND-006): it is reached on an install upgraded from before 0029 that already
+  had a Mode B variant and whose one account has no recorded kind; it then refuses REVIEWER, APPROVER and
+  SAFETY_MANAGER with its own message (test `test_fnd_006_…` in `tests/db/test_ph05_stage_r1_fix1.py`).*

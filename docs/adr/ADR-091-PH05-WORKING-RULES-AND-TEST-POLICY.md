@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED (owner, 2026-12-16, stated in chat: the six working rules of §2 B, and "yes, CI is enough" to the test policy of §2 C; recorded from `tasks/HANDOFF.md` section 0-now parts B and C, whose wording is the owner's words condensed. Whether this record states them correctly is for the owner to confirm; see §4) |
+| Status | APPROVED (owner, 2026-12-16, stated in chat: the six working rules of §2 B, and "yes, CI is enough" to the test policy of §2 C; recorded from `tasks/HANDOFF.md` section 0-now parts B and C, whose wording is the owner's words condensed. Whether this record states them correctly is for the owner to confirm; see §4. **Confirmed 2026-12-17: the owner answered "Yes" to OWNER-ANSWERS-R1 A-13 (the record states the six working rules and the test policy as meant); note added by PH-05-STAGE-R1-FIX1, stage review R1 FND-013 b**) |
 | Owner | Owner |
 | Source / where specified | Owner statements in chat of 2026-12-16 (PH-05 wave built, reviews and merges pending), condensed in `tasks/HANDOFF.md` 0-now parts B and C; `tasks/PH-05/STAGE_PLAN.md` (3); ADR-089 §6a and owner answer Q4 a; DR-087 and owner answer OPS-CI-FAST Q3 a; DR-061 (independent reviews) |
 | Amends | `tasks/PH-05/STAGE_PLAN.md` (3) ("owner approves PR and merge" per task); ADR-089 owner answer Q4 a (push, pull request and merge need the owner; applies now to `main` only); DR-087 (full suite locally before every code commit) |

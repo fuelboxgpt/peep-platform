@@ -12,7 +12,7 @@ import { names } from "./components/ph05/TraceMatrix";
 import { EXPLAIN, rulesOf } from "./components/ph05/shared";
 import { href, parse } from "./route";
 
-type Schema = { properties?: Record<string, Schema>; items?: Schema; enum?: string[]; pattern?: string; required?: string[];
+type Schema = { properties?: Record<string, Schema>; items?: Schema; enum?: string[]; pattern?: string; required?: string[]; type?: string;
   anyOf?: Schema[]; additionalProperties?: boolean };
 const root = resolve(process.cwd(), "..");
 const openapi = JSON.parse(readFileSync(resolve(root, "contracts/openapi/peep-api.v1.json"), "utf-8")) as
@@ -42,6 +42,16 @@ describe("A1 value sets equal the OpenAPI contract", () => {
     expect(schema("ReviewRoundIn").additionalProperties).toBe(false);
     expect(schema("ReviewRoundOut").required).toEqual(expect.arrayContaining(["author_ids", "author_basis"]));
     expect(schema("ReviewRoundOut").required).not.toContain("author_id");
+  });
+  it("ReviewRoundOut carries independent and independent_now (task review PH-05-STAGE-R1-FIX1 r1 PR-002, owner 2026-12-18)", () => {
+    expect(schema("ReviewRoundOut").required).toEqual(expect.arrayContaining(["independent", "independent_now"]));
+  });
+  it("ApprovalOut carries stale and counts_now (PH-05-STAGE-R1-FIX1 N-15, owner 2026-12-18)", () => {
+    expect(schema("ApprovalOut").required).toEqual(expect.arrayContaining(["stale", "counts_now"]));
+  });
+  it("ApprovalOut carries needed_for_release (task review PH-05-STAGE-R1-FIX1 r2 PR-007, owner answer (a) 2026-12-18)", () => {
+    expect(schema("ApprovalOut").required).toContain("needed_for_release");
+    expect(prop("ApprovalOut", "needed_for_release").type).toBe("boolean");
   });
   it("RequirementOut carries its entity id (A-06); AssumptionOfUseIn names the requirement by it", () => {
     expect(schema("RequirementOut").required).toContain("id");

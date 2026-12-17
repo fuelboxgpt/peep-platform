@@ -7,7 +7,8 @@ import { useState, type FormEvent } from "react";
 import { APPROVAL_ROLES, DECISIONS, ph05, SEVERITIES, VERDICTS, type Approval, type ApprovalIn, type ApprovalRole,
   type Decision, type Membership, type ReviewRound, type ReviewRoundIn, type Severity, type Verdict, type VModelItem } from "../../api";
 import { Value, when } from "../../common";
-import { Refusal, short, type Rules } from "./shared";
+import { gateWords, NotIndependentNowBadge, Refusal, releaseCheckKnown, short, SignOffNotCountingBadge, signOffNotCounting,
+  type Rules } from "./shared";
 
 const ACCEPTING: Verdict[] = ["ACCEPT", "ACCEPT_WITH_OBSERVATIONS"];
 const VERDICT_TEXT: Record<Verdict, string> = { ACCEPT: "Accept", ACCEPT_WITH_OBSERVATIONS: "Accept with observations",
@@ -29,11 +30,12 @@ export function ReviewPanel(p: Props) {
   const rounds = p.rounds.filter((r) => r.subject_id === p.subject.entity_id).sort((a, b) => a.round - b.round);
   const approvals = p.approvals.filter((a) => a.subject_id === p.subject.entity_id);
   const latest = rounds.length > 0 ? rounds[rounds.length - 1] as ReviewRound : null;
+  const known = releaseCheckKnown(p.rules, p.approvals);          // N-17: the design-wide answer, all sign-offs
   return (
     <>
       <h3>Review rounds</h3>
       {rounds.length === 0 ? <p className="muted">No review round recorded for this work product.</p>
-        : rounds.map((r) => <Round key={r.id} r={r} people={people} latest={r === latest} />)}
+        : rounds.map((r) => <Round key={r.id} r={r} people={people} latest={r === latest} known={known} />)}
       <ReviewForm {...p} nextRound={(latest?.round ?? 0) + 1} />
       <h3>Sign-off</h3>
       {approvals.length === 0 ? <p className="muted">No sign-off recorded for this work product.</p> : (
@@ -45,7 +47,8 @@ export function ReviewPanel(p: Props) {
                 <td><span className={"badge st " + (a.decision === "APPROVED" ? "ok" : a.decision === "REJECTED" ? "bad" : "open")}>
                   {DECISION_TEXT[a.decision] ?? a.decision}</span>
                   {a.stale && <> <span className="badge suspect" title="The work product changed after the review this sign-off rests on">
-                    ⚠ Stale</span></>}</td>
+                    ⚠ Stale</span></>}
+                  {signOffNotCounting(a) && <> <SignOffNotCountingBadge /></>}</td>
                 <td className="mono">{a.approval_role}</td>
                 <td>{who(people, a.approver_id)}</td>
                 <td className="small">{when(a.decided_at)}</td>
@@ -56,7 +59,7 @@ export function ReviewPanel(p: Props) {
           </tbody>
         </table></div>
       )}
-      <SignOffForm {...p} rounds={rounds} latest={latest} />
+      <SignOffForm {...p} rounds={rounds} latest={latest} known={known} />
     </>
   );
 }
@@ -72,7 +75,7 @@ function notIndependentWhy(r: ReviewRound): string {
   return "The reviewer is among the authors";
 }
 
-function Round({ r, people, latest }: { r: ReviewRound; people: People; latest: boolean }) {
+function Round({ r, people, latest, known }: { r: ReviewRound; people: People; latest: boolean; known: boolean }) {
   const accepting = ACCEPTING.includes(r.verdict);
   return (
     <div className="card">
@@ -80,17 +83,25 @@ function Round({ r, people, latest }: { r: ReviewRound; people: People; latest: 
         <strong>Round {r.round}</strong>
         {latest && <span className="badge">latest</span>}
         <span className={"badge st " + (accepting ? "ok" : r.verdict === "REJECT" ? "bad" : "open")}>{VERDICT_TEXT[r.verdict] ?? r.verdict}</span>
-        {r.independent
-          ? <span className="badge st ok" title="The reviewer is not among the authors PEEP derived">Independent (I3)</span>
-          : <span className="badge st bad" title={notIndependentWhy(r)}>Not independent</span>}
+        {!r.independent
+          ? <span className="badge st bad" title={notIndependentWhy(r)}>Not independent</span>
+          : r.independent_now
+            ? <span className="badge st ok" title="The reviewer is not among the authors PEEP derived">Independent (I3)</span>
+            : <><span className="badge" title="The reviewer was not among the authors when the round was recorded">Independent when recorded</span>
+              <NotIndependentNowBadge known={known} /></>}
         {r.review_ref && <span className="mono small">{r.review_ref}</span>}
       </div>
       <dl className="facts">
         <dt>{r.author_basis === "DECLARED" ? "Author (declared by the reviewer)" : "Authors (derived by PEEP)"}</dt>
         <dd>{r.author_ids.length === 0 ? <span className="unknown">UNKNOWN: no author recorded</span>
           : r.author_ids.map((a) => who(people, a)).join(", ")}
+          {r.independent && !r.independent_now && <div className="small policy">The reviewer has since created or changed this
+            work product or its ASIL and is now one of its authors (A-53): this round {known
+              ? "no longer counts as independent for the Mode B release gate"
+              : "would not count as independent for a Mode B release check"}. The work product needs a new review round by
+            someone who is not an author.</div>}
           {r.author_basis === "DECLARED" && <div className="small policy">Recorded before PEEP derived the authors: this round
-            is never independent and does not count for the Mode B release gate. The work product needs a new review round.</div>}</dd>
+            is never independent and {gateWords(known)}. The work product needs a new review round.</div>}</dd>
         <dt>Reviewer</dt><dd>{who(people, r.reviewer_id)}</dd>
         <dt>Reviewed</dt><dd>{when(r.reviewed_at)}</dd>
         <dt>Summary</dt><dd><Value v={r.summary} /></dd>
@@ -208,7 +219,8 @@ function ReviewForm({ revisionId, subject, rules, nextRound, onChanged }: Props 
   );
 }
 
-function SignOffForm({ revisionId, subject, rules, me, rounds, latest, onChanged }: Props & { latest: ReviewRound | null }) {
+function SignOffForm({ revisionId, subject, rules, me, rounds, latest, known, onChanged }: Props & { latest: ReviewRound | null;
+  known: boolean }) {
   const strict = rules !== "A";                  // Mode B, or UNKNOWN (never relaxed to Mode A)
   const [role, setRole] = useState<ApprovalRole | "">("");
   const [decision, setDecision] = useState<Decision | "">("");
@@ -220,7 +232,7 @@ function SignOffForm({ revisionId, subject, rules, me, rounds, latest, onChanged
   // a sign-off rests on the latest round, and only when that round accepts (ApprovalIn; ADR-089 §8)
   const basis = latest && ACCEPTING.includes(latest.verdict) ? latest : null;
   const iAmAuthor = me !== null && latest !== null && latest.author_ids.some((a) => a.toLowerCase() === me.toLowerCase());
-  const notIndependent = latest !== null && ACCEPTING.includes(latest.verdict) && !latest.independent;
+  const notIndependent = latest !== null && ACCEPTING.includes(latest.verdict) && !latest.independent_now;
   const positive = decision === "APPROVED" || decision === "SELF_APPROVED";
   const ready = role !== "" && decision !== "" && !(strict && decision === "SELF_APPROVED");
 
@@ -263,8 +275,9 @@ function SignOffForm({ revisionId, subject, rules, me, rounds, latest, onChanged
       )}
       {strict && notIndependent && (
         <div className="banner warn" role="alert">The latest round is not independent
-          {latest?.author_basis === "DECLARED" ? " (its author was declared by the reviewer)" : ""}. An approval resting on it does
-          not count for the Mode B release gate; the work product needs a new, independent review round.</div>
+          {latest?.independent ? " now (its reviewer has since become one of the authors)" : ""}
+          {latest?.author_basis === "DECLARED" ? " (its author was declared by the reviewer)" : ""}. An approval resting on it{" "}
+          {gateWords(known)}; the work product needs a new, independent review round.</div>
       )}
       <div className="row">
         <label className="stack"><span>Signing as</span>

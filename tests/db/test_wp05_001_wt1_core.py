@@ -1044,7 +1044,12 @@ def test_tc_plt_535_only_an_approver_lowers_an_asil_and_an_asil_change_makes_the
                          "WHERE design_revision_id = %s ORDER BY changed_at", (rev,)).fetchall() == [
             (None, "ASIL_D", stack.id), ("ASIL_D", "QM", approver.id)]
     rv2 = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a, rnd=2))
-    approver.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv2["id"]))
+    # A-53 (PH-05-STAGE-R1-FIX1): the approver who lowered the ASIL is now an author and cannot approve it
+    assert approver.call("POST", f"/revisions/{rev}/approvals", 403,
+                         json=approval_body(a, rv2["id"]))["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
+    other = User(stack, "approver-2")
+    roles(stack, other.id, "APPROVER")
+    other.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv2["id"]))
     assert board(stack, rev)["release_blockers"] == []                        # QM: no safety sign-off needed
     tag(stack, rev, a, asil="ASIL_B")                                          # raising: AUTHOR is enough
     assert codes(board(stack, rev)["release_blockers"]) == ["REVIEW_STALE"]
@@ -1171,7 +1176,9 @@ def test_tc_plt_536_a_kind_without_change_producer_blocks_through_the_route(stac
                json=link_body(str(obj), a, "SATISFIED_BY", src_kind="DESIGN_OBJECT"))
     tag(stack, rev, str(obj), "V-DESIGN", "QM", kind="DESIGN_OBJECT")
     missing = [b for b in board(stack, rev)["release_blockers"] if b.startswith("CHANGE_TRACKING_MISSING")]
-    assert len(missing) == 2 and "SATISFIED_BY" in missing[0] and "review staleness" in missing[1]
+    # the kind as such (A-54, PH-05-STAGE-R1-FIX1), then the link from it and the tagged work product of it
+    assert len(missing) == 3 and missing[0].startswith("CHANGE_TRACKING_MISSING: DESIGN_OBJECT (1 in this design)")
+    assert "SATISFIED_BY" in missing[1] and "review staleness" in missing[2]
     reviewer = User(stack, "reviewer")
     roles(stack, reviewer.id, "REVIEWER")
     assert reviewer.call("POST", f"/revisions/{rev}/reviews", 409,

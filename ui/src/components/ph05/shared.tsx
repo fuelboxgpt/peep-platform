@@ -1,6 +1,6 @@
 // PH-05 (WT-3) shared pieces: plain names of the locked value sets, the mode badge, and how a refusal is shown.
 import "./ph05.css";
-import { ApiError, type AsilLevel, type ComplianceProfile, type ReviewState } from "../../api";
+import { ApiError, type AsilLevel, type ComplianceProfile, type Approval, type ReviewRound, type ReviewState } from "../../api";
 import { ErrorBox } from "../../common";
 
 /** Mode A / Mode B are the names of ADR-089 §4; the stored value is shown beside them, never replaced. */
@@ -45,6 +45,61 @@ const REVIEW_STATE_TEXT: Record<ReviewState, string> = {
 
 export function ReviewStateBadge({ state }: { state: ReviewState }) {
   return <span className={"badge rs-" + state.toLowerCase()}>{REVIEW_STATE_TEXT[state] ?? state}</span>;
+}
+
+/** The work products whose latest review round was independent when recorded but is not now: its reviewer has since
+ *  created or changed the work product or its ASIL (A-53). The release gate no longer counts that round; the board and
+ *  the review list say so beside the stored review state (owner answer 2026-12-18 to task review PH-05-STAGE-R1-FIX1 r1
+ *  PR-002). `rounds` not read: no mark (the review state is shown as PEEP sent it). */
+export function notIndependentNow(rounds: ReviewRound[] | null | undefined): Set<string> {
+  const latest = new Map<string, ReviewRound>();
+  for (const r of rounds ?? []) {
+    const seen = latest.get(r.subject_id);
+    if (!seen || r.round > seen.round) latest.set(r.subject_id, r);
+  }
+  return new Set([...latest.values()].filter((r) => r.independent && !r.independent_now).map((r) => r.subject_id));
+}
+
+/** A sign-off the Mode B release check needs (`needed_for_release`: the check applies to the design, the role is needed
+ *  on the work product, and it is the newest record of its role on the latest round — PEEP says so, the page does not
+ *  re-derive it) that is APPROVED, not stale, and does not count now (`counts_now`; e.g. the approver has since written
+ *  the work product or its ASIL, A-53). Then the release-blocker list has NO_INDEPENDENT_APPROVAL or NO_SAFETY_APPROVAL
+ *  for it, so screen and check agree (owner answers (a) to PH-05-STAGE-R1-FIX1 N-15 and to task review r2 PR-007,
+ *  2026-12-18). A stale sign-off is left out: it shows "Stale" and the review state says STALE. */
+export function signOffNotCounting(a: Approval): boolean {
+  return a.needed_for_release && a.decision === "APPROVED" && !a.stale && !a.counts_now;
+}
+
+/** The work products with such a sign-off (`signOffNotCounting`). List not read: no mark. */
+export function signOffNotCountingNow(approvals: Approval[] | null | undefined): Set<string> {
+  return new Set((approvals ?? []).filter(signOffNotCounting).map((a) => a.subject_id));
+}
+
+export function SignOffNotCountingBadge() {
+  return <span className="badge st bad" title={"PEEP's Mode B release check needs this sign-off but does not count it now: " +
+    "the signer has since created or changed the work product or its ASIL, or the review round is not independent now. " +
+    "The release-blocker list says which."}>Sign-off does not count now</span>;
+}
+
+/** Whether the page knows that PEEP's Mode B release check applies to the design: its profile is Mode B, or PEEP said of
+ *  one of its sign-offs that the check needs it (`needed_for_release`). Otherwise (Mode A, or UNKNOWN without such a
+ *  sign-off) the page cannot tell, and says what would hold under a Mode B release check (owner answer (a) to
+ *  PH-05-STAGE-R1-FIX1 N-17, 2026-12-18). */
+export function releaseCheckKnown(rules: Rules, approvals: Approval[] | null | undefined): boolean {
+  return rules === "B" || (approvals ?? []).some((a) => a.needed_for_release);
+}
+
+/** "does not count for the Mode B release gate" where the check is known to apply; else "would not count for a Mode B
+ *  release check" (N-17). */
+export function gateWords(known: boolean): string {
+  return known ? "does not count for the Mode B release gate" : "would not count for a Mode B release check";
+}
+
+export function NotIndependentNowBadge({ known }: { known: boolean }) {
+  return <span className="badge st bad" title={"The reviewer of the latest round has since created or changed this work product " +
+    "or its ASIL. " + (known ? "That round no longer counts as an independent review for the Mode B release gate (A-53)."
+      : "That round would not count as an independent review for a Mode B release check (A-53).")}>
+    Not independent now</span>;
 }
 
 /** What a refusal means, in plain words, under PEEP's own message (the catalogue's `user_message`, filled by the
