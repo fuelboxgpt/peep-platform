@@ -1,10 +1,84 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-16 night. Round-1 reviews are done, the owner has answered, and fix rounds and contract
-amendment A1 are in flight. `dev/PH-05` is at `b819dfb` plus this handoff.
+Last updated: 2026-12-17 night. PH-05 stage review R1 = REWORK; owner answered A-52 … A-59 (Q-1 open); fix round
+`PH-05-STAGE-R1-FIX1` not started. The owner continues in the cloud. Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-17 ~18:30 IST: all PH-05 task PRs merged into `dev/PH-05` (head `ad41fa8`); stage review NOT done
+## 0-now. State at 2026-12-17 night: stage review R1 = REWORK, owner answered all but Q-1; fix round NOT started
+
+**Start here (new session, cloud).** The owner continues in a new cloud chat, not on the Windows PC: "I want
+everything to on cloud not locally." Work from the GitHub repository `fuelboxgpt/peep-platform`, branch `dev/PH-05`.
+Run no test suite on the owner's PC; the full suite runs in CI on each pull request (about 10–25 minutes). In the
+cloud, run ruff and the task's own test files only.
+
+First steps of the new session, in order:
+1. If the records PR `task/PH-05-RECORDS-7` → `dev/PH-05` is still open and its CI is green, merge it.
+2. Ask the owner **Q-1 again** (A-52, not answered): build the PH-05 browser (e2e) test against the real server before
+   PH-05 goes to `main` (recommended), or waive it with a register row?
+3. Record A-53 … A-59 in the registers (`docs/architecture/registers/register_data.py`, then `build_registers.py`) and
+   set UI N-03, N-04, N-06, N-07 and FIX1 N-01 … N-05 to APPROVED (owner, 2026-12-17, A-57) in
+   `tasks/WP-05-003-UI/DECISIONS.md` and `tasks/WP-05-001-CORE-FIX1/DECISIONS.md`. Can go in the fix task's records.
+4. Build the fix round `PH-05-STAGE-R1-FIX1` (branch `task/PH-05-STAGE-R1-FIX1`, folder
+   `tasks/PH-05-STAGE-R1-FIX1/`, ADR-094 rule A) with the scope below; independent task review; merge on green CI.
+5. Stage review round 2 (`tasks/PH-05/STAGE-REVIEW-R2.md`), a fresh reviewer, on `dev/PH-05` after the fix merges.
+   Owner rule for this phase: one fix round and one review; any further round is put to the owner as a decision.
+6. If PASS (or PASS with Minors): open the pull request `dev/PH-05` → `main`. **The owner merges it.**
+
+### What happened on 2026-12-17 evening (this session)
+
+- Merged into `dev/PH-05`: PR #95 (records), PR #96 `PH-05-TESTGAP` (S12 / S18 tests; both planted defects now
+  killed), PR #98 `PH-05-RECORDS-6` (A-41 … A-51, ADR-094 naming rule, ADR-095 install roles), PR #97
+  `WP-05-001-CORE-FIX1` (head `52fc5d0`; `python -m peep.identity.install roles --roles ...`, migration 0030 with
+  `role_change` type `INSTALL_ROLES`; task review R1 PASS with Minors, file
+  `tasks/WP-05-001-CORE-FIX1/REV-WP-05-001-CORE-FIX1-R1.md`, carried in RECORDS-7).
+- Hands-on testing: the owner's local stack was current; `python -m peep.knowledge.standards` published
+  `iso26262@1.0.0` and `aspice@1.0.0` into the owner's dev database (so `GET /standards` is no longer empty there). The
+  coordinator ran `python -m peep.identity.install administrator --account-kind PERSON` on the owner's dev database:
+  the local account holds ADMINISTRATOR. That showed the single-user role gap fixed by FIX1. The coordinator could not
+  sign in to the app (the sign-in needs the owner's install key) and handed the owner a click-through checklist; **no
+  UI flow was seen by the coordinator.** The app runs on port **8080**; 8090 is the Control Tower.
+- To get migration 0030 on the owner's dev database: `docker compose up -d --build`, then
+  `docker exec peep-platform-app-1 python -m peep.identity.install roles --roles ADMINISTRATOR,AUTHOR,REVIEWER,APPROVER`.
+  Mode B still cannot be switched on locally (`MODE_B_NEEDS_TWO_MEMBERS`; A-58: by design at PH-05 exit).
+- Stage review R1 (`tasks/PH-05/STAGE-REVIEW-R1.md`, review branch content carried in RECORDS-7): **REWORK** —
+  1 Blocker, 3 Major, 13 Minor. Held: migrations 0029/0030 forward-only, one head `0030`; upgrade from `main` with real
+  data verifies and replays; Mode A golden vectors unchanged; no RELEASE freeze can pass today (P9 not built).
+  Probes and 26 planted defects (20 killed, 6 survived); 12 further plants not run (owner stopped local runs).
+
+### Fix round `PH-05-STAGE-R1-FIX1` — scope from the owner's answers (A-53 … A-59)
+
+| Item | Finding | What to build |
+|---|---|---|
+| 1 | FND-001 Blocker (Q-1 **open**) | Only if the owner says build: a PH-05 e2e spec under `ui/e2e/` against the real server (CI job `stack`/`ui`); WP-05-003-UI N-05 then decided. Otherwise a waiver register row. |
+| 2 | FND-002 Major (A-53) | The writer of an ASIL set / lowering (tag-change record) counts as an author of the item: cannot be the independent reviewer or the approver. Migration 0031 + service change + tests. One person may still hold reviewer, approver and safety-manager roles. |
+| 3 | FND-003 Major (A-54) | Mode B gate: block release while any content of the 14 kinds without a change producer exists in the design (not only tagged items / link sources, `vmodel.py:160-180`). One condition + test. |
+| 4 | FND-004 Major (A-55) | Not built now: register row (next phase); correct the `standards.py:12` docstring ("WT-1 calls it at freeze" is untrue). |
+| 5 | FND-007 Minor (A-56) | Record `platform.user_account.auth_mode` once (trigger in migration 0031) + test. |
+| 6 | FND-005 | UI reads `flagged_for_review` (A-32); assumptions card not hidden wrongly (`ui/src/api.ts:246`, `VModel.tsx:72`). |
+| 7 | FND-006 | Test for the reachable A-26 check in `install_roles` (`rbac.py:194`; pre-0029 Mode B variant, TC-PLT-517 setup); correct FIX1 N-06 and ADR-095:50 rationale. |
+| 8 | FND-008 | Clearer message when `roles` runs before `administrator` on a pre-0029 install, or one sentence in the install guide. |
+| 9 | FND-009 | ADR-092 :220 and :231 stale after 0030. |
+| 10 | FND-010 | `packages/standards/iso26262.v2018.json:188` cites `STAGE_PLAN.md:32` (now :34); package is hash-pinned — decide whether to republish or note. |
+| 11 | FND-011 | `asil_basis` ASSIGNED while ASIL level UNKNOWN (`vmodel.py:101-106`). |
+| 12 | FND-012 | Install guide line 94 (audit event) vs `install_administrator`. |
+| 13 | FND-013 | Records: ADR-091 status text after A-13; install guide adds the `python -m peep.knowledge.standards` step; A-58 sentence in the install guide. |
+| 14 | FND-014 … FND-017 | Tests for surviving planted defects M02, M03, M14, M18 (an `account_kind = 'AI'` account), M21, M23. |
+
+### Lessons of this session (add to `tasks/PH-05/SESSION-REPORT-2026-12-17.md` §6 if wanted)
+
+- Local agents ran their tests on the owner's PC (throwaway postgres containers): a stage review took ~1.5 h and
+  slowed the PC. The owner now wants all work in the cloud.
+- The shared venv `C:\PEEP\peep-platform\.venv` imports `peep` from the main checkout, not from a worktree: worktree
+  tests need `PYTHONPATH=<worktree>/src`. (Irrelevant in the cloud, where the checkout is the code under test.)
+- Check approved ADRs before offering an ID: A-42 clashed with ADR-093 and was withdrawn (A-51).
+
+### Local leftovers on the owner's PC (only for a later local session)
+
+- Worktree `C:\PEEP\worktrees\wt-stage-r1` (branch `task/PH-05-RECORDS-7`): remove after RECORDS-7 merges
+  (`git worktree remove C:\PEEP\worktrees\wt-stage-r1`).
+- Scratch files of this session (probe scripts, planted-defect results) in the session scratchpad; safe to delete.
+
+## 0-prev-records6. State at 2026-12-17 ~18:30 IST: all PH-05 task PRs merged into `dev/PH-05` (head `ad41fa8`); stage review NOT done
 
 - Merged into `dev/PH-05`: PR 85 WP-05-002 standards, PR 87 dashboard fix, PR 84 amendment A1 (ADR-092), PR 92 and 94
   records, PR 90 WP-05-001 core (3 review rounds, owner answers A-01..A-40 built), PR 83 WP-05-003 UI (fix round 3, owner
