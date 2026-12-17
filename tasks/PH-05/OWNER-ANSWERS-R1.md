@@ -106,3 +106,13 @@ are built is in ADR-092 §2.2, §2.4a, §2.4b and §5 item 12.
 | A-38 | WP-05-001-CORE R3 FND-023 | Does A-30 cover the content of every module? | **A-30 covers every content write path in Mode B**, including `POST /revisions/{id}/system-root` (DESIGN_OBJECT, PORT_INSTANCE, STAGE_CONFIGURATION) and any other write path found. |
 | A-39 | WP-05-001-CORE R3 §7.2 item 3 | Fix the open findings on this branch, or merge now? | **Close WP-05-001 by fixing FND-022 … FND-025 on this branch, then merge.** |
 | A-40 | WP-05-001-CORE R3 FND-026 | Rows of this file with wording beyond the answer | **Cut rows A-26, A-28, A-29, A-32, A-33, A-34 (and any other row with extra wording) to the owner's answer only; move the extra wording into ADR-092.** |
+
+## Answers to the WP-05-003-UI round-2 review (owner, in chat, 2026-12-17)
+
+Source: `tasks/WP-05-003-UI/REV-WP-05-003-UI-R2.md`, as relayed by the coordinating session. Applied by the
+WP-05-003-UI fix round 3 (`tasks/WP-05-003-UI/RESPONSE_r3.md` §5).
+
+| ID | Finding | Question | Owner's answer |
+|---|---|---|---|
+| D-6 | WP-05-003-UI R2 FND-013 | An old design with an UNKNOWN profile: which forms does the page give it? | **Keep as built (N-09): an UNKNOWN design gets the Mode B forms until an APPROVER sets its profile.** |
+| D-7 | WP-05-003-UI R2 FND-011 | Seven planted defects survive the UI tests. | **Add the missing cases now.** |
