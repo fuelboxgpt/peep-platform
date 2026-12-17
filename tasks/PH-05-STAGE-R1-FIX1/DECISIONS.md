@@ -38,3 +38,11 @@ decides it. None of them changes an owner answer. N-12 … N-15 were written in 
 N-02, N-05 … N-08, N-10, N-11 stay PROPOSED (not asked; the reviewer found them consistent with the owner's answers).
 Fix round r1 set N-01, N-03, N-04 and N-09 APPROVED in their own rows (above) as answered here; N-12 … N-14 are new and
 PROPOSED; N-15 was asked and answered (a) on 2026-12-18 and is built.
+
+## Owner answers after review r2, 2026-12-18 (cloud chat)
+
+| # | Question | Answer |
+|---|---|---|
+| Review r2 PR-007 (MINOR) | "Sign-off does not count now" mark shows where the release check does not need the sign-off or does not apply | **(a) Show the mark only for sign-offs the release check actually needs, and only where the check applies**, so screen and release check always agree. |
+| Review r2 PR-006 (MINOR) | Drafts copied before 0031 do not know who wrote the parent's ASIL | **(a) Record as a known limit**: register row (no repair; only PH-05 test databases affected). |
+| Review r2 PR-008 (MINOR) + next step | Page-code test gaps | **One short fix round** (PR-006 row, PR-007, PR-008 tests), then a focused independent check of only those changes, then the pull request into `dev/PH-05`. |
