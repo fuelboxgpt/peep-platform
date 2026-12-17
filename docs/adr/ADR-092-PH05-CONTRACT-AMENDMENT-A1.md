@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED (owner, in chat, 2026-12-16: OWNER-ANSWERS-R1 A-01 … A-06, A-17 … A-19 after review round 1, and A-21 … A-24 after review round 2; amended by the owner's answers A-25 … A-36 of 2026-12-17 after the WP-05-001-CORE round-2 review). The owner approved the answers and the contract changes they need, and confirmed the proposals named in A-33 … A-35 (marked "owner-confirmed" below). Field names, error codes, table and trigger shapes and every other detail beyond the answers stay this amendment's **proposals** (marked "Proposal" below), not owner-approved |
+| Status | APPROVED (owner, in chat, 2026-12-16: OWNER-ANSWERS-R1 A-01 … A-06, A-17 … A-19 after review round 1, and A-21 … A-24 after review round 2; amended by the owner's answers A-25 … A-36 of 2026-12-17 after the WP-05-001-CORE round-2 review, and A-37 … A-40 of 2026-12-17 after its round-3 review). The owner approved the answers and the contract changes they need, and confirmed the proposals named in A-33 … A-35 (marked "owner-confirmed" below). Field names, error codes, table and trigger shapes and every other detail beyond the answers stay this amendment's **proposals** (marked "Proposal" below), not owner-approved |
 | Owner | Owner |
 | Source / where specified | `tasks/PH-05/OWNER-ANSWERS-R1.md` A-01 … A-06, A-17 … A-19 and A-21 … A-24 (owner, 2026-12-16); reviews `tasks/PH-05-CONTRACT-A1/REV-PH-05-CONTRACT-A1-R1.md`, `-R2.md` and responses `RESPONSE_r1.md`, `RESPONSE_r2.md`; `tasks/WP-05-001-CORE/REV-WP-05-001-CORE-R1.md` (was `tasks/WT-1/REV-WT-1-R1.md`; branch `task/WT-1-CORE`) FND-001, -003, -004, -005, -006, -009 and §6 items 1–5, 7; ADR-089 §4; ADR-090 items 1, 2, 5, 7, 8 and Q-2 |
 | Amends | ADR-090 (contract lock). ADR-090 stays APPROVED. Where the two differ, this record governs. |
@@ -155,14 +155,24 @@ refused. Drop or ignore a client-supplied `author_id`; add a refusal code; say w
     without the AUTHOR role is refused with 403 `APPROVAL_POLICY_VIOLATION`. So every derived author held AUTHOR when
     writing, and a review is never blocked by a derived author without the role. The owner asked for A-24 to be stated
     in §5 and in the relevant contract descriptions (moved here from A-24 by A-36).
-    - **A content write is every one of create, edit, tag, link and delete (owner, A-30).** Today: requirements and
-      assumptions of use (create, change, delete), work-product tags, trace links (create, delete).
+    - **A content write is every one of create, edit, tag, link and delete (owner, A-30), on every content write
+      path of a Mode B revision (owner, A-38)**, including `POST /revisions/{id}/system-root`. Built (fix round 3): WP2
+      — requirements and assumptions of use (create, change, delete), work-product tags, trace links (create, delete);
+      the other modules through WP2's port `state_port.require_author` — structure (system root, stages, port
+      bindings, not-connected declarations), parameters (contexts, envelopes, parameter values, envelope generation),
+      component assignments (assign, unassign, applying a selection), rule instances (create, delete), the analysis
+      plan (set, resolve), allocations (create, delete). Not content writes (Proposal, WP-05-001-CORE N-22): structure
+      validation (derived findings), runs, what-if selections, milestones, lifecycle transitions, reviews, sign-offs,
+      confirmations, profile settings, and the component library (not revision content).
     - Mode B is the revision's profile from `platform.revision_profile`; when it is NULL, the UNKNOWN rule of §2.1
       applies (Mode B rule when the variant is or has been Mode B).
-    - The check is in the service. In the database (Proposal) it is checked on every row that names its writer: the
-      author row (create, change), the tag-change record (tag, §2.4a) and the re-trace record (delete of an end of a
-      suspect link, §2.4b). A plain trace-link create, an unsuspect link delete and a requirement or assumption delete
-      carry no writer in the database and are checked in the service only.
+    - The check is in the service. In the database (Proposal) it is checked on every row that names its writer (A-38:
+      "in the database where A-30 can be checked from the writer"): the author row (create, change), the tag-change
+      record (tag, §2.4a), the re-trace record (delete of an end of a suspect link, §2.4b), and, from fix round 3, a
+      new trace link (`created_by`) and a new assumption of use (`created_by`); a child-draft copy repeats the
+      parent's row and is not a new write. Rows that carry no writer in the database — an unsuspect link delete, a
+      requirement or assumption delete or change, and every table of the other modules — are checked in the service
+      only.
     - Consequence (**owner-confirmed, A-33**; follows from A-24 "so the case cannot arise"): the review trigger no longer checks the
       0028 rule "the author holds AUTHOR" against the derived authors at review time. A later loss of AUTHOR, or an
       `INHERITED` author, does not block reviews. The reviewer-role rule is unchanged.
@@ -266,6 +276,11 @@ so the item needs a new review.
   or removed. In Mode B it needs APPROVER as well as AUTHOR (A-30): 403 `APPROVAL_POLICY_VIOLATION`. Every ASIL change
   writes a RECORD row of `wp2.work_product_tag_change` (old and new ASIL, writer, transaction); the database refuses a
   Mode B ASIL update without its record and a lowering record by a writer without APPROVER.
+- Review R3 FND-025 (Proposal): the same guard covers the delete and the insert of a tag row, so a delete and a new
+  insert is no way around the record. In Mode B, deleting a tag that carries an ASIL while its entity exists removes
+  the ASIL and needs its record (`new_asil` NULL, so an APPROVER); the cascade of deleting the entity needs none. A tag
+  inserted for an entity whose ASIL changes were recorded before needs a record of its own transaction naming its ASIL.
+  No route deletes a tag; the guard is for writes around the service.
 - A review round records the ASIL it judged (`wp2.review.subject_asil`, set by the review trigger). When the tag's
   ASIL differs from it, the round is STALE and every sign-off resting on it is stale (`REVIEW_STALE`). Mode A applies
   the staleness too; the APPROVER rule is a Mode B rule, like every role rule (WP-05-001-CORE N-15).
@@ -283,6 +298,13 @@ record; the service-level cascade path is closed too.
   requirement or assumption delete, or the cascade of any entity delete of another module. The services write the
   record (and the audit event `RETRACE_SUSPECT_LINK`) before the delete; the requirement delete covers the suspect
   links of the assumptions of use that go with the requirement.
+- **"The changer" (owner, A-37; review R3 FND-022).** The changer of a suspect link is everyone who changed the source
+  since the link was last confirmed. Built (Proposal for the shape): `wp2.suspect_link_changers(link)` returns the
+  writers of every change record of the source item in the link's revision since the link's last confirmation (or,
+  never confirmed, its creation), and of the change it is suspect for; for a link copied into a child draft and not
+  confirmed there, also the changers of the parent's link it repeats (`wp2.trace_link.copied_from_link`). None of them
+  confirms or re-traces the link: service (`trace.check_retrace`, `trace.confirm`) and database
+  (`wp2.tr_confirmation_check`, `wp2.tr_retrace_check`). A change made before the last confirmation does not count.
 
 ### 2.5 A-05 — SEooC assumed ASIL and assumptions of use (FND-009; ADR-090 Q-2)
 
@@ -395,6 +417,22 @@ The value sets in 0029 equal the `Literal`s of `peep.api.models_ph05`. Error cod
 11. Decided after the WP-05-001-CORE round-2 review (2026-12-17): A-25 (§2.4a), A-26 and A-31 (§2.3), A-27 (§2.4b),
     A-28 (§2.1), A-29 (§2.1), A-30 (§2.2), A-32 (§2.5); A-33 … A-35 confirm proposals; A-36 moved the wording of A-21 …
     A-24 into this record.
+12. Decided after the WP-05-001-CORE round-3 review (2026-12-17): A-37 (§2.4b, "the changer"), A-38 (§2.2, every
+    content write path), A-39 (WP-05-001 closes after FND-022 … FND-025 are fixed on its branch). A-40 cut rows A-26,
+    A-28, A-29, A-32 … A-34 and A-36 of OWNER-ANSWERS-R1 to the owner's answer; the wording moved here:
+    - A-26: "recorded as a person" means `account_kind` PERSON; service and unrecorded accounts cannot hold the three
+      roles or sign (§2.3).
+    - A-28: the register row of this ADR is amended with the text; no exception in the TR-4 lifecycle trigger (§2.1).
+    - A-29: the freeze check accepts a `peep-lockfile/0.2` lockfile only while the revision's profile is UNKNOWN (§2.1).
+    - A-32: `SEOOC_ASSUMPTION_REFUSED` no longer blocks the child of a former SEooC; the code stays for a create or
+      change of an assumption outside a SEooC revision (§2.5).
+    - A-33: what was confirmed: `account_kind` (PERSON / SERVICE / AI; unrecorded does not count); the install command
+      `python -m peep.identity.install administrator` / `account-kind`; the review-time AUTHOR check dropped (A-24
+      checks at write time).
+    - A-34: what was confirmed: `APPROVAL_REJECTED`, `CHANGE_TRACKING_MISSING`, and `PROFILE_UNKNOWN` for variants that
+      are or were Mode B; the 14 content kinds without a change producer block a Mode B release until producers are
+      built.
+    - A-36: the wording it moved was the ADR section pointers, "(service or AI accounts)" and the storage notes.
 
 Conflict with the architecture documents: ADR-089 §4 says "section A header". The lockfile schema has a header and an
 array A, not a section-A header. The owner accepted the header (A-19). Recorded in §2.1; ADR-089's wording is not
@@ -434,6 +472,6 @@ changed here.
 ## 7. Evidence
 
 This record; `tasks/PH-05/OWNER-ANSWERS-R1.md`; `tasks/WP-05-001-CORE/REV-WP-05-001-CORE-R1.md` and `-R2.md` (on
-`task/WT-1-CORE`); the files of §6;
-`tests/contracts/test_schemas.py` (lockfile examples). Migration 0029 and its tests: WP-05-001-CORE fix rounds 1 and 2
+`task/WT-1-CORE`), `-R3.md`; the files of §6;
+`tests/contracts/test_schemas.py` (lockfile examples). Migration 0029 and its tests: WP-05-001-CORE fix rounds 1 to 3
 (`tests/db/test_wp05_001_wt1_core.py`, `tests/db/test_ph05_contract.py`).

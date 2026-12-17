@@ -76,18 +76,33 @@ accounts)", where values are stored) is in ADR-092 §2.1–§2.3.
 
 Source: `tasks/WP-05-001-CORE/REV-WP-05-001-CORE-R2.md` (on `task/WT-1-CORE`, `0df5338`) and the A1 round-3 review,
 as relayed by the coordinating session. Applied by the WP-05-001-CORE fix round 2 (`tasks/WP-05-001-CORE/RESPONSE_r2.md`).
+Rows A-26, A-28, A-29, A-32, A-33, A-34 and A-36 were cut to the owner's answer (A-40, 2026-12-17); the added wording
+is in ADR-092 §5 item 12.
 
 | ID | Finding | Question | Owner's answer |
 |---|---|---|---|
 | A-25 | WP-05-001-CORE R2 FND-015 | Who may lower the ASIL of a work product, and does a tag change reopen the review? | **Only an APPROVER may lower an ASIL. A tag change that changes the ASIL invalidates earlier review and sign-off**, so the item needs a new review. |
-| A-26 | WP-05-001-CORE R2 FND-016 | Must a Mode B reviewer, approver and safety manager be a person? | **In Mode B, the roles REVIEWER, APPROVER and SAFETY_MANAGER can be held only by accounts recorded as a person** (`account_kind` PERSON); service and unrecorded accounts cannot hold them or sign. |
+| A-26 | WP-05-001-CORE R2 FND-016 | Must a Mode B reviewer, approver and safety manager be a person? | **In Mode B, the roles REVIEWER, APPROVER and SAFETY_MANAGER can be held only by people.** |
 | A-27 | WP-05-001-CORE R2 FND-014 | Where is the suspect-link re-trace rule enforced? | **In the database too**: a trigger stops any delete, including cascades from deleting a supported requirement or other entity, that clears a suspect link without an independent reviewer (not the changer) and an audit record. **Also close the service-level cascade path.** |
-| A-28 | WP-05-001-CORE R2 O-1 (N-01) | Table `wp2.revision_profile_set` or ADR-092's columns? | **Keep the table `wp2.revision_profile_set`; amend ADR-092's text** (and its register row) accordingly; no TR-4 exception. |
-| A-29 | WP-05-001-CORE R2 FND-018 | A pre-0029 revision whose profile is set after its submit | **It must be re-submitted** so it freezes with a 0.3 lockfile carrying the pin; the freeze check accepts 0.2 only while the revision is still UNKNOWN. |
+| A-28 | WP-05-001-CORE R2 O-1 (N-01) | Table `wp2.revision_profile_set` or ADR-092's columns? | **Keep the table `wp2.revision_profile_set` and amend ADR-092.** |
+| A-29 | WP-05-001-CORE R2 FND-018 | A pre-0029 revision whose profile is set after its submit | **It must be re-submitted, so it freezes with a 0.3 lockfile.** |
 | A-30 | WP-05-001-CORE R2 O-4 (N-09) | What is a Mode B content write (A-24)? | **In Mode B all content writes need AUTHOR**: create, edit, tag, link, delete. |
 | A-31 | WP-05-001-CORE R2 O-5 | Which accounts may an ADMINISTRATOR make members? | **An ADMINISTRATOR can add only accounts of their own tenant as members.** |
-| A-32 | WP-05-001-CORE R2 O-2 (N-03) | Child draft of a SEooC parent after the variant leaves SEooC | **Allowed; the child copies the assumptions of use as records, flagged for review.** `SEOOC_ASSUMPTION_REFUSED` no longer blocks that case (the code stays for its other use if ADR-092 still needs it). |
-| A-33 | WP-05-001-CORE R2 O-5, O-6 (N-04, N-05, N-08) | The ADR-092 proposals built in fix round 1 | **Confirmed as built**: `account_kind` (PERSON / SERVICE / AI; unrecorded does not count); the install command `python -m peep.identity.install administrator` / `account-kind`; the review-time AUTHOR check dropped (A-24 checks at write time). |
-| A-34 | WP-05-001-CORE R2 O-6 (N-02, N-12); ADR-092 §5 item 2 | Gate codes and kinds without a change producer | **Confirmed**: `APPROVAL_REJECTED`, `CHANGE_TRACKING_MISSING`, and `PROFILE_UNKNOWN` for variants that are or were Mode B; the 14 content kinds without a change producer block a Mode B release until producers are built. |
+| A-32 | WP-05-001-CORE R2 O-2 (N-03) | Child draft of a SEooC parent after the variant leaves SEooC | **Allowed; the child copies the assumptions of use, flagged for review.** |
+| A-33 | WP-05-001-CORE R2 O-5, O-6 (N-04, N-05, N-08) | The ADR-092 proposals built in fix round 1 | **Confirmed as built**: `account_kind`, the install command, the review-time AUTHOR check dropped. |
+| A-34 | WP-05-001-CORE R2 O-6 (N-02, N-12); ADR-092 §5 item 2 | Gate codes and kinds without a change producer | **Confirmed**: the gate codes, and the 14 content kinds without a change producer block a Mode B release. |
 | A-35 | A-23 detail | How is `decision_ref` checked? | **For form only, for now.** |
-| A-36 | A1 review R3 FND-004 | Rows A-21 … A-24 of this file | **Cut them to the answer as the owner gave it**; move the extra wording (ADR section pointers, "(service or AI accounts)", storage notes) into ADR-092. |
+| A-36 | A1 review R3 FND-004 | Rows A-21 … A-24 of this file | **Cut them to the answer as the owner gave it; move the extra wording into ADR-092.** |
+
+## Answers to the WP-05-001-CORE round-3 review (owner, in chat, 2026-12-17)
+
+Source: `tasks/WP-05-001-CORE/REV-WP-05-001-CORE-R3.md` (on `task/WT-1-CORE`, `d4ae091`), section 7.2, as relayed by
+the coordinating session. Applied by the WP-05-001-CORE fix round 3 (`tasks/WP-05-001-CORE/RESPONSE_r3.md`); how they
+are built is in ADR-092 §2.2, §2.4a, §2.4b and §5 item 12.
+
+| ID | Finding | Question | Owner's answer |
+|---|---|---|---|
+| A-37 | WP-05-001-CORE R3 FND-022 | Who is "the changer" of a suspect link when its source was changed more than once? | **"The changer" of a suspect link is everyone who changed the source since the link was last confirmed.** |
+| A-38 | WP-05-001-CORE R3 FND-023 | Does A-30 cover the content of every module? | **A-30 covers every content write path in Mode B**, including `POST /revisions/{id}/system-root` (DESIGN_OBJECT, PORT_INSTANCE, STAGE_CONFIGURATION) and any other write path found. |
+| A-39 | WP-05-001-CORE R3 §7.2 item 3 | Fix the open findings on this branch, or merge now? | **Close WP-05-001 by fixing FND-022 … FND-025 on this branch, then merge.** |
+| A-40 | WP-05-001-CORE R3 FND-026 | Rows of this file with wording beyond the answer | **Cut rows A-26, A-28, A-29, A-32, A-33, A-34 (and any other row with extra wording) to the owner's answer only; move the extra wording into ADR-092.** |
