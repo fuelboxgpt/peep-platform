@@ -71,6 +71,7 @@ def test_k1_the_writer_of_an_asil_change_is_an_author_and_never_its_reviewer_or_
     tag(x, rev, a, asil="QM")                                                  # X (an APPROVER) lowers it (A-25)
     refused = x.call("POST", f"/revisions/{rev}/reviews", 403, json=review_body(a))
     assert refused["code"] == "REVIEW_INDEPENDENCE_VIOLATION" and x.id in refused["detail"]
+    assert refused["details"] == {"user": x.id, "subject": a}           # refused by the service, before the database
     reviewer = User(stack, "reviewer")
     roles(stack, reviewer.id, "REVIEWER")
     rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
@@ -172,7 +173,8 @@ def test_n04_an_asil_writer_alone_does_not_make_an_untracked_item_reviewable(sta
     reviewer = User(stack, "reviewer")
     roles(stack, reviewer.id, "REVIEWER")
     body = review_body(str(obj), kind="DESIGN_OBJECT")
-    assert reviewer.call("POST", f"/revisions/{rev}/reviews", 409, json=body)["code"] == "REVIEW_AUTHOR_UNKNOWN"
+    r = reviewer.call("POST", f"/revisions/{rev}/reviews", 409, json=body)
+    assert (r["code"], r["details"]) == ("REVIEW_AUTHOR_UNKNOWN", {"subject": str(obj)})   # the service's refusal
     code = refused_in_db(stack, REVIEW_INSERT, (stack.tenant, uuid.uuid4(), rev, "DESIGN_OBJECT", obj, "0" * 64,
                                                 reviewer.id))
     assert code == "REVIEW_AUTHOR_UNKNOWN"
@@ -418,8 +420,9 @@ def test_fnd_006_install_roles_refuses_signing_roles_for_an_account_not_recorded
 
 def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_as_authors():
     """P5 (A-53 on old data): a database at 0030 holding a tag-change record (FIXTURE, written around the triggers as
-    0030 stored it) is upgraded: the writer gets one ASIL_CHANGED author row and the 0031 checks then refuse that
-    writer as reviewer; nothing else changes."""
+    0030 stored it), reviewed by its writer and signed by another APPROVER (probe S1 of the stage review), is upgraded:
+    the writer gets one ASIL_CHANGED author row, the gate no longer counts that round (N-03), and the 0031 checks refuse
+    that writer as a new reviewer."""
     from alembic import command
     from alembic.config import Config
 
@@ -432,7 +435,9 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
     cfg = Config(str(ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
     os.environ["PEEP_DATABASE_URL"] = sqlalchemy_url(dsn)
-    t, author, tagger, var, rev, item = (uuid.uuid4() for _ in range(6))
+    t, author, tagger, approver, var, rev, item, rid = (uuid.uuid4() for _ in range(8))
+    from peep.shared.canonical import sha256_hex
+    fp = sha256_hex({"kind": REQ, "id": str(item)})       # the fingerprint of a requirement entity without its row
     try:
         with cluster_role_lock():
             command.upgrade(cfg, "0030")
@@ -441,9 +446,10 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
             c.execute("INSERT INTO platform.tenant (tenant_id, name) VALUES (%s,'FIXTURE')", (t,))
             c.execute("INSERT INTO platform.user_account (user_id, display_name, auth_mode, account_kind, home_tenant_id) "
                       "VALUES (%s,'fixture-author','LOCAL_SINGLE_USER','PERSON',%s), "
-                      "(%s,'fixture-tagger','LOCAL_SINGLE_USER','PERSON',%s)", (author, t, tagger, t))
+                      "(%s,'fixture-tagger','LOCAL_SINGLE_USER','PERSON',%s), "
+                      "(%s,'fixture-approver','LOCAL_SINGLE_USER','PERSON',%s)", (author, t, tagger, t, approver, t))
             c.execute("INSERT INTO platform.membership (tenant_id, user_id, roles) VALUES (%s,%s,'{AUTHOR}'), "
-                      "(%s,%s,'{AUTHOR,REVIEWER,APPROVER}')", (t, author, t, tagger))
+                      "(%s,%s,'{AUTHOR,REVIEWER,APPROVER}'), (%s,%s,'{APPROVER}')", (t, author, t, tagger, t, approver))
             c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, compliance_profile, "
                       "asil_level) VALUES (%s,%s,%s,'B1','AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')", (t, var, uuid.uuid4()))
             c.execute("INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by, compliance_profile, "
@@ -456,14 +462,30 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
             c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, entity_kind, "
                       "old_asil, new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_D','QM',%s,1)",
                       (t, uuid.uuid4(), rev, item, tagger))
+            # as 0030 allowed (stage review probe S1): the tagger then reviewed it, derived authors without the tagger,
+            # and another APPROVER signed — the gate showed no blocker
+            c.execute("INSERT INTO wp2.work_product_tag (tenant_id, design_revision_id, entity_id, entity_kind, v_stage, asil) "
+                      "VALUES (%s,%s,%s,'REQUIREMENT_REVISION','V-REQ','QM')", (t, rev, item))
+            c.execute("INSERT INTO wp2.review (tenant_id, id, design_revision_id, subject_kind, subject_id, "
+                      "subject_fingerprint, round, author_id, author_ids, reviewer_id, verdict, subject_asil) "
+                      "VALUES (%s,%s,%s,'REQUIREMENT_REVISION',%s,%s,1,NULL,%s,%s,'ACCEPT','QM')",
+                      (t, rid, rev, item, fp, [author], tagger))
+            c.execute("INSERT INTO wp2.approval_record (tenant_id, id, design_revision_id, subject_kind, subject_id, "
+                      "review_id, approver_id, approval_role, decision) "
+                      "VALUES (%s,%s,%s,'REQUIREMENT_REVISION',%s,%s,%s,'APPROVER','APPROVED')",
+                      (t, uuid.uuid4(), rev, item, rid, approver))
         with cluster_role_lock():
             command.upgrade(cfg, "head")
         with psycopg.connect(dsn) as c:
             rows = c.execute("SELECT user_id, basis FROM wp2.work_product_author ORDER BY basis").fetchall()
             assert rows == [(tagger, "ASIL_CHANGED"), (author, "CREATED")]
+        from peep.revision import vmodel
+        with psycopg.connect(dsn) as c, unit_of_work(c, "peep_wp2", t) as u:    # MOD-14's gate port (freeze, board)
+            gate = vmodel.release_blockers(u, t, rev)
+        assert codes(gate) == ["NO_INDEPENDENT_APPROVAL"] and "now among the authors (A-53)" in gate[0], gate
         with psycopg.connect(dsn) as c:
             with pytest.raises(PortError) as e, unit_of_work(c, "peep_wp2", t) as u:
-                u.execute(REVIEW_INSERT, (t, uuid.uuid4(), rev, REQ, item, "0" * 64, tagger))
+                u.execute(REVIEW_INSERT.replace(",1,NULL,", ",2,NULL,"), (t, uuid.uuid4(), rev, REQ, item, fp, tagger))
             assert e.value.code == "REVIEW_INDEPENDENCE_VIOLATION"
     finally:
         with psycopg.connect(DSN, autocommit=True) as admin:
