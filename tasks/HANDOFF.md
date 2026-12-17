@@ -9,14 +9,21 @@ Paste this file's link into a new chat and say "continue from the handoff".
 - Merged into `dev/PH-05`: PR 85 WP-05-002 standards, PR 87 dashboard fix, PR 84 amendment A1 (ADR-092), PR 92 and 94
   records, PR 90 WP-05-001 core (3 review rounds, owner answers A-01..A-40 built), PR 83 WP-05-003 UI (fix round 3, owner
   chose "merge now" without a third review). Dashboard shows WT-1, WT-2, WT-3 at 100%.
-- Stage review R1 was started and then STOPPED by the owner (no review file written). Next session: run `stage-reviewer`
-  (fable) on `dev/PH-05`, round 1, in a fresh worktree; then fix rounds if REWORK; then the pull request `dev/PH-05` to
-  `main` (owner merges). The owner may instead ask for hands-on PEEP testing first.
-- Open follow-ups (not blocking): planted-defect survivors S12 (copy-source check) and S18 (AUTHOR check on applying a
-  selection in Mode B) have no tests yet; 14 content kinds have no change producer and keep Mode B release blocked;
-  D-12 (which S5 items belong to PH-05) unanswered; WP ID for WT-4 and fix-branch naming rule unanswered; PROPOSED
-  decisions N-03, N-06, N-10, N-11, N-13..N-24 (WP-05-001) and N-10..N-15 (WP-05-003) await the owner; `GET /standards`
-  is empty until `python -m peep.knowledge.standards` runs; two `test_ops_ci_timeout` cases fail only on the Windows box.
+- Stage review R1 was started and then STOPPED by the owner (no review file written). Owner order (A-49): it runs
+  after `WP-05-001-CORE-FIX1` and `PH-05-TESTGAP` are merged into `dev/PH-05`. Then run `stage-reviewer` (fable) on
+  `dev/PH-05`, round 1, in a fresh worktree; fix rounds if REWORK (IDs `PH-05-STAGE-R1-FIX<n>`, ADR-094); then the pull
+  request `dev/PH-05` to `main` (owner merges).
+- Update 2026-12-17 evening (PH-05-RECORDS-6). Owner answers A-41 … A-51 are in `tasks/PH-05/OWNER-ANSWERS-R1.md`:
+  - D-12 (A-41): the S5 items stay PLANNED under S5; PH-05 is its own phase.
+  - WT-4 ID (A-42 withdrawn, A-51): WT-4 = `OPS-001-DASHBOARD` (ADR-093).
+  - Naming rule A (A-43): recorded as ADR-094.
+  - The PROPOSED N-decisions of WP-05-001 and WP-05-003 (A-44): APPROVED as built.
+  - The 14 content kinds without a change producer, and UI Q-3 / Q-4 (A-45, A-46): a next-phase work package
+    (`OI-213`). PH-05 closes with Mode B release blocked (A-34).
+  - S12 / S18 tests (A-47): `PH-05-TESTGAP`, merged (PR #96).
+  - Single-user install roles (A-48, A-50; ADR-095, migration 0030): `WP-05-001-CORE-FIX1`, PR #97, in review.
+- Still open: `GET /standards` is empty until `python -m peep.knowledge.standards` runs; two `test_ops_ci_timeout`
+  cases fail only on the Windows box; builder choices N-01 … N-06 of `WP-05-001-CORE-FIX1` are PROPOSED.
 - Full findings, decisions, time breakdown and lessons: `tasks/PH-05/SESSION-REPORT-2026-12-17.md`. Owner answers:
   `tasks/PH-05/OWNER-ANSWERS-R1.md`. Decisions list: `tasks/WP-05-001-CORE/DECISIONS.md`, `tasks/WP-05-003-UI/DECISIONS.md`.
 - Local app: the dev stack (`peep-platform-app-1`, `peep-platform-db-1`) is the owner's; after `git pull` it needs a

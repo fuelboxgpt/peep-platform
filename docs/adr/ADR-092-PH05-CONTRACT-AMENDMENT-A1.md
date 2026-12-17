@@ -234,6 +234,9 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
   - A deferred constraint trigger on `platform.membership` INSERT or UPDATE OF `roles` requires a matching
     `role_change` row in the same transaction, and at least one APPROVER or ADMINISTRATOR afterwards.
   - Test fixtures that seed roles in SQL must write the `INSTALL` or `MEMBER` record.
+  - Note (ADR-095, owner 2026-12-17): migration 0030 adds a third record type, `INSTALL_ROLES`, with no changer. It
+    is written by `python -m peep.identity.install roles` and accepted only on a `LOCAL_SINGLE_USER` install with
+    exactly one account. `INSTALL`, `MEMBER` and the route rule above are unchanged.
 
 ### 2.4 A-04 — what the Mode B RELEASE gate covers (FND-005, FND-006)
 
