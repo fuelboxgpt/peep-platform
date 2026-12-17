@@ -472,6 +472,39 @@ describe("review and sign-off", () => {
     expect(within(table).getByText(/Stale/)).toBeTruthy();
     expect(screen.queryByText("Sign-off does not count now")).toBeNull();
   });
+  it("N-17: Mode A says what would hold under a Mode B release check, never 'the Mode B release gate'", async () => {
+    serve(base([round({ independent: true, independent_now: false })], board({ compliance_profile: "GENERAL_PE", asil_level: null,
+      release_blockers: [], stages: approvedBoard().stages })));
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    const list = await screen.findByRole("table", { name: "Work products" });
+    expect(within(list).getByText("Not independent now").getAttribute("title"))
+      .toMatch(/That round would not count as an independent review for a Mode B release check \(A-53\)/);
+    expect(await screen.findByText(/this round would not count as independent for a Mode B release check/)).toBeTruthy();
+    expect(screen.queryByText(/Mode B release gate/)).toBeNull();
+    for (const el of screen.getAllByText("Not independent now")) expect(el.getAttribute("title")).not.toMatch(/release gate/);
+  });
+  it("N-17: an UNKNOWN design says 'would not count' until PEEP says a sign-off is needed for release", async () => {
+    const unknown = board({ compliance_profile: null, asil_level: null, release_blockers: [], stages: approvedBoard().stages });
+    const rounds = [round({ id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", round: 1, author_basis: "DECLARED", independent: false }),
+      round({ round: 2, independent: true, independent_now: false })];
+    serve({ ...base(rounds, unknown), [`/revisions/${RID}/approvals`]: [200, page([approval({ counts_now: false,
+      needed_for_release: false })])] });                      // a variant that never was Mode B (PEEP: not needed)
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    const form = await screen.findByRole("form", { name: "Sign off" });
+    expect(within(form).getByText(/An approval resting on it would not count for a Mode B release check/)).toBeTruthy();
+    expect(screen.getByText(/this round would not count as independent for a Mode B release check/)).toBeTruthy();
+    expect(screen.getByText(/is never independent and would not count for a Mode B release check/)).toBeTruthy();
+    expect(screen.queryByText(/Mode B release gate/)).toBeNull();
+    for (const el of screen.getAllByText("Not independent now")) expect(el.getAttribute("title")).toMatch(/would not count/);
+    cleanup();
+    serve({ ...base(rounds, unknown), [`/revisions/${RID}/approvals`]: [200, page([approval({ counts_now: false })])] });
+    render(<ReviewsPage id={RID} subject={REQ} />);           // PEEP says a sign-off is needed: the check applies
+    const form2 = await screen.findByRole("form", { name: "Sign off" });
+    expect(within(form2).getByText(/An approval resting on it does not count for the Mode B release gate/)).toBeTruthy();
+    expect(screen.getByText(/this round no longer counts as independent for the\s+Mode B release gate/)).toBeTruthy();
+    expect(screen.getByText(/is never independent and does not count for the Mode B release gate/)).toBeTruthy();
+    for (const el of screen.getAllByText("Not independent now")) expect(el.getAttribute("title")).toMatch(/for the Mode B release gate/);
+  });
   it("UNKNOWN profile: the page never says Mode A and does not offer self-approval", async () => {
     serve(base([round()], board({ compliance_profile: null, asil_level: null,
       release_blockers: ["PROFILE_UNKNOWN: FIXTURE profile not set"] })));
@@ -691,7 +724,16 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     const stages = await screen.findByRole("list", { name: "V-model stages" });
     const req = within(stages).getAllByRole("listitem").find((el) => el.tagName === "LI" && el.textContent?.includes("FIXTURE-REQ-1")) as HTMLElement;
     expect(within(req).getByText("Approved")).toBeTruthy();
-    expect(await within(req).findByText("Not independent now")).toBeTruthy();
+    expect((await within(req).findByText("Not independent now")).getAttribute("title"))
+      .toMatch(/no longer counts as an independent review for the Mode B release gate/);       // Mode B: the check applies
+  });
+  it("N-17: on a Mode A board the 'Not independent now' mark says what would hold under a Mode B release check", async () => {
+    const modeA = board({ compliance_profile: "GENERAL_PE", asil_level: null, release_blockers: [], stages: approvedBoard().stages });
+    serve(vpage(modeA, { [`/revisions/${RID}/reviews`]: [200, page([round({ independent_now: false })])] }));
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    expect((await within(stages).findByText("Not independent now")).getAttribute("title"))
+      .toMatch(/would not count as an independent review for a Mode B release check/);
   });
   it("PR-002: the board shows no such mark while the latest round is independent now", async () => {
     const approved = board({ stages: board().stages.map((st) => ({ ...st,

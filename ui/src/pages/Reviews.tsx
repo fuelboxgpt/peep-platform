@@ -3,7 +3,7 @@
 import { get, ph05, type SessionInfo, type VModelItem } from "../api";
 import { Crumbs, useLoad } from "../common";
 import { ReviewPanel } from "../components/ph05/ReviewPanel";
-import { asilText, ModeBadge, NotIndependentNowBadge, notIndependentNow, Refusal, ReviewStateBadge, rulesOf, short,
+import { asilText, ModeBadge, NotIndependentNowBadge, notIndependentNow, Refusal, releaseCheckKnown, ReviewStateBadge, rulesOf, short,
   SignOffNotCountingBadge, signOffNotCountingNow }
   from "../components/ph05/shared";
 import { href } from "../route";
@@ -21,6 +21,7 @@ export function ReviewsPage({ id, subject }: { id: string; subject: string | nul
   const rules = rulesOf(b?.compliance_profile);
   const notNow = notIndependentNow(rounds.data);
   const notCounting = signOffNotCountingNow(approvals.data);          // only sign-offs the release check needs (PR-007)
+  const known = releaseCheckKnown(rules, approvals.data);               // N-17: wording of the round mark
   const reloadAll = () => { board.reload(); rounds.reload(); approvals.reload(); };
 
   return (
@@ -54,7 +55,7 @@ export function ReviewsPage({ id, subject }: { id: string; subject: string | nul
                     <td>{item.asil ? <>{asilText(item.asil)}{item.asil_basis === "ASSUMED" && <span className="muted small"> (assumed, SEooC)</span>}</>
                       : <span className="unknown">not set</span>}</td>
                     <td><ReviewStateBadge state={item.review_state} />
-                      {notNow.has(item.entity_id) && <> <NotIndependentNowBadge /></>}
+                      {notNow.has(item.entity_id) && <> <NotIndependentNowBadge known={known} /></>}
                       {notCounting.has(item.entity_id) && <> <SignOffNotCountingBadge /></>}
                       {item.suspect_links_in + item.suspect_links_out > 0 && <> <span className="badge suspect">⚠ suspect links</span></>}</td>
                     <td className="num">{item.latest_round ?? "–"}</td>

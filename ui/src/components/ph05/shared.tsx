@@ -81,9 +81,24 @@ export function SignOffNotCountingBadge() {
     "The release-blocker list says which."}>Sign-off does not count now</span>;
 }
 
-export function NotIndependentNowBadge() {
+/** Whether the page knows that PEEP's Mode B release check applies to the design: its profile is Mode B, or PEEP said of
+ *  one of its sign-offs that the check needs it (`needed_for_release`). Otherwise (Mode A, or UNKNOWN without such a
+ *  sign-off) the page cannot tell, and says what would hold under a Mode B release check (owner answer (a) to
+ *  PH-05-STAGE-R1-FIX1 N-17, 2026-12-18). */
+export function releaseCheckKnown(rules: Rules, approvals: Approval[] | null | undefined): boolean {
+  return rules === "B" || (approvals ?? []).some((a) => a.needed_for_release);
+}
+
+/** "does not count for the Mode B release gate" where the check is known to apply; else "would not count for a Mode B
+ *  release check" (N-17). */
+export function gateWords(known: boolean): string {
+  return known ? "does not count for the Mode B release gate" : "would not count for a Mode B release check";
+}
+
+export function NotIndependentNowBadge({ known }: { known: boolean }) {
   return <span className="badge st bad" title={"The reviewer of the latest round has since created or changed this work product " +
-    "or its ASIL. That round no longer counts as an independent review for the Mode B release gate (A-53)."}>
+    "or its ASIL. " + (known ? "That round no longer counts as an independent review for the Mode B release gate (A-53)."
+      : "That round would not count as an independent review for a Mode B release check (A-53).")}>
     Not independent now</span>;
 }
 

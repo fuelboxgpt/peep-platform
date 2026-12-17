@@ -3,8 +3,8 @@
 // own `verified_by` (ADR-089 §2a); the page does not restate it.
 import { V_STAGES, type Approval, type ReviewRound, type VModelBoard, type VModelItem, type VModelStage, type VStage } from "../../api";
 import { href } from "../../route";
-import { asilText, NotIndependentNowBadge, notIndependentNow, ReviewStateBadge, rulesOf, SignOffNotCountingBadge,
-  signOffNotCountingNow } from "./shared";
+import { asilText, NotIndependentNowBadge, notIndependentNow, releaseCheckKnown, ReviewStateBadge, rulesOf,
+  SignOffNotCountingBadge, signOffNotCountingNow } from "./shared";
 
 const STAGE_NAME: Record<VStage, string> = {
   "V-REQ": "Requirements", "V-ARCH": "Architecture", "V-DESIGN": "Detailed design", "V-IMPL": "Implementation",
@@ -42,6 +42,7 @@ export function StageBoard({ board, rounds, approvals }: { board: VModelBoard; r
   const notNow = notIndependentNow(rounds);
   const modeB = rulesOf(board.compliance_profile) !== "A";           // UNKNOWN: a missing ASIL is said as in Mode B
   const notCounting = signOffNotCountingNow(approvals);             // PEEP says where the release check needs it
+  const known = releaseCheckKnown(rulesOf(board.compliance_profile), approvals);   // N-17: wording of the round mark
   return (
     <>
       {problem && <div className="banner warn" role="alert">{problem}</div>}
@@ -60,7 +61,7 @@ export function StageBoard({ board, rounds, approvals }: { board: VModelBoard; r
               </header>
               {stage.items.length === 0
                 ? <p className="muted small">No work products tagged to this stage.</p>
-                : <ul>{stage.items.map((i) => <Item key={i.entity_id} item={i} revisionId={board.revision_id} modeB={modeB}
+                : <ul>{stage.items.map((i) => <Item key={i.entity_id} item={i} revisionId={board.revision_id} modeB={modeB} known={known}
                   notNow={notNow.has(i.entity_id)} notCounting={notCounting.has(i.entity_id)} />)}</ul>}
             </section>
           );
@@ -70,8 +71,8 @@ export function StageBoard({ board, rounds, approvals }: { board: VModelBoard; r
   );
 }
 
-function Item({ item, revisionId, modeB, notNow, notCounting }: { item: VModelItem; revisionId: string; modeB: boolean;
-  notNow: boolean; notCounting: boolean }) {
+function Item({ item, revisionId, modeB, known, notNow, notCounting }: { item: VModelItem; revisionId: string; modeB: boolean;
+  known: boolean; notNow: boolean; notCounting: boolean }) {
   return (
     <li>
       <span><span className="wp-label">{item.label}</span> <span className="muted small mono">{item.entity_kind}</span></span>
@@ -88,7 +89,7 @@ function Item({ item, revisionId, modeB, notNow, notCounting }: { item: VModelIt
           <span className="badge suspect" title="Suspect links that start at this item: this item changed">
             ⚠ {item.suspect_links_out} suspect out</span>)}
         <ReviewStateBadge state={item.review_state} />
-        {notNow && <NotIndependentNowBadge />}
+        {notNow && <NotIndependentNowBadge known={known} />}
         {notCounting && <SignOffNotCountingBadge />}
         {item.latest_round !== null && <span className="muted">round {item.latest_round}</span>}
         <a href={href.reviews(revisionId, item.entity_id)}>Review and sign-off</a>
