@@ -139,6 +139,17 @@ describe("mode switcher", () => {
     expect((await screen.findAllByText("Mode UNKNOWN")).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText(/Mode A ·/)).toBeNull();
   });
+  it("a Mode B variant without an ASIL level reads ASIL UNKNOWN, never an ASIL value (FND-011, R-13)", async () => {
+    serve({ [`/variants/${VID}`]: [200, variant({ compliance_profile: "AUTOMOTIVE_ISO26262_ASPICE", asil_level: null })],
+      [`/variants/${VID}/revisions`]: [200, page([])] });
+    render(<VariantPage id={VID} />);
+    const box = await screen.findByRole("group", { name: "Compliance mode" });
+    expect(within(box).getByText("ASIL UNKNOWN")).toBeTruthy();
+    expect(within(box).queryAllByText(/^(QM|ASIL [A-D]|SEooC)$/)).toEqual([]);  // no ASIL level that PEEP did not send
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(within(heading).getByText("ASIL UNKNOWN")).toBeTruthy();
+    expect(within(heading).queryAllByText(/^(QM|ASIL [A-D]|SEooC)$/)).toEqual([]);
+  });
 });
 
 describe("V-model board", () => {
@@ -320,6 +331,27 @@ describe("review and sign-off", () => {
     const form = await screen.findByRole("form", { name: "Sign off" });
     expect(await within(form).findByText(/You are among the authors PEEP recorded in the latest round/)).toBeTruthy();
   });
+  it("Mode B: a latest round PEEP derived as not independent is said not to count (FND-011, R-04)", async () => {
+    serve(base([round({ author_ids: [AUTHOR, PLAIN], reviewer_id: PLAIN, independent: false })]));
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    const form = await screen.findByRole("form", { name: "Sign off" });
+    expect(within(form).getByText(/^The latest round is not independent\. An approval resting on it does\s+not count for the Mode B release gate/))
+      .toBeTruthy();
+    expect(within(form).queryByText(/declared by the reviewer/)).toBeNull();
+    expect(within(form).queryByText(/You are among the authors/)).toBeNull();   // the caller is not an author here
+  });
+  it("the next review round follows the highest recorded round, whatever order PEEP lists them in (FND-011, R-05)", async () => {
+    const REV2 = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const calls = serve({ ...base([round({ id: REV2, round: 2, verdict: "REWORK_REQUIRED" }), round()]),
+      [`POST /revisions/${RID}/reviews`]: [201, round({ round: 3 })] });
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    const form = await screen.findByRole("form", { name: "Record a review round" });
+    expect(within(form).getByRole("heading", { name: "Record review round 3" })).toBeTruthy();
+    fillRework(form);
+    fireEvent.click(within(form).getByRole("button", { name: "Record review round" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ subject_kind: "REQUIREMENT", subject_id: REQ,
+      round: 3, verdict: "REWORK_REQUIRED", findings: [{ finding_id: "FND-001", severity: "Major", statement: "FIXTURE statement" }] }));
+  });
   it("Mode A: the review form says a self-review never satisfies an independent-review gate (RK-17)", async () => {
     const calls = serve({ ...base([], modeA()), [`POST /revisions/${RID}/reviews`]: [201, round({ author_ids: [ME], independent: false })] });
     render(<ReviewsPage id={RID} subject={REQ} />);
@@ -408,6 +440,24 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     expect(await within(card).findByText(/this design keeps its own values/)).toBeTruthy();
     expect(within(card).queryByRole("form")).toBeNull();                // known profile: nothing to set
   });
+  it("a Mode B design without an ASIL level reads ASIL UNKNOWN, never an ASIL value (FND-011, R-13)", async () => {
+    serve(vpage(board({ asil_level: null })));
+    render(<VModelPage id={RID} />);
+    const card = await screen.findByRole("group", { name: "Compliance profile of this design" });
+    expect(within(card).getByText("ASIL UNKNOWN")).toBeTruthy();
+    expect(within(card).queryAllByText(/^(QM|ASIL [A-D]|SEooC)$/)).toEqual([]);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(within(heading).getByText("ASIL UNKNOWN")).toBeTruthy();
+    expect(within(heading).queryAllByText(/^(QM|ASIL [A-D]|SEooC)$/)).toEqual([]);
+  });
+  it("an UNKNOWN board says 'ASIL not set' for a work product without an ASIL (FND-011, R-14)", async () => {
+    serve(vpage(unknownBoard()));
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    const design = within(stages).getByRole("listitem", { name: "V-DESIGN" });
+    expect(within(design).getByText("ASIL not set")).toBeTruthy();
+    expect(within(design).queryAllByText(/^(QM|ASIL [A-D]|SEooC)$/)).toEqual([]);
+  });
   it("A-17: an UNKNOWN profile is said, never defaulted, and an APPROVER sets profile, ASIL and rationale", async () => {
     const calls = serve(vpage(unknownBoard(), { [`PUT /revisions/${RID}/compliance-profile`]: [200, { revision_id: RID,
       compliance_profile: "AUTOMOTIVE_ISO26262_ASPICE", asil_level: "ASIL_C", basis: "SET_EXPLICITLY", set_by: ME,
@@ -450,6 +500,23 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
       asil_level: null, rationale: "FIXTURE rationale", decision_ref: "ADR-092" }));
     expect(await within(form).findByText("COMPLIANCE_PROFILE_CHANGE_REFUSED")).toBeTruthy();
     expect(within(form).getByText(/can be set only once, only while it is UNKNOWN/)).toBeTruthy();
+  });
+  it("a malformed owner decision record keeps 'Set profile' disabled (FND-011, R-07)", async () => {
+    serve(vpage(unknownBoard(), { [`/variants/${VID}`]: [200, variant({ compliance_profile: "AUTOMOTIVE_ISO26262_ASPICE",
+      asil_level: "ASIL_B" })] }));
+    render(<VModelPage id={RID} />);
+    const form = await screen.findByRole("form", { name: "Set the compliance profile of this design" });
+    fireEvent.click(within(form).getByRole("radio", { name: /Mode A/ }));
+    fireEvent.change(within(form).getByLabelText(/Rationale/), { target: { value: "FIXTURE rationale" } });
+    await waitFor(() => expect(within(form).getByText(/required: Mode A on a design whose variant is or may have been Mode B/)).toBeTruthy());
+    const save = within(form).getByRole("button", { name: "Set profile" }) as HTMLButtonElement;
+    const ref = within(form).getByPlaceholderText("ADR-nnn or DR-nnn");
+    for (const bad of ["adr-092", "ADR-92", "DR-", "ADR-092a", "OWNER-ANSWERS-R1 A-23", "FIXTURE"]) {
+      fireEvent.change(ref, { target: { value: bad } });
+      expect([bad, save.disabled]).toEqual([bad, true]);
+    }
+    fireEvent.change(ref, { target: { value: "DR-0611" } });
+    expect(save.disabled).toBe(false);
   });
   it("A-23: Mode A on a design of a variant that was never Mode B needs no decision record", async () => {
     const calls = serve(vpage(unknownBoard(), { [`PUT /revisions/${RID}/compliance-profile`]: [200, { revision_id: RID,
@@ -528,6 +595,43 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     render(<VModelPage id={RID} />);
     await screen.findByRole("list", { name: "V-model stages" });
     expect(screen.queryByRole("group", { name: "Assumptions of use" })).toBeNull();
+  });
+  it("SEooC: a design that is not in draft offers no assumption write (FND-011, R-09)", async () => {
+    serve(vpage(board({ asil_level: "SEooC", release_blockers: [] }), {
+      [`/revisions/${RID}`]: [200, revision({ state: "FROZEN", frozen_at: "2026-12-16T07:00:00Z" })],
+      [`/revisions/${RID}/requirements`]: [200, page([{ id: REQ, key: "FIXTURE-REQ-1", statement: "FIXTURE requirement" }])],
+      [`/revisions/${RID}/assumptions-of-use`]: [200, page([{ id: AOU, revision_id: RID, key: "AOU-FIXTURE-1", requirement_id: REQ,
+        statement: "FIXTURE assumption", created_by: AUTHOR, created_at: "2026-12-16T05:00:00Z" }])] }));
+    render(<VModelPage id={RID} />);
+    const box = await screen.findByRole("group", { name: "Assumptions of use" });
+    const table = await within(box).findByRole("table", { name: "Assumptions of use" });
+    expect(await within(table).findByText("FIXTURE-REQ-1")).toBeTruthy();
+    expect(within(box).getByText(/The design is not in draft, so the assumptions are read-only/)).toBeTruthy();
+    expect(within(box).queryAllByRole("button")).toEqual([]);
+    expect(within(box).queryByRole("form")).toBeNull();
+  });
+  it("SEooC: editing and deleting an assumption of use send If-Match (FND-011, R-16)", async () => {
+    const calls = serve(vpage(board({ asil_level: "SEooC", release_blockers: [] }), {
+      [`/revisions/${RID}/requirements`]: [200, page([{ id: REQ, key: "FIXTURE-REQ-1", statement: "FIXTURE requirement" }])],
+      [`/revisions/${RID}/assumptions-of-use`]: [200, page([{ id: AOU, revision_id: RID, key: "AOU-FIXTURE-1", requirement_id: REQ,
+        statement: "FIXTURE assumption", created_by: AUTHOR, created_at: "2026-12-16T05:00:00Z" }])],
+      [`PUT /revisions/${RID}/assumptions-of-use/${AOU}`]: [200, { id: AOU, revision_id: RID, key: "AOU-FIXTURE-1", requirement_id: REQ,
+        statement: "FIXTURE changed", created_by: AUTHOR, created_at: "2026-12-16T05:00:00Z" }],
+      [`DELETE /revisions/${RID}/assumptions-of-use/${AOU}`]: [204, null] }));
+    render(<VModelPage id={RID} />);
+    const box = await screen.findByRole("group", { name: "Assumptions of use" });
+    await within(box).findByRole("table", { name: "Assumptions of use" });
+    await waitFor(() => expect((within(box).getByRole("button", { name: "Edit" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(within(box).getByRole("button", { name: "Edit" }));
+    const form = within(box).getByRole("form", { name: "Edit AOU-FIXTURE-1" });
+    fireEvent.change(within(form).getByLabelText("Statement"), { target: { value: "FIXTURE changed" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toMatchObject({ ifMatch: "\"FIXTURE-ETAG-3\"",
+      body: { key: "AOU-FIXTURE-1", requirement_id: REQ, statement: "FIXTURE changed" } }));
+    await waitFor(() => expect((within(box).getByRole("button", { name: "Delete AOU-FIXTURE-1" }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(within(box).getByRole("button", { name: "Delete AOU-FIXTURE-1" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "DELETE")).toMatchObject({
+      path: `/revisions/${RID}/assumptions-of-use/${AOU}`, ifMatch: "\"FIXTURE-ETAG-3\"" }));
   });
 });
 
