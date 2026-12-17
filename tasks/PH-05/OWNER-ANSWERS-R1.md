@@ -140,3 +140,20 @@ Where recorded: A-41 in `OI-214`; A-42 and A-51 in `OI-215` (WT-4 maps to `OPS-0
 `WP-05-004-DASHBOARD` row of `register_data.LEGACY_MAP` added for A-42 was removed); A-43 as ADR-094
 (`docs/adr/ADR-094-TASK-ID-NAMING-RULE.md`); A-44 in the two `DECISIONS.md` files; A-45 and A-46 in `OI-213`; A-48 and
 A-50 in `OI-216`, `OI-218` and ADR-095 (`docs/adr/ADR-095-INSTALL-ROLES-SINGLE-USER.md`); A-49 in `OI-217`.
+
+## Answers to PH-05 stage review round 1 (owner, in chat, 2026-12-17 night)
+
+Source: owner questions Q-1 … Q-7 of `tasks/PH-05/STAGE-REVIEW-R1.md` (verdict REWORK: 1 Blocker, 3 Major, 13 Minor),
+put as one batch by the coordinating session. Recorded by `PH-05-RECORDS-7`. Register rows and the status changes in
+the `DECISIONS.md` files are NOT made yet (next session, see `tasks/HANDOFF.md` 0-now).
+
+| ID | Finding | Question | Owner's answer |
+|---|---|---|---|
+| A-52 | Stage R1 FND-001 (Blocker): STAGE_PLAN WT-3 "e2e once WT-1 merges" not met; PH-05 pages tested only against mocks | Build the browser test against the real server before PH-05 goes to `main`, or waive? | **Not answered.** The owner asked instead for a full handoff and said: "I will start new session in chat not in claude code. I want everything to on cloud not locally." Ask again in the next session. |
+| A-53 | Stage R1 FND-002 (Major): the person who sets or lowers an ASIL is not counted as an author | May the ASIL changer review or approve that item? | **No; one person may hold several roles.** The tag writer counts as an author (migration 0031 plus a service change), so cannot be the independent reviewer or approver; one person may still be reviewer, approver and safety manager of one item, as built. |
+| A-54 | Stage R1 FND-003 (Major): the 14 content kinds without change tracking do not block a Mode B release | What blocks? | **Block every Mode B release while such content exists** (as A-34 / A-45 say): one gate condition plus a test, in the fix round. |
+| A-55 | Stage R1 FND-004 (Major): standard packages not pinned in lockfile section A (ADR-089 §4); `base_practice` not checked | When built? | **Next phase; record it now** (register row now, `standards.py` docstring corrected in the fix round). |
+| A-56 | Stage R1 FND-007 (= FIX1 FND-002): `peep_identity` can change `auth_mode` after creation | Should the database refuse it? | **Yes, in the fix round**: record `auth_mode` once (trigger in migration 0031, with a test). |
+| A-57 | Stage R1 Q-6 | Approve as built UI N-03, N-04, N-06, N-07 (WP-05-003-UI) and FIX1 N-01 … N-05? | **Approved as built.** FIX1 N-06's rationale is corrected in the fix round. |
+| A-58 | Stage R1 Q-7 | Is "no creatable install can use Mode B" the intended state at PH-05 exit? | **Yes, by design** (A-19, A-22): say so in the HANDOFF and the install guide; adding a second person is a later phase. |
+| A-59 | Stage R1 Minors FND-005 … FND-017 | What goes into the fix round? | **All Minors in the fix round** `PH-05-STAGE-R1-FIX1`. |
