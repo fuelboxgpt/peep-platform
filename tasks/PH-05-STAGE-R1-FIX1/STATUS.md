@@ -1,12 +1,11 @@
 # PH-05-STAGE-R1-FIX1 — status
 
-- Step: fix round r2 (after task review r2) done; RESULT_r3.md written; ready for the focused independent check of
-  PR-006, PR-007, PR-008 (no pull request opened)
-- Last update: 2026-12-18 04:35 IST (cloud session)
-- Done: PR-007 `ApprovalOut.needed_for_release` from the gate's rule, mark only where needed (N-16, RC-208, ADR-092
-  note); PR-008 tests (3 reviewer plants KILLED); PR-006 known limit OI-223; N-17 owner question (not built)
-- Tests run (code `f69cf01`): ruff pass; openapi up to date; PH-05 DB/API + contracts + golden + hardening + s1_rework
-  `1641 passed, 9 skipped`; heads ['0031']; registers 513 rows, no duplicates; ui `212 passed`, tsc, eslint, build;
-  e2e all specs `8 passed`; 19 planted defects all KILLED
+- Step: fix round r2 done, including N-17 (a) (owner, 2026-12-18); RESULT_r3.md §7 written; ready for the focused
+  independent check (no pull request opened)
+- Last update: 2026-12-18 05:05 IST (cloud session)
+- Done: PR-007 `needed_for_release` (N-16 APPROVED), PR-008 tests, PR-006 OI-223; N-17 (a): "would not count for a
+  Mode B release check" where the page cannot tell the check applies (text only)
+- Tests run: ruff pass; ui `215 passed`, tsc, eslint, build; e2e all specs `8 passed`; N-17 plants N1–N6 KILLED;
+  Python (code `f69cf01`, unchanged since) `1641 passed, 9 skipped`; records check pass
 - Blockers: Docker Hub not reachable here — the CI `stack` job runs only in CI
-- Next: focused independent check; owner answer on N-17; then the pull request into dev/PH-05
+- Next: focused independent check; then the pull request into dev/PH-05

@@ -137,3 +137,32 @@ asking whether the check needs the sign-off, i.e. also in Mode A).
 - **N-16 (PROPOSED, build choice).** The new field's name `needed_for_release` and its wording; the behaviour is the
   owner's PR-007 answer. It also stops the sign-off list marking a replaced record.
 - PR-006: recorded as the known limit OI-223, as answered.
+
+## 7. N-17 (a) and N-16 (owner answers after fix round r2, 2026-12-18)
+
+N-16 APPROVED (name `needed_for_release`, as built); N-17 answered (a). Both set APPROVED in their rows and in a new
+owner-answers table of `DECISIONS.md`. UI text only; no Python, contract or register change.
+
+| Part | Built in | Test |
+|---|---|---|
+| When the page knows the check applies | `releaseCheckKnown(rules, approvals)` (`shared.tsx`): the design is Mode B, or PEEP said of one of its sign-offs `needed_for_release` (only true where `platform.revision_mode_b` is). Mode A, and UNKNOWN without such a sign-off: not known | the N-17 vitest cases below |
+| Wording | `gateWords(known)`: "does not count for the Mode B release gate" where known, else "would not count for a Mode B release check". Applied to: the "Not independent now" hover text (board, Reviews work-product list, review round), the round's notes ("this round would not count as independent for a Mode B release check"; the DECLARED-round note — the same wording class, found in the sweep), and the sign-off form warning (shown in Mode B and UNKNOWN only, as before) | vitest "N-17: Mode A says what would hold under a Mode B release check …", "N-17: an UNKNOWN design says 'would not count' until PEEP says a sign-off is needed for release" (both directions), "N-17: on a Mode A board the 'Not independent now' mark says …"; the PR-002 Mode B board case now also checks the "Mode B release gate" hover text |
+
+Sweep: `grep -rn "release gate" ui/src --include=*.tsx` (not tests) — the remaining uses are the `gateWords` /
+badge texts above, the Mode switcher's description of what Mode B turns on, and `Gate.tsx` (the Mode B gate panel);
+no other text speaks of the check on a design where it may not apply. e2e specs hold no assertion on these texts.
+
+Planted defects (each alone, fresh `git archive HEAD` copy, `npx vitest run src/wt3.ph05.test.tsx`):
+
+| # | Planted defect (one line) | Result | First failing test |
+|---|---|---|---|
+| N1 | `releaseCheckKnown`: `rules !== "A"` (UNKNOWN taken as known) | KILLED | "N-17: an UNKNOWN design says 'would not count' …" |
+| N2 | `releaseCheckKnown`: without the `needed_for_release` clause | KILLED | same |
+| N3 | badge hover text: `(true ? …` (always "release gate") | KILLED | "N-17: Mode A says …" (3 failed) |
+| N4 | sign-off form warning: `gateWords(true)` | KILLED | "N-17: an UNKNOWN design …" |
+| N5 | round note: `{true` instead of `{known` | KILLED | "N-17: Mode A says …" (2 failed) |
+| N6 | board: `NotIndependentNowBadge known={true}` | KILLED | "N-17: on a Mode A board …" |
+
+Runs on this code: ruff `All checks passed!`; ui `tsc` 0, `eslint` 0, `Test Files 8 passed (8)`, `Tests 215 passed
+(215)`, `✓ built`; e2e all specs on a fresh two-process stack `8 passed (1.0m)`; records check below (commit message).
+Python tests not re-run: no Python changed.
