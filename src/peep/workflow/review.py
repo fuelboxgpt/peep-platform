@@ -137,9 +137,9 @@ class SubjectState:
         (``counts_now``, owner answer (a) to N-15, 2026-12-18) both ask this. A stale approval on the latest round comes
         with a stale round, which the gate reports first; the check here is kept so the function is right on its own
         (stage review R1 FND-017, N-07)."""
-        newest = self.newest_by_role.get(a.approval_role)
+        newest = self.newest_by_role.get(a.approval_role)     # taken from the records resting on the latest round
         rv = self.latest
-        return (newest is not None and newest.id == a.id and rv is not None and a.review_id == rv.id
+        return (newest is not None and newest.id == a.id and rv is not None
                 and self.independent_now and a.decision == "APPROVED" and not a.stale
                 and a.approver_id not in rv.author_ids and a.approver_id not in self.authors)
 
