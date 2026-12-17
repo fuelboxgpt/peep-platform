@@ -405,6 +405,7 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     [`/revisions/${RID}/trace-links`]: [200, page([])] as Hit, "/standards": [200, page([])] as Hit,
     [`/revisions/${RID}`]: [200, revision()] as Hit, [`/variants/${VID}`]: [200, variant()] as Hit,
     [`/revisions/${RID}/requirements`]: [200, page([])] as Hit, "/session": [200, session] as Hit,
+    [`/revisions/${RID}/assumptions-of-use`]: [200, page([])] as Hit,
     "/memberships": members(["APPROVER"]), ...over });
   const unknownBoard = () => board({ compliance_profile: null, asil_level: null,
     release_blockers: ["PROFILE_UNKNOWN: FIXTURE profile and ASIL level not set", "NOT_REVIEWED: FIXTURE-REQ-1"] });
@@ -595,6 +596,44 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     render(<VModelPage id={RID} />);
     await screen.findByRole("list", { name: "V-model stages" });
     expect(screen.queryByRole("group", { name: "Assumptions of use" })).toBeNull();
+  });
+  it("K5: a design that is no longer SEooC shows its flagged assumptions of use, for deletion only (A-32; stage R1 FND-005)",
+    async () => {
+      const calls = serve(vpage(board({ asil_level: "ASIL_B", release_blockers: [] }), {
+        [`/revisions/${RID}/requirements`]: [200, page([{ id: REQ, key: "FIXTURE-REQ-1", statement: "FIXTURE requirement" }])],
+        [`/revisions/${RID}/assumptions-of-use`]: [200, page([{ id: AOU, revision_id: RID, key: "AOU-FIXTURE-1", requirement_id: REQ,
+          statement: "FIXTURE copied assumption", created_by: AUTHOR, created_at: "2026-12-16T05:00:00Z", flagged_for_review: true }])],
+        [`DELETE /revisions/${RID}/assumptions-of-use/${AOU}`]: [204, null] }));
+      render(<VModelPage id={RID} />);
+      const box = await screen.findByRole("group", { name: "Assumptions of use" });
+      const table = await within(box).findByRole("table", { name: "Assumptions of use" });
+      expect(within(table).getByText("AOU-FIXTURE-1")).toBeTruthy();
+      expect(within(table).getByText("Flagged for review")).toBeTruthy();
+      expect(within(box).getByText(/no longer SEooC/)).toBeTruthy();
+      expect(within(box).queryByRole("button", { name: "Edit" })).toBeNull();                  // never changed there (A-32)
+      expect(within(box).queryByRole("button", { name: "Add an assumption of use" })).toBeNull();
+      await waitFor(() => expect((within(box).getByRole("button", { name: "Delete AOU-FIXTURE-1" }) as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(within(box).getByRole("button", { name: "Delete AOU-FIXTURE-1" }));
+      await waitFor(() => expect(calls.find((c) => c.method === "DELETE")).toMatchObject({
+        path: `/revisions/${RID}/assumptions-of-use/${AOU}`, ifMatch: "\"FIXTURE-ETAG-3\"" }));
+    });
+  it("K5: on a SEooC design a flagged assumption of use is marked and offered for deletion only (A-32)", async () => {
+    serve(vpage(board({ asil_level: "SEooC", release_blockers: [] }), {
+      [`/revisions/${RID}/requirements`]: [200, page([{ id: REQ, key: "FIXTURE-REQ-1", statement: "FIXTURE requirement" }])],
+      [`/revisions/${RID}/assumptions-of-use`]: [200, page([
+        { id: AOU, revision_id: RID, key: "AOU-FIXTURE-1", requirement_id: REQ, statement: "FIXTURE copied", created_by: AUTHOR,
+          created_at: "2026-12-16T05:00:00Z", flagged_for_review: true },
+        { id: UNTAGGED, revision_id: RID, key: "AOU-FIXTURE-2", requirement_id: REQ, statement: "FIXTURE own", created_by: AUTHOR,
+          created_at: "2026-12-16T05:00:00Z", flagged_for_review: false }])] }));
+    render(<VModelPage id={RID} />);
+    const box = await screen.findByRole("group", { name: "Assumptions of use" });
+    const table = await within(box).findByRole("table", { name: "Assumptions of use" });
+    expect(within(table).getAllByText("Flagged for review")).toHaveLength(1);
+    const [flagged, own] = within(table).getAllByRole("row").slice(1) as [HTMLElement, HTMLElement];
+    expect(within(flagged).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(flagged).getByRole("button", { name: "Delete AOU-FIXTURE-1" })).toBeTruthy();
+    expect(within(own).getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(within(box).getByRole("button", { name: "Add an assumption of use" })).toBeTruthy();
   });
   it("SEooC: a design that is not in draft offers no assumption write (FND-011, R-09)", async () => {
     serve(vpage(board({ asil_level: "SEooC", release_blockers: [] }), {

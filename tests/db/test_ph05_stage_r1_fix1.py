@@ -1,0 +1,369 @@
+"""PH-05-STAGE-R1-FIX1: the fix round after the PH-05 stage review, round 1 (tasks/PH-05/STAGE-REVIEW-R1.md; owner
+answers A-52 … A-59 in tasks/PH-05/OWNER-ANSWERS-R1.md). Through the HTTP API, the install command and the database as
+the module roles, as the PH-05 tests before it. Users, requirements, rationales and decision references are FIXTURE.
+
+Known bug types of the brief (shared tests, written before the fix):
+
+* K1 (FND-002, A-53) the writer of a work product's ASIL change (its tag-change record) can still review or approve it;
+* K2 (FND-003, A-54) a Mode B release passes while content of a kind without change producer exists in the design;
+* K3 (FND-007, A-56) the sign-in mode (``auth_mode``) of a user account can be changed after creation;
+* K4 (FND-011) ``asil_basis`` reports ASSIGNED for a design whose ASIL level is UNKNOWN (API half; the contract half is
+  in ``tests/api/test_ph05_stage_r1_fix1_contract.py``);
+* K6 (FND-014 … FND-017) the planted defects M02, M03, M14, M18, M21 and M23 of the stage review survive.
+
+Then the Minors: FND-006 (the A-26 check of ``install_roles`` on an install upgraded with a Mode B variant), FND-008
+(``roles`` before ``administrator`` on such an install), FND-012 (``administrator`` writes its audit event).
+"""
+
+import os
+import uuid
+
+import psycopg
+import pytest
+
+from peep.db.session import unit_of_work
+from peep.identity import install, rbac
+from peep.shared.errors import PortError
+
+from . import test_wp05_001_wt1_core as core
+from .test_wp05_001_core_fix1 import audits, changes, env_of
+from .test_wp05_001_wt1_core import (
+    MODE_B,
+    REQ,
+    User,
+    approval_body,
+    as_superuser,
+    board,
+    change,
+    codes,
+    refused_in_db,
+    requirement,
+    review_body,
+    revision,
+    roles,
+    tag,
+)
+
+bare, stack, full = core.bare, core.stack, core.full          # the PH-05 fixtures (a fresh install; two people; packages)
+
+pytestmark = pytest.mark.db
+ALL = ["AUTHOR", "REVIEWER", "SAFETY_MANAGER", "APPROVER", "ADMINISTRATOR"]
+REVIEW_INSERT = ("INSERT INTO wp2.review (tenant_id, id, design_revision_id, subject_kind, subject_id, subject_fingerprint, "
+                 "round, author_id, author_ids, reviewer_id, verdict) VALUES (%s,%s,%s,%s,%s,%s,1,NULL,'{}',%s,'ACCEPT')")
+
+
+def fingerprint(s, rev: str, item: str) -> str:
+    from peep.revision import trace
+    with psycopg.connect(s.dsn) as conn, unit_of_work(conn, "peep_wp2", s.tenant) as c:
+        return trace.fingerprint(c, uuid.UUID(rev), REQ, uuid.UUID(item))
+
+
+# ------------------------------------------------------------------ K1 (FND-002, A-53)
+def test_k1_the_writer_of_an_asil_change_is_an_author_and_never_its_reviewer_or_approver(stack):
+    """A-53: whoever sets or lowers the ASIL of a work product counts as one of its authors, so that person can neither
+    review nor approve it in Mode B (probe S1 of the stage review: lower ASIL_D to QM, then review and approve alone)."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="ASIL_D")
+    x = User(stack, "lowerer")
+    roles(stack, x.id, "AUTHOR", "REVIEWER", "APPROVER", "SAFETY_MANAGER")
+    tag(x, rev, a, asil="QM")                                                  # X (an APPROVER) lowers it (A-25)
+    refused = x.call("POST", f"/revisions/{rev}/reviews", 403, json=review_body(a))
+    assert refused["code"] == "REVIEW_INDEPENDENCE_VIOLATION" and x.id in refused["detail"]
+    reviewer = User(stack, "reviewer")
+    roles(stack, reviewer.id, "REVIEWER")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    assert set(rv["author_ids"]) == {stack.id, x.id} and rv["independent"] is True
+    refused = x.call("POST", f"/revisions/{rev}/approvals", 403, json=approval_body(a, rv["id"]))
+    assert refused["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
+    assert "NO_INDEPENDENT_APPROVAL" in codes(board(stack, rev)["release_blockers"])
+    # raising (setting) an ASIL makes the writer an author too
+    b = requirement(stack, rev, "REQ-PLT-002")
+    tag(stack, rev, b, asil=None)
+    tag(x, rev, b, asil="ASIL_B")
+    assert x.call("POST", f"/revisions/{rev}/reviews", 403, json=review_body(b))["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
+
+
+def test_k1_the_database_counts_the_asil_writer_among_the_authors(stack):
+    """A-53 in the database (migration 0031): a review round or an approval written around the service, by the writer of
+    the item's ASIL change, is refused by the 0029 checks because the writer is now a recorded author."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="ASIL_D")
+    x = User(stack, "lowerer")
+    roles(stack, x.id, "AUTHOR", "REVIEWER", "APPROVER")
+    tag(x, rev, a, asil="ASIL_C")
+    fp = fingerprint(stack, rev, a)
+    code = refused_in_db(stack, REVIEW_INSERT, (stack.tenant, uuid.uuid4(), rev, REQ, a, fp, x.id))
+    assert code == "REVIEW_INDEPENDENCE_VIOLATION"
+    reviewer = User(stack, "reviewer")
+    roles(stack, reviewer.id, "REVIEWER")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    code = refused_in_db(stack, "INSERT INTO wp2.approval_record (tenant_id, id, design_revision_id, subject_kind, "
+                         "subject_id, review_id, approver_id, approval_role, decision) "
+                         "VALUES (%s,%s,%s,%s,%s,%s,%s,'APPROVER','APPROVED')",
+                         (stack.tenant, uuid.uuid4(), rev, REQ, a, rv["id"], x.id))
+    assert code == "REVIEW_INDEPENDENCE_VIOLATION"
+    with psycopg.connect(stack.dsn) as conn, unit_of_work(conn, "peep_wp2", stack.tenant) as c:
+        rows = c.execute("SELECT user_id::text, basis FROM wp2.work_product_author WHERE entity_id = %s ORDER BY basis",
+                         (a,)).fetchall()
+    assert (x.id, "ASIL_CHANGED") in rows and (stack.id, "ASIL_CHANGED") in rows and (stack.id, "CREATED") in rows
+
+
+def test_k1_one_person_may_still_review_and_sign_both_roles_of_another_authors_item(stack):
+    """A-53, second half: one person may hold REVIEWER, APPROVER and SAFETY_MANAGER and give all three for an item they
+    did not write (as built; probe S2)."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="ASIL_D")
+    y = User(stack, "all-roles")
+    roles(stack, y.id, "REVIEWER", "APPROVER", "SAFETY_MANAGER")
+    rv = y.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    y.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    y.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"], role="SAFETY_MANAGER"))
+    assert board(stack, rev)["release_blockers"] == []
+
+
+# ------------------------------------------------------------------ K2 (FND-003, A-54)
+def test_k2_a_mode_b_release_is_blocked_while_untracked_content_exists(full):
+    """A-54 (A-34, A-45): a Mode B design that holds content of a kind without change producer — here a real structure
+    built through the routes, nothing of it tagged or linked — is blocked, with one line per kind; requirements alone,
+    approved, are not; Mode A has no gate."""
+    s = full
+    from .test_api import structure
+
+    roles(s, s.id, "AUTHOR")
+    rev = revision(s, mode_b=True, level="QM")
+    a = requirement(s, rev, "REQ-PLT-001")
+    tag(s, rev, a, asil="QM")
+    y = User(s, "reviewer")
+    roles(s, y.id, "REVIEWER", "APPROVER")
+    rv = y.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    y.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    assert board(s, rev)["release_blockers"] == []                         # requirements only: nothing untracked
+    structure(s, rev)
+    blockers = board(s, rev)["release_blockers"]
+    assert set(codes(blockers)) == {"CHANGE_TRACKING_MISSING"}, blockers
+    kinds = {b.split()[1] for b in blockers}
+    assert "DESIGN_OBJECT" in kinds and REQ not in kinds, blockers
+    assert all("no change producer" in b for b in blockers)
+    p1 = next(p for p in s.call("GET", f"/revisions/{rev}/release-check", 200)["preconditions"] if p["precondition"] == "P1")
+    assert any("MODE_B_GATE: CHANGE_TRACKING_MISSING" in f for f in p1["findings"]), p1
+    rev_a = revision(s)                                                     # Mode A: the same content, no gate
+    structure(s, rev_a)
+    assert board(s, rev_a)["release_blockers"] == []
+
+
+# ------------------------------------------------------------------ K3 (FND-007, A-56)
+def test_k3_the_sign_in_mode_of_an_account_is_recorded_once(stack):
+    """A-56: the identity module's own role cannot change an account's ``auth_mode`` (probe S6: OIDC and back, then
+    INSTALL_ROLES was accepted); the same value, and the other columns, still update."""
+    u = stack.identity.user_id
+    flip = ("UPDATE platform.user_account SET auth_mode = 'OIDC', oidc_issuer = 'https://fixture.invalid', "
+            "oidc_subject = 'fixture' WHERE user_id = %s")
+    assert refused_in_db(stack, flip, (u,), role="peep_identity") == "RECORD_IMMUTABLE"
+    with psycopg.connect(stack.dsn) as conn, unit_of_work(conn, "peep_identity", stack.tenant) as c:
+        c.execute("UPDATE platform.user_account SET auth_mode = auth_mode, display_name = display_name WHERE user_id = %s",
+                  (u,))
+        assert c.execute("SELECT auth_mode FROM platform.user_account WHERE user_id = %s", (u,)).fetchone() == \
+            ("LOCAL_SINGLE_USER",)
+
+
+# ------------------------------------------------------------------ K4 (FND-011), API half
+def test_k4_asil_basis_is_not_reported_while_the_asil_level_is_unknown(stack, database):
+    """UNKNOWN is never defaulted: on a design whose ASIL level is UNKNOWN (created before 0029, FIXTURE) a tag's ASIL is
+    neither ASSIGNED nor ASSUMED; once an APPROVER sets the level the basis follows it (probe S7)."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s",
+                 (rev,))
+    a = requirement(stack, rev, "REQ-PLT-001")
+    out = tag(stack, rev, a, asil="ASIL_B")
+    assert (out["asil"], out["asil_basis"]) == ("ASIL_B", None)
+    (item,) = board(stack, rev)["stages"][0]["items"]
+    assert (item["asil"], item["asil_basis"]) == ("ASIL_B", None)
+    approver = User(stack, "approver")
+    roles(stack, approver.id, "APPROVER")
+    approver.call("PUT", f"/revisions/{rev}/compliance-profile", 200,
+                  json={"compliance_profile": MODE_B, "asil_level": "ASIL_D", "rationale": "FIXTURE"})
+    (item,) = board(stack, rev)["stages"][0]["items"]
+    assert (item["asil"], item["asil_basis"]) == ("ASIL_B", "ASSIGNED")
+
+
+# ------------------------------------------------------------------ K6 (FND-014 … FND-017)
+def test_m03_an_approver_who_changed_the_item_after_signing_no_longer_counts(stack):
+    """FND-014 (M03): the approver signs, then changes the item and changes it back to the reviewed text, so the round is
+    not stale; the approver is now among the item's authors and the approval no longer counts."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="QM")
+    a = requirement(stack, rev, "REQ-PLT-001", "FIXTURE reviewed text")
+    tag(stack, rev, a, asil="QM")
+    reviewer, approver = User(stack, "reviewer"), User(stack, "approver")
+    roles(stack, reviewer.id, "REVIEWER")
+    roles(stack, approver.id, "APPROVER", "AUTHOR")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    approver.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    assert board(stack, rev)["release_blockers"] == []
+    change(approver, rev, "REQ-PLT-001", "FIXTURE changed by the approver")
+    change(approver, rev, "REQ-PLT-001", "FIXTURE reviewed text")             # back to the reviewed content
+    bd = board(stack, rev)
+    assert bd["stages"][0]["items"][0]["review_state"] == "APPROVED"           # not stale: same content
+    assert codes(bd["release_blockers"]) == ["NO_INDEPENDENT_APPROVAL"], bd["release_blockers"]
+
+
+def test_m02_a_stale_approval_never_counts(stack):
+    """FND-017 (M02): ``SubjectState.approved_by`` refuses a stale approval. Through the routes a stale approval on the
+    latest round always comes with a stale round (same fingerprint and ASIL comparison), which the gate reports first
+    (REVIEW_STALE), so the clause is defence in depth; this test asks the port function the gate calls (N-07)."""
+    from peep.revision.vmodel import _read
+    from peep.workflow import review
+
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="QM")
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="QM")
+    y = User(stack, "signer")
+    roles(stack, y.id, "REVIEWER", "APPROVER")
+    rv = y.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    y.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    with psycopg.connect(stack.dsn) as conn, unit_of_work(conn, "peep_wp2", stack.tenant) as c:
+        st = _read(c, stack.tenant, uuid.UUID(rev)).states[uuid.UUID(a)]
+    assert st.approved_by("APPROVER")
+    from dataclasses import replace
+    stale = {r: replace(x, stale=True) for r, x in st.newest_by_role.items()}
+    assert not review.SubjectState(st.state, st.latest_round, st.latest, False, stale, st.authors).approved_by("APPROVER")
+    change(stack, rev, "REQ-PLT-001")                                          # the real path: round and sign-off stale
+    assert codes(board(stack, rev)["release_blockers"]) == ["REVIEW_STALE"]
+
+
+def test_m14_a_variant_that_left_mode_b_keeps_the_mode_b_rules_for_its_unknown_revisions(stack, database):
+    """FND-016 b (M14): a revision of UNKNOWN profile on a variant that was Mode B and left it with an owner decision
+    reference keeps the Mode B rules: a member without AUTHOR is refused, the board blocks (probe S10)."""
+    roles(stack, stack.id, "AUTHOR", "APPROVER")
+    rev = revision(stack, mode_b=True)
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s",
+                 (rev,))
+    stack.call("PUT", f"/variants/{stack.variant}/compliance-profile", 200,
+               json={"compliance_profile": "GENERAL_PE", "asil_level": None, "decision_ref": "ADR-999"})
+    member = User(stack, "member")
+    roles(stack, member.id, "REVIEWER")
+    r = member.call("POST", f"/revisions/{rev}/requirements", 403,
+                    json={"key": "REQ-PLT-001", "statement": "FIXTURE", "verification_method": "TEST",
+                          "source": "FIXTURE", "relation": "NONE"})
+    assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", {"required_roles": ["AUTHOR"]})
+    assert codes(board(stack, rev)["release_blockers"]) == ["PROFILE_UNKNOWN"]
+
+
+def test_m23_other_modules_ask_author_on_an_unknown_revision_of_a_mode_b_variant(stack, database):
+    """FND-016 a (M23): ``state_port.require_author`` (the other modules' content writes, A-38) applies the Mode B rule to
+    a revision whose profile is UNKNOWN while its variant is Mode B (probe U2); Mode A needs no role."""
+    rev = revision(stack, mode_b=True)
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s",
+                 (rev,))
+    member = User(stack, "member")
+    roles(stack, member.id, "REVIEWER")
+    body = {"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"}
+    r = member.call("POST", f"/revisions/{rev}/contexts", 403, json=body)
+    assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", {"required_roles": ["AUTHOR"]})
+    rev_a = revision(stack)
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s",
+                 (rev_a,))
+    member.call("POST", f"/revisions/{rev_a}/contexts", 201, json=body)
+
+
+def test_m18_an_ai_account_is_never_a_person(stack):
+    """FND-015 (M18): an account recorded as AI is not a person: in a Mode B tenant it gets no signing role (A-26), it
+    does not count toward the two people of Mode B, and the database refuses its review (A-26)."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)                                          # the tenant works in Mode B
+    a = requirement(stack, rev, "REQ-PLT-001")
+    ai = User(stack, "ai", "AI")
+    for role in ("REVIEWER", "APPROVER", "SAFETY_MANAGER"):
+        r = stack.call("PUT", f"/memberships/{ai.id}/roles", 403, json={"roles": [role]})
+        assert r["code"] == "ROLE_CHANGE_REFUSED" and "A-26" in r["details"]["rule"]
+    stack.call("PUT", f"/memberships/{ai.id}/roles", 200, json={"roles": ["AUTHOR"]})
+    with psycopg.connect(stack.dsn) as conn, unit_of_work(conn, "peep_wp2", stack.tenant) as c:
+        assert rbac.is_person(c, ai.identity.user_id) is False
+        assert rbac.person_member_count(c, stack.tenant) == 2                   # the stack and the deputy, not the AI
+    fp = fingerprint(stack, rev, a)
+    assert refused_in_db(stack, REVIEW_INSERT, (stack.tenant, uuid.uuid4(), rev, REQ, a, fp, ai.id)) == \
+        "APPROVAL_POLICY_VIOLATION"
+
+
+def test_m21_and_fnd_008_roles_before_administrator_on_an_account_without_tenant_says_what_to_run(bare, monkeypatch,
+                                                                                                    capsys):
+    """FND-017 (M21) and FND-008: on an install created before 0029 the account has no recorded tenant and no
+    membership; ``roles`` is refused by the command itself (not only by the 0030 database rule) and says to run
+    ``administrator`` first; after it, ``roles`` works. A second account: refused by the command, with the count."""
+    env_of(monkeypatch, bare)
+    u = bare.identity.user_id
+    as_superuser(bare.database, "UPDATE platform.user_account SET home_tenant_id = NULL WHERE user_id = %s", (u,))
+    assert install.main(["roles", "--roles", ",".join(ALL)]) == 1
+    err = capsys.readouterr().err
+    assert "the account has no recorded tenant and is not a member yet" in err and "administrator" in err, err
+    assert "INSTALL_ROLES needs" not in err                                     # the command's message, not 0030's
+    assert install.main(["administrator"]) == 0
+    assert install.main(["roles", "--roles", ",".join(ALL)]) == 0
+    User(bare, "second")
+    assert install.main(["roles", "--roles", "AUTHOR,ADMINISTRATOR"]) == 1
+    err = capsys.readouterr().err
+    assert "exactly one user account" in err and "the tenant has 2" in err and "INSTALL_ROLES needs" not in err, err
+
+
+def test_fnd_012_the_administrator_command_writes_its_audit_event(bare, monkeypatch):
+    """FND-012: both install commands record the role change and an audit event (install guide, "Every change is
+    recorded"); the actor is the account itself, the person at the PC."""
+    env_of(monkeypatch, bare)
+    u = bare.identity.user_id
+    assert install.main(["administrator"]) == 0
+    assert changes(bare, u) == [("INSTALL", None, [], ["ADMINISTRATOR"])]
+    assert audits(bare, u) == [(u, "USER", "SET_MEMBERSHIP_ROLES", "MEMBERSHIP")]
+    assert install.main(["roles", "--roles", ",".join(ALL)]) == 0
+    assert audits(bare, u) == [(u, "USER", "SET_MEMBERSHIP_ROLES", "MEMBERSHIP")] * 2
+
+
+def test_fnd_006_install_roles_refuses_signing_roles_for_an_account_not_recorded_as_a_person():
+    """FND-006: on an install upgraded from 0028 that already had a Mode B variant (the variant route was open before
+    0029) and whose one account has no recorded kind, the A-26 check of ``install_roles`` is reached and refuses the
+    signing roles with its own message; AUTHOR and ADMINISTRATOR are given; after ``account-kind PERSON`` all five."""
+    from alembic import command
+    from alembic.config import Config
+
+    from .conftest import DSN, ROOT, _with_db, cluster_role_lock, sqlalchemy_url
+
+    name = f"peep_test_{uuid.uuid4().hex[:8]}"
+    with psycopg.connect(DSN, autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{name}"')
+    dsn = _with_db(DSN, name)
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    os.environ["PEEP_DATABASE_URL"] = sqlalchemy_url(dsn)
+    t, user, var_b = (uuid.uuid4() for _ in range(3))
+    try:
+        with cluster_role_lock():
+            command.upgrade(cfg, "0028")
+        with psycopg.connect(dsn) as c:                       # FIXTURE rows as 0028 stored them (triggers bypassed)
+            c.execute("SET session_replication_role = replica")
+            c.execute("INSERT INTO platform.tenant (tenant_id, name) VALUES (%s,'FIXTURE')", (t,))
+            c.execute("INSERT INTO platform.user_account (user_id, display_name, auth_mode) "
+                      "VALUES (%s,'fixture-old','LOCAL_SINGLE_USER')", (user,))
+            c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, compliance_profile, "
+                      "asil_level) VALUES (%s,%s,%s,'B1','AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')", (t, var_b, uuid.uuid4()))
+        with cluster_role_lock():
+            command.upgrade(cfg, "head")
+        with psycopg.connect(dsn) as conn:
+            rbac.install_administrator(conn, t, user)
+            with pytest.raises(PortError) as e:
+                rbac.install_roles(conn, t, user, ALL)
+            assert e.value.code == "ROLE_CHANGE_REFUSED"
+            assert e.value.message == ("role change refused: in Mode B the roles REVIEWER, APPROVER and SAFETY_MANAGER "
+                                       "are held only by an account recorded as a person (A-26)")
+            assert rbac.install_roles(conn, t, user, ["AUTHOR", "ADMINISTRATOR"]).roles == ("AUTHOR", "ADMINISTRATOR")
+            rbac.record_account_kind(conn, t, user, "PERSON")
+            assert rbac.install_roles(conn, t, user, ALL).roles == tuple(ALL)
+    finally:
+        with psycopg.connect(DSN, autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
