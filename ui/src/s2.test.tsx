@@ -75,10 +75,10 @@ const sent = (method: string) => calls.filter((c) => c.init.method === method);
 const bodyOf = (c: Call) => JSON.parse(c.init.body as string);
 const header = (c: Call, name: string) => (c.init.headers as Record<string, string>)[name];
 
-const REQ: Requirement = { key: "REQ-AC-01", statement: "FIXTURE: deliver 400 V line-to-line", rationale: null, priority: null,
+const REQ: Requirement = { id: "0e0e0e0e-0e0e-4e0e-8e0e-0e0e0e0e0e01", key: "REQ-AC-01", statement: "FIXTURE: deliver 400 V line-to-line", rationale: null, priority: null,
   acceptance_criterion: null, verification_method: "ANALYSIS", source: "FIXTURE spec §3.1", relation: "MIN", value: 400, lo: null, hi: null,
   unit: "V", unknown_reason: null };
-const REQ_UNKNOWN: Requirement = { ...REQ, key: "REQ-TJ-02", statement: "FIXTURE: junction temperature limit", relation: "MAX", value: null,
+const REQ_UNKNOWN: Requirement = { ...REQ, id: "0e0e0e0e-0e0e-4e0e-8e0e-0e0e0e0e0e02", key: "REQ-TJ-02", statement: "FIXTURE: junction temperature limit", relation: "MAX", value: null,
   unit: "degC", unknown_reason: "FIXTURE: datasheet not chosen" };
 const ALLOC: Allocation = { id: "33333333-3333-4333-8333-333333333333", requirement: "REQ-AC-01", kind: "DIRECT", stage_path: STAGE,
   input_definition: "port.ac_3ph.v_ll_rms_required", input_bind: "self:AC_OUT", constraint_key: "TC-05", analysis_key: null,
