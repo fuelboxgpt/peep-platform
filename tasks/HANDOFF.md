@@ -17,10 +17,12 @@ Paste this file's link into a new chat and say "continue from the handoff".
   D-12 (which S5 items belong to PH-05) unanswered; WP ID for WT-4 and fix-branch naming rule unanswered; PROPOSED
   decisions N-03, N-06, N-10, N-11, N-13..N-24 (WP-05-001) and N-10..N-15 (WP-05-003) await the owner; `GET /standards`
   is empty until `python -m peep.knowledge.standards` runs; two `test_ops_ci_timeout` cases fail only on the Windows box.
+- Full findings, decisions, time breakdown and lessons: `tasks/PH-05/SESSION-REPORT-2026-12-17.md`. Owner answers:
+  `tasks/PH-05/OWNER-ANSWERS-R1.md`. Decisions list: `tasks/WP-05-001-CORE/DECISIONS.md`, `tasks/WP-05-003-UI/DECISIONS.md`.
 - Local app: the dev stack (`peep-platform-app-1`, `peep-platform-db-1`) is the owner's; after `git pull` it needs a
   rebuild/restart to serve the new code (port 8090). Migration 0029 was amended in place by the fix rounds.
-- Cleanup left to do: ~25 old task/review worktrees under `C:\PEEP\worktrees\` and `.claude\worktrees\` (merged work);
-  remove with `git worktree remove` once nothing is needed there.
+- Cleanup done 2026-12-17: all task/review worktrees removed (the main checkout is the only one); merged local
+  branches deleted; the review scratch containers removed.
 - Traps: CI shard 1 once timed out on `tests/db/test_ui01b_api.py::test_tenant_and_system_copies_are_listed_once_and_page_fully`
   (shared standards table); a re-run passed. Regenerate `PEEP_Registers.xlsx` with `build_registers.py` on any binary conflict.
 
