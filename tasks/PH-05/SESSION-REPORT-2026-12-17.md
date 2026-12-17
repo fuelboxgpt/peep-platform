@@ -12,10 +12,10 @@ estimates from the session (marked "est."); the session kept no stopwatch.
 | 12-16 20:04 | PR 85 (standards) merged after 3 review rounds | Round 2 and 3 each needed a fix round (est. 35 min) and a CI run (est. 20 min). |
 | 12-16 22:01 | PR 87 (dashboard) merged after 3 rounds | Same loop; two fix rounds. |
 | 12-16 23:31 | PR 84 (amendment A1) merged after 3 rounds | Hand-resolved a merge conflict with dev; round 2 found a Major (UNKNOWN lockfile rule) needing owner answers A-21..A-24. |
-| 12-16 22:00-22:45 | PR 92 records merged | Side task run in parallel. |
+| 12-17 03:30-04:15 | PR 92 records merged | Side task run in parallel. |
 | 12-17 01:14 to 17:27 | PR 90 (WP-05-001 core) merged after 3 review rounds plus a fourth, review-less, fix round | Largest package. Each round found real defects (below). A builder then sat for ~3 hours on a wide local test run that never finished (see section 3). Owner answers needed between rounds. |
 | 12-17 17:58 (12-16) to 17:28 | PR 83 (UI) merged | Blocked until A1 merged, then needed its own fix rounds; merged after PR 90 as planned. |
-| 12-17 18:23 | PR 94 records merged (D-6/D-7, HANDOFF) | CI run est. 20 min. |
+| 12-17 18:20 | PR 94 records merged (D-6/D-7, HANDOFF) | CI run est. 20 min. |
 | 12-17 ~18:25 | Stage review round 1 started, stopped by the owner after ~1 hour | No review file written. Not done. |
 
 Total from first PR to last task merge: about 40 hours of wall time over two days, of which the owner-visible
