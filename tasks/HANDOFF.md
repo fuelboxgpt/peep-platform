@@ -24,6 +24,33 @@ First steps of the new session, in order:
    Owner rule for this phase: one fix round and one review; any further round is put to the owner as a decision.
 6. If PASS (or PASS with Minors): open the pull request `dev/PH-05` → `main`. **The owner merges it.**
 
+### Working rule for cloud sessions (owner, 2026-12-17, in chat)
+
+So the owner can follow cloud work on the Control Tower without extra CI runs:
+
+1. Push the task branch `task/<ID>` at each **step boundary** (built, tests pass, review written), not on a timer.
+   CI runs only on pull requests and on `main` (`.github/workflows/ci.yml`), so these pushes start no CI run.
+2. Keep `tasks/<ID>/STATUS.md` (5–10 lines: current step, last update in IST, tests run, blockers, next step) and
+   update it **only in the commits of those pushes**, never as commits of its own.
+3. Open the pull request **once**, when the task is ready for review or merge; CI then runs once on the finished work.
+   No draft pull requests at the start (each push to an open pull request costs a CI run of 10–25 minutes).
+
+The owner's PC runs `git fetch` every 30 minutes (Windows scheduled task "PEEP git fetch"), which brings every pushed
+branch in as `origin/task/<ID>`. The Control Tower does not show those branches yet; see `OPS-002-CLOUD-RADAR`.
+
+### Tooling task `OPS-002-CLOUD-RADAR` (owner, 2026-12-17: do it; ADR-093 stream, cut from and merged into `main`)
+
+Recommended as the first task of the cloud session, before or alongside `PH-05-STAGE-R1-FIX1` (no shared files).
+Make the Control Tower (`tools/orchestrator/`) fit cloud work:
+
+| Keep | Change | Drop or hide |
+|---|---|---|
+| Records from the integration branch (task list, roadmap, reviews, registers, recorded plan); Human Gate sign-offs | Live radar reads remote task branches `origin/task/*` with a commit in the last N hours: last commit time and message, and their `STATUS.md`; open pull requests and their CI checks through `gh` (one call per refresh) | Local-session parts (transcript tokens, uncommitted worktree changes): empty while work runs in the cloud; keep as an optional section for local work |
+
+Rules of the page stay: read-only, never fetch / commit / push / merge. Branch `task/OPS-002-CLOUD-RADAR`, folder
+`tasks/OPS-002-CLOUD-RADAR/`, pull request into `main` (the owner merges `main` pull requests, ADR-093 §2). Token and
+cost figures of cloud sessions are not readable from the PC; the owner reads them on the claude.ai usage page.
+
 ### What happened on 2026-12-17 evening (this session)
 
 - Merged into `dev/PH-05`: PR #95 (records), PR #96 `PH-05-TESTGAP` (S12 / S18 tests; both planted defects now
