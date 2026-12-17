@@ -19,3 +19,15 @@ decides it. None of them changes an owner answer.
 | N-09 | **The stale `source_ref` of the ASIL D row in `packages/standards/iso26262.v2018.json:188`** (`tasks/PH-05/STAGE_PLAN.md:32`; the owner's values are on line 34 since amendment A1) is **not** changed: the file is hash-pinned and published. | (a) leave the published bytes; correct the reference in the next package version and cite the section ("§2, WT-2 Done when") or `OWNER-ANSWERS-R1.md` A-07, not a line number (recommended); (b) republish now as a new version (`iso26262` 1.0.1) with the corrected reference | (a) nothing changes now; the value stays `OWNER_STATED` and correct, only the pointer is off by two lines. (b) a second version to publish and pin; any design that pinned 1.0.0 keeps it. **Owner to choose.** | PROPOSED |
 | N-10 | **`roles` before `administrator` on an install from before 0029** (FND-008) is refused by the command itself with "the account has no recorded tenant and is not a member yet …; run `python -m peep.identity.install administrator` first, then `roles`" (before the database rule), and the install guide says to run step 1 first. | (a) message in the code and one guide sentence (chosen); (b) the guide sentence only | (a) the message names the fix. | PROPOSED |
 | N-11 | **A Mode B release is blocked by one `CHANGE_TRACKING_MISSING` line per CONTENT kind without change producer that the design holds** (A-54), read from the entity registry (`platform.entity_kind`, CONTENT, not in `TRACKED_KINDS`), with the count. The existing lines for a link from, or a tagged work product of, such a kind stay. | (a) one line per kind (chosen); (b) one line per entity | (a) a design with a full structure gets a few lines, not hundreds. | PROPOSED |
+
+## Owner answers, 2026-12-18 (cloud chat)
+
+| # | Question | Answer |
+|---|---|---|
+| N-01 | Second person in the browser test: a second server copy on the CI machine only | **APPROVED (a)**, second server copy. Follow-up to review r1 PR-003: **correct the wording**: the bootstrap docstring and the install guide say a second account is possible but not supported in PH-05 (A-58 sentence corrected accordingly); no product change. |
+| N-09 | Stale `source_ref` (line 32 → 34) in the published `iso26262.v2018.json` | **APPROVED (a)**: leave the published package; the next package version cites the section, not a line number. |
+| N-03, N-04 | Old round by the ASIL writer stops counting; an item whose only author is the ASIL writer is not reviewable | **APPROVED as built** (follow A-53). |
+| Review r1 PR-001 (MAJOR) | 0031 backfill fails on a REJECTED design | **Fix now and re-review** (fix round r1 on this branch; independent review r2). |
+| Review r1 PR-002 (MINOR) | Reviews page / board show a round as "independent" / APPROVED while the gate does not count it | **(a) Add an "independent now" indication**: keep the stored value; add a live field to the review API (contract change) and a UI badge; tests through the routes. |
+
+N-02, N-05 … N-08, N-10, N-11 stay PROPOSED (not asked; the reviewer found them consistent with the owner's answers).
