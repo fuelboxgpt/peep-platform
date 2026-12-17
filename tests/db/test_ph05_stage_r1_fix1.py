@@ -128,6 +128,55 @@ def test_k1_one_person_may_still_review_and_sign_both_roles_of_another_authors_i
     assert board(stack, rev)["release_blockers"] == []
 
 
+# ------------------------------------------------------------------ review r1 PR-002 (owner answer (a), 2026-12-18)
+def item_of(b: dict, entity: str) -> dict:
+    return next(i for st in b["stages"] for i in st["items"] if i["entity_id"] == entity)
+
+
+def test_pr002_a_reviewer_who_writes_the_asil_after_reviewing_is_shown_not_independent_now(stack):
+    """Review r1 PR-002 / probe P3 through the routes: a reviewer holding AUTHOR, REVIEWER and APPROVER reviews; another
+    person signs both roles; then the reviewer raises the item's ASIL and lowers it back, so the round stays current (not
+    STALE). The gate counts the round out (A-53, N-03); the review list keeps the stored ``independent`` and says
+    ``independent_now`` false, in the list, for one subject, and for the earlier rounds too."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-RV-001")
+    tag(stack, rev, a, asil="ASIL_B")
+    r = User(stack, "reviewer")
+    roles(stack, r.id, "AUTHOR", "REVIEWER", "APPROVER")
+    rv = r.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    assert (rv["independent"], rv["independent_now"]) == (True, True)
+    signer = User(stack, "signer")
+    roles(stack, signer.id, "APPROVER", "SAFETY_MANAGER")
+    signer.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    signer.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"], role="SAFETY_MANAGER"))
+    assert board(stack, rev)["release_blockers"] == []
+    tag(r, rev, a, asil="ASIL_C")
+    tag(r, rev, a, asil="ASIL_B")                                        # back: the round is current again
+    b = board(stack, rev)
+    assert item_of(b, a)["review_state"] == "APPROVED"                   # the stored review state is kept
+    assert codes(b["release_blockers"]) == ["NO_INDEPENDENT_APPROVAL", "NO_SAFETY_APPROVAL"], b["release_blockers"]
+    listed = stack.call("GET", f"/revisions/{rev}/reviews", 200)["items"]
+    assert [(x["round"], x["independent"], x["independent_now"]) for x in listed] == [(1, True, False)]
+    one = stack.call("GET", f"/revisions/{rev}/reviews?subject_id={a}", 200)["items"]
+    assert [(x["independent"], x["independent_now"]) for x in one] == [(True, False)]
+
+
+def test_pr002_independent_now_is_never_true_for_a_round_that_was_not_independent(stack):
+    """``independent_now`` implies ``independent``: Mode A, an author reviewing their own item (not independent then, not
+    now); another person's review stays independent now while nobody else writes."""
+    rev = revision(stack)
+    a = requirement(stack, rev, "REQ-RV-002")
+    own = stack.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    assert (own["independent"], own["independent_now"]) == (False, False)
+    other = User(stack, "other")
+    second = other.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a, rnd=2))
+    assert (second["independent"], second["independent_now"]) == (True, True)
+    change(other, rev, "REQ-RV-002")                                     # the second reviewer now changes the content
+    listed = stack.call("GET", f"/revisions/{rev}/reviews", 200)["items"]
+    assert [(x["round"], x["independent"], x["independent_now"]) for x in listed] == [(1, False, False), (2, True, False)]
+
+
 # ------------------------------------------------------------------ K2 (FND-003, A-54)
 def test_k2_a_mode_b_release_is_blocked_while_untracked_content_exists(full):
     """A-54 (A-34, A-45): a Mode B design that holds content of a kind without change producer — here a real structure
@@ -422,7 +471,8 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
     """P5 (A-53 on old data): a database at 0030 holding a tag-change record (FIXTURE, written around the triggers as
     0030 stored it), reviewed by its writer and signed by another APPROVER (probe S1 of the stage review), is upgraded:
     the writer gets one ASIL_CHANGED author row, the gate no longer counts that round (N-03), and the 0031 checks refuse
-    that writer as a new reviewer."""
+    that writer as a new reviewer. Review r1 PR-001: a tag change in a design that was then REJECTED does not stop the
+    upgrade (no author row there: a REJECTED design is final and refuses records); one in a FROZEN design gets its row."""
     from alembic import command
     from alembic.config import Config
 
@@ -436,6 +486,7 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
     os.environ["PEEP_DATABASE_URL"] = sqlalchemy_url(dsn)
     t, author, tagger, approver, var, rev, item, rid = (uuid.uuid4() for _ in range(8))
+    var_r, rejected, item_r, var_f, frozen, item_f = (uuid.uuid4() for _ in range(6))
     from peep.shared.canonical import sha256_hex
     fp = sha256_hex({"kind": REQ, "id": str(item)})       # the fingerprint of a requirement entity without its row
     try:
@@ -474,11 +525,34 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
                       "review_id, approver_id, approval_role, decision) "
                       "VALUES (%s,%s,%s,'REQUIREMENT_REVISION',%s,%s,%s,'APPROVER','APPROVED')",
                       (t, uuid.uuid4(), rev, item, rid, approver))
+            # review r1 PR-001: a tag change in a design that was then submitted and REJECTED (tag in DRAFT, :submit,
+            # :reject), and one in a design that was then frozen (FROZEN is not final for records: RECORD rows are still
+            # written there; REJECTED refuses them, tr3_mutability)
+            for v, r, i, state in ((var_r, rejected, item_r, "REJECTED"), (var_f, frozen, item_f, "FROZEN")):
+                c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, "
+                          "compliance_profile, asil_level) VALUES (%s,%s,%s,%s,'AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')",
+                          (t, v, uuid.uuid4(), state[:2]))
+                c.execute("INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by, compliance_profile, "
+                          "asil_level) VALUES (%s,%s,%s,%s,'AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')", (t, r, v, author))
+                c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
+                          "design_revision_id) VALUES (%s,%s,'REQUIREMENT_REVISION',true,'CONTENT',%s)", (t, i, r))
+                c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, "
+                          "entity_kind, old_asil, new_asil, changed_by, txid) "
+                          "VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_D','ASIL_B',%s,1)", (t, uuid.uuid4(), r, i, tagger))
+            c.execute("UPDATE wp2.design_revision SET state = 'REJECTED', rejected_at = now() WHERE id = %s", (rejected,))
+            c.execute("UPDATE wp2.design_revision SET state = 'FROZEN', freeze_class = 'WORKING', frozen_at = now(), "
+                      "lockfile_hash = %s, content_hash = %s WHERE id = %s", ("a" * 64, "b" * 64, frozen))
         with cluster_role_lock():
-            command.upgrade(cfg, "head")
+            command.upgrade(cfg, "head")                          # PR-001: aborted with REVISION_NOT_EDITABLE before
         with psycopg.connect(dsn) as c:
-            rows = c.execute("SELECT user_id, basis FROM wp2.work_product_author ORDER BY basis").fetchall()
+            rows = c.execute("SELECT user_id, basis FROM wp2.work_product_author WHERE design_revision_id = %s "
+                             "ORDER BY basis", (rev,)).fetchall()
             assert rows == [(tagger, "ASIL_CHANGED"), (author, "CREATED")]
+            # the FROZEN design gets its author row; the REJECTED one none (final: nothing can be reviewed in it)
+            assert c.execute("SELECT design_revision_id, user_id, basis FROM wp2.work_product_author "
+                             "WHERE design_revision_id IN (%s, %s)", (rejected, frozen)).fetchall() == \
+                [(frozen, tagger, "ASIL_CHANGED")]
+            assert c.execute("SELECT version_num FROM alembic_version").fetchone() == ("0031",)
         from peep.revision import vmodel
         with psycopg.connect(dsn) as c, unit_of_work(c, "peep_wp2", t) as u:    # MOD-14's gate port (freeze, board)
             gate = vmodel.release_blockers(u, t, rev)

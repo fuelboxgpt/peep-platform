@@ -80,7 +80,7 @@ def _round(r: ReviewRound) -> ReviewRoundOut:
     return ReviewRoundOut(id=r.id, revision_id=r.revision_id, subject_kind=r.subject_kind, subject_id=r.subject_id,
                           subject_fingerprint=r.subject_fingerprint, round=r.round, review_ref=r.review_ref,
                           author_ids=list(r.author_ids), author_basis=r.author_basis, reviewer_id=r.reviewer_id,
-                          independent=r.independent, verdict=r.verdict, summary=r.summary,
+                          independent=r.independent, independent_now=r.independent_now, verdict=r.verdict, summary=r.summary,
                           findings=[ReviewFindingOut(**f.__dict__) for f in r.findings], reviewed_at=r.reviewed_at)
 
 

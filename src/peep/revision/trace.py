@@ -177,6 +177,15 @@ def authors(c, revision: UUID, item: UUID) -> list[UUID]:
                                     "AND entity_id = %s ORDER BY user_id", (revision, item)).fetchall()]
 
 
+def authors_by_item(c, revision: UUID) -> dict[UUID, frozenset[UUID]]:
+    """The derived authors of every item of the revision that has any (one read for a list of review rounds)."""
+    out: dict[UUID, set[UUID]] = {}
+    for item, user in c.execute("SELECT DISTINCT entity_id, user_id FROM wp2.work_product_author "
+                                "WHERE design_revision_id = %s", (revision,)).fetchall():
+        out.setdefault(item, set()).add(user)
+    return {k: frozenset(v) for k, v in out.items()}
+
+
 def content_author_known(c, revision: UUID, item: UUID) -> bool:
     """A creator, changer or inheritor of the item's content is recorded — not only writers of its ASIL (A-53 makes them
     authors too, but they say nothing of who wrote the content; N-04). Mode B reviews only such an item."""

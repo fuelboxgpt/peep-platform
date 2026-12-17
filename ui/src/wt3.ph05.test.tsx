@@ -60,9 +60,12 @@ const board = (over: Partial<VModelBoard> = {}): VModelBoard => ({
 const link = (over: Record<string, unknown> = {}) => ({ id: LINK, revision_id: RID, link_type: "SATISFIED_BY", source_kind: "REQUIREMENT",
   source_id: REQ, target_kind: "DESIGN_OBJECT", target_id: DES, source_fingerprint: "0".repeat(64), is_suspect: true,
   suspect_change_id: CHG, created_by: AUTHOR, created_at: "2026-12-16T01:00:00Z", ...over });
-const round = (over: Record<string, unknown> = {}) => ({ id: REV1, revision_id: RID, subject_kind: "REQUIREMENT", subject_id: REQ,
-  subject_fingerprint: "0".repeat(64), round: 1, review_ref: null, author_ids: [AUTHOR], author_basis: "DERIVED", reviewer_id: ME, independent: true,
-  verdict: "ACCEPT", summary: "FIXTURE summary", findings: [], reviewed_at: "2026-12-16T02:00:00Z", ...over });
+const round = (over: Record<string, unknown> = {}) => {
+  const r = { id: REV1, revision_id: RID, subject_kind: "REQUIREMENT", subject_id: REQ, subject_fingerprint: "0".repeat(64), round: 1,
+    review_ref: null, author_ids: [AUTHOR], author_basis: "DERIVED", reviewer_id: ME, independent: true, verdict: "ACCEPT",
+    summary: "FIXTURE summary", findings: [], reviewed_at: "2026-12-16T02:00:00Z", ...over };
+  return { independent_now: r.independent, ...r };        // independent now unless the case says otherwise (PR-002)
+};
 const variant = (over: Record<string, unknown> = {}) => ({ variant_id: VID, product_id: PID, variant_code: "V1",
   compliance_profile: "GENERAL_PE", asil_level: null, profile_decision_ref: null, ...over });
 const NOT_BUILT: [number, unknown] = [501, { code: "NOT_IMPLEMENTED", status: 501, detail: "FIXTURE not built" }];
@@ -382,6 +385,31 @@ describe("review and sign-off", () => {
       review_id: REV1, approval_role: "APPROVER", decision: "SELF_APPROVED" }));
     expect(await within(form).findByText("Sign-off recorded: Self-approved.")).toBeTruthy();
   });
+  it("PR-002: a round whose reviewer has since become an author is shown not independent now, in the round, the list and sign-off",
+    async () => {
+      serve(base([round({ independent: true, independent_now: false })],
+        board({ release_blockers: ["NO_INDEPENDENT_APPROVAL: FIXTURE-REQ-1"], stages: board().stages.map((st) => ({ ...st,
+          items: st.items.map((i) => ({ ...i, review_state: "APPROVED", latest_round: 1 })) })) })));
+      render(<ReviewsPage id={RID} subject={REQ} />);
+      const list = await screen.findByRole("table", { name: "Work products" });
+      const row = within(list).getAllByRole("row").find((r) => r.textContent?.includes("FIXTURE-REQ-1")) as HTMLElement;
+      expect(within(row).getByText("Approved")).toBeTruthy();
+      expect(within(row).getByText("Not independent now")).toBeTruthy();
+      expect(await screen.findByText("Independent when recorded")).toBeTruthy();
+      expect(screen.queryByText("Independent (I3)")).toBeNull();
+      expect(screen.getByText(/has since created or changed this work product or its ASIL/)).toBeTruthy();
+      const form = await screen.findByRole("form", { name: "Sign off" });
+      expect(within(form).getByText(/^The latest round is not independent now \(its reviewer has since become one of the authors\)/))
+        .toBeTruthy();
+    });
+  it("PR-002: an independent round whose reviewer is still not an author shows no 'not independent now'", async () => {
+    serve(base([round()], board({ stages: board().stages.map((st) => ({ ...st,
+      items: st.items.map((i) => ({ ...i, review_state: "APPROVED", latest_round: 1 })) })) })));
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    expect(await screen.findByText("Independent (I3)")).toBeTruthy();
+    expect(screen.queryByText("Not independent now")).toBeNull();
+    expect(screen.queryByText("Independent when recorded")).toBeNull();
+  });
   it("UNKNOWN profile: the page never says Mode A and does not offer self-approval", async () => {
     serve(base([round()], board({ compliance_profile: null, asil_level: null,
       release_blockers: ["PROFILE_UNKNOWN: FIXTURE profile not set"] })));
@@ -405,7 +433,7 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     [`/revisions/${RID}/trace-links`]: [200, page([])] as Hit, "/standards": [200, page([])] as Hit,
     [`/revisions/${RID}`]: [200, revision()] as Hit, [`/variants/${VID}`]: [200, variant()] as Hit,
     [`/revisions/${RID}/requirements`]: [200, page([])] as Hit, "/session": [200, session] as Hit,
-    [`/revisions/${RID}/assumptions-of-use`]: [200, page([])] as Hit,
+    [`/revisions/${RID}/assumptions-of-use`]: [200, page([])] as Hit, [`/revisions/${RID}/reviews`]: [200, page([])] as Hit,
     "/memberships": members(["APPROVER"]), ...over });
   const unknownBoard = () => board({ compliance_profile: null, asil_level: null,
     release_blockers: ["PROFILE_UNKNOWN: FIXTURE profile and ASIL level not set", "NOT_REVIEWED: FIXTURE-REQ-1"] });
@@ -590,6 +618,30 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     expect(await within(box).findByText("SEOOC_ASSUMPTION_REFUSED")).toBeTruthy();
     expect(within(box).getByText(/Assumption of use refused: FIXTURE rule/)).toBeTruthy();
     expect(within(box).getByText(/belong to a design whose ASIL level is SEooC/)).toBeTruthy();
+  });
+  it("PR-002: the board marks an Approved work product whose latest round is not independent now", async () => {
+    const approved = board({ stages: board().stages.map((st) => ({ ...st,
+      items: st.items.map((i) => ({ ...i, review_state: "APPROVED", latest_round: 2 })) })) });
+    const REV0 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    serve(vpage(approved, { [`/revisions/${RID}/reviews`]: [200, page([round({ round: 2, independent_now: false }),
+      round({ id: REV0, round: 1 })])] }));          // the latest round decides, whatever order PEEP lists them in
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    const req = within(stages).getAllByRole("listitem").find((el) => el.tagName === "LI" && el.textContent?.includes("FIXTURE-REQ-1")) as HTMLElement;
+    expect(within(req).getByText("Approved")).toBeTruthy();
+    expect(await within(req).findByText("Not independent now")).toBeTruthy();
+  });
+  it("PR-002: the board shows no such mark while the latest round is independent now", async () => {
+    const approved = board({ stages: board().stages.map((st) => ({ ...st,
+      items: st.items.map((i) => ({ ...i, review_state: "APPROVED", latest_round: 2 })) })) });
+    const REV0 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const calls = serve(vpage(approved, { [`/revisions/${RID}/reviews`]: [200, page([round({ round: 2 }),
+      round({ id: REV0, round: 1, independent_now: false })])] }));
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/reviews`)).toBe(true));
+    expect(within(stages).getAllByText("Approved").length).toBeGreaterThan(0);
+    expect(within(stages).queryByText("Not independent now")).toBeNull();
   });
   it("no assumptions of use on a design that is not SEooC", async () => {
     serve(vpage(board()));

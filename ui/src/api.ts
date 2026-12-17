@@ -227,7 +227,9 @@ export type ReviewFinding = { finding_id: string; severity: Severity; statement:
 export type ReviewRoundIn = { subject_kind: string; subject_id: string; round: number; review_ref?: string;
   verdict: Verdict; summary?: string; findings: { finding_id: string; severity: Severity; statement: string; required_fix?: string }[] };
 export type ReviewRound = { id: string; revision_id: string; subject_kind: string; subject_id: string; subject_fingerprint: string;
-  round: number; review_ref: string | null; author_ids: string[]; author_basis: AuthorBasis; reviewer_id: string; independent: boolean; verdict: Verdict;
+  round: number; review_ref: string | null; author_ids: string[]; author_basis: AuthorBasis; reviewer_id: string; independent: boolean;
+  /** independent, and the reviewer is not among the authors now (A-53; task review PH-05-STAGE-R1-FIX1 r1 PR-002) */
+  independent_now: boolean; verdict: Verdict;
   summary: string | null; findings: ReviewFinding[]; reviewed_at: string };
 export type ApprovalIn = { subject_kind: string; subject_id: string; review_id?: string; approval_role: ApprovalRole;
   decision: Decision; rationale?: string };

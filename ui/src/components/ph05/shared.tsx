@@ -1,6 +1,6 @@
 // PH-05 (WT-3) shared pieces: plain names of the locked value sets, the mode badge, and how a refusal is shown.
 import "./ph05.css";
-import { ApiError, type AsilLevel, type ComplianceProfile, type ReviewState } from "../../api";
+import { ApiError, type AsilLevel, type ComplianceProfile, type ReviewRound, type ReviewState } from "../../api";
 import { ErrorBox } from "../../common";
 
 /** Mode A / Mode B are the names of ADR-089 §4; the stored value is shown beside them, never replaced. */
@@ -45,6 +45,25 @@ const REVIEW_STATE_TEXT: Record<ReviewState, string> = {
 
 export function ReviewStateBadge({ state }: { state: ReviewState }) {
   return <span className={"badge rs-" + state.toLowerCase()}>{REVIEW_STATE_TEXT[state] ?? state}</span>;
+}
+
+/** The work products whose latest review round was independent when recorded but is not now: its reviewer has since
+ *  created or changed the work product or its ASIL (A-53). The release gate no longer counts that round; the board and
+ *  the review list say so beside the stored review state (owner answer 2026-12-18 to task review PH-05-STAGE-R1-FIX1 r1
+ *  PR-002). `rounds` not read: no mark (the review state is shown as PEEP sent it). */
+export function notIndependentNow(rounds: ReviewRound[] | null | undefined): Set<string> {
+  const latest = new Map<string, ReviewRound>();
+  for (const r of rounds ?? []) {
+    const seen = latest.get(r.subject_id);
+    if (!seen || r.round > seen.round) latest.set(r.subject_id, r);
+  }
+  return new Set([...latest.values()].filter((r) => r.independent && !r.independent_now).map((r) => r.subject_id));
+}
+
+export function NotIndependentNowBadge() {
+  return <span className="badge st bad" title={"The reviewer of the latest round has since created or changed this work product " +
+    "or its ASIL. That round no longer counts as an independent review for the Mode B release gate (A-53)."}>
+    Not independent now</span>;
 }
 
 /** What a refusal means, in plain words, under PEEP's own message (the catalogue's `user_message`, filled by the

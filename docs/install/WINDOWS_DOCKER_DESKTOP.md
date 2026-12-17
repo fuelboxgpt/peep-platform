@@ -98,9 +98,12 @@ recorded tenant and no membership, and step 2 says so and asks you to run `admin
 **What a single-user install still cannot do (by design):** a safety project (profile `AUTOMOTIVE_ISO26262_ASPICE`,
 "Mode B") needs two different people: the author of a change may not review or approve it, and the project cannot be
 switched to Mode B with fewer than two people (rules A-19, A-22). One account is one person, so Mode B two-person
-approval is not possible on a single-user install, whatever roles that account holds. No install that PEEP can set up
-today can use Mode B: this is the intended state at the end of PH-05 (owner answer A-58, 2026-12-17; rules A-19, A-22);
-adding a second person is a later phase.
+approval is not possible on a single-user install, whatever roles that account holds. PEEP offers no supported way to
+add a second person in this version, so an install set up as this guide describes cannot use Mode B: this is the
+intended state at the end of PH-05 (owner answer A-58, 2026-12-17; rules A-19, A-22); adding a second person is a later
+phase. (Starting a second PEEP server against the same database with another `PEEP_LOCAL_USER_ID` does create a second
+account, which an ADMINISTRATOR could then add as a member. This is possible but **not supported** in this version:
+PEEP's automatic browser test uses it on its test machine only. Do not use it for real project work.)
 
 ### 3b. The standard packages (once, for the V-model page)
 

@@ -28,7 +28,7 @@ review FND-008).
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -76,6 +76,7 @@ class ReviewRound:
     reviewed_at: datetime
     findings: tuple[Finding, ...] = ()
     subject_asil: str | None = None         # the tag's ASIL the round judged (A-25); None: untagged or no ASIL
+    independent_now: bool = False           # independent, and the reviewer is not among the subject's authors now
 
     def asil_changed(self, current: str | None) -> bool:
         """A-25: the subject's ASIL now differs from the one this round judged. Only a DERIVED round recorded it (a
@@ -86,6 +87,13 @@ class ReviewRound:
     def independent(self) -> bool:
         """A-18: only a DERIVED round with at least one author, none of them the reviewer, is independent."""
         return self.author_basis == "DERIVED" and bool(self.author_ids) and self.reviewer_id not in self.author_ids
+
+    def independent_given(self, authors_now: frozenset[UUID]) -> bool:
+        """A-53 (N-03; task review r1 PR-002): independent as recorded, and the reviewer is not among the subject's
+        derived authors now — a reviewer who later wrote the subject's content or its ASIL (even if changed back, so
+        the round is not stale), or a round recorded before migration 0031 by the writer of its ASIL. The stored
+        ``independent`` is kept; the Mode B gate and the review list (``independent_now``) both ask this."""
+        return self.independent and self.reviewer_id not in authors_now
 
 
 @dataclass(frozen=True)
@@ -119,7 +127,7 @@ class SubjectState:
         """The latest round is independent (A-18) and its reviewer is not among the subject's authors now (A-53: a round
         recorded before migration 0031 by the writer of the subject's ASIL change stored authors without that writer)."""
         rv = self.latest
-        return rv is not None and rv.independent and rv.reviewer_id not in self.authors
+        return rv is not None and rv.independent_given(self.authors)
 
     def approved_by(self, role: str) -> bool:
         """The newest record of ``role`` on the latest round is APPROVED, not stale, by someone who is not an author
@@ -135,11 +143,12 @@ class SubjectState:
         return [r for r in APPROVAL_ROLES if r in self.newest_by_role and self.newest_by_role[r].decision == "REJECTED"]
 
 
-def _round(r, findings: tuple[Finding, ...]) -> ReviewRound:
+def _round(r, findings: tuple[Finding, ...], authors_now: frozenset[UUID]) -> ReviewRound:
     declared = r[8] is None
     authors = (r[7],) if declared else tuple(r[8])
-    return ReviewRound(r[0], r[1], r[2], r[3], r[4].strip(), r[5], r[6], authors, "DECLARED" if declared else "DERIVED",
-                       r[9], r[10], r[11], r[12], findings, r[13])
+    rv = ReviewRound(r[0], r[1], r[2], r[3], r[4].strip(), r[5], r[6], authors, "DECLARED" if declared else "DERIVED",
+                     r[9], r[10], r[11], r[12], findings, r[13])
+    return replace(rv, independent_now=rv.independent_given(authors_now))
 
 
 def _asils(c, revision: UUID) -> dict[UUID, str | None]:
@@ -160,7 +169,8 @@ def _rounds(c, revision: UUID, subject: UUID | None = None) -> list[ReviewRound]
             "SELECT review_id, finding_id, severity, statement, required_fix FROM wp2.review_item "
             "WHERE design_revision_id = %s ORDER BY review_id, finding_id", (revision,)).fetchall():
         items.setdefault(rid, []).append(Finding(fid, sev, statement, fix))
-    return [_round(r, tuple(items.get(r[0], ()))) for r in rows]
+    now = trace.authors_by_item(c, revision)
+    return [_round(r, tuple(items.get(r[0], ())), now.get(r[3], frozenset())) for r in rows]
 
 
 def _approvals(c, revision: UUID, subject: UUID | None = None) -> list[Approval]:

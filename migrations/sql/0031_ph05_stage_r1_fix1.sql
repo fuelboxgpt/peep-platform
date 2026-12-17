@@ -111,11 +111,17 @@ CREATE TRIGGER tr_auth_mode_once BEFORE UPDATE OF auth_mode ON platform.user_acc
 
 RESET ROLE;
 
--- the author rows of the tag-change records written before 0031 (as the migration runner; RECORD rows are inserted only)
+-- the author rows of the tag-change records written before 0031 (as the migration runner; RECORD rows are inserted only).
+-- Not in a REJECTED design (task review r1 PR-001; decision N-12): it is final — no transition leaves REJECTED, no child
+-- draft is made from it, no review or approval can be written in it — and it refuses every RECORD insert
+-- (platform.tr3_mutability, REVISION_NOT_EDITABLE), which would stop this upgrade. Every other state accepts RECORD rows
+-- (FROZEN and SUPERSEDED designs are read by the release gate and by child drafts), so they get their rows.
 INSERT INTO wp2.work_product_author (tenant_id, id, design_revision_id, entity_kind, entity_id, user_id, basis, recorded_at)
 SELECT x.tenant_id, gen_random_uuid(), x.design_revision_id, x.entity_kind, x.entity_id, x.changed_by, 'ASIL_CHANGED',
        x.changed_at
   FROM wp2.work_product_tag_change x
- WHERE NOT EXISTS (SELECT 1 FROM wp2.work_product_author a
+  JOIN wp2.design_revision d ON d.id = x.design_revision_id AND d.tenant_id = x.tenant_id
+ WHERE d.state <> 'REJECTED'
+   AND NOT EXISTS (SELECT 1 FROM wp2.work_product_author a
                     WHERE a.design_revision_id = x.design_revision_id AND a.entity_id = x.entity_id
                       AND a.user_id = x.changed_by AND a.basis = 'ASIL_CHANGED');

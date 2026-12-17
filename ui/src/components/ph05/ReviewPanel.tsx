@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { APPROVAL_ROLES, DECISIONS, ph05, SEVERITIES, VERDICTS, type Approval, type ApprovalIn, type ApprovalRole,
   type Decision, type Membership, type ReviewRound, type ReviewRoundIn, type Severity, type Verdict, type VModelItem } from "../../api";
 import { Value, when } from "../../common";
-import { Refusal, short, type Rules } from "./shared";
+import { NotIndependentNowBadge, Refusal, short, type Rules } from "./shared";
 
 const ACCEPTING: Verdict[] = ["ACCEPT", "ACCEPT_WITH_OBSERVATIONS"];
 const VERDICT_TEXT: Record<Verdict, string> = { ACCEPT: "Accept", ACCEPT_WITH_OBSERVATIONS: "Accept with observations",
@@ -80,15 +80,21 @@ function Round({ r, people, latest }: { r: ReviewRound; people: People; latest: 
         <strong>Round {r.round}</strong>
         {latest && <span className="badge">latest</span>}
         <span className={"badge st " + (accepting ? "ok" : r.verdict === "REJECT" ? "bad" : "open")}>{VERDICT_TEXT[r.verdict] ?? r.verdict}</span>
-        {r.independent
-          ? <span className="badge st ok" title="The reviewer is not among the authors PEEP derived">Independent (I3)</span>
-          : <span className="badge st bad" title={notIndependentWhy(r)}>Not independent</span>}
+        {!r.independent
+          ? <span className="badge st bad" title={notIndependentWhy(r)}>Not independent</span>
+          : r.independent_now
+            ? <span className="badge st ok" title="The reviewer is not among the authors PEEP derived">Independent (I3)</span>
+            : <><span className="badge" title="The reviewer was not among the authors when the round was recorded">Independent when recorded</span>
+              <NotIndependentNowBadge /></>}
         {r.review_ref && <span className="mono small">{r.review_ref}</span>}
       </div>
       <dl className="facts">
         <dt>{r.author_basis === "DECLARED" ? "Author (declared by the reviewer)" : "Authors (derived by PEEP)"}</dt>
         <dd>{r.author_ids.length === 0 ? <span className="unknown">UNKNOWN: no author recorded</span>
           : r.author_ids.map((a) => who(people, a)).join(", ")}
+          {r.independent && !r.independent_now && <div className="small policy">The reviewer has since created or changed this
+            work product or its ASIL and is now one of its authors (A-53): this round no longer counts as independent for the
+            Mode B release gate. The work product needs a new review round by someone who is not an author.</div>}
           {r.author_basis === "DECLARED" && <div className="small policy">Recorded before PEEP derived the authors: this round
             is never independent and does not count for the Mode B release gate. The work product needs a new review round.</div>}</dd>
         <dt>Reviewer</dt><dd>{who(people, r.reviewer_id)}</dd>
@@ -220,7 +226,7 @@ function SignOffForm({ revisionId, subject, rules, me, rounds, latest, onChanged
   // a sign-off rests on the latest round, and only when that round accepts (ApprovalIn; ADR-089 §8)
   const basis = latest && ACCEPTING.includes(latest.verdict) ? latest : null;
   const iAmAuthor = me !== null && latest !== null && latest.author_ids.some((a) => a.toLowerCase() === me.toLowerCase());
-  const notIndependent = latest !== null && ACCEPTING.includes(latest.verdict) && !latest.independent;
+  const notIndependent = latest !== null && ACCEPTING.includes(latest.verdict) && !latest.independent_now;
   const positive = decision === "APPROVED" || decision === "SELF_APPROVED";
   const ready = role !== "" && decision !== "" && !(strict && decision === "SELF_APPROVED");
 
@@ -263,6 +269,7 @@ function SignOffForm({ revisionId, subject, rules, me, rounds, latest, onChanged
       )}
       {strict && notIndependent && (
         <div className="banner warn" role="alert">The latest round is not independent
+          {latest?.independent ? " now (its reviewer has since become one of the authors)" : ""}
           {latest?.author_basis === "DECLARED" ? " (its author was declared by the reviewer)" : ""}. An approval resting on it does
           not count for the Mode B release gate; the work product needs a new, independent review round.</div>
       )}

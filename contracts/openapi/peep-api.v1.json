@@ -5048,6 +5048,11 @@
             "title": "Independent",
             "type": "boolean"
           },
+          "independent_now": {
+            "description": "independent, and reviewer_id is not among the subject's derived authors now: false once the reviewer has written the subject's content or its ASIL after the round, even if changed back (A-53). independent keeps what was recorded with the round; the Mode B release gate counts the latest round only while independent_now is true (owner answer 2026-12-18 to task review PH-05-STAGE-R1-FIX1 r1 PR-002)",
+            "title": "Independent Now",
+            "type": "boolean"
+          },
           "review_ref": {
             "anyOf": [
               {
@@ -5126,6 +5131,7 @@
           "author_basis",
           "reviewer_id",
           "independent",
+          "independent_now",
           "verdict",
           "summary",
           "findings",

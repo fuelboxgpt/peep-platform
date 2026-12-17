@@ -247,6 +247,10 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
     product's ASIL is recorded as one of its authors (`wp2.work_product_author` basis `ASIL_CHANGED`), so in Mode B
     that person is neither its reviewer nor its approver; an item whose only recorded author wrote its ASIL stays
     `REVIEW_AUTHOR_UNKNOWN`. A user account's `auth_mode` is recorded once (`RECORD_IMMUTABLE`).*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1 fix round r1; owner answer (a) to task review r1 PR-002): `ReviewRoundOut`
+    gains `independent_now` — `independent`, and the reviewer is not among the subject's derived authors now. The stored
+    `independent` keeps its meaning; the Mode B gate counts the latest round only while `independent_now` is true, and
+    the Reviews page and the V-model board show "Not independent now" (register RC-206; task decisions N-13, N-14).*
 
 ### 2.4 A-04 — what the Mode B RELEASE gate covers (FND-005, FND-006)
 

@@ -299,6 +299,11 @@ class ReviewRoundOut(BaseModel):
     reviewer_id: UUID
     independent: bool = Field(description="author_basis is DERIVED, author_ids is not empty and reviewer_id is not "
                               "among them; a DECLARED round is never independent (A-18)")
+    independent_now: bool = Field(description="independent, and reviewer_id is not among the subject's derived authors "
+                                  "now: false once the reviewer has written the subject's content or its ASIL after the "
+                                  "round, even if changed back (A-53). independent keeps what was recorded with the "
+                                  "round; the Mode B release gate counts the latest round only while independent_now is "
+                                  "true (owner answer 2026-12-18 to task review PH-05-STAGE-R1-FIX1 r1 PR-002)")
     verdict: Verdict
     summary: str | None
     findings: list[ReviewFindingOut]

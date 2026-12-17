@@ -187,7 +187,8 @@ test("Mode B: mode selector, roles, independence refusals, review and sign-off b
     test.info().annotations.push({ type: "note", description: "second person already a member: refusal step skipped (not a fresh stack)" });
   }
 
-  // members and roles: the ADMINISTRATOR gives the second person the signing roles; nobody changes their own roles
+  // members and roles: the ADMINISTRATOR gives the second person the signing roles and AUTHOR (used at the end to write the
+  // ASIL); nobody changes their own roles
   await page.goto("/#/members");
   const rows = page.getByRole("table", { name: "Members" }).getByRole("row");
   const mine = rows.filter({ hasText: me });
@@ -195,7 +196,7 @@ test("Mode B: mode selector, roles, independence refusals, review and sign-off b
   await expect(mine.getByRole("button", { name: "Save roles" })).toHaveCount(0);
   const theirs = rows.filter({ hasText: second });
   let changed = false;
-  for (const r of SIGNING) {
+  for (const r of [...SIGNING, "AUTHOR"]) {
     const box = theirs.getByRole("checkbox", { name: r });
     if (!(await box.isChecked())) { await box.check(); changed = true; }
   }
@@ -204,7 +205,7 @@ test("Mode B: mode selector, roles, independence refusals, review and sign-off b
     await expect(theirs.getByRole("status")).toHaveText("Roles saved.");
   }
   await page.reload();
-  for (const r of SIGNING) await expect(theirs.getByRole("checkbox", { name: r })).toBeChecked();
+  for (const r of [...SIGNING, "AUTHOR"]) await expect(theirs.getByRole("checkbox", { name: r })).toBeChecked();
 
   await page.goto(`/#/variants/${variantId}`);
   await toModeB("ASIL D");
@@ -251,6 +252,23 @@ test("Mode B: mode selector, roles, independence refusals, review and sign-off b
   await page.goto(`/#/revisions/${rev}/vmodel`);
   await expect(page.getByRole("status").filter({ hasText: "PEEP reports no Mode B release blockers on this design." })).toBeVisible();
   await expect(page.getByRole("listitem", { name: "V-REQ" })).toContainText("Approved");
+  await expect(page.getByRole("listitem", { name: "V-REQ" })).not.toContainText("Not independent now");
+
+  // task review r1 PR-002 (owner 2026-12-18): the reviewer, who also holds AUTHOR and APPROVER, lowers the ASIL and sets it
+  // back, so the round is current again; the gate counts it out (A-53) and the board and review page say why
+  await tag(other, rev, a, "ASIL_C");
+  await tag(other, rev, a, "ASIL_D");
+  await page.reload();
+  await expect(blockers).toContainText("NO_INDEPENDENT_APPROVAL");
+  await expect(blockers).toContainText("now among the authors");
+  const wp = page.getByRole("listitem", { name: "V-REQ" }).getByRole("listitem").filter({ hasText: "REQ-E2E-B1" });
+  await expect(wp).toContainText("Approved");
+  await expect(wp).toContainText("Not independent now");
+  await page.goto(`/#/revisions/${rev}/reviews/${a}`);
+  await expect(page.getByRole("table", { name: "Work products" }).getByRole("row").filter({ hasText: "REQ-E2E-B1" }))
+    .toContainText("Not independent now");
+  await expect(page.getByText("Independent when recorded")).toBeVisible();
+  await expect(page.getByText("Independent (I3)")).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 
