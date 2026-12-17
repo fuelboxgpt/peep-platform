@@ -1,10 +1,12 @@
 # PH-05-STAGE-R1-FIX1 — status
 
-- Step: fix round r2 (after task review r2): tests written first for PR-007 and PR-008; they fail before the build
-  (no pull request opened)
-- Last update: 2026-12-18 03:50 IST (cloud session)
-- Done: owner answers after review r2 recorded (cfb4f8c); route tests `test_pr007_*` (2) fail with
-  `KeyError: 'needed_for_release'`; vitest PR-007 / PR-008 cases: 4 fail, 77 pass
-- Tests run: ruff pass; `test_ph05_stage_r1_fix1.py -k pr007` 2 failed (by design, before the build); vitest as above
+- Step: fix round r2 (after task review r2) done; RESULT_r3.md written; ready for the focused independent check of
+  PR-006, PR-007, PR-008 (no pull request opened)
+- Last update: 2026-12-18 04:35 IST (cloud session)
+- Done: PR-007 `ApprovalOut.needed_for_release` from the gate's rule, mark only where needed (N-16, RC-208, ADR-092
+  note); PR-008 tests (3 reviewer plants KILLED); PR-006 known limit OI-223; N-17 owner question (not built)
+- Tests run (code `f69cf01`): ruff pass; openapi up to date; PH-05 DB/API + contracts + golden + hardening + s1_rework
+  `1641 passed, 9 skipped`; heads ['0031']; registers 513 rows, no duplicates; ui `212 passed`, tsc, eslint, build;
+  e2e all specs `8 passed`; 19 planted defects all KILLED
 - Blockers: Docker Hub not reachable here — the CI `stack` job runs only in CI
-- Next: build `ApprovalOut.needed_for_release` (N-16), the page marks from it, PR-006 OI row; checks; RESULT_r3.md
+- Next: focused independent check; owner answer on N-17; then the pull request into dev/PH-05
