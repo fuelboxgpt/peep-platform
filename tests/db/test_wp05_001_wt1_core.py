@@ -1532,3 +1532,91 @@ def test_tc_plt_576_an_assumption_flagged_for_review_stays_flagged_in_a_seooc_ch
     assert board(stack, second)["asil_level"] == "SEooC"
     assert [(x["key"], x["flagged_for_review"]) for x in
             stack.call("GET", f"/revisions/{second}/assumptions-of-use", 200)["items"]] == [("AOU-961", True)]
+
+
+# ------------------------------------------------------------------ PH-05-TESTGAP (planted defects S12, S18 of R3)
+def test_tc_plt_577_a_copied_link_repeats_a_link_of_the_parent_revision_only(stack, database):
+    """REQ-PLT-545 (A-38, N-03; PH-05-TESTGAP, planted defect S12 of WP-05-001-CORE R3): written around the service, a
+    copy in a child draft whose ``copied_from_link`` names a link of a revision that is not the parent — another
+    revision, or the child itself — is refused, although its link type, writer and time equal that link's. The same
+    row naming the parent's link is accepted, so the revision is the reason of the refusal."""
+    roles(stack, stack.id, "AUTHOR", "REVIEWER")
+    rev = revision(stack, mode_b=True)
+    a, b = requirement(stack, rev, "REQ-PLT-001"), requirement(stack, rev, "REQ-PLT-002")
+    parent_link = stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, b))
+    frozen_fixture(database, rev)
+    child = stack.call("POST", f"/variants/{stack.variant}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    other = revision(stack, mode_b=True)                                    # an unrelated Mode B revision, same writer
+    p, q = requirement(stack, other, "REQ-PLT-001"), requirement(stack, other, "REQ-PLT-002")
+    other_link = stack.call("POST", f"/revisions/{other}/trace-links", 201, json=link_body(p, q))
+    ids = {r["key"]: r["id"] for r in stack.call("GET", f"/revisions/{child}/requirements", 200)["items"]}
+    (child_link,) = stack.call("GET", f"/revisions/{child}/trace-links", 200)["items"]
+    with psycopg.connect(database) as c:
+        def origin(link_id):
+            return c.execute("SELECT design_revision_id::text, link_type, created_by, created_at FROM wp2.trace_link "
+                             "WHERE id = %s", (link_id,)).fetchone()
+        sources = {name: (link_id, *origin(link_id)) for name, link_id in
+                   (("parent", parent_link["id"]), ("other", other_link["id"]), ("child", child_link["id"]))}
+    assert [sources[n][1] for n in ("parent", "other", "child")] == [rev, other, child]
+    assert {(t, by) for _, _, t, by, _ in sources.values()} == {("DERIVES_FROM", stack.identity.user_id)}
+    assert sources["child"][4] == sources["parent"][4]                     # the child's copy kept the parent's time
+    insert = ("INSERT INTO wp2.trace_link (tenant_id, id, design_revision_id, link_type, source_kind, source_id, "
+              "target_kind, target_id, source_fingerprint, created_by, created_at, copied_from_link) "
+              "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)")
+    x, y = ids["REQ-PLT-002"], ids["REQ-PLT-001"]                           # not the copied a → b of the child
+
+    def forged(name):
+        link_id, _, link_type, by, at = sources[name]
+        return (stack.tenant, uuid.uuid4(), child, link_type, REQ, x, REQ, y, "0" * 64, by, at, link_id)
+
+    for name in ("other", "child"):                                         # type, writer and time as the source's
+        c, uow = module(stack)
+        with c, pytest.raises(PortError) as e, uow as u:
+            u.execute(insert, forged(name))
+        assert e.value.code == "TRACE_LINK_IMMUTABLE", name
+        assert "repeats a link of the parent revision" in e.value.message, name
+    c, uow = module(stack)
+    with c, uow as u:                                                       # the same row from the parent: accepted
+        u.execute(insert, forged("parent"))
+
+
+def test_tc_plt_578_mode_b_applying_a_selection_needs_the_author_role(full, monkeypatch):
+    """REQ-PLT-515 (A-30, A-38; PH-05-TESTGAP, planted defect S18 of WP-05-001-CORE R3): in a Mode B revision a member
+    without AUTHOR is refused ``POST /selections/{id}:apply`` and nothing is assigned; with AUTHOR the same apply
+    succeeds. The design, library and candidates are the FIXTURE ones of the S3-SEL tests (``fixture_devices.json``,
+    ``fixture_selection_variants.json``); only the draft of the reference design is made in a Mode B variant."""
+    from . import test_s3plan_api
+    from .test_s3comp_api import IGBT, SWITCHES
+    from .test_s3sel_api import LSW150, load_variants, select, switch_design
+
+    s = full
+    roles(s, s.id, "AUTHOR")                                              # the stack builds the design in Mode B
+
+    def mode_b_draft(st):
+        rev = revision(st, mode_b=True)
+        return st.variant, rev
+    monkeypatch.setattr(test_s3plan_api, "draft", mode_b_draft)
+    rev, ids = switch_design(s)
+    assert board(s, rev)["compliance_profile"] == MODE_B
+    var = load_variants(s, only=[LSW150])
+    sel = select(s, rev, [ids[IGBT], var[LSW150]])
+    member = User(s, "member")
+    roles(s, member.id, "REVIEWER")                                       # a role, but not AUTHOR
+
+    def apply(who, status):
+        tag = who.client.get(f"/api/v1/revisions/{rev}").headers["ETag"]
+        return who.call("POST", f"/selections/{sel['id']}:apply", status, headers={"If-Match": tag},
+                        json={"component_revision_id": var[LSW150], "rationale": "FIXTURE: lowest loss"})
+
+    def assigned():
+        return {a["path"]: a["component_revision_id"]
+                for a in s.call("GET", f"/revisions/{rev}/component-assignments", 200)["items"]}
+    r = apply(member, 403)
+    assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", {"required_roles": ["AUTHOR"]})
+    assert all(assigned()[p] == ids[IGBT] for p in SWITCHES)                # nothing was applied
+    assert s.call("GET", f"/selections/{sel['id']}", 200)["applied"] is False
+    roles(s, member.id, "AUTHOR", "REVIEWER")
+    got = apply(member, 200)
+    assert got["selection"]["applied"] is True
+    assert {a["component_revision_id"] for a in got["assignments"]} == {var[LSW150]}
+    assert all(assigned()[p] == var[LSW150] for p in SWITCHES)
