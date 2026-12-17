@@ -11,7 +11,9 @@ for their own membership, never an AI actor, and never so that the tenant is lef
 ADMINISTRATOR. Refusals are 403 ``ROLE_CHANGE_REFUSED``. Every change writes a ``platform.role_change`` RECORD; the
 database (migration 0029) applies the same rules and refuses a role change without its record. The first holder
 (ADMINISTRATOR) is granted by the install command ``python -m peep.identity.install`` (``install_administrator``), only
-while the tenant has no APPROVER or ADMINISTRATOR.
+while the tenant has no APPROVER or ADMINISTRATOR. On a single-user install the install command also replaces the role
+set of the tenant's one account (``install_roles``, record type INSTALL_ROLES, migration 0030; WP-05-001-CORE-FIX1, owner
+2026-12-17), the only way that account gets AUTHOR, REVIEWER, SAFETY_MANAGER or APPROVER; the route keeps A-03.
 
 People (A-22): ``platform.user_account.account_kind`` records PERSON, SERVICE or AI once (``record_account_kind``,
 install-time). An account whose kind is not recorded is UNKNOWN and never counts as a person. In Mode B only people
@@ -28,7 +30,7 @@ from uuid import UUID
 import psycopg
 
 from peep.db.session import unit_of_work
-from peep.identity.local import Principal
+from peep.identity.local import AUTH_MODE, Principal
 from peep.shared.actors import ActorKind
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
@@ -50,8 +52,23 @@ def _ordered(roles) -> tuple[str, ...]:
     return tuple(r for r in ROLES if r in set(roles))
 
 
-def _refused(rule: str) -> PortError:
-    return PortError("ROLE_CHANGE_REFUSED", f"role change refused: {rule}", details={"rule": rule})
+def _refused(rule: str, **details) -> PortError:
+    return PortError("ROLE_CHANGE_REFUSED", f"role change refused: {rule}", details={"rule": rule, **details})
+
+
+def _check_role_names(roles) -> None:
+    if len(set(roles)) != len(roles) or not set(roles) <= set(ROLES):
+        raise PortError("REQ_SCHEMA_INVALID", f"roles are distinct values of {', '.join(ROLES)}",
+                        details={"field": "roles"})
+
+
+def _check_signing(c, tenant: UUID, user_id: UUID, roles: tuple[str, ...]) -> None:
+    if set(roles) & set(SIGNING) and tenant_has_mode_b(c, tenant) and not is_person(c, user_id):
+        raise _refused("in Mode B the roles REVIEWER, APPROVER and SAFETY_MANAGER are held only by an account "
+                       "recorded as a person (A-26)")
+
+
+_NO_HOLDER_LEFT = "the change would leave the tenant with no member holding APPROVER or ADMINISTRATOR"
 
 
 class RbacServiceImpl:
@@ -85,9 +102,7 @@ class RbacServiceImpl:
         ctx.with_budget(5).check("put_membership_roles")
         if ctx.actor.kind == ActorKind.AI:
             raise _refused("an AI actor cannot change roles")
-        if len(set(roles)) != len(roles) or not set(roles) <= set(ROLES):
-            raise PortError("REQ_SCHEMA_INVALID", f"roles are distinct values of {', '.join(ROLES)}",
-                            details={"field": "roles"})
+        _check_role_names(roles)
         if user_id == caller.user_id:
             raise _refused("a member never changes their own roles (A-03)")
         with self._uow() as c:
@@ -103,17 +118,13 @@ class RbacServiceImpl:
             if member is None and home != self.tenant:                                         # A-31
                 raise _refused("only accounts of the own tenant are added as members (A-31); the account's tenant is "
                                + ("not recorded" if home is None else "another tenant"))
-            if set(stored) & set(SIGNING) and tenant_has_mode_b(c, self.tenant) and not is_person(c, user_id):
-                raise _refused("in Mode B the roles REVIEWER, APPROVER and SAFETY_MANAGER are held only by an account "
-                               "recorded as a person (A-26)")
+            _check_signing(c, self.tenant, user_id, stored)
             left = c.execute("SELECT 1 FROM platform.membership WHERE tenant_id = %s AND user_id <> %s "
                              "AND roles && %s::text[] LIMIT 1", (self.tenant, user_id, list(ADMINISTERS))).fetchone()
             if left is None and not set(stored) & set(ADMINISTERS):
-                raise _refused("the change would leave the tenant with no member holding APPROVER or ADMINISTRATOR")
+                raise _refused(_NO_HOLDER_LEFT)
             _record(c, self.tenant, user_id, caller.user_id, "MEMBER", stored)
-            c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
-                      "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,'SET_MEMBERSHIP_ROLES','MEMBERSHIP',%s,%s,0,'')",
-                      (self.tenant, ctx.actor.id, ctx.actor.kind.value, user_id, ctx.correlation_id))
+            _audit(c, self.tenant, ctx.actor.id, ctx.actor.kind.value, user_id, ctx.correlation_id)
         return Member(user_id, user[0], stored)
 
 
@@ -123,6 +134,13 @@ def _record(c, tenant: UUID, user_id: UUID, changed_by: UUID | None, basis: str,
               "VALUES (%s,%s,%s,%s,%s,'{}',%s,0)", (tenant, uuid.uuid4(), user_id, changed_by, basis, list(roles)))
     c.execute("INSERT INTO platform.membership (tenant_id, user_id, roles) VALUES (%s,%s,%s) "
               "ON CONFLICT (tenant_id, user_id) DO UPDATE SET roles = EXCLUDED.roles", (tenant, user_id, list(roles)))
+
+
+def _audit(c, tenant: UUID, actor_id: UUID, actor_kind: str, user_id: UUID, correlation_id: UUID) -> None:
+    """The SET_MEMBERSHIP_ROLES audit event of a role change (the chain trigger sets chain_seq and row_hash)."""
+    c.execute("INSERT INTO platform.audit_event (tenant_id, actor_id, actor_kind, action, object_kind, object_id, "
+              "correlation_id, chain_seq, row_hash) VALUES (%s,%s,%s,'SET_MEMBERSHIP_ROLES','MEMBERSHIP',%s,%s,0,'')",
+              (tenant, actor_id, actor_kind, user_id, correlation_id))
 
 
 # ---------------------------------------------------------------------- install-time operations (no route)
@@ -141,6 +159,44 @@ def install_administrator(conn: psycopg.Connection, tenant: UUID, user_id: UUID)
         roles = _ordered(set(old[0] if old else ()) | {"ADMINISTRATOR"})
         _record(c, tenant, user_id, None, "INSTALL", roles)
     return Member(user_id, user[0], roles)
+
+
+def install_roles(conn: psycopg.Connection, tenant: UUID, user_id: UUID, roles: list[str]) -> Member:
+    """Replace the role set of the one account of a single-user install (creates the membership when there is none);
+    WP-05-001-CORE-FIX1, owner decision 2026-12-17; install command only, never a route (A-03 stays for the route).
+
+    Allowed only for an account signing in LOCAL_SINGLE_USER, in a tenant whose accounts (accounts whose home tenant is
+    this tenant, plus any other members) are exactly this account. The rules of every role change apply: the roles are
+    distinct known roles (REQ_SCHEMA_INVALID), APPROVER or ADMINISTRATOR stays, A-26 in Mode B (ROLE_CHANGE_REFUSED).
+    Recorded as a ``platform.role_change`` of basis INSTALL_ROLES without a changer (migration 0030 applies the same
+    rules) and a SET_MEMBERSHIP_ROLES audit event whose actor is the account itself, the person at the PC. A-22 is
+    unchanged: one account is one person, so Mode B two-person approval stays impossible on such an install.
+    """
+    roles = list(roles)
+    _check_role_names(roles)
+    stored = _ordered(roles)
+    with unit_of_work(conn, "peep_identity", tenant) as c:
+        user = c.execute("SELECT display_name, auth_mode FROM platform.user_account WHERE user_id = %s",
+                         (user_id,)).fetchone()
+        if user is None:
+            raise PortError("RESOURCE_NOT_FOUND", f"user {user_id} not found", details={"kind": "user", "id": str(user_id)})
+        if user[1] != AUTH_MODE:
+            raise _refused(f"the install command changes roles only of an account signing in {AUTH_MODE} "
+                           f"(the account signs in {user[1]})")
+        accounts = {r[0] for r in c.execute(
+            "SELECT user_id FROM platform.user_account WHERE home_tenant_id = %s "
+            "UNION SELECT user_id FROM platform.membership WHERE tenant_id = %s", (tenant, tenant)).fetchall()}
+        if accounts != {user_id}:
+            e = _refused("the install command changes roles only when the tenant has exactly one user account "
+                         "(accounts of the tenant plus members)", accounts=len(accounts))
+            e.message += f"; the tenant has {len(accounts)}" + ("" if user_id in accounts else ", not including this one")
+            raise e
+        _check_signing(c, tenant, user_id, stored)
+        if not set(stored) & set(ADMINISTERS):                    # the one account is the only member there can be
+            raise _refused(_NO_HOLDER_LEFT)
+        _record(c, tenant, user_id, None, "INSTALL_ROLES", stored)
+        _audit(c, tenant, user_id, ActorKind.USER.value, user_id, uuid.uuid4())
+    return Member(user_id, user[0], stored)
 
 
 def record_account_kind(conn: psycopg.Connection, tenant: UUID, user_id: UUID, kind: str) -> None:
