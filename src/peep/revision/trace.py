@@ -18,11 +18,11 @@ change record names its changer (``CHANGED``, written by the database); a child 
 
 Mode rules come from ``platform.revision_mode_b``: the revision's pinned profile, and for a revision whose profile is
 UNKNOWN the Mode B rules when its variant is or has been Mode B (ADR-092 §2.1). Mode A (GENERAL_PE): links are marked
-suspect and anyone may confirm. Mode B: the confirmer holds REVIEWER or SAFETY_MANAGER and is not the user who changed
-the source and is an account recorded as a person (A-26); a suspect link is deleted (re-traced), also by deleting an
+suspect and anyone may confirm. Mode B: the confirmer holds REVIEWER or SAFETY_MANAGER, changed the source not since the
+link was last confirmed (A-37) and is an account recorded as a person (A-26); a suspect link is deleted (re-traced), also by deleting an
 end, only under the same rule, with a ``wp2.trace_link_retrace`` RECORD the database requires for every such delete,
 cascades included (A-27), and an audit event; every content write (create, edit, tag, link, delete) needs AUTHOR
-(A-24, A-30).
+(A-24, A-30); the other modules' content writes check it through ``state_port.require_author`` (A-38).
 """
 
 from __future__ import annotations
@@ -180,11 +180,11 @@ def check_retrace(c, tenant: UUID, revision: UUID, actor: UUID, *, link_id: UUID
                   item_ids: list[UUID] | None = None, what: str) -> list[tuple[UUID, UUID]]:
     """Mode B rule for removing a suspect link (by deleting it, or an item at one of its ends, or an item whose delete
     takes such an end with it): the caller holds REVIEWER or SAFETY_MANAGER, is an account recorded as a person (A-26)
-    and is not the user whose change made it suspect (ADR-089 §4; A-27). Returns (link, change) of the suspect links that
-    go; ``record_retrace`` writes their records before the delete, which the database requires (A-27). Call as
-    ``peep_wp2``."""
-    sql = ("SELECT l.id, l.suspect_change_id, c.changed_by FROM wp2.trace_link l "
-           "JOIN wp2.trace_item_change c ON c.id = l.suspect_change_id WHERE l.design_revision_id = %s AND l.is_suspect")
+    and did not change the source since the link was last confirmed (ADR-089 §4; A-27, A-37). Returns (link, change) of
+    the suspect links that go; ``record_retrace`` writes their records before the delete, which the database requires
+    (A-27). Call as ``peep_wp2``."""
+    sql = ("SELECT l.id, l.suspect_change_id, wp2.suspect_link_changers(l.id) FROM wp2.trace_link l "
+           "WHERE l.design_revision_id = %s AND l.is_suspect")
     args: list = [revision]
     if link_id is not None:
         sql += " AND l.id = %s"
@@ -195,9 +195,10 @@ def check_retrace(c, tenant: UUID, revision: UUID, actor: UUID, *, link_id: UUID
     rows = c.execute(sql + " ORDER BY l.id", args).fetchall()
     if not rows or not revision_mode_b(c, tenant, revision):
         return []
-    if any(changer == actor for _, _, changer in rows):
-        raise PortError("APPROVAL_POLICY_VIOLATION", f"I3 independence: the user who changed the source cannot {what} "
-                        "a suspect trace link; an independent REVIEWER or SAFETY_MANAGER re-traces it (ADR-089 §4)")
+    if any(actor in changers for _, _, changers in rows):                                         # A-37
+        raise PortError("APPROVAL_POLICY_VIOLATION", f"I3 independence: a user who changed the source since the link was "
+                        f"last confirmed cannot {what} a suspect trace link; an independent REVIEWER or SAFETY_MANAGER "
+                        "re-traces it (ADR-089 §4; A-37)", details={"rule": "changer since the last confirmation (A-37)"})
     rbac.require_role(c, tenant, actor, CONFIRMERS, f"re-tracing a suspect link ({what}, Mode B)")
     rbac.require_person(c, actor, "re-tracing a suspect link")                                    # A-26
     return [(r[0], r[1]) for r in rows]
@@ -251,10 +252,10 @@ def copy_rows(c, tenant: UUID, source: UUID, target: UUID, id_map: dict[UUID, UU
     parent_links = links(c, source)
     for x in parent_links:              # a new link starts confirmed at the parent's confirmed fingerprint
         c.execute("INSERT INTO wp2.trace_link (tenant_id, id, design_revision_id, link_type, source_kind, source_id, "
-                  "target_kind, target_id, source_fingerprint, created_by, created_at) "
-                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  "target_kind, target_id, source_fingerprint, created_by, created_at, copied_from_link) "
+                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                   (tenant, uuid.uuid4(), target, x.link_type, x.source_kind, id_map[x.source_id], x.target_kind,
-                   id_map[x.target_id], x.source_fingerprint, x.created_by, x.created_at))
+                   id_map[x.target_id], x.source_fingerprint, x.created_by, x.created_at, x.id))
     for cid in sorted({x.suspect_change_id for x in parent_links if x.is_suspect}):
         kind, item, fp, by, at = c.execute("SELECT item_kind, item_id, new_fingerprint, changed_by, changed_at "
                                            "FROM wp2.trace_item_change WHERE id = %s", (cid,)).fetchone()
@@ -328,7 +329,7 @@ class TraceServiceImpl:
 
     def delete(self, ctx: CallContext, revision: UUID, link_id: UUID) -> None:
         """Delete a link (re-trace). Mode B: a suspect link is deleted only by a REVIEWER or SAFETY_MANAGER who did not
-        make the change, and the re-trace is audited (review FND-002). Errors: as ``create``; RESOURCE_NOT_FOUND when the
+        change its source since it was last confirmed (A-37), and the re-trace is recorded and audited (A-27). Errors: as ``create``; RESOURCE_NOT_FOUND when the
         revision has no such link; APPROVAL_POLICY_VIOLATION (Mode B re-trace rule)."""
         ctx.with_budget(10).check("delete_trace_link")
         _human(ctx, "delete trace links")
@@ -363,10 +364,11 @@ class TraceServiceImpl:
                 raise PortError("TRACE_LINK_NOT_SUSPECT", f"trace link {link_id} is not suspect for change {change_id}",
                                 details={"suspect_change_id": str(link[1]) if link[1] else None})
             if revision_mode_b(c, self.tenant, revision):
-                changer = c.execute("SELECT changed_by FROM wp2.trace_item_change WHERE id = %s", (change_id,)).fetchone()[0]
-                if changer == ctx.actor.id:
-                    raise PortError("APPROVAL_POLICY_VIOLATION", "I3 independence: the user who changed the source cannot "
-                                    "confirm its suspect link (ADR-089 §4)")
+                changers = c.execute("SELECT wp2.suspect_link_changers(%s)", (link_id,)).fetchone()[0]
+                if ctx.actor.id in changers:                                                         # A-37
+                    raise PortError("APPROVAL_POLICY_VIOLATION", "I3 independence: a user who changed the source since "
+                                    "the link was last confirmed cannot confirm its suspect link (ADR-089 §4; A-37)",
+                                    details={"rule": "changer since the last confirmation (A-37)"})
                 rbac.require_role(c, self.tenant, ctx.actor.id, CONFIRMERS, "confirming a suspect link (Mode B)")
                 rbac.require_person(c, ctx.actor.id, "confirming a suspect link")                      # A-26
             row = c.execute(

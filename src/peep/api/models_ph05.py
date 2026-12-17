@@ -159,7 +159,7 @@ class TraceLinkPage(BaseModel):
 
 class TraceConfirmationIn(Strict):
     """Clears a suspect mark. ``change_id`` must be the link's ``suspect_change_id``; in Mode B the caller holds REVIEWER
-    or SAFETY_MANAGER and is not the user who made the change."""
+    or SAFETY_MANAGER and changed the source not since the link was last confirmed (A-37)."""
 
     change_id: UUID
     rationale: str = Field(min_length=1, max_length=4000)

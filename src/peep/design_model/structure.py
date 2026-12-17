@@ -26,6 +26,7 @@ from peep.db.session import as_module, scratch_unit_of_work, unit_of_work
 from peep.design_model.knowledge_view import Knowledge, NetDef, ObjectType, PortDef, SlotDef
 from peep.design_model.ports import Finding, InstantiationOutcome, StageInstance, StagePort, ValidationReport
 from peep.design_model.validation import run_checks
+from peep.revision import state_port as wp2_state
 from peep.revision.audit import audits_frozen_writes
 from peep.revision.state_port import claim_edit, require_draft, revision_state
 from peep.shared.canonical import non_finite_path, sha256_hex
@@ -356,6 +357,13 @@ class StructureServiceImpl:
         with as_module(c, "peep_wp2"):
             claim_edit(c, revision, ctx.expected_version)
 
+    def _author(self, c, revision: UUID, ctx: CallContext, what: str) -> None:
+        """A-30, A-38: a structure write of a Mode B revision needs AUTHOR (WP2's port). Not in the rolled-back
+        verification replay, which writes nothing that stays."""
+        if not self.scratch:
+            with as_module(c, "peep_wp2"):
+                wp2_state.require_author(c, revision, ctx.actor.id, what)
+
     def _replay_only(self, op: str) -> None:
         """The ``_pinned_*`` arguments exist for the verification replay inside a rolled-back scratch revision only."""
         if not self.scratch:
@@ -416,6 +424,7 @@ class StructureServiceImpl:
         pkg, _, ver = package_ref.partition("@")
         with self._uow() as c:
             self._revision_state(c, revision, ctx)
+            self._author(c, revision, ctx, "creating the system root")
             if _pinned_object_type_id is not None:          # verification replay: exactly the pinned knowledge (PR-S1-008)
                 self._replay_only("create_system_root")
                 row = c.execute("SELECT o.id FROM wp4a.object_type o JOIN wp2.package_version p ON p.id = o.package_version_id "
@@ -493,6 +502,7 @@ class StructureServiceImpl:
                 if prior[0] != request_hash:
                     raise PortError("IDEMPOTENCY_KEY_REUSED", f"key {idempotency_key} was used for another request")
                 return _stage_from_json(prior[1])       # replay: no edit, version unchanged, If-Match not compared
+            self._author(c, revision, ctx, "instantiating a stage")
             self._claim(c, revision, ctx)
             if _pinned_topology_revision_id is not None:
                 self._replay_only("instantiate")
@@ -611,6 +621,7 @@ class StructureServiceImpl:
             raise PortError("PORT_TYPE_INCOMPATIBLE", "a binding links two different ports of the same revision")
         with self._uow() as c:
             self._revision_state(c, revision, ctx)
+            self._author(c, revision, ctx, "binding ports")
             rows = {r[0]: r for r in c.execute(
                 "SELECT p.id, p.port_type_id, p.path, pt.key, pt.members, d.power_flow, o.path FROM wp4a.port_instance p "
                 "JOIN wp4a.port_type pt ON pt.id = p.port_type_id JOIN wp4a.port_def d ON d.id = p.port_def_id "
@@ -831,6 +842,7 @@ class StructureServiceImpl:
         ctx.with_budget(10).check("declare_not_connected")
         with self._uow() as c:
             self._revision_state(c, revision, ctx)
+            self._author(c, revision, ctx, "declaring a terminal not connected")
             obj, tdef, tidx, otype = self._terminal(c, revision, terminal_path_)
             if not reason.strip():                                # the table refuses it too; a plain refusal, not a 500
                 raise PortError("REQ_SCHEMA_INVALID", "a NOT_CONNECTED declaration needs a reason",

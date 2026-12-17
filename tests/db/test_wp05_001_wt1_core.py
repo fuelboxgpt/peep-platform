@@ -924,7 +924,8 @@ def test_tc_plt_517_mode_b_signing_roles_are_held_only_by_people_and_members_are
     with psycopg.connect(database) as c:
         c.execute("INSERT INTO platform.user_account (user_id, display_name, auth_mode, account_kind) "
                   "VALUES (%s,'fixture-stray','LOCAL_SINGLE_USER','PERSON')", (stray,))
-    assert stack.call("PUT", f"/memberships/{stray}/roles", 403, json={"roles": []})["code"] == "ROLE_CHANGE_REFUSED"
+    r = stack.call("PUT", f"/memberships/{stray}/roles", 403, json={"roles": []})
+    assert r["code"] == "ROLE_CHANGE_REFUSED" and "A-31" in r["details"]["rule"]               # refused by the service
     assert refused_in_db(stack, "WITH rc AS (INSERT INTO platform.role_change (tenant_id, id, user_id, changed_by, basis, "
                          "old_roles, new_roles, txid) VALUES (%s,%s,%s,%s,'MEMBER','{}','{}',0) RETURNING 1) "
                          "INSERT INTO platform.membership (tenant_id, user_id, roles) SELECT %s,%s,'{}' FROM rc",
@@ -1238,3 +1239,296 @@ def test_tc_plt_560_an_upgrade_from_0028_keeps_existing_rows_unknown_and_fills_n
     finally:
         with psycopg.connect(DSN, autocommit=True) as admin:
             admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
+# ------------------------------------------------------------------ fix round 3 (review R3; owner answers A-37, A-38)
+CHANGER_RULE = {"rule": "changer since the last confirmation (A-37)"}
+RETRACE = ("INSERT INTO wp2.trace_link_retrace (tenant_id, id, design_revision_id, trace_link_id, change_id, retraced_by, "
+           "txid) VALUES (%s,%s,%s,%s,%s,%s,0)")
+CONFIRM = ("INSERT INTO wp2.trace_link_confirmation (tenant_id, id, design_revision_id, trace_link_id, change_id, "
+           "confirmed_by, rationale) VALUES (%s,%s,%s,%s,%s,%s,'FIXTURE')")
+TAG_CHANGE = ("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, entity_kind, "
+              "new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,%s,%s,%s,0)")
+
+
+def suspect(s, rev: str, source: str) -> dict:
+    (x,) = [x for x in s.call("GET", f"/revisions/{rev}/trace-links?suspect_only=true", 200)["items"]
+            if x["source_id"] == source]
+    return x
+
+
+def confirm(who, rev: str, link: dict, status: int):
+    return who.call("POST", f"/revisions/{rev}/trace-links/{link['id']}/confirmations", status,
+                    json={"change_id": link["suspect_change_id"], "rationale": "FIXTURE re-confirmed"})
+
+
+def test_tc_plt_570_every_changer_since_the_last_confirmation_is_the_changer_of_a_suspect_link(stack, database):
+    """REQ-PLT-513 (A-37; review R3 FND-022, probe R3-P1): A changes the source of a link, B edits it again; A cannot
+    confirm or delete the link (nor B), an independent reviewer can. After a confirmation the window starts again: a
+    change made before it no longer counts."""
+    roles(stack, stack.id, "AUTHOR", "REVIEWER")
+    bob, carol = User(stack, "bob"), User(stack, "carol")
+    roles(stack, bob.id, "AUTHOR", "REVIEWER")
+    roles(stack, carol.id, "AUTHOR", "REVIEWER")
+    rev = revision(stack, mode_b=True)
+    a, b = requirement(stack, rev, "REQ-PLT-001"), requirement(stack, rev, "REQ-PLT-002")
+    stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, b))
+    change(stack, rev, "REQ-PLT-001", "FIXTURE v1")                                     # A
+    change(bob, rev, "REQ-PLT-001", "FIXTURE v2")                                       # B, one more edit
+    link = suspect(stack, rev, a)
+    with psycopg.connect(database) as c:
+        assert c.execute("SELECT changed_by::text FROM wp2.trace_item_change WHERE id = %s",
+                         (link["suspect_change_id"],)).fetchone() == (bob.id,)          # the newest change is B's
+    for who in (stack, bob):
+        r = confirm(who, rev, link, 403)
+        assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", CHANGER_RULE), who.id
+        r = who.call("DELETE", f"/revisions/{rev}/trace-links/{link['id']}", 403)
+        assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", CHANGER_RULE), who.id
+    # written around the services: the database refuses A's confirmation and A's re-trace record
+    for statement in (CONFIRM, RETRACE):
+        assert refused_in_db(stack, statement, (stack.tenant, uuid.uuid4(), rev, link["id"], link["suspect_change_id"],
+                                                stack.identity.user_id)) == "APPROVAL_POLICY_VIOLATION", statement
+    assert suspect(stack, rev, a)["id"] == link["id"]
+    confirm(carol, rev, link, 201)                                                      # independent: accepted
+    change(bob, rev, "REQ-PLT-001", "FIXTURE v3")
+    confirm(stack, rev, suspect(stack, rev, a), 201)            # A's change came before the last confirmation
+    change(stack, rev, "REQ-PLT-001", "FIXTURE v4")
+    change(bob, rev, "REQ-PLT-001", "FIXTURE v5")
+    link = suspect(stack, rev, a)
+    r = stack.call("DELETE", f"/revisions/{rev}/trace-links/{link['id']}", 403)
+    assert r["details"] == CHANGER_RULE
+    carol.call("DELETE", f"/revisions/{rev}/trace-links/{link['id']}", 204)
+    assert stack.call("GET", f"/revisions/{rev}/trace-links", 200)["items"] == []
+
+
+def test_tc_plt_571_a_child_draft_carries_the_changers_of_a_copied_suspect_link(stack, database):
+    """REQ-PLT-545 (A-37, N-03): a link copied into a child draft names the parent's link (copied_from_link) and keeps
+    every changer of the parent's window; a forged copy is refused; a new link of a writer without AUTHOR is refused
+    in the database (A-38)."""
+    roles(stack, stack.id, "AUTHOR", "REVIEWER")
+    bob, carol = User(stack, "bob"), User(stack, "carol")
+    roles(stack, bob.id, "AUTHOR", "REVIEWER")
+    roles(stack, carol.id, "AUTHOR", "REVIEWER")
+    rev = revision(stack, mode_b=True)
+    a, b = requirement(stack, rev, "REQ-PLT-001"), requirement(stack, rev, "REQ-PLT-002")
+    stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, b))
+    change(stack, rev, "REQ-PLT-001", "FIXTURE v1")
+    change(bob, rev, "REQ-PLT-001", "FIXTURE v2")
+    parent_link = suspect(stack, rev, a)
+    frozen_fixture(database, rev)
+    child = stack.call("POST", f"/variants/{stack.variant}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    ids = {r["key"]: r["id"] for r in stack.call("GET", f"/revisions/{child}/requirements", 200)["items"]}
+    link = suspect(stack, child, ids["REQ-PLT-001"])
+    with psycopg.connect(database) as c:
+        assert c.execute("SELECT copied_from_link::text FROM wp2.trace_link WHERE id = %s",
+                         (link["id"],)).fetchone() == (parent_link["id"],)
+    for who in (stack, bob):
+        assert confirm(who, child, link, 403)["details"] == CHANGER_RULE, who.id
+    assert refused_in_db(stack, CONFIRM, (stack.tenant, uuid.uuid4(), child, link["id"], link["suspect_change_id"],
+                                          stack.identity.user_id)) == "APPROVAL_POLICY_VIOLATION"
+    confirm(carol, child, link, 201)
+    insert = ("INSERT INTO wp2.trace_link (tenant_id, id, design_revision_id, link_type, source_kind, source_id, "
+              "target_kind, target_id, source_fingerprint, created_by, created_at, copied_from_link) "
+              "VALUES (%s,%s,%s,'SATISFIED_BY',%s,%s,%s,%s,%s,%s,now(),%s)")
+    member = User(stack, "member")
+    roles(stack, member.id, "REVIEWER")                                         # a role, but not AUTHOR
+    x, y = ids["REQ-PLT-002"], ids["REQ-PLT-001"]
+    assert refused_in_db(stack, insert, (stack.tenant, uuid.uuid4(), child, REQ, x, REQ, y, "0" * 64,
+                                         member.identity.user_id, None)) == "APPROVAL_POLICY_VIOLATION"     # A-38
+    assert refused_in_db(stack, insert, (stack.tenant, uuid.uuid4(), child, REQ, x, REQ, y, "0" * 64,
+                                         member.identity.user_id, parent_link["id"])) == "TRACE_LINK_IMMUTABLE"
+    c, uow = module(stack)
+    with c, uow as u:                                                           # an AUTHOR's link: accepted
+        u.execute(insert, (stack.tenant, uuid.uuid4(), child, REQ, x, REQ, y, "0" * 64, stack.identity.user_id, None))
+
+
+@pytest.fixture
+def full(database):
+    """``stack`` on an install with the knowledge packages published (structure, parameters, methods, components)."""
+    s = Stack(database, uuid.uuid4().hex[:6])
+    s.database = database
+    s.id = str(s.identity.user_id)
+    with psycopg.connect(s.dsn) as c:
+        rbac.record_account_kind(c, s.tenant, s.identity.user_id, "PERSON")
+        rbac.install_administrator(c, s.tenant, s.identity.user_id)
+    s.deputy = User(s, "deputy")
+    s.call("PUT", f"/memberships/{s.deputy.id}/roles", 200, json={"roles": ["ADMINISTRATOR"]})
+    return s
+
+
+def test_tc_plt_572_mode_b_every_content_write_route_of_every_module_needs_the_author_role(full):
+    """REQ-PLT-515 (A-30, A-38; review R3 FND-023, probe R3-P6): in a Mode B revision a member without AUTHOR is
+    refused every content write route of the other modules — structure, parameters, assignments, rule instances,
+    analyses, allocations — through WP2's port; an AUTHOR writes; Mode A needs no role."""
+    from .test_api import DCL, F_SW, V_LL, key, structure
+
+    s = full
+    roles(s, s.id, "AUTHOR")
+    rev = revision(s, mode_b=True)
+    structure(s, rev)                                                       # an AUTHOR builds the structure
+    s.call("POST", f"/revisions/{rev}/contexts", 201, json={"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"})
+    s.call("PUT", f"/revisions/{rev}/parameters", 200, json={"values": [V_LL, F_SW]})
+    s.call("POST", f"/revisions/{rev}/envelopes", 201, json={"key": "ENV-A", "variables": {}, "named_points": {"OP1": {}}})
+    with psycopg.connect(s.database) as c:
+        (env,) = c.execute("SELECT id::text FROM wp3.operating_envelope WHERE design_revision_id = %s", (rev,)).fetchone()
+    member = User(s, "member")
+    roles(s, member.id, "REVIEWER")
+    comp = str(uuid.uuid4())
+    writes = (
+        ("POST", "/system-root", {"json": {"root_type_key": "sys.product_root", "package_ref": "sys.roots@1.0.0"}}),
+        ("POST", "/stages", {"headers": key(), "json": {"stage_path": "sys/dclink[2]", "topology": DCL,
+                                                        "configuration": {}}}),
+        ("POST", "/port-bindings", {"json": {"port_a": str(uuid.uuid4()), "port_b": str(uuid.uuid4())}}),
+        ("POST", "/not-connected", {"json": {"terminal_path": "sys/inverter[1]/leg[A]/S_hi.TH_CASE",
+                                             "reason": "FIXTURE"}}),
+        ("POST", "/contexts", {"json": {"context_type": "DESIGN_WIDE", "key": "DESIGN_WIDE"}}),
+        ("PUT", "/parameters", {"json": {"values": [V_LL]}}),
+        ("POST", "/envelopes", {"json": {"key": "ENV", "variables": {}, "named_points": {"P1": {}}}}),
+        ("PUT", "/component-assignments", {"json": {"path": "sys/inverter[1]/leg[A]/S_hi", "component_revision_id": comp}}),
+        ("DELETE", "/component-assignments?path=sys/inverter[1]/leg[A]/S_hi", {}),
+        ("POST", "/rule-instances", {"json": {"stage_path": "sys/inverter[1]", "constraint_key": "TC-03"}}),
+        ("DELETE", "/rule-instances?stage_path=sys/inverter[1]&constraint_key=TC-03", {}),
+        ("PUT", "/analyses", {"json": {"analyses": []}}),
+        ("POST", "/analyses:resolve", {"json": {"stage_path": "sys/inverter[1]", "analysis": "x"}}),
+        ("POST", "/allocations", {"json": {"requirement": "REQ-PLT-001", "kind": "DIRECT", "stage_path": "sys/inverter[1]",
+                                           "input_definition": "x", "input_bind": "self", "constraint_key": "TC-03"}}),
+        ("DELETE", f"/allocations/{uuid.uuid4()}", {}),
+    )
+    for method, path, kw in writes:
+        r = member.call(method, f"/revisions/{rev}{path}", 403, **kw)
+        assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", {"required_roles": ["AUTHOR"]}), (method, path)
+    r = member.call("POST", f"/envelopes/{env}:generate", 403)
+    assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", {"required_roles": ["AUTHOR"]})
+    rev_a = revision(s)                                                     # Mode A: the same member writes
+    member.call("POST", f"/revisions/{rev_a}/system-root", 201,
+                json={"root_type_key": "sys.product_root", "package_ref": "sys.roots@1.0.0"})
+
+
+def test_tc_plt_573_mode_b_deleting_and_inserting_a_tag_again_needs_the_asil_record(stack, database):
+    """REQ-PLT-531 (A-25; review R3 FND-025, probe R3-P3): written around the service, deleting a tag that carries an
+    ASIL removes the ASIL and needs an APPROVER's record; a tag written again for an entity with recorded ASIL changes
+    needs a record naming its ASIL; the cascade of deleting the entity needs none; Mode A has no rule."""
+    roles(stack, stack.id, "AUTHOR")
+    approver = User(stack, "approver")
+    roles(stack, approver.id, "AUTHOR", "APPROVER")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="ASIL_D")
+    delete = "DELETE FROM wp2.work_product_tag WHERE design_revision_id = %s AND entity_id = %s"
+    insert = ("INSERT INTO wp2.work_product_tag (tenant_id, design_revision_id, entity_id, entity_kind, v_stage, asil) "
+              "VALUES (%s,%s,%s,%s,'V-REQ',%s)")
+    assert refused_in_db(stack, delete, (rev, a)) == "APPROVAL_POLICY_VIOLATION"
+    c, uow = module(stack)
+    with c, pytest.raises(PortError) as e, uow as u:                        # delete and insert again: refused
+        u.execute(delete, (rev, a))
+        u.execute(insert, (stack.tenant, rev, a, REQ, "QM"))
+    assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+    # the removal record of an AUTHOR without APPROVER is refused (A-25: removing an ASIL lowers it)
+    assert refused_in_db(stack, TAG_CHANGE, (stack.tenant, uuid.uuid4(), rev, a, REQ, None,
+                                             stack.identity.user_id)) == "APPROVAL_POLICY_VIOLATION"
+    c, uow = module(stack)
+    with c, uow as u:                                                       # the APPROVER removes it, with the record
+        u.execute(TAG_CHANGE, (stack.tenant, uuid.uuid4(), rev, a, REQ, None, approver.identity.user_id))
+        u.execute(delete, (rev, a))
+    # the entity had recorded ASIL changes: a new tag row needs a record of its own transaction naming its ASIL
+    assert refused_in_db(stack, insert, (stack.tenant, rev, a, REQ, "QM")) == "APPROVAL_POLICY_VIOLATION"
+    c, uow = module(stack)
+    with c, pytest.raises(PortError) as e, uow as u:
+        u.execute(TAG_CHANGE, (stack.tenant, uuid.uuid4(), rev, a, REQ, "ASIL_B", stack.identity.user_id))
+        u.execute(insert, (stack.tenant, rev, a, REQ, "QM"))                # the record names another ASIL
+    assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+    c, uow = module(stack)
+    with c, uow as u:
+        u.execute(TAG_CHANGE, (stack.tenant, uuid.uuid4(), rev, a, REQ, "QM", stack.identity.user_id))
+        u.execute(insert, (stack.tenant, rev, a, REQ, "QM"))
+    assert board(stack, rev)["stages"][0]["items"][0]["asil"] == "QM"
+    stack.call("DELETE", f"/revisions/{rev}/requirements/REQ-PLT-001", 204)   # the cascade from the entity: allowed
+    rev_a = revision(stack)                                                 # Mode A: no rule
+    x = requirement(stack, rev_a, "REQ-PLT-001")
+    tag(stack, rev_a, x, asil="ASIL_D")
+    c, uow = module(stack)
+    with c, uow as u:
+        u.execute(delete, (rev_a, x))
+        u.execute(insert, (stack.tenant, rev_a, x, REQ, "QM"))
+
+
+def test_tc_plt_574_database_rules_behind_the_service_refusals(stack, database):
+    """Review R3 FND-024: the database rules that the services refuse first, written around them as the module role:
+    the re-trace record needs AUTHOR and a person (A-30, A-26); a record of an earlier transaction does not license a
+    delete (A-27); the A-26 role rule covers APPROVER and SAFETY_MANAGER; a tag change needs a record naming the new
+    ASIL (A-25)."""
+    roles(stack, stack.id, "AUTHOR")
+    service = User(stack, "service", "SERVICE")
+    roles(stack, service.id, "AUTHOR", "REVIEWER")                           # granted while the tenant is Mode A
+    rev = revision(stack, mode_b=True)
+    a, b, link = suspect_link(stack, rev)
+    no_author, reviewer = User(stack, "no-author"), User(stack, "reviewer")
+    roles(stack, no_author.id, "REVIEWER")
+    roles(stack, reviewer.id, "AUTHOR", "REVIEWER")
+    for who in (no_author, service):                                          # A-30, A-26
+        assert refused_in_db(stack, RETRACE, (stack.tenant, uuid.uuid4(), rev, link["id"], link["suspect_change_id"],
+                                              who.identity.user_id)) == "APPROVAL_POLICY_VIOLATION", who.id
+    c, uow = module(stack)
+    with c, uow as u:                       # a valid re-trace record, committed without the delete
+        u.execute(RETRACE, (stack.tenant, uuid.uuid4(), rev, link["id"], link["suspect_change_id"],
+                            reviewer.identity.user_id))
+    assert refused_in_db(stack, "DELETE FROM wp2.trace_link WHERE id = %s", (link["id"],)) == "APPROVAL_POLICY_VIOLATION"
+    for role in ("APPROVER", "SAFETY_MANAGER"):                               # A-26 in the role-change rule
+        assert refused_in_db(stack, "INSERT INTO platform.role_change (tenant_id, id, user_id, changed_by, basis, "
+                             "old_roles, new_roles, txid) VALUES (%s,%s,%s,%s,'MEMBER','{AUTHOR,REVIEWER}',%s,0)",
+                             (stack.tenant, uuid.uuid4(), service.identity.user_id, stack.identity.user_id,
+                              ["AUTHOR", role]), role="peep_identity") == "ROLE_CHANGE_REFUSED", role
+    approver = User(stack, "approver")
+    roles(stack, approver.id, "AUTHOR", "APPROVER")
+    tag(stack, rev, a, asil="ASIL_D")
+    c, uow = module(stack)
+    with c, pytest.raises(PortError) as e, uow as u:                          # the record names ASIL_C, the tag QM
+        u.execute(TAG_CHANGE, (stack.tenant, uuid.uuid4(), rev, a, REQ, "ASIL_C", approver.identity.user_id))
+        u.execute("UPDATE wp2.work_product_tag SET asil = 'QM' WHERE design_revision_id = %s AND entity_id = %s", (rev, a))
+    assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+    assert b
+
+
+def test_tc_plt_575_a_non_person_never_sets_a_revision_profile_in_mode_b(stack, database):
+    """REQ-PLT-542 (A-26; review R3 FND-024): an APPROVER account recorded as SERVICE (role granted while the tenant
+    was Mode A) cannot set the profile of an UNKNOWN revision of a Mode B variant, through the route or written around
+    it; a person APPROVER can."""
+    service = User(stack, "service", "SERVICE")
+    roles(stack, service.id, "APPROVER")
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s",
+                 (rev,))
+    path = f"/revisions/{rev}/compliance-profile"
+    body = {"compliance_profile": MODE_B, "asil_level": "ASIL_B", "rationale": "FIXTURE: set by the owner"}
+    r = service.call("PUT", path, 403, json=body)
+    assert (r["code"], r["details"]) == ("APPROVAL_POLICY_VIOLATION", PERSON_RULE)
+    assert refused_in_db(stack, "INSERT INTO wp2.revision_profile_set (tenant_id, design_revision_id, compliance_profile, "
+                         "asil_level, set_by, rationale) VALUES (%s,%s,%s,'ASIL_B',%s,'FIXTURE')",
+                         (stack.tenant, rev, MODE_B, service.identity.user_id)) == "APPROVAL_POLICY_VIOLATION"
+    approver = User(stack, "approver")
+    roles(stack, approver.id, "APPROVER")
+    assert approver.call("PUT", path, 200, json=body)["set_by"] == approver.id
+
+
+def test_tc_plt_576_an_assumption_flagged_for_review_stays_flagged_in_a_seooc_child(stack, database):
+    """REQ-PLT-545 (A-32, N-19; review R3 FND-024): a flagged assumption of use copied into the child of a revision
+    whose variant is a SEooC again keeps its flag."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="SEooC")
+    a = requirement(stack, rev, "REQ-PLT-961")
+    stack.call("POST", f"/revisions/{rev}/assumptions-of-use", 201,
+               json={"key": "AOU-961", "requirement_id": a, "statement": "FIXTURE: the integrator limits the current"})
+    frozen_fixture(database, rev)
+    profile = f"/variants/{stack.variant}/compliance-profile"
+    stack.call("PUT", profile, 200, json={"compliance_profile": MODE_B, "asil_level": "ASIL_D"})
+    first = stack.call("POST", f"/variants/{stack.variant}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    assert [x["flagged_for_review"] for x in
+            stack.call("GET", f"/revisions/{first}/assumptions-of-use", 200)["items"]] == [True]
+    frozen_fixture(database, first)
+    stack.call("PUT", profile, 200, json={"compliance_profile": MODE_B, "asil_level": "SEooC"})
+    second = stack.call("POST", f"/variants/{stack.variant}/revisions", 201,
+                        json={"parent_revision_id": first})["revision_id"]
+    assert board(stack, second)["asil_level"] == "SEooC"
+    assert [(x["key"], x["flagged_for_review"]) for x in
+            stack.call("GET", f"/revisions/{second}/assumptions-of-use", 200)["items"]] == [("AOU-961", True)]

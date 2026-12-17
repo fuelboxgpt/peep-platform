@@ -133,6 +133,7 @@ class RuleInstanceServiceImpl:
                             details={"status": "INSTANTIATE", "actor_kind": "AI"})
         with as_module(c, "peep_wp2"):
             wp2.require_draft(c, revision)
+            wp2.require_author(c, revision, ctx.actor.id, "instantiating or removing rules")     # A-30, A-38
             wp2.claim_edit(c, revision, ctx.expected_version)
 
     def instantiate(self, ctx: CallContext, revision: UUID, stage: str, key: str) -> list[RuleInstanceInfo]:

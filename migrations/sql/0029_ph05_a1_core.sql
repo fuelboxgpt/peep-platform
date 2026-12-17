@@ -22,6 +22,10 @@
 -- Mode B (A-26); the re-trace record and the delete guard on suspect links (A-27); new members of the own tenant only
 -- (A-31); assumptions of use copied into a child that is no longer SEooC, flagged for review (A-32); the insert trigger
 -- refuses a revision whose variant it cannot see (FND-021).
+-- Fix round 3 (review REV-WP-05-001-CORE-R3; owner answers A-37, A-38, 2026-12-17; still not merged, amended in place):
+-- every changer since the last confirmation is "the changer" of a suspect link (A-37, wp2.suspect_link_changers,
+-- wp2.trace_link.copied_from_link); the writer of a trace link or assumption of use holds AUTHOR in Mode B (A-38); the
+-- ASIL guard covers delete and insert of a tag row (FND-025).
 -- Numbered 0029; revises 0028. Compatibility: EXPAND (nullable columns, new tables, replaced trigger functions, one
 -- widened CHECK, one NOT NULL dropped). Forward-only (Rev 3.0 M.9).
 
@@ -319,12 +323,37 @@ CREATE FUNCTION platform.revision_mode_b(p_tenant uuid, p_revision uuid) RETURNS
               ELSE platform.revision_variant_ever_mode_b(p_tenant, p_revision) END
     FROM (SELECT platform.revision_profile(p_tenant, p_revision) AS p) x $$;
 
--- 0027: a suspect link in Mode B is confirmed by an independent REVIEWER or SAFETY_MANAGER (rule unchanged; it now
--- reads platform.revision_mode_b).
+-- A-37 (review R3 FND-022): "the changer" of a suspect link is everyone who changed its source since the link was last
+-- confirmed (or, never confirmed, created): every change record of the source item in the link's revision from then
+-- on, and the change the link is suspect for. A link copied into a child draft and not confirmed there also carries the
+-- changers of the parent's link it was copied from (copied_from_link). None of them confirms or re-traces it.
+CREATE FUNCTION wp2.suspect_link_changers(p_link uuid) RETURNS uuid[]
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+DECLARE l record; since timestamptz; confirmed boolean; changers uuid[] := '{}'; hops integer := 0;
+BEGIN
+  LOOP
+    SELECT * INTO l FROM wp2.trace_link WHERE id = p_link;
+    EXIT WHEN NOT FOUND OR hops > 100;
+    SELECT max(confirmed_at) INTO since FROM wp2.trace_link_confirmation WHERE trace_link_id = l.id;
+    confirmed := since IS NOT NULL;
+    since := coalesce(since, l.created_at);
+    changers := changers || ARRAY(SELECT c.changed_by FROM wp2.trace_item_change c
+                                   WHERE c.design_revision_id = l.design_revision_id AND c.item_id = l.source_id
+                                     AND c.changed_at >= since)
+                         || ARRAY(SELECT c.changed_by FROM wp2.trace_item_change c WHERE c.id = l.suspect_change_id);
+    EXIT WHEN confirmed OR l.copied_from_link IS NULL;
+    p_link := l.copied_from_link;
+    hops := hops + 1;
+  END LOOP;
+  RETURN ARRAY(SELECT DISTINCT u FROM unnest(changers) u ORDER BY u);
+END $$;
+
+-- 0027: a suspect link in Mode B is confirmed by an independent REVIEWER or SAFETY_MANAGER (it now reads
+-- platform.revision_mode_b, and "the changer" is every changer since the last confirmation, A-37).
 RESET ROLE;                     -- replaced as the migration runner: the function keeps its owner peep_integrity
 CREATE OR REPLACE FUNCTION wp2.tr_confirmation_check() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
-DECLARE l record; changer uuid;
+DECLARE l record;
 BEGIN
   SELECT * INTO l FROM wp2.trace_link
    WHERE id = NEW.trace_link_id AND tenant_id = NEW.tenant_id AND design_revision_id = NEW.design_revision_id
@@ -337,10 +366,10 @@ BEGIN
       format('trace link %s is not suspect for change %s', NEW.trace_link_id, NEW.change_id));
   END IF;
   IF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
-    SELECT changed_by INTO changer FROM wp2.trace_item_change WHERE id = NEW.change_id;
-    IF changer = NEW.confirmed_by THEN
+    IF NEW.confirmed_by = ANY (wp2.suspect_link_changers(l.id)) THEN                                  -- A-37
       PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
-        'I3 independence: the user who changed the source cannot confirm its suspect link (ADR-089 §4)');
+        'I3 independence: a user who changed the source since the link was last confirmed cannot confirm its suspect '
+        'link (ADR-089 §4; A-37)');
     END IF;
     IF NOT (platform.has_role(NEW.tenant_id, NEW.confirmed_by, 'REVIEWER')
             OR platform.has_role(NEW.tenant_id, NEW.confirmed_by, 'SAFETY_MANAGER')) THEN
@@ -374,7 +403,7 @@ CREATE INDEX ix_trace_link_retrace_link ON wp2.trace_link_retrace (trace_link_id
 
 CREATE FUNCTION wp2.tr_retrace_check() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
-DECLARE l record; changer uuid;
+DECLARE l record;
 BEGIN
   NEW.txid := txid_current();                                      -- whatever the caller gives
   SELECT * INTO l FROM wp2.trace_link
@@ -387,10 +416,10 @@ BEGIN
       format('trace link %s is not suspect for change %s', NEW.trace_link_id, NEW.change_id));
   END IF;
   IF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
-    SELECT changed_by INTO changer FROM wp2.trace_item_change WHERE id = NEW.change_id;
-    IF changer = NEW.retraced_by THEN
+    IF NEW.retraced_by = ANY (wp2.suspect_link_changers(l.id)) THEN                                   -- A-37
       PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
-        'I3 independence: the user who changed the source cannot re-trace its suspect link (ADR-089 §4; A-27)');
+        'I3 independence: a user who changed the source since the link was last confirmed cannot re-trace its suspect '
+        'link (ADR-089 §4; A-27, A-37)');
     END IF;
     IF NOT (platform.has_role(NEW.tenant_id, NEW.retraced_by, 'REVIEWER')
             OR platform.has_role(NEW.tenant_id, NEW.retraced_by, 'SAFETY_MANAGER')) THEN
@@ -466,9 +495,42 @@ BEGIN
   RETURN NEW;
 END $$;
 
+-- Review R3 FND-025: the guard covers the tag row's delete and insert too, so deleting a tag and inserting it again is
+-- no way around the record. A delete of a tag with an ASIL while its entity exists is a removal of the ASIL (a
+-- lowering, A-25) and needs its record (new_asil NULL); a delete by the cascade of deleting the entity does not (the
+-- entity row is gone by then). An insert for an entity whose tag has a change record already needs a record too (the
+-- first tag of an entity and the child-draft copy have none).
 CREATE FUNCTION wp2.tr_tag_asil_guard() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
 BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.asil IS NOT NULL AND platform.revision_mode_b(OLD.tenant_id, OLD.design_revision_id)
+       AND EXISTS (SELECT 1 FROM platform.entity e WHERE e.id = OLD.entity_id AND e.tenant_id = OLD.tenant_id)
+       AND NOT EXISTS (SELECT 1 FROM wp2.work_product_tag_change x
+                        WHERE x.design_revision_id = OLD.design_revision_id AND x.entity_id = OLD.entity_id
+                          AND x.txid = txid_current() AND x.new_asil IS NULL) THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        format('the ASIL of %s is removed in Mode B only with its wp2.work_product_tag_change record (A-25; R3 FND-025)',
+               OLD.entity_id));
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id)
+       AND NOT EXISTS (SELECT 1 FROM wp2.work_product_tag t                    -- an upsert of an existing tag: UPDATE
+                        WHERE t.design_revision_id = NEW.design_revision_id AND t.entity_id = NEW.entity_id)
+       AND EXISTS (SELECT 1 FROM wp2.work_product_tag_change x
+                    WHERE x.design_revision_id = NEW.design_revision_id AND x.entity_id = NEW.entity_id
+                      AND x.txid <> txid_current())
+       AND NOT EXISTS (SELECT 1 FROM wp2.work_product_tag_change x
+                        WHERE x.design_revision_id = NEW.design_revision_id AND x.entity_id = NEW.entity_id
+                          AND x.txid = txid_current() AND x.new_asil IS NOT DISTINCT FROM NEW.asil) THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        format('the tag of %s had an ASIL recorded; in Mode B it is written again only with its '
+               'wp2.work_product_tag_change record (A-25; R3 FND-025)', NEW.entity_id));
+    END IF;
+    RETURN NEW;
+  END IF;
   IF NEW.asil IS DISTINCT FROM OLD.asil AND platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id)
      AND NOT EXISTS (SELECT 1 FROM wp2.work_product_tag_change x
                       WHERE x.design_revision_id = NEW.design_revision_id AND x.entity_id = NEW.entity_id
@@ -502,6 +564,31 @@ ALTER TABLE wp2.trace_item_change
   ADD COLUMN copied_from uuid,
   ADD CONSTRAINT trace_item_change_copied_from_fkey FOREIGN KEY (tenant_id, copied_from)
     REFERENCES wp2.trace_item_change(tenant_id, id);
+
+-- A copied link (child draft, N-03) names the parent's link it repeats: its changers carry over (A-37), and its writer
+-- is the parent link's (A-38 below).
+ALTER TABLE wp2.trace_link ADD COLUMN copied_from_link uuid;
+
+-- A-30, A-38: a link is content; in Mode B its writer (created_by) holds AUTHOR. A child-draft copy repeats a link of
+-- the parent revision (same type, writer and time) and is not a new write.
+CREATE FUNCTION wp2.tr_trace_link_writer_check() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
+DECLARE src record; parent uuid;
+BEGIN
+  IF NEW.copied_from_link IS NOT NULL THEN
+    SELECT * INTO src FROM wp2.trace_link WHERE id = NEW.copied_from_link AND tenant_id = NEW.tenant_id;
+    SELECT parent_revision_id INTO parent FROM wp2.design_revision WHERE id = NEW.design_revision_id;
+    IF src.id IS NULL OR src.design_revision_id IS DISTINCT FROM parent OR src.link_type <> NEW.link_type
+       OR src.created_by <> NEW.created_by OR src.created_at <> NEW.created_at THEN
+      PERFORM platform.raise_code('TRACE_LINK_IMMUTABLE',
+        'a copied trace link repeats a link of the parent revision (same type, writer and time)');
+    END IF;
+  ELSIF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id)
+        AND NOT platform.has_role(NEW.tenant_id, NEW.created_by, 'AUTHOR') THEN
+    PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION', 'a Mode B trace link write needs the AUTHOR role (A-30, A-38)');
+  END IF;
+  RETURN NEW;
+END $$;
 
 CREATE FUNCTION wp2.tr_item_change_copy_check() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
@@ -693,10 +780,10 @@ CREATE FUNCTION wp2.tr_assumption_of_use_check() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, wp2 AS $$
 DECLARE parent uuid;
 BEGIN
+  SELECT parent_revision_id INTO parent FROM wp2.design_revision WHERE id = NEW.design_revision_id;
   IF platform.revision_asil_level(NEW.tenant_id, NEW.design_revision_id) IS DISTINCT FROM 'SEooC' THEN
     -- A-32: the child-draft copy of a parent's assumption of use (same key and statement), flagged for review, is the
     -- one insert allowed outside a SEooC revision; it is never changed there
-    SELECT parent_revision_id INTO parent FROM wp2.design_revision WHERE id = NEW.design_revision_id;
     IF NOT (TG_OP = 'INSERT' AND NEW.flagged_for_review AND EXISTS (
               SELECT 1 FROM wp2.assumption_of_use p WHERE p.design_revision_id = parent AND p.tenant_id = NEW.tenant_id
                  AND p.key = NEW.key AND p.statement = NEW.statement)) THEN
@@ -714,6 +801,15 @@ BEGIN
   END IF;
   IF TG_OP = 'UPDATE' AND (NEW.created_by, NEW.created_at) IS DISTINCT FROM (OLD.created_by, OLD.created_at) THEN
     PERFORM platform.raise_code('RECORD_IMMUTABLE', 'created_by and created_at of an assumption of use never change');
+  END IF;
+  -- A-30, A-38: the writer of a new assumption holds AUTHOR in Mode B; a child-draft copy (the parent's assumption with
+  -- the same key, statement and writer) is not a new write
+  IF TG_OP = 'INSERT' AND platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id)
+     AND NOT platform.has_role(NEW.tenant_id, NEW.created_by, 'AUTHOR')
+     AND NOT EXISTS (SELECT 1 FROM wp2.assumption_of_use p WHERE p.design_revision_id = parent
+                        AND p.tenant_id = NEW.tenant_id AND p.key = NEW.key AND p.statement = NEW.statement
+                        AND p.created_by = NEW.created_by) THEN
+    PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION', 'a Mode B assumption-of-use write needs the AUTHOR role (A-30, A-38)');
   END IF;
   RETURN NEW;
 END $$;
@@ -741,12 +837,15 @@ ALTER FUNCTION wp2.tr_retrace_check() OWNER TO peep_integrity;
 ALTER FUNCTION wp2.tr_trace_link_retrace_guard() OWNER TO peep_integrity;
 ALTER FUNCTION wp2.tr_tag_change_check() OWNER TO peep_integrity;
 ALTER FUNCTION wp2.tr_tag_asil_guard() OWNER TO peep_integrity;
+ALTER FUNCTION wp2.suspect_link_changers(uuid) OWNER TO peep_integrity;
+ALTER FUNCTION wp2.tr_trace_link_writer_check() OWNER TO peep_integrity;
 REVOKE CREATE ON SCHEMA platform, wp2, ws FROM peep_integrity;
 
 GRANT SELECT ON platform.user_account, platform.role_change, wp2.lockfile, wp2.revision_profile_set,
   wp2.work_product_author, wp2.assumption_of_use, wp2.trace_link_retrace, wp2.work_product_tag,
   wp2.work_product_tag_change TO peep_integrity;
 GRANT INSERT ON wp2.work_product_author TO peep_integrity;
+GRANT EXECUTE ON FUNCTION wp2.suspect_link_changers(uuid) TO peep_wp2, peep_integrity;
 
 GRANT EXECUTE ON FUNCTION platform.person_member_count(uuid), platform.revision_variant_ever_mode_b(uuid, uuid),
   platform.revision_profile_of(uuid, uuid), platform.revision_asil_level(uuid, uuid), platform.revision_mode_b(uuid, uuid),
@@ -772,8 +871,10 @@ CREATE TRIGGER tr_retrace_guard BEFORE DELETE ON wp2.trace_link
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_trace_link_retrace_guard();
 CREATE TRIGGER tr_check BEFORE INSERT ON wp2.work_product_tag_change
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_tag_change_check();
-CREATE TRIGGER tr_asil_guard BEFORE UPDATE ON wp2.work_product_tag
+CREATE TRIGGER tr_asil_guard BEFORE INSERT OR UPDATE OR DELETE ON wp2.work_product_tag
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_tag_asil_guard();
+CREATE TRIGGER tr_writer_check BEFORE INSERT ON wp2.trace_link
+  FOR EACH ROW EXECUTE FUNCTION wp2.tr_trace_link_writer_check();
 
 CREATE TRIGGER tr_copy_check BEFORE INSERT ON wp2.trace_item_change
   FOR EACH ROW EXECUTE FUNCTION wp2.tr_item_change_copy_check();

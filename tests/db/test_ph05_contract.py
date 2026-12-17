@@ -274,10 +274,11 @@ def test_the_database_sets_an_unknown_revision_profile_once_by_an_approver(conn,
 
 
 def test_the_database_refuses_an_assumption_of_use_outside_a_seooc_revision(conn, sql, world):
-    """A-05 (ADR-092 §2.5): an assumption of use belongs to a SEooC revision and supports one of its requirements."""
+    """A-05 (ADR-092 §2.5): an assumption of use belongs to a SEooC revision and supports one of its requirements; in
+    Mode B its writer holds AUTHOR (A-30, A-38; WP-05-001-CORE fix round 3)."""
     t = world.t["T1"]
     tenant = t["tenant"]
-    writer = new_user(sql, tenant)
+    writer = new_user(sql, tenant, ["AUTHOR"])
 
     def aou(rev, req, key):
         aid = uuid.uuid4()
@@ -297,6 +298,10 @@ def test_the_database_refuses_an_assumption_of_use_outside_a_seooc_revision(conn
         aou(seooc, requirement(conn, t, t["rev"], "REQ-BMS-002"), "AOU-001")
     assert_code(e, "SEOOC_ASSUMPTION_REFUSED")
     aou(seooc, req, "AOU-001")
+    writer = new_user(sql, tenant, name="fixture-no-role")                 # a member without AUTHOR (A-38)
+    with pytest.raises(PortError) as e:
+        aou(seooc, req, "AOU-002")
+    assert_code(e, "APPROVAL_POLICY_VIOLATION")
 
 
 # ------------------------------------------------------------------ 0027 suspect links

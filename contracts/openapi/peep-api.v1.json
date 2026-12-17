@@ -7351,7 +7351,7 @@
       },
       "TraceConfirmationIn": {
         "additionalProperties": false,
-        "description": "Clears a suspect mark. ``change_id`` must be the link's ``suspect_change_id``; in Mode B the caller holds REVIEWER\nor SAFETY_MANAGER and is not the user who made the change.",
+        "description": "Clears a suspect mark. ``change_id`` must be the link's ``suspect_change_id``; in Mode B the caller holds REVIEWER\nor SAFETY_MANAGER and changed the source not since the link was last confirmed (A-37).",
         "properties": {
           "change_id": {
             "format": "uuid",
