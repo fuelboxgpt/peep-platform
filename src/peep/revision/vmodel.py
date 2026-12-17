@@ -137,6 +137,23 @@ def _requirements(c, revision: UUID) -> list[UUID]:
                                     (revision,)).fetchall()]
 
 
+def sign_off_roles(asil: str | None) -> tuple[str, ...]:
+    """The sign-off roles the Mode B release gate needs on one work product (A-04; ADR-089 §4): an APPROVER always, and a
+    SAFETY_MANAGER too when its ASIL is A–D (QM, or no ASIL, needs none: ASIL_MISSING blocks that case on its own)."""
+    return ("APPROVER", "SAFETY_MANAGER") if asil in SAFETY_ASIL else ("APPROVER",)
+
+
+def _needed(mode_b: bool, tags: list[Tag], requirements: list[UUID]) -> dict[UUID, tuple[str, ...]]:
+    """The sign-off roles the gate needs, per subject it covers (every requirement, tagged or not, and every other tagged
+    work product); empty where the gate does not apply (``platform.revision_mode_b`` false: Mode A, or UNKNOWN on a
+    variant that never was Mode B). The gate (``_blockers``) and the sign-off list (``needed_for_release``, task review
+    PH-05-STAGE-R1-FIX1 r2 PR-007, owner answer (a) of 2026-12-18) both ask this."""
+    if not mode_b:
+        return {}
+    asil = {t.entity_id: t.asil for t in tags}
+    return {item: sign_off_roles(asil.get(item)) for item in [*requirements, *asil]}
+
+
 @dataclass(frozen=True)
 class _Gate:
     """Everything the gate and the gaps read, in one transaction."""
@@ -184,6 +201,7 @@ def _blockers(g: _Gate) -> list[str]:
             out.append(f"CHANGE_TRACKING_MISSING: {ends}: {x.source_kind} has no change producer, so the link cannot be "
                        "marked suspect")
     tags = {t.entity_id: t for t in g.tags}
+    needed = _needed(g.mode_b, g.tags, g.requirements)
     items = [(tags[i].v_stage if i in tags else "", REQ, i) for i in g.requirements]
     items += [(t.v_stage, t.entity_kind, t.entity_id) for t in g.tags if t.entity_id not in set(g.requirements)]
     for stage, kind, item in sorted(items, key=lambda x: (V_STAGES.index(x[0]) if x[0] else -1, g.label(x[1], x[2]))):
@@ -207,15 +225,15 @@ def _blockers(g: _Gate) -> list[str]:
         if rv.verdict not in review.ACCEPTING:
             out.append(f"REVIEW_NOT_ACCEPTED: {name}: review round {rv.round} has verdict {rv.verdict}")
             continue
-        if not st.approved_by("APPROVER"):
+        if "APPROVER" in needed[item] and not st.approved_by("APPROVER"):
             why = (f"review round {rv.round} names a declared author (stored before migration 0029); a new round on "
                    "derived authors is needed" if rv.author_basis == "DECLARED"
                    else f"review round {rv.round} is not independent" if not rv.independent
                    else f"the reviewer of round {rv.round} is now among the authors (A-53)" if not st.independent_now
                    else f"no current APPROVED sign-off by an APPROVER who is not an author on review round {rv.round}")
             out.append(f"NO_INDEPENDENT_APPROVAL: {name}: {why}")
-        if tag is not None and tag.asil in SAFETY_ASIL and not st.approved_by("SAFETY_MANAGER"):
-            out.append(f"NO_SAFETY_APPROVAL: {name} ({tag.asil}) needs a current APPROVED sign-off by a SAFETY_MANAGER "
+        if "SAFETY_MANAGER" in needed[item] and not st.approved_by("SAFETY_MANAGER"):
+            out.append(f"NO_SAFETY_APPROVAL: {name} ({tags[item].asil}) needs a current APPROVED sign-off by a SAFETY_MANAGER "
                        "who is not an author")
         for role in st.rejected_roles():
             out.append(f"APPROVAL_REJECTED: {name}: the newest {role} sign-off on review round {rv.round} is REJECTED")
@@ -252,6 +270,12 @@ def release_blockers(c, tenant: UUID, revision: UUID) -> list[str]:
     """Mode B reasons a RELEASE freeze of the revision is blocked now (``<CODE>: <text>``); empty in Mode A. Call as
     ``peep_wp2``."""
     return _blockers(_read(c, tenant, revision))
+
+
+def sign_offs_needed(c, tenant: UUID, revision: UUID) -> dict[UUID, tuple[str, ...]]:
+    """The sign-off roles the Mode B RELEASE gate needs, per subject it covers (``_needed``); empty where it does not
+    apply. Call as ``peep_wp2``."""
+    return _needed(trace.revision_mode_b(c, tenant, revision), _tags(c, revision, None, None), _requirements(c, revision))
 
 
 def copy_rows(c, source: UUID, target: UUID, id_map: dict[UUID, UUID]) -> None:

@@ -236,7 +236,10 @@ export type ApprovalIn = { subject_kind: string; subject_id: string; review_id?:
 export type Approval = { id: string; revision_id: string; subject_kind: string; subject_id: string; review_id: string | null;
   approver_id: string; approval_role: ApprovalRole; decision: Decision; rationale: string | null; decided_at: string; stale: boolean;
   /** the Mode B release gate counts this sign-off now (PH-05-STAGE-R1-FIX1 N-15) */
-  counts_now: boolean };
+  counts_now: boolean;
+  /** the Mode B release gate needs this sign-off: it applies, the role is needed on the subject, and this is the newest
+   *  record of its role on the latest round (task review PH-05-STAGE-R1-FIX1 r2 PR-007) */
+  needed_for_release: boolean };
 export type StandardSummary = { package_id: "iso26262" | "aspice"; version: string; title: string; edition: string; content_hash: string };
 export type StandardWorkProduct = { work_product_id: string; name: string; clause_refs: string[]; process_group: ProcessGroup | null };
 export type Standard = StandardSummary & { clauses: { clause_id: string; title: string; work_products: string[] }[];

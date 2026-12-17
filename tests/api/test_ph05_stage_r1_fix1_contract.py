@@ -54,3 +54,31 @@ def test_the_second_person_of_the_browser_test_is_published_on_loopback_only_and
     assert setup < ci.index("npx playwright test")
     assert app2["environment"]["PEEP_LOCAL_USER_ID"] in ci[setup:]              # recorded as a PERSON after it starts
     assert not list(root.glob("docker-compose*.y*ml"))[1:], "the override stays out of the files compose loads by default"
+
+
+# ------------------------------------------------------------------ task review r2 PR-007 (owner answer (a), 2026-12-18)
+def test_pr007_the_sign_off_roles_the_release_gate_needs():
+    """The one rule behind the gate's NO_INDEPENDENT_APPROVAL / NO_SAFETY_APPROVAL lines and
+    ``ApprovalOut.needed_for_release``: an APPROVER on every subject the gate covers, a SAFETY_MANAGER as well on ASIL
+    A–D; nothing where the gate does not apply (FIXTURE ids)."""
+    import uuid
+
+    from peep.revision.vmodel import Tag, _needed, sign_off_roles
+
+    assert sign_off_roles("QM") == ("APPROVER",) and sign_off_roles(None) == ("APPROVER",)
+    for asil in ("ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D"):
+        assert sign_off_roles(asil) == ("APPROVER", "SAFETY_MANAGER"), asil
+    req, qm, tagged = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    tags = [Tag(tagged, "DESIGN_OBJECT", "V-DESIGN", None, None, "ASIL_A"), Tag(qm, "REQUIREMENT_REVISION", "V-REQ",
+                                                                                None, None, "QM")]
+    assert _needed(False, tags, [req, qm]) == {}
+    assert _needed(True, tags, [req, qm]) == {req: ("APPROVER",), qm: ("APPROVER",),
+                                              tagged: ("APPROVER", "SAFETY_MANAGER")}
+
+
+def test_pr007_approval_out_requires_needed_for_release():
+    doc = json.loads(OPENAPI) if isinstance(OPENAPI, str) else OPENAPI
+    schema = doc["components"]["schemas"]["ApprovalOut"]
+    assert {"counts_now", "needed_for_release"} <= set(schema["required"])
+    assert schema["properties"]["needed_for_release"]["type"] == "boolean"
+    assert "revision_mode_b" not in schema["properties"]["needed_for_release"]["description"]   # plain words, no SQL

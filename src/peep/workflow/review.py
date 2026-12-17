@@ -110,6 +110,7 @@ class Approval:
     decided_at: datetime
     stale: bool
     counts_now: bool = False                # the Mode B gate counts this sign-off now (SubjectState.counts; N-15)
+    needed_for_release: bool = False        # the Mode B gate needs this record (SubjectState.reads + vmodel; PR-007)
 
 
 @dataclass(frozen=True)
@@ -130,6 +131,12 @@ class SubjectState:
         rv = self.latest
         return rv is not None and rv.independent_given(self.authors)
 
+    def reads(self, a: Approval) -> bool:
+        """The gate reads the sign-off ``a``: the newest record of its role resting on the latest round (an older record
+        of that role, or a record of an earlier round, is replaced)."""
+        newest = self.newest_by_role.get(a.approval_role)     # taken from the records resting on the latest round
+        return newest is not None and newest.id == a.id and self.latest is not None
+
     def counts(self, a: Approval) -> bool:
         """The sign-off ``a`` counts for the Mode B gate now: it is the newest record of its role on the latest round,
         APPROVED, not stale, by someone who is not an author (then or now), and the round is independent now — what
@@ -137,9 +144,8 @@ class SubjectState:
         (``counts_now``, owner answer (a) to N-15, 2026-12-18) both ask this. A stale approval on the latest round comes
         with a stale round, which the gate reports first; the check here is kept so the function is right on its own
         (stage review R1 FND-017, N-07)."""
-        newest = self.newest_by_role.get(a.approval_role)     # taken from the records resting on the latest round
         rv = self.latest
-        return (newest is not None and newest.id == a.id and rv is not None
+        return (self.reads(a) and rv is not None
                 and self.independent_now and a.decision == "APPROVED" and not a.stale
                 and a.approver_id not in rv.author_ids and a.approver_id not in self.authors)
 
@@ -270,7 +276,7 @@ class ReviewServiceImpl:
         ctx.with_budget(5).check("list_approvals")
         with self._uow() as c:
             _visible(c, revision)
-            return _counted(c, revision, _approvals(c, revision, subject_id))
+            return _counted(c, self.tenant, revision, _approvals(c, revision, subject_id))
 
     # ------------------------------------------------------------------ writes (RECORD rows)
     def create_review(self, ctx: CallContext, revision: UUID, subject_kind: str, subject_id: UUID, round_no: int,
@@ -361,14 +367,27 @@ class ReviewServiceImpl:
                       (self.tenant, aid, revision, subject_kind, subject_id, review_id, approver, approval_role,
                        decision, rationale))
             _audit(c, self.tenant, ctx, f"RECORD_APPROVAL_{decision}", "APPROVAL_RECORD", aid)
-            return next(a for a in _counted(c, revision, _approvals(c, revision, subject_id)) if a.id == aid)
+            return next(a for a in _counted(c, self.tenant, revision, _approvals(c, revision, subject_id)) if a.id == aid)
 
 
 # ---------------------------------------------------------------------- helpers
-def _counted(c, revision: UUID, approvals: list[Approval]) -> list[Approval]:
-    """Each approval with ``counts_now`` from the gate's own rule (``SubjectState.counts``; N-15)."""
+def _counted(c, tenant: UUID, revision: UUID, approvals: list[Approval]) -> list[Approval]:
+    """Each approval with ``counts_now`` from the gate's own rule (``SubjectState.counts``; N-15) and
+    ``needed_for_release``: the gate reads this record (``SubjectState.reads``) and needs a sign-off of its role on its
+    subject (MOD-14's ``vmodel.sign_offs_needed``, the rule ``_blockers`` applies; task review r2 PR-007, owner answer
+    (a) of 2026-12-18) — false in Mode A, on an UNKNOWN design of a variant that never was Mode B, for SAFETY_MANAGER
+    on an item that is not ASIL A–D, and for a replaced record."""
+    # MOD-14's gate port; imported here because vmodel imports this module
+    from peep.revision import vmodel
     states = subject_states(c, revision)
-    return [replace(a, counts_now=a.subject_id in states and states[a.subject_id].counts(a)) for a in approvals]
+    needed = vmodel.sign_offs_needed(c, tenant, revision)
+    out = []
+    for a in approvals:
+        st = states.get(a.subject_id)
+        out.append(replace(a, counts_now=st is not None and st.counts(a),
+                           needed_for_release=st is not None and st.reads(a)
+                           and a.approval_role in needed.get(a.subject_id, ())))
+    return out
 
 
 def _human(ctx: CallContext, what: str) -> None:

@@ -12,7 +12,7 @@ import { names } from "./components/ph05/TraceMatrix";
 import { EXPLAIN, rulesOf } from "./components/ph05/shared";
 import { href, parse } from "./route";
 
-type Schema = { properties?: Record<string, Schema>; items?: Schema; enum?: string[]; pattern?: string; required?: string[];
+type Schema = { properties?: Record<string, Schema>; items?: Schema; enum?: string[]; pattern?: string; required?: string[]; type?: string;
   anyOf?: Schema[]; additionalProperties?: boolean };
 const root = resolve(process.cwd(), "..");
 const openapi = JSON.parse(readFileSync(resolve(root, "contracts/openapi/peep-api.v1.json"), "utf-8")) as

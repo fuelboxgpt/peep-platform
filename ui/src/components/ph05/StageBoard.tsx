@@ -34,13 +34,14 @@ export function boardProblem(board: VModelBoard): string | null {
 }
 
 /** `rounds`, `approvals`: the design's review rounds and sign-offs (GET …/reviews, …/approvals), for the "not
- *  independent now" (PR-002) and "sign-off does not count now" (N-15, Mode B only) marks. */
+ *  independent now" (PR-002) and "sign-off does not count now" (N-15; only for a sign-off PEEP says the release check
+ *  needs, PR-007) marks. */
 export function StageBoard({ board, rounds, approvals }: { board: VModelBoard; rounds?: ReviewRound[] | null;
   approvals?: Approval[] | null }) {
   const problem = boardProblem(board);
   const notNow = notIndependentNow(rounds);
   const modeB = rulesOf(board.compliance_profile) !== "A";           // UNKNOWN: a missing ASIL is said as in Mode B
-  const notCounting = modeB ? signOffNotCountingNow(rounds, approvals) : new Set<string>();
+  const notCounting = signOffNotCountingNow(approvals);             // PEEP says where the release check needs it
   return (
     <>
       {problem && <div className="banner warn" role="alert">{problem}</div>}

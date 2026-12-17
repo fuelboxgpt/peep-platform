@@ -60,28 +60,25 @@ export function notIndependentNow(rounds: ReviewRound[] | null | undefined): Set
   return new Set([...latest.values()].filter((r) => r.independent && !r.independent_now).map((r) => r.subject_id));
 }
 
-/** The work products whose current sign-off the Mode B gate no longer counts: on the latest round, the newest record of
- *  a role is APPROVED, not stale, and PEEP says it does not count now (`counts_now`; e.g. the approver has since written
- *  the work product or its ASIL, A-53). Owner answer (a) to PH-05-STAGE-R1-FIX1 N-15, 2026-12-18. A stale sign-off is
- *  left out (the review state already says STALE). Lists not read: no mark. */
-export function signOffNotCountingNow(rounds: ReviewRound[] | null | undefined,
-  approvals: Approval[] | null | undefined): Set<string> {
-  const latest = new Map<string, ReviewRound>();
-  for (const r of rounds ?? []) {
-    const seen = latest.get(r.subject_id);
-    if (!seen || r.round > seen.round) latest.set(r.subject_id, r);
-  }
-  const newest = new Map<string, Approval>();                    // subject + role → newest record on the latest round
-  for (const a of [...(approvals ?? [])].sort((x, y) => x.decided_at.localeCompare(y.decided_at))) {
-    if (a.review_id !== null && a.review_id === latest.get(a.subject_id)?.id) newest.set(a.subject_id + " " + a.approval_role, a);
-  }
-  return new Set([...newest.values()].filter((a) => a.decision === "APPROVED" && !a.stale && !a.counts_now).map((a) => a.subject_id));
+/** A sign-off the Mode B release check needs (`needed_for_release`: the check applies to the design, the role is needed
+ *  on the work product, and it is the newest record of its role on the latest round — PEEP says so, the page does not
+ *  re-derive it) that is APPROVED, not stale, and does not count now (`counts_now`; e.g. the approver has since written
+ *  the work product or its ASIL, A-53). Then the release-blocker list has NO_INDEPENDENT_APPROVAL or NO_SAFETY_APPROVAL
+ *  for it, so screen and check agree (owner answers (a) to PH-05-STAGE-R1-FIX1 N-15 and to task review r2 PR-007,
+ *  2026-12-18). A stale sign-off is left out: it shows "Stale" and the review state says STALE. */
+export function signOffNotCounting(a: Approval): boolean {
+  return a.needed_for_release && a.decision === "APPROVED" && !a.stale && !a.counts_now;
+}
+
+/** The work products with such a sign-off (`signOffNotCounting`). List not read: no mark. */
+export function signOffNotCountingNow(approvals: Approval[] | null | undefined): Set<string> {
+  return new Set((approvals ?? []).filter(signOffNotCounting).map((a) => a.subject_id));
 }
 
 export function SignOffNotCountingBadge() {
-  return <span className="badge st bad" title={"PEEP's Mode B release check does not count this sign-off now: the signer has " +
-    "since created or changed the work product or its ASIL, the review round is not independent now, or a newer record or " +
-    "round replaced it. The release-blocker list says which."}>Sign-off does not count now</span>;
+  return <span className="badge st bad" title={"PEEP's Mode B release check needs this sign-off but does not count it now: " +
+    "the signer has since created or changed the work product or its ASIL, or the review round is not independent now. " +
+    "The release-blocker list says which."}>Sign-off does not count now</span>;
 }
 
 export function NotIndependentNowBadge() {

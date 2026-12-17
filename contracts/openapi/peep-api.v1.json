@@ -475,7 +475,7 @@
             "type": "string"
           },
           "counts_now": {
-            "description": "The Mode B release gate counts this sign-off now: the newest record of its role on the subject's latest review round, APPROVED, not stale, the round independent now, and the approver not among the subject's authors then or now (false once the approver has written the subject's content or its ASIL after signing, even if changed back, A-53). decision and stale keep what was recorded (owner answer (a) of 2026-12-18 to PH-05-STAGE-R1-FIX1 N-15)",
+            "description": "The Mode B release gate counts this sign-off now: the newest record of its role on the subject's latest review round, APPROVED, not stale, the round independent now, and the approver not among the subject's authors then or now (false once the approver has written the subject's content or its ASIL after signing, even if changed back, A-53). decision and stale keep what was recorded (owner answer (a) of 2026-12-18 to PH-05-STAGE-R1-FIX1 N-15). Computed in every mode; it matters only where needed_for_release is true",
             "title": "Counts Now",
             "type": "boolean"
           },
@@ -497,6 +497,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "needed_for_release": {
+            "description": "The Mode B release gate needs this sign-off: the gate applies to the revision (its profile is Mode B, or UNKNOWN on a variant that is or has been Mode B), the subject is a requirement or a tagged work product, the role is APPROVER, or SAFETY_MANAGER on a subject whose ASIL is ASIL_A to ASIL_D, and this is the newest record of its role on the subject's latest review round. False in Mode A, on an UNKNOWN revision of a variant that never was Mode B, for a SAFETY_MANAGER sign-off of a QM item and for a replaced record. A needed APPROVED sign-off that is not stale and does not count now has a release blocker (NO_INDEPENDENT_APPROVAL or NO_SAFETY_APPROVAL) (task review PH-05-STAGE-R1-FIX1 r2 PR-007, owner answer (a) of 2026-12-18)",
+            "title": "Needed For Release",
+            "type": "boolean"
           },
           "rationale": {
             "anyOf": [
@@ -553,7 +558,8 @@
           "rationale",
           "decided_at",
           "stale",
-          "counts_now"
+          "counts_now",
+          "needed_for_release"
         ],
         "title": "ApprovalOut",
         "type": "object"

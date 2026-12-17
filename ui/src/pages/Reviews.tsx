@@ -20,7 +20,7 @@ export function ReviewsPage({ id, subject }: { id: string; subject: string | nul
   const chosen = subject ? items.find((x) => x.item.entity_id.toLowerCase() === subject.toLowerCase()) ?? null : null;
   const rules = rulesOf(b?.compliance_profile);
   const notNow = notIndependentNow(rounds.data);
-  const notCounting = rules === "A" ? new Set<string>() : signOffNotCountingNow(rounds.data, approvals.data);
+  const notCounting = signOffNotCountingNow(approvals.data);          // only sign-offs the release check needs (PR-007)
   const reloadAll = () => { board.reload(); rounds.reload(); approvals.reload(); };
 
   return (

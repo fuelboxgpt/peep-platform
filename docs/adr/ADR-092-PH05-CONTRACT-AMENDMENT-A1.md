@@ -256,6 +256,13 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
     stale, the round independent now, the approver not among the subject's authors then or now). `decision` and
     `stale` keep their meaning; the sign-off list and the V-model board show "Sign-off does not count now" in Mode B
     (register RC-207).*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1 fix round r2; owner answer (a) to task review r2 PR-007): `ApprovalOut` gains
+    `needed_for_release` — the gate needs this record: the gate applies to the revision (`platform.revision_mode_b`),
+    the subject is a requirement or a tagged work product, the role is APPROVER (or SAFETY_MANAGER on an ASIL A–D
+    subject), and it is the newest record of its role on the latest round; the same rule the gate's `_blockers` applies.
+    "Sign-off does not count now" is shown only for a needed, `APPROVED`, not stale sign-off with `counts_now` false, so
+    the screen marks a sign-off only where the release-blocker list has a line for it; the note above ("in Mode B") is
+    kept as written (register RC-208; task decision N-16).*
 
 ### 2.4 A-04 — what the Mode B RELEASE gate covers (FND-005, FND-006)
 
