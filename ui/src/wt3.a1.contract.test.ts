@@ -49,6 +49,10 @@ describe("A1 value sets equal the OpenAPI contract", () => {
   it("ApprovalOut carries stale and counts_now (PH-05-STAGE-R1-FIX1 N-15, owner 2026-12-18)", () => {
     expect(schema("ApprovalOut").required).toEqual(expect.arrayContaining(["stale", "counts_now"]));
   });
+  it("ApprovalOut carries needed_for_release (task review PH-05-STAGE-R1-FIX1 r2 PR-007, owner answer (a) 2026-12-18)", () => {
+    expect(schema("ApprovalOut").required).toContain("needed_for_release");
+    expect(prop("ApprovalOut", "needed_for_release").type).toBe("boolean");
+  });
   it("RequirementOut carries its entity id (A-06); AssumptionOfUseIn names the requirement by it", () => {
     expect(schema("RequirementOut").required).toContain("id");
     expect(schema("AssumptionOfUseIn").required).toEqual(["key", "requirement_id", "statement"]);

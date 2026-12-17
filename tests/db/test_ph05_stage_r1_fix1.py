@@ -239,6 +239,83 @@ def test_n15_a_safety_manager_who_changes_the_content_and_back_alone_stops_count
     assert codes(board(stack, rev)["release_blockers"]) == ["NO_SAFETY_APPROVAL"]
 
 
+# ------------------------------------------------------------------ review r2 PR-007 (owner answer (a), 2026-12-18)
+def needs(s, rev: str, subject: str | None = None) -> list[tuple]:
+    """(role, decision, counts_now, needed_for_release) of each sign-off, oldest first."""
+    q = f"?subject_id={subject}" if subject else ""
+    return [(x["approval_role"], x["decision"], x["counts_now"], x["needed_for_release"])
+            for x in s.call("GET", f"/revisions/{rev}/approvals{q}", 200)["items"]]
+
+
+def test_pr007_a_safety_manager_sign_off_the_release_check_does_not_need_is_not_needed_for_release(stack):
+    """Review r2 PR-007 case 1 (probe P3b) through the routes: on a QM item the release check asks for an APPROVER only;
+    a SAFETY_MANAGER who signed and then changed the item and changed it back no longer counts, but the check does not
+    need that sign-off, so ``needed_for_release`` is false and the release-blocker list is empty — the page marks only
+    sign-offs that are needed (screen and check agree). On an ASIL B item of the same design the same sign-off is
+    needed, and its loss is the one blocker. A superseded record of a role is not needed (only the newest one is read)."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="QM")
+    qm = requirement(stack, rev, "REQ-PR7-001", "FIXTURE original")
+    tag(stack, rev, qm, asil="QM")
+    b = requirement(stack, rev, "REQ-PR7-002", "FIXTURE original")
+    tag(stack, rev, b, asil="ASIL_B")
+    r = User(stack, "reviewer")
+    roles(stack, r.id, "REVIEWER", "APPROVER")
+    sm = User(stack, "safety")
+    roles(stack, sm.id, "AUTHOR", "SAFETY_MANAGER")
+    for item in (qm, b):
+        rv = r.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(item))
+        r.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(item, rv["id"]))
+        out = sm.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(item, rv["id"], role="SAFETY_MANAGER"))
+        assert (out["counts_now"], out["needed_for_release"]) == (True, item == b)       # the create response too
+    assert board(stack, rev)["release_blockers"] == []
+    for key in ("REQ-PR7-001", "REQ-PR7-002"):
+        change(sm, rev, key, "FIXTURE changed")
+        change(sm, rev, key, "FIXTURE original")                       # back: nothing STALE, SM now an author
+    assert needs(stack, rev, qm) == [("APPROVER", "APPROVED", True, True), ("SAFETY_MANAGER", "APPROVED", False, False)]
+    assert needs(stack, rev, b) == [("APPROVER", "APPROVED", True, True), ("SAFETY_MANAGER", "APPROVED", False, True)]
+    blockers = board(stack, rev)["release_blockers"]
+    assert codes(blockers) == ["NO_SAFETY_APPROVAL"] and "REQ-PR7-002" in blockers[0], blockers   # the QM item: none
+    rv_qm = stack.call("GET", f"/revisions/{rev}/reviews?subject_id={qm}", 200)["items"][0]["id"]
+    r.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(qm, rv_qm))    # a newer APPROVER record
+    assert needs(stack, rev, qm) == [("APPROVER", "APPROVED", False, False), ("SAFETY_MANAGER", "APPROVED", False, False),
+                                     ("APPROVER", "APPROVED", True, True)]
+
+
+def test_pr007_no_sign_off_is_needed_where_the_release_check_does_not_apply(stack, database):
+    """Review r2 PR-007 case 2 (probe P1) through the routes: on a design whose profile is UNKNOWN (created before 0029,
+    FIXTURE) of a variant that never was Mode B, the release check does not apply (``platform.revision_mode_b`` false),
+    so no sign-off is needed for release, whatever ``counts_now`` says — UNKNOWN is not taken as Mode B here; nor on a
+    Mode A design. On an UNKNOWN design of a Mode B variant the check applies and the APPROVER sign-off is needed."""
+    def signed(rev: str, key: str, reviewer) -> str:
+        a = requirement(stack, rev, key)
+        rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+        return other.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))["id"]
+
+    other = User(stack, "other")
+    rev_a = revision(stack)                                                  # a variant that never was Mode B
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s",
+                 (rev_a,))
+    signed(rev_a, "REQ-PR7-010", stack)                                      # the author reviews their own item
+    assert needs(stack, rev_a) == [("APPROVER", "APPROVED", False, False)]  # not independent; not needed either
+    assert board(stack, rev_a)["release_blockers"] == []
+    rev_g = revision(stack)                                                  # Mode A (GENERAL_PE)
+    signed(rev_g, "REQ-PR7-011", stack)
+    assert needs(stack, rev_g) == [("APPROVER", "APPROVED", False, False)]
+    assert board(stack, rev_g)["release_blockers"] == []
+    roles(stack, stack.id, "AUTHOR")
+    roles(stack, other.id, "REVIEWER", "APPROVER")
+    rev_b = revision(stack, mode_b=True)                                     # UNKNOWN on a Mode B variant: the check applies
+    as_superuser(database, "UPDATE wp2.design_revision SET compliance_profile = NULL, asil_level = NULL WHERE id = %s",
+                 (rev_b,))
+    a = requirement(stack, rev_b, "REQ-PR7-012")
+    tag(stack, rev_b, a, asil="QM")
+    rv = other.call("POST", f"/revisions/{rev_b}/reviews", 201, json=review_body(a))
+    other.call("POST", f"/revisions/{rev_b}/approvals", 201, json=approval_body(a, rv["id"]))
+    assert needs(stack, rev_b) == [("APPROVER", "APPROVED", True, True)]
+    assert codes(board(stack, rev_b)["release_blockers"]) == ["PROFILE_UNKNOWN"]
+
+
 # ------------------------------------------------------------------ K2 (FND-003, A-54)
 def test_k2_a_mode_b_release_is_blocked_while_untracked_content_exists(full):
     """A-54 (A-34, A-45): a Mode B design that holds content of a kind without change producer — here a real structure
