@@ -505,6 +505,20 @@ describe("review and sign-off", () => {
     expect(screen.getByText(/is never independent and does not count for the Mode B release gate/)).toBeTruthy();
     for (const el of screen.getAllByText("Not independent now")) expect(el.getAttribute("title")).toMatch(/for the Mode B release gate/);
   });
+  it("PR-010: the review panel takes its wording from the whole design's sign-offs, not only the open work product's",
+    async () => {
+      const unknown = board({ compliance_profile: null, asil_level: null, release_blockers: [], stages: approvedBoard().stages });
+      serve({ ...base([round({ independent: true, independent_now: false })], unknown),
+        [`/revisions/${RID}/approvals`]: [200, page([approval({ id: "f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2",
+          subject_kind: "DESIGN_ELEMENT", subject_id: DES, review_id: null, counts_now: true,
+          needed_for_release: true })])] });                   // FIXTURE: another work product's sign-off, needed for release
+      render(<ReviewsPage id={RID} subject={REQ} />);          // the open work product (REQ) has no sign-off of its own
+      expect(await screen.findByText("No sign-off recorded for this work product.")).toBeTruthy();
+      expect(screen.getByText(/this round no longer counts as independent for the\s+Mode B release gate/)).toBeTruthy();
+      const form = await screen.findByRole("form", { name: "Sign off" });
+      expect(within(form).getByText(/An approval resting on it does not count for the Mode B release gate/)).toBeTruthy();
+      expect(screen.queryByText(/would not count for a Mode B release check/)).toBeNull();
+    });
   it("UNKNOWN profile: the page never says Mode A and does not offer self-approval", async () => {
     serve(base([round()], board({ compliance_profile: null, asil_level: null,
       release_blockers: ["PROFILE_UNKNOWN: FIXTURE profile not set"] })));

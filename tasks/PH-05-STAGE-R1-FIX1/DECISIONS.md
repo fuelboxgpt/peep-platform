@@ -55,3 +55,10 @@ PROPOSED; N-15 was asked and answered (a) on 2026-12-18 and is built.
 |---|---|---|
 | N-16 | Name of the new field telling the page whether the release check needs a sign-off | **APPROVED**: `needed_for_release`, as built |
 | N-17 | "Not independent now" mark and the sign-off form warning where no release check applies | **(a) Keep the marks; change the wording** to "would not count for a Mode B release check" wherever the page cannot tell whether the check applies. Text only, no contract change. Built in fix round r2 (RESULT_r3 §7) |
+
+## Owner answers after review r3, 2026-12-18 (cloud chat)
+
+| # | Question | Answer |
+|---|---|---|
+| Review r3 PR-010 (MINOR) | One vitest case missing for the review panel's design-wide wording choice | **(a) Add the test** in the pull-request commit, no further review. Added (`wt3.ph05.test.tsx` "PR-010 …"); plant U8 re-run: KILLED. |
+| Pull request | Open `task/PH-05-STAGE-R1-FIX1` → `dev/PH-05` | **Approved**; the owner merges. Review r3 PR-012 (commit `e01eaeb` "wip N-17" lacks the test line): history not rewritten; the tests are stated in `f0acdbd` and in the pull request. |
