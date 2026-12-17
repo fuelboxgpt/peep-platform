@@ -69,7 +69,8 @@ def test_the_roles_command_replaces_the_role_set_of_the_only_account_and_records
     assert capsys.readouterr().out.splitlines()[-1].endswith(": " + ", ".join(ALL))
     u = bare.identity.user_id
     assert changes(bare, u) == [("INSTALL", None, [], ["ADMINISTRATOR"]), ("INSTALL_ROLES", None, ["ADMINISTRATOR"], ALL)]
-    assert audits(bare, u) == [(u, "USER", "SET_MEMBERSHIP_ROLES", "MEMBERSHIP")]
+    # one audit event per command: `administrator` writes its own since PH-05-STAGE-R1-FIX1 (stage review R1 FND-012)
+    assert audits(bare, u) == [(u, "USER", "SET_MEMBERSHIP_ROLES", "MEMBERSHIP")] * 2
     members = bare.call("GET", "/memberships", 200)["items"]
     assert [(m["user_id"], m["roles"]) for m in members] == [(bare.id, ALL)]
     own = bare.call("PUT", f"/memberships/{bare.id}/roles", 403, json={"roles": ["ADMINISTRATOR"]})

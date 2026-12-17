@@ -7,9 +7,13 @@ tailoring rows and FMEDA targets, each with ``source_ref``. The file format is t
 clause value: the loader only checks and stores what the file says (CLAUDE.md).
 
 Publication writes one row of ``wp2.package_version`` (package_type ``STANDARD``, no projection, no dependencies), so
-the content hash is the same ``sha256_hex`` of the canonical file every other package uses. Pinning for a variant's
-revision is lockfile section A: ``StandardCatalogueImpl.resolve`` gives the ``package_version_id`` that
-``peep.revision.lockfile.pin_packages`` takes (WT-1 calls it at freeze; this module never writes revision tables).
+the content hash is the same ``sha256_hex`` of the canonical file every other package uses. ADR-089 §4 says a Mode B
+design pins its standard packages in lockfile section A like any other package; ``StandardCatalogueImpl.resolve`` gives
+the ``package_version_id`` that ``peep.revision.lockfile.pin_packages`` would take. **That pin is not built**: nothing at
+submit or freeze calls ``resolve`` yet, so a frozen Mode B design does not name the edition of the standards it was
+developed against, and a tag's ``base_practice`` is not checked against the ``aspice`` package. Recorded as open for the
+next-phase package (PH-05 stage review R1 FND-004; owner answer A-55; register row OI-219). This module never writes
+revision tables.
 """
 
 from __future__ import annotations

@@ -150,11 +150,52 @@ def test_k2_a_mode_b_release_is_blocked_while_untracked_content_exists(full):
     kinds = {b.split()[1] for b in blockers}
     assert "DESIGN_OBJECT" in kinds and REQ not in kinds, blockers
     assert all("no change producer" in b for b in blockers)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
     p1 = next(p for p in s.call("GET", f"/revisions/{rev}/release-check", 200)["preconditions"] if p["precondition"] == "P1")
     assert any("MODE_B_GATE: CHANGE_TRACKING_MISSING" in f for f in p1["findings"]), p1
     rev_a = revision(s)                                                     # Mode A: the same content, no gate
     structure(s, rev_a)
     assert board(s, rev_a)["release_blockers"] == []
+
+
+def test_n04_an_asil_writer_alone_does_not_make_an_untracked_item_reviewable(stack, database):
+    """N-04 (seam of A-53 with REVIEW_AUTHOR_UNKNOWN, review FND-007 of WP-05-001-CORE): an item of a kind without change
+    producer (FIXTURE DESIGN_OBJECT registry row) whose only recorded author is the writer of its ASIL is still not
+    reviewable in Mode B — by the service and by the database — also in a child draft (the writer is copied as an ASIL
+    writer, not as an inheritor of the content)."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="QM")
+    obj = uuid.uuid4()
+    as_superuser(database, "INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
+                 "design_revision_id) VALUES (%s,%s,'DESIGN_OBJECT',true,'CONTENT',%s)", (stack.tenant, obj, rev))
+    tag(stack, rev, str(obj), "V-DESIGN", "QM", kind="DESIGN_OBJECT")
+    reviewer = User(stack, "reviewer")
+    roles(stack, reviewer.id, "REVIEWER")
+    body = review_body(str(obj), kind="DESIGN_OBJECT")
+    assert reviewer.call("POST", f"/revisions/{rev}/reviews", 409, json=body)["code"] == "REVIEW_AUTHOR_UNKNOWN"
+    code = refused_in_db(stack, REVIEW_INSERT, (stack.tenant, uuid.uuid4(), rev, "DESIGN_OBJECT", obj, "0" * 64,
+                                                reviewer.id))
+    assert code == "REVIEW_AUTHOR_UNKNOWN"
+
+
+def test_n04_a_child_draft_keeps_the_parents_asil_writer_as_an_author(stack, database):
+    """A-53 across the child-draft copy (N-04): the writer of a requirement's ASIL in the parent is copied as an ASIL
+    writer (not as an inheritor of the content) and stays unable to review it in the child; the creator is INHERITED."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    x = User(stack, "tagger")
+    roles(stack, x.id, "AUTHOR", "REVIEWER")
+    tag(x, rev, a, asil="ASIL_B")
+    core.frozen_fixture(database, rev)
+    child = stack.call("POST", f"/variants/{stack.variant}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    (copy,) = [r["id"] for r in stack.call("GET", f"/revisions/{child}/requirements", 200)["items"]]
+    with psycopg.connect(stack.dsn) as conn, unit_of_work(conn, "peep_wp2", stack.tenant) as c:
+        rows = c.execute("SELECT user_id::text, basis FROM wp2.work_product_author WHERE design_revision_id = %s "
+                         "AND entity_id = %s ORDER BY basis", (child, copy)).fetchall()
+    assert rows == [(x.id, "ASIL_CHANGED"), (stack.id, "INHERITED")]
+    assert x.call("POST", f"/revisions/{child}/reviews", 403, json=review_body(copy))["code"] == \
+        "REVIEW_INDEPENDENCE_VIOLATION"
 
 
 # ------------------------------------------------------------------ K3 (FND-007, A-56)
@@ -307,6 +348,12 @@ def test_m21_and_fnd_008_roles_before_administrator_on_an_account_without_tenant
     assert "INSTALL_ROLES needs" not in err                                     # the command's message, not 0030's
     assert install.main(["administrator"]) == 0
     assert install.main(["roles", "--roles", ",".join(ALL)]) == 0
+    from .api_support import Stack
+    foreign = Stack(bare.database, uuid.uuid4().hex[:6], publish=False).identity.user_id     # another tenant's account
+    assert install.main(["roles", "--user-id", str(foreign), "--roles", "AUTHOR,ADMINISTRATOR"]) == 1
+    err = capsys.readouterr().err
+    assert "exactly one user account" in err and "the tenant has 1, not including this one" in err, err
+    assert "INSTALL_ROLES needs" not in err                                     # refused by the command, not by 0030
     User(bare, "second")
     assert install.main(["roles", "--roles", "AUTHOR,ADMINISTRATOR"]) == 1
     err = capsys.readouterr().err
@@ -364,6 +411,60 @@ def test_fnd_006_install_roles_refuses_signing_roles_for_an_account_not_recorded
             assert rbac.install_roles(conn, t, user, ["AUTHOR", "ADMINISTRATOR"]).roles == ("AUTHOR", "ADMINISTRATOR")
             rbac.record_account_kind(conn, t, user, "PERSON")
             assert rbac.install_roles(conn, t, user, ALL).roles == tuple(ALL)
+    finally:
+        with psycopg.connect(DSN, autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
+def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_as_authors():
+    """P5 (A-53 on old data): a database at 0030 holding a tag-change record (FIXTURE, written around the triggers as
+    0030 stored it) is upgraded: the writer gets one ASIL_CHANGED author row and the 0031 checks then refuse that
+    writer as reviewer; nothing else changes."""
+    from alembic import command
+    from alembic.config import Config
+
+    from .conftest import DSN, ROOT, _with_db, cluster_role_lock, sqlalchemy_url
+
+    name = f"peep_test_{uuid.uuid4().hex[:8]}"
+    with psycopg.connect(DSN, autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{name}"')
+    dsn = _with_db(DSN, name)
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    os.environ["PEEP_DATABASE_URL"] = sqlalchemy_url(dsn)
+    t, author, tagger, var, rev, item = (uuid.uuid4() for _ in range(6))
+    try:
+        with cluster_role_lock():
+            command.upgrade(cfg, "0030")
+        with psycopg.connect(dsn) as c:
+            c.execute("SET session_replication_role = replica")
+            c.execute("INSERT INTO platform.tenant (tenant_id, name) VALUES (%s,'FIXTURE')", (t,))
+            c.execute("INSERT INTO platform.user_account (user_id, display_name, auth_mode, account_kind, home_tenant_id) "
+                      "VALUES (%s,'fixture-author','LOCAL_SINGLE_USER','PERSON',%s), "
+                      "(%s,'fixture-tagger','LOCAL_SINGLE_USER','PERSON',%s)", (author, t, tagger, t))
+            c.execute("INSERT INTO platform.membership (tenant_id, user_id, roles) VALUES (%s,%s,'{AUTHOR}'), "
+                      "(%s,%s,'{AUTHOR,REVIEWER,APPROVER}')", (t, author, t, tagger))
+            c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, compliance_profile, "
+                      "asil_level) VALUES (%s,%s,%s,'B1','AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')", (t, var, uuid.uuid4()))
+            c.execute("INSERT INTO wp2.design_revision (tenant_id, id, variant_id, created_by, compliance_profile, "
+                      "asil_level) VALUES (%s,%s,%s,%s,'AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')", (t, rev, var, author))
+            c.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
+                      "design_revision_id) VALUES (%s,%s,'REQUIREMENT_REVISION',true,'CONTENT',%s)", (t, item, rev))
+            c.execute("INSERT INTO wp2.work_product_author (tenant_id, id, design_revision_id, entity_kind, entity_id, "
+                      "user_id, basis) VALUES (%s,%s,%s,'REQUIREMENT_REVISION',%s,%s,'CREATED')",
+                      (t, uuid.uuid4(), rev, item, author))
+            c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, entity_kind, "
+                      "old_asil, new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_D','QM',%s,1)",
+                      (t, uuid.uuid4(), rev, item, tagger))
+        with cluster_role_lock():
+            command.upgrade(cfg, "head")
+        with psycopg.connect(dsn) as c:
+            rows = c.execute("SELECT user_id, basis FROM wp2.work_product_author ORDER BY basis").fetchall()
+            assert rows == [(tagger, "ASIL_CHANGED"), (author, "CREATED")]
+        with psycopg.connect(dsn) as c:
+            with pytest.raises(PortError) as e, unit_of_work(c, "peep_wp2", t) as u:
+                u.execute(REVIEW_INSERT, (t, uuid.uuid4(), rev, REQ, item, "0" * 64, tagger))
+            assert e.value.code == "REVIEW_INDEPENDENCE_VIOLATION"
     finally:
         with psycopg.connect(DSN, autocommit=True) as admin:
             admin.execute(f'DROP DATABASE "{name}" WITH (FORCE)')

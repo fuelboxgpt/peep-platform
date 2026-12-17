@@ -91,12 +91,28 @@ roles. Step 1 works once (it is refused when the install already has an ADMINIST
 PEEP runs in single-user mode (`PEEP_AUTH_MODE=LOCAL_SINGLE_USER` in `.env`) and the install has exactly one user
 account; otherwise it is refused with the reason and exit code 1, and nothing changes. Role names are written exactly as
 above, separated by commas; an unknown or repeated name is refused. `--user-id <id>` names the account; without it the
-account of `PEEP_LOCAL_USER_ID` is used. Every change is recorded (role change record and audit event).
+account of `PEEP_LOCAL_USER_ID` is used. Every change is recorded (role change record and audit event), by both
+commands. On an install created before the PH-05 version, run step 1 before step 2: until then your account has no
+recorded tenant and no membership, and step 2 says so and asks you to run `administrator` first.
 
 **What a single-user install still cannot do (by design):** a safety project (profile `AUTOMOTIVE_ISO26262_ASPICE`,
 "Mode B") needs two different people: the author of a change may not review or approve it, and the project cannot be
 switched to Mode B with fewer than two people (rules A-19, A-22). One account is one person, so Mode B two-person
-approval is not possible on a single-user install, whatever roles that account holds.
+approval is not possible on a single-user install, whatever roles that account holds. No install that PEEP can set up
+today can use Mode B: this is the intended state at the end of PH-05 (owner answer A-58, 2026-12-17; rules A-19, A-22);
+adding a second person is a later phase.
+
+### 3b. The standard packages (once, for the V-model page)
+
+The ISO 26262 and ASPICE standard packages ship with PEEP in `packages/standards/` but are not loaded by the start
+step: until you load them, `GET /api/v1/standards` and the "Work products named by the standards" list on the V-model
+page are empty. In PowerShell, in the PEEP folder:
+
+```powershell
+docker exec peep-platform-app-1 python -m peep.knowledge.standards
+```
+
+The command publishes each package version once (running it again changes nothing) and prints what it did.
 
 ## 4. Open PEEP
 

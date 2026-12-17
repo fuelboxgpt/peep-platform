@@ -243,7 +243,10 @@ export type RevisionComplianceIn = { compliance_profile: ComplianceProfile; asil
 export type RevisionCompliance = { revision_id: string; compliance_profile: ComplianceProfile | null; asil_level: AsilLevel | null;
   basis: ProfileBasis; set_by: string | null; set_at: string | null; rationale: string | null; decision_ref: string | null };
 export type AssumptionOfUseIn = { key: string; requirement_id: string; statement: string };
-export type AssumptionOfUse = AssumptionOfUseIn & { id: string; revision_id: string; created_by: string; created_at: string };
+/** `flagged_for_review` (A-32; AssumptionOfUseOut): copied into a child draft whose ASIL level is no longer SEooC — kept as
+ *  a record, never changed there, only deleted. */
+export type AssumptionOfUse = AssumptionOfUseIn & { id: string; revision_id: string; created_by: string; created_at: string;
+  flagged_for_review: boolean };
 /** The fields of RequirementOut the PH-05 screens use; `id` is the requirement's entity id (A1, ADR-092 §2.6, A-06). */
 export type RequirementRef = { id: string; key: string; statement: string };
 

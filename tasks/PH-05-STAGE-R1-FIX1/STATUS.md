@@ -1,9 +1,9 @@
 # PH-05-STAGE-R1-FIX1 — status
 
-- Step: shared tests written (K1–K6 and the Minors' tests); build next
-- Last update: 2026-12-18 01:45 IST (cloud session)
-- Tests run: ruff (pass); shared tests before the fix: `13 failed, 8 passed` (K1–K4, FND-008, FND-012 fail; the six
-  planted-defect tests pass on the correct code); `ui` vitest `2 failed | 48 passed` (K5); e2e `ui/e2e/ph05.spec.ts`
-  against a local stack of the old code: Mode A and Mode B pass, SEooC (K5) fails at the assumptions card
-- Blockers: Docker Hub is not reachable from this workspace, so the stack runs as two local API processes (N-01)
-- Next: migration 0031, service and UI changes, records; then pre-hand-over checks
+- Step: build done, tests pass; pre-hand-over checks (probes, planted defects) next
+- Last update: 2026-12-18 02:40 IST (cloud session)
+- Tests run: ruff (pass); openapi --check (up to date); PH-05 DB/API files `443 passed`; tests/contracts + tests/golden
+  `1085 passed, 9 skipped` (shallow clone); ui lint, typecheck, `194 passed`, build; e2e all specs `8 passed` on a
+  local stack (two local API processes; Docker Hub not reachable here)
+- Blockers: none; N-01 (second person in the browser test) and N-09 (iso26262 source_ref) need the owner
+- Next: probes P1–P8, planted defects, RESULT_r1.md

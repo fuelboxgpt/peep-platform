@@ -7,7 +7,8 @@ ADR-092 §2.2 (OWNER-ANSWERS-R1 A-02, A-18, A-24).
 
 The caller of ``create_review`` is the reviewer; the caller of ``create_approval`` is the approver. Every row is a
 RECORD (append-only). The authors of a subject are **derived**: the users recorded as having created, changed or
-inherited it (``wp2.work_product_author``, MOD-14's author port); the client names no author. The database (0029
+inherited it, or written a change of its ASIL (``wp2.work_product_author``, MOD-14's author port; the ASIL writer since
+migration 0031, owner answer A-53); the client names no author. The database (0029
 triggers) is the authority; the rules are checked here first so the refusal names the rule before any row is written:
 
 * Mode B (the revision's pinned profile, or UNKNOWN on a variant that is or has been Mode B): a subject without a
@@ -113,12 +114,21 @@ class SubjectState:
     newest_by_role: dict[str, Approval] = field(default_factory=dict)   # newest record per approval role, latest round
     authors: frozenset[UUID] = frozenset()                               # the subject's derived authors now
 
+    @property
+    def independent_now(self) -> bool:
+        """The latest round is independent (A-18) and its reviewer is not among the subject's authors now (A-53: a round
+        recorded before migration 0031 by the writer of the subject's ASIL change stored authors without that writer)."""
+        rv = self.latest
+        return rv is not None and rv.independent and rv.reviewer_id not in self.authors
+
     def approved_by(self, role: str) -> bool:
-        """The newest record of ``role`` on the latest round is APPROVED, by someone who is not an author, and the round
-        is independent (A-18) — what NO_INDEPENDENT_APPROVAL / NO_SAFETY_APPROVAL ask for."""
+        """The newest record of ``role`` on the latest round is APPROVED, not stale, by someone who is not an author
+        (then or now), and the round is independent now — what NO_INDEPENDENT_APPROVAL / NO_SAFETY_APPROVAL ask for.
+        A stale approval on the latest round comes with a stale round, which the gate reports first; the check here is
+        kept so the function is right on its own (stage review R1 FND-017, N-07)."""
         a = self.newest_by_role.get(role)
         rv = self.latest
-        return (a is not None and rv is not None and rv.independent and a.decision == "APPROVED" and not a.stale
+        return (a is not None and rv is not None and self.independent_now and a.decision == "APPROVED" and not a.stale
                 and a.approver_id not in rv.author_ids and a.approver_id not in self.authors)
 
     def rejected_roles(self) -> list[str]:
@@ -269,9 +279,9 @@ class ReviewServiceImpl:
                 raise _no_subject(subject_kind, subject_id)
             if trace.revision_mode_b(c, self.tenant, revision):
                 authors = trace.authors(c, revision, subject_id)
-                if not authors:
-                    raise PortError("REVIEW_AUTHOR_UNKNOWN", f"no author is recorded for {subject_kind} {subject_id}; it "
-                                    "cannot be reviewed in Mode B", details={"subject": str(subject_id)})
+                if not trace.content_author_known(c, revision, subject_id):     # writers of its ASIL only: N-04
+                    raise PortError("REVIEW_AUTHOR_UNKNOWN", f"no author of the content is recorded for {subject_kind} "
+                                    f"{subject_id}; it cannot be reviewed in Mode B", details={"subject": str(subject_id)})
                 if reviewer in authors:
                     raise _independence(reviewer, subject_id, "review")
                 rbac.require_role(c, self.tenant, reviewer, ("REVIEWER", "SAFETY_MANAGER"), "reviewing (Mode B)")

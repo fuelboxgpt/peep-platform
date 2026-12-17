@@ -2,6 +2,8 @@
 while the design's ASIL level is UNKNOWN (UNKNOWN is never defaulted), in the code the board and the tag route call and
 in the contract text of both bodies that carry it. The API half is in ``tests/db/test_ph05_stage_r1_fix1.py``."""
 
+import json
+
 import pytest
 
 from peep.api import models_ph05 as m
@@ -12,19 +14,22 @@ OPENAPI = render()
 
 
 @pytest.mark.parametrize("asil", ["QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D"])
-def test_k4_asil_basis_follows_a_known_level_only(asil):
-    assert asil_basis(asil, None) is None                       # level UNKNOWN: neither ASSIGNED nor ASSUMED
-    assert asil_basis(asil, "SEooC") == "ASSUMED"
+def test_k4_asil_basis_follows_a_known_profile_only(asil):
+    mode_b = "AUTOMOTIVE_ISO26262_ASPICE"
+    assert asil_basis(asil, None, None) is None                 # profile and level UNKNOWN: neither ASSIGNED nor ASSUMED
+    assert asil_basis(asil, "SEooC", mode_b) == "ASSUMED"
     for level in ("QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D"):
-        assert asil_basis(asil, level) == "ASSIGNED"
-    assert asil_basis(None, "ASIL_D") is None and asil_basis(None, None) is None
+        assert asil_basis(asil, level, mode_b) == "ASSIGNED"
+    assert asil_basis(asil, None, "GENERAL_PE") == "ASSIGNED"   # Mode A has no ASIL level; the tag's ASIL is its own
+    assert asil_basis(None, "ASIL_D", mode_b) is None and asil_basis(None, None, None) is None
 
 
 def test_k4_the_contract_text_says_null_while_the_level_is_unknown():
     text = m.WorkProductTagOut.model_fields["asil_basis"].description
     assert "UNKNOWN" in text and "None" in text, text
-    schema = OPENAPI["components"]["schemas"]["WorkProductTagOut"]["properties"]["asil_basis"]
-    assert "ASIL level is UNKNOWN" in schema["description"], schema
+    doc = json.loads(OPENAPI) if isinstance(OPENAPI, str) else OPENAPI
+    schema = doc["components"]["schemas"]["WorkProductTagOut"]["properties"]["asil_basis"]
+    assert "profile and ASIL level are UNKNOWN" in schema["description"], schema
 
 
 def test_the_second_person_of_the_browser_test_is_published_on_loopback_only_and_runs_only_in_ci():

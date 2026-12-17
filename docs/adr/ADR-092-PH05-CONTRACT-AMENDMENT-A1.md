@@ -218,6 +218,9 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
     the local bootstrap with the account and recorded once; an account whose home tenant is another tenant or not
     recorded is not added (403 `ROLE_CHANGE_REFUSED`, service and trigger). Existing members are not affected.
   - LOCAL_SINGLE_USER has no membership row and so has no person member (Proposal for the count).
+    *Note 2026-12-18 (PH-05-STAGE-R1-FIX1, stage review R1 FND-009; the sentence above is kept as written): since
+    0029 / 0030 the install commands `administrator` and `roles` give the single-user account a membership row; it
+    counts as one person member once its kind is recorded as PERSON, so Mode B still needs a second person (A-22).*
   - The variant route and variant creation are built today, so WT-1 builds the refusal and adapts the tests that
     switch a variant to Mode B under LOCAL_SINGLE_USER (`tests/db/test_ph05_api.py`). The creation body `VariantIn`
     and `CompliancePolicyIn` both state the refusal.
@@ -237,6 +240,13 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
   - Note (ADR-095, owner 2026-12-17): migration 0030 adds a third record type, `INSTALL_ROLES`, with no changer. It
     is written by `python -m peep.identity.install roles` and accepted only on a `LOCAL_SINGLE_USER` install with
     exactly one account. `INSTALL`, `MEMBER` and the route rule above are unchanged.
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1, stage review R1 FND-009): so after 0030 `changed_by` is NULL for
+    `basis` `INSTALL` **and** `INSTALL_ROLES` (constraint `role_change_changer_check`), not "only for `INSTALL`" as the
+    first bullet of this item says; that bullet is kept as written. ADR-090 item 2 stays as history.*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1; owner answers A-53, A-56; migration 0031): the writer of a change of a work
+    product's ASIL is recorded as one of its authors (`wp2.work_product_author` basis `ASIL_CHANGED`), so in Mode B
+    that person is neither its reviewer nor its approver; an item whose only recorded author wrote its ASIL stays
+    `REVIEW_AUTHOR_UNKNOWN`. A user account's `auth_mode` is recorded once (`RECORD_IMMUTABLE`).*
 
 ### 2.4 A-04 — what the Mode B RELEASE gate covers (FND-005, FND-006)
 

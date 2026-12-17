@@ -193,8 +193,9 @@ class WorkProductTagOut(BaseModel):
     base_practice: str | None
     asil: Asil | None
     asil_basis: AsilBasis | None = Field(description="ASSUMED when the revision's pinned ASIL level is SEooC (the tag's "
-                                         "asil is the SEooC's assumed ASIL), ASSIGNED otherwise; None when asil is None "
-                                         "(A1, ADR-092 §2.5)")
+                                         "asil is the SEooC's assumed ASIL), ASSIGNED otherwise; None when asil is None, "
+                                         "or while the revision's profile and ASIL level are UNKNOWN (A1, ADR-092 §2.5; "
+                                         "UNKNOWN is never defaulted, PH-05 stage review R1 FND-011)")
 
 
 class VModelItemOut(BaseModel):

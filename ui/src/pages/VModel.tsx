@@ -1,6 +1,6 @@
 // PH-05 (WT-3): the V-model page of a design: the design's own compliance profile (A1: with the APPROVER's set action
 // while it is UNKNOWN), release blockers and trace gaps, the seven-stage board, the trace link matrix, the SEooC
-// assumptions of use, and the work products the loaded standards name.
+// assumptions of use (and the flagged ones of a former SEooC), and the work products the loaded standards name.
 import { get, ph05, type Revision, type SessionInfo, type Variant } from "../api";
 import { Crumbs, ErrorBox, StateBadge, useLoad } from "../common";
 import { Assumptions } from "../components/ph05/Assumptions";
@@ -69,7 +69,9 @@ export function VModelPage({ id }: { id: string }) {
       {links.data && <TraceMatrix revisionId={id} links={links.data} board={b}
         requirements={reqs.data ?? []} onChanged={reloadAll} />}
 
-      {b && b.asil_level === "SEooC" && rev.data && <Assumptions rev={rev.data} reloadRev={rev.reload} people={people} />}
+      {/* shown on a SEooC design, and on any design that holds assumptions of use: a child draft of a former SEooC keeps
+          them flagged for review until they are deleted (A-32; stage review R1 FND-005) */}
+      {b && rev.data && <Assumptions rev={rev.data} seooc={b.asil_level === "SEooC"} reloadRev={rev.reload} people={people} />}
 
       <h2>Work products named by the standards</h2>
       <p className="muted small">Taken as they are from the loaded standard packages. The packages give a process group, not a
