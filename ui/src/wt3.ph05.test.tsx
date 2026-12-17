@@ -684,15 +684,25 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
   it("N-15: no board mark when the newest sign-off of each role on the latest round counts", async () => {
     const REV0 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
     const calls = serve(vpage(approvedBoard(2), { [`/revisions/${RID}/reviews`]: [200, page([round({ round: 2 }), round({ id: REV0, round: 1 })])],
-      [`/revisions/${RID}/approvals`]: [200, page([
-        approval({ id: "f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2", review_id: REV0, counts_now: false }),
+      [`/revisions/${RID}/approvals`]: [200, page([                // listed newest first: the page orders them itself
+        approval({ counts_now: true }),                           // the newer APPROVER record supersedes the older one
         approval({ id: "f4f4f4f4-f4f4-4f4f-8f4f-f4f4f4f4f4f4", counts_now: false, decided_at: "2026-12-16T02:30:00Z" }),
-        approval({ counts_now: true })])] }));               // the newer APPROVER record supersedes the older one
+        approval({ id: "f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2", review_id: REV0, approval_role: "SAFETY_MANAGER", counts_now: false,
+          decided_at: "2026-12-16T01:00:00Z" })])] }));        // a sign-off of the earlier round only
     render(<VModelPage id={RID} />);
     const stages = await screen.findByRole("list", { name: "V-model stages" });
     await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/approvals`)).toBe(true));
     await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/reviews`)).toBe(true));
     expect(within(stages).getAllByText("Approved").length).toBeGreaterThan(0);
+    expect(within(stages).queryByText("Sign-off does not count now")).toBeNull();
+  });
+  it("N-15: a REJECTED sign-off gets no 'does not count' mark (the review state says Rejected)", async () => {
+    const calls = serve(vpage(approvedBoard(), { [`/revisions/${RID}/reviews`]: [200, page([round()])],
+      [`/revisions/${RID}/approvals`]: [200, page([approval({ decision: "REJECTED", counts_now: false })])] }));
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/approvals`)).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/reviews`)).toBe(true));
     expect(within(stages).queryByText("Sign-off does not count now")).toBeNull();
   });
   it("no assumptions of use on a design that is not SEooC", async () => {

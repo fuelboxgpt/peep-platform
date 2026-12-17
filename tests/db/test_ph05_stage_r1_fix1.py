@@ -233,6 +233,9 @@ def test_n15_a_safety_manager_who_changes_the_content_and_back_alone_stops_count
     change(sm, rev, "REQ-SO-002", "FIXTURE original")
     assert signoffs(stack, rev) == [("APPROVER", "REJECTED", False, False), ("APPROVER", "APPROVED", False, True),
                                     ("SAFETY_MANAGER", "APPROVED", False, False)]
+    r.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))   # a newer APPROVER record
+    assert signoffs(stack, rev)[1:] == [("APPROVER", "APPROVED", False, False), ("SAFETY_MANAGER", "APPROVED", False, False),
+                                        ("APPROVER", "APPROVED", False, True)]               # only the newest counts
     assert codes(board(stack, rev)["release_blockers"]) == ["NO_SAFETY_APPROVAL"]
 
 
