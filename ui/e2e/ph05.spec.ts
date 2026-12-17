@@ -253,6 +253,7 @@ test("Mode B: mode selector, roles, independence refusals, review and sign-off b
   await expect(page.getByRole("status").filter({ hasText: "PEEP reports no Mode B release blockers on this design." })).toBeVisible();
   await expect(page.getByRole("listitem", { name: "V-REQ" })).toContainText("Approved");
   await expect(page.getByRole("listitem", { name: "V-REQ" })).not.toContainText("Not independent now");
+  await expect(page.getByRole("listitem", { name: "V-REQ" })).not.toContainText("Sign-off does not count now");
 
   // task review r1 PR-002 (owner 2026-12-18): the reviewer, who also holds AUTHOR and APPROVER, lowers the ASIL and sets it
   // back, so the round is current again; the gate counts it out (A-53) and the board and review page say why
@@ -264,11 +265,17 @@ test("Mode B: mode selector, roles, independence refusals, review and sign-off b
   const wp = page.getByRole("listitem", { name: "V-REQ" }).getByRole("listitem").filter({ hasText: "REQ-E2E-B1" });
   await expect(wp).toContainText("Approved");
   await expect(wp).toContainText("Not independent now");
+  // N-15 (owner 2026-12-18): the same person signed both roles, so neither sign-off counts now either
+  await expect(wp).toContainText("Sign-off does not count now");
   await page.goto(`/#/revisions/${rev}/reviews/${a}`);
-  await expect(page.getByRole("table", { name: "Work products" }).getByRole("row").filter({ hasText: "REQ-E2E-B1" }))
-    .toContainText("Not independent now");
+  const listed = page.getByRole("table", { name: "Work products" }).getByRole("row").filter({ hasText: "REQ-E2E-B1" });
+  await expect(listed).toContainText("Not independent now");
+  await expect(listed).toContainText("Sign-off does not count now");
   await expect(page.getByText("Independent when recorded")).toBeVisible();
   await expect(page.getByText("Independent (I3)")).toHaveCount(0);
+  const signOffs = page.getByRole("table", { name: "Sign-offs" }).getByRole("row");
+  await expect(signOffs.filter({ hasText: "APPROVER" })).toContainText("Sign-off does not count now");
+  await expect(signOffs.filter({ hasText: "SAFETY_MANAGER" })).toContainText("Sign-off does not count now");
   expect(problems).toEqual([]);
 });
 

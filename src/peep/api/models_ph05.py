@@ -340,6 +340,12 @@ class ApprovalOut(BaseModel):
     rationale: str | None
     decided_at: datetime
     stale: bool = Field(description="The subject changed after the review the approval rests on (P.2 ST-6)")
+    counts_now: bool = Field(description="The Mode B release gate counts this sign-off now: the newest record of its "
+                             "role on the subject's latest review round, APPROVED, not stale, the round independent "
+                             "now, and the approver not among the subject's authors then or now (false once the "
+                             "approver has written the subject's content or its ASIL after signing, even if changed "
+                             "back, A-53). decision and stale keep what was recorded (owner answer (a) of 2026-12-18 "
+                             "to PH-05-STAGE-R1-FIX1 N-15)")
 
 
 class ApprovalPage(BaseModel):

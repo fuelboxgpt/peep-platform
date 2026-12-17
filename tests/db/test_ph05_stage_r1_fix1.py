@@ -177,6 +177,65 @@ def test_pr002_independent_now_is_never_true_for_a_round_that_was_not_independen
     assert [(x["round"], x["independent"], x["independent_now"]) for x in listed] == [(1, False, False), (2, True, False)]
 
 
+# ------------------------------------------------------------------ N-15 (owner answer (a), 2026-12-18): counts_now
+def signoffs(s, rev: str) -> list[tuple]:
+    return [(x["approval_role"], x["decision"], x["stale"], x["counts_now"])
+            for x in s.call("GET", f"/revisions/{rev}/approvals", 200)["items"]]
+
+
+def test_n15_a_signer_who_writes_the_asil_after_signing_no_longer_counts_now(stack):
+    """N-15 / RESULT_r2 §3.1 sweep probe through the routes: reviewer R; signer S (AUTHOR, APPROVER, SAFETY_MANAGER) signs
+    both roles, then lowers the ASIL and sets it back (nothing STALE). The gate drops both sign-offs; the sign-off list
+    keeps decision and stale as recorded and says ``counts_now`` false; the round stays independent now."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-SO-001")
+    tag(stack, rev, a, asil="ASIL_B")
+    r = User(stack, "reviewer")
+    roles(stack, r.id, "REVIEWER")
+    signer = User(stack, "signer")
+    roles(stack, signer.id, "AUTHOR", "APPROVER", "SAFETY_MANAGER")
+    rv = r.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    first = signer.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    assert first["counts_now"] is True
+    signer.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"], role="SAFETY_MANAGER"))
+    assert signoffs(stack, rev) == [("APPROVER", "APPROVED", False, True), ("SAFETY_MANAGER", "APPROVED", False, True)]
+    assert board(stack, rev)["release_blockers"] == []
+    tag(signer, rev, a, asil="ASIL_C")
+    tag(signer, rev, a, asil="ASIL_B")
+    assert signoffs(stack, rev) == [("APPROVER", "APPROVED", False, False), ("SAFETY_MANAGER", "APPROVED", False, False)]
+    one = stack.call("GET", f"/revisions/{rev}/approvals?subject_id={a}", 200)["items"]
+    assert [x["counts_now"] for x in one] == [False, False]
+    b = board(stack, rev)
+    assert item_of(b, a)["review_state"] == "APPROVED"
+    assert codes(b["release_blockers"]) == ["NO_INDEPENDENT_APPROVAL", "NO_SAFETY_APPROVAL"], b["release_blockers"]
+    listed = stack.call("GET", f"/revisions/{rev}/reviews", 200)["items"]
+    assert [(x["independent"], x["independent_now"]) for x in listed] == [(True, True)]
+
+
+def test_n15_a_safety_manager_who_changes_the_content_and_back_alone_stops_counting(stack):
+    """The safety manager changes the requirement and changes it back: only that sign-off stops counting; the APPROVER's
+    still counts; the gate reports NO_SAFETY_APPROVAL only. A newer record of a role supersedes an older one (which then
+    does not count), and a REJECTED record never counts."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-SO-002", "FIXTURE original")
+    tag(stack, rev, a, asil="ASIL_B")
+    r = User(stack, "reviewer")
+    roles(stack, r.id, "REVIEWER", "APPROVER")
+    sm = User(stack, "safety")
+    roles(stack, sm.id, "AUTHOR", "SAFETY_MANAGER")
+    rv = r.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    r.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"], decision="REJECTED"))
+    r.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    sm.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"], role="SAFETY_MANAGER"))
+    change(sm, rev, "REQ-SO-002", "FIXTURE changed")
+    change(sm, rev, "REQ-SO-002", "FIXTURE original")
+    assert signoffs(stack, rev) == [("APPROVER", "REJECTED", False, False), ("APPROVER", "APPROVED", False, True),
+                                    ("SAFETY_MANAGER", "APPROVED", False, False)]
+    assert codes(board(stack, rev)["release_blockers"]) == ["NO_SAFETY_APPROVAL"]
+
+
 # ------------------------------------------------------------------ K2 (FND-003, A-54)
 def test_k2_a_mode_b_release_is_blocked_while_untracked_content_exists(full):
     """A-54 (A-34, A-45): a Mode B design that holds content of a kind without change producer — here a real structure

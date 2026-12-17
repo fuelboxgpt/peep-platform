@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { APPROVAL_ROLES, DECISIONS, ph05, SEVERITIES, VERDICTS, type Approval, type ApprovalIn, type ApprovalRole,
   type Decision, type Membership, type ReviewRound, type ReviewRoundIn, type Severity, type Verdict, type VModelItem } from "../../api";
 import { Value, when } from "../../common";
-import { NotIndependentNowBadge, Refusal, short, type Rules } from "./shared";
+import { NotIndependentNowBadge, Refusal, short, SignOffNotCountingBadge, type Rules } from "./shared";
 
 const ACCEPTING: Verdict[] = ["ACCEPT", "ACCEPT_WITH_OBSERVATIONS"];
 const VERDICT_TEXT: Record<Verdict, string> = { ACCEPT: "Accept", ACCEPT_WITH_OBSERVATIONS: "Accept with observations",
@@ -45,7 +45,8 @@ export function ReviewPanel(p: Props) {
                 <td><span className={"badge st " + (a.decision === "APPROVED" ? "ok" : a.decision === "REJECTED" ? "bad" : "open")}>
                   {DECISION_TEXT[a.decision] ?? a.decision}</span>
                   {a.stale && <> <span className="badge suspect" title="The work product changed after the review this sign-off rests on">
-                    ⚠ Stale</span></>}</td>
+                    ⚠ Stale</span></>}
+                  {p.rules !== "A" && a.decision === "APPROVED" && !a.stale && !a.counts_now && <> <SignOffNotCountingBadge /></>}</td>
                 <td className="mono">{a.approval_role}</td>
                 <td>{who(people, a.approver_id)}</td>
                 <td className="small">{when(a.decided_at)}</td>

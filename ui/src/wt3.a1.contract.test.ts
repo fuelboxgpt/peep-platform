@@ -46,6 +46,9 @@ describe("A1 value sets equal the OpenAPI contract", () => {
   it("ReviewRoundOut carries independent and independent_now (task review PH-05-STAGE-R1-FIX1 r1 PR-002, owner 2026-12-18)", () => {
     expect(schema("ReviewRoundOut").required).toEqual(expect.arrayContaining(["independent", "independent_now"]));
   });
+  it("ApprovalOut carries stale and counts_now (PH-05-STAGE-R1-FIX1 N-15, owner 2026-12-18)", () => {
+    expect(schema("ApprovalOut").required).toEqual(expect.arrayContaining(["stale", "counts_now"]));
+  });
   it("RequirementOut carries its entity id (A-06); AssumptionOfUseIn names the requirement by it", () => {
     expect(schema("RequirementOut").required).toContain("id");
     expect(schema("AssumptionOfUseIn").required).toEqual(["key", "requirement_id", "statement"]);

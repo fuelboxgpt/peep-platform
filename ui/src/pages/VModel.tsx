@@ -20,6 +20,8 @@ export function VModelPage({ id }: { id: string }) {
   const links = useLoad(() => ph05.traceLinks(id), "trace-links:" + id);
   // the review rounds, for the "not independent now" mark on the board (task review PH-05-STAGE-R1-FIX1 r1 PR-002)
   const rounds = useLoad(() => ph05.reviews(id), "reviews:" + id);
+  // the sign-offs, for the "sign-off does not count now" mark (owner answer (a) to N-15)
+  const approvals = useLoad(() => ph05.approvals(id), "approvals:" + id);
   // the design's requirements by entity id (RequirementOut.id, A-06): names of link ends that are not on the board
   const reqs = useLoad(() => ph05.requirements(id), "vmodel-reqs:" + id);
   const session = useLoad(() => get<SessionInfo>("/session"), "session");
@@ -27,7 +29,7 @@ export function VModelPage({ id }: { id: string }) {
   const b = board.data;
   const rules = rulesOf(b?.compliance_profile);
   const people = new Map((members.data ?? []).map((m) => [m.user_id, m.display_name]));
-  const reloadAll = () => { board.reload(); links.reload(); rounds.reload(); };
+  const reloadAll = () => { board.reload(); links.reload(); rounds.reload(); approvals.reload(); };
   return (
     <section>
       <Crumbs>
@@ -55,7 +57,8 @@ export function VModelPage({ id }: { id: string }) {
           <RevisionProfile board={b} variant={variant.data} me={session.data?.user_id ?? null} members={members.data}
             membersError={members.error} onChanged={reloadAll} />
           <Refusal error={rounds.error} />
-          <StageBoard board={b} rounds={rounds.data} />
+          <Refusal error={approvals.error} />
+          <StageBoard board={b} rounds={rounds.data} approvals={approvals.data} />
           {rules !== "A" && (
             <>
               <h2>Trace gaps</h2>

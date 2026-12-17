@@ -251,6 +251,11 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
     gains `independent_now` — `independent`, and the reviewer is not among the subject's derived authors now. The stored
     `independent` keeps its meaning; the Mode B gate counts the latest round only while `independent_now` is true, and
     the Reviews page and the V-model board show "Not independent now" (register RC-206; task decisions N-13, N-14).*
+  - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1 fix round r1; owner answer (a) to task decision N-15): `ApprovalOut` gains
+    `counts_now` — the gate's own rule for that sign-off (newest record of its role on the latest round, `APPROVED`, not
+    stale, the round independent now, the approver not among the subject's authors then or now). `decision` and
+    `stale` keep their meaning; the sign-off list and the V-model board show "Sign-off does not count now" in Mode B
+    (register RC-207).*
 
 ### 2.4 A-04 — what the Mode B RELEASE gate covers (FND-005, FND-006)
 

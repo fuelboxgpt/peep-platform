@@ -474,6 +474,11 @@
             "title": "Approver Id",
             "type": "string"
           },
+          "counts_now": {
+            "description": "The Mode B release gate counts this sign-off now: the newest record of its role on the subject's latest review round, APPROVED, not stale, the round independent now, and the approver not among the subject's authors then or now (false once the approver has written the subject's content or its ASIL after signing, even if changed back, A-53). decision and stale keep what was recorded (owner answer (a) of 2026-12-18 to PH-05-STAGE-R1-FIX1 N-15)",
+            "title": "Counts Now",
+            "type": "boolean"
+          },
           "decided_at": {
             "format": "date-time",
             "title": "Decided At",
@@ -547,7 +552,8 @@
           "decision",
           "rationale",
           "decided_at",
-          "stale"
+          "stale",
+          "counts_now"
         ],
         "title": "ApprovalOut",
         "type": "object"

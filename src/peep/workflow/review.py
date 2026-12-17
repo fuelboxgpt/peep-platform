@@ -109,6 +109,7 @@ class Approval:
     rationale: str | None
     decided_at: datetime
     stale: bool
+    counts_now: bool = False                # the Mode B gate counts this sign-off now (SubjectState.counts; N-15)
 
 
 @dataclass(frozen=True)
@@ -129,15 +130,23 @@ class SubjectState:
         rv = self.latest
         return rv is not None and rv.independent_given(self.authors)
 
-    def approved_by(self, role: str) -> bool:
-        """The newest record of ``role`` on the latest round is APPROVED, not stale, by someone who is not an author
-        (then or now), and the round is independent now — what NO_INDEPENDENT_APPROVAL / NO_SAFETY_APPROVAL ask for.
-        A stale approval on the latest round comes with a stale round, which the gate reports first; the check here is
-        kept so the function is right on its own (stage review R1 FND-017, N-07)."""
-        a = self.newest_by_role.get(role)
+    def counts(self, a: Approval) -> bool:
+        """The sign-off ``a`` counts for the Mode B gate now: it is the newest record of its role on the latest round,
+        APPROVED, not stale, by someone who is not an author (then or now), and the round is independent now — what
+        NO_INDEPENDENT_APPROVAL / NO_SAFETY_APPROVAL ask for. The gate (``approved_by``) and the sign-off list
+        (``counts_now``, owner answer (a) to N-15, 2026-12-18) both ask this. A stale approval on the latest round comes
+        with a stale round, which the gate reports first; the check here is kept so the function is right on its own
+        (stage review R1 FND-017, N-07)."""
+        newest = self.newest_by_role.get(a.approval_role)
         rv = self.latest
-        return (a is not None and rv is not None and self.independent_now and a.decision == "APPROVED" and not a.stale
+        return (newest is not None and newest.id == a.id and rv is not None and a.review_id == rv.id
+                and self.independent_now and a.decision == "APPROVED" and not a.stale
                 and a.approver_id not in rv.author_ids and a.approver_id not in self.authors)
+
+    def approved_by(self, role: str) -> bool:
+        """The newest record of ``role`` on the latest round counts now (``counts``)."""
+        a = self.newest_by_role.get(role)
+        return a is not None and self.counts(a)
 
     def rejected_roles(self) -> list[str]:
         return [r for r in APPROVAL_ROLES if r in self.newest_by_role and self.newest_by_role[r].decision == "REJECTED"]
@@ -256,11 +265,12 @@ class ReviewServiceImpl:
             return _rounds(c, revision, subject_id)
 
     def list_approvals(self, ctx: CallContext, revision: UUID, subject_id: UUID | None = None) -> list[Approval]:
-        """Approval records, oldest first, each with its stale flag. Timeout: 5 s. Errors: REVISION_NOT_FOUND."""
+        """Approval records, oldest first, each with its stale flag and whether the gate counts it now. Timeout: 5 s.
+        Errors: REVISION_NOT_FOUND."""
         ctx.with_budget(5).check("list_approvals")
         with self._uow() as c:
             _visible(c, revision)
-            return _approvals(c, revision, subject_id)
+            return _counted(c, revision, _approvals(c, revision, subject_id))
 
     # ------------------------------------------------------------------ writes (RECORD rows)
     def create_review(self, ctx: CallContext, revision: UUID, subject_kind: str, subject_id: UUID, round_no: int,
@@ -351,10 +361,16 @@ class ReviewServiceImpl:
                       (self.tenant, aid, revision, subject_kind, subject_id, review_id, approver, approval_role,
                        decision, rationale))
             _audit(c, self.tenant, ctx, f"RECORD_APPROVAL_{decision}", "APPROVAL_RECORD", aid)
-            return next(a for a in _approvals(c, revision, subject_id) if a.id == aid)
+            return next(a for a in _counted(c, revision, _approvals(c, revision, subject_id)) if a.id == aid)
 
 
 # ---------------------------------------------------------------------- helpers
+def _counted(c, revision: UUID, approvals: list[Approval]) -> list[Approval]:
+    """Each approval with ``counts_now`` from the gate's own rule (``SubjectState.counts``; N-15)."""
+    states = subject_states(c, revision)
+    return [replace(a, counts_now=a.subject_id in states and states[a.subject_id].counts(a)) for a in approvals]
+
+
 def _human(ctx: CallContext, what: str) -> None:
     if ctx.actor.kind == ActorKind.AI:                            # ADR-089 §8: the Human Gate is a person's
         raise PortError("STATUS_NOT_PERMITTED", f"an AI actor cannot {what} through this route")

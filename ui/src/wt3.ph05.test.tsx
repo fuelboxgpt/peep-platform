@@ -66,6 +66,11 @@ const round = (over: Record<string, unknown> = {}) => {
     summary: "FIXTURE summary", findings: [], reviewed_at: "2026-12-16T02:00:00Z", ...over };
   return { independent_now: r.independent, ...r };        // independent now unless the case says otherwise (PR-002)
 };
+const approval = (over: Record<string, unknown> = {}) => ({ id: "f0f0f0f0-f0f0-4f0f-8f0f-f0f0f0f0f0f0", revision_id: RID,
+  subject_kind: "REQUIREMENT", subject_id: REQ, review_id: REV1, approver_id: PLAIN, approval_role: "APPROVER", decision: "APPROVED",
+  rationale: null, decided_at: "2026-12-16T03:00:00Z", stale: false, counts_now: true, ...over });
+const approvedBoard = (latest = 1) => board({ stages: board().stages.map((st) => ({ ...st,
+  items: st.items.map((i) => ({ ...i, review_state: "APPROVED", latest_round: latest })) })) });
 const variant = (over: Record<string, unknown> = {}) => ({ variant_id: VID, product_id: PID, variant_code: "V1",
   compliance_profile: "GENERAL_PE", asil_level: null, profile_decision_ref: null, ...over });
 const NOT_BUILT: [number, unknown] = [501, { code: "NOT_IMPLEMENTED", status: 501, detail: "FIXTURE not built" }];
@@ -410,6 +415,26 @@ describe("review and sign-off", () => {
     expect(screen.queryByText("Not independent now")).toBeNull();
     expect(screen.queryByText("Independent when recorded")).toBeNull();
   });
+  it("N-15: Mode B, a sign-off the gate no longer counts is marked in the sign-off list and the work-product list", async () => {
+    serve({ ...base([round()], approvedBoard()), [`/revisions/${RID}/approvals`]: [200, page([
+      approval({ counts_now: false }), approval({ id: "f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1", approval_role: "SAFETY_MANAGER" })])] });
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    const table = await screen.findByRole("table", { name: "Sign-offs" });
+    const [approver, safety] = within(table).getAllByRole("row").slice(1) as [HTMLElement, HTMLElement];
+    expect(within(approver).getByText("Approved")).toBeTruthy();
+    expect(within(approver).getByText("Sign-off does not count now")).toBeTruthy();
+    expect(within(safety).queryByText("Sign-off does not count now")).toBeNull();
+    const list = screen.getByRole("table", { name: "Work products" });
+    expect(within(list).getByText("Sign-off does not count now")).toBeTruthy();
+  });
+  it("N-15: Mode A shows no 'does not count' mark (no release gate)", async () => {
+    serve({ ...base([round()], board({ compliance_profile: "GENERAL_PE", asil_level: null, release_blockers: [],
+      stages: approvedBoard().stages })), [`/revisions/${RID}/approvals`]: [200, page([approval({ counts_now: false })])] });
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    const table = await screen.findByRole("table", { name: "Sign-offs" });
+    expect(within(table).getByText("Approved")).toBeTruthy();
+    expect(screen.queryByText("Sign-off does not count now")).toBeNull();
+  });
   it("UNKNOWN profile: the page never says Mode A and does not offer self-approval", async () => {
     serve(base([round()], board({ compliance_profile: null, asil_level: null,
       release_blockers: ["PROFILE_UNKNOWN: FIXTURE profile not set"] })));
@@ -434,7 +459,7 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     [`/revisions/${RID}`]: [200, revision()] as Hit, [`/variants/${VID}`]: [200, variant()] as Hit,
     [`/revisions/${RID}/requirements`]: [200, page([])] as Hit, "/session": [200, session] as Hit,
     [`/revisions/${RID}/assumptions-of-use`]: [200, page([])] as Hit, [`/revisions/${RID}/reviews`]: [200, page([])] as Hit,
-    "/memberships": members(["APPROVER"]), ...over });
+    [`/revisions/${RID}/approvals`]: [200, page([])] as Hit, "/memberships": members(["APPROVER"]), ...over });
   const unknownBoard = () => board({ compliance_profile: null, asil_level: null,
     release_blockers: ["PROFILE_UNKNOWN: FIXTURE profile and ASIL level not set", "NOT_REVIEWED: FIXTURE-REQ-1"] });
 
@@ -642,6 +667,33 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/reviews`)).toBe(true));
     expect(within(stages).getAllByText("Approved").length).toBeGreaterThan(0);
     expect(within(stages).queryByText("Not independent now")).toBeNull();
+  });
+  it("N-15: the board marks an Approved work product whose current sign-off the gate no longer counts", async () => {
+    const REV0 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    serve(vpage(approvedBoard(2), { [`/revisions/${RID}/reviews`]: [200, page([round({ round: 2 }), round({ id: REV0, round: 1 })])],
+      [`/revisions/${RID}/approvals`]: [200, page([
+        approval({ id: "f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2", review_id: REV0, counts_now: false }),   // older round: not this
+        approval({ counts_now: true }),
+        approval({ id: "f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f3f3", approval_role: "SAFETY_MANAGER", counts_now: false })])] }));
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    const req = within(stages).getAllByRole("listitem").find((el) => el.tagName === "LI" && el.textContent?.includes("FIXTURE-REQ-1")) as HTMLElement;
+    expect(within(req).getByText("Approved")).toBeTruthy();
+    expect(await within(req).findByText("Sign-off does not count now")).toBeTruthy();
+  });
+  it("N-15: no board mark when the newest sign-off of each role on the latest round counts", async () => {
+    const REV0 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const calls = serve(vpage(approvedBoard(2), { [`/revisions/${RID}/reviews`]: [200, page([round({ round: 2 }), round({ id: REV0, round: 1 })])],
+      [`/revisions/${RID}/approvals`]: [200, page([
+        approval({ id: "f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2", review_id: REV0, counts_now: false }),
+        approval({ id: "f4f4f4f4-f4f4-4f4f-8f4f-f4f4f4f4f4f4", counts_now: false, decided_at: "2026-12-16T02:30:00Z" }),
+        approval({ counts_now: true })])] }));               // the newer APPROVER record supersedes the older one
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/approvals`)).toBe(true));
+    await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/reviews`)).toBe(true));
+    expect(within(stages).getAllByText("Approved").length).toBeGreaterThan(0);
+    expect(within(stages).queryByText("Sign-off does not count now")).toBeNull();
   });
   it("no assumptions of use on a design that is not SEooC", async () => {
     serve(vpage(board()));

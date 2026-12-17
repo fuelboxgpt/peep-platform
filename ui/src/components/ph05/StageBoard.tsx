@@ -1,9 +1,10 @@
 // PH-05 (WT-3): the V-model stage board. Seven stages from VModelBoardOut, drawn as a V: the specification arm goes
 // down on the left, V-IMPL is the point, the verification arm goes up on the right. Pairing comes from the board's
 // own `verified_by` (ADR-089 §2a); the page does not restate it.
-import { V_STAGES, type ReviewRound, type VModelBoard, type VModelItem, type VModelStage, type VStage } from "../../api";
+import { V_STAGES, type Approval, type ReviewRound, type VModelBoard, type VModelItem, type VModelStage, type VStage } from "../../api";
 import { href } from "../../route";
-import { asilText, NotIndependentNowBadge, notIndependentNow, ReviewStateBadge, rulesOf } from "./shared";
+import { asilText, NotIndependentNowBadge, notIndependentNow, ReviewStateBadge, rulesOf, SignOffNotCountingBadge,
+  signOffNotCountingNow } from "./shared";
 
 const STAGE_NAME: Record<VStage, string> = {
   "V-REQ": "Requirements", "V-ARCH": "Architecture", "V-DESIGN": "Detailed design", "V-IMPL": "Implementation",
@@ -32,11 +33,14 @@ export function boardProblem(board: VModelBoard): string | null {
     : `PEEP sent the stages "${got}"; the contract is "${V_STAGES.join(", ")}". The board below shows what was sent.`;
 }
 
-/** `rounds`: the design's review rounds (GET /revisions/{id}/reviews), for the "not independent now" mark (PR-002). */
-export function StageBoard({ board, rounds }: { board: VModelBoard; rounds?: ReviewRound[] | null }) {
+/** `rounds`, `approvals`: the design's review rounds and sign-offs (GET …/reviews, …/approvals), for the "not
+ *  independent now" (PR-002) and "sign-off does not count now" (N-15, Mode B only) marks. */
+export function StageBoard({ board, rounds, approvals }: { board: VModelBoard; rounds?: ReviewRound[] | null;
+  approvals?: Approval[] | null }) {
   const problem = boardProblem(board);
   const notNow = notIndependentNow(rounds);
   const modeB = rulesOf(board.compliance_profile) !== "A";           // UNKNOWN: a missing ASIL is said as in Mode B
+  const notCounting = modeB ? signOffNotCountingNow(rounds, approvals) : new Set<string>();
   return (
     <>
       {problem && <div className="banner warn" role="alert">{problem}</div>}
@@ -56,7 +60,7 @@ export function StageBoard({ board, rounds }: { board: VModelBoard; rounds?: Rev
               {stage.items.length === 0
                 ? <p className="muted small">No work products tagged to this stage.</p>
                 : <ul>{stage.items.map((i) => <Item key={i.entity_id} item={i} revisionId={board.revision_id} modeB={modeB}
-                  notNow={notNow.has(i.entity_id)} />)}</ul>}
+                  notNow={notNow.has(i.entity_id)} notCounting={notCounting.has(i.entity_id)} />)}</ul>}
             </section>
           );
         })}
@@ -65,7 +69,8 @@ export function StageBoard({ board, rounds }: { board: VModelBoard; rounds?: Rev
   );
 }
 
-function Item({ item, revisionId, modeB, notNow }: { item: VModelItem; revisionId: string; modeB: boolean; notNow: boolean }) {
+function Item({ item, revisionId, modeB, notNow, notCounting }: { item: VModelItem; revisionId: string; modeB: boolean;
+  notNow: boolean; notCounting: boolean }) {
   return (
     <li>
       <span><span className="wp-label">{item.label}</span> <span className="muted small mono">{item.entity_kind}</span></span>
@@ -83,6 +88,7 @@ function Item({ item, revisionId, modeB, notNow }: { item: VModelItem; revisionI
             ⚠ {item.suspect_links_out} suspect out</span>)}
         <ReviewStateBadge state={item.review_state} />
         {notNow && <NotIndependentNowBadge />}
+        {notCounting && <SignOffNotCountingBadge />}
         {item.latest_round !== null && <span className="muted">round {item.latest_round}</span>}
         <a href={href.reviews(revisionId, item.entity_id)}>Review and sign-off</a>
       </span>

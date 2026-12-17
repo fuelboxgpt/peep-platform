@@ -1,6 +1,6 @@
 // PH-05 (WT-3) shared pieces: plain names of the locked value sets, the mode badge, and how a refusal is shown.
 import "./ph05.css";
-import { ApiError, type AsilLevel, type ComplianceProfile, type ReviewRound, type ReviewState } from "../../api";
+import { ApiError, type AsilLevel, type ComplianceProfile, type Approval, type ReviewRound, type ReviewState } from "../../api";
 import { ErrorBox } from "../../common";
 
 /** Mode A / Mode B are the names of ADR-089 §4; the stored value is shown beside them, never replaced. */
@@ -58,6 +58,30 @@ export function notIndependentNow(rounds: ReviewRound[] | null | undefined): Set
     if (!seen || r.round > seen.round) latest.set(r.subject_id, r);
   }
   return new Set([...latest.values()].filter((r) => r.independent && !r.independent_now).map((r) => r.subject_id));
+}
+
+/** The work products whose current sign-off the Mode B gate no longer counts: on the latest round, the newest record of
+ *  a role is APPROVED, not stale, and PEEP says it does not count now (`counts_now`; e.g. the approver has since written
+ *  the work product or its ASIL, A-53). Owner answer (a) to PH-05-STAGE-R1-FIX1 N-15, 2026-12-18. A stale sign-off is
+ *  left out (the review state already says STALE). Lists not read: no mark. */
+export function signOffNotCountingNow(rounds: ReviewRound[] | null | undefined,
+  approvals: Approval[] | null | undefined): Set<string> {
+  const latest = new Map<string, ReviewRound>();
+  for (const r of rounds ?? []) {
+    const seen = latest.get(r.subject_id);
+    if (!seen || r.round > seen.round) latest.set(r.subject_id, r);
+  }
+  const newest = new Map<string, Approval>();                    // subject + role → newest record on the latest round
+  for (const a of [...(approvals ?? [])].sort((x, y) => x.decided_at.localeCompare(y.decided_at))) {
+    if (a.review_id !== null && a.review_id === latest.get(a.subject_id)?.id) newest.set(a.subject_id + " " + a.approval_role, a);
+  }
+  return new Set([...newest.values()].filter((a) => a.decision === "APPROVED" && !a.stale && !a.counts_now).map((a) => a.subject_id));
+}
+
+export function SignOffNotCountingBadge() {
+  return <span className="badge st bad" title={"PEEP's Mode B release check does not count this sign-off now: the signer has " +
+    "since created or changed the work product or its ASIL, the review round is not independent now, or a newer record or " +
+    "round replaced it. The release-blocker list says which."}>Sign-off does not count now</span>;
 }
 
 export function NotIndependentNowBadge() {
