@@ -35,6 +35,15 @@ def _profile(compliance_profile: str, asil_level: str | None) -> None:
                         details={"field": "asil_level"})
 
 
+def _people(c, tenant: UUID) -> None:
+    """Mode B needs two or more people (ADR-092 §2.3; OWNER-ANSWERS-R1 A-19, A-22): only members whose user account is
+    recorded as PERSON count (MOD-01's helper ``platform.person_member_count``). Also a database rule (migration 0029)."""
+    n = c.execute("SELECT platform.person_member_count(%s)", (tenant,)).fetchone()[0]
+    if n < 2:
+        raise PortError("MODE_B_NEEDS_TWO_MEMBERS", f"Mode B needs two or more people: this install has {n} member(s) "
+                        "who are people. Add members before choosing AUTOMOTIVE_ISO26262_ASPICE", details={"people": n})
+
+
 def _text(value: str, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise PortError("REQ_SCHEMA_INVALID", f"{field} must be a non-blank string", details={"field": field})
@@ -143,6 +152,8 @@ class WorkspaceServiceImpl:
         def run(c):
             if not c.execute("SELECT 1 FROM ws.product WHERE product_id = %s", (product_id,)).fetchone():
                 raise PortError("RESOURCE_NOT_FOUND", f"product {product_id} not found")
+            if compliance_profile == "AUTOMOTIVE_ISO26262_ASPICE":
+                _people(c, self.tenant)
             vid = uuid.uuid4()
             c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, "
                       "compliance_profile, asil_level) VALUES (%s,%s,%s,%s,%s,%s)",
@@ -176,6 +187,10 @@ class WorkspaceServiceImpl:
         if decision_ref is not None and not _DECISION_REF.match(decision_ref):
             raise PortError("REQ_SCHEMA_INVALID", "decision_ref must be ADR-nnn or DR-nnn", details={"field": "decision_ref"})
         with self._uow() as c:
+            cur = c.execute("SELECT compliance_profile FROM ws.product_variant WHERE variant_id = %s",
+                            (variant_id,)).fetchone()
+            if cur and compliance_profile == "AUTOMOTIVE_ISO26262_ASPICE" and cur[0] != compliance_profile:
+                _people(c, self.tenant)
             # decision_ref None keeps the stored reference; the trigger refuses Mode B -> Mode A without a new one
             row = c.execute(f"UPDATE ws.product_variant SET compliance_profile = %s, asil_level = %s, "
                             f"profile_decision_ref = coalesce(%s, profile_decision_ref) WHERE variant_id = %s "

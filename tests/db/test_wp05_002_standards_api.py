@@ -20,7 +20,7 @@ from peep.shared.canonical import sha256_hex
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
-from .api_support import Stack, problem
+from .api_support import Stack, problem, two_people
 
 pytestmark = pytest.mark.db
 
@@ -33,12 +33,23 @@ def publish(s: Stack):
         return standards.publish_shipped_standards(c, tenant_id=s.tenant, publisher=s.identity.user_id)
 
 
-@pytest.fixture
-def stack(database):
+def _published(database: str) -> Stack:
     s = Stack(database, uuid.uuid4().hex[:6], publish=False)
     assert s.call("GET", "/standards", 200) == {"items": [], "next_cursor": None}      # nothing loaded: an empty list
     assert [p.action for p in publish(s)] == ["PUBLISHED", "PUBLISHED"]
     return s
+
+
+@pytest.fixture
+def stack(database):
+    return _published(database)
+
+
+@pytest.fixture
+def private_stack(private_database):
+    """The same install in a database of the test's own: for a test that names every package row it can see (SYSTEM
+    packages published by other tests of the session persist and are visible to every tenant)."""
+    return _published(private_database)
 
 
 def test_standard_packages_are_listed_read_and_tenant_isolated(stack, database):
@@ -76,7 +87,10 @@ def test_standard_packages_are_listed_read_and_tenant_isolated(stack, database):
     problem(other.client.get("/api/v1/standards/iso26262/1.0.0"), 404, "RESOURCE_NOT_FOUND")
 
 
-def test_standard_publication_is_idempotent_immutable_and_checked(stack):
+def test_standard_publication_is_idempotent_immutable_and_checked(private_stack):
+    """Own database (review WP-05-001-CORE R2 FND-017): the two exact-list assertions below see only this install's
+    rows, so they do not depend on which tests ran before on the same worker."""
+    stack = private_stack
     assert [p.action for p in publish(stack)] == ["ALREADY_PUBLISHED", "ALREADY_PUBLISHED"]
     changed = copy.deepcopy(load_file(ISO))
     changed["title"] = "FIXTURE changed title"
@@ -126,6 +140,7 @@ def test_standard_package_is_pinned_in_lockfile_section_a_of_a_variant_revision(
     prj = stack.call("POST", "/projects", 201, json={"project_code": f"P-{uuid.uuid4().hex[:6]}", "name": "FIXTURE"})
     prd = stack.call("POST", "/products", 201, json={"project_id": prj["project_id"], "product_code": "BMS",
                                                      "name": "FIXTURE"})["product_id"]
+    two_people(stack)                                    # Mode B needs two people (A-19, A-22; FIXTURE)
     var = stack.call("POST", f"/products/{prd}/variants", 201, json={
         "variant_code": "BMS", "compliance_profile": "AUTOMOTIVE_ISO26262_ASPICE", "asil_level": "ASIL_D"})["variant_id"]
     rev = uuid.UUID(stack.call("POST", f"/variants/{var}/revisions", 201, json={})["revision_id"])

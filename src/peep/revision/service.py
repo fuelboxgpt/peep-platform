@@ -224,6 +224,15 @@ class RevisionServiceImpl:
         with as_module(c, "peep_wp5"):                                # WP5's analysis plan (S2-METH)
             wp5_port.copy_rows(c, self.tenant, source, target, id_map)
         copy_table(c, "wp2.lockfile_method_pin", "binding_key", source, target, id_map)   # section C, after WP5's rows
+        # PH-05 (review FND-001 b; ADR-092 §2.2, §2.5): MOD-14's rows after every module's registry rows — SEooC
+        # assumptions of use, work-product tags, authors (INHERITED), trace links with their suspect marks
+        from peep.revision import trace, vmodel
+        # A-32: a child that is no longer a SEooC keeps the parent's assumptions of use as records flagged for review
+        seooc = c.execute("SELECT platform.revision_asil_level(%s,%s)", (self.tenant, target)).fetchone()[0] == "SEooC"
+        copy_table(c, "wp2.assumption_of_use", "key", source, target, id_map,
+                   rewrite=lambda col, v: (v or not seooc) if col == "flagged_for_review" else v)
+        vmodel.copy_rows(c, source, target, id_map)
+        trace.copy_rows(c, self.tenant, source, target, id_map)
         ctx.check("create_draft")
         self._verify_copy(c, source, target)
 
@@ -431,6 +440,13 @@ class RevisionServiceImpl:
         p1 = self._p1_plan(c, revision, p1)
         if release:
             p1 = self._p1_release(c, revision, p1)
+            # PH-05 WT-1 (ADR-089 §4): in Mode B a suspect link, a missing accepted review or a missing independent
+            # approval blocks the RELEASE freeze. Reported under P1 (the precondition set P1–P9 is fixed by migration
+            # 0001); Mode A adds nothing.
+            from peep.revision import vmodel
+            gate = [f"MODE_B_GATE: {b}" for b in vmodel.release_blockers(c, self.tenant, revision)]
+            if gate:
+                p1 = PreconditionResult("P1", False, tuple(p1.findings) + tuple(gate))
         ctx.check("request_freeze")
         out = [(p1, True), (self._p2(c, revision), True)]
         with as_module(c, "peep_wp4a"):
@@ -535,8 +551,20 @@ class RevisionServiceImpl:
         stored = doc["header"]["lockfile_hash"]
         if lockfile.lockfile_hash(doc["header"], lockfile.body(doc)) != stored:
             f.append("lockfile_hash differs from a recomputation of the stored sections")
-        if ("E" in doc) != (doc["header"]["lockfile_schema"] == "peep-lockfile/0.2"):     # DR-062: E exactly in 0.2
-            f.append(f"section E is {'present' if 'E' in doc else 'absent'} in a {doc['header']['lockfile_schema']} lockfile")
+        schema = doc["header"]["lockfile_schema"]
+        if ("E" in doc) != (schema in lockfile.WITH_E):          # DR-062: E exactly in 0.2 and 0.3 (ADR-092)
+            f.append(f"section E is {'present' if 'E' in doc else 'absent'} in a {schema} lockfile")
+        # ADR-092 §2.1: a 0.3 pin equals the revision's own values; a lockfile without a pin is accepted only while the
+        # revision's profile is still UNKNOWN (A-21, A-29): once it is known — from draft creation, or set by an APPROVER
+        # after the submit — the revision is re-submitted so the lockfile carries the pin
+        own = lockfile.own_profile(c, revision)
+        if schema == lockfile.LOCKFILE_SCHEMA:
+            pin = (doc["header"].get("compliance_profile"), doc["header"].get("asil_level"))
+            if pin != own:
+                f.append(f"the lockfile pin {pin[0]} / {pin[1]} differs from the revision's profile {own[0]} / {own[1]}")
+        elif schema == lockfile.UNPINNED_SCHEMA and own[0] is not None:
+            f.append(f"a {schema} lockfile carries no compliance pin, but the revision's profile is known ({own[0]}); "
+                     f"return and re-submit it so the lockfile is {lockfile.LOCKFILE_SCHEMA} with the pin (A-29)")
         if not doc["A"]:
             f.append("section A is empty")
         pinned_ids = set()

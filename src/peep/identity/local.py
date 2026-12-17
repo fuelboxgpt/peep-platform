@@ -87,8 +87,9 @@ def bootstrap(conn: psycopg.Connection, cfg: LocalIdentityConfig) -> bool:
             c.execute("INSERT INTO platform.organisation (tenant_id, organisation_id, name) VALUES (%s,%s,%s)",
                       (cfg.tenant_id, cfg.organisation_id, cfg.organisation_name))
         if not user:
-            c.execute("INSERT INTO platform.user_account (user_id, display_name, auth_mode) VALUES (%s,%s,%s)",
-                      (cfg.user_id, cfg.windows_user, AUTH_MODE))
+            # the account belongs to the tenant of the install that creates it (A-31; N-17)
+            c.execute("INSERT INTO platform.user_account (user_id, display_name, auth_mode, home_tenant_id) "
+                      "VALUES (%s,%s,%s,%s)", (cfg.user_id, cfg.windows_user, AUTH_MODE, cfg.tenant_id))
     return True
 
 

@@ -700,7 +700,7 @@
       },
       "AssumptionOfUseIn": {
         "additionalProperties": false,
-        "description": "``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety\nelement out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a\nrevision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise). Mode B: a write by a user\nwithout the AUTHOR role is refused (403 ``APPROVAL_POLICY_VIOLATION``; A-24, ADR-092 §2.2).",
+        "description": "``POST /revisions/{revision_id}/assumptions-of-use`` and ``PUT …/{aou_id}``: one assumption of use of a safety\nelement out of context, recorded for the safety requirement it supports (ADR-089 §4; ADR-090 Q-2). Only on a\nrevision whose pinned ASIL level is SEooC (409 ``SEOOC_ASSUMPTION_REFUSED`` otherwise). Mode B: a write or delete by\na user without the AUTHOR role is refused (403 ``APPROVAL_POLICY_VIOLATION``; A-24, A-30, ADR-092 §2.2).",
         "properties": {
           "key": {
             "pattern": "^AOU-[A-Z0-9][A-Z0-9_.-]{0,62}$",
@@ -740,6 +740,11 @@
             "title": "Created By",
             "type": "string"
           },
+          "flagged_for_review": {
+            "description": "True for an assumption of use copied into a child draft whose ASIL level is no longer SEooC: kept as a record, flagged for review, never changed there, only deleted (OWNER-ANSWERS-R1 A-32; ADR-092 §2.5)",
+            "title": "Flagged For Review",
+            "type": "boolean"
+          },
           "id": {
             "description": "Entity id (kind ASSUMPTION_OF_USE)",
             "format": "uuid",
@@ -772,7 +777,8 @@
           "requirement_id",
           "statement",
           "created_by",
-          "created_at"
+          "created_at",
+          "flagged_for_review"
         ],
         "title": "AssumptionOfUseOut",
         "type": "object"
@@ -7345,7 +7351,7 @@
       },
       "TraceConfirmationIn": {
         "additionalProperties": false,
-        "description": "Clears a suspect mark. ``change_id`` must be the link's ``suspect_change_id``; in Mode B the caller holds REVIEWER\nor SAFETY_MANAGER and is not the user who made the change.",
+        "description": "Clears a suspect mark. ``change_id`` must be the link's ``suspect_change_id``; in Mode B the caller holds REVIEWER\nor SAFETY_MANAGER and changed the source not since the link was last confirmed (A-37).",
         "properties": {
           "change_id": {
             "format": "uuid",

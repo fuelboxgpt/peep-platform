@@ -134,12 +134,16 @@ class AssignmentServiceImpl:
     @staticmethod
     def _editable(c, ctx: CallContext, revision: UUID) -> None:
         editable(c, ctx, revision)
+        with as_module(c, "peep_wp2"):
+            wp2.require_author(c, revision, ctx.actor.id, "assigning components")              # A-30, A-38
 
     def assign(self, ctx: CallContext, revision: UUID, path: str, component_revision: UUID,
                multiplicity: int = 1) -> AssignmentInfo:
         """Assign (or re-assign) ``component_revision`` to the position ``path`` with ``multiplicity`` parallel devices."""
         ctx.with_budget(10).check("assign_component")
         with self._uow() as c:
+            with as_module(c, "peep_wp2"):
+                wp2.require_author(c, revision, ctx.actor.id, "assigning components")          # A-30, A-38
             assign_position(c, self.tenant, ctx, revision, path, component_revision, multiplicity)
             return self._one(c, revision, path)
 

@@ -139,6 +139,7 @@ class ParameterServiceImpl:
     def _editable(c, revision: UUID, ctx: CallContext) -> None:
         with as_module(c, "peep_wp2"):                          # WP2 owns the revision state (PR-S1-104)
             wp2.require_draft(c, revision)
+            wp2.require_author(c, revision, ctx.actor.id, "changing parameters")                 # A-30, A-38
             wp2.claim_edit(c, revision, ctx.expected_version)   # N-115 edit check
 
     @staticmethod
