@@ -125,7 +125,7 @@ the coordinating session. Recorded by `PH-05-RECORDS-6`.
 | ID | Finding | Question | Owner's answer |
 |---|---|---|---|
 | A-41 | D-12 (`tasks/PH-05/WT-4-RESULT.md`) | Which S5 items belong to PH-05? | **None of S5-LOCKE, S5-MIG, S5-HARD; they stay PLANNED under S5. PH-05 is its own phase.** |
-| A-42 | Session report §5 | Work-package ID for WT-4 | **`WP-05-004-DASHBOARD`** (WT-1 = `WP-05-001-CORE`, WT-2 = `WP-05-002-STANDARDS`, WT-3 = `WP-05-003-UI`). Existing folders and branches are not renamed; the mapping is recorded. |
+| A-42 | Session report §5 | Work-package ID for WT-4 | **SUPERSEDED by A-51** (withdrawn; it was offered without checking ADR-093). As first given: **`WP-05-004-DASHBOARD`** (WT-1 = `WP-05-001-CORE`, WT-2 = `WP-05-002-STANDARDS`, WT-3 = `WP-05-003-UI`). Existing folders and branches are not renamed; the mapping is recorded. |
 | A-43 | Session report §6 item 1 | Naming rule for tasks and fix branches | **Rule A**: one ID per task, fixed before building; branch `task/<ID>`, folder `tasks/<ID>`, PR title `<ID>: ...`, review files `REV-<ID>-R<n>.md`; fix rounds before merge stay on `task/<ID>`; fixes after merge or from a stage review get their own ID `<PARENT>-FIX<n>` (e.g. `PH-05-STAGE-R1-FIX1`). |
 | A-44 | WP-05-001-CORE and WP-05-003-UI `DECISIONS.md` | The PROPOSED author decisions | **Approved as built (option a)**: WP-05-001-CORE N-03, N-06, N-10, N-11, N-13 … N-24; WP-05-003-UI N-10 … N-15. |
 | A-45 | A-34; WP-05-001-CORE N-02 | The 14 content kinds without a change producer | **Build them as a new work package in the next phase, not PH-05.** PH-05 closes with a Mode B release blocked, as A-34 says. |
@@ -134,10 +134,9 @@ the coordinating session. Recorded by `PH-05-RECORDS-6`.
 | A-48 | Hands-on testing: a `LOCAL_SINGLE_USER` install can never hold AUTHOR / REVIEWER / APPROVER / SAFETY_MANAGER (the install command grants only ADMINISTRATOR; A-03 forbids changing one's own roles) | Fix now or later? | **Fix in PH-05 now as task `WP-05-001-CORE-FIX1`**: a new install command `python -m peep.identity.install roles --roles ...` (run on the PC, never by the API), allowed only for `LOCAL_SINGLE_USER` with exactly one account in the tenant; recorded in `role_change` and audit. A-03 unchanged for the API; A-22 two-person Mode B approval still cannot pass on a single-user install, by design. |
 | A-49 | PH-05 stage review | When does round 1 run? | **After `WP-05-001-CORE-FIX1` and `PH-05-TESTGAP` are merged into `dev/PH-05`.** |
 | A-50 | A-48 (`WP-05-001-CORE-FIX1`) needs a database change | How is it built? | **A new forward-only migration 0030** adding `role_change` record type `INSTALL_ROLES` (no changer), allowed only when the tenant has exactly one account signing in `LOCAL_SINGLE_USER` (exactly one = accounts with `home_tenant_id` = tenant plus any other members, total 1); the command also checks `PEEP_AUTH_MODE` and the account's `auth_mode`; existing rules kept (an APPROVER / ADMINISTRATOR left, A-26); 0029, `INSTALL`, `MEMBER` and A-03 untouched. |
+| A-51 | A-42 clashes with ADR-093 (`OPS-001-DASHBOARD`), shown to the owner by the coordinating session | Which ID does WT-4 carry? | **`OPS-001-DASHBOARD` stands. ADR-093 stands; A-42 (WT-4 = `WP-05-004-DASHBOARD`) is withdrawn.** |
 
-Where recorded: A-42 in `register_data.LEGACY_MAP` and `OI-215`; A-41 in `OI-214`; A-43 as ADR-094
-(`docs/adr/ADR-094-TASK-ID-NAMING-RULE.md`); A-44 in the two `DECISIONS.md` files; A-45 and A-46 in `OI-213`; A-48 in `OI-216`; A-49 in `OI-217`; A-50 in `OI-218`.
-Discrepancy recorded, not resolved (CLAUDE.md): ADR-093 (APPROVED the same day) names the dashboard
-`OPS-001-DASHBOARD`, a cross-phase ID with `WT-4-DASHBOARD` as alias, and `tools/orchestrator/id_map.json` maps node
-`WT-4` to it; A-42 gives WT-4 `WP-05-004-DASHBOARD`. How the two IDs relate is for the owner (`OI-215`); the ID map
-under `tools/orchestrator/` is not changed by this records-only task.
+Where recorded: A-41 in `OI-214`; A-42 and A-51 in `OI-215` (WT-4 maps to `OPS-001-DASHBOARD` only, ADR-093; the
+`WP-05-004-DASHBOARD` row of `register_data.LEGACY_MAP` added for A-42 was removed); A-43 as ADR-094
+(`docs/adr/ADR-094-TASK-ID-NAMING-RULE.md`); A-44 in the two `DECISIONS.md` files; A-45 and A-46 in `OI-213`; A-48 and
+A-50 in `OI-216`, `OI-218` and ADR-095 (`docs/adr/ADR-095-INSTALL-ROLES-SINGLE-USER.md`); A-49 in `OI-217`.

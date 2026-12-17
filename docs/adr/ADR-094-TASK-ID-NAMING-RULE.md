@@ -47,8 +47,9 @@ answer as relayed; nothing is inferred about them here.
 - The Control Tower ID map (`tools/orchestrator/id_map.json`) already treats `<alias>-FIX<n>` and `REV-<alias>-R<n>`
   as subtasks of the task that owns `<alias>`; a `<PARENT>-FIX<n>` task after a merge is a task of its own under this
   rule. Whether the map lists such tasks separately is left to the next tooling task (ADR-093 scope).
-- The owner's answer of the same day gives the dashboard wave `WT-4` the work-package ID `WP-05-004-DASHBOARD`
-  (A-42); see the discrepancy noted there with ADR-093.
+- Rule A applies to `OPS-<NNN>-<TOPIC>` tasks of ADR-093 too: branch `task/<OPS ID>`, folder `tasks/<OPS ID>/`,
+  pull request title `<OPS ID>: …`, review files `REV-<OPS ID>-R<n>.md`, fixes after a merge `<OPS ID>-FIX<n>`.
+  The dashboard keeps the ID `OPS-001-DASHBOARD` (ADR-093; owner answer A-51, which withdrew A-42).
 
 ## 5. Evidence
 
