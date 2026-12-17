@@ -4,18 +4,23 @@ Last updated: 2026-12-16 night. Round-1 reviews are done, the owner has answered
 amendment A1 are in flight. `dev/PH-05` is at `b819dfb` plus this handoff.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-17 evening: all PH-05 task PRs merged into `dev/PH-05`; stage review R1 running
+## 0-now. State at 2026-12-17 ~18:30 IST: all PH-05 task PRs merged into `dev/PH-05` (head `ad41fa8`); stage review NOT done
 
-- Merged into `dev/PH-05` (head `48f3180` at writing): PR 85 WP-05-002 standards, PR 87 dashboard fix, PR 84 amendment A1
-  (ADR-092), PR 92 records, PR 90 WP-05-001 core (3 review rounds, A-01..A-40 built), PR 83 WP-05-003 UI (fix round 3, no
-  third review; owner chose "merge now").
-- Running: PH-05 stage review round 1 (`tasks/PH-05/STAGE-REVIEW-R1.md`, review branch `rev/PH-05-STAGE-R1`).
-- Next: read the stage review; fix rounds if REWORK; then the pull request `dev/PH-05` to `main` (owner merges).
+- Merged into `dev/PH-05`: PR 85 WP-05-002 standards, PR 87 dashboard fix, PR 84 amendment A1 (ADR-092), PR 92 and 94
+  records, PR 90 WP-05-001 core (3 review rounds, owner answers A-01..A-40 built), PR 83 WP-05-003 UI (fix round 3, owner
+  chose "merge now" without a third review). Dashboard shows WT-1, WT-2, WT-3 at 100%.
+- Stage review R1 was started and then STOPPED by the owner (no review file written). Next session: run `stage-reviewer`
+  (fable) on `dev/PH-05`, round 1, in a fresh worktree; then fix rounds if REWORK; then the pull request `dev/PH-05` to
+  `main` (owner merges). The owner may instead ask for hands-on PEEP testing first.
 - Open follow-ups (not blocking): planted-defect survivors S12 (copy-source check) and S18 (AUTHOR check on applying a
   selection in Mode B) have no tests yet; 14 content kinds have no change producer and keep Mode B release blocked;
   D-12 (which S5 items belong to PH-05) unanswered; WP ID for WT-4 and fix-branch naming rule unanswered; PROPOSED
   decisions N-03, N-06, N-10, N-11, N-13..N-24 (WP-05-001) and N-10..N-15 (WP-05-003) await the owner; `GET /standards`
   is empty until `python -m peep.knowledge.standards` runs; two `test_ops_ci_timeout` cases fail only on the Windows box.
+- Local app: the dev stack (`peep-platform-app-1`, `peep-platform-db-1`) is the owner's; after `git pull` it needs a
+  rebuild/restart to serve the new code (port 8090). Migration 0029 was amended in place by the fix rounds.
+- Cleanup left to do: ~25 old task/review worktrees under `C:\PEEP\worktrees\` and `.claude\worktrees\` (merged work);
+  remove with `git worktree remove` once nothing is needed there.
 - Traps: CI shard 1 once timed out on `tests/db/test_ui01b_api.py::test_tenant_and_system_copies_are_listed_once_and_page_fully`
   (shared standards table); a re-run passed. Regenerate `PEEP_Registers.xlsx` with `build_registers.py` on any binary conflict.
 
