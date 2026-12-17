@@ -1,10 +1,49 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-17 night. PH-05 stage review R1 = REWORK; owner answered A-52 … A-59 (Q-1 open); fix round
-`PH-05-STAGE-R1-FIX1` not started. The owner continues in the cloud. Start at section 0-now.
+Last updated: 2026-12-18 ~05:15 IST. Fix round `PH-05-STAGE-R1-FIX1` merged into `dev/PH-05` (PR #101, merge
+`1694618`, CI green on all jobs incl. `stack`). Next: **PH-05 stage review round 2**. The owner works in the cloud.
+Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-17 night: stage review R1 = REWORK, owner answered all but Q-1; fix round NOT started
+## 0-now. State at 2026-12-18 ~05:15 IST: stage fix round merged; stage review R2 NOT started
+
+**Start here (new cloud session).** Work from `fuelboxgpt/peep-platform`, branch `dev/PH-05` (head `1694618` or later).
+Cloud working rule and test policy: section 0-prev-stage-r1 below (push at step boundaries, `STATUS.md`, one pull
+request per task, full suite only in CI). Cloud workspace notes: clone shallow (`--depth`); make a venv and
+`pip install -e '.[dev]'`; PostgreSQL 16 binaries in `/usr/lib/postgresql/16/bin` (throwaway cluster); Docker Hub is
+blocked, so the container `stack` job runs only in CI; Node and Chrome work for vitest and Playwright against local
+API processes (see `tasks/PH-05-STAGE-R1-FIX1/RESULT_r2.md` for the two-process e2e start). `gh` works through the REST
+API only (`gh api repos/...`), not GraphQL (`gh pr view` fails).
+
+Next steps, in order:
+1. **Stage review R2** (`tasks/PH-05/STAGE-REVIEW-R2.md`): a fresh `stage-reviewer` agent on `dev/PH-05`, checking that
+   R1's findings FND-001 … FND-017 are closed and the whole stage still holds. Owner rule for this phase: one fix round
+   and one review; any further round is put to the owner as a decision.
+2. If PASS (or PASS with Minors): open the pull request `dev/PH-05` → `main`. **The owner merges it.**
+3. Then tooling task `OPS-002-CLOUD-RADAR` (section 0-prev-stage-r1; owner chose: after the fix round).
+
+### What happened on 2026-12-18 (cloud session)
+
+- Owner answers: **A-52 = build the browser test** (recorded in `tasks/PH-05/OWNER-ANSWERS-R1.md`); fix round before
+  OPS-002. All further answers are in `tasks/PH-05-STAGE-R1-FIX1/DECISIONS.md` ("Owner answers" sections): N-01
+  (second app container on CI only for the two-person e2e), N-03, N-04, N-09 (iso26262 `source_ref` fixed in the next
+  package version), N-15 (`counts_now`), N-16 (`needed_for_release`), N-17 ("would not count for a Mode B release
+  check" wording) — all APPROVED; review r2 PR-006 recorded as known limit **OI-223** (drafts copied before 0031 do not
+  carry the parent's ASIL-change authorship; PH-05 test databases only).
+- Built (`tasks/PH-05-STAGE-R1-FIX1/`, RESULT_r1 … r3): `ui/e2e/ph05.spec.ts` (Mode A, Mode B with a second FIXTURE
+  person, SEooC); migration **0031** (ASIL writer is an author, `ASIL_CHANGED`; backfill skips REJECTED designs;
+  `auth_mode` recorded once); Mode B gate blocks on all 14 untracked kinds (A-54); additive API fields
+  `independent_now`, `counts_now`, `needed_for_release` sharing one rule with the release check, and UI marks;
+  `asil_basis` null while UNKNOWN; install command and guide fixes. Register rows OI-219 … OI-223, RC-205 … RC-208.
+- Independent task reviews: r1 REWORK (0031 backfill on REJECTED) → r2 ACCEPT_WITH_OBSERVATIONS → r3 (focused)
+  ACCEPT_WITH_OBSERVATIONS; files `REVIEW_claude_PH-05-STAGE-R1-FIX1_r{1,2,3}.md`. Commit `e01eaeb` ("wip N-17") lacks
+  its tests line (review r3 PR-012; history not rewritten).
+- Owner's dev database: after `docker compose up -d --build` it migrates to `0031`.
+- Next free IDs: migration 0032, OI-224, RC-209, ADR-096.
+- Lesson: a server restart of the cloud session stops background agents; reviewers should write their file as soon as
+  their validation runs are done.
+
+## 0-prev-stage-r1. State at 2026-12-17 night: stage review R1 = REWORK, owner answered all but Q-1; fix round NOT started
 
 **Start here (new session, cloud).** The owner continues in a new cloud chat, not on the Windows PC: "I want
 everything to on cloud not locally." Work from the GitHub repository `fuelboxgpt/peep-platform`, branch `dev/PH-05`.
