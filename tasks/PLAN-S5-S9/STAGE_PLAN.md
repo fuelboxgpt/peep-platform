@@ -161,9 +161,9 @@ Current maxima on `main`: ADR/DR 095, OI-225, RC-208, migration 0031, owner answ
 | OI-143, OI-145, OI-195 | S5-BENCH |
 | OD-006 licence per tool | S6-INTEG (tool registry records the licence status; the audit itself is the owner's) |
 | DR-021…DR-025, OI-150 | S6-SCH / S6-KICAD (card C-1) |
-| DR-023 | S6-BOM (card B-2) |
-| DR-026, DR-027, OD-009 | S7-ALLOC / S7-BUILD / S9-REL (cards D-1, C-3) |
-| DR-028, OD-10 | S8-PCB (card B-3) |
+| DR-023 | S6-BOM (card B-3) |
+| DR-026, DR-027, OD-009 | S7-ALLOC / S7-BUILD / S9-REL (cards C-3, B-5, D-1) |
+| DR-028, OD-10 | S8-PCB (card B-4) |
 | OD-SIM-1 | S8-SIM (card D-2) |
 | DR-032, OD-008, OD-AI-1, OI-077 | S9-AI (card D-3) |
 | OI-082, 086, 087, 131, 141, 142, 146, 157, 158, 167, 168, 172–175, 177, 179, 180, 182–187, 203, 204, 206, 207; OD-07, OD-09; DR-035…037, OD-LIB-1…3 | Not in S5–S9 roadmap scope: post-S9 engineering backlog (card G-1) |
@@ -185,3 +185,10 @@ Current maxima on `main`: ADR/DR 095, OI-225, RC-208, migration 0031, owner answ
 6. Lane names: B = "BOM, PCB, release, ops", C = "Schematic, KiCad sync, MCU allocation", A = "Integration gateway,
    hardening, migration, change control", D = "MCU catalogue, firmware builds, simulation, V&V, AI".
 7. PLAN-S5-S9 note: briefs in `tasks/PLAN-S5-S9/`.
+
+## 10. Briefs, reviews, card
+
+- Briefs: `tasks/PLAN-S5-S9/briefs/<ID>.md` (18). Known bug types are LESSONS.md items with one shared test each.
+- Stage reviews (S5-REVIEW … S9-REVIEW) have no brief: `stage-reviewer` on the stage's `dev/S<n>` against §3 of this
+  plan and the roadmap stage row; ≥ 20 planted defects; findings fixed on `dev/S<n>` and merged forward.
+- Owner questions: `tasks/PLAN-S5-S9/OWNER_CARD.md` (day-0 questions block the first four packages).
