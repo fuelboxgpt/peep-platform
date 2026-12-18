@@ -42,7 +42,9 @@ describe("MCU catalogue page", () => {
     fireEvent.click(screen.getByText("FIXREV-B"));
     expect(await screen.findByText("FIXTURE condition")).toBeTruthy();
     expect(screen.getByText("FIXERR-9", { exact: false })).toBeTruthy();
-    expect(screen.getAllByText("UNKNOWN").length).toBeGreaterThanOrEqual(3);              // core name, resolution, part number
+    expect(screen.getByText(/resolution_bits:/).textContent).toBe("resolution_bits: UNKNOWN");   // never "undefined"
+    expect(screen.getByText(/^Core:/).textContent).toMatch(/Core: UNKNOWN/);
+    expect(screen.getByText(/channels:/).textContent).toBe("channels: 4 FIXTURE");
     expect(screen.getByText(/FLASH FIX_FLASH0/)).toBeTruthy();
   });
   it("says when nothing is loaded and shows a refusal", async () => {
