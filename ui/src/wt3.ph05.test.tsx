@@ -415,6 +415,17 @@ describe("review and sign-off", () => {
     expect(screen.queryByText("Not independent now")).toBeNull();
     expect(screen.queryByText("Independent when recorded")).toBeNull();
   });
+  it("FND-021: a round that never was independent gets no 'not independent now' mark, in the list or the round", async () => {
+    // stage review R2 plant UG: `independent: false, independent_now: false` is not a round that stopped being independent
+    serve(base([round({ independent: false, independent_now: false })], board({ stages: board().stages.map((st) => ({ ...st,
+      items: st.items.map((i) => ({ ...i, review_state: "ACCEPTED", latest_round: 1 })) })) })));
+    render(<ReviewsPage id={RID} subject={REQ} />);
+    const list = await screen.findByRole("table", { name: "Work products" });
+    expect(within(list).getAllByRole("row").some((r) => r.textContent?.includes("FIXTURE-REQ-1"))).toBe(true);
+    await screen.findByRole("form", { name: "Sign off" });
+    expect(screen.queryByText("Not independent now")).toBeNull();
+    expect(screen.queryByText("Independent when recorded")).toBeNull();
+  });
   it("N-15: Mode B, a sign-off the gate no longer counts is marked in the sign-off list and the work-product list", async () => {
     serve({ ...base([round()], approvedBoard()), [`/revisions/${RID}/approvals`]: [200, page([
       approval({ counts_now: false }), approval({ id: "f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1", approval_role: "SAFETY_MANAGER" })])] });

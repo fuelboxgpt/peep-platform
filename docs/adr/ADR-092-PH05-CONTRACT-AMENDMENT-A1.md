@@ -247,6 +247,16 @@ ADMINISTRATOR may change other members' roles (reading confirmed), and Mode B ne
     product's ASIL is recorded as one of its authors (`wp2.work_product_author` basis `ASIL_CHANGED`), so in Mode B
     that person is neither its reviewer nor its approver; an item whose only recorded author wrote its ASIL stays
     `REVIEW_AUTHOR_UNKNOWN`. A user account's `auth_mode` is recorded once (`RECORD_IMMUTABLE`).*
+  - *Note 2026-12-18 (PH-05-STAGE-R2-FIX1; stage review R2 FND-018, owner answer A-60): "the tag writer counts as an
+    author" (A-53) means the writer of a **change of the ASIL** (a `wp2.work_product_tag_change` record). Someone
+    who rewrites only the tag's other fields (V-model stage, process group, base practice) with the same ASIL, or
+    writes a first tag without an ASIL, is not made an author by that write: those fields do not decide which
+    sign-offs a Mode B release needs and do not make a review stale. As built in migration 0031.*
+  - *Note 2026-12-18 (PH-05-STAGE-R2-FIX1; stage review R2 FND-022 d): the head comment of migration 0031 says a
+    child draft copies the ASIL writer's rows "as INHERITED like every other author row". As built (decision N-04,
+    approved), `trace.copy_rows` keeps an ASIL-only writer as `ASIL_CHANGED` in the child, so the writer stays an
+    author there without becoming an author of the content (`test_n04_a_child_draft_keeps_the_parents_asil_writer_as_an_author`).
+    The merged migration file is not changed.*
   - *Note 2026-12-18 (PH-05-STAGE-R1-FIX1 fix round r1; owner answer (a) to task review r1 PR-002): `ReviewRoundOut`
     gains `independent_now` — `independent`, and the reviewer is not among the subject's derived authors now. The stored
     `independent` keeps its meaning; the Mode B gate counts the latest round only while `independent_now` is true, and

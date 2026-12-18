@@ -1,4 +1,4 @@
-# PH-05-STAGE-R1-FIX1 (stage review R1 FND-001, owner answer A-52; decision N-01 PROPOSED): a second FIXTURE person for
+# PH-05-STAGE-R1-FIX1 (stage review R1 FND-001, owner answer A-52; decision N-01 APPROVED, owner 2026-12-18): a second FIXTURE person for
 # the PH-05 browser test (ui/e2e/ph05.spec.ts), CI job `stack` only. Used as an override of the install's compose file:
 #   docker compose -f docker-compose.yml -f tools/ci/e2e-second-person.compose.yml up -d --wait app2
 # `app2` is a second API process of the same install and database with its own local identity (a second user id of the

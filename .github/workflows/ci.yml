@@ -129,7 +129,7 @@ jobs:
           docker compose exec -T app python -m peep.knowledge.shipped | tee /tmp/reload.txt
           test "$(grep -c '^ALREADY_PUBLISHED' /tmp/reload.txt)" = "$(ls packages/fixtures/*@*.json | wc -l)"
       - run: bash tools/install/check_bind_addresses.sh
-      # PH-05-STAGE-R1-FIX1 (A-52; N-01 PROPOSED): set-up of the PH-05 browser test (ui/e2e/ph05.spec.ts). The install's
+      # PH-05-STAGE-R1-FIX1 (A-52; N-01 APPROVED, owner 2026-12-18): set-up of the PH-05 browser test (ui/e2e/ph05.spec.ts). The install's
       # account becomes a PERSON holding the five roles through the install commands (docs/install, single-user install);
       # then a second FIXTURE person starts as a second API process of the same install (app2, 127.0.0.1:8081) and is
       # recorded as a PERSON. It becomes a member in the test itself, through the members route.

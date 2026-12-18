@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | APPROVED (owner, 2026-12-17, chat: D-01...D-04); builder choices N-01...N-06 PROPOSED |
+| Status | APPROVED (owner, 2026-12-17, chat: D-01...D-04); builder choices N-01...N-05 APPROVED (owner, 2026-12-17, OWNER-ANSWERS-R1 A-57) and N-06 APPROVED (owner, 2026-12-18, A-61) |
 | Owner | Owner |
 | Source / where specified | `tasks/PH-05/OWNER-ANSWERS-R1.md` A-48, A-50; `tasks/WP-05-001-CORE-FIX1/DECISIONS.md` D-01 … D-04 and `RESULT_r1.md` §5 (on `task/WP-05-001-CORE-FIX1`, PR #97) |
 | Amends | ADR-092 §2.3 (install commands; a third `platform.role_change` record type); WP-05-001-CORE N-05 |
