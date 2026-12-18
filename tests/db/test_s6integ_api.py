@@ -146,6 +146,17 @@ def test_archive_over_expanded_limit_is_refused(stack):
     assert "nest" in problem(post(stack, op.name, "nested.zip", nested), 413, "UPLOAD_ARCHIVE_LIMIT")["detail"]
     at = zip_bytes([("exact.bin", b"\0" * (1 << 20))])                             # exactly at the limit: accepted
     assert post(stack, op.name, "at.zip", at).status_code == 201
+    liar = declared_size(zip_bytes([("small.bin", b"\0" * 1000)]), 2 << 20)        # declares 2 MiB, holds 1000 B
+    assert "expanded size" in problem(post(stack, op.name, "liar.zip", liar), 413, "UPLOAD_ARCHIVE_LIMIT")["detail"]
+
+
+def declared_size(data: bytes, size: int) -> bytes:
+    """Rewrite the declared uncompressed size of the only member (local header and central directory)."""
+    b = bytearray(data)
+    loc, cen = b.find(b"PK\x03\x04"), b.find(b"PK\x01\x02")
+    b[loc + 22:loc + 26] = size.to_bytes(4, "little")
+    b[cen + 24:cen + 28] = size.to_bytes(4, "little")
+    return bytes(b)
 
 
 def test_second_tenant_cannot_read_upload_or_execution(stack, other):
@@ -438,6 +449,7 @@ def test_capability_matcher_refuses_out_of_range_adapter(stack, fixture_adapter)
     ADAPTER_CAPABILITY_MISSING; an unknown operation too; a tool not installed is BLOCKED_TOOL_UNAVAILABLE."""
     fixture_adapter()
     fixture_adapter(version="2.0.0", tool_range=">=1.4,<3")
+    fixture_adapter(version="3.0.0", tool_range=">=5")                       # supports no installed version
     ToolRegistryImpl(psycopg.connect(stack.dsn), stack.tenant).discover(ctx_of(stack))
     with psycopg.connect(stack.dsn) as c, unit_of_work(c, "peep_integ", stack.tenant) as u:
         m = match(u, Requirement("fixture.run", "fixture-tool", ">=1.0,<2"))
@@ -506,17 +518,23 @@ def test_tool_execution_failures_are_recorded(stack, fixture_adapter, behaviour,
     assert done.state == "FAILED" and done.reason_code == code
 
 
-def test_execution_events_follow_n6_in_the_database(stack):
+def test_execution_events_follow_n6_in_the_database(stack, fixture_adapter):
     svc = ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant)
     x, _ = svc.submit(ctx_of(stack), Requirement("fixture.run", "absent-tool", ">=1"), [], {}, "n6")
     assert x.state == "BLOCKED"
-    for seq, state, code in [(5, "RUNNING", None), (4, "COMPLETED", None), (5, "READY", None)]:
+    fixture_adapter()
+    ToolRegistryImpl(psycopg.connect(stack.dsn), stack.tenant).discover(ctx_of(stack))
+    ready, _ = svc.submit(ctx_of(stack), Requirement("fixture.run", "fixture-tool", ">=1"), [], {}, "n6-ready")
+    assert ready.state == "READY" and ready.events[-1].seq == 3
+    for xid, seq, state in [(x.id, 5, "RUNNING"), (x.id, 4, "COMPLETED"), (x.id, 5, "READY"),
+                            (ready.id, 4, "COMPLETED"),            # READY → COMPLETED skips RUNNING (N.6)
+                            (ready.id, 6, "RUNNING"),              # a gap in the sequence
+                            (ready.id, 3, "RUNNING")]:             # a second event at one position
         with psycopg.connect(stack.dsn) as c, pytest.raises(PortError) as e, \
                 unit_of_work(c, "peep_integ", stack.tenant) as u:
-            u.execute("INSERT INTO integ.tool_execution_event (tenant_id, execution_id, seq, state, reason_code, "
-                      "outputs) VALUES (%s,%s,%s,%s,%s,%s)", (stack.tenant, x.id, seq, state, code,
-                                                             "[]" if state == "COMPLETED" else None))
-        assert e.value.code in ("TOOL_EXECUTION_STATE_INVALID",), e.value
+            u.execute("INSERT INTO integ.tool_execution_event (tenant_id, execution_id, seq, state, outputs) "
+                      "VALUES (%s,%s,%s,%s,%s)", (stack.tenant, xid, seq, state, "[]" if state == "COMPLETED" else None))
+        assert e.value.code == "TOOL_EXECUTION_STATE_INVALID", (xid, seq, state, e.value)
     with pytest.raises(PortError) as e:
         svc.cancel(ctx_of(stack), x.id)
     assert e.value.code == "TOOL_EXECUTION_STATE_INVALID"
@@ -560,3 +578,42 @@ def test_manual_import_package_of_another_tenant_is_unknown(stack, other):
         ctx_of(stack), "fixture.sim_run", "fixture-sim", ">=2.0,<3", ["results.csv"])
     problem(post(other, "manual_import.package", "out.zip", manual_zip(pkg.id, {"results.csv": b"x"})), 422,
             "MANUAL_IMPORT_INVALID")
+
+
+def test_two_callers_submit_and_run_one_execution(stack, fixture_adapter):
+    """LS-13: two concurrent submissions with one key make one execution; two concurrent runs run it once."""
+    fixture_adapter()
+    ToolRegistryImpl(psycopg.connect(stack.dsn), stack.tenant).discover(ctx_of(stack))
+    req = Requirement("fixture.run", "fixture-tool", ">=1.0,<2")
+    barrier, got, errors = threading.Barrier(2), [], []
+
+    def submit():
+        svc = ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant)
+        barrier.wait()
+        got.append(svc.submit(ctx_of(stack), req, [], {"n": 1}, "two-callers")[0].id)
+
+    ts = [threading.Thread(target=submit) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(set(got)) == 1
+    assert rows(stack, "SELECT count(*) FROM integ.tool_execution WHERE idempotency_key = 'two-callers'") == [(1,)]
+    barrier = threading.Barrier(2)
+
+    def run():
+        svc = ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant)
+        barrier.wait()
+        try:
+            got.append(svc.run(ctx_of(stack), got[0]).state)
+        except PortError as e:
+            errors.append(e.code)
+
+    ts = [threading.Thread(target=run) for _ in range(2)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert errors == ["TOOL_EXECUTION_STATE_INVALID"] and got[-1] == "COMPLETED"
+    states = rows(stack, "SELECT state FROM integ.tool_execution_event WHERE execution_id = %s ORDER BY seq", (got[0],))
+    assert [s for (s,) in states] == ["QUEUED", "VALIDATING", "READY", "RUNNING", "COMPLETED"]
