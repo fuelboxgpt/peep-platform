@@ -125,3 +125,19 @@ which data may leave your PC?
   projects you mark as allowed, with no customer data sent until you decide the data boundary (Recommended).
 - b) Use a local model only — no data leaves; weaker results; needs a local GPU/CPU setup.
 - c) Defer AI to after S9 — S9 shrinks by 1.3 days; the S9 exit has no AI part.
+
+## Owner answers (2026-12-18 ~19:45 IST, chat card, all the recommended option)
+
+| No. | Question | Answer |
+|---|---|---|
+| A-66 | G-1 S3/S4 carry-over items | Backlog after S9 (listed, not built in S5–S9) |
+| A-67 | G-2 20-field micro-module specs | Skip; the briefs stand in; departure recorded |
+| A-68 | G-3 screens | One read-only page per module, built inside each task |
+| A-69 | G-4 reference product | 2-level inverter on FIXTURE data; stages close CONDITIONAL until real data |
+| A-70 | A-2 tool gateway | Tools run on this PC only; remote agents later |
+| A-71 | B-3 BOM | DR-023 APPROVED as written; CSV export only |
+| A-72 | C-1 schematic records | DR-021, DR-022, DR-024, DR-025 APPROVED as written |
+| A-73 | D-1 MCU families | STM32G4 + TI C2000 F28003x; owner sends datasheets and errata by 22 Dec |
+
+Still open (asked before each package starts): G-5, A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-2, C-3, D-2, D-3.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-74.
