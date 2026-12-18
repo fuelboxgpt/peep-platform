@@ -15,6 +15,10 @@ Paste this file's link into a new chat and say "continue from the handoff".
   Opus), `task/S6-BOM` (B, builder-light Sonnet), `task/S6-SCH` (C, builder Opus), `task/S7-CAT` (D, builder-light
   Sonnet). Then one independent review each: task-reviewer (Opus) for INTEG, BOM, SCH; task-reviewer-light (Sonnet) for
   CAT. PRs: S6 tasks into `dev/S6`, S7-CAT into `dev/S7`; migrations rechained by the lead at merge time.
+- Lead follow-ups: (1) after PR #110 merges, correct the date of owner answer A-90 from 2026-12-19 to 2026-12-18 in
+  `tasks/S6-INTEG/{DECISIONS,RESULT_r2}.md`, ADR-096 and RC-211 (lead's message to the builder carried a wrong date);
+  (2) OPS-STRICT-TEXT (A-94) after the S6 PRs; (3) LESSONS LS-23 (untrusted content under limits incl. error path;
+  approvals name what they approve and lapse; LS-12 covers read routes) from the S6 reviews.
 - Cloud test setup: local PostgreSQL 16 (`PEEP_TEST_DSN=postgresql://postgres:postgres@localhost:5432/postgres`),
   `PYTHONPATH=<worktree>/src`, ruff 0.17.8.
 
