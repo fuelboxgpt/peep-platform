@@ -1,0 +1,1 @@
+electrical_type ANALOGUE is not in the I.2 normative set

@@ -290,3 +290,18 @@ export const ph05 = {
     return Promise.all(list.map((s) => get<Standard>(`/standards/${s.package_id}/${encodeURIComponent(s.version)}`)));
   },
 };
+
+// ------------------------------------------------------------------ S6-SCH: electrical design (MOD-09), read only
+export type ElectricalDesignSummary = { id: string; revision_id: string; name: string; assembly_ref: string | null };
+export type SchPin = { number: string; name: string; electrical_type: string; functional_role: string | null;
+  topology_terminal: string | null; net: string | null; no_connect: string | null };
+export type SchSymbol = { id: string; refdes: string; unit: number; symbol_ref: string; component_revision_id: string | null;
+  dnp: boolean; design_object_path: string | null; design_object_current: boolean; block_instance: string | null; pins: SchPin[] };
+export type SchNet = { id: string; name: string; net_class: string | null; power_domain: string | null;
+  topology_net_path: string | null; topology_net_current: boolean | null; members: string[] };
+export type ElectricalDesign = ElectricalDesignSummary & { nets: SchNet[]; symbols: SchSymbol[];
+  counts: Record<string, number> };
+export type CheckReport = { status: "PASS" | "FINDINGS"; ruleset: string; fidelity: string; note: string;
+  rules: { rule: string; status: string; findings: number; note: string | null }[];
+  findings: { rule: string; code: string; severity: string; message: string; net: string | null; refdes: string | null;
+    pin: string | null }[] };

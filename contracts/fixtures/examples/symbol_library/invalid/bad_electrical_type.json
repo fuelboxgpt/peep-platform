@@ -1,0 +1,2 @@
+{"package": "sym.example", "version": "1.0.0", "package_type": "SYMBOL_LIBRARY", "change_class": "MINOR", "fixture": true,
+ "symbols": [{"key": "RES", "refdes_prefix": "R", "pins": [{"number": "1", "name": "1", "electrical_type": "ANALOGUE"}]}]}

@@ -219,6 +219,9 @@ class RevisionServiceImpl:
             "WHERE e.design_revision_id = %s AND k.mutability_class = 'CONTENT'", (source,)).fetchall()]
         with as_module(c, "peep_wp4a"):
             old_ids += wp4a_port.own_row_ids(c, source)
+        from peep.schematic import revision_port as sch_port
+        with as_module(c, "peep_sch"):                                # S6-SCH: MOD-09 rows with their own ids
+            old_ids += sch_port.own_row_ids(c, source)
         # Order-preserving map: the i-th smallest old id gets the i-th smallest new id, so ordering constraints between
         # ids (port_binding CHECK port_a_id < port_b_id) hold in the copy without rewriting rows (N-83).
         id_map: dict[UUID, UUID] = dict(zip(sorted(old_ids), sorted(uuid.uuid4() for _ in old_ids), strict=True))
@@ -235,6 +238,8 @@ class RevisionServiceImpl:
         with as_module(c, "peep_wp5"):                                # WP5's analysis plan (S2-METH)
             wp5_port.copy_rows(c, self.tenant, source, target, id_map)
         copy_table(c, "wp2.lockfile_method_pin", "binding_key", source, target, id_map)   # section C, after WP5's rows
+        with as_module(c, "peep_sch"):                                # S6-SCH: electrical designs (I.11), after WP4A
+            sch_port.copy_rows(c, self.tenant, source, target, id_map)
         # PH-05 (review FND-001 b; ADR-092 §2.2, §2.5): MOD-14's rows after every module's registry rows — SEooC
         # assumptions of use, work-product tags, authors (INHERITED), trace links with their suspect marks
         from peep.revision import trace, vmodel
@@ -475,9 +480,17 @@ class RevisionServiceImpl:
         run_line = run.line() if run else "RUN: no calculation run for this revision"
         # what the verdict covers is said on every freeze result (PR-S2ST-002, D-2 option b)
         cov_line = wp5_runs.coverage_line(run.coverage) if run else None
+        # S6-SCH: XG-1 (P_traceability, freeze PROTOTYPE): reported for a WORKING freeze, blocking for RELEASE under P1
+        # (the precondition set P1–P9 is fixed; S6SCH-N-07)
+        from peep.schematic import revision_port as sch_port
+        with as_module(c, "peep_sch"):
+            xg1_ok, xg1 = sch_port.xg1_findings(c, revision)
+        if release and not xg1_ok:
+            out[0] = (PreconditionResult("P1", False, tuple(out[0][0].findings) + tuple(xg1)), True)
         out.append((PreconditionResult("P5", True, tuple(p5 + open_findings + [run_line]
                                                          + ([cov_line] if cov_line else [])
-                                                         + self._unapproved_components(c, revision))), True))
+                                                         + self._unapproved_components(c, revision)
+                                                         + ([] if xg1_ok else xg1))), True))
         # P6: unconnected required terminals (CV-02) and, by GC-08, unbound required ports (PORT_UNBOUND, N-90);
         # reported for a WORKING freeze, blocking for RELEASE
         p6 = [f"{f[0]} {f[2]}" for f in fresh_sys if f[0] in ("CV-02", "PORT_UNBOUND")]

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/symbol_library.schema.json",
+  "title": "Symbol library package file (DRAFT 0.1.0, task S6-SCH)",
+  "description": "SYMBOL_LIBRARY knowledge package (Rev 3.0 I.1 'symbol libraries (knowledge)', MM-09.02; I.2 SymbolDefinition): versioned, hash-pinned library symbols with pins, each pin with a number, name, electrical type (I.2 normative set) and optional functional role (e.g. CTRL, CTRL_REF, HV) and the topology terminal it realises (I.5). Loaded into wp2.package_version (package_type SYMBOL_LIBRARY); a symbol instance names its definition as package@version:SYMBOL. Files live under packages/symbols/. A FIXTURE library is labelled fixture: true. Field set NEW (S6-SCH), PROPOSED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["package", "version", "package_type", "change_class", "fixture", "symbols"],
+  "properties": {
+    "package": {"type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"},
+    "version": {"$ref": "../common/ids.schema.json#/$defs/semver"},
+    "package_type": {"const": "SYMBOL_LIBRARY"},
+    "change_class": {"enum": ["PATCH", "MINOR", "MAJOR"]},
+    "fixture": {"type": "boolean", "description": "true: illustrative symbols for tests, not a reviewed library"},
+    "label": {"type": "string", "maxLength": 200},
+    "symbols": {"type": "array", "minItems": 1, "maxItems": 5000, "items": {"$ref": "#/$defs/symbol"}}
+  },
+  "$defs": {
+    "electrical_type": {"enum": ["INPUT", "OUTPUT", "BIDIRECTIONAL", "TRISTATE", "PASSIVE", "POWER_IN", "POWER_OUT",
+                                 "OPEN_COLLECTOR", "OPEN_EMITTER", "NO_CONNECT", "ANALOG_IN", "ANALOG_OUT", "UNSPECIFIED"]},
+    "symbol": {
+      "type": "object", "additionalProperties": false,
+      "required": ["key", "refdes_prefix", "pins"],
+      "properties": {
+        "key": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$"},
+        "refdes_prefix": {"type": "string", "pattern": "^[A-Z]{1,4}$"},
+        "description": {"type": "string", "maxLength": 500},
+        "units": {"type": "integer", "minimum": 1, "maximum": 64, "default": 1},
+        "pins": {"type": "array", "minItems": 1, "maxItems": 2000, "items": {"$ref": "#/$defs/pin"}}
+      }
+    },
+    "pin": {
+      "type": "object", "additionalProperties": false,
+      "required": ["number", "name", "electrical_type"],
+      "properties": {
+        "number": {"type": "string", "pattern": "^[A-Za-z0-9_+-]{1,16}$"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 64},
+        "electrical_type": {"$ref": "#/$defs/electrical_type"},
+        "functional_role": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,31}$"},
+        "terminal": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$", "description": "Topology terminal name this pin realises when the symbol realises a topology position (I.5)"},
+        "unit": {"type": "integer", "minimum": 1, "maximum": 64, "default": 1}
+      }
+    }
+  }
+}

@@ -1,0 +1,334 @@
+"""Request and response bodies of the electrical design (MOD-09), symbol library and pin-map routes (task S6-SCH)."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field, StrictFloat, StrictInt
+
+from peep.api.models import Strict
+
+SYMBOL_REF = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*@(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*):[A-Z][A-Z0-9_]{0,63}$"
+REFDES = r"^[A-Z]{1,4}[1-9][0-9]{0,4}$"
+PIN = r"^[A-Za-z0-9_+-]{1,16}$"
+NET = r"^[A-Za-z0-9_+/~.#\[\]-]{1,128}$"
+GROUP = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+
+
+# ------------------------------------------------------------------ symbol libraries and pin maps
+class SymbolLibraryOut(BaseModel):
+    package_version_id: UUID
+    package_id: str
+    version: str
+    fixture: bool
+    symbols: list[str]
+    content_hash: str
+
+
+class SymbolLibraryList(BaseModel):
+    items: list[SymbolLibraryOut]
+
+
+class SymbolPinOut(BaseModel):
+    number: str
+    name: str
+    electrical_type: str
+    functional_role: str | None
+    terminal: str | None
+    unit: int
+
+
+class SymbolOut(BaseModel):
+    ref: str
+    key: str
+    refdes_prefix: str
+    units: int
+    fixture: bool
+    pins: list[SymbolPinOut]
+
+
+class PinMapIn(Strict):
+    symbol_ref: str = Field(pattern=SYMBOL_REF)
+    pins: dict[str, str] = Field(min_length=1, max_length=2000,
+                                 description="symbol pin number -> component pin (pad) name; every pin of the symbol")
+
+
+class PinMapOut(BaseModel):
+    component_revision_id: UUID
+    symbol_ref: str
+    pins: dict[str, str]
+    fixture: bool
+
+
+class PinMapList(BaseModel):
+    items: list[PinMapOut]
+
+
+class FootprintIn(Strict):
+    footprint_ref: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.@:-]{0,127}$")
+    pads: list[str] = Field(min_length=1, max_length=2000)
+
+
+class FootprintOut(BaseModel):
+    id: UUID
+    component_revision_id: UUID
+    footprint_ref: str
+    pads: list[str]
+    fixture: bool
+
+
+class FootprintList(BaseModel):
+    items: list[FootprintOut]
+
+
+# ------------------------------------------------------------------ electrical designs
+class DesignIn(Strict):
+    name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
+    assembly_ref: str | None = Field(None, min_length=1, max_length=300,
+                                     description="The assembly (BOM item) the design is of; one design per assembly")
+
+
+class DesignSummaryOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    name: str
+    assembly_ref: str | None
+
+
+class DesignList(BaseModel):
+    items: list[DesignSummaryOut]
+
+
+class PinOut(BaseModel):
+    number: str
+    name: str
+    electrical_type: str
+    functional_role: str | None
+    topology_terminal: str | None
+    net: str | None
+    no_connect: str | None
+
+
+class SymbolInstanceOut(BaseModel):
+    id: UUID
+    refdes: str
+    unit: int
+    symbol_ref: str
+    component_revision_id: UUID | None
+    dnp: bool
+    design_object_path: str | None
+    design_object_current: bool
+    block_instance: str | None
+    pins: list[PinOut]
+
+
+class NetOut(BaseModel):
+    id: UUID
+    name: str
+    net_class: str | None
+    power_domain: str | None
+    topology_net_path: str | None
+    topology_net_current: bool | None = Field(description="false: the realised topology net was merged or removed "
+                                                          "(realisation stale, SC-04); null: no realisation")
+    members: list[str]
+
+
+class DesignOut(BaseModel):
+    id: UUID
+    revision_id: UUID
+    name: str
+    assembly_ref: str | None
+    net_classes: list[dict[str, Any]]
+    power_domains: list[dict[str, Any]]
+    nets: list[NetOut]
+    symbols: list[SymbolInstanceOut]
+    isolation_boundaries: list[dict[str, Any]]
+    blocks: list[dict[str, Any]]
+    block_instances: list[dict[str, Any]]
+    counts: dict[str, int]
+
+
+class NetClassIn(Strict):
+    name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
+    rules: dict[str, Any] = Field(default_factory=dict, description="current, voltage class, impedance target, "
+                                                                    "creepage inputs reference, routing intent (I.2)")
+
+
+class PowerDomainIn(Strict):
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+    v_nom: StrictFloat | StrictInt | None = Field(None, description="volts; absent = UNKNOWN")
+    voltage_class: Literal["HV", "LV"] | None = Field(None, description="absent = UNKNOWN (SC-10 reports it)")
+    isolation_group: str | None = Field(None, pattern=GROUP, description="absent = UNKNOWN")
+    reference_net: str | None = Field(None, pattern=NET)
+    supply_net: str | None = Field(None, pattern=NET)
+
+
+class DomainNetsIn(Strict):
+    reference_net: str | None = Field(None, pattern=NET)
+    supply_net: str | None = Field(None, pattern=NET)
+
+
+class BoundaryIn(Strict):
+    group_a: str = Field(pattern=GROUP)
+    group_b: str = Field(pattern=GROUP)
+    barriers: list[str] = Field(default_factory=list, max_length=500)
+    required_insulation: Literal["FUNCTIONAL", "BASIC", "SUPPLEMENTARY", "REINFORCED", "DOUBLE"] | None = None
+    working_voltage: StrictFloat | StrictInt | None = Field(None, gt=0, description="volts; absent = missing (SC-10)")
+
+
+class BlockIn(Strict):
+    name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+    sheet_ports: list[str] = Field(default_factory=list, max_length=500)
+
+
+class BlockInstanceIn(Strict):
+    block: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+    instance_path: str = Field(min_length=2, max_length=1200)
+    design_object_path: str | None = Field(None, min_length=3, max_length=1000)
+
+
+class SymbolIn(Strict):
+    symbol_ref: str = Field(pattern=SYMBOL_REF)
+    refdes: str | None = Field(None, pattern=REFDES, description="absent: the next free number of the symbol's prefix")
+    unit: StrictInt = Field(1, ge=1, le=64)
+    component_revision_id: UUID | None = None
+    dnp: bool = False
+    design_object_path: str | None = Field(None, min_length=3, max_length=1000,
+                                           description="the topology position the symbol realises (I.4, I.5)")
+    block_instance: str | None = Field(None, min_length=2, max_length=1200)
+
+
+class BindIn(Strict):
+    component_revision_id: UUID | None
+
+
+class NetIn(Strict):
+    name: str = Field(pattern=NET)
+    net_class: str | None = None
+    power_domain: str | None = None
+    topology_net_path: str | None = Field(None, min_length=3, max_length=1000)
+
+
+class NetPatchIn(Strict):
+    net_class: str | None = None
+    power_domain: str | None = None
+    topology_net_path: str | None = Field(None, min_length=3, max_length=1000)
+
+
+class MemberIn(Strict):
+    refdes: str = Field(pattern=REFDES)
+    pin: str = Field(pattern=PIN)
+
+
+class NoConnectIn(Strict):
+    refdes: str = Field(pattern=REFDES)
+    pin: str = Field(pattern=PIN)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+# ------------------------------------------------------------------ checks, ERC, scaffold, cross-probe
+class CheckFindingOut(BaseModel):
+    rule: str
+    code: str
+    severity: str
+    message: str
+    net: str | None
+    refdes: str | None
+    pin: str | None
+
+
+class RuleStatusOut(BaseModel):
+    rule: str
+    status: Literal["FIRED", "NOT_FIRED", "NOT_EVALUATED"]
+    findings: int
+    note: str | None
+
+
+class CheckReportOut(BaseModel):
+    electrical_design_id: UUID
+    electrical_design: str
+    ruleset: str
+    fidelity: str
+    status: Literal["PASS", "FINDINGS"]
+    rules: list[RuleStatusOut]
+    findings: list[CheckFindingOut]
+    note: str
+
+
+class Xg1Out(BaseModel):
+    revision_id: UUID
+    passed: bool
+    findings: list[str]
+
+
+class ErcIn(Strict):
+    content_base64: str = Field(min_length=4, max_length=14_000_000,
+                                description="the exact bytes of the kicad-cli sch erc --format json report, base64")
+    source_name: str | None = Field(None, min_length=1, max_length=255)
+    sha256: str | None = Field(None, pattern=r"^[0-9a-f]{64}$",
+                               description="the report's sha256 as computed on upload; a mismatch is ARTIFACT_HASH_MISMATCH")
+    ruleset_version: str | None = Field(None, min_length=1, max_length=100,
+                                        description="the ERC rule set (project settings) version, if known; else UNKNOWN")
+
+
+class ErcFindingOut(BaseModel):
+    seq: int
+    code: str
+    severity: str
+    description: str
+    location: dict[str, Any]
+
+
+class ErcResultOut(BaseModel):
+    id: UUID
+    electrical_design_id: UUID
+    tool: str
+    tool_version: str
+    ruleset_version: str | None
+    artifact_id: UUID
+    sha256: str
+    source_name: str | None
+    status: Literal["PASS", "VIOLATIONS"]
+    summary: dict[str, Any]
+    findings: list[ErcFindingOut]
+
+
+class ErcResultList(BaseModel):
+    items: list[ErcResultOut]
+
+
+class ScaffoldIn(Strict):
+    from_topology_paths: list[str] = Field(min_length=1, max_length=200)
+
+
+class ScaffoldOut(BaseModel):
+    id: UUID
+    kind: Literal["SCH_SCAFFOLD"] = "SCH_SCAFFOLD"
+    electrical_design_id: UUID
+    artifact_id: UUID
+    sha256: str
+    maturity: Literal["GENERATED"]
+    review_status: Literal["NOT_ELECTRICALLY_REVIEWED"]
+    citable_as_evidence: Literal[False] = False
+    from_paths: list[str]
+    content: dict[str, Any]
+
+
+class ScaffoldList(BaseModel):
+    items: list[ScaffoldOut]
+
+
+class ProbeHitOut(BaseModel):
+    electrical_design: str
+    electrical_design_id: UUID
+    refdes: str | None
+    net: str | None
+    symbol: dict[str, Any] | None
+    nets: list[dict[str, Any]]
+    topology: dict[str, Any]
+    links: dict[str, dict[str, Any]]
+
+
+class ProbeOut(BaseModel):
+    items: list[ProbeHitOut]

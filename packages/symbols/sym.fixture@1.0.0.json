@@ -1,0 +1,54 @@
+{
+  "package": "sym.fixture",
+  "version": "1.0.0",
+  "package_type": "SYMBOL_LIBRARY",
+  "change_class": "MINOR",
+  "fixture": true,
+  "label": "FIXTURE symbols for tests (S6-SCH); not a reviewed library, no manufacturer data",
+  "symbols": [
+    {"key": "SW_IGBT", "refdes_prefix": "Q", "description": "FIXTURE switch position with Kelvin emitter",
+     "pins": [
+       {"number": "1", "name": "G", "electrical_type": "INPUT", "functional_role": "CTRL", "terminal": "CTRL"},
+       {"number": "2", "name": "EK", "electrical_type": "PASSIVE", "functional_role": "CTRL_REF", "terminal": "CTRL_REF"},
+       {"number": "3", "name": "C", "electrical_type": "PASSIVE", "functional_role": "HV", "terminal": "HV"},
+       {"number": "4", "name": "E", "electrical_type": "PASSIVE", "terminal": "LV"}]},
+    {"key": "GATE_DRIVER_ISO", "refdes_prefix": "U", "description": "FIXTURE isolated single-channel gate driver",
+     "pins": [
+       {"number": "1", "name": "VCC1", "electrical_type": "POWER_IN"},
+       {"number": "2", "name": "IN", "electrical_type": "INPUT"},
+       {"number": "3", "name": "GND1", "electrical_type": "POWER_IN"},
+       {"number": "4", "name": "NC", "electrical_type": "NO_CONNECT"},
+       {"number": "5", "name": "VEE2", "electrical_type": "POWER_IN", "functional_role": "DRV_REF"},
+       {"number": "6", "name": "OUT", "electrical_type": "OUTPUT", "functional_role": "DRV_OUT"},
+       {"number": "7", "name": "VCC2", "electrical_type": "POWER_IN"}]},
+    {"key": "DCDC_ISO", "refdes_prefix": "PS", "description": "FIXTURE isolated supply module",
+     "pins": [
+       {"number": "1", "name": "VIN", "electrical_type": "POWER_IN"},
+       {"number": "2", "name": "GNDIN", "electrical_type": "POWER_IN"},
+       {"number": "3", "name": "VOUT", "electrical_type": "POWER_OUT"},
+       {"number": "4", "name": "COM", "electrical_type": "POWER_OUT"}]},
+    {"key": "MCU_STUB", "refdes_prefix": "U", "description": "FIXTURE controller stub (no MCU data)",
+     "pins": [
+       {"number": "1", "name": "VDD", "electrical_type": "POWER_IN"},
+       {"number": "2", "name": "VSS", "electrical_type": "POWER_IN"},
+       {"number": "3", "name": "PWM1", "electrical_type": "OUTPUT"},
+       {"number": "4", "name": "ADC1", "electrical_type": "ANALOG_IN"},
+       {"number": "5", "name": "GPIO1", "electrical_type": "INPUT"}]},
+    {"key": "RES", "refdes_prefix": "R", "description": "FIXTURE resistor",
+     "pins": [{"number": "1", "name": "1", "electrical_type": "PASSIVE"},
+              {"number": "2", "name": "2", "electrical_type": "PASSIVE"}]},
+    {"key": "CAP", "refdes_prefix": "C", "description": "FIXTURE capacitor",
+     "pins": [{"number": "1", "name": "1", "electrical_type": "PASSIVE"},
+              {"number": "2", "name": "2", "electrical_type": "PASSIVE"}]},
+    {"key": "OPAMP_DUAL", "refdes_prefix": "U", "units": 2, "description": "FIXTURE dual op-amp (two units)",
+     "pins": [
+       {"number": "1", "name": "OUTA", "electrical_type": "OUTPUT", "unit": 1},
+       {"number": "2", "name": "INA-", "electrical_type": "INPUT", "unit": 1},
+       {"number": "3", "name": "INA+", "electrical_type": "INPUT", "unit": 1},
+       {"number": "4", "name": "V-", "electrical_type": "POWER_IN", "unit": 1},
+       {"number": "5", "name": "INB+", "electrical_type": "INPUT", "unit": 2},
+       {"number": "6", "name": "INB-", "electrical_type": "INPUT", "unit": 2},
+       {"number": "7", "name": "OUTB", "electrical_type": "OUTPUT", "unit": 2},
+       {"number": "8", "name": "V+", "electrical_type": "POWER_IN", "unit": 1}]}
+  ]
+}

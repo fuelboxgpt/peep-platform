@@ -23,6 +23,7 @@ from peep.design_model import revision_port as wp4a_port
 from peep.parameters import revision_port as wp3_port
 from peep.revision import lockfile
 from peep.revision import requirements as wp2_req
+from peep.schematic import revision_port as sch_port
 from peep.shared.canonical import sha256_hex
 
 
@@ -36,6 +37,8 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
         plan = wp5_port.serialise(c, revision)
         allocations = wp5_port.serialise_allocations(c, revision)
         rule_instances = wp5_port.serialise_rule_instances(c, revision)
+    with as_module(c, "peep_sch"):                  # S6-SCH: electrical designs (I.11 CONTENT), only when present
+        schematic = sch_port.serialise(c, revision)
     requirements = wp2_req.serialise(c, revision)
     body = lockfile.sections(c, revision)
     out = {**structure, **parameters, "lockfile_package_pins": body["A"], "lockfile_topology_pins": body["B"]}
@@ -50,6 +53,8 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
         out["allocations"] = allocations
     if rule_instances:                              # S3-COMP (P-16): only when present
         out["topology_rule_instances"] = rule_instances
+    if schematic:
+        out["electrical_designs"] = schematic
     if body["D"]:                                   # section D only when present (S3-COMP), as the plan above
         out["lockfile_component_pins"] = body["D"]
     return out

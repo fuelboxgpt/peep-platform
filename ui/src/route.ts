@@ -11,6 +11,7 @@ export type Route =
   | { page: "reviews"; id: string; subject: string | null }         // PH-05 (WT-3): reviews and sign-off
   | { page: "packages" }
   | { page: "members" }                                             // PH-05 (WT-3, A1): members and roles
+  | { page: "schematic"; id: string }                               // S6-SCH: electrical designs of a design
   | { page: "unknown"; hash: string };
 
 const UUID = "[0-9a-fA-F-]{36}";
@@ -26,6 +27,8 @@ export function parse(hash: string): Route {
       "projects" | "products" | "variants" | "revisions"] as "project" | "product" | "variant" | "revision";
     return { page: kind, id: m[2] as string };
   }
+  const sch = new RegExp(`^/revisions/(${UUID})/schematic$`).exec(h);
+  if (sch) return { page: "schematic", id: sch[1] as string };
   const p = new RegExp(`^/revisions/(${UUID})/(vmodel|reviews)(?:/(${UUID}))?$`).exec(h);
   if (p && p[2] === "vmodel" && !p[3]) return { page: "vmodel", id: p[1] as string };
   if (p && p[2] === "reviews") return { page: "reviews", id: p[1] as string, subject: p[3] ?? null };
@@ -42,6 +45,7 @@ export const href = {
   reviews: (id: string, subject?: string | null) => `#/revisions/${id}/reviews` + (subject ? "/" + subject : ""),
   packages: () => "#/packages",
   members: () => "#/members",
+  schematic: (id: string) => `#/revisions/${id}/schematic`,
 };
 
 export function useRoute(): Route {

@@ -112,7 +112,7 @@ ERC has two layers.
 
 ![D15 — Schematic data model and EDA integration. PEEP owns intent and relationships; the native project owns editing and graphics.](../img/D15_schematic_eda.png){width=17.0cm}
 
-**Ownership split (PROPOSED, DR-022).**
+**Ownership split (DR-022, APPROVED by the owner 2026-12-18, answer A-72).**
 
 | Field class | Owner | Sync direction |
 |---|---|---|
@@ -181,7 +181,7 @@ The KiCad automation surface is taken from REV §9.1. Altium is a governed manua
 
 **The conflict.** REV §13.4 lists "automatic schematic or PCB generation for power stages" as a feature to avoid, and §16.3 excludes schematic generation from the first release. v2.3 §15.7 permits scaffolding generation where justified, and WP15 makes schematic capability mandatory.
 
-**Proposed resolution (DR-021, PROPOSED).** PEEP generates **scaffolds only**. Scaffolds include hierarchical block structure from topology objects, symbol placeholders bound to assigned components, net names from topology nets, net classes, power domains and refdes reservations. A scaffold has artefact maturity GENERATED and status "not electrically reviewed". It cannot be cited as evidence until an electrical engineer completes and reviews it in the EDA tool and PEEP has re-imported and checked it. Neither power-stage layout nor complete auxiliary circuitry (gate-drive supplies, sensing conditioning, protection) is generated. These are designed by engineers, possibly from reviewed reference blocks stored as knowledge. The capability stays first-class: the model, synchronisation, checks and traceability are mandatory. Only automatic *design* is excluded.
+**Resolution (DR-021, APPROVED by the owner 2026-12-18, answer A-72).** PEEP generates **scaffolds only**. Scaffolds include hierarchical block structure from topology objects, symbol placeholders bound to assigned components, net names from topology nets, net classes, power domains and refdes reservations. A scaffold has artefact maturity GENERATED and status "not electrically reviewed". It cannot be cited as evidence until an electrical engineer completes and reviews it in the EDA tool and PEEP has re-imported and checked it. Neither power-stage layout nor complete auxiliary circuitry (gate-drive supplies, sensing conditioning, protection) is generated. These are designed by engineers, possibly from reviewed reference blocks stored as knowledge. The capability stays first-class: the model, synchronisation, checks and traceability are mandatory. Only automatic *design* is excluded.
 
 ## I.11 Revision and approval
 

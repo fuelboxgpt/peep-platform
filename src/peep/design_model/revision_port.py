@@ -253,3 +253,78 @@ def switching_cells(c, revision: UUID) -> list[dict[str, Any]]:
                 "JOIN wp2.package_version p ON p.id = t.package_version_id "
                 "WHERE o.design_revision_id = %s AND t.is_switching_cell GROUP BY t.key, p.package_id, p.version, t.content "
                 "ORDER BY t.key, p.package_id, p.version", (revision,)).fetchall()]
+
+
+# ---------------------------------------------------------------------------------------------- MOD-09 reads (S6-SCH)
+@dataclass(frozen=True)
+class TopologyNet:
+    """A topology net of the revision as MOD-09 needs it (I.5 realisation, SC-04, XG-1). ``active_path`` is the path of
+    the net that holds the members now: the net itself, or the net it was merged into by a port binding (DR-019)."""
+
+    id: UUID
+    path: str
+    active_id: UUID
+    active_path: str
+    isolation_group: str | None
+    domain_kind: str
+
+
+def topology_nets(c, revision: UUID) -> dict[UUID, TopologyNet]:
+    """Every topology net of the revision (merged markers included) by id. Call as ``peep_wp4a`` (S6-SCH, read only)."""
+    rows = {r[0]: r for r in c.execute(
+        "SELECT id, net_path, merged_into, isolation_group, domain_kind FROM wp4a.net_instance "
+        "WHERE design_revision_id = %s", (revision,)).fetchall()}
+    out: dict[UUID, TopologyNet] = {}
+    for nid, (_, path, _merged, _iso, _dom) in rows.items():
+        active, seen = nid, set()
+        while rows[active][2] is not None and active not in seen:      # follow merge markers to the kept net
+            seen.add(active)
+            active = rows[active][2]
+        out[nid] = TopologyNet(nid, path, active, rows[active][1], rows[active][3], rows[active][4])
+    return out
+
+
+def resolve_net_path(c, revision: UUID, path: str) -> UUID | None:
+    """The id of the topology net a path names now: an active net path, or an alias kept after a merge (DR-019, GC-03).
+    Call as ``peep_wp4a``."""
+    row = c.execute("SELECT id FROM wp4a.net_instance WHERE design_revision_id = %s AND net_path = %s "
+                    "AND merged_into IS NULL", (revision, path)).fetchone()
+    if row is None:
+        row = c.execute("SELECT net_instance_id FROM wp4a.net_alias WHERE design_revision_id = %s AND alias_path = %s",
+                        (revision, path)).fetchone()
+    return row[0] if row else None
+
+
+def terminal_nets(c, revision: UUID, object_paths: list[str]) -> dict[tuple[str, str], UUID]:
+    """(object path, terminal name[index]) -> active topology net id, for the terminals of ``object_paths`` that are
+    members of a net. Call as ``peep_wp4a`` (S6-SCH: pin ↔ terminal realisation, SC-04)."""
+    out: dict[tuple[str, str], UUID] = {}
+    for opath, tname, tidx, nid in c.execute(
+            "SELECT o.path, t.name, m.terminal_index, m.net_instance_id FROM wp4a.net_membership m "
+            "JOIN wp4a.design_object o ON o.id = m.design_object_id JOIN wp4a.terminal_def t ON t.id = m.terminal_def_id "
+            "WHERE m.design_revision_id = %s AND o.path = ANY(%s)", (revision, list(object_paths))).fetchall():
+        out[(opath, tname + (f"[{tidx}]" if tidx else ""))] = nid
+    return out
+
+
+def design_object_ids(c, revision: UUID, paths: list[str]) -> dict[str, UUID]:
+    """path -> design object id for the paths that exist. Call as ``peep_wp4a`` (S6-SCH)."""
+    return {r[1]: r[0] for r in c.execute("SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %s "
+                                          "AND path = ANY(%s)", (revision, list(paths))).fetchall()}
+
+
+def design_object_paths(c, revision: UUID, ids: list[UUID]) -> dict[UUID, str]:
+    """id -> current path of design objects. Call as ``peep_wp4a`` (S6-SCH: stale realisation)."""
+    return {r[0]: r[1] for r in c.execute("SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %s "
+                                          "AND id = ANY(%s)", (revision, list(ids))).fetchall()}
+
+
+def subtree_objects(c, revision: UUID, path: str) -> list[tuple[str, str, str | None, str]]:
+    """(path, object type key, component role, kind) of ``path`` and every object below it, sorted by path. Call as
+    ``peep_wp4a`` (S6-SCH scaffold, I.10)."""
+    like = path.replace("%", r"\%").replace("_", r"\_") + "/%"
+    return [tuple(r) for r in c.execute(
+        "SELECT o.path, t.key, sd.component_role, t.kind FROM wp4a.design_object o "
+        "JOIN wp4a.object_type t ON t.id = o.object_type_id LEFT JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id "
+        "WHERE o.design_revision_id = %s AND (o.path = %s OR o.path LIKE %s) ORDER BY o.path",
+        (revision, path, like)).fetchall()]

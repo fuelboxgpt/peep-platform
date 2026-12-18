@@ -63,7 +63,7 @@ export function VariantPage({ id }: { id: string }) {
                   {r.fixture && <> <FixtureBadge /></>}
                 </td>
                 <td className="small">
-                  <a href={href.vmodel(r.revision_id)}>Stage board</a> · <a href={href.reviews(r.revision_id)}>Reviews</a>
+                  <a href={href.vmodel(r.revision_id)}>Stage board</a> · <a href={href.reviews(r.revision_id)}>Reviews</a> · <a href={href.schematic(r.revision_id)}>Electrical design</a>
                 </td>
               </tr>
             ))}

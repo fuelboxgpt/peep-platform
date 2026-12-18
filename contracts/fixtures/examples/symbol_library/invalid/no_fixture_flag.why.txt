@@ -1,0 +1,1 @@
+fixture is required: a library says whether it is FIXTURE
