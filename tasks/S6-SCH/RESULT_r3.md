@@ -79,3 +79,28 @@ migration 0042, task tests). No register change this round.
 
 None for the owner. N-20 ("/" in net names) is still PROPOSED in DECISIONS; the coordinator's card record shows an owner
 answer "Allow '/' in net names", which the lead can number and record.
+
+## 5. Round-3 fixes (REV-S6-SCH-R3, ACCEPT_WITH_OBSERVATIONS)
+
+Code commits `a7f71d4`, `fb03170`. Plants on `a7f71d4` (R4-rules-edge re-run on `fb03170`), fresh `git archive` copy each,
+whole task file with `-x`.
+
+| Finding | Fix | Test | Re-plant |
+|---|---|---|---|
+| PR-S6-SCH-021 | `NetClassIn` refuses `rules` over 64 KiB as JSON (same text form as jsonb); CHECK `net_class_rules_check` mapped to REQ_SCHEMA_INVALID in `db/session.py` CONSTRAINT_CODES | `test_deep_json_…`: `{"x": "a"*70000}` and `["abcdefghij"]*19000` → 422 with the edge message; direct insert of 70 000 chars → PortError REQ_SCHEMA_INVALID; 17-level direct insert → REQ_SCHEMA_INVALID | R4-rules-edge SURVIVED first (the mapped CHECK gave the same code) → test asserts the edge message → KILLED; R4-rules-map KILLED |
+| PR-S6-SCH-022 | Cross-probe query parameters: `net` NET pattern, `path` no control characters (3–1000), `electrical_design` design-name pattern; other schematic query parameters (`refdes`, `pin` of the member delete) already had patterns | `test_nul_in_path_parameters_…`: `?path=abc%00`, `?electrical_design=X%00&refdes=R1`, `?net=N1&electrical_design=GD%00`, `?net=N1%00`, `…/members?refdes=R1&pin=1%00` → 422 | R4-q-path, R4-q-ed KILLED |
+| PR-S6-SCH-023 | Tests only | `test_erc_depth_guard_boundary_and_escaped_quotes`: depth 32 → 201, 33 → 422; `a"b` and `a\"[[[` in a string before 40 levels → reason `nested deeper than 32 levels` | Q02 (escape pass removed) KILLED; Q15 (32 → 33) KILLED |
+| PR-S6-SCH-024 | Comment now "no transaction open while parsing" | — | — |
+| PR-S6-SCH-025 | The pre-scan counts objects and arrays together (cap 1 000 000, reason "more than 1000000 JSON objects and arrays"); scalars are not counted, so the N-22 RSS limit at the hook-up stays | same test: 1 000 000 `[]` + the wrapper → 422 with that reason | R4-containers KILLED |
+| PR-S6-SCH-026 | DECISIONS: A-93 in the owner-answer table, S6SCH-N-20 APPROVED (owner A-93, 18 Dec 2026) | — | — |
+
+Test runs (final code `fb03170`):
+
+| Command | Result |
+|---|---|
+| `pytest -q tests/db/test_s6sch_api.py tests/db/test_s2st_api.py::test_every_get_route_answers_404_for_an_unknown_id "tests/db/test_ph05_stage_r1_fix1.py::test_p5_an_upgrade_from_0030_…"` | `37 passed in 69.41s` |
+| `pytest -q tests/contracts tests/golden tests/api/test_api_contract.py` + the two shared tests, `--deselect …test_orchestrator.py::test_the_real_recorded_plan_has_every_dependency_and_all_ten_phases` (known base failure) | `1449 passed, 1 deselected in 147.77s` (on `a7f71d4`; `fb03170` changes one assertion in the task test file) |
+| `ruff check src tests migrations tools` | `All checks passed!` |
+
+Shared-file edits of this step: `src/peep/db/session.py` (one CONSTRAINT_CODES line, `net_class_rules_check`),
+`contracts/openapi/peep-api.v1.json` (regenerated: query patterns, rules description).
