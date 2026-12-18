@@ -12,4 +12,7 @@
   `tools/dashboard/`, and any `*.md`. A records-only commit runs `pytest -q tests/contracts tests/golden` and
   `python3 tools/dashboard/status.py <tmp-dir>` instead, and says so in the commit message. The worksheets in
   `worksheets/` are golden vectors.
+- Before the first commit in any clone or worktree: `git config core.hooksPath .githooks`. The pre-commit hook runs
+  `ruff check src tests migrations tools` with the CI-pinned ruff (pyproject.toml) and blocks the commit on any finding.
+  Never commit with `--no-verify`. This applies to records-only commits too when they touch any `.py` file.
 - Commit messages: imperative, reference the increment and IDs (e.g. `S1: entity registry (DR-010)`).

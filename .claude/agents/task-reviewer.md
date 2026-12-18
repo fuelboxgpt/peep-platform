@@ -37,3 +37,8 @@ file outside this set to decide a finding, name it and say why in "Inputs read".
 7. Write findings `PR-<ID>-nnn` with severity, location, evidence and recommended correction, and the outcome
    (ACCEPT / ACCEPT_WITH_OBSERVATIONS / REWORK_REQUIRED / HUMAN_DECISION_REQUIRED / INCONCLUSIVE). Questions only the
    owner can answer go under "Decisions the reviewer believes need the owner", in plain words with options.
+
+## Speed rules (owner, 18 Dec 2026)
+
+- Check `tasks/LESSONS.md` first; when a finding fits no item there, add the new type at the end of your report under "New lesson" (one line).
+- One review round. Ask for a second round only if you report a MAJOR or CRITICAL finding; MINOR findings are fixed by the builder and listed in the PR, without re-review.

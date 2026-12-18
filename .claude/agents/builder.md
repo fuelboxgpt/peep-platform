@@ -43,3 +43,10 @@ You are the **author** of one PEEP build task. Repository rules: `CLAUDE.md`; ta
    one head. Quote the summary lines. Between commits, a records-only commit (DR-087) runs the records check instead.
 
 Then hand over: the branch, the head commit, and the result report path. Do not write review files and do not merge.
+
+## Speed rules (owner, 18 Dec 2026)
+
+- Before hand-over, self-check every item of `tasks/LESSONS.md` that applies to your change and say in RESULT which you checked.
+- Records (task records, register rows, HANDOFF line, `tools/dashboard/plan.json`) go in the same pull request as the code; no separate records-only PR.
+- First command in your worktree: `git config core.hooksPath .githooks` (pre-commit runs ruff as CI does). Never `--no-verify`.
+- Run only the tests of your own area locally; the full suite runs in CI.

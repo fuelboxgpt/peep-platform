@@ -33,8 +33,10 @@ PHASES = [
      "Built and merged 10 Dec (PR #37): methods in dependency order, component library with lockfile D, impact engine, device losses, magnetics, generated operating points, electro-thermal solver, component selection, one integrated stack; stage review r2 ACCEPT. Conditional exit approved by you 10 Dec (Q-6 a); Review Gate 2 waits for calibration data (OD-13), an agreed tolerance and real datasheets. FIXTURE devices only", 4),
     ("S4", "Generalisation: NPC, rectifier, split link", "after S3 (duration not stated)", 36, None, "S3", "NFR-010: new topologies without core code change", "DONE",
      "dcl.split, inv.npc3l, T-type and rectifier packages, DC_BUS_3W, NP-balance method; NPC counts 22/114/12+24/102/14", 5),
-    ("S5", "Hardening and migration", "parallel with S4 (duration not stated)", 36, None, "S3", "NFR-004…NFR-007 measured and met", "IN_PROGRESS",
+    ("S5", "Hardening and migration", "parallel with S4 (duration not stated)", 36, None, "S3", "NFR-004…NFR-007 measured and met", "NOT_STARTED",
      "Replay test across a runtime upgrade (lockfile E itself built in S2-REL, DR-062), legacy WP3/WP13 migration (OD-05 decided before S5), benchmarks B-01…B-05, backup and restore drill, security hardening", 6),
+    ("PH-05", "Dual compliance mode (inserted phase)", "inserted 15 Dec (owner)", 1.6, 2.0, "S4", "Stage review R2 PASS with Minors; merged to main", "DONE",
+     "Mode A general power electronics (UPS) and Mode B ISO 26262 + ASPICE (BMS, fast charger): roles and permissions, trace links, review workflow, Mode B release gate, ISO 26262 / ASPICE standard packages, UI. Merged to main 18 Dec (PR #104), follow-up minors PR #105", 5.5),
     ("S6", "BOM and schematic", "months ~9–15", round(9 * M), round(15 * M), "S3, S4", "XG-1 and XG-2 on the reference product", "NOT_STARTED",
      "BOM module, electrical design repository, scaffold generator, KiCad adapter with 3-way sync, semantic checks SC-01…SC-10", 7),
     ("S7", "MCU, firmware and HW↔FW trace", "months ~13–20", round(13 * M), round(20 * M), "S6", "XG-3 and XG-4", "NOT_STARTED",
@@ -48,7 +50,7 @@ PHASES = [
 # 30-day plan (owner target 2026-12-05): phase -> (start_day, end_day, target text). Day 0 = 5 Dec 2026, day 30 = 4 Jan 2027.
 TARGET = {
     "S0": (0, 3, "5–8 Dec"), "S1": (0, 6, "5–11 Dec"), "S2": (5, 11, "10–16 Dec"), "S3": (10, 17, "15–22 Dec"),
-    "S4": (14, 19, "19–24 Dec"), "S5": (14, 21, "19–26 Dec"), "S6": (17, 24, "22–29 Dec"), "S7": (20, 26, "25–31 Dec"),
+    "S4": (14, 19, "19–24 Dec"), "PH-05": (10, 13, "15–18 Dec (inserted)"), "S5": (14, 21, "19–26 Dec"), "S6": (17, 24, "22–29 Dec"), "S7": (20, 26, "25–31 Dec"),
     "S8": (22, 28, "27 Dec–2 Jan"), "S9": (25, 30, "30 Dec–4 Jan"),
 }
 
@@ -62,7 +64,7 @@ ACTUAL = {
     "S2": (1, 5, None, "started 6 Dec (4 days early); PR #35 merged 9 Dec, screens UI-02 (PR #36) merged 10 Dec; S2 exit declared by you 10 Dec (6 days early)"),
     "S3": (4, 5, None, "started 9 Dec, merged 10 Dec 11:05 (PR #37), 12 days early; conditional exit approved 10 Dec; Review Gate 2 waits for calibration data"),
     "S4": (5, 10, None, "started 10 Dec, closed by you 15 Dec (S4 stage review round 2, Q-6 a); S4-QC merged 11 Dec (PR #39); S4-LOUT done 11 Dec (PR #41); S4 stage plan merged 13 Dec (PR #43, #44); T2 drawing and N1 formula approved by you 13 Dec; S4-LDR loader fix merged 13 Dec (PR #46); OPS-CI-FAST merged 13 Dec (PR #47); S4-TOPO merged 13 Dec (PR #49, with CI fixes); S4-NP merged 14 Dec (PR #51, records PR #52); S4TOPO-N-01…03 and S4NP-N-01…05 approved as built; S4-NPCW pre-build Q1–Q7 all (a) 14 Dec; S4-NPCW merged 14 Dec (PR #53, with CI fix 1, records PR #54); S4-REC pre-build Q1–Q7 all (a) 14 Dec; S4-REC merged 14 Dec (PR #55, with CI fix 1); S4-VAR pre-build Q1–Q8 all (a) 14 Dec; S4-VAR merged 14 Dec (PR #57, N-02 records PR #58; T-type TC-04: your answer option 1, OI-178); S4VAR-N-01, N-03…05, S4NPCW-N-01…05 and S4REC-N-01…04 open; OPS-CI-TIMEOUT merged 14 Dec (PR #60, DR-088; S4-VAR records PR #59); S4-BAT merged 14 Dec (PR #62, DR-082, with the 3-way CI split; PR #60 records PR #61); S4BAT-N-01…05 and OPSCIT-N-01…03 approved as built 14 Dec 20:01 IST (DR-088 ACCEPTED); S4-DCDC merged 14 Dec (PR #64, G-06 boost + FIXTURE buck, DR-083, DAB to OI-186; S4-BAT records PR #63); S4DCDC-N-01…05 approved as built 14 Dec ~20:45 IST (DR-083 ACCEPTED); S4-FIX pre-build 1a–8a and SR-1…3 (a) 14 Dec 21:01 IST; S4NPCW-N, S4REC-N, S4VAR-N approved as built; S4-FIX built 15 Dec by the builder agent (full suite green), independent task-reviewer r1 ACCEPT_WITH_OBSERVATIONS; S4-FIX merged 15 Dec (PR #66); S4FIX-N-01…08 approved as built 15 Dec (OI-153 closed); OPS-OI196 (PR #68) and OPS-CI-HIST (PR #69) merged 15 Dec; S4-REVIEW round 1 (independent stage reviewer) 15 Dec: REJECT, 1 MAJOR (NPC switching losses ignored V_dc,hi), your answers Q-1…Q-7 all (a) (PR #70, #71); S4-NPCW-FIX merged 15 Dec (PR #72, review r1–r3 ACCEPT_WITH_OBSERVATIONS, all card answers (a)); S4-REVIEW round 2 15 Dec: ACCEPT_WITH_OBSERVATIONS (0 MAJOR, 3 MINOR, 2 OBS; full suite 3717 passed), all five exit criteria met; Q-1…Q-6 all (a) 15 Dec: DR-079 and RC-203 APPROVED, OI-207 widened (clamp diodes), OD-07/OD-09 to S5 planning; S4 closed 15 Dec; next: S5 entry (stage planner) in a new chat"),
-    "S5": (11, None, None, "PH-05 (ADR-089 naming) started 16 Dec: PH-05-GOV (PR #74) and PH-05-CONTRACT (PR #75) merged to main; work packages WT-1 = WP-05-001-CORE, WT-2 = WP-05-002-STANDARDS, WT-3 = WP-05-003-UI, WT-4 = OPS-001-DASHBOARD (ADR-093; owner A-51, 17 Dec; folders and branches keep their names) and contract amendment A1 (ADR-092) on dev/PH-05; D-12 answered by you 17 Dec: none of S5-LOCKE, S5-MIG, S5-HARD belong to PH-05, they stay PLANNED under S5 and PH-05 is its own phase; naming rule A (ADR-094); PH-05 closes with Mode B release blocked for the 14 content kinds without a change producer (A-34), their producers are a next-phase work package; WP-05-001-CORE-FIX1 (single-user install roles, migration 0030, ADR-095; PR #97) and PH-05-TESTGAP (S12, S18; PR #96 merged) before the PH-05 stage review round 1 (A-49)"),
+    "PH-05": (10, 13, None, "started 15 Dec (PR #74), work packages core / standards / UI merged 16–17 Dec, stage review R1 REWORK → fix round (PR #101) → R2 PASS with Minors; merged to main 18 Dec 15:50 IST (PR #104); minors closed PR #105 18 Dec 18:13 IST. 33 pull requests in 4 days, about 13 of them records-only"),
 }
 
 # item, phase, what code can deliver by the target, what needs real-world input (and from whom)
@@ -197,6 +199,28 @@ TASKS = [
      "ci.yml test job fetch-depth 0 + PEEP_REQUIRE_HISTORY=1; tests/contracts/_history.py; newline/tab/quote file-name cases skipped on Windows; .as_posix() in the change-sheet index test", 100),
     ("S4-NPCW-FIX", "NPC switching and recovery losses (and T_j) use the commutated voltage V_dc,hi/2 (S4 stage review PR-S4ST-001)", "S4", "S4 build", "MERGED", 5, "#72", 3717, "OPS-CI-HIST", "Merged 15 Dec in PR #72 (main ef0cfb3); independent review r1–r3 ACCEPT_WITH_OBSERVATIONS; pre-build A, B (a); N-01, N-02, R1–R3 (a); after r2 (a); PR-S4NPCWFIX-011 (a) carried to OI-195; DR-079 decided in S4-REVIEW round 2",
      "loss.switching_npc3l 2.0.0 (frozen kernel v2_0_0: commutation at V_dc,hi, operating point at V_dc,lo; V_dc,hi < V_dc,lo refused) in methods.npc 1.3.0; topo.inverters 2.20.0 with inv.npc3l/diode_clamped 1.3.0; revision 1.2.0 unchanged (OI-206); battery k-factor test (PR-S4ST-007); records of S4 stage review Q-2…Q-7; OI-203…207 opened; ten OIs re-gated to S5 planning", 101),
+    ("PH-05-GOV", "Governance: naming rule, dual-mode profiles (ADR-089)", "PH-05", "PH-05 build", "MERGED", 5, "#74", None, "", "Merged 15 Dec",
+     "Phase set-up", 200),
+    ("PH-05-CONTRACT", "Stage plan and locked contracts for three work packages (ADR-090, A1 ADR-092)", "PH-05", "PH-05 build", "MERGED", 5, "#75 #84", None, "", "Merged 15–16 Dec",
+     "Contracts", 201),
+    ("WP-05-002-STANDARDS", "ISO 26262 and ASPICE standard packages, loader, routes", "PH-05", "PH-05 build", "MERGED", 5, "#85", None, "", "Merged 16 Dec",
+     "Standards", 202),
+    ("WP-05-001-CORE", "Roles and permissions, trace links, review workflow, Mode B release gate", "PH-05", "PH-05 build", "MERGED", 5, "#90 #97", None, "", "Merged 17 Dec",
+     "Core", 203),
+    ("WP-05-003-UI", "Screens for both compliance modes", "PH-05", "PH-05 build", "MERGED", 5, "#83", None, "", "Merged 17 Dec",
+     "UI", 204),
+    ("OPS-001-DASHBOARD", "Local Control Tower dashboard (tooling, 6 rounds)", "PH-05", "PH-05 build", "MERGED", 5, "#76 #77 #79 #87 #89 #91", None, "", "Merged 15–16 Dec",
+     "Tooling", 205),
+    ("PH-05-TESTGAP", "Tests for planted defects S12, S18", "PH-05", "PH-05 build", "MERGED", 5, "#96", None, "", "Merged 17 Dec",
+     "Tests", 206),
+    ("PH-05-STAGE-R1-FIX1", "Fix round after stage review R1 (REWORK, 17 findings)", "PH-05", "PH-05 build", "MERGED", 5, "#101", None, "", "Merged 18 Dec",
+     "Fix", 207),
+    ("PH-05-MERGE", "dev/PH-05 into main", "PH-05", "PH-05 build", "MERGED", 5, "#104", None, "", "Merged 18 Dec 15:50 IST",
+     "Integration", 208),
+    ("PH-05-STAGE-R2-FIX1", "Tests and records for stage review R2 minors", "PH-05", "PH-05 build", "MERGED", 5, "#105", None, "", "Merged 18 Dec 18:13 IST",
+     "Fix", 209),
+    ("PH-05-RECORDS", "Records and handoff-only pull requests", "PH-05", "PH-05 build", "MERGED", 5, "#73 #78 #80-82 #86 #88 #92 #94 #95 #98-100 #102 #103", None, "", "Merged 15–18 Dec",
+     "Records", 210),
     ("CL-08", "Product cybersecurity and standards placeholders", "S2", "Architecture", "PLANNED", 0, "", None, "", "",
      "Scope to be fixed in its task packet", 17),
     ("CL-09", "Requirement traceability and dependency register", "S2", "Architecture", "PLANNED", 0, "", None, "CL-04b", "",
@@ -447,6 +471,7 @@ GRAPH = [
     ("S5-LOCKE", "S5-LOCKE Lockfile E, runtime pins", "task", "PLANNED", "S3X, GF", "S5"),
     ("S5-MIG", "S5-MIG Legacy WP3/WP13 migration", "task", "PLANNED", "S3X, OD-TEN-3, OD-05", "S5"),
     ("S5-HARD", "S5-HARD Benchmarks, backup drill, hardening", "task", "PLANNED", "S3X, CL-08, OD-LIB-1, OD-LIB-2, OD-LIB-3", "S5"),
+    ("PH-05X", "PH-05 dual compliance mode merged (18 Dec)", "milestone", "DONE", "S4X", "PH-05"),
     ("S5X", "S5 exit (performance and safety targets met)", "milestone", "PLANNED", "S5-LOCKE, S5-MIG, S5-HARD", "S5"),
     # S6
     ("IN-SCH", "IN-SCH A real KiCad reference design (you)", "input", "PLANNED", "", "S6"),

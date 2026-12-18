@@ -1,0 +1,502 @@
+{
+ "about": "Hand-kept plan for the PEEP dashboard (board.py). One row per milestone or work package. Done rows carry actual dates; open rows carry an effort estimate in working days (one builder chat incl. independent review). Estimates come from S4's pace (14 tasks in about 5.5 days, about 0.4 day per task incl. review) and the micro-module counts in docs/architecture/src/S_roadmap.md. lane = which parallel builder chat does it. needs = real-world input needed for the exit gate (the code is built on FIXTURE data until then). fable = needs a Fable session (stage planning or stage review). From 18 Dec: model per item (build_model / review_model by risk: low = Sonnet build + Sonnet review, medium = Sonnet build + Opus review, high = Opus build + Opus review, stage review = Fable); one review round unless MAJOR/CRITICAL; builders self-check tasks/LESSONS.md. Days re-estimated for that mode.",
+ "today": "2026-12-19",
+ "fable_free_from": "2026-12-22",
+ "target_end": "2026-12-31",
+ "lanes": {
+  "A": "Hardening (S5)",
+  "B": "BOM and release (S6 BOM, S9 release)",
+  "C": "Schematic, allocation, PCB (S6 schematic, S7 allocation, S8 PCB)",
+  "D": "MCU, simulation, V&V, AI (S7 catalogue, S8 sim/V&V, S9 AI)"
+ },
+ "items": [
+  {
+   "id": "S0",
+   "name": "Contracts and spikes",
+   "stage": "S0",
+   "kind": "stage",
+   "status": "DONE",
+   "start": "2026-12-05",
+   "end": "2026-12-07",
+   "depends_on": []
+  },
+  {
+   "id": "S1",
+   "name": "Walking skeleton",
+   "stage": "S1",
+   "kind": "stage",
+   "status": "DONE",
+   "start": "2026-12-05",
+   "end": "2026-12-07",
+   "depends_on": [
+    "S0"
+   ]
+  },
+  {
+   "id": "S2",
+   "name": "First engineering flow",
+   "stage": "S2",
+   "kind": "stage",
+   "status": "DONE",
+   "start": "2026-12-06",
+   "end": "2026-12-10",
+   "depends_on": [
+    "S1"
+   ]
+  },
+  {
+   "id": "S3",
+   "name": "Coupled engineering model",
+   "stage": "S3",
+   "kind": "stage",
+   "status": "CONDITIONAL",
+   "start": "2026-12-09",
+   "end": "2026-12-10",
+   "depends_on": [
+    "S2"
+   ],
+   "needs": "Calibration data, agreed loss/T_j tolerance, real datasheets (Review Gate 2)"
+  },
+  {
+   "id": "S4",
+   "name": "NPC, rectifier, split DC link",
+   "stage": "S4",
+   "kind": "stage",
+   "status": "DONE",
+   "start": "2026-12-10",
+   "end": "2026-12-15",
+   "depends_on": [
+    "S3"
+   ]
+  },
+  {
+   "id": "PH-05",
+   "name": "Dual compliance mode (inserted)",
+   "stage": "PH-05",
+   "kind": "stage",
+   "status": "DONE",
+   "start": "2026-12-15",
+   "end": "2026-12-18",
+   "depends_on": [
+    "S4"
+   ]
+  },
+  {
+   "id": "PLAN-S5-S9",
+   "name": "Stage plan S5-S9 in one pass on Opus (briefs per stream, decision card)",
+   "stage": "S5",
+   "kind": "plan",
+   "status": "NEXT",
+   "lane": "A",
+   "days": 0.75,
+   "tasks": 1,
+   "fable": false,
+   "depends_on": [
+    "PH-05"
+   ],
+   "build_model": "opus",
+   "review_model": "owner card",
+   "risk": "high"
+  },
+  {
+   "id": "S5-REPLAY",
+   "name": "Replay across a runtime upgrade (lockfile E)",
+   "stage": "S5",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "A",
+   "days": 0.8,
+   "tasks": 2,
+   "depends_on": [
+    "PLAN-S5-S9"
+   ],
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S5-MIG",
+   "name": "Legacy WP3 catalogue and WP13 enum migration",
+   "stage": "S5",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "A",
+   "days": 1.2,
+   "tasks": 3,
+   "depends_on": [
+    "S5-REPLAY"
+   ],
+   "needs": "Your decision OD-05 and the legacy WP3 / WP13 data",
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S5-BENCH",
+   "name": "Benchmarks B-01...B-05",
+   "stage": "S5",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "A",
+   "days": 0.6,
+   "tasks": 2,
+   "depends_on": [
+    "S5-REPLAY"
+   ],
+   "build_model": "sonnet",
+   "review_model": "sonnet",
+   "risk": "low"
+  },
+  {
+   "id": "S5-OPS",
+   "name": "Backup/restore drill and security hardening",
+   "stage": "S5",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "A",
+   "days": 1.0,
+   "tasks": 3,
+   "depends_on": [
+    "S5-BENCH"
+   ],
+   "build_model": "sonnet",
+   "review_model": "opus",
+   "risk": "medium"
+  },
+  {
+   "id": "S5-REVIEW",
+   "name": "S5 stage review",
+   "stage": "S5",
+   "kind": "review",
+   "status": "PLANNED",
+   "lane": "A",
+   "days": 0.4,
+   "tasks": 0,
+   "fable": true,
+   "depends_on": [
+    "S5-MIG",
+    "S5-OPS"
+   ],
+   "build_model": "-",
+   "review_model": "fable",
+   "risk": "stage"
+  },
+  {
+   "id": "S6-BOM",
+   "name": "BOM module (kinds, effectivity, alternates, diff, export)",
+   "stage": "S6",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "B",
+   "days": 1.8,
+   "tasks": 5,
+   "depends_on": [
+    "PLAN-S5-S9"
+   ],
+   "build_model": "sonnet",
+   "review_model": "opus",
+   "risk": "medium"
+  },
+  {
+   "id": "S6-SCH",
+   "name": "Electrical design repository and scaffold generator",
+   "stage": "S6",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "C",
+   "days": 1.8,
+   "tasks": 5,
+   "depends_on": [
+    "PLAN-S5-S9"
+   ],
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S6-KICAD",
+   "name": "Adapter SDK, KiCad 3-way sync, semantic checks SC-01...SC-10",
+   "stage": "S6",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "C",
+   "days": 2.2,
+   "tasks": 6,
+   "depends_on": [
+    "S6-SCH"
+   ],
+   "needs": "A real KiCad schematic of the reference power stage",
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S6-REVIEW",
+   "name": "S6 stage review (XG-1, XG-2)",
+   "stage": "S6",
+   "kind": "review",
+   "status": "PLANNED",
+   "lane": "C",
+   "days": 0.5,
+   "tasks": 0,
+   "fable": true,
+   "depends_on": [
+    "S6-BOM",
+    "S6-KICAD"
+   ],
+   "build_model": "-",
+   "review_model": "fable",
+   "risk": "stage"
+  },
+  {
+   "id": "S7-CAT",
+   "name": "MCU catalogue (2 families) and toolchain registry",
+   "stage": "S7",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "D",
+   "days": 1.0,
+   "tasks": 3,
+   "depends_on": [
+    "PLAN-S5-S9"
+   ],
+   "needs": "Real MCU datasheets for at least two families",
+   "build_model": "sonnet",
+   "review_model": "sonnet",
+   "risk": "low"
+  },
+  {
+   "id": "S7-ALLOC",
+   "name": "Pin/peripheral allocation solver and BSP generator",
+   "stage": "S7",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "C",
+   "days": 2.0,
+   "tasks": 5,
+   "depends_on": [
+    "S7-CAT",
+    "S6-KICAD"
+   ],
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S7-BUILD",
+   "name": "CI build ingestion, timing budgets, firmware release manifest",
+   "stage": "S7",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "D",
+   "days": 1.0,
+   "tasks": 3,
+   "depends_on": [
+    "S7-CAT"
+   ],
+   "build_model": "sonnet",
+   "review_model": "sonnet",
+   "risk": "low"
+  },
+  {
+   "id": "S7-REVIEW",
+   "name": "S7 stage review (XG-3, XG-4)",
+   "stage": "S7",
+   "kind": "review",
+   "status": "PLANNED",
+   "lane": "C",
+   "days": 0.4,
+   "tasks": 0,
+   "fable": true,
+   "depends_on": [
+    "S7-ALLOC",
+    "S7-BUILD"
+   ],
+   "needs": "HIL timing test on a reference board, or a documented deferral",
+   "build_model": "-",
+   "review_model": "fable",
+   "risk": "stage"
+  },
+  {
+   "id": "S8-SIM",
+   "name": "Simulation templates, scenarios, adapter, correlation",
+   "stage": "S8",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "D",
+   "days": 1.8,
+   "tasks": 5,
+   "depends_on": [
+    "PLAN-S5-S9"
+   ],
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S8-VV",
+   "name": "Test plans, readiness gate, measurement ingestion, coverage",
+   "stage": "S8",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "D",
+   "days": 1.4,
+   "tasks": 4,
+   "depends_on": [
+    "S8-SIM"
+   ],
+   "needs": "Real measurement data to reach VALIDATED (G-07/G-08)",
+   "build_model": "sonnet",
+   "review_model": "opus",
+   "risk": "medium"
+  },
+  {
+   "id": "S8-PCB",
+   "name": "PCB constraint compiler and manufacturing package",
+   "stage": "S8",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "B",
+   "days": 1.5,
+   "tasks": 4,
+   "depends_on": [
+    "S6-REVIEW"
+   ],
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S8-REVIEW",
+   "name": "S8 stage review",
+   "stage": "S8",
+   "kind": "review",
+   "status": "PLANNED",
+   "lane": "D",
+   "days": 0.5,
+   "tasks": 0,
+   "fable": true,
+   "depends_on": [
+    "S8-VV",
+    "S8-PCB"
+   ],
+   "build_model": "-",
+   "review_model": "fable",
+   "risk": "stage"
+  },
+  {
+   "id": "S9-REL",
+   "name": "Release service, release BOM, effectivity",
+   "stage": "S9",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "B",
+   "days": 1.3,
+   "tasks": 4,
+   "depends_on": [
+    "S8-PCB",
+    "S6-BOM"
+   ],
+   "build_model": "sonnet",
+   "review_model": "opus",
+   "risk": "medium"
+  },
+  {
+   "id": "S9-CC",
+   "name": "Change control (WF-13) and multi-product scale",
+   "stage": "S9",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "A",
+   "days": 1.0,
+   "tasks": 3,
+   "depends_on": [
+    "S5-REVIEW",
+    "S6-REVIEW"
+   ],
+   "build_model": "sonnet",
+   "review_model": "sonnet",
+   "risk": "low"
+  },
+  {
+   "id": "S9-AI",
+   "name": "AI use cases UC-AI-1...4 behind evaluation gates",
+   "stage": "S9",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "D",
+   "days": 1.3,
+   "tasks": 4,
+   "depends_on": [
+    "S8-REVIEW"
+   ],
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
+   "id": "S9-REVIEW",
+   "name": "S9 stage review: first product revision released",
+   "stage": "S9",
+   "kind": "review",
+   "status": "PLANNED",
+   "lane": "B",
+   "days": 0.4,
+   "tasks": 0,
+   "fable": true,
+   "depends_on": [
+    "S9-REL",
+    "S9-CC",
+    "S9-AI"
+   ],
+   "needs": "A real product revision to release",
+   "build_model": "-",
+   "review_model": "fable",
+   "risk": "stage"
+  }
+ ],
+ "pending": [
+  {
+   "item": "Fable usage limit",
+   "kind": "Limit",
+   "what": "Fable is free again 21 Dec 20:30 IST; only the five stage reviews use it, all after that.",
+   "blocks": "S5-REVIEW",
+   "needed_by": "2026-12-22"
+  },
+  {
+   "item": "OD-05 migration scope",
+   "kind": "Your decision",
+   "what": "How the legacy WP3 catalogue and WP13 enums migrate. Needed before S5 migration.",
+   "blocks": "S5-MIG",
+   "needed_by": "2026-12-23"
+  },
+  {
+   "item": "Reference KiCad schematic",
+   "kind": "Real-world input",
+   "what": "One real power-stage schematic in KiCad for the 3-way sync test (XG-1, XG-2).",
+   "blocks": "S6-KICAD",
+   "needed_by": "2026-12-24"
+  },
+  {
+   "item": "MCU datasheets",
+   "kind": "Real-world input",
+   "what": "Datasheets for two MCU families (by silicon revision). Never invented.",
+   "blocks": "S7-CAT",
+   "needed_by": "2026-12-22"
+  },
+  {
+   "item": "Calibration and measurement data",
+   "kind": "Real-world input",
+   "what": "One real IGBT module, capacitor and core datasheet plus measurements; closes S3 Review Gate 2 and S8 VALIDATED.",
+   "blocks": "S8-VV",
+   "needed_by": "2026-12-30"
+  },
+  {
+   "item": "HIL reference board",
+   "kind": "Real-world input",
+   "what": "Timing test on a reference board, or you accept a documented deferral.",
+   "blocks": "S7-REVIEW",
+   "needed_by": "2026-12-30"
+  }
+ ]
+}
