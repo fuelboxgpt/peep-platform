@@ -5,7 +5,21 @@ Last updated: 2026-12-18 ~19:00 IST. PH-05 is on `main` (PR #104, merged 15:50 I
 owner's approval to open, then CI, then the owner's merge. The owner works in the cloud. Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-18 ~19:00 IST: PH-05-STAGE-R2-FIX1 ready for its pull request into `main`
+## 0-now. State at 2026-12-18 ~18:40 IST: PH-05 fully on main; dashboard rebuilt; S5-S9 plan proposed
+
+- PR #105 merged 18:13 IST (main `d8f97cd`). Nothing open.
+- Dashboard rebuilt as a lean board (branch `ops/dashboard-board`, PR to open on owner approval): tabs Now /
+  Roadmap and dependencies / Tasks, branches and reviews. Data `work` (from GitHub PRs, never typed), `plan` and
+  `pending` (from `tools/dashboard/plan.json`). Refresh steps: `tools/dashboard/REFRESH.md`. Daily scheduled refresh
+  18:31 IST (scheduled task "PEEP dashboard daily refresh"). Old 7-dataset `status.py` kept for history only.
+- Remaining work S5-S9 estimated at ~34 working days (S4 pace); finish 25 Jan with 1 builder chat, 14 Jan with 2,
+  3 Jan with 4 parallel streams (A hardening, B BOM/release, C schematic/allocation/PCB, D MCU/sim/V&V/AI), 31 Dec if
+  stage planning runs on Opus before the Fable limit resets (21 Dec 20:30 IST).
+- Open for the owner: plan on Fable (22 Dec) or Opus (now); N-01 retry numbers; drop OPS-002-CLOUD-RADAR (proposed);
+  OD-05; real-world inputs (KiCad reference schematic, MCU datasheets, calibration/measurement data, HIL board).
+- Next: owner answers → `PLAN-S5-S9` (one stage-planner pass for S5-S9, briefs per stream) → parallel streams.
+
+## 0-prev-fix2. State at 2026-12-18 ~19:00 IST: PH-05-STAGE-R2-FIX1 ready for its pull request into `main`
 
 - Branch `task/PH-05-STAGE-R2-FIX1` (from `main` `0725bd3`), folder `tasks/PH-05-STAGE-R2-FIX1/` (TASK_BRIEF, RESULT_r1,
   RESPONSE_r1, REVIEW r1 REWORK_REQUIRED → r2 ACCEPT_WITH_OBSERVATIONS → r3 ACCEPT_WITH_OBSERVATIONS, STATUS).
