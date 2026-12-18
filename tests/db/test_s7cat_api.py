@@ -470,17 +470,21 @@ def test_two_callers_registering_the_same_toolchain_at_once_get_one_row(database
 
 
 def test_two_callers_publishing_the_same_catalogue_at_once_get_one_row(private_database):
-    """FND-003 / P6 / LS-13: one is PUBLISHED, the other ALREADY_PUBLISHED, one stored row."""
+    """FND-003 / P6 / LS-13: one is PUBLISHED, the other ALREADY_PUBLISHED, one stored row per version (a raw unique
+    violation as PACKAGE_IMMUTABLE was found here by this test and fixed)."""
     s = Stack(private_database, uuid.uuid4().hex[:6], publish=False)
-    pkg = load_file(ST)
+    for n in range(5):                                            # several rounds: the race is not hit every time
+        pkg = copy.deepcopy(load_file(ST))
+        pkg["version"] = f"1.0.{n + 5}"
 
-    def job(_):
-        with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
-            return M.publish_catalogue(u, pkg, publisher=s.identity.user_id, tenant_id=s.tenant)
-    a, b = _two_at_once(job)
-    assert not isinstance(a, Exception) and not isinstance(b, Exception), (a, b)
-    assert sorted((a.action, b.action)) == ["ALREADY_PUBLISHED", "PUBLISHED"]
-    assert len(s.call("GET", "/mcu-devices", 200)["items"]) == 1
+        def job(_, pkg=pkg):
+            with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+                return M.publish_catalogue(u, pkg, publisher=s.identity.user_id, tenant_id=s.tenant)
+        a, b = _two_at_once(job)
+        assert not isinstance(a, Exception) and not isinstance(b, Exception), (n, a, b)
+        assert sorted((a.action, b.action)) == ["ALREADY_PUBLISHED", "PUBLISHED"], n
+        assert a.package_version_id == b.package_version_id
+    assert len(s.call("GET", "/mcu-devices", 200)["items"]) == 5
 
 
 def test_the_tenants_own_package_hides_a_system_one_of_the_same_id_and_version(private_database):

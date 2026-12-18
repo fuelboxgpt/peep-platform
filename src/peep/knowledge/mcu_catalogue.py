@@ -156,19 +156,31 @@ def publish_catalogue(conn: psycopg.Connection, pkg: dict[str, Any], *, publishe
         raise PortError("PACKAGE_SCHEMA_INVALID", f"{len(found)} problem(s) in the MCU catalogue package",
                         details={"problems": found})
     digest = content_hash(pkg)
-    row = conn.execute("SELECT id, content_hash FROM wp2.package_version WHERE tenant_id = %s AND package_id = %s "
-                       "AND version = %s", (tenant_id, pkg["package"], pkg["version"])).fetchone()
-    if row:
+    def stored() -> PublishedCatalogue | None:
+        row = conn.execute("SELECT id, content_hash FROM wp2.package_version WHERE tenant_id = %s AND package_id = %s "
+                           "AND version = %s", (tenant_id, pkg["package"], pkg["version"])).fetchone()
+        if not row:
+            return None
         if row[1].strip() != digest:
             raise PortError("PACKAGE_IMMUTABLE", f"{pkg['package']}@{pkg['version']} is published with other content; "
                                                  "a changed package needs a new version")
         return PublishedCatalogue(row[0], pkg["package"], pkg["version"], digest, "ALREADY_PUBLISHED")
+
+    if (done := stored()) is not None:
+        return done
     pv = uuid.uuid4()
-    conn.execute(
+    # a second caller publishing the same version at the same moment waits for the first, gets no row back from the
+    # insert and then reads the stored one: ALREADY_PUBLISHED for the same content, never a raw unique violation (LS-13)
+    inserted = conn.execute(
         "INSERT INTO wp2.package_version (id, scope, tenant_id, package_id, version, package_type, declared_change_class, "
-        "content, content_hash, structure_hash, published_by) VALUES (%s,'TENANT',%s,%s,%s,%s,%s,%s,%s,NULL,%s)",
+        "content, content_hash, structure_hash, published_by) VALUES (%s,'TENANT',%s,%s,%s,%s,%s,%s,%s,NULL,%s) "
+        "ON CONFLICT (tenant_id, package_id, version) DO NOTHING RETURNING id",
         (pv, tenant_id, pkg["package"], pkg["version"], PACKAGE_TYPE, pkg["change_class"], json.dumps(pkg), digest,
-         publisher))
+         publisher)).fetchone()
+    if inserted is None:
+        again = stored()
+        assert again is not None, "the insert saw a row that the next read does not"
+        return again
     return PublishedCatalogue(pv, pkg["package"], pkg["version"], digest, "PUBLISHED")
 
 

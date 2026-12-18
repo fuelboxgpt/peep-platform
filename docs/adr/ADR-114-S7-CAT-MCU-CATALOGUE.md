@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | PROPOSED (S7-CAT builder; owner answer A-73 covers the families only) |
+| Status | PROPOSED (S7-CAT builder; owner answer A-73 covers the families, A-77 approves the package-content storage of the J.2 entities, A-76 the read-only page) |
 | Owner | Owner |
 | Source / where specified | `tasks/S7-CAT/DECISIONS.md`, `tasks/S7-CAT/RESULT_r1.md`; `docs/architecture/src/J_firmware.md` J.2, J.11 |
 | Closure gate | Merge of task/S7-CAT into dev/S7 |
