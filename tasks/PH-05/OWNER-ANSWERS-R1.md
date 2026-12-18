@@ -173,7 +173,8 @@ Answers to the owner card of `tasks/PH-05/STAGE-REVIEW-R2.md` §9 (verdict PASS 
 | A-61 | Stage R2 FND-023 (Q-2) | Approve as built N-02, N-05, N-06, N-07, N-08, N-10, N-11, N-12, N-13, N-14 of `tasks/PH-05-STAGE-R1-FIX1/DECISIONS.md` and WP-05-001-CORE-FIX1 N-06? | **(a) Approved as built.** (N-08 closes WP-05-003-UI N-05.) |
 | A-62 | Stage R2 Q-3 | When are the seven Minors done? | **(a) Merge `dev/PH-05` into `main` now** (PR #104, merged 2026-12-18 15:50 IST) **and do the Minors as one follow-up task** `PH-05-STAGE-R2-FIX1`. |
 | A-63 | Task review PH-05-TESTGAP r1 PR-PH-05-TESTGAP-001 (written by PH-05-STAGE-R2-FIX1) | The copy check of a trace link is tested for its parent-revision condition only; its type, time and writer conditions are not. Add the tests now, in a later task, or accept? | **Add now** (owner, 2026-12-18, cloud chat, option "Add now"). |
+| A-64 | Task review PH-05-STAGE-R2-FIX1 r2 008 (r3 010) | The upgrade test had one ASIL writer per item; a second writer's change was added without a separate answer (same class as A-63). Confirm? | **Confirm** (owner, 2026-12-18, cloud chat). |
 
 Where recorded: A-60 in ADR-092 (note of 2026-12-18) and the A-53 row above; A-61 in the three `DECISIONS.md` files,
 ADR-095 (status line and §4) and register rows RC-205, RC-206, OI-220 and the ADR-095 row (RC-208 rests on N-16 and
-OI-222 on N-01, both approved in the fix round's own owner-answer sections); A-62 in `tasks/PH-05-STAGE-R2-FIX1/`; A-63 in `tasks/PH-05-TESTGAP/RESPONSE_r1.md` (`test_tc_plt_579_…`, built in `PH-05-STAGE-R2-FIX1`).
+OI-222 on N-01, both approved in the fix round's own owner-answer sections); A-62 in `tasks/PH-05-STAGE-R2-FIX1/`; A-63 in `tasks/PH-05-TESTGAP/RESPONSE_r1.md` (`test_tc_plt_579_…`, built in `PH-05-STAGE-R2-FIX1`); A-64 in `tasks/PH-05-STAGE-R2-FIX1/RESPONSE_r1.md` (`test_p5_…`).

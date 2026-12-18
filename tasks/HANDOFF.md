@@ -14,9 +14,8 @@ Paste this file's link into a new chat and say "continue from the handoff".
   ACCEPT_WITH_OBSERVATIONS) and its response; owner answer **A-63 "Add now"**: `test_tc_plt_579_…` (copy check of a
   trace link: type, time, writer).
 - Owner answers recorded: A-60 (Q-1 a), A-61 (Q-2 a), A-62 (Q-3 a), A-63 (TESTGAP 001). Register OI-224 (N-09).
-- Open with the PR card: review r2 008 (second ASIL writer in the upgrade test) was added without a separate owner
-  answer (same class as A-63); review r3 010 asks the owner to confirm that (one A-row if confirmed).
-- Next free IDs: migration 0032, OI-225, RC-209, ADR-096, owner answer A-64.
+- Owner 2026-12-18: open the PR (approved); review r2 008 handling confirmed (A-64).
+- Next free IDs: migration 0032, OI-225, RC-209, ADR-096, owner answer A-65.
 - Next: owner approves opening the PR → CI (full suite) → owner merges into `main` → refresh dashboard → then tooling
   task `OPS-002-CLOUD-RADAR` (section 0-prev-stage-r1) in a new chat.
 - Cloud workspace notes as in 0-prev-fix-merged; PostgreSQL throwaway cluster at `/tmp/pg` port 5544.

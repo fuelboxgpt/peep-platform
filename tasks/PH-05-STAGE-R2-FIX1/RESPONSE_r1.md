@@ -31,5 +31,5 @@ Tests run: ruff check `src tests migrations tools` pass; `tests/db/test_ph05_sta
 | Finding | Response |
 |---|---|
 | 009 OBSERVATION (time compared one way survives) | `test_tc_plt_579_…` adds an "earlier time" case (−1 µs). |
-| 010 OBSERVATION (r2 008 taken as option (a) without an owner answer) | Put to the owner with the pull-request card; recorded when answered. |
+| 010 OBSERVATION (r2 008 taken as option (a) without an owner answer) | Owner confirmed (A-64, 2026-12-18). |
 | 011 OBSERVATION (STATUS "Next" line; test name in the A-63 answer cell) | STATUS updated; the A-63 cell now holds the owner's words only, the test name moved to "Where recorded". |
