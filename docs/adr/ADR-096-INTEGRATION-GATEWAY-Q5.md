@@ -2,11 +2,11 @@
 
 | Field | Value |
 |---|---|
-| Status | PROPOSED (builder S6-INTEG, 2026-12-18). Owner answers applied: A-66 … A-70, A-74, OD-006 (APPROVED, 2026-12-18); builder choices N-01 … N-15 PROPOSED |
+| Status | PROPOSED (builder S6-INTEG, 2026-12-18). Owner answers applied: A-66 … A-70, A-74, OD-006, A-81 … A-83 (APPROVED, 2026-12-18); N-01, N-08, N-09 APPROVED (A-81, A-83); other builder choices N-02 … N-20 PROPOSED |
 | Owner | Owner |
-| Source / where specified | Rev 3.0 Q.5, N.6, N.9, N.10, C (MOD-15, MOD-16), M (`integ`); `tasks/S6-INTEG/TASK_BRIEF.md`, `DECISIONS.md`, `RESULT_r1.md` |
+| Source / where specified | Rev 3.0 Q.5, N.6, N.9, N.10, C (MOD-15, MOD-16), M (`integ`); `tasks/S6-INTEG/TASK_BRIEF.md`, `DECISIONS.md`, `RESULT_r1.md`, `RESULT_r2.md` |
 | Closure gate | Merge of `task/S6-INTEG` into `dev/S6` |
-| Register row | `ADR-096` in `register_data.ADR`; OI-226 … OI-229; RC-209, RC-210 |
+| Register row | `ADR-096` in `register_data.ADR`; OI-226 … OI-229; RC-209 … RC-211 |
 
 ## 1. Context
 
@@ -20,13 +20,19 @@ path for external files and one record of which tool and adapter ran a job. Owne
    `tool_execution_event` (N.6 states, trigger-checked; the MM-15.01 job record for tools), `manual_import_package`.
    Forced RLS on every table.
 2. **Q.5 pipeline** (`peep.integration.pipeline`): SHA-256 over bytes; type by content against the operation's
-   allow-list; scanner hook (`SCAN_NOT_CONFIGURED` recorded, never a pass); archive checks and parsing in a sandbox
-   worker process (`peep.integration.sandbox`); JSON-Schema validation; ACCEPTED → `wp2.artifact` through WP2's port,
-   REJECTED → catalogued reason code, bytes quarantined. Idempotent on (tenant, Idempotency-Key).
+   allow-list; scanner hook (`SCAN_NOT_CONFIGURED` recorded, never a pass); archive checks, parsing and the
+   JSON-Schema check (lazy, at most 20 errors) all in a sandbox worker process under its limits
+   (`peep.integration.sandbox`; every step that touches the untrusted content, the error path included, N-16); the
+   worker's reply to the API process is capped (summary ≤ 64 KiB; the parsed result only if the reply fits in 1 MiB);
+   ACCEPTED → `wp2.artifact` through WP2's port, REJECTED → catalogued reason code (only catalogued REQUEST codes of the
+   upload families, else UPLOAD_PARSE_FAILED, N-18), bytes quarantined. Idempotent on (tenant, Idempotency-Key); a
+   request that loses the race on its key rolls back its whole record, artefact included.
 3. **SDK** (`peep.integration.sdk`): `ImportOperation` / `register_operation`, `ToolAdapter` / `register_adapter`,
    `Scanner`; port `peep.integration.ports.accepted_upload` for the importing module.
 4. **Registry, matcher, manual import**: licence status as observed (OD-006), version-range matching
-   (ADAPTER_CAPABILITY_MISSING, BLOCKED_TOOL_UNAVAILABLE), N.10 output-package checks.
+   (ADAPTER_CAPABILITY_MISSING, BLOCKED_TOOL_UNAVAILABLE), N.10 output-package checks (MANUAL_IMPORT_HASH_MISMATCH for
+   a manifest hash that does not match its file, N-17). Job states are N.6's (A-81); CANCELLED is allowed from QUEUED,
+   VALIDATING and READY as well as RUNNING (A-82, a departure from the N.6 diagram, RC-211); BLOCKED is final (N-19).
 5. **Routes**: `POST /uploads`, `GET /uploads`, `GET /uploads/{id}`, `GET /tools`, `POST /tools:discover`,
    `GET /tool-executions/{id}`; read-only page "Tools and uploads" (A-68).
 
