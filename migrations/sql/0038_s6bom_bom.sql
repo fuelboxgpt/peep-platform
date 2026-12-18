@@ -147,6 +147,7 @@ CREATE TABLE bom.bom_alternate (
   approval_record_id    uuid,
   impact_review_ref     text CHECK (impact_review_ref IS NULL OR length(impact_review_ref) BETWEEN 1 AND 500),
   proposal_id           uuid,
+  added_by              uuid NOT NULL,                    -- who entered the alternate (A-84: Mode B approver is another person)
   FOREIGN KEY (bom_line_id, bom_id) REFERENCES bom.bom_line(id, bom_id) ON DELETE CASCADE,
   FOREIGN KEY (bom_id, design_revision_id) REFERENCES bom.bom(id, design_revision_id),
   FOREIGN KEY (tenant_id, alternate_component_revision_id) REFERENCES comp.component_revision(tenant_id, id),
@@ -198,6 +199,43 @@ BEGIN
                    'WITH CHECK (tenant_id = platform.current_tenant())', t);
   END LOOP;
 END $$;
+
+-- ======================================================================= Mode B approvals (A-84, A-85; A-26)
+-- In Mode B (platform.revision_mode_b) an alternate approval and a lifecycle waiver are written by a member holding
+-- APPROVER, recorded as a person; the alternate is approved by a member other than the one who added it. The service
+-- checks the same rules first (peep.identity.rbac); the database refuses a path round the service. Mode A: no check.
+CREATE FUNCTION bom.tr_modeb_approver() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, bom AS $$
+BEGIN
+  IF platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
+    IF NOT platform.has_role(NEW.tenant_id, NEW.approver_id, 'APPROVER') THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        'in Mode B an alternate approval and a lifecycle waiver need the APPROVER role (A-84, A-85)');
+    END IF;
+    PERFORM platform.require_person(NEW.approver_id, 'approving a BOM alternate or waiving a lifecycle block');   -- A-26
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION bom.tr_modeb_alternate_independence() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, bom AS $$
+DECLARE who uuid;
+BEGIN
+  IF NEW.status = 'APPROVED' AND OLD.status IS DISTINCT FROM 'APPROVED'
+     AND platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
+    SELECT approver_id INTO who FROM bom.alternate_approval WHERE tenant_id = NEW.tenant_id AND id = NEW.approval_record_id;
+    IF who IS NOT DISTINCT FROM NEW.added_by THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        'in Mode B the member who added an alternate does not approve it (A-84)');
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE TRIGGER tr_modeb_approver BEFORE INSERT ON bom.alternate_approval FOR EACH ROW EXECUTE FUNCTION bom.tr_modeb_approver();
+CREATE TRIGGER tr_modeb_approver BEFORE INSERT ON bom.lifecycle_waiver FOR EACH ROW EXECUTE FUNCTION bom.tr_modeb_approver();
+CREATE TRIGGER tr_modeb_independence BEFORE UPDATE ON bom.bom_alternate FOR EACH ROW
+  EXECUTE FUNCTION bom.tr_modeb_alternate_independence();
 
 -- ======================================================================= privileges
 GRANT USAGE ON SCHEMA platform TO peep_bom;

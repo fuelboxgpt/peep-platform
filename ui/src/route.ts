@@ -9,6 +9,7 @@ export type Route =
   | { page: "revision"; id: string }
   | { page: "vmodel"; id: string }                                  // PH-05 (WT-3): V-model board of a design
   | { page: "reviews"; id: string; subject: string | null }         // PH-05 (WT-3): reviews and sign-off
+  | { page: "bom"; id: string }                                     // S6-BOM (A-68): read-only BOM of a design
   | { page: "packages" }
   | { page: "members" }                                             // PH-05 (WT-3, A1): members and roles
   | { page: "unknown"; hash: string };
@@ -26,8 +27,9 @@ export function parse(hash: string): Route {
       "projects" | "products" | "variants" | "revisions"] as "project" | "product" | "variant" | "revision";
     return { page: kind, id: m[2] as string };
   }
-  const p = new RegExp(`^/revisions/(${UUID})/(vmodel|reviews)(?:/(${UUID}))?$`).exec(h);
+  const p = new RegExp(`^/revisions/(${UUID})/(vmodel|reviews|bom)(?:/(${UUID}))?$`).exec(h);
   if (p && p[2] === "vmodel" && !p[3]) return { page: "vmodel", id: p[1] as string };
+  if (p && p[2] === "bom" && !p[3]) return { page: "bom", id: p[1] as string };
   if (p && p[2] === "reviews") return { page: "reviews", id: p[1] as string, subject: p[3] ?? null };
   return { page: "unknown", hash: h };
 }
@@ -40,6 +42,7 @@ export const href = {
   revision: (id: string) => `#/revisions/${id}`,
   vmodel: (id: string) => `#/revisions/${id}/vmodel`,
   reviews: (id: string, subject?: string | null) => `#/revisions/${id}/reviews` + (subject ? "/" + subject : ""),
+  bom: (id: string) => `#/revisions/${id}/bom`,
   packages: () => "#/packages",
   members: () => "#/members",
 };

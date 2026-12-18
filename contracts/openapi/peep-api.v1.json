@@ -13707,7 +13707,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "Approve an alternate with the five impact reviews; a person only (NEW, S6-BOM; H.7, T-BOM-05, T-BOM-10)",
+        "summary": "Approve an alternate with the five impact reviews; a person only; in Mode B an APPROVER who did not add it (NEW, S6-BOM; H.7, T-BOM-05, T-BOM-10, A-84)",
         "tags": [
           "bom"
         ]
@@ -15655,7 +15655,7 @@
             "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
           }
         },
-        "summary": "A person waives LIFECYCLE_BLOCKED for a component revision of this design revision (NEW, S6-BOM; H.10)",
+        "summary": "A person waives LIFECYCLE_BLOCKED for a component revision of this design revision; in Mode B only an APPROVER (NEW, S6-BOM; H.10, A-85)",
         "tags": [
           "bom"
         ]

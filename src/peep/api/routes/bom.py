@@ -209,7 +209,8 @@ def list_proposals(revision_id: UUID, s: SessionDep) -> ProposalList:
 
 
 @router.post("/revisions/{revision_id}/bom-alternates/{alternate_id}:approve", response_model=AlternateOut,
-             summary="Approve an alternate with the five impact reviews; a person only (NEW, S6-BOM; H.7, T-BOM-05, T-BOM-10)")
+             summary="Approve an alternate with the five impact reviews; a person only; in Mode B an APPROVER who did not add it "
+                    "(NEW, S6-BOM; H.7, T-BOM-05, T-BOM-10, A-84)")
 def approve_alternate(revision_id: UUID, alternate_id: UUID, body: AlternateApproveIn, s: RevisionWriteDep,
                       response: Response) -> AlternateOut:
     with edited(response, revision_id):
@@ -228,7 +229,8 @@ def delete_alternate(revision_id: UUID, alternate_id: UUID, s: RevisionWriteDep,
 
 # ------------------------------------------------------------------ lifecycle waivers (T-BOM-04)
 @router.post("/revisions/{revision_id}/lifecycle-waivers", response_model=WaiverOut, status_code=201,
-             summary="A person waives LIFECYCLE_BLOCKED for a component revision of this design revision (NEW, S6-BOM; H.10)")
+             summary="A person waives LIFECYCLE_BLOCKED for a component revision of this design revision; in Mode B only an APPROVER "
+                    "(NEW, S6-BOM; H.10, A-85)")
 def waive(revision_id: UUID, body: WaiverIn, s: SessionDep) -> WaiverOut:
     return _waiver(_svc(s).waive_lifecycle(s.ctx, revision_id, body.component_revision_id, body.reason))
 

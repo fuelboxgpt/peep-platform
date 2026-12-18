@@ -27,9 +27,11 @@ from peep.bom import rules as R
 from peep.components import ports as comp_port
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
+from peep.identity import rbac
 from peep.parameters import configuration as wp3_config
 from peep.parameters import revision_port as wp3_port
 from peep.revision import state_port as wp2
+from peep.revision import trace as wp2_trace
 from peep.revision.audit import audits_frozen_writes
 from peep.shared.actors import ActorKind
 from peep.shared.canonical import sha256_hex
@@ -199,13 +201,33 @@ class BomServiceImpl:
 
     # ------------------------------------------------------------------ edit gate
     @staticmethod
-    def _gate(c, ctx: CallContext, revision: UUID, what: str) -> None:
-        """AI refused, DRAFT only (REVISION_FROZEN / REVISION_NOT_EDITABLE), AUTHOR in Mode B, N-115 check."""
+    def _gate(c, ctx: CallContext, revision: UUID, what: str, *, author: bool = True) -> None:
+        """AI refused, DRAFT only (REVISION_FROZEN / REVISION_NOT_EDITABLE), AUTHOR in Mode B, N-115 check. An alternate
+        approval passes ``author=False``: in Mode B it needs APPROVER instead (A-84, ``_mode_b_approver``)."""
         _not_ai(ctx, what)
         with as_module(c, "peep_wp2"):
             wp2.require_draft(c, revision)
-            wp2.require_author(c, revision, ctx.actor.id, "editing the BOM")
+            if author:
+                wp2.require_author(c, revision, ctx.actor.id, "editing the BOM")
             wp2.claim_edit(c, revision, ctx.expected_version)
+
+    def _mode_b_approver(self, c, ctx: CallContext, revision: UUID, what: str) -> bool:
+        """A-84, A-85: in Mode B (the revision applies the Mode B rules) the actor holds APPROVER and is recorded as a person
+        (A-26), the same role path as the other Mode B approvals (``rbac.require_role`` / ``require_person``). Returns
+        whether Mode B applies; Mode A is not checked. The database refuses the same (bom.tr_modeb_approver)."""
+        with as_module(c, "peep_wp2"):
+            mode_b = wp2_trace.revision_mode_b(c, self.tenant, revision)
+        if mode_b:
+            rbac.require_role(c, self.tenant, ctx.actor.id, ("APPROVER",), what)
+            rbac.require_person(c, ctx.actor.id, what)
+        return mode_b
+
+    @staticmethod
+    def _unapprove_alternates(c, line: UUID) -> None:
+        """A-86: the main part of a line changed, so the approvals of its alternates (given for "X instead of the old
+        part") lapse. The alternates stay, UNAPPROVED; the approval records stay as history (insert-only)."""
+        c.execute("UPDATE bom.bom_alternate SET status = 'UNAPPROVED', approval_record_id = NULL "
+                  "WHERE bom_line_id = %s AND status = 'APPROVED'", (line,))
 
     @staticmethod
     def _known(c, revision: UUID) -> str:
@@ -302,7 +324,7 @@ class BomServiceImpl:
         for path in sorted(wanted):
             a = wanted[path]
             if path in have:
-                lid, _, _comp, factor, _ip = have[path]
+                lid, _, old_comp, factor, _ip = have[path]
             else:
                 lid, factor = None, 1
             qty = R.per_parallel_count(a.multiplicity, factor)
@@ -315,6 +337,8 @@ class BomServiceImpl:
                 self._guard_duplicate(c, items[path], a.component_revision_id, lid)
                 c.execute("UPDATE bom.bom_line SET component_revision_id = %s, quantity = %s WHERE id = %s",
                           (a.component_revision_id, qty, lid))
+                if old_comp != a.component_revision_id:
+                    self._unapprove_alternates(c, lid)                                                    # A-86
 
     @staticmethod
     def _guard_duplicate(c, item: UUID, component: UUID, line: UUID | None) -> None:
@@ -561,7 +585,7 @@ class BomServiceImpl:
                             details={"field": "changes"})
         with self._uow() as c:
             self._gate(c, ctx, revision, "edit the BOM")
-            lid, _bom, kind, source, rule, unit, factor, ref, apath, _comp, item = self._line_row(c, revision, line)
+            lid, _bom, kind, source, rule, unit, factor, ref, apath, old_comp, item = self._line_row(c, revision, line)
             if "note" in changes:
                 c.execute("UPDATE bom.bom_line SET note = %s WHERE id = %s", (self._note(changes["note"]), lid))
             if "component_revision_id" in changes:
@@ -575,6 +599,8 @@ class BomServiceImpl:
                 self._lockable(c, new)
                 self._guard_duplicate(c, item, new, lid)
                 c.execute("UPDATE bom.bom_line SET component_revision_id = %s WHERE id = %s", (new, lid))
+                if new != old_comp:
+                    self._unapprove_alternates(c, lid)                                                    # A-86
             if "quantity_factor" in changes:
                 factor = R.factor_of(changes["quantity_factor"])
                 c.execute("UPDATE bom.bom_line SET quantity_factor = %s WHERE id = %s", (factor, lid))
@@ -700,8 +726,8 @@ class BomServiceImpl:
                 raise PortError("RESOURCE_EXISTS", "the line has this alternate already", details={"kind": "bom alternate"})
             aid = uuid.uuid4()
             c.execute("INSERT INTO bom.bom_alternate (tenant_id, id, bom_id, design_revision_id, bom_line_id, "
-                      "alternate_component_revision_id, scope, proposal_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-                      (self.tenant, aid, bom_id, revision, lid, alternate, scope, proposal))
+                      "alternate_component_revision_id, scope, proposal_id, added_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                      (self.tenant, aid, bom_id, revision, lid, alternate, scope, proposal, ctx.actor.id))
             return self._alternate(c, revision, aid)
 
     @audits_frozen_writes()
@@ -720,9 +746,10 @@ class BomServiceImpl:
             raise PortError("REQ_SCHEMA_INVALID", "impact_review_ref: 1 to 500 characters",
                             details={"field": "impact_review_ref"})
         with self._uow() as c:
-            self._gate(c, ctx, revision, "edit the BOM")
+            self._gate(c, ctx, revision, "edit the BOM", author=False)
+            mode_b = self._mode_b_approver(c, ctx, revision, "approving a BOM alternate")                # A-84
             r = c.execute("SELECT a.id, a.status, a.scope, a.alternate_component_revision_id, a.bom_line_id, "
-                          "l.component_revision_id, i.item_path FROM bom.bom_alternate a JOIN bom.bom_line l "
+                          "l.component_revision_id, i.item_path, a.added_by FROM bom.bom_alternate a JOIN bom.bom_line l "
                           "ON l.id = a.bom_line_id JOIN bom.bom_item i ON i.id = l.bom_item_id "
                           "WHERE a.id = %s AND a.design_revision_id = %s FOR UPDATE OF a", (alternate, revision)).fetchone()
             if r is None:
@@ -730,6 +757,9 @@ class BomServiceImpl:
                                 details={"kind": "bom alternate", "id": str(alternate)})
             if r[1] == "APPROVED":
                 raise PortError("RESOURCE_EXISTS", "the alternate is approved already", details={"kind": "approval"})
+            if mode_b and r[7] == ctx.actor.id:
+                raise PortError("APPROVAL_POLICY_VIOLATION", "in Mode B the member who added an alternate does not approve "
+                                "it; another APPROVER does (A-84)", details={"rule": "adder is not the approver (A-84)"})
             rid = uuid.uuid4()
             c.execute("INSERT INTO bom.alternate_approval (tenant_id, id, design_revision_id, item_path, "
                       "component_revision_id, alternate_component_revision_id, scope, impact_review, approver_id, "
@@ -765,6 +795,7 @@ class BomServiceImpl:
             raise PortError("REQ_SCHEMA_INVALID", "reason: 1 to 2000 characters", details={"field": "reason"})
         with self._uow() as c:
             self._known(c, revision)
+            self._mode_b_approver(c, ctx, revision, "waiving a lifecycle block")                         # A-85
             part = self._parts(c, {component})[component]
             wid = uuid.uuid4()
             c.execute("INSERT INTO bom.lifecycle_waiver (tenant_id, id, design_revision_id, component_revision_id, reason, "
@@ -896,28 +927,29 @@ class BomServiceImpl:
         with as_module(c, "peep_wp6"):
             parts = comp_port.part_views(c, sorted({ln.component_revision_id for bm in (a, b) for ln in bm.lines}, key=str))
 
-        def total(bm: BomInfo, sid: UUID) -> tuple[Decimal, list[str], dict[str, Decimal]]:
-            tot, unpriced, per = Decimal(0), [], {}
+        def total(bm: BomInfo, sid: UUID) -> tuple[Decimal, list[str], list[str]]:
+            tot, unpriced, undecided = Decimal(0), [], []
             for ln in bm.lines:
                 if ln.effectivity is not None and ln.effectivity["truth"] != "T":
-                    continue                                    # F: not in this variant; U: reported by validation
+                    if ln.effectivity["truth"] != "F":          # F: not in this variant, no cost
+                        undecided.append(f"{ln.item_path} {ln.component}")    # U / E: is it in? UNKNOWN is not F (LS-10)
+                    continue
                 p = parts[ln.component_revision_id]
                 cost = R.line_cost(prices[sid].get((p.manufacturer, p.mpn_normalised)), Decimal(ln.quantity), build)
                 if cost is None:
                     unpriced.append(f"{ln.item_path} {ln.component}")
                 else:
                     tot += cost
-                    per[f"{ln.item_path} {ln.component}"] = cost
-            return tot, sorted(unpriced), per
-        ta_a, un_a, _ = total(a, snap_a)
-        tb_b, un_b, _ = total(b, snap_b)
+            return tot, sorted(unpriced), sorted(undecided)
+        ta_a, un_a, ne_a = total(a, snap_a)
+        tb_b, un_b, ne_b = total(b, snap_b)
         ta_b, un_ab, _ = total(a, snap_b)
-        complete = not (un_a or un_b or un_ab)
+        complete = not (un_a or un_b or un_ab or ne_a or ne_b)
         cur = snaps[snap_a][2]
         out: dict[str, Any] = {
             "snapshot_a": str(snap_a), "snapshot_b": str(snap_b), "currency": cur, "build_quantity": build,
             "fixture": bool(snaps[snap_a][4] or snaps[snap_b][4]), "complete": complete,
-            "unpriced_a": un_a, "unpriced_b": un_b,
+            "unpriced_a": un_a, "unpriced_b": un_b, "not_evaluated_a": ne_a, "not_evaluated_b": ne_b,
             "total_a": format(ta_a, "f"), "total_b": format(tb_b, "f"), "delta": None,
             "design_change": None, "price_change": None}
         if complete:
@@ -951,16 +983,19 @@ class BomServiceImpl:
         out = []
         for s in specs:
             entry: dict[str, Any] = {"item_path": s["item_path"], "read_through_definitions": s["definitions"],
-                                     "would_stale_methods": [], "would_stale_rules": [], "completeness": "COMPLETE",
+                                     "would_stale_methods": [], "would_stale_rules": [],
+                                     "analysis_completeness": "COMPLETE", "completeness": "PARTIAL",
                                      "note": None, "not_covered": dict(R.IMPACT_NOT_COVERED)}
             if s["definitions"]:
                 changes = [imp.ChangeSpec(s["item_path"], d, "DESIGN_WIDE") for d in s["definitions"]]
                 rep, would, _ = imp.ImpactServiceImpl(self.conn, self.tenant).preview(ctx, revision_b, lambda ch=changes: ch)
-                entry["completeness"], entry["note"] = rep.completeness, rep.note
+                entry["analysis_completeness"], entry["note"] = rep.completeness, rep.note
                 entry["would_stale_methods"] = sorted({f"{k[0]}@{k[1]}" for rs in would.values() for k in rs.methods})
                 entry["would_stale_rules"] = sorted({f"{k[0]}@{k[1]}" for rs in would.values() for k in rs.rules})
             else:
                 entry["note"] = "the position reads no datasheet value through; nothing reaches a result"
+            # PR-S6-BOM-008: the whole impact is complete only when nothing is left uncovered
+            entry["completeness"] = "PARTIAL" if entry["not_covered"] else entry["analysis_completeness"]
             out.append(entry)
         return out
 
@@ -985,14 +1020,16 @@ class BomServiceImpl:
             raise PortError("REQ_SCHEMA_INVALID", "csv: text", details={"field": "csv"})
         parts = R.parse_snapshot_csv(csv_text)
         with self._uow() as c:
-            if c.execute("SELECT 1 FROM bom.sourcing_snapshot WHERE label = %s", (label.strip(),)).fetchone():
+            sid = uuid.uuid4()
+            # ON CONFLICT waits for a concurrent insert of the same label and then gives nothing back: one caller wins,
+            # the others get RESOURCE_EXISTS (PR-S6-BOM-005; the UNIQUE (tenant_id, label) is the lock)
+            if c.execute("INSERT INTO bom.sourcing_snapshot (tenant_id, id, label, provider, retrieved_at, currency, "
+                         "fixture, source_sha256, upload_ref, imported_by) VALUES (%s,%s,%s,'MANUAL_CSV',%s,%s,%s,%s,%s,%s) "
+                         "ON CONFLICT (tenant_id, label) DO NOTHING RETURNING 1",
+                         (self.tenant, sid, label.strip(), retrieved_at, currency, fixture,
+                          sha256_hex({"csv": csv_text}), upload_ref, ctx.actor.id)).fetchone() is None:
                 raise PortError("RESOURCE_EXISTS", f"sourcing snapshot {label.strip()} exists (a snapshot is never "
                                 "replaced; import a new one)", details={"kind": "sourcing snapshot"})
-            sid = uuid.uuid4()
-            c.execute("INSERT INTO bom.sourcing_snapshot (tenant_id, id, label, provider, retrieved_at, currency, fixture, "
-                      "source_sha256, upload_ref, imported_by) VALUES (%s,%s,%s,'MANUAL_CSV',%s,%s,%s,%s,%s,%s)",
-                      (self.tenant, sid, label.strip(), retrieved_at, currency, fixture,
-                       sha256_hex({"csv": csv_text}), upload_ref, ctx.actor.id))
             for (mfr, mpn), p in sorted(parts.items()):
                 c.execute("INSERT INTO bom.sourcing_price (tenant_id, snapshot_id, manufacturer_key, mpn_normalised, "
                           "price_breaks, stock, lead_time_days) VALUES (%s,%s,%s,%s,%s,%s,%s)",

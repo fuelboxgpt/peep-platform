@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, get, send, type Health, type PackagePage, type SessionInfo } from "./api";
 import { ErrorBox, useLoad } from "./common";
+import { BomPage } from "./pages/Bom";
 import { MembersPage } from "./pages/Members";
 import { PackagesPage } from "./pages/Packages";
 import { ProductPage } from "./pages/Product";
@@ -109,6 +110,7 @@ function Routes() {
     case "revision": return <RevisionPage key={r.id} id={r.id} />;
     case "vmodel": return <VModelPage key={r.id} id={r.id} />;
     case "reviews": return <ReviewsPage key={r.id + ":" + (r.subject ?? "")} id={r.id} subject={r.subject} />;
+    case "bom": return <BomPage key={r.id} id={r.id} />;
     case "packages": return <PackagesPage />;
     case "members": return <MembersPage />;
     default: return <div className="card"><h2>Page not found</h2><p><a href={href.projects()}>Go to the projects</a></p></div>;

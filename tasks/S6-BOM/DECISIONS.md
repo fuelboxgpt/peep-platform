@@ -9,6 +9,12 @@
 | A-69 | Reference product = 2-level three-phase inverter on FIXTURE data; stages close CONDITIONAL until real data | all test parts are FIXTURE |
 | A-71 (card B-3) | DR-023 APPROVED as written: BOM kinds ENGINEERING / PROTOTYPE / RELEASED (AS_BUILT later); effectivity and alternates as the architecture says; CSV export only (no IPC-2581, no ERP) | DR-023 register row set to APPROVED |
 | A-74 | Keep plan task names | branch task/S6-BOM |
+| A-79 | A lifecycle waiver has no end date; the lifecycle history is insert-only | N-08 stands (OI-252) |
+| A-80 | Plan names are IDs in LEGACY_MAP | done by the lead on another branch; nothing here |
+| A-84 (18 Dec 2026, replaces A-78; OI-251) | In Mode B (AUTOMOTIVE_ISO26262_ASPICE) an alternate is approved only by a member with the APPROVER role who did not add that alternate; the same independence rule as the other Mode B approvals (reuse the existing code path). Mode A unchanged | replaces N-07; N-14, N-15, N-16 |
+| A-85 (18 Dec 2026; PR-S6-BOM-002) | Lifecycle waivers: Mode B only a member with APPROVER; Mode A anyone, as now | N-08 extended; `waive_lifecycle`, database trigger |
+| A-86 (18 Dec 2026; PR-S6-BOM-003) | When a line's main part changes (regenerate and MANUAL line part edit), its approved alternates go back to UNAPPROVED (kept, history preserved), so ALTERNATE_UNAPPROVED fires again | `_unapprove_alternates` |
+| A-68 / PR-004 (18 Dec 2026) | The read-only BOM page is built now, in this task | ui/src/pages/Bom.tsx; N-09 page part closed |
 
 ## New decisions (PROPOSED, for the reviewer and owner)
 | ID | Decision | Why |
@@ -19,10 +25,19 @@
 | N-04 | Every assigned position yields a line, except role CORE_CANDIDATE (OI-101); there is no `bom_required` attribute | none exists in the model |
 | N-05 | `PER_PARALLEL_COUNT` takes the assignment multiplicity; a value that is not a whole number >= 1 is refused with BOM_QUANTITY_UNKNOWN (never defaulted) | LS-10 |
 | N-06 | PROTOTYPE generation refuses any part that is not APPROVED_FOR_DESIGN (COMPONENT_NOT_APPROVED); RELEASED and AS_BUILT generation is refused (S9-REL / later) | MM-08.01 |
-| N-07 | Alternate approval in Mode B checks the author only; the independent-approver rule waits for S9-REL | no second-person gate exists before release |
-| N-08 | Lifecycle waiver is insert-only; lifecycle UNKNOWN is a warning, only OBSOLETE blocks release | UNKNOWN is never defaulted, but is not evidence of obsolescence |
-| N-09 | Snapshot CSV is sent as JSON text with an optional `upload_ref`; S6-INTEG upload is not in this branch. Web page for the BOM: see RESULT (not built if `npm` cannot verify it) | independence of streams |
-| N-10 | Diff cost totals include only lines whose effectivity is T; delta is null when any line is unpriced | no defaulted prices |
-| N-11 | Impact for PART_CHANGED reuses analysis preview for read-through definitions; schematic, PCB, firmware, tests are named as not covered | those artefacts do not exist yet |
+| N-07 | SUPERSEDED by A-84 (round 2). Was: alternate approval in Mode B checks the author only | the reason given ((b) cannot pass on one account) did not hold: Mode B already needs two or more people (A-22, MODE_B_NEEDS_TWO_MEMBERS) |
+| N-08 | Lifecycle waiver is insert-only with no end date (A-79); in Mode B only an APPROVER waives (A-85); lifecycle UNKNOWN is a warning, only OBSOLETE blocks release | UNKNOWN is never defaulted, but is not evidence of obsolescence |
+| N-09 | Snapshot CSV is sent as JSON text with an optional `upload_ref`; S6-INTEG upload is not in this branch. The BOM page was built in fix round 1 (A-68) | independence of streams |
+| N-10 | Diff cost totals include only lines whose effectivity is T; a line with effectivity F is left out; a line with effectivity U or E is listed in `not_evaluated_a/b`; delta is null when any line is unpriced or not evaluated (complete = false) | no defaulted prices; UNKNOWN is never taken as F (LS-10, PR-S6-BOM-007) |
+| N-11 | Impact for PART_CHANGED reuses analysis preview for read-through definitions; schematic, PCB, firmware, tests are named as not covered; `completeness` is PARTIAL whenever `not_covered` is not empty, the preview's own value is `analysis_completeness` | those artefacts do not exist yet; "COMPLETE" read as a claim about the whole impact (PR-S6-BOM-008) |
 | N-12 | Manual lines are not pinned in lockfile section D | D pins assignments only |
 | N-13 | `bom_line_refdes` and the schematic rules are left to S6-BOMSCH (migration 0040) | brief scope |
+
+## Decisions of fix round 1 (PROPOSED)
+| ID | Decision | Why |
+|---|---|---|
+| N-14 | Approving an alternate is a Mode B APPROVER act, not an AUTHOR write: `approve_alternate` skips the AUTHOR check of the edit gate (DRAFT, If-Match and AI refusal stay). The adder holds AUTHOR, the approver APPROVER; one member may hold both but never approves what they added | A-84 says "a member with the APPROVER role"; requiring AUTHOR as well would add a rule the owner did not give |
+| N-15 | New column `bom.bom_alternate.added_by` (NOT NULL) and two database triggers in migration 0038 (edited in place: the branch is not merged, no installed database holds 0038): `tr_modeb_approver` (APPROVER role and a person, on alternate approvals and lifecycle waivers in Mode B) and `tr_modeb_independence` (approver is not `added_by`) | LS-14: the rule in the service and in the database |
+| N-16 | The service reuses `rbac.require_role` and `rbac.require_person` (A-26) and `trace.revision_mode_b`; an AI or service actor is still refused first (STATUS_NOT_PERMITTED) | "reuse the existing Mode B approval-policy code path" |
+| N-17 | A-86 keeps an alternate whose part becomes the line's new main part (it is only unapproved, not deleted; the engineer deletes it). The old approval record and `impact_review_ref` stay | owner: "kept, history preserved"; deleting would be a choice not given |
+| N-18 | `would_stale_rules` in the impact entry lists the rule instance id, not the constraint name (TC-03): the analysis module reports it so; a name lookup would read another module's table | open point, not decided here; see RESULT_r2 OBS |

@@ -1,4 +1,4 @@
-"""S6-BOM through HTTP against PostgreSQL (tasks/S6-BOM/TASK_BRIEF.md; T-BOM-03..10; DR-023 approved, A-71).
+"""S6-BOM through HTTP against PostgreSQL (tasks/S6-BOM/TASK_BRIEF.md; T-BOM-03..10 as numbered in H.11; DR-023 approved, A-71).
 
 FIXTURE data only: the devices of packages/components/fixture_devices.json and this test's own parts and prices.
 """
@@ -18,7 +18,7 @@ from peep.shared.errors import PortError
 
 from .api_support import Stack, problem
 from .test_s2rel_api import freeze
-from .test_s3comp_api import CAP, CAPN, IGBT, SWITCHES, assign, fact, load_api, new_part, tc03_design
+from .test_s3comp_api import CAP, CAPN, IGBT, LOW, SWITCHES, assign, fact, load_api, new_part, tc03_design
 
 pytestmark = pytest.mark.db
 SYS = "sys/inverter[1]"
@@ -52,6 +52,13 @@ def locked_part(s, mpn, ctype="FILM_CAPACITOR", cls="CAPACITOR"):
     return r
 
 
+REVIEW = {k: "FIXTURE statement" for k in ("electrical", "thermal", "mechanical", "firmware", "compliance")}
+
+
+def pb_truth(bom):
+    return next(x for x in bom["lines"] if x["effectivity"])["effectivity"]["truth"]
+
+
 def by_comp(bom):
     return {ln["component"]: ln for ln in bom["lines"]}
 
@@ -66,6 +73,12 @@ def test_bom_change_changes_revision_hash_and_copies_to_child(stack):           
     s.call("POST", f"/revisions/{rev}/boms/ENGINEERING/lines", 201,
            json={"item_path": f"{SYS}/misc", "component_revision_id": extra["id"], "quantity": 2})
     s.call("PATCH", f"/revisions/{rev}/bom-lines/{line['id']}", 422, json={"quantity": 9})   # assignment lines follow the assignment
+    s.call("PUT", f"/revisions/{rev}/bom-lines/{line['id']}/effectivity", 200, json={"predicate": PRED})
+    sw = next(x for x in bom["lines"] if x["assignment_path"] == SWITCHES[0])
+    alt = locked_part(s, "FIX-ALT-KB1", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    a = s.call("POST", f"/revisions/{rev}/bom-lines/{sw['id']}/alternates", 201,
+               json={"alternate_component_revision_id": alt["id"]})
+    s.call("POST", f"/revisions/{rev}/bom-alternates/{a['id']}:approve", 200, json={"impact_review": REVIEW})
     s.call("POST", f"/revisions/{rev}:submit", 200)
     frozen = freeze(s, rev)
     assert frozen["content_hash"]
@@ -75,6 +88,14 @@ def test_bom_change_changes_revision_hash_and_copies_to_child(stack):           
     key = lambda b: sorted((x["item_path"], x["component"], x["quantity"], x["quantity_rule"]) for x in b["lines"])
     assert key(pb) == key(cb) and len(cb["lines"]) == 3
     assert cb["id"] != pb["id"] and cb["revision_id"] == child
+    # PR-S6-BOM-006 (M02): the child keeps the effectivity and the approved alternate, so the serialised BOMs are equal
+    cap = next(x for x in cb["lines"] if x["assignment_path"] == CAP)
+    assert cap["effectivity"]["predicate"] == PRED and cap["effectivity"]["truth"] == pb_truth(pb)
+    csw = next(x for x in cb["lines"] if x["assignment_path"] == SWITCHES[0])
+    assert [(x["component_revision_id"], x["status"]) for x in csw["alternates"]] == [(alt["id"], "APPROVED")]
+    from peep.bom import revision_port as bom_port
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_bom", s.tenant) as u:
+        assert bom_port.serialise(u, uuid.UUID(rev)) == bom_port.serialise(u, uuid.UUID(child))
 
 
 def test_hash_differs_when_only_a_bom_line_differs(stack):
@@ -101,7 +122,7 @@ def test_hash_differs_when_only_a_bom_line_differs(stack):
     assert hashed() == edited
 
 
-def test_unknown_option_gives_effectivity_conflict(stack):                                              # KB-2
+def test_unknown_option_gives_effectivity_conflict(stack):                                              # KB-2, T-BOM-06/07
     s = stack
     rev, _ = bom_design(s)
     bom = gen(s, rev)
@@ -204,10 +225,17 @@ def test_diff_is_order_independent(stack):                                      
     full = lambda a, b: sorted((c.change, c.item_path, str(c.detail)) for c in rules.diff_lines(a, b))
     one, two = full(base, new), full(base[::-1], new[::-1])
     assert one == full(base[::-1], new) == full(base, new[::-1])
-    assert one == two and ("PART_CHANGED", "p/a") in one and ("QTY_CHANGED", "p/b") in one and ("ADDED", "p/d") in one
+    assert one == two
+    # PR-S6-BOM-001: ``one`` holds (change, path, detail); compare (change, path) pairs
+    pairs = {(c, p) for c, p, _ in one}
+    assert ("PART_CHANGED", "p/a") in pairs and ("QTY_CHANGED", "p/b") in pairs and ("ADDED", "p/d") in pairs
+    assert not [x for x in one if x[1] == "p/c"], "the same two parts on both sides in another order: no change"
+    # several lines on one item pair up by component first: c2 stays, only c1 -> c3 changes (M07: positional pairing)
+    pf = full([lv("p/f", "c1", 1), lv("p/f", "c2", 1)], [lv("p/f", "c2", 1), lv("p/f", "c3", 1)])
+    assert pf == [("PART_CHANGED", "p/f", str({"from": "c1", "to": "c3"}))], pf
 
 
-def test_edit_frozen_bom_refused(stack):                                                                # KB-7
+def test_edit_frozen_bom_refused(stack):                                                                # KB-7, T-BOM-09
     s = stack
     rev, _ = bom_design(s)
     bom = gen(s, rev)
@@ -232,7 +260,7 @@ def test_edit_frozen_bom_refused(stack):                                        
 
 
 # ================================================================== T-BOM-03..10 and the rest
-def test_generate_gives_lines_items_and_goes_stale_when_an_assignment_changes(stack):                   # T-BOM-03, P3
+def test_generate_gives_lines_items_and_goes_stale_when_an_assignment_changes(stack):                   # T-BOM-01 (assignment part), P3
     s = stack
     rev, ids = bom_design(s)
     bom = gen(s, rev)
@@ -294,7 +322,7 @@ def test_manual_line_and_effectivity_validation(stack):
             "RESOURCE_NOT_FOUND")
 
 
-def test_alternates_proposal_approval_and_ai_limits(stack, database):                                  # T-BOM-06/07
+def test_alternates_proposal_approval_and_ai_limits(stack, database):                                  # T-BOM-05 / T-BOM-10
     s = stack
     rev, _ = bom_design(s)
     bom = gen(s, rev)
@@ -308,7 +336,7 @@ def test_alternates_proposal_approval_and_ai_limits(stack, database):           
     assert a["status"] == "UNAPPROVED" and a["approval_record_id"] is None
     v = s.call("GET", f"/revisions/{rev}/boms/ENGINEERING/validation", 200)
     assert "ALTERNATE_UNAPPROVED" in {x["code"] for x in v["findings"]}
-    review = {k: "FIXTURE statement" for k in ("electrical", "thermal", "mechanical", "firmware", "compliance")}
+    review = REVIEW
     for missing in review:
         r = s.client.post(f"/api/v1/revisions/{rev}/bom-alternates/{a['id']}:approve",
                           json={"impact_review": {k: x for k, x in review.items() if k != missing}})
@@ -340,7 +368,7 @@ def test_alternates_proposal_approval_and_ai_limits(stack, database):           
     s.call("DELETE", f"/revisions/{rev}/bom-alternates/{a['id']}", 204)
 
 
-def test_lifecycle_events_validation_and_waiver(stack):                                                 # T-BOM-08/09
+def test_lifecycle_events_validation_and_waiver(stack):                                                 # T-BOM-04
     s = stack
     ids = load_api(s, only=[IGBT, CAPN])
     rev, _ = bom_design(s, ids=ids)
@@ -377,7 +405,7 @@ def test_lifecycle_events_are_insert_only(stack):
                 u.execute(sql)
 
 
-def test_snapshot_import_cost_and_diff_split(stack):                                                    # T-BOM-05/10
+def test_snapshot_import_cost_and_diff_split(stack):                                                    # T-BOM-08 (design change vs price change)
     s = stack
     ids = load_api(s, only=[IGBT, CAPN])
     a, _ = bom_design(s, ids=ids, cap_n=2)
@@ -409,7 +437,7 @@ def test_snapshot_import_cost_and_diff_split(stack):                            
     assert len(s.call("GET", "/sourcing-snapshots", 200)["items"]) == 2
 
 
-def test_part_changed_diff_carries_the_impact_query(stack):                                             # T-BOM-10, P8
+def test_part_changed_diff_carries_the_impact_query(stack):                                             # T-BOM-03, P8
     s = stack
     ids = load_api(s, only=[IGBT, CAPN])
     a, _ = bom_design(s, ids=ids)
@@ -424,7 +452,7 @@ def test_part_changed_diff_carries_the_impact_query(stack):                     
     assert any(i.get("not_covered") for i in d["impact"])
 
 
-def test_export_csv_is_injection_safe_and_marks_unknown(stack):                                         # T-BOM-04
+def test_export_csv_is_injection_safe_and_marks_unknown(stack):                                         # T-BOM-07 (UNKNOWN shown), LS-19
     s = stack
     rev, _ = bom_design(s)
     bom = gen(s, rev)
@@ -459,3 +487,315 @@ def test_dependent_routes_need_a_draft_and_an_author(stack):
     stale = s.client.put(f"/api/v1/revisions/{rev}/bom-lines/{bom['lines'][0]['id']}/effectivity",
                          headers={"If-Match": '"rev-1"'}, json={"predicate": PRED})
     problem(stale, 409, "REVISION_CONFLICT")
+
+
+# ================================================================== fix round 1 (REV-S6-BOM-R1)
+MODE_B = "AUTOMOTIVE_ISO26262_ASPICE"
+CSV_SNAP = ("manufacturer,mpn,qty_break,unit_price,stock,lead_time_days\n"
+            "FIXTURE-MFR,FIX-IGBTMOD-1200-300,1,100.00,10,30\nFIXTURE-MFR,FIX-CAP-FILM-1000U-900V,1,10.00,100,14\n"
+            "FIXTURE-MFR,FIX-CAP-FILM-1000U-900V,10,8.00,100,14\n")
+
+
+def user_ctx(uid):
+    from peep.shared.actors import Actor, ActorKind
+    from peep.shared.context import CallContext
+    return CallContext(actor=Actor(uid, ActorKind.USER))
+
+
+def import_snap(s, label, csv_text=CSV_SNAP, status=201):
+    return s.call("POST", "/sourcing-snapshots", status, json={"label": label, "retrieved_at": "2026-12-01T00:00:00Z",
+                                                                "currency": "EUR", "fixture": True, "csv": csv_text})
+
+
+def switch_line(bom):
+    return next(x for x in bom["lines"] if x["assignment_path"] == SWITCHES[0])
+
+
+def test_concurrent_snapshot_imports_give_one_snapshot_and_clean_409s(stack):                           # PR-S6-BOM-005
+    s = stack
+    body = {"label": "FIXTURE-RACE", "retrieved_at": "2026-12-01T00:00:00Z", "currency": "EUR", "fixture": True,
+            "csv": CSV_SNAP}
+    with cf.ThreadPoolExecutor(4) as ex:
+        rs = list(ex.map(lambda _: s.client.post("/api/v1/sourcing-snapshots", json=body), range(4)))
+    assert sorted(r.status_code for r in rs) == [201, 409, 409, 409], [(r.status_code, r.text[:80]) for r in rs]
+    assert {r.json()["code"] for r in rs if r.status_code == 409} == {"RESOURCE_EXISTS"}
+    assert len(s.call("GET", "/sourcing-snapshots", 200)["items"]) == 1
+
+
+def test_a_future_dated_lifecycle_event_is_not_in_force_today(stack):                                   # PR-S6-BOM-006 (M12)
+    import datetime as dt
+    s = stack
+    ids = load_api(s, only=[IGBT, CAPN])
+    rev, _ = bom_design(s, ids=ids)
+    comp = s.call("GET", f"/component-revisions/{ids[CAPN]}", 200)["component_id"]
+    gen(s, rev)
+    future = (dt.date.today() + dt.timedelta(days=730)).isoformat()
+    s.call("POST", f"/components/{comp}/lifecycle-events", 201,
+           json={"lifecycle_status": "OBSOLETE", "effective_on": future, "source_note": "FIXTURE announced"})
+    got = s.call("GET", f"/components/{comp}/lifecycle-events", 200)
+    assert got["current_status"] == "UNKNOWN" and len(got["items"]) == 1                    # only a future event: UNKNOWN
+    v = s.call("GET", f"/revisions/{rev}/boms/ENGINEERING/validation", 200)
+    assert "LIFECYCLE_BLOCKED" not in {x["code"] for x in v["findings"]}
+    s.call("POST", f"/components/{comp}/lifecycle-events", 201,
+           json={"lifecycle_status": "NRND", "effective_on": "2020-01-01", "source_note": "FIXTURE"})
+    assert s.call("GET", f"/components/{comp}/lifecycle-events", 200)["current_status"] == "NRND"
+    bom = s.call("GET", f"/revisions/{rev}/boms/ENGINEERING", 200)
+    assert by_comp(bom)[next(c for c in by_comp(bom) if "CAP" in c)]["lifecycle"] == "NRND"
+    v = s.call("GET", f"/revisions/{rev}/boms/ENGINEERING/validation", 200)
+    assert "LIFECYCLE_BLOCKED" not in {x["code"] for x in v["findings"]}
+
+
+def test_a_service_actor_cannot_add_or_approve_an_alternate(stack):                                     # PR-S6-BOM-006 (M15)
+    from peep.bom.service import BomServiceImpl
+    from peep.shared.actors import Actor, ActorKind
+    from peep.shared.context import CallContext
+    s = stack
+    rev, _ = bom_design(s)
+    line = switch_line(gen(s, rev))
+    alt = locked_part(s, "FIX-ALT-SVC", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    a = s.call("POST", f"/revisions/{rev}/bom-lines/{line['id']}/alternates", 201,
+               json={"alternate_component_revision_id": alt["id"]})
+    svc_ctx = CallContext(actor=Actor(uuid.uuid4(), ActorKind.SERVICE))
+    with psycopg.connect(s.dsn) as conn:
+        svc = BomServiceImpl(conn, s.tenant)
+        for call in (lambda: svc.approve_alternate(svc_ctx, uuid.UUID(rev), uuid.UUID(a["id"]), REVIEW, None),
+                     lambda: svc.add_alternate(svc_ctx, uuid.UUID(rev), uuid.UUID(line["id"]), uuid.UUID(alt["id"])),
+                     lambda: svc.waive_lifecycle(svc_ctx, uuid.UUID(rev), uuid.UUID(alt["id"]), "FIXTURE")):
+            with pytest.raises(PortError) as e:
+                call()
+            assert e.value.code == "STATUS_NOT_PERMITTED", e.value
+    assert all(x["status"] == "UNAPPROVED" for ln in s.call("GET", f"/revisions/{rev}/boms/ENGINEERING", 200)["lines"]
+               for x in ln["alternates"])
+
+
+def test_quantity_factor_multiplies_the_count_and_survives_regeneration(stack):                         # PR-S6-BOM-006 (M17)
+    from peep.bom import rules
+    assert rules.per_parallel_count(3, 2) == Decimal(6)
+    s = stack
+    rev, ids = bom_design(s, cap_n=3)
+    cap = next(x for x in gen(s, rev)["lines"] if x["assignment_path"] == CAP)
+    got = s.call("PATCH", f"/revisions/{rev}/bom-lines/{cap['id']}", 200, json={"quantity_factor": 2})
+    assert got["quantity_factor"] == 2 and float(got["quantity"]) == 6
+    again = gen(s, rev, status=200)
+    assert float(next(x for x in again["lines"] if x["assignment_path"] == CAP)["quantity"]) == 6
+    assert again["stale"] is False
+    assign(s, rev, CAP, ids[CAPN], 4)                                                      # the factor stays on a new count
+    assert float(next(x for x in gen(s, rev, status=200)["lines"] if x["assignment_path"] == CAP)["quantity"]) == 8
+
+
+def test_cost_names_the_lines_it_could_not_decide_and_is_not_complete(stack):                            # PR-S6-BOM-007 (M19)
+    s = stack
+    ids = load_api(s, only=[IGBT, CAPN])
+    a, _ = bom_design(s, ids=ids, cap_n=2)
+    ba = gen(s, a)
+    b, _ = bom_design(s, ids=ids, cap_n=4)
+    gen(s, b)
+    snap = import_snap(s, "FIXTURE-COST")
+    cap = next(x for x in ba["lines"] if x["assignment_path"] == CAP)
+    params = {"revision_a": a, "revision_b": b, "snapshot": snap["id"]}
+    full = s.call("GET", "/bom-diff", 200, params=params)["cost"]
+    assert (full["total_a"], full["total_b"], full["delta"], full["complete"]) == ("120", "140", "20", True)
+    # UNKNOWN effectivity: the line is neither in nor out; the total says so, never a silent F (LS-10)
+    s.call("PUT", f"/revisions/{a}/bom-lines/{cap['id']}/effectivity", 200, json={"predicate": PRED_UNKNOWN})
+    c = s.call("GET", "/bom-diff", 200, params=params)["cost"]
+    assert c["complete"] is False and c["delta"] is None and c["design_change"] is None
+    assert c["not_evaluated_a"] == [f"{CAP} {cap['component']}"] and c["not_evaluated_b"] == []
+    assert c["total_a"] == "100"
+    # effectivity FALSE: the line is not in this variant; the total is complete without it
+    s.call("PUT", f"/revisions/{a}/bom-lines/{cap['id']}/effectivity", 200, json={"predicate": PRED_NO})
+    c = s.call("GET", "/bom-diff", 200, params=params)["cost"]
+    assert c["complete"] is True and c["total_a"] == "100" and c["not_evaluated_a"] == [] and c["delta"] == "40"
+
+
+def test_same_snapshot_attributes_the_whole_delta_to_the_design(stack):                                # T-BOM-08
+    s = stack
+    ids = load_api(s, only=[IGBT, CAPN])
+    a, _ = bom_design(s, ids=ids, cap_n=2)
+    gen(s, a)
+    b, _ = bom_design(s, ids=ids, cap_n=4)
+    gen(s, b)
+    snap = import_snap(s, "FIXTURE-ONE")
+    c = s.call("GET", "/bom-diff", 200, params={"revision_a": a, "revision_b": b, "snapshot": snap["id"]})["cost"]
+    assert c["snapshot_a"] == c["snapshot_b"] == snap["id"]
+    assert (c["delta"], c["design_change"], c["price_change"]) == ("20", "20", "0")
+
+
+def test_part_changed_impact_is_partial_and_names_what_a_stored_run_would_stale(stack):               # T-BOM-03, PR-S6-BOM-008
+    from .test_s2runb_api import run
+    s = stack
+    ids = load_api(s, only=[IGBT, CAPN, LOW])
+    a, _ = bom_design(s, ids=ids)
+    gen(s, a)
+    b = tc03_design(s)
+    for p in SWITCHES:
+        assign(s, b, p, ids[IGBT])
+    assign(s, b, SWITCHES[0], ids[LOW], 1)                                                 # the other part on S_hi of leg A
+    assign(s, b, CAP, ids[CAPN], 3)
+    gen(s, b)
+    run(s, b)                                                                              # a current stored run with TC-03 results
+    d = s.call("GET", "/bom-diff", 200, params={"revision_a": a, "revision_b": b})
+    (imp,) = [i for i in d["impact"] if i["item_path"] == SWITCHES[0]]
+    assert imp["completeness"] == "PARTIAL", imp                                           # the four areas are not covered
+    assert set(imp["not_covered"]) == {"SCHEMATIC_SYMBOL_AND_PIN_COMPATIBILITY", "PCB_FOOTPRINT", "FIRMWARE_PARAMETERS",
+                                       "TESTS"}
+    assert imp["read_through_definitions"] and "analysis_completeness" in imp
+    assert imp["would_stale_rules"], imp                                                   # the TC-03 instance (an id)
+
+
+def test_a_changed_main_part_returns_approved_alternates_to_unapproved(stack):                           # A-86, PR-S6-BOM-003
+    s = stack
+    rev, _ = bom_design(s)
+    line = switch_line(gen(s, rev))
+    alt = locked_part(s, "FIX-ALT-A86", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    new_main = locked_part(s, "FIX-NEWMAIN", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    a = s.call("POST", f"/revisions/{rev}/bom-lines/{line['id']}/alternates", 201,
+               json={"alternate_component_revision_id": alt["id"]})
+    ok = s.call("POST", f"/revisions/{rev}/bom-alternates/{a['id']}:approve", 200, json={"impact_review": REVIEW})
+    v = s.call("GET", f"/revisions/{rev}/boms/ENGINEERING/validation", 200)
+    assert "ALTERNATE_UNAPPROVED" not in {x["code"] for x in v["findings"]}
+    # a regenerate that changes nothing keeps the approval
+    assert switch_line(gen(s, rev, status=200))["alternates"][0]["status"] == "APPROVED"
+    assign(s, rev, SWITCHES[0], new_main["id"], 1)                                         # the main part changes
+    after = switch_line(gen(s, rev, status=200))
+    assert after["component_revision_id"] == new_main["id"]
+    assert [(x["component_revision_id"], x["status"], x["approval_record_id"]) for x in after["alternates"]] == [
+        (alt["id"], "UNAPPROVED", None)]
+    v = s.call("GET", f"/revisions/{rev}/boms/ENGINEERING/validation", 200)
+    assert "ALTERNATE_UNAPPROVED" in {x["code"] for x in v["findings"]}
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_bom", s.tenant) as u:           # the old approval stays as history
+        assert u.execute("SELECT count(*) FROM bom.alternate_approval WHERE id = %s", (ok["approval_record_id"],)
+                         ).fetchone()[0] == 1
+    again = s.call("POST", f"/revisions/{rev}/bom-alternates/{a['id']}:approve", 200, json={"impact_review": REVIEW})
+    assert again["status"] == "APPROVED" and again["approval_record_id"] != ok["approval_record_id"]
+
+
+def test_a_manual_line_part_edit_returns_its_alternates_to_unapproved(stack):                            # A-86, PR-S6-BOM-003
+    s = stack
+    rev, _ = bom_design(s)
+    gen(s, rev)
+    main, other_main, alt = (locked_part(s, n) for n in ("FIX-M-MAIN", "FIX-M-OTHER", "FIX-M-ALT"))
+    man = s.call("POST", f"/revisions/{rev}/boms/ENGINEERING/lines", 201,
+                 json={"item_path": f"{SYS}/misc", "component_revision_id": main["id"], "quantity": 2})
+    a = s.call("POST", f"/revisions/{rev}/bom-lines/{man['id']}/alternates", 201,
+               json={"alternate_component_revision_id": alt["id"]})
+    s.call("POST", f"/revisions/{rev}/bom-alternates/{a['id']}:approve", 200, json={"impact_review": REVIEW})
+    got = s.call("PATCH", f"/revisions/{rev}/bom-lines/{man['id']}", 200, json={"note": "FIXTURE note", "quantity": 3})
+    assert [x["status"] for x in got["alternates"]] == ["APPROVED"]                         # not the part: nothing lapses
+    got = s.call("PATCH", f"/revisions/{rev}/bom-lines/{man['id']}", 200, json={"component_revision_id": other_main["id"]})
+    assert [(x["status"], x["approval_record_id"]) for x in got["alternates"]] == [("UNAPPROVED", None)]
+    v = s.call("GET", f"/revisions/{rev}/boms/ENGINEERING/validation", 200)
+    assert "ALTERNATE_UNAPPROVED" in {x["code"] for x in v["findings"]}
+
+
+# ------------------------------------------------------------------ Mode B (A-84, A-85; PR-S6-BOM-002, -010)
+def mode_b_world(s):
+    """FIXTURE: a DRAFT child of a frozen revision whose variant is now Mode B. The local user holds ADMINISTRATOR and
+    AUTHOR; the second person holds APPROVER only. Returns (child revision, second person, component ids)."""
+    from .api_support import two_people
+    other = two_people(s)
+    rev, ids = bom_design(s)
+    gen(s, rev)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    var = s.call("GET", f"/revisions/{rev}", 200)["variant_id"]
+    s.call("PUT", f"/variants/{var}/compliance-profile", 200, json={"compliance_profile": MODE_B, "asil_level": "ASIL_D"})
+    child = s.call("POST", f"/variants/{var}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    s.call("PUT", f"/memberships/{other}/roles", 200, json={"roles": ["APPROVER"]})
+    set_roles_by(s, other, s.identity.user_id, ["ADMINISTRATOR", "AUTHOR"])
+    return child, other, ids
+
+
+def set_roles_by(s, caller, target, roles):
+    from peep.identity.local import Principal
+    from peep.identity.rbac import RbacServiceImpl
+    with psycopg.connect(s.dsn) as c:
+        RbacServiceImpl(c, s.tenant).set_roles(user_ctx(caller), Principal(caller, s.tenant, s.identity.organisation_id, "x"),
+                                               target, roles)
+
+
+def test_mode_b_alternate_is_approved_by_an_approver_who_did_not_add_it(stack):                          # A-84, PR-S6-BOM-010
+    from peep.bom.service import BomServiceImpl
+    s = stack
+    child, other, _ids = mode_b_world(s)
+    me = s.identity.user_id
+    bom = s.call("GET", f"/revisions/{child}/boms/ENGINEERING", 200)
+    line = switch_line(bom)
+    alt1 = locked_part(s, "FIX-MB-ALT1", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    alt2 = locked_part(s, "FIX-MB-ALT2", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    a1 = s.call("POST", f"/revisions/{child}/bom-lines/{line['id']}/alternates", 201,
+                json={"alternate_component_revision_id": alt1["id"]})
+    approve = f"/api/v1/revisions/{child}/bom-alternates/{a1['id']}:approve"
+    # the adder holds AUTHOR but not APPROVER
+    r = s.client.post(approve, json={"impact_review": REVIEW})
+    problem(r, 403, "APPROVAL_POLICY_VIOLATION")
+    assert "needs the role APPROVER" in r.text, r.text                                     # the service's own refusal
+    set_roles_by(s, other, me, ["ADMINISTRATOR", "AUTHOR", "APPROVER"])
+    # ... and with APPROVER, the adder still does not approve their own alternate
+    r = s.client.post(approve, json={"impact_review": REVIEW})
+    problem(r, 403, "APPROVAL_POLICY_VIOLATION")
+    assert "another APPROVER does (A-84)" in r.text, r.text                                # the service's, not the trigger's
+    # another APPROVER (no AUTHOR role needed) approves
+    with psycopg.connect(s.dsn) as conn:
+        svc = BomServiceImpl(conn, s.tenant)
+        ok = svc.approve_alternate(user_ctx(other), uuid.UUID(child), uuid.UUID(a1["id"]), REVIEW, None)
+        assert ok.status == "APPROVED"
+        # a person with no APPROVER role cannot, whoever they are: the second person without the role
+        a2 = s.call("POST", f"/revisions/{child}/bom-lines/{line['id']}/alternates", 201,
+                    json={"alternate_component_revision_id": alt2["id"]})
+        set_roles_by(s, me, other, [])
+        with pytest.raises(PortError) as e:
+            svc.approve_alternate(user_ctx(other), uuid.UUID(child), uuid.UUID(a2["id"]), REVIEW, None)
+        assert e.value.code == "APPROVAL_POLICY_VIOLATION" and e.value.details["required_roles"] == ["APPROVER"]
+    # the database refuses the same without the service: an approval row of a member without APPROVER
+    with psycopg.connect(s.dsn) as c:
+        with pytest.raises(PortError) as e, unit_of_work(c, "peep_bom", s.tenant) as u:
+            u.execute("INSERT INTO bom.alternate_approval (tenant_id, id, design_revision_id, item_path, "
+                      "component_revision_id, alternate_component_revision_id, scope, impact_review, approver_id, "
+                      "approver_kind) VALUES (%s,%s,%s,'p',%s,%s,'ALL',%s,%s,'USER')",
+                      (s.tenant, uuid.uuid4(), child, line["component_revision_id"], alt2["id"], Jsonb(REVIEW), other))
+        assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+        # ... and the adder's own approval is refused by the database too (the approver holds APPROVER)
+        rid = uuid.uuid4()
+        with pytest.raises(PortError) as e, unit_of_work(c, "peep_bom", s.tenant) as u:
+            u.execute("INSERT INTO bom.alternate_approval (tenant_id, id, design_revision_id, item_path, "
+                      "component_revision_id, alternate_component_revision_id, scope, impact_review, approver_id, "
+                      "approver_kind) VALUES (%s,%s,%s,'p',%s,%s,'ALL',%s,%s,'USER')",
+                      (s.tenant, rid, child, line["component_revision_id"], alt2["id"], Jsonb(REVIEW), me))
+            u.execute("UPDATE bom.bom_alternate SET status = 'APPROVED', approval_record_id = %s WHERE id = %s",
+                      (rid, a2["id"]))
+        assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+
+
+def test_mode_b_waiver_needs_an_approver_and_mode_a_stays_open(stack):                                   # A-85, PR-S6-BOM-002
+    from peep.bom.service import BomServiceImpl
+    s = stack
+    child, other, ids = mode_b_world(s)
+    comp = ids[CAPN]
+    me = s.identity.user_id
+    body = {"component_revision_id": comp, "reason": "FIXTURE last-time buy done"}
+    r = s.client.post(f"/api/v1/revisions/{child}/lifecycle-waivers", json=body)
+    problem(r, 403, "APPROVAL_POLICY_VIOLATION")
+    assert "needs the role APPROVER" in r.text, r.text                                     # the service's own refusal
+    assert s.call("GET", f"/revisions/{child}/lifecycle-waivers", 200)["items"] == []
+    with psycopg.connect(s.dsn) as conn:
+        w = BomServiceImpl(conn, s.tenant).waive_lifecycle(user_ctx(other), uuid.UUID(child), uuid.UUID(comp), body["reason"])
+    assert w.approver_id == other
+    assert [x["id"] for x in s.call("GET", f"/revisions/{child}/lifecycle-waivers", 200)["items"]] == [str(w.id)]
+    # the database refuses a waiver row of a member without APPROVER (the local user has none)
+    with psycopg.connect(s.dsn) as c, pytest.raises(PortError) as e, unit_of_work(c, "peep_bom", s.tenant) as u:
+        u.execute("INSERT INTO bom.lifecycle_waiver (tenant_id, id, design_revision_id, component_revision_id, reason, "
+                  "approver_id, approver_kind) VALUES (%s,%s,%s,%s,'x',%s,'USER')", (s.tenant, uuid.uuid4(), child, comp, me))
+    assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+    # Mode A is unchanged: anyone in the tenant waives (test_lifecycle_events_validation_and_waiver)
+
+
+def test_mode_b_bom_writes_need_author_and_approval_does_not(stack):                                     # PR-S6-BOM-010
+    from peep.bom.service import BomServiceImpl
+    s = stack
+    child, other, _ = mode_b_world(s)
+    with psycopg.connect(s.dsn) as conn:
+        svc = BomServiceImpl(conn, s.tenant)
+        with pytest.raises(PortError) as e:                                                # APPROVER without AUTHOR
+            svc.generate(user_ctx(other), uuid.UUID(child), "ENGINEERING")
+        assert e.value.code == "APPROVAL_POLICY_VIOLATION" and e.value.details["required_roles"] == ["AUTHOR"]
+    assert gen(s, child, status=200)["revision_id"] == child                               # AUTHOR regenerates
