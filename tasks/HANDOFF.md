@@ -1,11 +1,49 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-18 ~05:15 IST. Fix round `PH-05-STAGE-R1-FIX1` merged into `dev/PH-05` (PR #101, merge
-`1694618`, CI green on all jobs incl. `stack`). Next: **PH-05 stage review round 2**. The owner works in the cloud.
-Start at section 0-now.
+Last updated: 2026-12-18 ~15:00 IST. PH-05 stage review round 2 done: **PASS with Minors** (`tasks/PH-05/STAGE-REVIEW-R2.md`;
+no Blocker, no Major, 7 Minor FND-018 … FND-024). Owner answered Q-1 … Q-3 (2026-12-18, cloud chat): all (a). Next: PR `dev/PH-05` → `main` (owner merges), then `PH-05-STAGE-R2-FIX1`.
+The owner works in the cloud. Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-18 ~05:15 IST: stage fix round merged; stage review R2 NOT started
+## 0-now. State at 2026-12-18 ~15:00 IST: stage review R2 = PASS with Minors; owner answered Q-1 … Q-3
+
+**Start here (new cloud session).** Work from `fuelboxgpt/peep-platform`, branch `dev/PH-05` (head `1694618` or later).
+Cloud notes as in section 0-prev-fix-merged below.
+
+- Stage review R2 (independent `stage-reviewer`, Fable 5.2, worktree at `1694618`): R1 findings 14 CLOSED, 2 CLOSED by
+  owner decision (FND-004, FND-010), 1 PARTLY (FND-013 a: no review file in `tasks/PH-05-TESTGAP/`). Browser tests
+  `8 passed` against two real API processes; upgrade from `main` with real data verifies and replays; 49 planted
+  defects, 42 KILLED, 7 SURVIVED (built code right in every case; test gaps FND-019 … FND-021). Full suite not run to
+  the end in the cloud (two cores); rests on CI of PR #101.
+- New Minors: FND-018 (A-53 wording: built = writer of an ASIL **change**; record says "tag writer"), FND-019 … FND-021
+  (missing tests), FND-022 (stale PROPOSED words, N-09 in no register row, 0031 head comment, answers after A-59 only
+  in the fix round's DECISIONS.md, FIX1 STATUS.md), FND-023 (ten fix-round N-rows still PROPOSED), FND-024 (one vitest
+  failure under load, not reproduced).
+- The reviewer agent hit the Fable usage limit (resets 2026-12-21 20:30 IST) after writing the whole file; the file was
+  checked complete (sections 1 … 10) by the coordinator. Fable stage reviews are not possible before that time.
+
+Owner card (plain words in the review file, section 9):
+- Q-1 (FND-018): only an **ASIL change** makes the tag writer an author (recommended (a), records only) — or every tag
+  write (b: migration 0032 + service + tests).
+- Q-2 (FND-023): approve the fix round's remaining author decisions N-02, N-05 … N-08, N-10 … N-14 and
+  WP-05-001-CORE-FIX1 N-06 as built (recommended (a)).
+- Q-3: merge `dev/PH-05` → `main` now and do the Minors as one small follow-up task `PH-05-STAGE-R2-FIX1`
+  (recommended (a)), or that task first, then merge (b).
+
+**Owner answers 2026-12-18 (cloud chat, card options):** Q-1 **(a)** only an ASIL change makes the tag writer an
+author (as built; correct ADR-092 and row A-53 wording); Q-2 **(a)** approve as built N-02, N-05, N-06, N-07, N-08,
+N-10, N-11, N-12, N-13, N-14 of `tasks/PH-05-STAGE-R1-FIX1/DECISIONS.md` and WP-05-001-CORE-FIX1 N-06 (set APPROVED in
+the follow-up task); Q-3 **(a)** merge `dev/PH-05` → `main` now, Minors as one follow-up task. These go into
+`OWNER-ANSWERS-R1.md` (e.g. as A-60 … A-62) in `PH-05-STAGE-R2-FIX1`. Owner also approved pushing and merging PR #102.
+
+Next steps, in order:
+1. Q-3 (a): open the pull request `dev/PH-05` → `main` (owner approves opening; **the owner merges it**). Then
+   `PH-05-STAGE-R2-FIX1` (tests for FND-019 … FND-021, records FND-022, FND-023 statuses, Q-1 answer; plus 0032 if
+   Q-1 (b)) with a task review; no third stage-review round needed.
+   Q-3 (b): `PH-05-STAGE-R2-FIX1` on `dev/PH-05` first, then the `main` pull request.
+2. Then tooling task `OPS-002-CLOUD-RADAR` (section 0-prev-stage-r1).
+
+## 0-prev-fix-merged. State at 2026-12-18 ~05:15 IST: stage fix round merged; stage review R2 NOT started
 
 **Start here (new cloud session).** Work from `fuelboxgpt/peep-platform`, branch `dev/PH-05` (head `1694618` or later).
 Cloud working rule and test policy: section 0-prev-stage-r1 below (push at step boundaries, `STATUS.md`, one pull
