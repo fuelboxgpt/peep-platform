@@ -210,7 +210,9 @@ def test_tenant_and_system_copies_are_listed_once_and_page_fully(stack, database
     assert len(refs) == len(set(refs)) and refs.count("inv.vsi2l/3w@1.2.0") == 1
     one = all_items(s, "/topologies", limit=1)
     assert [t["ref"] for t in one] == refs
-    defs = all_items(s, "/parameter-definitions", limit=1)
+    # Page size 3 (was 1, 18 Dec 2026): one request per definition grew past the 300 s CI limit as packages were added
+    # (203 s → 279 s → timeout). Size 3 still crosses many page boundaries and differs from the default 7.
+    defs = all_items(s, "/parameter-definitions", limit=3)
     keys = [(d["key"], d["package_id"], d["package_version"]) for d in defs]
     assert len(keys) == len(set(keys)) and keys == [(d["key"], d["package_id"], d["package_version"])
                                                     for d in all_items(s, "/parameter-definitions")]

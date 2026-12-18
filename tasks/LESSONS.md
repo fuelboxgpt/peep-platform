@@ -72,6 +72,8 @@ LS-20. State the size and time limits: no unbounded lists, a time budget with he
 LS-21. Catch-all (not ranked): a rule is wrong at one edge case that fits no type above. Reviewers: when two such findings share a cause, split out a new LS item.
   Count 78 (C1 Ma5 Mi34 O38). CX-CL-11e-D-002 (CL-11e), CX-CL-11c-D-001 (CL-11c), PR-S3SEL-001 (S3).
 
+LS-22. Read the "slowest 20 durations" list in your PR's CI log: any test over 200 s (limit 300 s) is fixed in the same PR (smaller page size, fewer repeats), never left to time out later. Example: test_ui01b_api paging test 203 → 279 s → timeout on PR #106, 18 Dec.
+
 ## Top 5 by cost
 
 Cost = number of REWORK/REJECT review files in which the type has a MAJOR or CRITICAL finding.
