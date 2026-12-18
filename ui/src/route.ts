@@ -11,6 +11,7 @@ export type Route =
   | { page: "reviews"; id: string; subject: string | null }         // PH-05 (WT-3): reviews and sign-off
   | { page: "packages" }
   | { page: "members" }                                             // PH-05 (WT-3, A1): members and roles
+  | { page: "mcu" }                                                 // S7-CAT: MCU catalogue and toolchains (MOD-10)
   | { page: "unknown"; hash: string };
 
 const UUID = "[0-9a-fA-F-]{36}";
@@ -20,6 +21,7 @@ export function parse(hash: string): Route {
   if (h === "/" || h === "/projects") return { page: "projects" };
   if (h === "/packages") return { page: "packages" };
   if (h === "/members") return { page: "members" };
+  if (h === "/mcu-catalogue") return { page: "mcu" };
   const m = new RegExp(`^/(projects|products|variants|revisions)/(${UUID})$`).exec(h);
   if (m) {
     const kind = { projects: "project", products: "product", variants: "variant", revisions: "revision" }[m[1] as
@@ -42,6 +44,7 @@ export const href = {
   reviews: (id: string, subject?: string | null) => `#/revisions/${id}/reviews` + (subject ? "/" + subject : ""),
   packages: () => "#/packages",
   members: () => "#/members",
+  mcu: () => "#/mcu-catalogue",
 };
 
 export function useRoute(): Route {

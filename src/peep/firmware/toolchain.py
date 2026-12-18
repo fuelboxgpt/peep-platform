@@ -67,6 +67,18 @@ class Registered:
     action: str                       # REGISTERED | ALREADY_REGISTERED
 
 
+def untranslatable(x: Any, path: str = "$") -> list[tuple[str, str]]:
+    """Every text in ``x`` that PostgreSQL cannot store (NUL or an unpaired surrogate), as (path, reason) (LS-12)."""
+    if isinstance(x, str):
+        bad = "\x00" in x or any(0xD800 <= ord(ch) <= 0xDFFF for ch in x)
+        return [(path, "contains a character that cannot be stored (NUL or an unpaired surrogate)")] if bad else []
+    if isinstance(x, dict):
+        return [p for k, v in x.items() for p in untranslatable(k, f"{path}.<key>") + untranslatable(v, f"{path}.{k}")]
+    if isinstance(x, list):
+        return [p for i, v in enumerate(x) for p in untranslatable(v, f"{path}[{i}]")]
+    return []
+
+
 def _problems(spec: Any) -> list[tuple[str, str]]:
     """Every problem of a toolchain document (the form of ``register``'s ``spec``); empty: it may be registered."""
     if not isinstance(spec, dict):
@@ -95,7 +107,7 @@ def _problems(spec: Any) -> list[tuple[str, str]]:
         out.append(("$.licence_status", f"one of {', '.join(LICENCE_STATUS)} (UNKNOWN is stated, never assumed)"))
     if not isinstance(spec.get("fixture"), bool):
         out.append(("$.fixture", "true for test data, false for a real toolchain (stated, never assumed)"))
-    return out
+    return out + untranslatable(spec)
 
 
 def runtime_link(toolchain_digest: str | None, section_e: dict[str, Any] | None) -> str:

@@ -113,7 +113,9 @@ def problems(pkg: Any) -> list[tuple[str, str]]:
     """Every schema problem, or (schema-valid) every semantic problem; empty: the package may be published."""
     if not isinstance(pkg, dict):
         return [("$", "a catalogue package is a JSON object")]
-    found = schema_errors(pkg) or semantic_errors(pkg)
+    from peep.firmware.toolchain import untranslatable
+
+    found = untranslatable(pkg) or schema_errors(pkg) or semantic_errors(pkg)
     if found:
         return found
     try:                                      # a number the canonical form refuses (NaN, infinity, beyond 2**53) is a problem

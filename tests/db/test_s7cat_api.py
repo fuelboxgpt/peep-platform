@@ -6,6 +6,7 @@ loader side of KB-4 and KB-5 is checked again through publication.
 """
 
 import copy
+import json
 import uuid
 
 import psycopg
@@ -411,3 +412,106 @@ def test_an_unknown_value_is_returned_as_unknown_never_as_a_default(private_data
     g = s.call("GET", f"/mcu-devices/mcu.st_stm32g4/2.0.0/{ST_DEV}?revision=FIXREV-A", 200)
     caps = next(p for p in g["device"]["peripherals"] if p["type"] == "ADC")["capabilities"]
     assert caps["resolution_bits"] == {"unknown": True} and "simultaneous_pairs" not in caps and g["part_number"] is None
+
+
+# ---------------------------------------------------------------------------------------------- review round 1 (R2)
+def test_a_text_the_database_cannot_store_is_a_catalogued_refusal_not_a_raw_error(private_database):
+    """FND-002 / P1 / LS-12: NUL and an unpaired surrogate in any text field of a toolchain or a catalogue file."""
+    s = Stack(private_database, uuid.uuid4().hex[:6], publish=False)
+    with psycopg.connect(s.dsn) as c:
+        reg = ToolchainRegistryImpl(c, s.tenant)
+        for field, value in (("flags", ["a\x00b"]), ("version", "1\x00"), ("linker", "ld\x00"), ("name", "n\ud800"),
+                             ("analyzer_versions", {"k\x00": "1"}), ("sdk_version", "\x00")):
+            with pytest.raises(PortError) as e:
+                reg.register(ctx(s), TC | {field: value}, registered_by=s.identity.user_id)
+            assert e.value.code == "PACKAGE_SCHEMA_INVALID", (field, e.value)
+            assert any("cannot be stored" in why for _, why in e.value.details["problems"]), (field, e.value.details)
+        assert reg.list_toolchains(ctx(s)) == []
+        doc = copy.deepcopy(load_file(ST))
+        doc["devices"][0]["part_number"]["value"] = "FIXTURE\x00PART"
+        with pytest.raises(PortError) as e, unit_of_work(c, "peep_wp2", s.tenant) as u:
+            M.publish_catalogue(u, doc, publisher=s.identity.user_id, tenant_id=s.tenant)
+        assert e.value.code == "PACKAGE_SCHEMA_INVALID" and "cannot be stored" in e.value.details["problems"][0][1]
+
+
+def _two_at_once(job):
+    """Run ``job(i)`` for i in 0, 1 in two threads that start together; return the two results (LS-13)."""
+    import threading
+
+    out: list = [None, None]
+    gate = threading.Barrier(2)
+
+    def go(i):
+        gate.wait()
+        try:
+            out[i] = job(i)
+        except Exception as e:                                        # noqa: BLE001 - the test reports it
+            out[i] = e
+    ts = [threading.Thread(target=go, args=(i,)) for i in (0, 1)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    return out
+
+
+def test_two_callers_registering_the_same_toolchain_at_once_get_one_row(database):
+    """FND-003 / P6 / LS-13."""
+    s = Stack(database, uuid.uuid4().hex[:6], publish=False)
+
+    def job(_):
+        with psycopg.connect(s.dsn) as c:
+            return ToolchainRegistryImpl(c, s.tenant).register(ctx(s), TC, registered_by=s.identity.user_id)
+    a, b = _two_at_once(job)
+    assert not isinstance(a, Exception) and not isinstance(b, Exception), (a, b)
+    assert sorted((a.action, b.action)) == ["ALREADY_REGISTERED", "REGISTERED"]
+    assert a.toolchain.toolchain_id == b.toolchain.toolchain_id
+    assert len(s.call("GET", "/toolchains", 200)["items"]) == 1
+
+
+def test_two_callers_publishing_the_same_catalogue_at_once_get_one_row(private_database):
+    """FND-003 / P6 / LS-13: one is PUBLISHED, the other ALREADY_PUBLISHED, one stored row."""
+    s = Stack(private_database, uuid.uuid4().hex[:6], publish=False)
+    pkg = load_file(ST)
+
+    def job(_):
+        with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+            return M.publish_catalogue(u, pkg, publisher=s.identity.user_id, tenant_id=s.tenant)
+    a, b = _two_at_once(job)
+    assert not isinstance(a, Exception) and not isinstance(b, Exception), (a, b)
+    assert sorted((a.action, b.action)) == ["ALREADY_PUBLISHED", "PUBLISHED"]
+    assert len(s.call("GET", "/mcu-devices", 200)["items"]) == 1
+
+
+def test_the_tenants_own_package_hides_a_system_one_of_the_same_id_and_version(private_database):
+    """FND-004 / N-30: both rows exist; list, device read and resolve answer with the tenant's, another tenant sees SYSTEM."""
+    from peep.db.session import release_unit_of_work
+
+    s = Stack(private_database, uuid.uuid4().hex[:6], publish=False)
+    assert [p.action for p in publish(s)] == ["PUBLISHED", "PUBLISHED"]
+    system = copy.deepcopy(load_file(ST))
+    system["devices"][0]["part_number"]["value"] = "FIXTURE-SYSTEM-COPY"
+    with psycopg.connect(private_database) as c, release_unit_of_work(c) as u:
+        u.execute("INSERT INTO wp2.package_version (id, scope, tenant_id, package_id, version, package_type, "
+                  "declared_change_class, content, content_hash, published_by) VALUES "
+                  "(%s,'SYSTEM',NULL,'mcu.st_stm32g4','1.0.0','MCU_CATALOGUE','MAJOR',%s,%s,%s)",
+                  (uuid.uuid4(), json.dumps(system), sha256_hex(system), s.identity.user_id))
+    own = sha256_hex(load_file(ST))
+    st = [i for i in s.call("GET", "/mcu-devices", 200)["items"] if i["package_id"] == "mcu.st_stm32g4"]
+    assert len(st) == 1 and st[0]["content_hash"] == own and st[0]["part_number"] == "FIXTURE-PART-STG4-1"
+    g = s.call("GET", device_url("mcu.st_stm32g4", ST_DEV, "FIXREV-A"), 200)
+    assert g["content_hash"] == own and g["part_number"] == "FIXTURE-PART-STG4-1"
+    with psycopg.connect(s.dsn) as c:
+        pv = McuCatalogueImpl(c, s.tenant).resolve(ctx(s), "mcu.st_stm32g4", "1.0.0")
+        with unit_of_work(c, "peep_wp2", s.tenant) as u:
+            assert u.execute("SELECT content_hash FROM wp2.package_version WHERE id = %s", (pv,)).fetchone()[0].strip() == own
+    other = Stack(private_database, uuid.uuid4().hex[:6], publish=False)
+    g2 = other.call("GET", device_url("mcu.st_stm32g4", ST_DEV, "FIXREV-A"), 200)
+    assert g2["content_hash"] == sha256_hex(system) and g2["part_number"] == "FIXTURE-SYSTEM-COPY"
+
+
+def test_fw_toolchain_forces_row_level_security_so_that_the_owner_is_bound_too(database):
+    """FND-005: FORCE ROW LEVEL SECURITY is on (it binds the table owner; peep_wp10, not the owner, is bound by ENABLE alone)."""
+    with psycopg.connect(database) as admin:
+        assert admin.execute("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'fw.toolchain'::regclass"
+                             ).fetchone() == (True, True)
