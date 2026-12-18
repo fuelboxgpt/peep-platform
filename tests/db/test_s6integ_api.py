@@ -915,9 +915,12 @@ def test_consumer_reads_content_only_through_the_sandbox(stack):
         integ_ports.parse_sandboxed(f, parser=f"{hostile.__name__}:erc_error_count",
                                     schema={"type": "object", "required": ["warnings"]})
     assert e.value.code == "UPLOAD_SCHEMA_INVALID"
-    with pytest.raises(PortError) as e:                                   # an uncatalogued parser code
+    with pytest.raises(PortError) as e:                                   # the sandbox limits hold there too
         integ_ports.parse_sandboxed(f, parser=f"{hostile.__name__}:open_socket")
     assert e.value.code == "SANDBOX_POLICY_VIOLATION"
+    with pytest.raises(PortError) as e:                                   # an uncatalogued parser code (PR-002)
+        integ_ports.parse_sandboxed(f, parser=f"{hostile.__name__}:refuse_uncatalogued")
+    assert e.value.code == "UPLOAD_PARSE_FAILED" and "UPLOAD_NOT_A_CATALOGUED_CODE" in e.value.message
 
 
 def test_manual_import_package_at_its_entry_limit_fits_its_reply_cap(stack):

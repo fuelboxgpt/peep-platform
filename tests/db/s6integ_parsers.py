@@ -55,3 +55,8 @@ def erc_error_count(data, files):
     doc = json.loads(data)
     n = sum(1 for sh in doc["sheets"] for v in sh["violations"] if v.get("severity") == "error")
     return {"summary": {}, "result": {"errors": n}}
+
+
+def refuse_uncatalogued(data, files):
+    from peep.integration.sdk import ParseRefused
+    raise ParseRefused("UPLOAD_NOT_A_CATALOGUED_CODE", "FIXTURE refusal")
