@@ -144,6 +144,13 @@ ROUTE_MAP = {
     ("PUT", "/api/v1/revisions/{revision_id}/compliance-profile"): "NEW PH-05-CONTRACT amendment A1 (ADR-092 section 2.1, A-17; WT-1 built, WP-05-001-CORE)",
     ("GET", "/api/v1/standards"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002-STANDARDS)",
     ("GET", "/api/v1/standards/{package_id}/{version}"): "NEW PH-05-CONTRACT (ADR-090 item 7; built by WT-2, WP-05-002-STANDARDS)",
+    # S6-INTEG (MOD-16 integration gateway, Q.5 file pipeline; ADR-096, NEW, PROPOSED)
+    ("POST", "/api/v1/uploads"): "NEW S6-INTEG (brief route; Q.5 steps 1-6, N.2 Idempotency-Key)",
+    ("GET", "/api/v1/uploads"): "NEW S6-INTEG N-09 (list for the read-only page, A-68)",
+    ("GET", "/api/v1/uploads/{upload_id}"): "NEW S6-INTEG (brief route; Q.5 outcome, scan status)",
+    ("GET", "/api/v1/tools"): "NEW S6-INTEG (brief route; MM-16.01 registry, OD-006 licence status)",
+    ("POST", "/api/v1/tools:discover"): "NEW S6-INTEG N-09 (MM-16.01 discovery of the adapters on this PC, A-70)",
+    ("GET", "/api/v1/tool-executions/{execution_id}"): "NEW S6-INTEG N-09 (MM-15.01 job record read, N.6 states)",
 }
 
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, get, send, type Health, type PackagePage, type SessionInfo } from "./api";
 import { ErrorBox, useLoad } from "./common";
+import { IntegrationPage } from "./pages/Integration";
 import { MembersPage } from "./pages/Members";
 import { PackagesPage } from "./pages/Packages";
 import { ProductPage } from "./pages/Product";
@@ -43,8 +44,9 @@ function Shell({ children, user, onSignOut }: { children: React.ReactNode; user?
   const r = useRoute();
   const inPackages = r.page === "packages";
   const inMembers = r.page === "members";
+  const inIntegration = r.page === "integration";
   // "page" only on the list page itself; inside a project, product, variant or design the rail shows the section
-  const projectsCurrent = r.page === "projects" ? "page" : inPackages || inMembers ? undefined : "location";
+  const projectsCurrent = r.page === "projects" ? "page" : inPackages || inMembers || inIntegration ? undefined : "location";
   return (
     <div className="app">
       <nav className="rail" aria-label="Main">
@@ -55,6 +57,7 @@ function Shell({ children, user, onSignOut }: { children: React.ReactNode; user?
             <a className="nav" href={href.projects()} aria-current={projectsCurrent}>Projects</a>
             <a className="nav" href={href.packages()} aria-current={inPackages ? "page" : undefined}>Knowledge packages</a>
             <a className="nav" href={href.members()} aria-current={inMembers ? "page" : undefined}>Members and roles</a>
+            <a className="nav" href={href.integration()} aria-current={inIntegration ? "page" : undefined}>Tools and uploads</a>
             <div className="who">
               <div title={user.auth_mode}>{user.display_name}</div>
               <button className="link" onClick={onSignOut}>Sign out</button>
@@ -111,6 +114,7 @@ function Routes() {
     case "reviews": return <ReviewsPage key={r.id + ":" + (r.subject ?? "")} id={r.id} subject={r.subject} />;
     case "packages": return <PackagesPage />;
     case "members": return <MembersPage />;
+    case "integration": return <IntegrationPage />;
     default: return <div className="card"><h2>Page not found</h2><p><a href={href.projects()}>Go to the projects</a></p></div>;
   }
 }
