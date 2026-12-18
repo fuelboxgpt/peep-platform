@@ -1,0 +1,618 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.pb { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.pb-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.pb-lede { margin: 0; color: var(--color-fg-muted); }
+.pb-lede b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.pb-tabs { display: flex; gap: var(--cds-gap-xs); border-bottom: 1px solid var(--color-border-line); flex-wrap: wrap; }
+.pb-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--cds-pad-sm) var(--cds-pad-md); color: var(--color-fg-muted); font: inherit; cursor: pointer; }
+.pb-tab[aria-selected="true"] { color: var(--color-fg); border-bottom-color: var(--color-fg); }
+.pb-tab:focus-visible, .pb-seg button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.pb-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); min-width: 0; }
+.pb-card h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+.pb-card p.pb-sub { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.pb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cds-gap-md); }
+.pb-kpi .pb-num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
+.pb-kpi .pb-lab { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.pb-good { color: var(--color-ok); } .pb-bad { color: var(--color-bad); } .pb-warn { color: var(--color-warn); }
+.pb-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+.pb-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; }
+.pb-seg button { background: none; border: 0; padding: var(--cds-pad-xs) var(--cds-pad-md); font: inherit; color: var(--color-fg-muted); cursor: pointer; }
+.pb-seg button + button { border-left: 1px solid var(--color-border-line); }
+.pb-seg button[aria-pressed="true"] { background: var(--color-fg); color: var(--color-bg); }
+.pb-ctl-lab { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.pb-gantt { position: relative; min-height: 640px; }
+.pb-gantt svg text { font-size: 11px; fill: var(--cds-text-secondary); }
+.pb-gantt .pb-lane { font-weight: 600; fill: var(--color-fg); }
+.pb-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm); font-size: var(--cds-font-size-caption); max-width: 280px; z-index: 2; }
+.pb-tip strong { display: block; color: var(--color-fg); }
+.pb-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.pb-sw { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.pb-sw-dash { background: none; border: 1.5px dashed var(--color-fg-muted); }
+.pb-detail { min-height: 3em; }
+.pb-detail dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px var(--cds-gap-md); margin: 0; font-size: var(--cds-font-size-caption); }
+.pb-detail dt { color: var(--color-fg-muted); }
+.pb-detail dd { margin: 0; }
+.pb-tablewrap { overflow: auto; max-height: 560px; }
+.pb-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.pb-table th { text-align: left; position: sticky; top: 0; background: var(--color-panel); color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.pb-table td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; }
+.pb-branch { font-family: ui-monospace, monospace; font-size: 11px; white-space: nowrap; }
+.pb-branch .pb-arrow { color: var(--color-fg-muted); padding: 0 4px; }
+.pb-badge { display: inline-block; padding: 0 6px; border-radius: 999px; border: 1px solid var(--color-border-line); white-space: nowrap; }
+.pb-badge.ok { color: var(--color-ok); border-color: var(--color-ok); }
+.pb-badge.warn { color: var(--color-warn); border-color: var(--color-warn); }
+.pb-badge.bad { color: var(--color-bad); border-color: var(--color-bad); }
+.pb-filters { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; font-size: var(--cds-font-size-caption); }
+.pb-mix { min-height: 220px; position: relative; }
+.pb-mix svg text { font-size: 11px; fill: var(--cds-text-secondary); }
+.pb-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-md); }
+.pb-err { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+@media print { .pb-section[hidden] { display: block !important; } .pb-section { break-before: page; } .pb-tabs { display: none; } }
+</style>
+
+<div class="pb">
+  <header>
+    <h1 class="pb-title" id="title">PEEP build progress and roadmap</h1>
+    <p class="pb-lede" id="lede">With <b data-draw="lede-chats">—</b> builder chat(s) in parallel and stage planning on <b data-draw="lede-model">—</b>, the forecast finish is <b data-draw="lede-finish">—</b>: <b data-draw="lede-gap">—</b> the 4 Jan 2027 target.</p>
+  </header>
+
+  <div class="pb-controls" id="scenario">
+    <span class="pb-ctl-lab">Parallel builder chats</span>
+    <span class="pb-seg" role="group" aria-label="Parallel builder chats">
+      <button type="button" class="pb-chats" data-v="1" aria-pressed="false">1</button>
+      <button type="button" class="pb-chats" data-v="2" aria-pressed="false">2</button>
+      <button type="button" class="pb-chats" data-v="4" aria-pressed="true">4</button>
+    </span>
+    <span class="pb-ctl-lab">Stage planning and reviews</span>
+    <span class="pb-seg" role="group" aria-label="Planning model">
+      <button type="button" class="pb-model" data-v="fable" aria-pressed="true">Fable (after 21 Dec)</button>
+      <button type="button" class="pb-model" data-v="opus" aria-pressed="false">Opus (now)</button>
+    </span>
+  </div>
+
+  <nav class="pb-tabs" role="tablist" aria-label="Views">
+    <button type="button" class="pb-tab" role="tab" data-tab="now" aria-selected="true">Now</button>
+    <button type="button" class="pb-tab" role="tab" data-tab="roadmap" aria-selected="false">Roadmap and dependencies</button>
+    <button type="button" class="pb-tab" role="tab" data-tab="tasks" aria-selected="false">Tasks, branches and reviews</button>
+  </nav>
+
+  <section class="pb-section" id="now">
+    <div style="display:flex;flex-direction:column;gap:var(--cds-gap-md)">
+      <div class="pb-kpis">
+        <div class="pb-card pb-kpi" id="kpi-finish" data-embeddable>
+          <span class="pb-lab">Forecast finish</span>
+          <span class="pb-num dash-skeleton" data-draw="kpi-finish">—</span>
+          <span class="pb-lab">Target 4 Jan 2027</span>
+        </div>
+        <div class="pb-card pb-kpi" id="kpi-effort" data-embeddable>
+          <span class="pb-lab">Effort remaining</span>
+          <span class="pb-num dash-skeleton" data-draw="kpi-effort">—</span>
+          <span class="pb-lab">working days (one chat), <span data-draw="kpi-tasks">—</span> build tasks</span>
+        </div>
+        <div class="pb-card pb-kpi" id="kpi-pending" data-embeddable>
+          <span class="pb-lab">Waiting on you</span>
+          <span class="pb-num dash-skeleton" data-draw="kpi-pending">—</span>
+          <span class="pb-lab">decisions, real-world inputs, limits</span>
+        </div>
+        <div class="pb-card pb-kpi" id="kpi-overhead" data-embeddable>
+          <span class="pb-lab">Merged PRs that built product</span>
+          <span class="pb-num dash-skeleton" data-draw="kpi-build">—</span>
+          <span class="pb-lab">of <span data-draw="kpi-merged">—</span> merged; the rest were records, tooling, reviews</span>
+        </div>
+      </div>
+
+      <div class="pb-card" id="running" data-embeddable>
+        <h2>Running now</h2>
+        <p class="pb-sub">Open pull requests: what is being built, on which branch, into which mother branch.</p>
+        <p class="pb-none" data-none>No task is running. Next up: <b data-draw="next-item">—</b>.</p>
+        <div class="pb-tablewrap" data-some>
+          <table class="pb-table" data-source="work" data-row-key="pr">
+            <thead><tr><th data-field="pr">PR</th><th data-field="task">Task</th><th data-field="branch">Branch → mother branch</th><th data-field="reviews">Reviews</th><th data-field="verdict">Last verdict</th><th data-field="opened">Opened</th></tr></thead>
+            <tbody data-draw="running-rows"></tbody>
+          </table>
+        </div>
+        <span data-draw="running-toggle"></span>
+      </div>
+
+      <div class="pb-card" id="pending" data-embeddable>
+        <h2>Waiting on you</h2>
+        <p class="pb-sub">Each item and the work it holds up.</p>
+        <div class="pb-tablewrap">
+          <table class="pb-table" data-source="pending" data-row-key="item">
+            <thead><tr><th data-field="item">Item</th><th data-field="kind">Kind</th><th data-field="what">What it is</th><th data-field="blocks">Holds up</th><th data-field="needed_by">Needed by</th></tr></thead>
+            <tbody data-draw="pending-rows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="pb-card" id="lanes" data-embeddable>
+        <h2>Parallel work streams</h2>
+        <p class="pb-sub">Each stream is one builder chat on its own branch into the stage branch. Effort is in working days.</p>
+        <div class="pb-tablewrap">
+          <table class="pb-table" data-source="lanes" data-row-key="scenario,lane">
+            <thead><tr><th data-field="lane">Stream</th><th data-field="lane_name">Covers</th><th data-field="items">Items</th><th data-field="days">Effort (days)</th><th data-field="first_start">Starts</th><th data-field="last_end">Ends</th></tr></thead>
+            <tbody data-draw="lane-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pb-section" id="roadmap" hidden>
+    <div class="pb-card" id="gantt-card" data-embeddable>
+      <h2>Milestones, work packages and dependencies</h2>
+      <p class="pb-sub">Bars are scheduled from today for the scenario above. Arrows are dependencies. Click a bar to trace what it waits for and what waits for it; click again to clear.</p>
+      <div class="pb-legend">
+        <span><i class="pb-sw" style="background:var(--cds-chart-muted)"></i>Done</span>
+        <span><i class="pb-sw pb-stage-sw" data-stage="S5"></i>S5</span>
+        <span><i class="pb-sw pb-stage-sw" data-stage="S6"></i>S6</span>
+        <span><i class="pb-sw pb-stage-sw" data-stage="S7"></i>S7</span>
+        <span><i class="pb-sw pb-stage-sw" data-stage="S8"></i>S8</span>
+        <span><i class="pb-sw pb-stage-sw" data-stage="S9"></i>S9</span>
+        <span><i class="pb-sw pb-sw-dash"></i>Needs Fable (planning or stage review)</span>
+        <span><b class="pb-warn">!</b> Needs real-world input</span>
+      </div>
+      <div class="pb-gantt" data-draw="gantt" data-source="plan"></div>
+      <div class="pb-detail" data-draw="detail"></div>
+    </div>
+  </section>
+
+  <section class="pb-section" id="tasks" hidden>
+    <div style="display:flex;flex-direction:column;gap:var(--cds-gap-md)">
+      <div class="pb-card" id="mix-card" data-embeddable>
+        <h2>Merged pull requests by stage and kind</h2>
+        <p class="pb-sub">Build and fix PRs change the product; records, tooling and review PRs do not.</p>
+        <div class="pb-legend" id="mix-legend">
+          <span><i class="pb-sw pb-kind-sw" data-kind="Build"></i>Build</span>
+          <span><i class="pb-sw pb-kind-sw" data-kind="Fix"></i>Fix</span>
+          <span><i class="pb-sw pb-kind-sw" data-kind="Review"></i>Review</span>
+          <span><i class="pb-sw pb-kind-sw" data-kind="Records"></i>Records</span>
+          <span><i class="pb-sw pb-kind-sw" data-kind="Tooling"></i>Tooling</span>
+        </div>
+        <div class="pb-mix" data-draw="mix" data-source="mix"></div>
+      </div>
+
+      <div class="pb-card" id="task-table" data-embeddable>
+        <h2>All tasks</h2>
+        <div class="pb-filters">
+          <label>Stage <select class="dash-select" data-draw="f-phase" aria-label="Stage"></select></label>
+          <label>Kind
+            <select class="dash-select" id="f-kind" aria-label="Kind">
+              <option value="">All kinds</option><option>Build</option><option>Fix</option><option>Review</option><option>Records</option><option>Tooling</option><option>Scratch</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="f-hide" checked> Hide records and tooling</label>
+          <span class="pb-ctl-lab"><span data-draw="f-count">—</span> shown</span>
+        </div>
+        <div class="pb-tablewrap">
+          <table class="pb-table" data-source="work" data-row-key="pr">
+            <thead><tr><th data-field="pr">PR</th><th data-field="task">Task</th><th data-field="title">What</th><th data-field="phase">Stage</th><th data-field="kind">Kind</th><th data-field="state">State</th><th data-field="branch">Branch → mother branch</th><th data-field="reviews">Reviews</th><th data-field="verdict">Last verdict</th><th data-field="merged">Merged (IST)</th></tr></thead>
+            <tbody data-draw="task-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  const S = window.pbState = window.pbState || { chats: '4', model: 'fable', sel: null, phase: '', kind: '', hide: true };
+  window.pbScenario = () => S.chats + '-' + S.model;
+  window.pbRedraw = () => ['lede-chats','lede-model','lede-finish','lede-gap','kpi-finish','kpi-effort','kpi-tasks','lane-rows','gantt','detail','next-item'].forEach((n) => dash.draw(n));
+
+  function press(cls, val) {
+    document.querySelectorAll(cls).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === val)));
+  }
+  document.querySelectorAll('.pb-chats').forEach((b) => b.addEventListener('click', () => { S.chats = b.dataset.v; press('.pb-chats', S.chats); window.pbRedraw(); }));
+  document.querySelectorAll('.pb-model').forEach((b) => b.addEventListener('click', () => { S.model = b.dataset.v; press('.pb-model', S.model); window.pbRedraw(); }));
+
+  function openTab(id) {
+    document.querySelectorAll('.pb-tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === id)));
+    document.querySelectorAll('.pb-section').forEach((s) => { s.hidden = s.id !== id; });
+    dash.setLink(id);
+  }
+  document.querySelectorAll('.pb-tab').forEach((t) => t.addEventListener('click', () => openTab(t.dataset.tab)));
+  const h = (location.hash || '').slice(1);
+  if (['now', 'roadmap', 'tasks'].includes(h)) openTab(h);
+
+  const kindSel = document.getElementById('f-kind');
+  if (kindSel) kindSel.addEventListener('change', () => { S.kind = kindSel.value; dash.draw('task-rows'); dash.draw('f-count'); });
+  const hide = document.getElementById('f-hide');
+  if (hide) hide.addEventListener('change', () => { S.hide = hide.checked; dash.draw('task-rows'); dash.draw('f-count'); });
+
+  // colours
+  const stageOrder = ['S5', 'S6', 'S7', 'S8', 'S9'];
+  window.pbStageColor = (st) => { const i = stageOrder.indexOf(st); return i < 0 ? 'var(--cds-chart-muted)' : dash.colors[i % dash.colors.length]; };
+  const kinds = ['Build', 'Fix', 'Review', 'Records', 'Tooling'];
+  window.pbKindColor = (k) => { const i = kinds.indexOf(k); return i < 0 ? 'var(--cds-chart-muted)' : dash.colors[i % dash.colors.length]; };
+  document.querySelectorAll('.pb-stage-sw').forEach((e) => { e.style.background = window.pbStageColor(e.dataset.stage); });
+  document.querySelectorAll('.pb-kind-sw').forEach((e) => { e.style.background = window.pbKindColor(e.dataset.kind); });
+})();
+</script>
+
+<script>
+dash.calc('finish', {
+  inputs: ['plan'],
+  title: 'Forecast finish per scenario',
+  description: 'For each scenario (parallel chats × planning model): the latest end of any item, and the effort and build tasks not yet done.',
+  fn: (plan) => Array.from(d3.group(plan, (r) => r.scenario), ([scenario, rows]) => {
+    const open = rows.filter((r) => r.status !== 'DONE' && r.status !== 'CONDITIONAL');
+    return { scenario, finish: d3.max(rows, (r) => r.end).slice(0, 10), remaining_days: d3.sum(open, (r) => +r.days || 0), remaining_tasks: d3.sum(open, (r) => +r.tasks || 0) };
+  }),
+});
+dash.calc('lanes', {
+  inputs: ['plan'],
+  title: 'Work streams per scenario',
+  description: 'Open items per work stream (lane) with total effort and first start / last end, for each scenario.',
+  fn: (plan) => Array.from(d3.group(plan.filter((r) => r.lane), (r) => r.scenario, (r) => r.lane), ([scenario, byLane]) =>
+    Array.from(byLane, ([lane, rows]) => ({
+      scenario, lane, lane_name: rows[0].lane_name, items: rows.length,
+      days: Math.round(d3.sum(rows, (r) => +r.days || 0) * 10) / 10,
+      first_start: d3.min(rows, (r) => r.start), last_end: d3.max(rows, (r) => r.end),
+    }))).flat().sort((a, b) => d3.ascending(a.scenario, b.scenario) || d3.ascending(a.lane, b.lane)),
+});
+</script>
+
+<script>
+dash.calc('mix', {
+  inputs: ['work'],
+  title: 'Merged PRs by stage and kind',
+  description: 'Count of merged pull requests per stage, split by kind (build, fix, review, records, tooling).',
+  fn: (work) => {
+    const kinds = ['Build', 'Fix', 'Review', 'Records', 'Tooling'];
+    const merged = work.filter((r) => r.state === 'Merged');
+    const order = ['S0', 'S1', 'S2', 'S3', 'S4', 'PH-05', 'Tooling', 'Records', 'Other'];
+    const rows = order.map((phase) => {
+      const rs = merged.filter((r) => r.phase === phase);
+      const o = { phase, total: rs.length };
+      kinds.forEach((k) => { o[k] = rs.filter((r) => r.kind === k).length; });
+      return o;
+    }).filter((o) => o.total > 0);
+    const all = { phase: 'All', total: merged.length };
+    kinds.forEach((k) => { all[k] = merged.filter((r) => r.kind === k).length; });
+    rows.push(all);
+    return rows;
+  },
+});
+dash.calc('pending_n', {
+  inputs: ['pending'],
+  title: 'Items waiting on the owner',
+  description: 'Number of rows in the waiting-on-you list.',
+  fn: (pending) => pending.length,
+});
+</script>
+
+<script>
+(function () {
+  const fmtD = d3.timeFormat('%-d %b');
+  const parseT = d3.timeParse('%Y-%m-%d %H:%M');
+  const parseD = d3.timeParse('%Y-%m-%d');
+  const TARGET = '2027-01-04';
+  const sc = () => window.pbScenario();
+  const S = window.pbState;
+
+  function cell(tr, text, cls) { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = text == null ? '—' : String(text); tr.appendChild(td); return td; }
+  function safeUrl(u) { return typeof u === 'string' && /^https?:\/\//.test(u) ? u : null; }
+  function verdictClass(v) { if (!v) return ''; if (/Rework|Reject/i.test(v)) return 'bad'; if (/Observ|Changes|Minors/i.test(v)) return 'warn'; return 'ok'; }
+  function branchCell(tr, r) {
+    const td = document.createElement('td'); td.className = 'pb-branch';
+    const a = document.createElement('span'); a.textContent = r.branch;
+    const ar = document.createElement('span'); ar.className = 'pb-arrow'; ar.textContent = '→';
+    const b = document.createElement('span'); b.textContent = r.base;
+    td.append(a, ar, b); tr.appendChild(td);
+  }
+  function prCell(tr, r) {
+    const td = document.createElement('td'); const u = safeUrl(r.url);
+    if (u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '#' + r.pr; td.appendChild(a); } else td.textContent = '#' + r.pr;
+    tr.appendChild(td);
+  }
+  function verdictCell(tr, v) {
+    const td = document.createElement('td');
+    if (v) { const s = document.createElement('span'); s.className = 'pb-badge ' + verdictClass(v); s.textContent = v; td.appendChild(s); } else td.textContent = '—';
+    tr.appendChild(td);
+  }
+  function unskel(el, st) { if (st !== 'loading') el.classList.remove('dash-skeleton'); }
+
+  // ---- headline and KPIs
+  function finishRow() { const f = dash.data('finish'); return f.status === 'ok' ? f.data.find((r) => r.scenario === sc()) : null; }
+  function markFinish(el, field) { el.setAttribute('data-source', 'finish'); el.setAttribute('data-field', field); el.setAttribute('data-where', 'scenario=' + sc()); }
+  dash.draw('lede-chats', (el) => { el.textContent = window.pbState.chats; });
+  dash.draw('lede-model', (el) => { el.textContent = window.pbState.model === 'opus' ? 'Opus now' : 'Fable after 21 Dec'; });
+  dash.draw('lede-finish', (el) => {
+    const r = finishRow(); el.replaceChildren();
+    if (!r) { el.textContent = '—'; return; }
+    const s = document.createElement('span'); markFinish(s, 'finish'); s.textContent = fmtD(parseD(r.finish)); el.appendChild(s);
+  });
+  dash.draw('lede-gap', (el) => {
+    const r = finishRow(); if (!r) { el.textContent = '—'; return; }
+    const d = Math.round((parseD(TARGET) - parseD(r.finish)) / 864e5);
+    el.className = d >= 0 ? 'pb-good' : 'pb-bad';
+    el.textContent = d > 0 ? d + ' day' + (d === 1 ? '' : 's') + ' before' : d === 0 ? 'on' : (-d) + ' day' + (d === -1 ? '' : 's') + ' after';
+  });
+  dash.draw('kpi-finish', (el) => {
+    const f = dash.data('finish'); unskel(el, f.status);
+    const r = finishRow(); el.replaceChildren(); if (!r) { el.textContent = '—'; return; }
+    const s = document.createElement('span'); markFinish(s, 'finish'); s.textContent = fmtD(parseD(r.finish));
+    s.className = r.finish <= TARGET ? 'pb-good' : 'pb-bad'; el.appendChild(s);
+  });
+  dash.draw('kpi-effort', (el) => {
+    const f = dash.data('finish'); unskel(el, f.status);
+    const r = finishRow(); el.replaceChildren(); if (!r) { el.textContent = '—'; return; }
+    const s = document.createElement('span'); markFinish(s, 'remaining_days'); s.textContent = d3.format('.1f')(r.remaining_days); el.appendChild(s);
+  });
+  dash.draw('kpi-tasks', (el) => {
+    const r = finishRow(); el.replaceChildren(); if (!r) { el.textContent = '—'; return; }
+    const s = document.createElement('span'); markFinish(s, 'remaining_tasks'); s.textContent = r.remaining_tasks; el.appendChild(s);
+  });
+  dash.draw('kpi-pending', (el) => {
+    const p = dash.data('pending_n'); unskel(el, p.status); el.replaceChildren();
+    if (p.status !== 'ok') { el.textContent = '—'; return; }
+    const s = document.createElement('span'); s.setAttribute('data-source', 'pending_n'); s.textContent = p.data; el.appendChild(s);
+  });
+  function mixAll() { const m = dash.data('mix'); return m.status === 'ok' ? m.data.find((r) => r.phase === 'All') : null; }
+  dash.draw('kpi-build', (el) => {
+    const m = dash.data('mix'); unskel(el, m.status); const a = mixAll(); el.replaceChildren(); if (!a) { el.textContent = '—'; return; }
+    const s = document.createElement('span'); s.setAttribute('data-source', 'mix'); s.setAttribute('data-field', 'Build'); s.setAttribute('data-where', 'phase=All'); s.textContent = a.Build; el.appendChild(s);
+    const plus = document.createElement('span'); plus.textContent = ' + '; el.appendChild(plus);
+    const f = document.createElement('span'); f.setAttribute('data-source', 'mix'); f.setAttribute('data-field', 'Fix'); f.setAttribute('data-where', 'phase=All'); f.textContent = a.Fix; el.appendChild(f);
+  });
+  dash.draw('kpi-merged', (el) => {
+    const a = mixAll(); el.replaceChildren(); if (!a) { el.textContent = '—'; return; }
+    const s = document.createElement('span'); s.setAttribute('data-source', 'mix'); s.setAttribute('data-field', 'total'); s.setAttribute('data-where', 'phase=All'); s.textContent = a.total; el.appendChild(s);
+  });
+
+  // ---- running now
+  dash.draw('running-rows', (tb) => {
+    const w = dash.data('work'); tb.replaceChildren();
+    if (w.status === 'error') { const tr = tb.insertRow(); const td = cell(tr, 'Task list failed to load.'); td.colSpan = 6; td.className = 'pb-err'; return; }
+    if (w.status !== 'ok') return;
+    w.data.filter((r) => r.state === 'Open PR' || r.state === 'Draft').forEach((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = r.pr;
+      prCell(tr, r); cell(tr, r.task); branchCell(tr, r); cell(tr, r.reviews); verdictCell(tr, r.verdict); cell(tr, r.opened);
+      tb.appendChild(tr);
+    });
+  });
+  dash.draw('running-toggle', (el) => {
+    const w = dash.data('work'); const some = w.status === 'ok' && w.data.some((r) => r.state === 'Open PR' || r.state === 'Draft');
+    document.querySelectorAll('[data-some]').forEach((e) => { e.hidden = !some; });
+    document.querySelectorAll('[data-none]').forEach((e) => { e.hidden = some; });
+  });
+  dash.draw('next-item', (el) => {
+    const p = dash.data('plan'); el.replaceChildren(); if (p.status !== 'ok') { el.textContent = '—'; return; }
+    const r = p.data.filter((x) => x.scenario === sc() && x.status === 'NEXT')[0];
+    if (!r) { el.textContent = 'see the roadmap'; return; }
+    const s = document.createElement('span'); s.setAttribute('data-source', 'plan'); s.setAttribute('data-field', 'name'); s.setAttribute('data-where', 'scenario=' + sc() + '&id=' + r.id);
+    s.textContent = r.name; el.appendChild(s);
+    const t = document.createElement('span'); t.textContent = ', from ' + fmtD(parseT(r.start)); el.appendChild(t);
+  });
+
+  // ---- pending
+  dash.draw('pending-rows', (tb) => {
+    const p = dash.data('pending'); tb.replaceChildren();
+    if (p.status === 'error') { const tr = tb.insertRow(); const td = cell(tr, 'This list failed to load.'); td.colSpan = 5; td.className = 'pb-err'; return; }
+    if (p.status !== 'ok') return;
+    p.data.forEach((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = r.item;
+      cell(tr, r.item); const k = cell(tr, r.kind); k.className = r.kind === 'Limit' ? 'pb-warn' : '';
+      cell(tr, r.what); cell(tr, r.blocks || '—'); cell(tr, r.needed_by ? fmtD(parseD(r.needed_by)) : '—');
+      tb.appendChild(tr);
+    });
+  });
+
+  // ---- lanes
+  dash.draw('lane-rows', (tb) => {
+    const p = dash.data('lanes'); tb.replaceChildren();
+    if (p.status === 'error') { const tr = tb.insertRow(); const td = cell(tr, 'This table failed to load.'); td.colSpan = 6; td.className = 'pb-err'; return; }
+    if (p.status !== 'ok') return;
+    p.data.filter((r) => r.scenario === sc()).forEach((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = encodeURIComponent(r.scenario) + ',' + encodeURIComponent(r.lane);
+      cell(tr, r.lane); cell(tr, r.lane_name); cell(tr, r.items); cell(tr, r.days);
+      cell(tr, fmtD(parseT(r.first_start))); cell(tr, fmtD(parseT(r.last_end)));
+      tb.appendChild(tr);
+    });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const fmtD = d3.timeFormat('%-d %b');
+  const parseT = d3.timeParse('%Y-%m-%d %H:%M');
+  const TARGET = d3.timeParse('%Y-%m-%d')('2027-01-04');
+  const LANE_ORDER = ['Done', 'A', 'B', 'C', 'D'];
+
+  function chain(rows, id) {
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const deps = (r) => (r.depends_on || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const up = new Set(); const st = [id];
+    while (st.length) { const n = st.pop(); const r = byId.get(n); if (!r) continue; deps(r).forEach((d) => { if (!up.has(d)) { up.add(d); st.push(d); } }); }
+    const down = new Set(); const st2 = [id];
+    while (st2.length) { const n = st2.pop(); rows.forEach((r) => { if (deps(r).includes(n) && !down.has(r.id)) { down.add(r.id); st2.push(r.id); } }); }
+    return new Set([id, ...up, ...down]);
+  }
+
+  dash.draw('gantt', {
+    mount(el) {
+      el.replaceChildren();
+      const svg = d3.select(el).append('svg').attr('role', 'img');
+      const tip = document.createElement('div'); tip.className = 'pb-tip'; tip.hidden = true; el.appendChild(tip);
+      return { svg, tip };
+    },
+    update(el, made) {
+      const { svg, tip } = made;
+      const p = dash.data('plan');
+      svg.selectAll('*').remove();
+      el.querySelectorAll('.pb-err').forEach((e) => e.remove());
+      if (p.status === 'error') { const m = document.createElement('p'); m.className = 'pb-err'; m.textContent = 'The roadmap failed to load.'; el.prepend(m); return; }
+      if (p.status !== 'ok') return;
+      const sc = window.pbScenario();
+      const rows = p.data.filter((r) => r.scenario === sc).map((r) => ({ ...r, s: parseT(r.start), e: parseT(r.end), g: r.lane || 'Done' }));
+      rows.sort((a, b) => d3.ascending(LANE_ORDER.indexOf(a.g), LANE_ORDER.indexOf(b.g)) || d3.ascending(a.s, b.s));
+      const W = Math.max(320, el.clientWidth);
+      const narrow = W < 640;
+      const labelW = narrow ? 92 : 250;
+      const rowH = 22, groupH = 20, top = 26;
+      let y = top; const ypos = new Map(); const groups = [];
+      LANE_ORDER.forEach((g) => {
+        const rs = rows.filter((r) => r.g === g); if (!rs.length) return;
+        groups.push({ g, y, name: g === 'Done' ? 'Done' : 'Stream ' + g + ' · ' + rs[0].lane_name });
+        y += groupH; rs.forEach((r) => { ypos.set(r.id, y); y += rowH; });
+      });
+      const H = y + 10;
+      svg.attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+        .attr('aria-label', 'Gantt chart of PEEP stages and remaining work packages with dependency arrows, scenario ' + sc);
+      const x0 = d3.min(rows, (r) => r.s), x1 = d3.max([d3.max(rows, (r) => r.e), TARGET]);
+      const x = d3.scaleTime().domain([x0, d3.timeDay.offset(x1, 1)]).range([labelW, W - 8]);
+      const sel = window.pbState.sel && ypos.has(window.pbState.sel) ? chain(rows, window.pbState.sel) : null;
+
+      const ax = svg.append('g').attr('transform', `translate(0,${top - 6})`)
+        .call(d3.axisTop(x).ticks(narrow ? 4 : 8).tickFormat(fmtD).tickSizeOuter(0));
+      ax.select('.domain').remove(); ax.selectAll('line').attr('stroke', 'var(--cds-chart-grid)').attr('y2', H - top);
+
+      groups.forEach((gr) => {
+        svg.append('text').attr('class', 'pb-lane').attr('x', 4).attr('y', gr.y + 14).text(narrow ? (gr.g === 'Done' ? 'Done' : 'Stream ' + gr.g) : gr.name);
+        svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', gr.y + 2).attr('y2', gr.y + 2).attr('stroke', 'var(--color-border-line)');
+      });
+
+      const now = new Date();
+      [[now, 'today'], [TARGET, 'target 4 Jan']].forEach(([d, lab]) => {
+        if (d < x.domain()[0] || d > x.domain()[1]) return;
+        svg.append('line').attr('x1', x(d)).attr('x2', x(d)).attr('y1', top - 4).attr('y2', H).attr('stroke', lab === 'today' ? 'var(--cds-chart-reference)' : 'var(--cds-chart-status-critical)').attr('stroke-dasharray', '4 3');
+        svg.append('text').attr('x', x(d) + 3).attr('y', H - 2).text(lab);
+      });
+
+      // dependency arrows
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const links = [];
+      rows.forEach((r) => (r.depends_on || '').split(',').map((s) => s.trim()).filter((d) => byId.has(d)).forEach((d) => links.push([byId.get(d), r])));
+      svg.append('g').selectAll('path').data(links).join('path')
+        .attr('fill', 'none')
+        .attr('d', ([a, b]) => { const xa = x(a.e), ya = ypos.get(a.id) + rowH / 2, xb = x(b.s), yb = ypos.get(b.id) + rowH / 2; const xm = Math.max(xa + 4, Math.min(xb - 4, xa + 8)); return `M${xa},${ya}H${xm}V${yb}H${xb - 2}`; })
+        .attr('stroke', ([a, b]) => (sel && sel.has(a.id) && sel.has(b.id)) ? dash.colors[0] : 'var(--cds-chart-reference)')
+        .attr('stroke-width', ([a, b]) => (sel && sel.has(a.id) && sel.has(b.id)) ? 1.8 : 0.8)
+        .attr('opacity', ([a, b]) => sel ? ((sel.has(a.id) && sel.has(b.id)) ? 1 : 0.12) : 0.45);
+
+      const g = svg.append('g').selectAll('g').data(rows).join('g')
+        .attr('transform', (r) => `translate(0,${ypos.get(r.id)})`)
+        .attr('opacity', (r) => sel ? (sel.has(r.id) ? 1 : 0.25) : 1)
+        .style('cursor', 'pointer');
+      g.append('text').attr('x', 10).attr('y', rowH / 2 + 4).text((r) => {
+        if (narrow) return r.id;
+        const t = r.id + ' · ' + r.name; return t.length > 40 ? t.slice(0, 39) + '…' : t;
+      });
+      g.append('rect').attr('x', (r) => x(r.s)).attr('y', 4).attr('height', rowH - 8).attr('rx', 3)
+        .attr('width', (r) => Math.max(3, x(r.e) - x(r.s)))
+        .style('fill', (r) => (r.status === 'DONE' || r.status === 'CONDITIONAL') ? 'var(--cds-chart-muted)' : window.pbStageColor(r.stage))
+        .style('stroke', (r) => r.status === 'CONDITIONAL' ? 'var(--color-warn)' : r.fable ? 'var(--color-fg)' : r.status === 'NEXT' ? 'var(--color-fg)' : 'none')
+        .style('stroke-width', (r) => r.status === 'NEXT' ? 2 : 1.2)
+        .style('stroke-dasharray', (r) => r.fable ? '3 2' : null);
+      g.filter((r) => !!r.needs).append('text').attr('x', (r) => x(r.e) + 3).attr('y', rowH / 2 + 4).attr('class', 'pb-warn').style('fill', 'var(--color-warn)').style('font-weight', 700).text('!');
+
+      function showTip(ev, r) {
+        tip.replaceChildren();
+        const b = document.createElement('strong'); b.textContent = r.id + ' — ' + r.name; tip.appendChild(b);
+        const lines = [
+          (r.status === 'DONE' ? 'Done ' : r.status === 'CONDITIONAL' ? 'Done with conditions ' : 'Planned ') + fmtD(r.s) + ' → ' + fmtD(r.e),
+          r.days ? r.days + ' working day(s), ' + (r.tasks || 0) + ' build task(s)' : null,
+          r.depends_on ? 'Waits for: ' + r.depends_on : null,
+          r.fable ? 'Needs a Fable session' : null,
+          r.needs ? 'Real-world input: ' + r.needs : null,
+        ].filter(Boolean);
+        lines.forEach((l) => { const d = document.createElement('div'); d.textContent = l; tip.appendChild(d); });
+        tip.hidden = false;
+        const box = el.getBoundingClientRect();
+        let left = ev.clientX - box.left + 12, topp = ev.clientY - box.top + 12;
+        if (left + 290 > box.width) left = Math.max(0, box.width - 290);
+        tip.style.left = left + 'px'; tip.style.top = topp + 'px';
+      }
+      g.on('mousemove', (ev, r) => showTip(ev, r)).on('mouseleave', () => { tip.hidden = true; })
+        .on('click', (ev, r) => { window.pbState.sel = window.pbState.sel === r.id ? null : r.id; dash.draw('gantt'); dash.draw('detail'); });
+    },
+  });
+
+  dash.draw('detail', (el) => {
+    el.replaceChildren();
+    const p = dash.data('plan'); const id = window.pbState.sel;
+    if (p.status !== 'ok' || !id) { const m = document.createElement('p'); m.className = 'pb-sub'; m.textContent = 'Click a bar to see its details and dependency chain.'; el.appendChild(m); return; }
+    const sc = window.pbScenario();
+    const r = p.data.find((x) => x.scenario === sc && x.id === id); if (!r) return;
+    const waiters = p.data.filter((x) => x.scenario === sc && (x.depends_on || '').split(',').map((s) => s.trim()).includes(id)).map((x) => x.id);
+    const dl = document.createElement('dl');
+    [['Item', r.id + ' — ' + r.name], ['Stage', r.stage], ['Stream', r.lane ? r.lane + ' · ' + r.lane_name : 'Done'],
+     ['Dates', fmtD(parseT(r.start)) + ' → ' + fmtD(parseT(r.end))], ['Effort', r.days ? r.days + ' day(s), ' + (r.tasks || 0) + ' task(s)' : '—'],
+     ['Waits for', r.depends_on || '—'], ['Holds up', waiters.join(', ') || '—'], ['Fable session', r.fable ? 'yes' : 'no'], ['Real-world input', r.needs || '—']]
+      .forEach(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); });
+    el.appendChild(dl);
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const S = window.pbState;
+  function rowsShown() {
+    const w = dash.data('work'); if (w.status !== 'ok') return [];
+    return w.data.filter((r) => (!S.phase || r.phase === S.phase) && (!S.kind || r.kind === S.kind) && !(S.hide && (r.kind === 'Records' || r.kind === 'Tooling' || r.kind === 'Scratch')));
+  }
+  dash.draw('f-phase', (sel) => {
+    const w = dash.data('work');
+    const phases = w.status === 'ok' ? Array.from(new Set(w.data.map((r) => r.phase))) : [];
+    const order = ['S0', 'S1', 'S2', 'S3', 'S4', 'PH-05', 'Tooling', 'Records', 'Other'];
+    phases.sort((a, b) => d3.ascending(order.indexOf(a), order.indexOf(b)));
+    sel.replaceChildren(new Option('All stages', ''), ...phases.map((p) => new Option(p, p)));
+    sel.value = S.phase || '';
+    sel.onchange = () => { S.phase = sel.value; dash.draw('task-rows'); dash.draw('f-count'); };
+  });
+  dash.draw('f-count', (el) => { el.textContent = dash.data('work').status === 'ok' ? String(rowsShown().length) : '—'; });
+  dash.draw('task-rows', (tb) => {
+    const w = dash.data('work'); tb.replaceChildren();
+    if (w.status === 'error') { const tr = tb.insertRow(); const td = document.createElement('td'); td.colSpan = 10; td.className = 'pb-err'; td.textContent = 'The task list failed to load.'; tr.appendChild(td); return; }
+    rowsShown().forEach((r) => {
+      const tr = document.createElement('tr'); tr.dataset.key = r.pr;
+      const td = (t) => { const c = document.createElement('td'); c.textContent = t == null ? '—' : String(t); tr.appendChild(c); return c; };
+      const pr = document.createElement('td');
+      if (typeof r.url === 'string' && /^https?:\/\//.test(r.url)) { const a = document.createElement('a'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '#' + r.pr; pr.appendChild(a); } else pr.textContent = '#' + r.pr;
+      tr.appendChild(pr);
+      td(r.task); td(r.title); td(r.phase); td(r.kind); td(r.state);
+      const b = document.createElement('td'); b.className = 'pb-branch';
+      const s1 = document.createElement('span'); s1.textContent = r.branch; const s2 = document.createElement('span'); s2.className = 'pb-arrow'; s2.textContent = '→'; const s3 = document.createElement('span'); s3.textContent = r.base;
+      b.append(s1, s2, s3); tr.appendChild(b);
+      td(r.reviews);
+      const v = document.createElement('td');
+      if (r.verdict) { const sp = document.createElement('span'); sp.className = 'pb-badge ' + (/Rework|Reject/i.test(r.verdict) ? 'bad' : /Observ|Changes|Minors/i.test(r.verdict) ? 'warn' : 'ok'); sp.textContent = r.verdict; v.appendChild(sp); } else v.textContent = '—';
+      tr.appendChild(v);
+      td(r.merged);
+      tb.appendChild(tr);
+    });
+  });
+
+  dash.draw('mix', (el) => {
+    const m = dash.data('mix'); el.replaceChildren();
+    if (m.status === 'error') { const p = document.createElement('p'); p.className = 'pb-err'; p.textContent = 'This chart failed to load.'; el.appendChild(p); return; }
+    if (m.status !== 'ok') { el.textContent = '—'; return; }
+    const kinds = ['Build', 'Fix', 'Review', 'Records', 'Tooling'];
+    const data = m.data.filter((r) => r.phase !== 'All');
+    const W = Math.max(300, el.clientWidth), rowH = 24, left = 70, H = data.length * rowH + 24;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Stacked bars: merged pull requests per stage split by kind');
+    const x = d3.scaleLinear().domain([0, d3.max(data, (d) => d.total)]).nice().range([left, W - 30]);
+    const y = d3.scaleBand().domain(data.map((d) => d.phase)).range([0, data.length * rowH]).padding(0.25);
+    const stack = d3.stack().keys(kinds)(data);
+    const tip = document.createElement('div'); tip.className = 'pb-tip'; tip.hidden = true; el.appendChild(tip);
+    svg.append('g').selectAll('g').data(stack).join('g').style('fill', (s) => window.pbKindColor(s.key))
+      .selectAll('rect').data((s) => s.map((d) => ({ ...d, key: s.key }))).join('rect')
+      .attr('x', (d) => x(d[0])).attr('width', (d) => Math.max(0, x(d[1]) - x(d[0]))).attr('y', (d) => y(d.data.phase)).attr('height', y.bandwidth())
+      .on('mousemove', (ev, d) => {
+        tip.replaceChildren(); const b = document.createElement('strong'); b.textContent = d.data.phase + ' · ' + d.key; const t = document.createElement('div'); t.textContent = (d[1] - d[0]) + ' of ' + d.data.total + ' merged PRs';
+        tip.append(b, t); tip.hidden = false; const box = el.getBoundingClientRect(); tip.style.left = Math.min(ev.clientX - box.left + 10, box.width - 200) + 'px'; tip.style.top = (ev.clientY - box.top + 10) + 'px';
+      }).on('mouseleave', () => { tip.hidden = true; });
+    svg.append('g').selectAll('text').data(data).join('text').attr('x', 0).attr('y', (d) => y(d.phase) + y.bandwidth() / 2 + 4).text((d) => d.phase);
+    svg.append('g').selectAll('text').data(data).join('text').attr('x', (d) => x(d.total) + 4).attr('y', (d) => y(d.phase) + y.bandwidth() / 2 + 4).text((d) => d.total);
+    const ax = svg.append('g').attr('transform', `translate(0,${data.length * rowH + 4})`).call(d3.axisBottom(x).ticks(5).tickSizeOuter(0));
+    ax.select('.domain').attr('stroke', 'var(--cds-chart-axis)'); ax.selectAll('line').attr('stroke', 'var(--cds-chart-axis)');
+  });
+})();
+</script>
