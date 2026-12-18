@@ -154,6 +154,7 @@ which data may leave your PC?
 | A-86 | S6-BOM main part changes | Approved alternates go back to UNAPPROVED (kept) |
 | A-87 | S6-SCH XG-1 timing | Reported at WORKING freeze, blocks at RELEASE; PROTOTYPE freeze class left open |
 | A-88 | S6-SCH XG-1 scope | Once an electrical design exists, every power topology net must be realised |
+| A-89 | S6-BOM CSV for Excel | BOM CSV export starts with a UTF-8 byte-order mark |
 
 Still open (asked before each package starts): A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3.
-Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-89.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-90.
