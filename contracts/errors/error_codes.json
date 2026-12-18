@@ -1459,6 +1459,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "Mode B needs two or more people: this install has {people} member(s) who are people. Add members before choosing AUTOMOTIVE_ISO26262_ASPICE"
+    },
+    {
+      "code": "DEVICE_REVISION_UNKNOWN",
+      "http_status": 404,
+      "retryable": "no",
+      "meaning": "A device of the MCU catalogue was asked for at a silicon revision that the catalogue does not hold; the revision is never defaulted to the latest or the first one, because errata change usable capability (Rev 3.0 J.2)",
+      "owner": "MOD-10",
+      "source": "S7-CAT (NEW, PROPOSED; ADR-114)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "Device {device_key} has no silicon revision {revision}. Known revisions: {known_revisions}"
     }
   ],
   "surface_values": {

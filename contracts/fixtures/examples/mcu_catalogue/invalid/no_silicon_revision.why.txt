@@ -1,0 +1,1 @@
+A device needs at least one silicon revision: errata are read per revision.

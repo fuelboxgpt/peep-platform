@@ -1,0 +1,1 @@
+A capability fact has a value but no prov: a value without provenance or FIXTURE label is refused (KB-1).

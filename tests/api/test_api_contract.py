@@ -25,6 +25,9 @@ CFG = LocalIdentityConfig("PC01\\fixture", uuid.uuid4(), uuid.uuid4(), uuid.uuid
 
 #: Every route of the app and its source: an N.2 catalogue row, or a NEW item of RESULT CL-07b (criterion 1).
 ROUTE_MAP = {
+    ("GET", "/api/v1/mcu-devices"): "NEW S7-CAT (ADR-114; MM-10.01)",
+    ("GET", "/api/v1/mcu-devices/{package_id}/{version}/{device_key}"): "NEW S7-CAT (ADR-114; MM-10.01, silicon revision required)",
+    ("GET", "/api/v1/toolchains"): "NEW S7-CAT (ADR-114; MM-10.09)",
     ("GET", "/api/v1/methods"): "NEW S2M-N-08 (S2-METH; API only per DR-055 item 4)",
     ("GET", "/api/v1/revisions/{revision_id}/analyses"): "NEW S2M-N-08 (S2-METH; DR-055)",
     ("PUT", "/api/v1/revisions/{revision_id}/analyses"): "NEW S2M-N-08 (S2-METH; DR-055 item 3)",

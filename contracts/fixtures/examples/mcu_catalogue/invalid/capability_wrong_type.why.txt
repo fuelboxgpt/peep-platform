@@ -1,0 +1,1 @@
+resolution_bits is a count: a text value is refused (KB-4).
