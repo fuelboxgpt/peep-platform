@@ -688,16 +688,17 @@ def test_hostile_schema_errors_are_checked_in_the_sandbox_bounded(stack):
     import tracemalloc
     data = erc_with_violations(1_000_000)
     assert 2_900_000 < len(data) < 16 << 20                                    # under the operation's 16 MiB limit
-    tracemalloc.start()
+    t0 = time.monotonic()                                                       # 1: answer and time, untraced
+    body = problem(post(stack, "kicad.erc_report", "erc.json", data), 422, "UPLOAD_SCHEMA_INVALID")
+    elapsed = time.monotonic() - t0
+    assert "sheets/0/violations/0" in body["detail"] and "more" in body["detail"]
+    assert elapsed < 30, elapsed                                                 # wall limit 20 s + spawn
+    tracemalloc.start()                                                         # 2: allocation peak of the API
     try:
-        t0 = time.monotonic()
-        body = problem(post(stack, "kicad.erc_report", "erc.json", data), 422, "UPLOAD_SCHEMA_INVALID")
-        elapsed = time.monotonic() - t0
+        problem(post(stack, "kicad.erc_report", "erc2.json", data + b" "), 422, "UPLOAD_SCHEMA_INVALID")
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    assert "sheets/0/violations/0" in body["detail"] and "more" in body["detail"]
-    assert elapsed < 30, elapsed                                                 # wall limit 20 s + spawn
     assert peak < 64 << 20, f"API process allocated {peak >> 20} MiB for a {len(data) >> 20} MiB upload"
     got = stack.call("GET", f"/uploads/{body['details']['upload_id']}", 200)
     assert got["sandbox"]["run"] is True and got["sandbox"]["result_returned"] is False
