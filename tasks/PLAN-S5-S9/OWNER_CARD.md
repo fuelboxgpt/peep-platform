@@ -160,6 +160,7 @@ which data may leave your PC?
 | A-92 | S6-BOM N-14 approver role | Mode B: APPROVER alone may approve an alternate (this action only) |
 | A-93 | S6-SCH N-20 net names | "/" allowed in schematic net names (KiCad hierarchy, topology names) |
 | A-94 | Bad text in requests (all modules) | One small separate task OPS-STRICT-TEXT after the S6 PRs: shared request base refuses NUL / unpaired surrogates with a catalogued code; one sweep test |
+| A-95 | S6-BOM role check on copy | APPROVER role judged at copy time; approvals of a person who lost the role lapse in new Mode B drafts |
 
 Still open (asked before each package starts): A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3.
-Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-95.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-96.
