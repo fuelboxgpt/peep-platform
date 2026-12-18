@@ -1176,6 +1176,11 @@ def test_erc_guard_is_linear_at_the_size_limit(stack):
     r, dt = timed(many)
     assert r.status_code == 422 and f"more than {MAX_OBJECTS} JSON objects" in r.json()["details"]["reason"], r.text[:200]
     assert s.call("GET", f"/electrical-designs/{ed}/erc-results", 200)["items"] == []
+    # parsed before the transaction opens (S6SCH-N-22): an invalid report is refused before the design is looked up
+    problem(s.client.post(f"/api/v1/electrical-designs/{uuid.uuid4()}/erc-results", json=erc_body(b"[" * 100)), 422,
+            "ERC_REPORT_INVALID")
+    problem(s.client.post(f"/api/v1/electrical-designs/{uuid.uuid4()}/erc-results", json=erc_body(erc_report([]))), 404,
+            "RESOURCE_NOT_FOUND")
 
 
 def _nested(depth):
