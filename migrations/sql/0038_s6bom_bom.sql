@@ -243,7 +243,9 @@ BEGIN
   END IF;
   IF NEW.status = 'APPROVED'
      AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'APPROVED'
-          OR NEW.approval_record_id IS DISTINCT FROM OLD.approval_record_id)
+          OR NEW.approval_record_id IS DISTINCT FROM OLD.approval_record_id
+          OR NEW.bom_line_id IS DISTINCT FROM OLD.bom_line_id
+          OR NEW.alternate_component_revision_id IS DISTINCT FROM OLD.alternate_component_revision_id)
      AND platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
     why := bom.alternate_approval_problem(NEW.tenant_id, NEW.approval_record_id, NEW.added_by, NEW.bom_line_id,
                                           NEW.alternate_component_revision_id);

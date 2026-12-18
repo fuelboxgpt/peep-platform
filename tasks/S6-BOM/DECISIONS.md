@@ -14,9 +14,10 @@
 | A-84 (18 Dec 2026, replaces A-78; OI-251) | In Mode B (AUTOMOTIVE_ISO26262_ASPICE) an alternate is approved only by a member with the APPROVER role who did not add that alternate; the same independence rule as the other Mode B approvals (reuse the existing code path). Mode A unchanged | replaces N-07; N-14, N-15, N-16 |
 | A-85 (18 Dec 2026; PR-S6-BOM-002) | Lifecycle waivers: Mode B only a member with APPROVER; Mode A anyone, as now | N-08 extended; `waive_lifecycle`, database trigger |
 | A-86 (18 Dec 2026; PR-S6-BOM-003) | When a line's main part changes (regenerate and MANUAL line part edit), its approved alternates go back to UNAPPROVED (kept, history preserved), so ALTERNATE_UNAPPROVED fires again | `_unapprove_alternates` |
-| A-89 (19 Dec 2026) | The BOM CSV export starts with a UTF-8 byte-order mark (Excel) | route `export_bom`; test `test_export_starts_with_a_utf8_byte_order_mark_...` |
-| A-91 (19 Dec 2026; PR-S6-BOM-019) | An alternate approval copied into a child draft counts only if it meets the child's mode rule (Mode B: given by an APPROVER, a person, who did not add it, on a record of that alternate); otherwise the alternate is UNAPPROVED in the child. Enforced in the copy and in the database (INSERT and UPDATE trigger) | N-19 |
-| A-92 (19 Dec 2026) | A member with only APPROVER (no AUTHOR) may approve an alternate in Mode B, for this action only | N-14 is APPROVED |
+| A-89 (18 Dec 2026) | The BOM CSV export starts with a UTF-8 byte-order mark (Excel) | route `export_bom`; test `test_export_starts_with_a_utf8_byte_order_mark_...` |
+| A-91 (18 Dec 2026; PR-S6-BOM-019) | An alternate approval copied into a child draft counts only if it meets the child's mode rule (Mode B: given by an APPROVER, a person, who did not add it, on a record of that alternate); otherwise the alternate is UNAPPROVED in the child. Enforced in the copy and in the database (INSERT and UPDATE trigger) | N-19 |
+| A-95 (18 Dec 2026) | N-19 kept as built: the APPROVER role is judged at copy time; approvals by a person who later lost the role lapse in new Mode B drafts | N-19 is APPROVED |
+| A-92 (18 Dec 2026) | A member with only APPROVER (no AUTHOR) may approve an alternate in Mode B, for this action only | N-14 is APPROVED |
 | A-68 / PR-004 (18 Dec 2026) | The read-only BOM page is built now, in this task | ui/src/pages/Bom.tsx; N-09 page part closed |
 
 ## New decisions (PROPOSED, for the reviewer and owner)
@@ -48,6 +49,7 @@
 ## Decisions of fix round 2 (PROPOSED)
 | ID | Decision | Why |
 |---|---|---|
-| N-19 | The A-91 test "meets the Mode B rule" is evaluated at copy time with the roles the approver holds then (the role at approval time is not recorded); the rule lives once in the SQL function `bom.alternate_approval_problem` (also used by the triggers and by `bom.revision_port`). `content.serialise(..., copied_to=)` and `_verify_copy` compare the copy with the parent as it is copied (a lapsing approval shown UNAPPROVED), so the platform's copy verification still checks everything else | the copy verification (S1 6.3 step 5) would otherwise refuse the intended difference |
+| N-19 (APPROVED, owner A-95, 18 Dec 2026) | The A-91 test "meets the Mode B rule" is evaluated at copy time with the roles the approver holds then (the role at approval time is not recorded); the rule lives once in the SQL function `bom.alternate_approval_problem` (also used by the triggers and by `bom.revision_port`). `content.serialise(..., copied_to=)` and `_verify_copy` compare the copy with the parent as it is copied (a lapsing approval shown UNAPPROVED), so the platform's copy verification still checks everything else | the copy verification (S1 6.3 step 5) would otherwise refuse the intended difference |
 | N-20 | Adder independence raises REVIEW_INDEPENDENCE_VIOLATION (as `wp2.tr_approval_check`); a missing role, person or record raises APPROVAL_POLICY_VIOLATION (PR-S6-BOM-021) | one code per kind of refusal as for the other approvals |
 | N-21 | A BOM that is stale gives a cost with `stale_a`/`stale_b` true and `complete` false (no delta) (PR-S6-BOM-023); the trigger functions are owned by peep_integrity like the other Mode B functions (PR-S6-BOM-026); `added_by` never changes (PR-S6-BOM-025) | LS-10, LS-14 |
+| N-22 | In Mode B `validate` counts an APPROVED alternate as approved only if `bom.alternate_approval_problem` is NULL; the trigger also re-checks when the line or the alternate part of an APPROVED row changes (PR-S6-BOM-028) | the rule, not the status column, decides |

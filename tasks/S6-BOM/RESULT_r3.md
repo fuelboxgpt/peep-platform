@@ -1,8 +1,8 @@
 # RESULT r3 — S6-BOM fix round 2 (answers REV-S6-BOM-R2)
 
-Builder, 2026-12-19. Branch `task/S6-BOM`; base of this round `5810d44`. All test data are FIXTURE.
+Builder, 2026-12-18. Branch `task/S6-BOM`; base of this round `5810d44`. All test data are FIXTURE.
 
-## 1. Owner answers (19 Dec 2026), recorded in DECISIONS.md and the register
+## 1. Owner answers (18 Dec 2026), recorded in DECISIONS.md and the register
 | Answer | Applied as |
 |---|---|
 | A-89 | the CSV export starts with one UTF-8 byte-order mark; `charset=utf-8` in the header |

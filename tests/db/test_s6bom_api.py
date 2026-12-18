@@ -477,6 +477,11 @@ def test_export_csv_is_injection_safe_and_marks_unknown(stack):                 
     row = list(csv.reader(io.StringIO(odd)))[1]
     assert "'\xa0=1+1" in row and "'\u3000@x" in row and "'\n=1+1" in row and "'\r\n-2" in row, row    # PR-S6-BOM-024
     assert "Kühlkörper µF Ω =" in row                                                      # text is not touched
+    hidden = rules.export_csv([{"item_path": "p", "mpn": "\ufeff=1+1", "manufacturer": "\u200b@x", "note": "＝1+1",
+                                "quantity": "1", "alternates": " \u200b＋2", "lifecycle": "－3", "unit": "＠y"}])
+    row = list(csv.reader(io.StringIO(hidden)))[1]
+    for cell in ("'\ufeff=1+1", "'\u200b@x", "'＝1+1", "' \u200b＋2", "'－3", "'＠y"):
+        assert cell in row, (cell, row)                                                     # PR-S6-BOM-031
 
 
 BR = [{"qty": 1, "unit_price": "10"}, {"qty": 10, "unit_price": "8"}]
@@ -978,3 +983,83 @@ def test_the_mode_b_functions_are_owned_by_peep_integrity_like_the_other_ones(st
     mine = {k: v for k, v in rows.items() if k in ("alternate_approval_problem", "tr_modeb_approver", "tr_modeb_alternate")}
     assert len(mine) == 3, rows
     assert set(mine.values()) == {ref} == {"peep_integrity"}, rows
+
+
+def test_a_row_changed_behind_the_service_is_not_counted_approved_in_mode_b(stack):                      # PR-S6-BOM-028, -029 (P1)
+    s = stack
+    child, parent, alts, _other = a91_world(s, True)
+    cb = s.call("GET", f"/revisions/{child}/boms/ENGINEERING", 200)
+    sw = switch_line(cb)
+    cap = next(x for x in cb["lines"] if x["assignment_path"] == CAP)
+    a2 = next(a for a in cap["alternates"])
+    assert a2["status"] == "APPROVED"
+    pb = s.call("GET", f"/revisions/{parent}/boms/ENGINEERING", 200)
+    adder_record = next(a["approval_record_id"] for ln in pb["lines"] for a in ln["alternates"]
+                        if a["component_revision_id"] == alts["A1"]["component_revision_id"])
+    fresh = locked_part(s, "FIX-R3-FRESH")
+
+    def refused(sql, args):
+        with psycopg.connect(s.dsn) as c, pytest.raises(PortError) as e, unit_of_work(c, "peep_bom", s.tenant) as u:
+            u.execute(sql, args)
+        assert e.value.code == "APPROVAL_POLICY_VIOLATION", e.value
+    # an APPROVED row gets another approval record (of another main part): re-checked on the record change (P1)
+    refused("UPDATE bom.bom_alternate SET approval_record_id = %s WHERE id = %s", (adder_record, a2["id"]))
+    # another alternate part, or another line, on an APPROVED row
+    refused("UPDATE bom.bom_alternate SET alternate_component_revision_id = %s WHERE id = %s", (fresh["id"], a2["id"]))
+    refused("UPDATE bom.bom_alternate SET bom_line_id = %s WHERE id = %s", (sw["id"], a2["id"]))
+    still = s.call("GET", f"/revisions/{child}/boms/ENGINEERING/validation", 200)
+    assert len([x for x in still["findings"] if x["code"] == "ALTERNATE_UNAPPROVED"]) == 1          # A1 only
+    # the main part of the line changed behind the service: the status column still says APPROVED, the rule says no
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_bom", s.tenant) as u:
+        u.execute("UPDATE bom.bom_line SET component_revision_id = %s WHERE id = %s", (fresh["id"], cap["id"]))
+    after = s.call("GET", f"/revisions/{child}/boms/ENGINEERING", 200)
+    assert next(a for ln in after["lines"] if ln["id"] == cap["id"] for a in ln["alternates"])["status"] == "APPROVED"
+    v = s.call("GET", f"/revisions/{child}/boms/ENGINEERING/validation", 200)
+    unapproved = [x for x in v["findings"] if x["code"] == "ALTERNATE_UNAPPROVED"]
+    assert len(unapproved) == 2 and v["blocks_release"], unapproved                                # A1 and A2 now
+
+
+def test_an_approval_by_a_non_person_approver_does_not_survive_the_copy_into_mode_b(stack):             # PR-S6-BOM-029 (P4)
+    from dataclasses import replace
+
+    from peep.bom.service import BomServiceImpl
+    from peep.identity import rbac
+    from peep.identity.local import bootstrap
+
+    from .api_support import two_people
+    s = stack
+    other = two_people(s)
+    third = replace(s.identity, user_id=uuid.uuid4(), windows_user=f"PC01\\fixture-service-{uuid.uuid4().hex[:6]}")
+    with psycopg.connect(s.dsn) as c:
+        bootstrap(c, third)
+        rbac.record_account_kind(c, s.tenant, third.user_id, "SERVICE")                      # an account that is no person
+    s.call("PUT", f"/memberships/{third.user_id}/roles", 200, json={"roles": ["APPROVER"]})  # Mode A: allowed
+    rev, _ = bom_design(s)
+    line = switch_line(gen(s, rev))
+    alt = locked_part(s, "FIX-NP-ALT", "IGBT_MODULE", "POWER_SEMICONDUCTOR")
+    a = s.call("POST", f"/revisions/{rev}/bom-lines/{line['id']}/alternates", 201,
+               json={"alternate_component_revision_id": alt["id"]})
+    with psycopg.connect(s.dsn) as conn:
+        BomServiceImpl(conn, s.tenant).approve_alternate(user_ctx(third.user_id), uuid.UUID(rev), uuid.UUID(a["id"]),
+                                                         REVIEW, None)
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    var = s.call("GET", f"/revisions/{rev}", 200)["variant_id"]
+    s.call("PUT", f"/variants/{var}/compliance-profile", 200, json={"compliance_profile": MODE_B, "asil_level": "ASIL_D"})
+    child = s.call("POST", f"/variants/{var}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    got = switch_line(s.call("GET", f"/revisions/{child}/boms/ENGINEERING", 200))["alternates"]
+    assert [(x["status"], x["approval_record_id"]) for x in got] == [("UNAPPROVED", None)]
+    assert other != third.user_id
+
+
+def test_cost_of_a_fresh_a_and_a_stale_b_flags_only_side_b(stack):                                       # PR-S6-BOM-029 (P15)
+    s = stack
+    ids = load_api(s, only=[IGBT, CAPN])
+    a, _ = bom_design(s, ids=ids, cap_n=2)
+    gen(s, a)
+    b, _ = bom_design(s, ids=ids, cap_n=4)
+    gen(s, b)
+    assign(s, b, CAP, ids[CAPN], 6)                                                         # only b moves on
+    snap = import_snap(s, "FIXTURE-SIDE-B-STALE")
+    c = s.call("GET", "/bom-diff", 200, params=snap_params(a, b, snap["id"]))["cost"]
+    assert (c["stale_a"], c["stale_b"], c["complete"], c["delta"]) == (False, True, False, None), c

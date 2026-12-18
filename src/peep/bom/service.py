@@ -826,10 +826,21 @@ class BomServiceImpl:
             waived = {r[0] for r in c.execute("SELECT component_revision_id FROM bom.lifecycle_waiver "
                                               "WHERE design_revision_id = %s", (revision,)).fetchall()}
             parts = self._parts(c, {a.component_revision_id for a in assigns})
-        return self._report(revision, bom, assigns, parts, waived)
+            lapsed: set[UUID] = set()
+            with as_module(c, "peep_wp2"):
+                mode_b = wp2_trace.revision_mode_b(c, self.tenant, revision)
+            if mode_b:
+                # PR-S6-BOM-028: a status is not enough in Mode B; the one rule decides, so a row changed behind the
+                # service (another alternate part, another line, another main part) is not counted APPROVED
+                lapsed = {r[0] for r in c.execute(
+                    "SELECT id FROM bom.bom_alternate WHERE design_revision_id = %s AND status = 'APPROVED' AND "
+                    "bom.alternate_approval_problem(tenant_id, approval_record_id, added_by, bom_line_id, "
+                    "alternate_component_revision_id) IS NOT NULL", (revision,)).fetchall()}
+        return self._report(revision, bom, assigns, parts, waived, lapsed)
 
     @staticmethod
-    def _report(revision: UUID, bom: BomInfo, assigns: list, parts: dict, waived: set[UUID]) -> ValidationReport:
+    def _report(revision: UUID, bom: BomInfo, assigns: list, parts: dict, waived: set[UUID],
+                lapsed: frozenset[UUID] | set[UUID] = frozenset()) -> ValidationReport:
         f: list[R.Finding] = []
         have = {ln.assignment_path for ln in bom.lines if ln.source == "ASSIGNMENT"}
         for a in assigns:
@@ -854,8 +865,10 @@ class BomServiceImpl:
         for ln in bom.lines:
             part_findings(ln, ln.component_revision_id, ln.component, ln.part_approval, ln.lifecycle, alt=False)
             for alt in ln.alternates:
-                if alt.status != "APPROVED":
+                if alt.status != "APPROVED" or alt.id in lapsed:
                     f.append(R.Finding("ALTERNATE_UNAPPROVED", "ERROR", True, ln.item_path,
+                                       f"alternate {alt.component} of {ln.component} has no approval record that meets "
+                                       "the rules of this revision (H.10; A-84)" if alt.id in lapsed else
                                        f"alternate {alt.component} of {ln.component} has no approval record (H.10)",
                                        alt.component))
                 part_findings(ln, alt.component_revision_id, alt.component, alt.part_approval, alt.lifecycle, alt=True)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -345,12 +346,17 @@ EXPORT_COLUMNS = ("item_path", "item_type", "manufacturer", "mpn", "spec_revisio
                   "source", "refdes", "effectivity", "alternates", "lifecycle", "fixture", "note")
 
 
+_LEADING = re.compile("^[\\s\ufeff\u200b\u200c\u200d\u2060]+")       # white space, byte-order mark, zero-width characters
+_FORMULA_START = ("=", "+", "-", "@", "\uff1d", "\uff0b", "\uff0d", "\uff20")        # ASCII and full-width
+
+
 def _safe_cell(text: str) -> str:
     """A spreadsheet runs a cell that starts with = + - @ or a control character as a formula; such a cell is
-    prefixed with an apostrophe (CSV injection, LS-19). Leading white space of every kind (space, no-break
-    space, ideographic space, newline) is looked through: some import options trim it before the formula check
-    (PR-S6-BOM-014, -024)."""
-    return "'" + text if text[:1] in ("\t", "\r") or text.lstrip()[:1] in ("=", "+", "-", "@") else text
+    prefixed with an apostrophe (CSV injection, LS-19). Leading white space of every kind (space, no-break space,
+    ideographic space, newline), a byte-order mark and zero-width characters are looked through, and the full-width
+    forms of = + - @ count too: some import options trim or fold them before the formula check (PR-S6-BOM-014, -024,
+    -031)."""
+    return "'" + text if text[:1] in ("\t", "\r") or _LEADING.sub("", text)[:1] in _FORMULA_START else text
 
 
 def export_csv(rows: list[dict[str, Any]]) -> str:
