@@ -86,7 +86,7 @@
    "name": "Stage plan S5-S9 in one pass on Opus (tasks/PLAN-S5-S9: plan, briefs per stream, owner card)",
    "stage": "S5",
    "kind": "plan",
-   "status": "NEXT",
+   "status": "DONE",
    "lane": "A",
    "days": 0.75,
    "tasks": 1,
@@ -96,14 +96,16 @@
    ],
    "build_model": "opus",
    "review_model": "owner card",
-   "risk": "high"
+   "risk": "high",
+   "start": "2026-12-18",
+   "end": "2026-12-18"
   },
   {
    "id": "S6-INTEG",
    "name": "Integration gateway (MOD-16) and Q.5 file pipeline",
    "stage": "S6",
    "kind": "task",
-   "status": "PLANNED",
+   "status": "DONE",
    "lane": "A",
    "days": 1.2,
    "tasks": 3,
@@ -112,14 +114,16 @@
    ],
    "build_model": "opus",
    "review_model": "opus",
-   "risk": "high"
+   "risk": "high",
+   "start": "2026-12-18",
+   "end": "2026-12-19"
   },
   {
    "id": "S5-REPLAY",
    "name": "Replay across a runtime upgrade (lockfile E)",
    "stage": "S5",
    "kind": "task",
-   "status": "PLANNED",
+   "status": "NEXT",
    "lane": "A",
    "days": 0.8,
    "tasks": 2,
@@ -206,7 +210,7 @@
    "name": "BOM module (kinds, effectivity, alternates, diff, export)",
    "stage": "S6",
    "kind": "task",
-   "status": "PLANNED",
+   "status": "NEXT",
    "lane": "B",
    "days": 1.8,
    "tasks": 5,
@@ -215,7 +219,8 @@
    ],
    "build_model": "sonnet",
    "review_model": "opus",
-   "risk": "medium"
+   "risk": "medium",
+   "start": "2026-12-18"
   },
   {
    "id": "S6-BOMSCH",
@@ -239,7 +244,7 @@
    "name": "Electrical design repository and scaffold generator",
    "stage": "S6",
    "kind": "task",
-   "status": "PLANNED",
+   "status": "NEXT",
    "lane": "C",
    "days": 1.8,
    "tasks": 5,
@@ -248,7 +253,8 @@
    ],
    "build_model": "opus",
    "review_model": "opus",
-   "risk": "high"
+   "risk": "high",
+   "start": "2026-12-18"
   },
   {
    "id": "S6-KICAD",
@@ -293,7 +299,7 @@
    "name": "MCU catalogue (2 families) and toolchain registry",
    "stage": "S7",
    "kind": "task",
-   "status": "PLANNED",
+   "status": "DONE",
    "lane": "D",
    "days": 1.0,
    "tasks": 3,
@@ -303,7 +309,9 @@
    "needs": "Real MCU datasheets for at least two families",
    "build_model": "sonnet",
    "review_model": "sonnet",
-   "risk": "low"
+   "risk": "low",
+   "start": "2026-12-18",
+   "end": "2026-12-19"
   },
   {
    "id": "S7-ALLOC",
@@ -327,7 +335,7 @@
    "name": "CI build ingestion, timing budgets, firmware release manifest",
    "stage": "S7",
    "kind": "task",
-   "status": "PLANNED",
+   "status": "NEXT",
    "lane": "D",
    "days": 1.0,
    "tasks": 3,
