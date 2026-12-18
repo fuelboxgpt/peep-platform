@@ -26,6 +26,7 @@ from peep.integration import ports as integ_ports
 from peep.integration.jobs import ToolExecutionServiceImpl
 from peep.integration.manual_import import ManualImportServiceImpl
 from peep.integration.matcher import Requirement, match, satisfies
+from peep.integration.pipeline import UploadServiceImpl
 from peep.integration.registry import ToolRegistryImpl
 from peep.integration.sdk import (
     CapabilityManifest,
@@ -86,6 +87,11 @@ def post(s: Stack, operation: str, name: str, data: bytes, key: str | None = Non
     return (client or s.client).post("/api/v1/uploads", data={"operation": operation},
                                      files={"file": (name, data, "application/octet-stream")},
                                      headers={"Idempotency-Key": key or uuid.uuid4().hex})
+
+
+def accepted(s: Stack, upload_id: str) -> integ_ports.AcceptedFile:
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_integ", s.tenant) as u, as_module(u, "peep_integ"):
+        return integ_ports.accepted_upload(u, s.tenant, uuid.UUID(upload_id), "kicad.erc_report")
 
 
 def rows(s: Stack, sql: str, params=()):
@@ -239,6 +245,7 @@ def test_no_scanner_is_recorded_not_passed(stack):
                     files={"file": ("erc.json", json.dumps(ERC).encode())}, headers={"Idempotency-Key": "s1"})
     got = stack.call("GET", f"/uploads/{up['id']}", 200)
     assert got["scan_status"] == "SCAN_NOT_CONFIGURED" and got["scan_engine"] is None and got["status"] == "ACCEPTED"
+    assert accepted(stack, up["id"]).scan_status == "SCAN_NOT_CONFIGURED"     # carried through the port (PR-004)
 
     class Fixture(Scanner):                                                       # FIXTURE scanner
         def scan(self, data):
@@ -250,6 +257,8 @@ def test_no_scanner_is_recorded_not_passed(stack):
                            files={"file": ("erc.json", json.dumps(dict(ERC, source="b")).encode())},
                            headers={"Idempotency-Key": "s2"})
         assert clean["scan_status"] == "CLEAN" and clean["scan_engine"] == "fixture-engine"
+        f = accepted(stack, clean["id"])
+        assert (f.scan_status, f.scan_engine) == ("CLEAN", "fixture-engine")
         bad = post(stack, "kicad.erc_report", "erc.json", json.dumps(dict(ERC, source="EICAR")).encode())
         uid = problem(bad, 422, "UPLOAD_MALWARE_DETECTED")["details"]["upload_id"]
         assert stack.call("GET", f"/uploads/{uid}", 200)["scan_status"] == "INFECTED"
@@ -279,6 +288,11 @@ register_operation(ImportOperation(name="fixture.write_parser", allowed_types=fr
 register_operation(ImportOperation(name="fixture.big_output", allowed_types=frozenset({"JSON"}),
                                    parser=f"{hostile.__name__}:big_output",
                                    limits=Limits(max_output_bytes=1 << 20)))
+register_operation(ImportOperation(name="fixture.flood_stdout", allowed_types=frozenset({"JSON"}),
+                                   parser=f"{hostile.__name__}:flood_stdout",
+                                   limits=Limits(max_output_bytes=1 << 20)))
+register_operation(ImportOperation(name="fixture.big_summary", allowed_types=frozenset({"JSON"}),
+                                   parser=f"{hostile.__name__}:big_summary"))
 
 
 def test_sandbox_worker_has_no_network(stack):
@@ -302,7 +316,11 @@ def test_sandbox_worker_cannot_write_files_or_flood_its_output(stack, tmp_path):
     r = post(stack, "fixture.write_parser", "x.json", json.dumps({"path": marker}).encode())
     problem(r, 422, "SANDBOX_POLICY_VIOLATION")
     assert not os.path.exists(marker)
-    problem(post(stack, "fixture.big_output", "x.json", b"{}"), 422, "SANDBOX_LIMIT_EXCEEDED")
+    problem(post(stack, "fixture.flood_stdout", "x.json", b"{}"), 422, "SANDBOX_LIMIT_EXCEEDED")   # parent's cap
+    problem(post(stack, "fixture.big_summary", "x.json", b"{}"), 422, "SANDBOX_LIMIT_EXCEEDED")    # 64 KiB summary
+    big = post(stack, "fixture.big_output", "x.json", b"{}")       # 4 MiB result: accepted, not sent to the API
+    assert big.status_code == 201, big.text
+    assert big.json()["sandbox"]["result_returned"] is False
 
 
 # ===================================================================================== probes P1, P2 (and the edges)
@@ -392,13 +410,15 @@ register_operation(ImportOperation(name="fixture.tool_output", allowed_types=fro
 
 
 class FixtureAdapter(ToolAdapter):
-    def __init__(self, version="1.0.0", tool_range=">=1.0,<2", installed="1.4", ops=None, behaviour=None):
+    def __init__(self, version="1.0.0", tool_range=">=1.0,<2", installed="1.4", ops=None, behaviour=None,
+                 hook=None):
         self.manifest = CapabilityManifest(
             adapter_key="fixture-adapter", adapter_version=version, tool_key="fixture-tool", tool_name="FIXTURE tool",
             licence_model="OPEN_SOURCE", tool_version_range=tool_range,
             operations=ops or {"fixture.run": ("layout",)}, fixture=True)
         self.installed = installed
         self.behaviour = behaviour
+        self.hook = hook
 
     def discover(self):
         return ToolInstallation(self.installed, "NOT_REQUIRED" if self.installed else "UNKNOWN")
@@ -408,6 +428,10 @@ class FixtureAdapter(ToolAdapter):
             raise RuntimeError("FIXTURE crash")
         if self.behaviour == "bad-output":
             return ExecResult((OutputFile("r.json", b"not json", "fixture.tool_output"),))
+        if self.behaviour == "long-name":                                  # 205-character output name (PR-005)
+            return ExecResult((OutputFile("n" * 200 + ".json", b"{}", "fixture.tool_output"),))
+        if self.hook:
+            self.hook(job)
         return run_fixture_tool(job)
 
 
@@ -540,8 +564,34 @@ def test_execution_events_follow_n6_in_the_database(stack, fixture_adapter):
                       "VALUES (%s,%s,%s,%s,%s)", (stack.tenant, xid, seq, state, "[]" if state == "COMPLETED" else None))
         assert e.value.code == "TOOL_EXECUTION_STATE_INVALID", (xid, seq, state, e.value)
     with pytest.raises(PortError) as e:
-        svc.cancel(ctx_of(stack), x.id)
+        svc.cancel(ctx_of(stack), x.id)                                   # BLOCKED is final (A-82, N-01)
     assert e.value.code == "TOOL_EXECUTION_STATE_INVALID"
+    gone = svc.cancel(ctx_of(stack), ready.id)                             # READY -> CANCELLED (A-82)
+    assert [e.state for e in gone.events] == ["QUEUED", "VALIDATING", "READY", "CANCELLED"]
+    with pytest.raises(PortError) as e:
+        svc.cancel(ctx_of(stack), ready.id)                                # CANCELLED is final
+    assert e.value.code == "TOOL_EXECUTION_STATE_INVALID"
+    # A-82: CANCELLED also from QUEUED and VALIDATING (database graph; the service decides those at once)
+    for path, ok in [(["QUEUED", "CANCELLED"], True), (["QUEUED", "VALIDATING", "CANCELLED"], True),
+                     (["QUEUED", "VALIDATING", "READY", "BLOCKED", "CANCELLED"], False),
+                     (["QUEUED", "VALIDATING", "REJECTED", "CANCELLED"], False)]:
+        xid = uuid.uuid4()
+        with psycopg.connect(stack.dsn) as c, unit_of_work(c, "peep_integ", stack.tenant) as u:
+            u.execute("INSERT INTO integ.tool_execution (tenant_id, id, operation, requirement, inputs, parameters, "
+                      "parameters_hash, idempotency_key, request_hash, requested_by, correlation_id) "
+                      "VALUES (%s,%s,'fixture.run','{}','[]','{}',%s,%s,%s,%s,%s)",
+                      (stack.tenant, xid, "0" * 64, f"graph-{xid}", "0" * 64, uuid.uuid4(), uuid.uuid4()))
+        err = None
+        for seq, state in enumerate(path, 1):
+            code = {"BLOCKED": "BLOCKED_TOOL_UNAVAILABLE", "REJECTED": "TOOL_EXECUTION_INPUT_INVALID"}.get(state)
+            try:
+                with psycopg.connect(stack.dsn) as c, unit_of_work(c, "peep_integ", stack.tenant) as u:
+                    u.execute("INSERT INTO integ.tool_execution_event (tenant_id, execution_id, seq, state, "
+                              "reason_code) VALUES (%s,%s,%s,%s,%s)", (stack.tenant, xid, seq, state, code))
+            except PortError as e:
+                err = (state, e.code)
+        assert (err is None) is ok, (path, err)
+        assert ok or err == ("CANCELLED", "TOOL_EXECUTION_STATE_INVALID")
 
 
 # ===================================================================================== manual import (done-when 4)
@@ -567,7 +617,8 @@ def test_manual_import_missing_expected_file_is_rejected(stack):
     problem(post(stack, "manual_import.package", "out.zip", manual_zip(uuid.uuid4(), full)), 422,
             "MANUAL_IMPORT_INVALID")
     problem(post(stack, "manual_import.package", "out.zip",
-                 manual_zip(pkg.id, full, declared={"log.txt": "0" * 64})), 409, "ARTIFACT_HASH_MISMATCH")
+                 manual_zip(pkg.id, full, declared={"log.txt": "0" * 64})), 422,
+            "MANUAL_IMPORT_HASH_MISMATCH")                                         # the engineer's error (PR-008)
     problem(post(stack, "manual_import.package", "out.zip", zip_bytes(list(full.items()))), 422,
             "MANUAL_IMPORT_FILE_MISSING")                                          # no manifest.json
     ok = stack.call("POST", "/uploads", 201, data={"operation": "manual_import.package"},
@@ -621,3 +672,192 @@ def test_two_callers_submit_and_run_one_execution(stack, fixture_adapter):
     assert errors == ["TOOL_EXECUTION_STATE_INVALID"] and got[-1] == "COMPLETED"
     states = rows(stack, "SELECT state FROM integ.tool_execution_event WHERE execution_id = %s ORDER BY seq", (got[0],))
     assert [s for (s,) in states] == ["QUEUED", "VALIDATING", "READY", "RUNNING", "COMPLETED"]
+
+
+# ===================================================================================== fix round 1 (REV-S6-INTEG-R1)
+def erc_with_violations(n: int, item: str = "{}") -> bytes:
+    """An ERC-shaped FIXTURE report with ``n`` copies of one violation object (``{}`` fails the schema)."""
+    head = b'{"kicad_version": "8.0.4", "sheets": [{"violations": ['
+    return head + b",".join([item.encode()] * n) + b"]}]}"
+
+
+def test_hostile_schema_errors_are_checked_in_the_sandbox_bounded(stack):
+    """PR-S6-INTEG-001 / LS-23: a 3 MB ERC-shaped file with a million schema errors is refused with
+    UPLOAD_SCHEMA_INVALID in bounded time, and the API process does not walk it (Python allocation peak in this
+    process stays far below the size of the error list; the old in-process check took 1.4 GB for a fifth of this)."""
+    import tracemalloc
+    data = erc_with_violations(1_000_000)
+    assert 2_900_000 < len(data) < 16 << 20                                    # under the operation's 16 MiB limit
+    tracemalloc.start()
+    try:
+        t0 = time.monotonic()
+        body = problem(post(stack, "kicad.erc_report", "erc.json", data), 422, "UPLOAD_SCHEMA_INVALID")
+        elapsed = time.monotonic() - t0
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert "sheets/0/violations/0" in body["detail"] and "more" in body["detail"]
+    assert elapsed < 30, elapsed                                                 # wall limit 20 s + spawn
+    assert peak < 64 << 20, f"API process allocated {peak >> 20} MiB for a {len(data) >> 20} MiB upload"
+    got = stack.call("GET", f"/uploads/{body['details']['upload_id']}", 200)
+    assert got["sandbox"]["run"] is True and got["sandbox"]["result_returned"] is False
+
+
+def test_large_valid_result_is_not_sent_to_the_api_process(stack):
+    """PR-S6-INTEG-001: a valid ERC whose parsed result is over the 1 MiB reply cap is accepted with its summary;
+    the result stays in the worker (the bytes are stored); an operation with a validator refuses such a result."""
+    data = erc_with_violations(60_000, '{"type": "pin_not_connected", "severity": "error"}')
+    assert len(data) > 2 << 20
+    up = stack.call("POST", "/uploads", 201, data={"operation": "kicad.erc_report"}, files={"file": ("e.json", data)},
+                    headers={"Idempotency-Key": "big-valid"})
+    assert up["parsed"]["violations"] == {"error": 60_000} and up["sandbox"]["result_returned"] is False
+    info, _ = UploadServiceImpl(psycopg.connect(stack.dsn), stack.tenant).upload(
+        ctx_of(stack), "kicad.erc_report", "e2.json", data + b" ", "big-valid-2")
+    assert info.result is None and info.parsed["violations"] == {"error": 60_000}
+    small, _ = UploadServiceImpl(psycopg.connect(stack.dsn), stack.tenant).upload(
+        ctx_of(stack), "kicad.erc_report", "e3.json", json.dumps(ERC).encode(), "small-result")
+    assert small.result == ERC and small.sandbox["result_returned"] is True
+    problem(post(stack, "fixture.validated_json", "v.json", data), 422, "SANDBOX_LIMIT_EXCEEDED")
+    assert post(stack, "fixture.validated_json", "v.json", b'{"a": 1}').status_code == 201
+
+
+register_operation(ImportOperation(name="fixture.validated_json", allowed_types=frozenset({"JSON"}),
+                                   parser="peep.integration.parsers:json_document",
+                                   validator=lambda conn, tenant, result: None))
+register_operation(ImportOperation(name="fixture.refuse_with", allowed_types=frozenset({"JSON"}),
+                                   parser=f"{hostile.__name__}:refuse_with"))
+
+
+@pytest.mark.parametrize("code,expected", [("UPLOAD_NOT_A_CATALOGUED_CODE", "UPLOAD_PARSE_FAILED"),
+                                           ("SANDBOX_WHATEVER", "UPLOAD_PARSE_FAILED"),
+                                           ("AUTH_FORBIDDEN", "UPLOAD_PARSE_FAILED"),
+                                           ("ARTIFACT_HASH_MISMATCH", "UPLOAD_PARSE_FAILED"),
+                                           ("not a code at all", "UPLOAD_PARSE_FAILED"),
+                                           ("UPLOAD_ARCHIVE_UNSAFE", "UPLOAD_ARCHIVE_UNSAFE"),
+                                           ("MANUAL_IMPORT_INVALID", "MANUAL_IMPORT_INVALID")])
+def test_parser_code_outside_the_catalogue_is_parse_failed(stack, code, expected):
+    """PR-S6-INTEG-002 (LS-12): a parser's code is used only if it is a catalogued REQUEST code of the upload
+    families; anything else is UPLOAD_PARSE_FAILED with the original code in the reason — never a 500."""
+    r = post(stack, "fixture.refuse_with", "x.json", json.dumps({"code": code}).encode())
+    assert r.status_code != 500, r.text
+    body = problem(r, 422, expected)
+    got = stack.call("GET", f"/uploads/{body['details']['upload_id']}", 200)
+    assert got["reason_code"] == expected
+    if expected != code:
+        assert code in got["reason"]
+
+
+def test_losing_racer_leaves_no_artefact(stack, database, monkeypatch):
+    """PR-S6-INTEG-003 (LS-13): two callers, one key, different bytes; both pass the key check before either records.
+    One upload row, one new artefact; the loser answers IDEMPOTENCY_KEY_REUSED."""
+    from peep.integration import pipeline
+    real, gate = pipeline.UploadServiceImpl._decide, threading.Barrier(2, timeout=60)
+
+    def decide_then_wait(self, op, data):
+        d = real(self, op, data)
+        gate.wait()                                       # both requests have passed _by_key and decided
+        return d
+    monkeypatch.setattr(pipeline.UploadServiceImpl, "_decide", decide_then_wait)
+
+    def artefacts():
+        with psycopg.connect(database) as su:
+            return su.execute("SELECT count(*) FROM wp2.artifact WHERE tenant_id = %s", (stack.tenant,)).fetchone()[0]
+    before, out = artefacts(), [None, None]
+    second = TestClient(stack.app, base_url=BASE_URL)
+    second.cookies.update(stack.client.cookies)
+
+    def go(i, client):
+        out[i] = post(stack, "kicad.erc_report", "erc.json", json.dumps(dict(ERC, source=f"r{i}")).encode(),
+                      key="race", client=client)
+    ts = [threading.Thread(target=go, args=(0, stack.client)), threading.Thread(target=go, args=(1, second))]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert sorted(r.status_code for r in out) == [201, 422], [r.text for r in out]
+    loser = next(r for r in out if r.status_code == 422)
+    assert loser.json()["code"] == "IDEMPOTENCY_KEY_REUSED"
+    assert rows(stack, "SELECT count(*) FROM integ.upload WHERE idempotency_key = 'race'") == [(1,)]
+    assert artefacts() - before == 1
+
+
+def test_tool_output_with_a_long_name_is_recorded(stack, fixture_adapter):
+    """PR-S6-INTEG-005: the output's Idempotency-Key hashes the name, so a 205-character name completes."""
+    fixture_adapter(behaviour="long-name")
+    ToolRegistryImpl(psycopg.connect(stack.dsn), stack.tenant).discover(ctx_of(stack))
+    svc = ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant)
+    x, _ = svc.submit(ctx_of(stack), Requirement("fixture.run", "fixture-tool", ">=1"), [], {}, "long-name")
+    done = svc.run(ctx_of(stack), x.id)
+    assert done.state == "COMPLETED", (done.reason_code, done.events[-1].reason)
+    assert done.events[-1].outputs[0]["name"] == "n" * 200 + ".json"
+
+
+def test_cancel_while_running_stands(stack, fixture_adapter):
+    """PR-S6-INTEG-006 (m20): a cancel recorded while the adapter runs is the final state; no COMPLETED after it."""
+    def cancel_myself(job):
+        ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant).cancel(ctx_of(stack), uuid.UUID(job.execution_id))
+    fixture_adapter(hook=cancel_myself)
+    ToolRegistryImpl(psycopg.connect(stack.dsn), stack.tenant).discover(ctx_of(stack))
+    svc = ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant)
+    x, _ = svc.submit(ctx_of(stack), Requirement("fixture.run", "fixture-tool", ">=1"), [], {}, "cancel-running")
+    done = svc.run(ctx_of(stack), x.id)
+    assert [e.state for e in done.events] == ["QUEUED", "VALIDATING", "READY", "RUNNING", "CANCELLED"]
+
+
+def test_failing_scanner_refuses_the_file(stack):
+    """PR-S6-INTEG-006 (m15, N-05): a scanner that raises refuses the file (fail closed), never a pass."""
+    class Broken(Scanner):                                                        # FIXTURE scanner
+        def scan(self, data):
+            raise TimeoutError("FIXTURE engine timeout")
+
+    stack.app.state.integration_scanner = Broken()
+    try:
+        body = problem(post(stack, "kicad.erc_report", "erc.json", json.dumps(ERC).encode()), 422,
+                       "UPLOAD_SCAN_FAILED")
+    finally:
+        stack.app.state.integration_scanner = None
+    got = stack.call("GET", f"/uploads/{body['details']['upload_id']}", 200)
+    assert got["status"] == "REJECTED" and got["scan_status"] != "CLEAN" and got["artifact_id"] is None
+
+
+def encrypted(data: bytes) -> bytes:
+    """Set the 'encrypted' flag of the only member (local header and central directory)."""
+    b = bytearray(data)
+    loc, cen = b.find(b"PK\x03\x04"), b.find(b"PK\x01\x02")
+    b[loc + 6] |= 0x1
+    b[cen + 8] |= 0x1
+    return bytes(b)
+
+
+def test_encrypted_duplicate_and_deep_members_are_refused(stack):
+    """PR-S6-INTEG-006 (m16, m17, m21; N-06): encrypted or duplicate members are unsafe; a member deeper than 32
+    directory levels is over the limit, exactly 32 is accepted."""
+    import warnings
+    body = problem(post(stack, "kicad.project_archive", "e.zip", encrypted(zip_bytes([("a.txt", b"x")]))), 422,
+                   "UPLOAD_ARCHIVE_UNSAFE")
+    assert "encrypted" in body["detail"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")                                            # zipfile warns on the duplicate
+        dup = zip_bytes([("a.txt", b"x"), ("a.txt", b"y")])
+    assert "duplicate" in problem(post(stack, "kicad.project_archive", "d.zip", dup), 422,
+                                  "UPLOAD_ARCHIVE_UNSAFE")["detail"]
+    deep = zip_bytes([("/".join(["d"] * 33), b"x")])
+    assert "deeper" in problem(post(stack, "kicad.project_archive", "p.zip", deep), 413,
+                               "UPLOAD_ARCHIVE_LIMIT")["detail"]
+    assert post(stack, "kicad.project_archive", "q.zip", zip_bytes([("/".join(["d"] * 32), b"x")])).status_code == 201
+
+
+def test_body_without_content_length_is_capped(stack):
+    """PR-S6-INTEG-006 (m18): a chunked body (no Content-Length) over the upload cap is refused while streaming."""
+    from peep.integration.sdk import MAX_UPLOAD_BYTES
+
+    def body():
+        yield b"--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"x.json\"\r\n\r\n"
+        chunk = b"x" * (1 << 20)
+        for _ in range((MAX_UPLOAD_BYTES >> 20) + 2):
+            yield chunk
+    r = stack.client.post("/api/v1/uploads", content=body(),
+                          headers={"Idempotency-Key": "chunked", "Content-Type": "multipart/form-data; boundary=b"})
+    assert r.request.headers.get("transfer-encoding") == "chunked" and "content-length" not in r.request.headers
+    problem(r, 413, "UPLOAD_TOO_LARGE")
+    assert rows(stack, "SELECT count(*) FROM integ.upload WHERE idempotency_key = 'chunked'") == [(0,)]

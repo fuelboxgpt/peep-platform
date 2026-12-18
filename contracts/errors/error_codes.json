@@ -194,7 +194,7 @@
       "retryable": "no",
       "meaning": "A dependency edge of this kind is derived by the planner from the method and rule bindings and cannot be authored (origin AUTHORED)",
       "owner": "WP5",
-      "source": "S1 Rev 0.2 \u00a78.2 T2-20; AIB N-15; Rev 3.0 B.11 item 2 (S3-ST, OI-068; PROPOSED)",
+      "source": "S1 Rev 0.2 §8.2 T2-20; AIB N-15; Rev 3.0 B.11 item 2 (S3-ST, OI-068; PROPOSED)",
       "http_mapping": "NEW",
       "surface": "REQUEST",
       "severity": "ERROR",
@@ -1639,6 +1639,18 @@
       "surface": "REQUEST",
       "severity": "ERROR",
       "user_message": "The package does not match its input package: {reason}"
+    },
+    {
+      "code": "MANUAL_IMPORT_HASH_MISMATCH",
+      "http_status": 422,
+      "retryable": "no",
+      "meaning": "N.10: a SHA-256 the manual-import manifest declares does not match the file in the package (a package error by the engineer, not a stored-artefact integrity failure)",
+      "owner": "MOD-16",
+      "source": "S6-INTEG (NEW, PROPOSED; ADR-096; PR-S6-INTEG-008)",
+      "http_mapping": "NEW",
+      "surface": "REQUEST",
+      "severity": "ERROR",
+      "user_message": "A file in the package does not match the hash in its manifest: {reason}"
     },
     {
       "code": "ADAPTER_MANIFEST_CHANGED",

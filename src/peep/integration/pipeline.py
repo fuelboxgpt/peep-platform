@@ -6,8 +6,9 @@ Steps for one file of an import operation (``peep.integration.sdk``):
 2. type by content (``sandbox.detect_type``) against the operation's allow-list (KB-2);
 3. malware scan through the ``Scanner`` hook; with no engine configured the upload records ``SCAN_NOT_CONFIGURED``,
    which is never a pass (KB-7; engine TBD, R.3);
-4. archive limits and unsafe members, 5. parsing, both in the sandbox worker (``sandbox.run_sandboxed``);
-6. the parsed result against the operation's JSON Schema, then the operation's database validator, if any;
+4. archive limits and unsafe members, 5. parsing, 6. the parsed result against the operation's JSON Schema — all three
+   in the sandbox worker under its limits (``sandbox.run_sandboxed``; the API process never walks the untrusted
+   structure: PR-S6-INTEG-001) — then the operation's database validator, if any, on the bounded result;
 
 then one record (``integ.upload``, insert-only): ACCEPTED with the bytes promoted to ``wp2.artifact`` through WP2's
 evidence port, or REJECTED with the reason code and the bytes kept in ``integ.quarantine_blob`` (write-only for the
@@ -22,13 +23,15 @@ answer with it (KB-5).
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import uuid
 from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-import jsonschema
 from psycopg.types.json import Jsonb
 
 from peep.db.session import as_module, unit_of_work
@@ -43,11 +46,31 @@ from peep.shared.errors import PortError
 ROLE = "peep_integ"
 MEDIA = {"JSON": "application/json", "ZIP": "application/zip", "KICAD_SCH": "text/plain", "KICAD_PCB": "text/plain",
          "KICAD_SYM": "text/plain", "TEXT": "text/plain", "XML": "application/xml"}
-#: Codes a parser or validator may give; anything else is reported as UPLOAD_PARSE_FAILED (catalogue stays closed).
-REFUSAL = re.compile(r"^(UPLOAD_[A-Z_]+|SANDBOX_[A-Z_]+|MANUAL_IMPORT_[A-Z_]+|ARTIFACT_HASH_MISMATCH)$")
+#: Code families a parser or validator may give; the code must also be a REQUEST code of the catalogue. Anything else
+#: is reported as UPLOAD_PARSE_FAILED, the original code kept in the reason (PR-S6-INTEG-002, LS-12).
+REFUSAL = re.compile(r"^(UPLOAD_[A-Z_]+|SANDBOX_[A-Z_]+|MANUAL_IMPORT_[A-Z_]+)$")
+CATALOGUE = Path(__file__).resolve().parents[3] / "contracts" / "errors" / "error_codes.json"
+
+
+@lru_cache(maxsize=1)
+def _request_codes() -> frozenset[str]:
+    doc = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+    return frozenset(c["code"] for c in doc["codes"] if c.get("surface") == "REQUEST")
+
+
+def refusal_code(code: Any) -> str | None:
+    """``code`` if a parser or validator may refuse a file with it (catalogued REQUEST code of the families), else
+    None."""
+    if isinstance(code, str) and REFUSAL.match(code) and code in _request_codes():
+        return code
+    return None
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _COLS = ("id, operation, filename, sha256, size_bytes, detected_type, status, reason_code, reason, scan_status, "
          "scan_engine, sandbox, parsed, artifact_id, manual_package_id, request_hash, uploaded_by, created_at")
+
+
+class _LostRace(Exception):
+    """Another request with the same Idempotency-Key recorded its upload first."""
 
 
 @dataclass(frozen=True)
@@ -86,9 +109,9 @@ class _Decision:
     manual_package_id: UUID | None = None
 
     def reject(self, code: str, reason: str) -> _Decision:
-        if not REFUSAL.match(code or ""):                 # an uncatalogued parser code never reaches the edge
-            code, reason = "UPLOAD_PARSE_FAILED", f"{code}: {reason}"
-        self.status, self.reason_code, self.reason = "REJECTED", code, reason[:2000]
+        if refusal_code(code) is None:                    # an uncatalogued parser code never reaches the edge
+            code, reason = "UPLOAD_PARSE_FAILED", f"{str(code)[:100]}: {reason}"
+        self.status, self.reason_code, self.reason = "REJECTED", code, str(reason)[:2000]
         return self
 
 
@@ -204,17 +227,12 @@ class UploadServiceImpl:
             d.scan_status = "CLEAN" if clean else "INFECTED"
             if not clean:
                 return d.reject("UPLOAD_MALWARE_DETECTED", f"the malware scan ({d.scan_engine}) found a threat")
-        out = run_sandboxed(op.parser, data, d.detected_type, op.limits)   # steps 4 and 5
+        out = run_sandboxed(op.parser, data, d.detected_type, op.limits,         # steps 4, 5 and 6, all bounded
+                            schema=op.schema, need_result=op.validator is not None or op.name == "manual_import.package")
         d.sandbox = {"run": True, **(out.record or {})}
         if not out.ok:
             return d.reject(out.code or "UPLOAD_PARSE_FAILED", out.message or "the parser refused the file")
         d.summary, d.result = out.result["summary"], out.result["result"]
-        if op.schema is not None:                                       # step 6
-            err = next(iter(sorted(jsonschema.Draft202012Validator(op.schema).iter_errors(d.result),
-                                   key=lambda e: list(map(str, e.absolute_path)))), None)
-            if err is not None:
-                path = "/".join(map(str, err.absolute_path)) or "(document)"
-                return d.reject("UPLOAD_SCHEMA_INVALID", f"{path}: {err.message[:500]}")
         if op.validator is not None:
             with unit_of_work(self.conn, ROLE, self.tenant) as c:
                 verdict = op.validator(c, self.tenant, d.result)
@@ -228,6 +246,15 @@ class UploadServiceImpl:
 
     def _record(self, ctx: CallContext, op: ImportOperation, name: str, data: bytes, sha: str, rhash: str, key: str,
                 d: _Decision) -> UploadInfo | None:
+        """One transaction: artefact (if ACCEPTED) and upload row, or quarantine row. When another request with the
+        key won the race, the whole transaction is rolled back, so the loser leaves no artefact (PR-S6-INTEG-003)."""
+        try:
+            return self._record_tx(ctx, op, name, data, sha, rhash, key, d)
+        except _LostRace:
+            return None
+
+    def _record_tx(self, ctx: CallContext, op: ImportOperation, name: str, data: bytes, sha: str, rhash: str,
+                   key: str, d: _Decision) -> UploadInfo:
         uid = uuid.uuid4()
         with unit_of_work(self.conn, ROLE, self.tenant) as c:
             art = None
@@ -248,8 +275,8 @@ class UploadServiceImpl:
                  d.scan_status, d.scan_engine, Jsonb(d.sandbox),
                  Jsonb(d.summary) if d.status == "ACCEPTED" else None, art, key, rhash, ctx.actor.id,
                  ctx.correlation_id, d.manual_package_id)).fetchone()
-            if r is None:
-                return None
+            if r is None:                                  # the key is taken: undo the artefact insert too
+                raise _LostRace
             if d.status == "REJECTED":
                 c.execute("INSERT INTO integ.quarantine_blob (tenant_id, upload_id, content) VALUES (%s,%s,%s)",
                           (self.tenant, uid, data))

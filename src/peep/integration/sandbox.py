@@ -15,6 +15,14 @@ the start of the text (JSON, KiCad S-expressions, XML, plain text). The file nam
 * an empty working directory, removed afterwards, an empty environment, isolated mode (no user site, no PYTHON*
   variables).
 
+**Everything that touches the untrusted content runs here, under these limits (PR-S6-INTEG-001, LS-23):** the archive
+checks, the parser, and Q.5 step 6, the check of the parsed result against the operation's JSON Schema. The schema
+check is lazy: at most ``MAX_SCHEMA_ERRORS`` errors are taken from the validator, never all of them. The API process
+receives only a bounded reply: the parser's summary (at most ``MAX_SUMMARY_BYTES``) and the parsed result only when the
+whole reply fits in ``max_output_bytes`` (default 1 MiB). A larger result is not sent back (``result_returned: false``
+on the record; the consuming module reads the stored bytes); an operation with a database validator needs the result
+and is refused with SANDBOX_LIMIT_EXCEEDED instead. The parent kills a worker whose output passes the cap.
+
 Not built (OI-226): seccomp filters and a read-only root filesystem (Q.5 step 5). The record states
 ``seccomp: false`` and ``read_only_root: false`` so nothing claims them.
 
@@ -29,16 +37,19 @@ from __future__ import annotations
 import codecs
 import importlib
 import io
+import itertools
 import json
 import os
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -50,6 +61,10 @@ _MAGIC = [(b"%PDF-", "PDF"), (b"\x89PNG\r\n\x1a\n", "PNG"), (b"\x1f\x8b", "GZIP"
           (b"\xd0\xcf\x11\xe0", "OLE")]
 _SEXPR = [("(kicad_sch", "KICAD_SCH"), ("(kicad_pcb", "KICAD_PCB"), ("(kicad_symbol_lib", "KICAD_SYM")]
 PROBE_BYTES = 64 << 10
+#: Q.5 step 6 in the worker: errors taken from the validator (lazily) before the first one (by path) is reported.
+MAX_SCHEMA_ERRORS = 20
+#: The parser's summary (kept on the upload record) is at most this many bytes of JSON.
+MAX_SUMMARY_BYTES = 64 << 10
 
 
 def detect_type(data: bytes) -> str:
@@ -161,8 +176,10 @@ class SandboxOutcome:
     record: dict[str, Any] | None = None       # isolation reached and limits used (stored on the upload)
 
 
-_BOOT = ("import sys, json\n"
-         "cfg = json.loads(sys.argv[1])\n"
+# stdin: 4-byte big-endian length of the JSON configuration, the configuration, then the file bytes.
+_BOOT = ("import sys, json, struct\n"
+         "n = struct.unpack('>I', sys.stdin.buffer.read(4))[0]\n"
+         "cfg = json.loads(sys.stdin.buffer.read(n))\n"
          "sys.path[:0] = cfg['path']\n"
          "from peep.integration.sandbox import worker_main\n"
          "worker_main(cfg)\n")
@@ -173,19 +190,34 @@ def _record(limits: Limits, network: str | None) -> dict[str, Any]:
             "limits": limits.as_dict()}
 
 
-def run_sandboxed(parser: str, data: bytes, detected_type: str, limits: Limits) -> SandboxOutcome:
-    """Run ``parser`` ("module:function") on ``data`` in a worker process under ``limits``."""
+def _plain(value: Any) -> Any:
+    """A schema (Mapping/tuple) as plain JSON values for the worker."""
+    if isinstance(value, Mapping):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_plain(v) for v in value]
+    return value
+
+
+def run_sandboxed(parser: str, data: bytes, detected_type: str, limits: Limits,
+                  schema: Mapping[str, Any] | None = None, need_result: bool = False) -> SandboxOutcome:
+    """Run ``parser`` ("module:function") on ``data`` in a worker process under ``limits``; then, still in the worker,
+    check the result against ``schema`` (Q.5 step 6). ``need_result``: the caller needs the parsed result back (an
+    operation with a database validator), so a result over ``max_output_bytes`` is refused instead of left behind."""
     cfg = {"parser": parser, "type": detected_type, "limits": limits.as_dict(),
+           "schema": _plain(schema) if schema is not None else None, "need_result": bool(need_result),
            "path": [p for p in sys.path if p and os.path.isdir(p)]}
+    head = json.dumps(cfg).encode("utf-8")
     work = tempfile.mkdtemp(prefix="peep-sandbox-")
     try:
-        proc = subprocess.Popen([sys.executable, "-I", "-c", _BOOT, json.dumps(cfg)], stdin=subprocess.PIPE,
+        proc = subprocess.Popen([sys.executable, "-I", "-c", _BOOT], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=work, env={}, close_fds=True)
         buf = bytearray()
         flooded = threading.Event()
 
         def feed() -> None:
             try:
+                proc.stdin.write(struct.pack(">I", len(head)) + head)
                 proc.stdin.write(data)
                 proc.stdin.close()
             except OSError:              # the worker stopped reading (killed or refused): nothing to do
@@ -238,8 +270,10 @@ def run_sandboxed(parser: str, data: bytes, detected_type: str, limits: Limits) 
                                   message=f"the parser worker ended without a result (exit {rc})",
                                   record=_record(limits, None))
         record = _record(limits, msg.get("network"))
+        record["result_returned"] = bool(msg.get("result_returned", False)) if msg["ok"] else False
         if msg["ok"]:
-            return SandboxOutcome(True, result=msg.get("result"), record=record)
+            return SandboxOutcome(True, result={"summary": msg.get("summary"), "result": msg.get("result")},
+                                  record=record)
         return SandboxOutcome(False, code=str(msg.get("code")), message=str(msg.get("message"))[:2000], record=record)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -317,11 +351,40 @@ def _reply(obj: dict[str, Any]) -> None:
     sys.stdout.flush()
 
 
+def _schema_check(schema: dict[str, Any], result: Any) -> None:
+    """Q.5 step 6 inside the worker: take at most MAX_SCHEMA_ERRORS errors lazily, report the first by path."""
+    import jsonschema
+
+    errors = list(itertools.islice(jsonschema.Draft202012Validator(schema).iter_errors(result), MAX_SCHEMA_ERRORS))
+    if not errors:
+        return
+    err = min(errors, key=lambda e: list(map(str, e.absolute_path)))
+    path = "/".join(str(p)[:100] for p in err.absolute_path)[:500] or "(document)"
+    more = f" (and at least {len(errors) - 1} more)" if len(errors) > 1 else ""
+    raise ParseRefused("UPLOAD_SCHEMA_INVALID", f"{path}: {err.message[:500]}{more}")
+
+
+def _bounded_reply(result: dict[str, Any], network: str, cap: int, need_result: bool) -> dict[str, Any]:
+    """The reply to the API process, never over ``cap`` bytes: the summary, and the result if it fits."""
+    summary = json.dumps(result["summary"], allow_nan=False)
+    if len(summary) > MAX_SUMMARY_BYTES:
+        raise ParseRefused("SANDBOX_LIMIT_EXCEEDED", f"the parser's summary is over {MAX_SUMMARY_BYTES} bytes")
+    body = json.dumps(result["result"], allow_nan=False)
+    if len(summary) + len(body) + 200 <= cap:
+        return {"ok": True, "summary": result["summary"], "result": result["result"], "result_returned": True,
+                "network": network}
+    if need_result:
+        raise ParseRefused("SANDBOX_LIMIT_EXCEEDED", f"the parsed result is over {cap} bytes")
+    return {"ok": True, "summary": result["summary"], "result": None, "result_returned": False, "network": network}
+
+
 def worker_main(cfg: dict[str, Any]) -> None:
     """Entry point of the worker process (``run_sandboxed``)."""
     network = _isolate_network()
     limits_d = cfg["limits"]
     data = sys.stdin.buffer.read(limits_d["max_bytes"] + 1)
+    if cfg.get("schema") is not None:
+        import jsonschema  # noqa: F401 — loaded before the limits (trusted code); used by _schema_check
     _apply_limits(limits_d)
     try:
         if len(data) > limits_d["max_bytes"]:
@@ -335,7 +398,9 @@ def worker_main(cfg: dict[str, Any]) -> None:
             raise ParseRefused("UPLOAD_PARSE_FAILED", "the parser did not return {summary, result}")
         if _VIOLATIONS:
             raise PermissionError(f"SANDBOX: the parser tried a refused action ({', '.join(sorted(set(_VIOLATIONS)))})")
-        _reply({"ok": True, "result": result, "network": network})
+        if cfg.get("schema") is not None:                               # Q.5 step 6, under the same limits
+            _schema_check(cfg["schema"], result["result"])
+        _reply(_bounded_reply(result, network, limits_d["max_output_bytes"], bool(cfg.get("need_result"))))
     except ParseRefused as e:
         _reply({"ok": False, "code": e.code, "message": e.message, "network": network})
     except PermissionError as e:

@@ -32,3 +32,19 @@ def write_file(data, files):
 
 def big_output(data, files):
     return {"summary": {}, "result": {"blob": "x" * (4 << 20)}}
+
+
+def flood_stdout(data, files):
+    import sys
+    sys.stdout.write("x" * (4 << 20))                              # bypasses the reply: the parent's cap must hold
+    sys.stdout.flush()
+    return {"summary": {}, "result": {}}
+
+
+def refuse_with(data, files):
+    from peep.integration.sdk import ParseRefused
+    raise ParseRefused(json.loads(data)["code"], "FIXTURE refusal")
+
+
+def big_summary(data, files):
+    return {"summary": {"blob": "x" * (128 << 10)}, "result": {}}

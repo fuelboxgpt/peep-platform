@@ -17,9 +17,15 @@ A parser is ``def parser(data: bytes, files: dict[str, bytes] | None) -> dict`` 
 object kept on the upload record>, "result": <JSON validated against the schema>}``; ``files`` holds the checked
 members of an archive (type ZIP), else None. It runs in a separate process without network, with CPU, memory, time and
 output limits (``peep.integration.sandbox``), so it must use the standard library or modules importable there, and must
-not open files or sockets. It refuses content with ``raise ParseRefused(code, message)``. An optional ``validator``
-runs afterwards in the API process with the database (``validator(conn, tenant_id, result) -> None or (code,
-reason)``), e.g. the N.10 manual-import checks.
+not open files or sockets. The schema check of the result (Q.5 step 6) runs in the same worker under the same limits.
+It refuses content with ``raise ParseRefused(code, message)``; ``code`` must be a REQUEST code of
+``contracts/errors/error_codes.json`` of the families UPLOAD_*, SANDBOX_*, MANUAL_IMPORT_* — any other code is recorded
+as UPLOAD_PARSE_FAILED (the original code kept in the reason). The summary is at most 64 KiB of JSON. The result
+reaches the API process only when the worker's reply fits in ``Limits.max_output_bytes`` (default 1 MiB); otherwise
+``UploadInfo.result`` is None and the upload's ``sandbox.result_returned`` is false (the consuming module reads the
+stored bytes through ``ports.accepted_upload``). An optional ``validator`` runs afterwards in the API process with the
+database (``validator(conn, tenant_id, result) -> None or (code, reason)``), e.g. the N.10 manual-import checks; an
+operation with a validator always needs the result, so a result over the cap is refused with SANDBOX_LIMIT_EXCEEDED.
 
 **Adapters (N.9, MM-16.06).** An adapter wraps one external tool on this PC (owner answer A-70: no remote agents, no
 job signing). Subclass ``ToolAdapter``, set ``manifest`` and implement ``discover()``; implement ``execute()`` for the
@@ -76,7 +82,7 @@ class Limits:
     cpu_s: int = 10
     wall_s: float = 20.0
     memory_bytes: int = 768 << 20
-    max_output_bytes: int = 16 << 20          # what the parser may return
+    max_output_bytes: int = 1 << 20           # the worker's reply to the API process (summary + result if it fits)
 
     def __post_init__(self) -> None:
         ints = (self.max_bytes, self.max_expanded_bytes, self.max_entries, self.max_depth, self.max_path_depth,

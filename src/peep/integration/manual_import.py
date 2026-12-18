@@ -10,7 +10,8 @@ the input package (N.10 "hashes, expected files present, … tool version within
 * every expected file is present — else MANUAL_IMPORT_FILE_MISSING (T-SCH-12 / T-SIM-04 pattern);
 * the declared tool is the package's tool and its version is inside the range — else MANUAL_IMPORT_INVALID;
 * the engineer's attestation is present (schema) and every hash the manifest declares matches the file — else
-  ARTIFACT_HASH_MISMATCH.
+  MANUAL_IMPORT_HASH_MISMATCH (an engineer's package error; ARTIFACT_HASH_MISMATCH stays the CRITICAL stored-artefact
+  integrity code, PR-S6-INTEG-008).
 
 An accepted package is an ACCEPTED upload linked to its input package. The evidence reference with status
 IMPORTED_MANUAL (``wp2.evidence``, tied to a design revision and a producer) is written by the consuming module when it
@@ -133,5 +134,5 @@ def validate_output(c, tenant: UUID, result: dict[str, Any]) -> tuple[str, str] 
         if name not in present:
             return "MANUAL_IMPORT_FILE_MISSING", f"the manifest lists {name}, which is not in the package"
         if present[name] != declared:
-            return "ARTIFACT_HASH_MISMATCH", f"{name}: the manifest's sha256 does not match the file"
+            return "MANUAL_IMPORT_HASH_MISMATCH", f"{name}: the manifest's sha256 does not match the file"
     return None

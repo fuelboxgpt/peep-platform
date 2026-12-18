@@ -14,6 +14,7 @@ from typing import Any
 from peep.integration.sdk import ParseRefused
 
 MAX_SUMMARY_KEYS = 50
+MAX_LABEL = 200
 
 
 def _text(data: bytes) -> str:
@@ -39,7 +40,7 @@ def json_document(data: bytes, files: dict[str, bytes] | None) -> dict[str, Any]
     doc = _load_json(data)
     summary: dict[str, Any] = {"top_level": {dict: "object", list: "array"}.get(type(doc), "value")}
     if isinstance(doc, dict):
-        summary["keys"] = sorted(doc)[:MAX_SUMMARY_KEYS]
+        summary["keys"] = [k[:MAX_LABEL] for k in sorted(doc)[:MAX_SUMMARY_KEYS]]
     elif isinstance(doc, list):
         summary["items"] = len(doc)
     return {"summary": summary, "result": doc}
@@ -51,15 +52,19 @@ def kicad_erc_report(data: bytes, files: dict[str, bytes] | None) -> dict[str, A
     doc = _load_json(data)
     summary: dict[str, Any] = {}
     if isinstance(doc, dict):
-        summary["kicad_version"] = doc.get("kicad_version") if isinstance(doc.get("kicad_version"), str) else None
-        summary["source"] = doc.get("source") if isinstance(doc.get("source"), str) else None
+        for key in ("kicad_version", "source"):           # labels only, capped (PR-S6-INTEG-011)
+            summary[key] = doc[key][:MAX_LABEL] if isinstance(doc.get(key), str) else None
         sheets = doc.get("sheets") if isinstance(doc.get("sheets"), list) else []
         summary["sheets"] = len(sheets)
         counts: dict[str, int] = {}
         for sh in sheets:
             for v in (sh.get("violations") or []) if isinstance(sh, dict) else []:
                 sev = v.get("severity") if isinstance(v, dict) and isinstance(v.get("severity"), str) else "UNKNOWN"
-                counts[sev] = counts.get(sev, 0) + 1
+                sev = sev[:MAX_LABEL]
+                if sev in counts or len(counts) < MAX_SUMMARY_KEYS:
+                    counts[sev] = counts.get(sev, 0) + 1
+                else:
+                    counts["(other)"] = counts.get("(other)", 0) + 1
         summary["violations"] = dict(sorted(counts.items()))
     return {"summary": summary, "result": doc}
 

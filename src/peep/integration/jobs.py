@@ -19,6 +19,7 @@ Events are insert-only; the database refuses an event that does not follow the p
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 import tempfile
 import uuid
@@ -75,6 +76,11 @@ class ExecutionInfo:
     @property
     def reason_code(self) -> str | None:
         return self.events[-1].reason_code
+
+
+def output_key(execution_id: UUID, name: Any) -> str:
+    """Idempotency-Key of one returned file: ``exec:<execution id>:<sha256 of the name>`` (106 characters)."""
+    return f"exec:{execution_id}:{hashlib.sha256(str(name).encode('utf-8', 'surrogatepass')).hexdigest()}"
 
 
 class ToolExecutionServiceImpl:
@@ -231,12 +237,12 @@ class ToolExecutionServiceImpl:
             uploads = UploadServiceImpl(self.conn, self.tenant)
             failed = None
             for f in res.files:
-                try:
-                    up, _ = uploads.upload(ctx, f.operation, f.name, f.content, f"exec:{execution_id}:{f.name}")
+                try:                    # key: a hash of the name, so any name length fits 200 chars (PR-S6-INTEG-005)
+                    up, _ = uploads.upload(ctx, f.operation, f.name, f.content, output_key(execution_id, f.name))
                     outputs.append({"name": f.name, "upload_id": str(up.id), "artifact_id": str(up.artifact_id),
                                     "sha256": up.sha256})
                 except PortError as e:
-                    failed = (e.code, f"output {f.name}: {e.message}")
+                    failed = (e.code, f"output {str(f.name)[:200]}: {e.message}")
                     break
             licence = res.licence_status if res.licence_status in ("UNKNOWN", "NOT_REQUIRED", "LICENSED",
                                                                    "UNLICENSED") else "UNKNOWN"
