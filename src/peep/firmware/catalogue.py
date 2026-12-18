@@ -17,6 +17,7 @@ from typing import Any
 import psycopg
 
 from peep.db.session import unit_of_work
+from peep.firmware.toolchain import untranslatable
 from peep.knowledge.mcu_catalogue import PACKAGE_TYPE
 from peep.knowledge.shipped import is_fixture
 from peep.shared.context import CallContext
@@ -88,6 +89,9 @@ class McuCatalogueImpl:
         Timeout: 5 s. Errors: RESOURCE_NOT_FOUND (package or device), DEVICE_REVISION_UNKNOWN, DEADLINE_EXCEEDED,
         OPERATION_CANCELLED."""
         ctx.with_budget(5).check("get_device")
+        if untranslatable([package_id, version, device_key, revision]):   # REV-S7-CAT-R2 FND-009 / LS-12: no such row can exist
+            raise PortError("RESOURCE_NOT_FOUND", "MCU catalogue, device or revision not found (text cannot be stored)",
+                            details={"package_id": package_id[:64], "version": version[:64]})
         with unit_of_work(self.conn, "peep_wp2", self.tenant) as c:
             row = c.execute(self._SELECT + " AND package_id = %s AND version = %s ORDER BY (tenant_id IS NULL) LIMIT 1",
                             (PACKAGE_TYPE, package_id, version)).fetchone()

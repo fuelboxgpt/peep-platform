@@ -32,3 +32,14 @@ SURVIVED then KILLED (UNKNOWN as value). Results are in the right-hand column ab
 
 ## Shared-file edits added in this round
 `ui/src/route.ts`, `ui/src/App.tsx`, `ui/src/api.ts` (appended block at the end), `docs/architecture/registers/register_data.py` (RC-236 text only) and its generated files (`PEEP_Registers.xlsx`, `csv/Reconciliation.csv`, `src/Y_appendix_A.md`), `docs/adr/ADR-114`. No openapi, error-code, migration or plan.json change. `src/peep/knowledge/mcu_catalogue.py` and `src/peep/firmware/toolchain.py` are S7-CAT's own.
+
+## Round-2 MINOR fixes (lead, 2026-12-18, after REV-S7-CAT-R2 ACCEPT_WITH_OBSERVATIONS)
+
+| Finding | Fix | Test | Re-plant |
+|---|---|---|---|
+| FND-009 NUL in read-route path/query → raw DataError | `McuCatalogueImpl.get_device` refuses untranslatable text as RESOURCE_NOT_FOUND before SQL | `test_a_nul_in_a_device_read_path_is_not_found_not_a_raw_error` | old `catalogue.py` restored: test FAILED (1 failed) |
+| FND-010 publish race test catches by chance | 15 rounds instead of 5 | `test_two_callers_publishing_the_same_catalogue_at_once_get_one_row` | — |
+| FND-011, FND-012, FND-013 (OBS) | accepted as observations; no change | — | — |
+
+Tests: `pytest -q tests/db/test_s7cat_api.py tests/contracts/test_s7cat_packages.py` 80 passed; ruff clean. OpenAPI unchanged.
+LESSONS candidate (R2): a fix for LS-12 covers every path carrying user text into SQL, read routes included.

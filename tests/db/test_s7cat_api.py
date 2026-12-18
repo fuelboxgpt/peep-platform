@@ -473,7 +473,7 @@ def test_two_callers_publishing_the_same_catalogue_at_once_get_one_row(private_d
     """FND-003 / P6 / LS-13: one is PUBLISHED, the other ALREADY_PUBLISHED, one stored row per version (a raw unique
     violation as PACKAGE_IMMUTABLE was found here by this test and fixed)."""
     s = Stack(private_database, uuid.uuid4().hex[:6], publish=False)
-    for n in range(5):                                            # several rounds: the race is not hit every time
+    for n in range(15):                                           # several rounds: the race is not hit every time (R2 FND-010)
         pkg = copy.deepcopy(load_file(ST))
         pkg["version"] = f"1.0.{n + 5}"
 
@@ -484,7 +484,7 @@ def test_two_callers_publishing_the_same_catalogue_at_once_get_one_row(private_d
         assert not isinstance(a, Exception) and not isinstance(b, Exception), (n, a, b)
         assert sorted((a.action, b.action)) == ["ALREADY_PUBLISHED", "PUBLISHED"], n
         assert a.package_version_id == b.package_version_id
-    assert len(s.call("GET", "/mcu-devices", 200)["items"]) == 5
+    assert len(s.call("GET", "/mcu-devices", 200)["items"]) == 15
 
 
 def test_the_tenants_own_package_hides_a_system_one_of_the_same_id_and_version(private_database):
@@ -519,3 +519,14 @@ def test_fw_toolchain_forces_row_level_security_so_that_the_owner_is_bound_too(d
     with psycopg.connect(database) as admin:
         assert admin.execute("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'fw.toolchain'::regclass"
                              ).fetchone() == (True, True)
+
+
+def test_a_nul_in_a_device_read_path_is_not_found_not_a_raw_error(private_database):
+    """REV-S7-CAT-R2 FND-009 / LS-12: user text in a read route's path or query never reaches SQL as a raw DataError."""
+    s = Stack(private_database, uuid.uuid4().hex[:6])
+    for url in ("/mcu-devices/mcu.st%00/1.0.0/" + ST_DEV + "?revision=FIXREV-A",
+                "/mcu-devices/mcu.st_stm32g4/1%000/" + ST_DEV + "?revision=FIXREV-A",
+                "/mcu-devices/mcu.st_stm32g4/1.0.0/" + ST_DEV + "%00?revision=FIXREV-A",
+                "/mcu-devices/mcu.st_stm32g4/1.0.0/" + ST_DEV + "?revision=FIXREV%00A"):
+        body = s.call("GET", url, 404)
+        assert body["code"] in ("RESOURCE_NOT_FOUND", "DEVICE_REVISION_UNKNOWN"), (url, body)
