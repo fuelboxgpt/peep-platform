@@ -30,7 +30,7 @@ LS-06. Copy status words (APPROVED, PROPOSED, ACCEPTED) from the register and th
 LS-07. After a change, sweep every copy of the same fact: handoff, STATUS, docstrings, comments, counts, timestamps, and generated files and PDFs.
   Count 45 (C1 Ma0 Mi20 O24). PR-CL04B-102 (CL-04b), PR-S4FIX-005 (S4-FIX), PR-PH-05-STAGE-R2-FIX1-011 (PH-05-STAGE-R2-FIX1).
 
-LS-08. Before the commit, run ruff and the area tests (and, when you touch it, the Docker, Windows or CI path); declare new dependencies; name the tests that ran in the commit message.
+LS-08. Before the commit, run ruff and the area tests (and, when you touch it, the Docker, Windows or CI path); declare new dependencies; name the tests that ran in the commit message. The pre-commit hook (`git config core.hooksPath .githooks`) runs ruff with the CI-pinned version; never bypass it (PR #106/#107 failed CI on an unchecked ruff rule, 18 Dec).
   Count 40 (C1 Ma6 Mi11 O22). PR-PKG01-001 (PKG-01), PR-S1CX-001 (S1-CX), FND-002 (WP-05-003-UI).
 
 LS-09. Walk the packet's Done-when and acceptance list item by item and tick each against code and a test; if something is deferred, write the deferral and reason down.

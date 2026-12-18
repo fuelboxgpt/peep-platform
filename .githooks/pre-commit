@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# PEEP pre-commit hook (owner 18 Dec 2026, after PR #106/#107 CI failed on ruff).
+# Enable once per clone:  git config core.hooksPath .githooks
+# Runs the same ruff check as CI (version pinned in pyproject.toml). Blocks the commit on any finding.
+set -e
+if python3 -m ruff --version >/dev/null 2>&1; then RUFF="python3 -m ruff"; elif command -v ruff >/dev/null; then RUFF=ruff; else
+  echo "pre-commit: ruff not installed; run: pip install -e '.[dev]'" >&2; exit 1; fi
+want=$(grep -o 'ruff==[0-9.]*' pyproject.toml | cut -d= -f3)
+have=$($RUFF --version | awk '{print $2}')
+if [ -n "$want" ] && [ "$want" != "$have" ]; then
+  echo "pre-commit: ruff $have installed, CI uses $want; run: pip install ruff==$want" >&2; exit 1; fi
+$RUFF check src tests migrations tools
