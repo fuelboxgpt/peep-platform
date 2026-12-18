@@ -468,6 +468,9 @@ def test_export_csv_is_injection_safe_and_marks_unknown(stack):                 
                               "quantity": "1"}])
     cells = [c for row in list(csv.reader(io.StringIO(text)))[1:] for c in row if c]
     assert cells and not any(c[0] in "=+-@" for c in cells), cells
+    spaced = rules.export_csv([{"item_path": "p", "mpn": "  =1+1", "manufacturer": " @x", "note": "ok =1", "quantity": "1"}])
+    row = list(csv.reader(io.StringIO(spaced)))[1]
+    assert "'  =1+1" in row and "' @x" in row and "ok =1" in row, row               # PR-S6-BOM-014: spaces then a formula
 
 
 BR = [{"qty": 1, "unit_price": "10"}, {"qty": 10, "unit_price": "8"}]

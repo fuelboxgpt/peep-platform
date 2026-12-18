@@ -347,8 +347,9 @@ EXPORT_COLUMNS = ("item_path", "item_type", "manufacturer", "mpn", "spec_revisio
 
 def _safe_cell(text: str) -> str:
     """A spreadsheet runs a cell that starts with = + - @ or a control character as a formula; such a cell is
-    prefixed with an apostrophe (CSV injection, LS-19)."""
-    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+    prefixed with an apostrophe (CSV injection, LS-19). Leading spaces are looked through: some import options trim
+    them before the formula check (PR-S6-BOM-014)."""
+    return "'" + text if text.lstrip(" ")[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
 def export_csv(rows: list[dict[str, Any]]) -> str:
