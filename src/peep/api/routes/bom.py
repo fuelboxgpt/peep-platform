@@ -136,7 +136,8 @@ def export_bom(revision_id: UUID, kind: str, s: SessionDep, format: Annotated[st
         raise PortError("REQ_SCHEMA_INVALID", "format: csv is the only export now (IPC-2581 and ERP are not built, "
                         "card B-3)", details={"field": "format"})
     text = _svc(s).export_csv(s.ctx, revision_id, kind)
-    return Response(text, media_type="text/csv", headers={
+    # a UTF-8 byte-order mark: Excel on Windows reads the file as UTF-8 and shows µ, °, ± and Ω right (owner A-89)
+    return Response(b"\xef\xbb\xbf" + text.encode("utf-8"), media_type="text/csv; charset=utf-8", headers={
         "Content-Disposition": f'attachment; filename="bom-{kind.lower()}.csv"', "X-Content-Type-Options": "nosniff"})
 
 

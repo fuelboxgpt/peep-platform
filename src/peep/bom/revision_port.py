@@ -37,13 +37,51 @@ def own_row_ids(c, revision: UUID) -> list[UUID]:
 
 
 def copy_rows(c, tenant: UUID, source: UUID, target: UUID, id_map: dict[UUID, UUID]) -> None:
+    """Copy the BOM rows. In a target that applies the Mode B rules an approved alternate stays APPROVED only if its
+    approval record meets A-84 (an APPROVER, a person, not the member who added it, a record of that alternate); every
+    other approval is not carried over: the alternate is copied UNAPPROVED (A-91). The database refuses an INSERT that
+    breaks the rule (``bom.tr_modeb_alternate``)."""
+    mode_b = bool(c.execute("SELECT platform.revision_mode_b(%s,%s)", (tenant, target)).fetchone()[0])
+    lapsed: set[UUID] = set()
+    if mode_b:
+        lapsed = {id_map[r[0]] for r in c.execute(
+            "SELECT id FROM bom.bom_alternate WHERE design_revision_id = %s AND status = 'APPROVED' AND "
+            "bom.alternate_approval_problem(tenant_id, approval_record_id, added_by, bom_line_id, "
+            "alternate_component_revision_id) IS NOT NULL", (source,)).fetchall()}
+    current: list[Any] = [None]
+
+    def rewrite(column: str, value: Any) -> Any:
+        if column == "id":
+            current[0] = value                                    # the new id of the row being copied (id precedes status)
+        if current[0] in lapsed and column == "status":
+            return "UNAPPROVED"
+        if current[0] in lapsed and column == "approval_record_id":
+            return None
+        return value
     for table, order in COPY_TABLES:
-        copy_table(c, table, order, source, target, id_map)
+        if table == "bom.bom_alternate":
+            copy_table(c, table, order, source, target, id_map, rewrite)
+        else:
+            copy_table(c, table, order, source, target, id_map)
 
 
-def serialise(c, revision: UUID) -> dict[str, Any]:
+def _lapsing(c, revision: UUID, copied_to: UUID | None) -> set[UUID]:
+    """Ids of the APPROVED alternates of ``revision`` that a copy into ``copied_to`` would not carry as approved: the
+    draft applies the Mode B rules and the approval does not meet them (A-91)."""
+    if copied_to is None or not c.execute("SELECT platform.revision_mode_b(platform.current_tenant(), %s)",
+                                          (copied_to,)).fetchone()[0]:
+        return set()
+    return {r[0] for r in c.execute(
+        "SELECT id FROM bom.bom_alternate WHERE design_revision_id = %s AND status = 'APPROVED' AND "
+        "bom.alternate_approval_problem(tenant_id, approval_record_id, added_by, bom_line_id, "
+        "alternate_component_revision_id) IS NOT NULL", (revision,)).fetchall()}
+
+
+def serialise(c, revision: UUID, copied_to: UUID | None = None) -> dict[str, Any]:
     """The revision's BOMs by kind, item path and component (no row ids, no actors, no timestamps); {} when it has none,
-    so the content hash of a revision without a BOM keeps the value it had before S6-BOM. Call as ``peep_bom``."""
+    so the content hash of a revision without a BOM keeps the value it had before S6-BOM. Call as ``peep_bom``.
+    ``copied_to``: the BOMs as a copy into that draft carries them (a lapsing approval shown UNAPPROVED, A-91)."""
+    lapsing = _lapsing(c, revision, copied_to)
     boms = c.execute("SELECT id, bom_kind, root_path FROM bom.bom WHERE design_revision_id = %s ORDER BY bom_kind",
                      (revision,)).fetchall()
     if not boms:
@@ -63,10 +101,11 @@ def serialise(c, revision: UUID) -> dict[str, Any]:
             "SELECT i.item_path, i.item_type, p.item_path FROM bom.bom_item i LEFT JOIN bom.bom_item p "
             "ON p.id = i.parent_item_id WHERE i.bom_id = %s ORDER BY i.item_path", (bom_id,)).fetchall()]
         alts: dict[UUID, list[dict[str, Any]]] = {}
-        for lid, alt, scope, status, review_ref in c.execute(
-                "SELECT bom_line_id, alternate_component_revision_id, scope, status, impact_review_ref "
+        for lid, alt, scope, status, review_ref, alt_id in c.execute(
+                "SELECT bom_line_id, alternate_component_revision_id, scope, status, impact_review_ref, id "
                 "FROM bom.bom_alternate WHERE bom_id = %s", (bom_id,)).fetchall():
-            alts.setdefault(lid, []).append({**ref(alt), "scope": scope, "status": status,
+            alts.setdefault(lid, []).append({**ref(alt), "scope": scope,
+                                             "status": "UNAPPROVED" if alt_id in lapsing else status,
                                              "impact_review_ref": review_ref})
         lines = []
         for r in c.execute(

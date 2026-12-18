@@ -35,7 +35,7 @@ const bom = (lines: BomLine[], over: Partial<Bom> = {}): Bom => ({ id: "b1", rev
 const valid = (over: Partial<BomValidation> = {}): BomValidation => ({ revision_id: RID, kind: "ENGINEERING", stale: false,
   blocks_release: false, findings: [], ...over });
 const cost = (over: Partial<BomCost> = {}): BomCost => ({ snapshot_a: SNAP, currency: "EUR", build_quantity: 1, fixture: true,
-  complete: true, unpriced_a: [], not_evaluated_a: [], total_a: "120", ...over });
+  complete: true, unpriced_a: [], not_evaluated_a: [], stale_a: false, total_a: "120", ...over });
 const summary = { items: [{ id: "b1", kind: "ENGINEERING", root_path: "sys", line_count: 1, stale: false }] };
 const snaps = { items: [{ id: SNAP, label: "FIXTURE-1", provider: "MANUAL_CSV", retrieved_at: "2026-12-01T00:00:00Z", currency: "EUR",
   fixture: true, parts: 2 }] };
@@ -63,6 +63,8 @@ describe("BOM page", () => {
     expect(within(table).getByText("APPROVED")).toBeTruthy();
     expect(within(table).getByText(/UNKNOWN \(an option it reads is not recorded\)/)).toBeTruthy();
     expect(effectivityText({ predicate: {}, truth: "F" })).toBe("not in this variant");
+    expect(effectivityText({ predicate: {}, truth: "E" })).toMatch(/^error/);              // never "in this variant" (PR-S6-BOM-022)
+    expect(effectivityText({ predicate: {}, truth: "T" })).toBe("in this variant");
     expect(effectivityText(null)).toBe("all variants");
   });
 
@@ -107,6 +109,26 @@ describe("BOM page", () => {
     expect(within(box).getByText("sys/x FIXTURE-MFR:NOPRICE#A")).toBeTruthy();
     expect(within(box).getByText("FIXTURE")).toBeTruthy();
     expect(within(box).queryByText(/Every line is priced/)).toBeNull();
+  });
+
+  it("shows a line whose effectivity is an error as an error, not as in or UNKNOWN", async () => {
+    serve(routes(bom([line({ effectivity: { predicate: {}, truth: "E" } })]), valid()));
+    render(<BomPage id={RID} />);
+    const table = await screen.findByRole("table", { name: "BOM lines" });
+    expect(within(table).getByText(/^error \(the predicate cannot be evaluated\)/)).toBeTruthy();
+    expect(within(table).queryByText("in this variant")).toBeNull();
+    expect(within(table).queryByText(/^UNKNOWN \(/)).toBeNull();
+  });
+
+  it("says when the cost is of an out-of-date BOM", async () => {
+    serve(routes(bom([line()]), valid(), { [`/bom-diff?revision_a=${RID}&revision_b=${RID}&kind=ENGINEERING&snapshot=${SNAP}`]:
+      [200, { cost: cost({ complete: false, stale_a: true }) }] }));
+    render(<BomPage id={RID} />);
+    fireEvent.change(await screen.findByLabelText("Sourcing snapshot"), { target: { value: SNAP } });
+    const box = await screen.findByLabelText("Cost");
+    expect(within(box).getByText(/This BOM is out of date/)).toBeTruthy();
+    expect(within(box).queryByText(/Every line is priced/)).toBeNull();
+    expect(within(box).getByText(/Incomplete: no total/)).toBeTruthy();
   });
 
   it("shows the total with the FIXTURE label when every line is priced", async () => {

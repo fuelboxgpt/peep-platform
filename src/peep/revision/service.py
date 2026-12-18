@@ -264,7 +264,7 @@ class RevisionServiceImpl:
         for st in sorted(set(hs) | set(ht)):
             if hs.get(st) != ht.get(st):
                 raise PortError("COPY_VERIFICATION_FAILED", f"instantiated_structure_hash of {st} changed in the copy")
-        if content_mod.serialise(c, source) != content_mod.serialise(c, target):
+        if content_mod.serialise(c, source, copied_to=target) != content_mod.serialise(c, target):
             raise PortError("COPY_VERIFICATION_FAILED", "the copy's content by path or key differs from the parent's")
 
     # ------------------------------------------------------------------ R-02 lifecycle transitions

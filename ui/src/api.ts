@@ -310,7 +310,7 @@ export type BomValidation = { revision_id: string; kind: string; stale: boolean;
 export type SourcingSnapshot = { id: string; label: string; retrieved_at: string; currency: string; fixture: boolean; parts: number };
 /** `total_a` is a total only when `complete`; otherwise it leaves out the lines named in `unpriced_a` and `not_evaluated_a`. */
 export type BomCost = { snapshot_a: string; currency: string; build_quantity: number; fixture: boolean; complete: boolean;
-  unpriced_a: string[]; not_evaluated_a: string[]; total_a: string };
+  unpriced_a: string[]; not_evaluated_a: string[]; stale_a: boolean; total_a: string };
 export const bomApi = {
   list: (revisionId: string) => get<{ items: BomSummary[] }>(`/revisions/${revisionId}/boms`),
   bom: (revisionId: string, kind: string) => get<Bom>(`/revisions/${revisionId}/boms/${kind}`),

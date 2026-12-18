@@ -170,6 +170,7 @@ function Cost({ id, kind }: { id: string; kind: string }) {
 
 export function CostView({ cost, label }: { cost: BomCost; label: string }) {
   const left = [...cost.unpriced_a, ...cost.not_evaluated_a];
+  const why = left.length === 0 && !cost.stale_a;
   return (
     <div className="card" aria-label="Cost">
       {cost.fixture && <FixtureBadge title="The prices are FIXTURE test data" />}
@@ -177,10 +178,13 @@ export function CostView({ cost, label }: { cost: BomCost; label: string }) {
         ? <p><strong>{cost.total_a} {cost.currency}</strong> for {cost.build_quantity} build{cost.build_quantity === 1 ? "" : "s"}, from {label}.
             Every line is priced.</p>
         : <p role="alert"><strong className="unknown">Incomplete: no total.</strong> The lines named below could not be priced or
-            their effectivity is undecided; {cost.total_a} {cost.currency} is only the sum of the other lines.</p>}
+            their effectivity is undecided{cost.stale_a ? ", or the BOM is out of date" : ""}; {cost.total_a} {cost.currency} is
+            only the sum of the other lines.</p>}
+      {cost.stale_a && <p role="alert" className="small"><strong>This BOM is out of date</strong>: the design changed after it was
+        generated, so this cost is not the cost of the design. Regenerate the BOM first.</p>}
       {cost.unpriced_a.length > 0 && <><div className="small">No price in the snapshot:</div><ul>{cost.unpriced_a.map((x) => <li key={x} className="mono small">{x}</li>)}</ul></>}
-      {cost.not_evaluated_a.length > 0 && <><div className="small">Effectivity UNKNOWN, left out:</div><ul>{cost.not_evaluated_a.map((x) => <li key={x} className="mono small">{x}</li>)}</ul></>}
-      {!cost.complete && left.length === 0 && <p className="small muted">PEEP gave no reason.</p>}
+      {cost.not_evaluated_a.length > 0 && <><div className="small">Effectivity UNKNOWN or in error, left out:</div><ul>{cost.not_evaluated_a.map((x) => <li key={x} className="mono small">{x}</li>)}</ul></>}
+      {!cost.complete && why && <p className="small muted">PEEP gave no reason.</p>}
     </div>
   );
 }

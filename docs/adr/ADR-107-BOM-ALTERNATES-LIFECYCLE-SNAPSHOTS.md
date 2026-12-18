@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | PROPOSED (builder choices N-05, N-08, N-09, N-14..N-18); owner answers A-79, A-84, A-85, A-86 recorded |
+| Status | PROPOSED (builder choices N-05, N-08, N-09, N-14..N-18); owner answers A-79, A-84, A-85, A-86, A-89, A-91, A-92 recorded |
 | Owner | Owner |
 | Source | `tasks/S6-BOM/DECISIONS.md`; architecture Rev 3.0 Part H (H.7, H.9, MM-08.03 ... MM-08.06) |
 | Closure gate | Merge of task/S6-BOM into dev/S6 |
@@ -14,8 +14,11 @@
    approval is an insert-only record whose approver kind is USER (database check). In Mode B the approver holds
    APPROVER, is a person (A-26) and did not add the alternate (A-84; Mode A: anyone). When the main part of a line
    changes, its approved alternates go back to UNAPPROVED and the approval records stay (A-86). An alternate stays
-   in a child draft with its approval; waivers and proposals do not (they are records of the parent revision), and
-   a waiver or proposal may be recorded on a FROZEN revision.
+   in a child draft with its approval only if the approval meets the child's mode rule (Mode B: an APPROVER, a person,
+   who did not add it; otherwise it is UNAPPROVED in the child, A-91, enforced in the copy and by database triggers);
+   waivers and proposals are not copied (records of the parent revision), and a waiver or proposal may be recorded on
+   a FROZEN revision. The CSV export starts with a UTF-8 byte-order mark (A-89). A cost of a stale BOM is flagged and
+   not complete.
 2. `comp.lifecycle_event` is insert-only (PRODUCTION, NRND, LAST_TIME_BUY, OBSOLETE, effective date). No event means
    UNKNOWN (a warning). OBSOLETE blocks release unless a person records a waiver (insert-only record, no end date, A-79); in Mode B only a
    member with APPROVER waives (A-85).

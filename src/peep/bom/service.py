@@ -758,8 +758,8 @@ class BomServiceImpl:
             if r[1] == "APPROVED":
                 raise PortError("RESOURCE_EXISTS", "the alternate is approved already", details={"kind": "approval"})
             if mode_b and r[7] == ctx.actor.id:
-                raise PortError("APPROVAL_POLICY_VIOLATION", "in Mode B the member who added an alternate does not approve "
-                                "it; another APPROVER does (A-84)", details={"rule": "adder is not the approver (A-84)"})
+                raise PortError("REVIEW_INDEPENDENCE_VIOLATION", "in Mode B the member who added an alternate does not "
+                                "approve it; another APPROVER does (A-84)", details={"rule": "adder is not the approver (A-84)"})
             rid = uuid.uuid4()
             c.execute("INSERT INTO bom.alternate_approval (tenant_id, id, design_revision_id, item_path, "
                       "component_revision_id, alternate_component_revision_id, scope, impact_review, approver_id, "
@@ -944,12 +944,13 @@ class BomServiceImpl:
         ta_a, un_a, ne_a = total(a, snap_a)
         tb_b, un_b, ne_b = total(b, snap_b)
         ta_b, un_ab, _ = total(a, snap_b)
-        complete = not (un_a or un_b or un_ab or ne_a or ne_b)
+        complete = not (un_a or un_b or un_ab or ne_a or ne_b or a.stale or b.stale)     # a stale BOM is not the design
         cur = snaps[snap_a][2]
         out: dict[str, Any] = {
             "snapshot_a": str(snap_a), "snapshot_b": str(snap_b), "currency": cur, "build_quantity": build,
             "fixture": bool(snaps[snap_a][4] or snaps[snap_b][4]), "complete": complete,
             "unpriced_a": un_a, "unpriced_b": un_b, "not_evaluated_a": ne_a, "not_evaluated_b": ne_b,
+            "stale_a": a.stale, "stale_b": b.stale,
             "total_a": format(ta_a, "f"), "total_b": format(tb_b, "f"), "delta": None,
             "design_change": None, "price_change": None}
         if complete:

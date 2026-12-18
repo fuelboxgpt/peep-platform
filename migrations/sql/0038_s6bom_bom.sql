@@ -200,10 +200,27 @@ BEGIN
   END LOOP;
 END $$;
 
--- ======================================================================= Mode B approvals (A-84, A-85; A-26)
+-- ======================================================================= Mode B approvals (A-84, A-85, A-91; A-26)
 -- In Mode B (platform.revision_mode_b) an alternate approval and a lifecycle waiver are written by a member holding
--- APPROVER, recorded as a person; the alternate is approved by a member other than the one who added it. The service
--- checks the same rules first (peep.identity.rbac); the database refuses a path round the service. Mode A: no check.
+-- APPROVER, recorded as a person; an alternate counts as APPROVED only on an approval record of that alternate (same
+-- main part, same alternate part) given by such a member who did not add it. The rule is checked on every INSERT and on
+-- every change of status or approval record, so a child draft cannot carry a Mode A approval into Mode B (A-91). The
+-- service checks the same first (peep.identity.rbac; REVIEW_INDEPENDENCE_VIOLATION as wp2.tr_approval_check); the
+-- database refuses a path round the service. Mode A: no check. Functions are owned by peep_integrity (below).
+CREATE FUNCTION bom.alternate_approval_problem(p_tenant uuid, p_approval uuid, p_added_by uuid, p_line uuid,
+                                               p_alternate uuid) RETURNS text
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, platform, bom AS $$
+  SELECT CASE WHEN a.id IS NULL THEN 'NO_RECORD'
+              WHEN a.component_revision_id IS DISTINCT FROM l.component_revision_id
+                OR a.alternate_component_revision_id IS DISTINCT FROM p_alternate THEN 'OTHER_ALTERNATE'
+              WHEN a.approver_id IS NOT DISTINCT FROM p_added_by THEN 'ADDER'
+              WHEN NOT platform.has_role(p_tenant, a.approver_id, 'APPROVER') THEN 'ROLE'
+              WHEN NOT platform.account_is_person(a.approver_id) THEN 'PERSON'
+         END
+    FROM (SELECT 1) x
+    LEFT JOIN bom.alternate_approval a ON a.tenant_id = p_tenant AND a.id = p_approval
+    LEFT JOIN bom.bom_line l ON l.tenant_id = p_tenant AND l.id = p_line $$;
+
 CREATE FUNCTION bom.tr_modeb_approver() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, bom AS $$
 BEGIN
@@ -217,16 +234,25 @@ BEGIN
   RETURN NEW;
 END $$;
 
-CREATE FUNCTION bom.tr_modeb_alternate_independence() RETURNS trigger
+CREATE FUNCTION bom.tr_modeb_alternate() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, platform, bom AS $$
-DECLARE who uuid;
+DECLARE why text;
 BEGIN
-  IF NEW.status = 'APPROVED' AND OLD.status IS DISTINCT FROM 'APPROVED'
+  IF TG_OP = 'UPDATE' AND NEW.added_by IS DISTINCT FROM OLD.added_by THEN
+    PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION', 'who added an alternate is never changed (A-84)');
+  END IF;
+  IF NEW.status = 'APPROVED'
+     AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'APPROVED'
+          OR NEW.approval_record_id IS DISTINCT FROM OLD.approval_record_id)
      AND platform.revision_mode_b(NEW.tenant_id, NEW.design_revision_id) THEN
-    SELECT approver_id INTO who FROM bom.alternate_approval WHERE tenant_id = NEW.tenant_id AND id = NEW.approval_record_id;
-    IF who IS NOT DISTINCT FROM NEW.added_by THEN
-      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+    why := bom.alternate_approval_problem(NEW.tenant_id, NEW.approval_record_id, NEW.added_by, NEW.bom_line_id,
+                                          NEW.alternate_component_revision_id);
+    IF why = 'ADDER' THEN
+      PERFORM platform.raise_code('REVIEW_INDEPENDENCE_VIOLATION',
         'in Mode B the member who added an alternate does not approve it (A-84)');
+    ELSIF why IS NOT NULL THEN
+      PERFORM platform.raise_code('APPROVAL_POLICY_VIOLATION',
+        format('in Mode B an alternate is APPROVED only on an approval record of that alternate given by an APPROVER who is a person (A-84, A-91): %s', why));
     END IF;
   END IF;
   RETURN NEW;
@@ -234,8 +260,8 @@ END $$;
 
 CREATE TRIGGER tr_modeb_approver BEFORE INSERT ON bom.alternate_approval FOR EACH ROW EXECUTE FUNCTION bom.tr_modeb_approver();
 CREATE TRIGGER tr_modeb_approver BEFORE INSERT ON bom.lifecycle_waiver FOR EACH ROW EXECUTE FUNCTION bom.tr_modeb_approver();
-CREATE TRIGGER tr_modeb_independence BEFORE UPDATE ON bom.bom_alternate FOR EACH ROW
-  EXECUTE FUNCTION bom.tr_modeb_alternate_independence();
+CREATE TRIGGER tr_modeb_alternate BEFORE INSERT OR UPDATE ON bom.bom_alternate FOR EACH ROW
+  EXECUTE FUNCTION bom.tr_modeb_alternate();
 
 -- ======================================================================= privileges
 GRANT USAGE ON SCHEMA platform TO peep_bom;
@@ -245,5 +271,14 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON bom.bom, bom.bom_item, bom.bom_line, bom
   TO peep_bom;
 GRANT SELECT, INSERT ON bom.alternate_proposal, bom.alternate_approval, bom.lifecycle_waiver TO peep_bom;
 GRANT SELECT ON ALL TABLES IN SCHEMA bom TO peep_integrity;
+GRANT EXECUTE ON FUNCTION platform.raise_code(text, text) TO peep_integrity;
+GRANT EXECUTE ON FUNCTION bom.alternate_approval_problem(uuid, uuid, uuid, uuid, uuid) TO peep_bom;
 
 RESET ROLE;
+
+-- ownership as the other Mode B functions (0029): peep_integrity, which cannot write BOM tables
+GRANT CREATE ON SCHEMA bom TO peep_integrity;                       -- needed only to take ownership; revoked below
+ALTER FUNCTION bom.alternate_approval_problem(uuid, uuid, uuid, uuid, uuid) OWNER TO peep_integrity;
+ALTER FUNCTION bom.tr_modeb_approver() OWNER TO peep_integrity;
+ALTER FUNCTION bom.tr_modeb_alternate() OWNER TO peep_integrity;
+REVOKE CREATE ON SCHEMA bom FROM peep_integrity;
