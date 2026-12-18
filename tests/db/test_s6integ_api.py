@@ -439,6 +439,10 @@ def test_tool_registry_records_licence_status_and_capabilities(stack, other, fix
     fixture_adapter(installed=None)                                                 # tool gone: UNAVAILABLE, UNKNOWN
     t = next(x for x in stack.call("POST", "/tools:discover", 200)["items"] if x["key"] == "fixture-tool")
     assert t["install_status"] == "UNAVAILABLE" and t["installed_version"] is None and t["licence_status"] == "UNKNOWN"
+    assert t["licence_observed_at"] is None                                         # UNKNOWN is never "observed"
+    x, _ = ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant).submit(
+        ctx_of(stack), Requirement("fixture.run", "fixture-tool", ">=1"), [], {}, "unavailable")
+    assert x.state == "BLOCKED" and x.reason_code == "BLOCKED_TOOL_UNAVAILABLE"      # registered, not installed
     unregister_adapter("fixture-adapter", "1.0.0")
     fixture_adapter(ops={"fixture.run": (), "fixture.other": ()})                  # same version, other manifest
     problem(stack.client.post("/api/v1/tools:discover"), 409, "ADAPTER_MANIFEST_CHANGED")
