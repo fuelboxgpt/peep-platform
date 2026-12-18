@@ -719,6 +719,10 @@ def test_large_valid_result_is_not_sent_to_the_api_process(stack):
     assert small.result == ERC and small.sandbox["result_returned"] is True
     problem(post(stack, "fixture.validated_json", "v.json", data), 422, "SANDBOX_LIMIT_EXCEEDED")
     assert post(stack, "fixture.validated_json", "v.json", b'{"a": 1}').status_code == 201
+    long = stack.call("POST", "/uploads", 201, data={"operation": "kicad.erc_report"},       # PR-011: labels capped
+                      files={"file": ("l.json", json.dumps(dict(ERC, source="s" * 5000, kicad_version="v" * 5000))
+                                      .encode())}, headers={"Idempotency-Key": "long-labels"})
+    assert len(long["parsed"]["source"]) == 200 and len(long["parsed"]["kicad_version"]) == 200
 
 
 register_operation(ImportOperation(name="fixture.validated_json", allowed_types=frozenset({"JSON"}),
