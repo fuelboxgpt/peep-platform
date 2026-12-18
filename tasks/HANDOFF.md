@@ -1,11 +1,78 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-18 ~19:00 IST. PH-05 is on `main` (PR #104, merged 15:50 IST). Follow-up task
-`PH-05-STAGE-R2-FIX1` built and reviewed (r3 ACCEPT_WITH_OBSERVATIONS); its pull request into `main` waits for the
-owner's approval to open, then CI, then the owner's merge. The owner works in the cloud. Start at section 0-now.
-Paste this file's link into a new chat and say "continue from the handoff".
+Last updated: 2026-12-19 ~01:30 IST. S6-INTEG, S6-BOM (stage 6) and S7-CAT (stage 7) are merged into their stage
+branches; S6-SCH is in its pull request #112. Start at section 0-now. Paste this file's link into a new chat and say
+"continue from the handoff".
 
-## 0-now. State at 2026-12-18 ~21:15 IST: four day-0 streams building (coordinator chat, cloud)
+## 0-now. State at 2026-12-19 ~01:30 IST: day-0 packages done; next = S6-SCH merge, then the next wave
+
+### A. Where everything is
+| What | State |
+|---|---|
+| `main` | PR #108 merged (plan S5-S9, 18 briefs, owner answers A-66…A-86, LEGACY_MAP plan names). Records PR #113 (`task/PLAN-S5-S9-RECORDS-1`: answers A-87…A-96, LESSONS LS-23…25, plan.json, this handoff) waits for the owner's merge |
+| `dev/S6` | PR #110 S6-INTEG (migration 0032) and PR #111 S6-BOM (0038, 0039) merged. PR #112 S6-SCH (0041, 0042, rechained onto 0039; merges S6-BOM in) waits for CI + owner merge |
+| `dev/S7` | PR #109 S7-CAT (migration 0045 on 0031) merged. **dev/S7 does not contain dev/S6 yet**: before S7-BUILD/S7-ALLOC, merge `dev/S6` forward into `dev/S7` (forward only, STAGE_PLAN §5) and rechain 0045 onto the S6 head (0042) + update `tests/contracts/test_migration_heads.py` |
+| `dev/S5` | not created yet (needed for S5-REPLAY): create from `main` |
+| Dashboard | https://claude.ai/artifact/VFLfcZ4Kb7UVQu3Aw6zmYn — refreshed 19 Dec ~01:30 (tools/dashboard/REFRESH.md). `ops/dashboard-board` branch was deleted after #108: plan.json changes now go through a records PR into `main` |
+
+Reviews (all independent agents, `.claude/agents/`), verdicts in `tasks/<ID>/REV-<ID>-R<n>.md` on each task branch:
+S7-CAT R1 REWORK → R2 ACCEPT_WITH_OBSERVATIONS; S6-INTEG R1 REWORK → R2 ACCEPT; S6-BOM R1, R2 REWORK → R3 ACCEPT;
+S6-SCH R1, R2 REWORK → R3 ACCEPT. MINOR findings of the last round fixed by the builder and listed in each PR.
+
+### B. Owner answers of this session (all in `tasks/PLAN-S5-S9/OWNER_CARD.md`; next free A-97)
+A-74 keep plan task names; A-75 KiCad ERC uploaded from the owner PC; A-76 S7-CAT page built in the task; A-77 MCU
+J.2 entities in the package JSON; A-78 superseded by A-84; A-79 waivers no end date; A-80 plan names are IDs
+(LEGACY_MAP kind plan_task); A-81 N.6 job-state names; A-82 cancel before RUNNING allowed; A-83 extra integ routes +
+python-multipart kept; A-84 Mode B alternate approved by an APPROVER who did not add it; A-85 Mode B waivers by
+APPROVER; A-86 main-part change → alternates UNAPPROVED; A-87 XG-1 warns at WORKING, blocks at RELEASE (PROTOTYPE
+freeze class open, OI-261); A-88 every power topology net realised once an electrical design exists; A-89 BOM CSV with
+UTF-8 BOM; A-90 BLOCKED tool job final; A-91 copied approvals meet the child's mode rule; A-92 APPROVER alone approves an
+alternate; A-93 "/" allowed in net names; A-94 separate task OPS-STRICT-TEXT; A-95 approver role judged at copy time;
+A-96 SC-03 UNKNOWN for nets without a power domain.
+Still open on the card (ask before the package starts, as selectable options, recommended first): A-1 (S5-MIG), A-3
+(S5-BENCH), A-4 (S9-CC), B-1 + B-2 (S5-OPS), B-4 (S8-PCB), B-5 (S9-REL), C-3 (S7-ALLOC), D-2 (S8-SIM), D-3 (S9-AI).
+
+### C. Next steps, in order (owner rule: finish current tasks first; ask before every push/PR)
+1. Owner merges PR #112 (S6-SCH) into `dev/S6` and the records PR #113 into `main`.
+2. Lead follow-up on `dev/S6` (small records commit/PR): owner answer A-90 is dated 2026-12-19 in
+   `tasks/S6-INTEG/{DECISIONS,RESULT_r2}.md`, ADR-096 and RC-211 — correct to 2026-12-18 (wrong date in the lead's
+   message to the builder). Not done in this session.
+3. OPS-STRICT-TEXT (A-94, ~0.2 d, builder-light): shared request base `Strict` (`src/peep/api/models.py`) refuses NUL /
+   unpaired surrogates and over-deep bodies with a catalogued 422 for every module (S6-SCH's iterative `SchIn` check in
+   `models_schematic.py` is the model), plus one sweep test; path/query parameters too (LS-25). Branch from `dev/S6`.
+4. Next wave (no open card question for these four): A S5-REPLAY (create `dev/S5`), B S6-BOMSCH (needs S6-SCH merged),
+   C S6-KICAD (needs S6-SCH + S6-INTEG; ERC/KiCad files through `integration.ports.parse_sandboxed`; move the ERC parser
+   into an S6-INTEG operation `kicad.erc_report` with a memory limit, S6-SCH N-22), D S7-BUILD (after the forward merge
+   dev/S6 → dev/S7). Model routing and reserved ID/migration ranges: STAGE_PLAN.md §2, §7; `tasks/README.md`.
+5. Real-world inputs due (pending list on the dashboard): MCU datasheets + errata and simulation tool choice 22 Dec;
+   KiCad reference project 23 Dec; Fable free again 21 Dec 20:30 IST for the stage reviews.
+
+### D. How this session ran it (repeat it)
+- Coordinator chat in the cloud; one worktree per package under `/home/claude/wt/<ID>` (`git worktree add -b task/<ID>
+  /home/claude/wt/<ID> dev/S<n>`), `git config core.hooksPath .githooks` in each.
+- Builder prompts: a shared rules file (environment, owned paths, owner answers, "never push", report format) + the
+  package specifics; agents `builder` (Opus) / `builder-light` (Sonnet) by risk; reviewers `task-reviewer` (Opus) /
+  `task-reviewer-light` (Sonnet) with a shared review-rules file; fix rounds go back to the same builder (SendMessage).
+- Every owner decision raised by a review is asked with AskUserQuestion (recommended first) and written to the owner card.
+- Merge order inside a stage: the lead merges the previously merged package's branch into the next one, keeps both sides
+  of shared files (error_codes.json by entry, registers rebuilt, openapi regenerated), rechains `down_revision`, updates
+  the migration-head test, runs both packages' DB tests, then pushes and opens the PR.
+
+### E. Known traps (new this session)
+- Cloud test setup: `/usr/lib/postgresql/16/bin` cluster in `/home/claude/pg` (start with `pg_ctl -D /home/claude/pg
+  start` as user postgres; password `postgres`), `PEEP_TEST_DSN=postgresql://postgres:postgres@localhost:5432/postgres`,
+  `PYTHONPATH=<worktree>/src:<worktree>` (the editable install points at `/home/claude/peep-platform/src`; `:<worktree>`
+  lets `tests.api` import), ruff 0.17.8 (`/root/.local/bin/ruff` was older; symlinked). 2 CPU cores: builders run only
+  their own tests; CI runs the full suite.
+- `tests/contracts/test_orchestrator.py::test_the_real_recorded_plan_has_every_dependency_and_all_ten_phases` fails only
+  in the cloud clone (reads plan.json from the checkout's default ref); green in CI. Not a regression.
+- Two shared tests broke PR #109's CI and every builder must run them: the 404 sweep in `tests/db/test_s2st_api.py`
+  (add new path-param names; required query params) and the PH-05 upgrade test (now reads the alembic head) — LS-25.
+- A DB test "passed" without `PEEP_TEST_DSN` was only skipped (S6-BOM R1).
+- Builders wrote shared tests after the code in all four packages (process deviation, accepted because planted defects
+  were killed); insist on tests-first in the next wave.
+
+## 0-prev-day0. State at 2026-12-18 ~21:15 IST: four day-0 streams building (coordinator chat, cloud)
 
 - PR #106 and #107 are merged into `ops/dashboard-board`; **`ops/dashboard-board` is not yet in `main`** (PR to main
   waits for the owner's approval). Stage branches `dev/S6` and `dev/S7` pushed at `3278c2f` (= `ops/dashboard-board`).
