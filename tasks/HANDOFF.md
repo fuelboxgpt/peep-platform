@@ -17,6 +17,8 @@ Paste this file's link into a new chat and say "continue from the handoff".
   stage planning runs on Opus before the Fable limit resets (21 Dec 20:30 IST).
 - Open for the owner: plan on Fable (22 Dec) or Opus (now); N-01 retry numbers; drop OPS-002-CLOUD-RADAR (proposed);
   OD-05; real-world inputs (KiCad reference schematic, MCU datasheets, calibration/measurement data, HIL board).
+- Owner answers 18 Dec 19:20 IST (card): **4 parallel chats**; **N-01 retry numbers APPROVED as built (A-65)**;
+  **OPS-002-CLOUD-RADAR dropped**; push this branch, open its PR, start S5-S9 planning on Opus. Next free answer: A-66.
 - Next: owner answers → `PLAN-S5-S9` (one stage-planner pass for S5-S9, briefs per stream) → parallel streams.
 
 ## 0-prev-fix2. State at 2026-12-18 ~19:00 IST: PH-05-STAGE-R2-FIX1 ready for its pull request into `main`

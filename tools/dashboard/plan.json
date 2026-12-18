@@ -464,20 +464,6 @@
    "needed_by": "2026-12-22"
   },
   {
-   "item": "Retry numbers (PH-05 follow-up N-01)",
-   "kind": "Your decision",
-   "what": "Child-draft copy retries 6 times with backoff and jitter under concurrent writes. Approve as built.",
-   "blocks": "",
-   "needed_by": "2026-12-22"
-  },
-  {
-   "item": "OPS-002-CLOUD-RADAR",
-   "kind": "Your decision",
-   "what": "Planned tooling task (cloud task radar). This dashboard now covers it; suggest dropping it.",
-   "blocks": "",
-   "needed_by": "2026-12-19"
-  },
-  {
    "item": "OD-05 migration scope",
    "kind": "Your decision",
    "what": "How the legacy WP3 catalogue and WP13 enums migrate. Needed before S5 migration.",
