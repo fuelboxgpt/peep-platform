@@ -951,6 +951,7 @@ def test_an_approval_copied_into_a_mode_b_child_counts_only_if_it_meets_the_mode
         for line, alt, record, code in (
                 (sw, alts["A1"]["component_revision_id"], adder_record, "REVIEW_INDEPENDENCE_VIOLATION"),
                 (sw, fresh["id"], other_record, "APPROVAL_POLICY_VIOLATION"),               # the record of another alternate
+                (sw, alts["A2"]["component_revision_id"], other_record, "APPROVAL_POLICY_VIOLATION"),   # another main part
                 (sw, fresh["id"], None, "APPROVAL_POLICY_VIOLATION")):                       # APPROVED without a record
             with pytest.raises(PortError) as e, unit_of_work(c, "peep_bom", s.tenant) as u:
                 u.execute(*insert(line, alt, record))
@@ -967,3 +968,13 @@ def test_an_approval_copied_into_a_mode_b_child_counts_only_if_it_meets_the_mode
         with pytest.raises(PortError) as e, unit_of_work(c, "peep_bom", s.tenant) as u:    # who added it is never changed
             u.execute("UPDATE bom.bom_alternate SET added_by = %s WHERE id = %s", (other, a_new))
         assert e.value.code == "APPROVAL_POLICY_VIOLATION"
+
+
+def test_the_mode_b_functions_are_owned_by_peep_integrity_like_the_other_ones(stack):                   # PR-S6-BOM-026
+    with psycopg.connect(stack.dsn) as c:
+        rows = dict(c.execute("SELECT p.proname, pg_get_userbyid(p.proowner) FROM pg_proc p JOIN pg_namespace n ON "
+                              "n.oid = p.pronamespace WHERE n.nspname = 'bom'").fetchall())
+        ref = c.execute("SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE proname = 'revision_mode_b'").fetchone()[0]
+    mine = {k: v for k, v in rows.items() if k in ("alternate_approval_problem", "tr_modeb_approver", "tr_modeb_alternate")}
+    assert len(mine) == 3, rows
+    assert set(mine.values()) == {ref} == {"peep_integrity"}, rows
