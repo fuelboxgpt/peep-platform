@@ -77,7 +77,7 @@ fail at collection (`ModuleNotFoundError: peep.knowledge.symbol_library`): "1 er
 | KB-3 | SC-06 group comparison disabled | KILLED | test_gate_net_reference_other_isolation_group_is_sc06 |
 | KB-4 | EVIDENCED_BY dropped from the citation guard | KILLED | test_scaffold_cannot_be_cited |
 | KB-5 | RLS not enabled on `sch.net` | KILLED | test_second_tenant_cannot_read_design |
-| KB-6 | refdes allocator counts instead of taking the maximum | KILLED | test_concurrent_refdes_allocation_unique |
+| KB-6 | refdes allocator counts instead of taking the maximum | KILLED | ~~test_concurrent_refdes_allocation_unique~~ **corrected in round 2 (PR-S6-SCH-008): first failing test is `test_refdes_units_and_conflicts`; the concurrency test is killed by the lock removal (R08 / RESULT_r2 K6-R08)** |
 | KB-7 | SC-10 net-class condition inverted | KILLED | test_hv_net_without_class_is_sc10 |
 | X-1 | SC-04 split threshold > 2 | KILLED | test_tsch07_… |
 | X-2 | SC-01 driver threshold > 2 | KILLED | test_rules_sc01_… |
