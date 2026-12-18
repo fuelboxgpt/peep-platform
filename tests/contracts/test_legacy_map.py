@@ -12,6 +12,7 @@ PATTERNS = {
     "phase": r"PH-\d{2}(-[A-Z]+)?",
     "work_package": r"WP-\d{2}-\d{3}-[A-Z]+",
     "ops_task": r"OPS-\d{3}-[A-Z]+",
+    "plan_task": r"S[5-9]-[A-Z]+",  # PLAN-S5-S9 task names kept as IDs (owner A-74, A-80, 2026-12-18)
 }
 
 
@@ -52,6 +53,8 @@ def test_every_legacy_id_exists():
     for legacy, new, kind, _ in _legacy_map():
         if kind == "phase":
             assert legacy in phases, legacy
+        elif kind == "plan_task":
+            assert legacy == new and (ROOT / "tasks" / "PLAN-S5-S9" / "briefs" / f"{legacy}.md").is_file(), legacy
         elif kind == "ops_task":
             assert (ROOT / "tasks" / legacy).is_dir(), legacy  # earlier folder names stay (ADR-093)
         else:

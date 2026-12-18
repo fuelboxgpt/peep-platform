@@ -141,6 +141,11 @@ which data may leave your PC?
 
 | A-74 | G-5 task names | Keep the plan names (S6-BOM, …); recorded as aliases in the legacy name map (2026-12-18 ~21:10 IST) |
 | A-75 | C-2 KiCad files and ERC | PEEP reads KiCad text files itself; ERC report made on the owner's PC and uploaded; no KiCad in CI (2026-12-18 ~21:10 IST) |
+| A-76 | S7-CAT review FND-001 | Build the read-only MCU catalogue page inside S7-CAT now (A-68 applies) |
+| A-77 | S7-CAT N-01 storage | Keep devices, silicon revisions and errata inside the versioned MCU_CATALOGUE package (RC-236) |
+| A-78 | S6-BOM OI-251 alternates in Mode B | Author check now; independent second-person approval required at release (S9-REL) |
+| A-79 | S6-BOM OI-252 lifecycle waiver | No end date for now; insert-only lifecycle history |
+| A-80 | Plan task names in the ID map | Plan names are IDs of their own (LEGACY_MAP kind plan_task); no WP numbers |
 
 Still open (asked before each package starts): A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3.
-Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-76.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-81.
