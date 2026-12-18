@@ -146,6 +146,9 @@ which data may leave your PC?
 | A-78 | S6-BOM OI-251 alternates in Mode B | Author check now; independent second-person approval required at release (S9-REL) |
 | A-79 | S6-BOM OI-252 lifecycle waiver | No end date for now; insert-only lifecycle history |
 | A-80 | Plan task names in the ID map | Plan names are IDs of their own (LEGACY_MAP kind plan_task); no WP numbers |
+| A-81 | S6-INTEG N-01 job states | Architecture N.6 names: COMPLETED; BLOCKED with reason BLOCKED_TOOL_UNAVAILABLE |
+| A-82 | S6-INTEG cancel before running | Allowed from QUEUED, VALIDATING, READY and RUNNING; recorded departure from N.6 |
+| A-83 | S6-INTEG extra routes, python-multipart | Keep both |
 
 Still open (asked before each package starts): A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3.
-Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-81.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-84.
