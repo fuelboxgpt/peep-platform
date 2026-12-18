@@ -25,3 +25,11 @@ Tests run: ruff check `src tests migrations tools` pass; `tests/db/test_ph05_sta
 | r2 008 MINOR (one ASIL writer per item in the upgrade test) | FIXED (same class as PH-05-TESTGAP 001, which the owner chose to close now): `test_p5_…` adds an earlier ASIL change by the author on the same item; both writers get `ASIL_CHANGED`. | Plant P09 (`DISTINCT ON (x.entity_id)` in the 0031 backfill): KILLED. |
 | r2 007 OBSERVATION | ADR-095 §4 sentence now past tense ("These stayed PROPOSED …"). | — |
 | PH-05-TESTGAP 001 (A-63) | `test_tc_plt_579_…`, see `tasks/PH-05-TESTGAP/RESPONSE_r1.md`. | T1, T2, T4: KILLED. |
+
+## Round 3 (review r3 ACCEPT_WITH_OBSERVATIONS)
+
+| Finding | Response |
+|---|---|
+| 009 OBSERVATION (time compared one way survives) | `test_tc_plt_579_…` adds an "earlier time" case (−1 µs). |
+| 010 OBSERVATION (r2 008 taken as option (a) without an owner answer) | Put to the owner with the pull-request card; recorded when answered. |
+| 011 OBSERVATION (STATUS "Next" line; test name in the A-63 answer cell) | STATUS updated; the A-63 cell now holds the owner's words only, the test name moved to "Where recorded". |

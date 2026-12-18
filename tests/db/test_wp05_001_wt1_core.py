@@ -1617,6 +1617,7 @@ def test_tc_plt_579_a_copied_link_repeats_the_parent_links_type_writer_and_time(
         return (stack.tenant, uuid.uuid4(), child, t, REQ, x, REQ, y, "0" * 64, writer, when, parent_link["id"])
 
     for name, forged in (("type", row(t="ALLOCATED_TO")), ("time", row(when=at + timedelta(seconds=1))),
+                         ("earlier time", row(when=at - timedelta(microseconds=1))),          # review r3 009
                          ("writer", row(writer=uuid.UUID(member.id)))):
         c, uow = module(stack)
         with c, pytest.raises(PortError) as e, uow as u:

@@ -1,11 +1,27 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-18 ~15:00 IST. PH-05 stage review round 2 done: **PASS with Minors** (`tasks/PH-05/STAGE-REVIEW-R2.md`;
-no Blocker, no Major, 7 Minor FND-018 … FND-024). Owner answered Q-1 … Q-3 (2026-12-18, cloud chat): all (a). Next: PR `dev/PH-05` → `main` (owner merges), then `PH-05-STAGE-R2-FIX1`.
-The owner works in the cloud. Start at section 0-now.
+Last updated: 2026-12-18 ~19:00 IST. PH-05 is on `main` (PR #104, merged 15:50 IST). Follow-up task
+`PH-05-STAGE-R2-FIX1` built and reviewed (r3 ACCEPT_WITH_OBSERVATIONS); its pull request into `main` waits for the
+owner's approval to open, then CI, then the owner's merge. The owner works in the cloud. Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-18 ~15:00 IST: stage review R2 = PASS with Minors; owner answered Q-1 … Q-3
+## 0-now. State at 2026-12-18 ~19:00 IST: PH-05-STAGE-R2-FIX1 ready for its pull request into `main`
+
+- Branch `task/PH-05-STAGE-R2-FIX1` (from `main` `0725bd3`), folder `tasks/PH-05-STAGE-R2-FIX1/` (TASK_BRIEF, RESULT_r1,
+  RESPONSE_r1, REVIEW r1 REWORK_REQUIRED → r2 ACCEPT_WITH_OBSERVATIONS → r3 ACCEPT_WITH_OBSERVATIONS, STATUS).
+  Tests only and records; no product code, no migration. Closes stage review R2 FND-018 … FND-023 (FND-024 observation).
+- Also: late independent review of `PH-05-TESTGAP` (`tasks/PH-05-TESTGAP/REVIEW_claude_PH-05-TESTGAP_r1.md`,
+  ACCEPT_WITH_OBSERVATIONS) and its response; owner answer **A-63 "Add now"**: `test_tc_plt_579_…` (copy check of a
+  trace link: type, time, writer).
+- Owner answers recorded: A-60 (Q-1 a), A-61 (Q-2 a), A-62 (Q-3 a), A-63 (TESTGAP 001). Register OI-224 (N-09).
+- Open with the PR card: review r2 008 (second ASIL writer in the upgrade test) was added without a separate owner
+  answer (same class as A-63); review r3 010 asks the owner to confirm that (one A-row if confirmed).
+- Next free IDs: migration 0032, OI-225, RC-209, ADR-096, owner answer A-64.
+- Next: owner approves opening the PR → CI (full suite) → owner merges into `main` → refresh dashboard → then tooling
+  task `OPS-002-CLOUD-RADAR` (section 0-prev-stage-r1) in a new chat.
+- Cloud workspace notes as in 0-prev-fix-merged; PostgreSQL throwaway cluster at `/tmp/pg` port 5544.
+
+## 0-prev-r2. State at 2026-12-18 ~15:00 IST: stage review R2 = PASS with Minors; owner answered Q-1 … Q-3
 
 **Start here (new cloud session).** Work from `fuelboxgpt/peep-platform`, branch `dev/PH-05` (head `1694618` or later).
 Cloud notes as in section 0-prev-fix-merged below.
