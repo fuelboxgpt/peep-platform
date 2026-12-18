@@ -304,3 +304,32 @@ export type Tool = { id: string; key: string; name: string; licence_model: strin
   discovered_at: string; fixture: boolean; adapters: ToolAdapterInfo[] };
 export type ImportOperationInfo = { name: string; allowed_types: string[]; max_bytes: number; description: string };
 export type ToolList = { items: Tool[]; operations: ImportOperationInfo[] };
+// S6-BOM (MOD-08; A-68): the read-only BOM page. Bodies of BomOut, ValidationOut, SnapshotOut and the `cost` object of
+// DiffOut (src/peep/api/models_bom.py). Amounts are decimal strings; PEEP never sends a guessed price.
+export type BomAlternate = { id: string; line_id: string; component_revision_id: string; component: string; scope: string;
+  status: "UNAPPROVED" | "APPROVED"; approval_record_id: string | null; impact_review_ref: string | null;
+  proposal_id: string | null; part_approval: string; lifecycle: string };
+export type BomEffectivity = { predicate: Record<string, unknown>; truth: "T" | "F" | "U" | "E" };
+export type BomLine = { id: string; item_path: string; item_type: string; component_revision_id: string; component: string;
+  quantity: string; unit: string; quantity_rule: string; quantity_factor: number; source: string; assignment_path: string | null;
+  note: string | null; effectivity: BomEffectivity | null; alternates: BomAlternate[]; part_approval: string; lifecycle: string;
+  lifecycle_since: string | null; fixture: boolean };
+export type Bom = { id: string; revision_id: string; kind: string; root_path: string; inputs_hash: string; stale: boolean;
+  stale_reasons: string[]; generated_at: string; lines: BomLine[] };
+export type BomSummary = { id: string; kind: string; root_path: string; line_count: number; stale: boolean };
+export type BomFinding = { code: string; severity: string; blocks_release: boolean; item_path: string | null;
+  component: string | null; message: string };
+export type BomValidation = { revision_id: string; kind: string; stale: boolean; blocks_release: boolean; findings: BomFinding[] };
+export type SourcingSnapshot = { id: string; label: string; retrieved_at: string; currency: string; fixture: boolean; parts: number };
+/** `total_a` is a total only when `complete`; otherwise it leaves out the lines named in `unpriced_a` and `not_evaluated_a`. */
+export type BomCost = { snapshot_a: string; currency: string; build_quantity: number; fixture: boolean; complete: boolean;
+  unpriced_a: string[]; not_evaluated_a: string[]; stale_a: boolean; total_a: string };
+export const bomApi = {
+  list: (revisionId: string) => get<{ items: BomSummary[] }>(`/revisions/${revisionId}/boms`),
+  bom: (revisionId: string, kind: string) => get<Bom>(`/revisions/${revisionId}/boms/${kind}`),
+  validation: (revisionId: string, kind: string) => get<BomValidation>(`/revisions/${revisionId}/boms/${kind}/validation`),
+  snapshots: () => get<{ items: SourcingSnapshot[] }>("/sourcing-snapshots"),
+  /** The BOM against itself with one snapshot: only the totals of side A are read. */
+  cost: async (revisionId: string, kind: string, snapshotId: string) =>
+    (await get<{ cost: BomCost | null }>(`/bom-diff?revision_a=${revisionId}&revision_b=${revisionId}&kind=${kind}&snapshot=${snapshotId}`)).cost,
+};

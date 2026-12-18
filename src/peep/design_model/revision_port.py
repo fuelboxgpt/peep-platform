@@ -253,3 +253,10 @@ def switching_cells(c, revision: UUID) -> list[dict[str, Any]]:
                 "JOIN wp2.package_version p ON p.id = t.package_version_id "
                 "WHERE o.design_revision_id = %s AND t.is_switching_cell GROUP BY t.key, p.package_id, p.version, t.content "
                 "ORDER BY t.key, p.package_id, p.version", (revision,)).fetchall()]
+
+
+def object_paths(c, revision: UUID, ids: list[UUID]) -> dict[UUID, str]:
+    """id -> path of the given design objects of the revision (S6-BOM: effectivity binds options to stage paths).
+    Call as ``peep_wp4a``."""
+    return {r[0]: r[1] for r in c.execute("SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %s "
+                                          "AND id = ANY(%s)", (revision, list(ids))).fetchall()}

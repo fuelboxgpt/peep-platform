@@ -130,3 +130,8 @@ OI-226,"S6-INTEG: the Q.5 step 5 sandbox worker has no seccomp filter and no rea
 OI-227,"S6-INTEG / A-70: no agents (MM-16.03), no job signing (MM-16.04), no leases or RETRY_WAIT (N.6) for tool executions",Owner,Multi-user deployment,"OPEN (owner answer A-70, 2026-12-18: deferred)"
 OI-228,S6-INTEG: quarantined files (integ.quarantine_blob) have no purge after the forensic retention period (Q.5),Owner,S9 (retention policies),"OPEN (builder S6-INTEG, 2026-12-18)"
 OI-229,S6-INTEG: an accepted manual-import package is not yet evidence (wp2.evidence status IMPORTED_MANUAL); the parsed-metrics schema of N.10 is not checked,Owner,Merge of S8-SIM,"OPEN (builder S6-INTEG, 2026-12-18)"
+OI-251,N-07 / A-84: who approves a BOM alternate in Mode B (S6-BOM),Owner,S6-BOM,"APPROVED (owner, 2026-12-18, A-84, replaces A-78); A-86: an approved alternate returns to UNAPPROVED when its line main part changes; A-91 (2026-12-18): a copied approval counts in a Mode B child only if it meets A-84; A-92: APPROVER alone approves (no AUTHOR needed)"
+OI-252,N-08 / A-79 / A-85: lifecycle waiver has no end date; who may waive (S6-BOM),Owner,S6-BOM,"APPROVED (owner, 2026-12-18, A-79 no end date; A-85 Mode B APPROVER, Mode A anyone)"
+OI-253,"Lifecycle events are entered by hand; supplier feeds come later (S6-BOM, MM-08.04)",Owner,Supplier-data task,OPEN (owner)
+OI-254,A-68 read-only BOM web page (S6-BOM),Owner,S6-BOM,"CLOSED — built in fix round 1 (A-68, PR-S6-BOM-004); route #/revisions/<id>/bom, vitest src/bom.test.tsx"
+OI-255,Snapshot CSV arrives as JSON text until the S6-INTEG upload exists (N-09),Owner,Merge of S6-INTEG,OPEN (owner)
