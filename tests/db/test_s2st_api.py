@@ -742,12 +742,15 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
         for name in ("revision_id", "run_id", "report_id", "variant_id", "product_id", "project_id", "key",
                      "component_id",                                      # S3-COMP library routes
                      "envelope_id",                                       # S3-ENV envelope reads
-                     "selection_id"):                                     # S3-SEL selection reports
+                     "selection_id",                                      # S3-SEL selection reports
+                     "upload_id", "execution_id",                         # S6-INTEG uploads, tool executions
+                     "snapshot_id"):                                      # S6-BOM sourcing snapshots
             path = path.replace("{" + name + "}", str(uuid.uuid4()))
         path = path.replace("{design_id}", str(uuid.uuid4()))                 # S6-SCH electrical design reads
         path = path.replace("{symbol_ref}", "sym.fixture@9.9.9:NO_SUCH")     # S6-SCH symbol definition read
         if path.endswith("/cross-probe"):
             path += "?refdes=R1"                                          # exactly one probe key is required (S6-SCH)
+        path = path.replace("{kind}", "ENGINEERING")                                # S6-BOM: a BOM kind, not an id
         assert "{" not in path, path
         r = s.client.get(path)
         if locked and r.status_code == 501:

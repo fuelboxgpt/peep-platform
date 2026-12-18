@@ -342,3 +342,10 @@ def subtree_objects(c, revision: UUID, path: str) -> list[tuple[str, str, str | 
         "JOIN wp4a.object_type t ON t.id = o.object_type_id LEFT JOIN wp4a.slot_def sd ON sd.id = o.slot_def_id "
         "WHERE o.design_revision_id = %s AND (o.path = %s OR o.path LIKE %s) ORDER BY o.path",
         (revision, path, like)).fetchall()]
+
+
+def object_paths(c, revision: UUID, ids: list[UUID]) -> dict[UUID, str]:
+    """id -> path of the given design objects of the revision (S6-BOM: effectivity binds options to stage paths).
+    Call as ``peep_wp4a``."""
+    return {r[0]: r[1] for r in c.execute("SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %s "
+                                          "AND id = ANY(%s)", (revision, list(ids))).fetchall()}

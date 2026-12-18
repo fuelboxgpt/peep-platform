@@ -93,3 +93,48 @@ def curve(c, revision_id: UUID, key: str, conditions: dict[str, Any] | None = No
 def curve_value(document: dict[str, Any], point: dict[str, float]) -> C.CurveValue:
     """D.8 evaluation (interpolation; extrapolation FORBIDDEN unless declared): see ``peep.components.curves``."""
     return C.evaluate(document, point)
+
+
+@dataclass(frozen=True)
+class PartView:
+    """What the BOM module (MOD-08) needs of a component revision: identity, state, approval, FIXTURE flag and the
+    lifecycle status in force on a date (S6-BOM, ADR-106). One query per call, no facts or curves."""
+    id: UUID
+    component_id: UUID
+    reference: str
+    manufacturer: str
+    mpn_normalised: str
+    spec_revision: str
+    state: str
+    approval: str
+    content_hash: str | None
+    fixture: bool
+    lifecycle: str                       # PRODUCTION | NRND | LAST_TIME_BUY | OBSOLETE | UNKNOWN (no event yet)
+    lifecycle_since: str | None
+
+
+def part_views(c, revision_ids: list[UUID], as_of=None) -> dict[UUID, PartView]:
+    """The views of the given component revisions that the tenant can see (a missing id is simply absent). Call as
+    ``peep_wp6``. ``as_of``: the date for the lifecycle status (default: today, database date)."""
+    from peep.components import lifecycle
+    if not revision_ids:
+        return {}
+    rows = c.execute(
+        "SELECT r.id, r.component_id, m.key, k.mpn_normalised, r.spec_revision, r.state, r.approval, r.content_hash, "
+        "r.fixture FROM comp.component_revision r JOIN comp.component k ON k.id = r.component_id "
+        "JOIN comp.manufacturer m ON m.id = k.manufacturer_id WHERE r.id = ANY(%s)", (list(revision_ids),)).fetchall()
+    status = lifecycle.current_status(c, sorted({r[1] for r in rows}, key=str), as_of)
+    out = {}
+    for rid, cid, mkey, mpn, spec, state, appr, ch, fx in rows:
+        st, since = status.get(cid, ("UNKNOWN", None))
+        out[rid] = PartView(rid, cid, f"{mkey}:{mpn}#{spec}", mkey, mpn, spec, state, appr, ch and ch.strip(), fx, st,
+                            since.isoformat() if since else None)
+    return out
+
+
+def known_components(c) -> set[tuple[str, str]]:
+    """(manufacturer key, normalised MPN) of every component the tenant has: the BOM module reports a sourcing snapshot's
+    rows that match none of them. Call as ``peep_wp6``."""
+    return {(r[0], r[1]) for r in c.execute(
+        "SELECT m.key, k.mpn_normalised FROM comp.component k JOIN comp.manufacturer m ON m.id = k.manufacturer_id"
+    ).fetchall()}

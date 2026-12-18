@@ -19,9 +19,11 @@ from peep.api.deps import correlation_id
 from peep.api.identity import LocalIdentity, is_loopback_host
 from peep.api.models import ProblemOut
 from peep.api.routes import (
+    bom,
     catalogue,
     compliance,
     components,
+    integration,
     methods,
     packages,
     parameters,
@@ -95,7 +97,9 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
     for r in (system.router, workspace.router, packages.router, catalogue.router, revisions.router, structure.router,
               parameters.router, methods.router, requirements.router, runs.router, components.router,
               selection.router, compliance.router, standards.router,      # compliance, standards: PH-05 contract lock
-              schematic.router):                                          # S6-SCH (MOD-09)
+              schematic.router,                                          # S6-SCH (MOD-09)
+              integration.router,                                           # S6-INTEG (MOD-16, Q.5)
+              bom.router):                                                  # S6-BOM
         app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
     app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # only / and /assets/{name}; cannot shadow /api/v1
     return app
