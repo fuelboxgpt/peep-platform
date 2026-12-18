@@ -55,7 +55,7 @@
 <div class="pb">
   <header>
     <h1 class="pb-title" id="title">PEEP build progress and roadmap</h1>
-    <p class="pb-lede" id="lede">With <b data-draw="lede-chats">—</b> builder chat(s) in parallel and stage planning on <b data-draw="lede-model">—</b>, the forecast finish is <b data-draw="lede-finish">—</b>: <b data-draw="lede-gap">—</b> the 4 Jan 2027 target.</p>
+    <p class="pb-lede" id="lede">With <b data-draw="lede-chats">—</b> builder chat(s) in parallel and stage reviews on <b data-draw="lede-model">—</b>, the forecast finish is <b data-draw="lede-finish">—</b>: <b data-draw="lede-gap">—</b> the 4 Jan 2027 target.</p>
   </header>
 
   <div class="pb-controls" id="scenario">
@@ -65,10 +65,10 @@
       <button type="button" class="pb-chats" data-v="2" aria-pressed="false">2</button>
       <button type="button" class="pb-chats" data-v="4" aria-pressed="true">4</button>
     </span>
-    <span class="pb-ctl-lab">Stage planning and reviews</span>
-    <span class="pb-seg" role="group" aria-label="Planning model">
-      <button type="button" class="pb-model" data-v="fable" aria-pressed="true">Fable (after 21 Dec)</button>
-      <button type="button" class="pb-model" data-v="opus" aria-pressed="false">Opus (now)</button>
+    <span class="pb-ctl-lab">Stage reviews on</span>
+    <span class="pb-seg" role="group" aria-label="Stage review model">
+      <button type="button" class="pb-model" data-v="fable" aria-pressed="true">Fable (free after 21 Dec)</button>
+      <button type="button" class="pb-model" data-v="opus" aria-pressed="false">Opus</button>
     </span>
   </div>
 
@@ -151,7 +151,7 @@
         <span><i class="pb-sw pb-stage-sw" data-stage="S7"></i>S7</span>
         <span><i class="pb-sw pb-stage-sw" data-stage="S8"></i>S8</span>
         <span><i class="pb-sw pb-stage-sw" data-stage="S9"></i>S9</span>
-        <span><i class="pb-sw pb-sw-dash"></i>Needs Fable (planning or stage review)</span>
+        <span><i class="pb-sw pb-sw-dash"></i>Stage review (Fable)</span>
         <span><b class="pb-warn">!</b> Needs real-world input</span>
       </div>
       <div class="pb-gantt" data-draw="gantt" data-source="plan"></div>
@@ -320,7 +320,7 @@ dash.calc('pending_n', {
   function finishRow() { const f = dash.data('finish'); return f.status === 'ok' ? f.data.find((r) => r.scenario === sc()) : null; }
   function markFinish(el, field) { el.setAttribute('data-source', 'finish'); el.setAttribute('data-field', field); el.setAttribute('data-where', 'scenario=' + sc()); }
   dash.draw('lede-chats', (el) => { el.textContent = window.pbState.chats; });
-  dash.draw('lede-model', (el) => { el.textContent = window.pbState.model === 'opus' ? 'Opus now' : 'Fable after 21 Dec'; });
+  dash.draw('lede-model', (el) => { el.textContent = window.pbState.model === 'opus' ? 'Opus' : 'Fable'; });
   dash.draw('lede-finish', (el) => {
     const r = finishRow(); el.replaceChildren();
     if (!r) { el.textContent = '—'; return; }
@@ -518,6 +518,7 @@ dash.calc('pending_n', {
           (r.status === 'DONE' ? 'Done ' : r.status === 'CONDITIONAL' ? 'Done with conditions ' : 'Planned ') + fmtD(r.s) + ' → ' + fmtD(r.e),
           r.days ? r.days + ' working day(s), ' + (r.tasks || 0) + ' build task(s)' : null,
           r.depends_on ? 'Waits for: ' + r.depends_on : null,
+          r.build_model ? 'Build: ' + r.build_model + ' · Review: ' + r.review_model + ' · Risk: ' + r.risk : null,
           r.fable ? 'Needs a Fable session' : null,
           r.needs ? 'Real-world input: ' + r.needs : null,
         ].filter(Boolean);
@@ -543,7 +544,7 @@ dash.calc('pending_n', {
     const dl = document.createElement('dl');
     [['Item', r.id + ' — ' + r.name], ['Stage', r.stage], ['Stream', r.lane ? r.lane + ' · ' + r.lane_name : 'Done'],
      ['Dates', fmtD(parseT(r.start)) + ' → ' + fmtD(parseT(r.end))], ['Effort', r.days ? r.days + ' day(s), ' + (r.tasks || 0) + ' task(s)' : '—'],
-     ['Waits for', r.depends_on || '—'], ['Holds up', waiters.join(', ') || '—'], ['Fable session', r.fable ? 'yes' : 'no'], ['Real-world input', r.needs || '—']]
+     ['Models', r.build_model ? 'build ' + r.build_model + ', review ' + r.review_model + ' (risk ' + r.risk + ')' : '—'], ['Waits for', r.depends_on || '—'], ['Holds up', waiters.join(', ') || '—'], ['Fable session', r.fable ? 'yes' : 'no'], ['Real-world input', r.needs || '—']]
       .forEach(([k, v]) => { const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; dl.append(dt, dd); });
     el.appendChild(dl);
   });

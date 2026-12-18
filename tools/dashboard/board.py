@@ -158,6 +158,7 @@ def plan_rows(plan):
                     "depends_on": ", ".join(it["depends_on"]), "start": s.strftime("%Y-%m-%d %H:%M"),
                     "end": e.strftime("%Y-%m-%d %H:%M"), "days": it.get("days"), "tasks": it.get("tasks"),
                     "fable": bool(it.get("fable")), "needs": it.get("needs"),
+                    "build_model": it.get("build_model"), "review_model": it.get("review_model"), "risk": it.get("risk"),
                 })
     return rows
 

@@ -135,3 +135,20 @@ teardown together; `pytest-timeout`, `timeout` in `pyproject.toml`) with the sta
 A test that truly needs longer carries `@pytest.mark.timeout(seconds)`. Every CI job has `timeout-minutes` (scope 5,
 test 45, ui 20, stack 30); a new job needs one too. `run_tests.sh` prints the 20 slowest tests of each part. On a shared machine use `nice` and a worker
 count that leaves room for others (`-n 2` on 4 CPUs).
+
+## Model routing and fast reviews (owner, 18 Dec 2026)
+
+Each work package in `tools/dashboard/plan.json` carries `risk`, `build_model` and `review_model`.
+
+| Risk | Typical work | Builder | Task reviewer |
+|---|---|---|---|
+| low | loaders, catalogues, CRUD, exports, benchmarks, records | `builder-light` (Sonnet) | `task-reviewer-light` (Sonnet) |
+| medium | BOM, V&V workflow, release service, security hardening | `builder-light` (Sonnet) | `task-reviewer` (Opus) |
+| high | calculation kernels, solvers, migrations, 3-way sync, compliance gates | `builder` (Opus) | `task-reviewer` (Opus) |
+| stage | stage review at each stage end | — | `stage-reviewer` (Fable; Opus if Fable is at its limit) |
+
+- Stage planning S5–S9: one `stage-planner` pass on Opus (model override), briefs for all four streams.
+- One review round; a second only after a MAJOR or CRITICAL finding. MINOR findings are fixed and listed in the PR.
+- `tasks/LESSONS.md`: builders self-check it before hand-over; reviewers check it first and add new defect types.
+- Records go in the task's own PR. Dashboard: `tools/dashboard/REFRESH.md` (in each task PR + daily refresh on Haiku).
+- Parallel streams A–D each run in their own chat and worktree/branch into the stage integration branch.
