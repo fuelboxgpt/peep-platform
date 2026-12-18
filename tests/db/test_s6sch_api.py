@@ -1204,8 +1204,9 @@ def test_deep_json_in_a_body_is_refused_and_the_design_stays_readable(stack):
     problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", json={"name": "WIDE", "rules": {
         "x": list(range(20001))}}), 422, "REQ_SCHEMA_INVALID")
     for name, rules in (("BIG1", {"x": "a" * 70000}), ("BIG2", {"x": ["abcdefghij"] * 19000})):   # 64 KiB (PR-021)
-        problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", json={"name": name, "rules": rules}), 422,
-                "REQ_SCHEMA_INVALID")
+        body = problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", json={"name": name, "rules": rules}),
+                       422, "REQ_SCHEMA_INVALID")
+        assert "rules: at most 65536 bytes as JSON" in body["field_errors"][0]["message"], body   # the edge, not the DB
     with psycopg.connect(s.dsn) as c, pytest.raises(PortError) as e, unit_of_work(c, "peep_sch", s.tenant) as u:
         u.execute("INSERT INTO sch.net_class (tenant_id, id, design_revision_id, electrical_design_id, name, rules) "
                   "VALUES (%s,%s,%s,%s,'BIG3',%s)", (s.tenant, uuid.uuid4(), rev, ed, json.dumps({"x": "a" * 70000})))
