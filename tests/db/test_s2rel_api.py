@@ -100,7 +100,7 @@ def test_xs2_requirement_run_evidence_working_freeze_release_refusal_replay(stac
     problem(s.client.get(f"/api/v1/revisions/{rev}/release-check"), 409, "ILLEGAL_TRANSITION")
     s.call("POST", f"/revisions/{rev}:submit", 200)
     lf = s.call("GET", f"/revisions/{rev}/lockfile", 200)
-    assert lf["header"]["lockfile_schema"] == "peep-lockfile/0.2" and lf["E"] == runtime.current()   # DR-062 item 1
+    assert lf["header"]["lockfile_schema"] == "peep-lockfile/0.3" and lf["E"] == runtime.current()   # DR-062 item 1; 0.3: ADR-092
     # the RELEASE conditions without freezing: P7 and P8 hold; P1 needs PUBLISHED methods (DR-056); P6 blocks for
     # RELEASE (this design leaves ports unbound); P9 cannot pass in S2
     rc = s.call("GET", f"/revisions/{rev}/release-check", 200)
@@ -337,7 +337,10 @@ def test_a_lockfile_without_section_e_stays_valid_for_working_and_is_refused_for
     doc = s.call("GET", f"/revisions/{rev}/lockfile", 200)
     assert "E" not in doc
     doc["header"]["lockfile_schema"] = "peep-lockfile/0.1"
-    stmt = "UPDATE wp2.lockfile SET lockfile_schema = 'peep-lockfile/0.1', lockfile_hash = %s WHERE design_revision_id = %s"
+    for k in ("compliance_profile", "asil_level"):                  # a 0.1 lockfile has no profile pin (ADR-092)
+        doc["header"].pop(k, None)
+    stmt = ("UPDATE wp2.lockfile SET lockfile_schema = 'peep-lockfile/0.1', compliance_profile = NULL, asil_level = NULL, "
+            "lockfile_hash = %s WHERE design_revision_id = %s")
     tamper(database, (stmt, (lockfile_hash(doc["header"], body(doc)), rev)), table="wp2.lockfile")
     rc = s.call("GET", f"/revisions/{rev}/release-check", 200)
     p1 = pre(rc, "P1")

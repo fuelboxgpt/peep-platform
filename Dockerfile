@@ -16,6 +16,8 @@ COPY migrations ./migrations
 COPY contracts ./contracts
 # the packages shipped with PEEP (S1, partly FIXTURE); published by --prepare (PKG-01)
 COPY packages/fixtures ./packages/fixtures
+# the ISO 26262 and ASPICE standard packages (WP-05-002-STANDARDS); published by python -m peep.knowledge.standards
+COPY packages/standards ./packages/standards
 COPY --from=ui /ui/dist ./ui
 COPY ui/licenses ./licenses/ui-fonts
 ENV PEEP_UI_DIR=/app/ui

@@ -1,0 +1,50 @@
+/* PH-05 (WT-3): compliance mode badge and switcher, V-model stage board, trace link matrix, review and sign-off.
+   Uses the palette of styles.css; nothing here restyles an existing screen. */
+.badge.mode-a { background: #dfeaf5; color: #1d4f80; }
+.badge.mode-b { background: var(--ink); color: #fff; }
+.badge.mode-unknown { background: var(--rule-2); color: var(--ink-2); font-style: italic; }
+.badge.asil { background: var(--panel); color: var(--ink); border: 1px solid var(--ink); margin-left: 4px; }
+.badge.suspect { background: var(--amber-bg); color: var(--amber); border: 1px solid #e7c27a; }
+.badge.rs-accepted, .badge.rs-approved { background: var(--green-bg); color: var(--green); }
+.badge.rs-self_approved, .badge.rs-in_rework, .badge.rs-stale { background: var(--amber-bg); color: var(--amber); }
+.badge.rs-rejected { background: var(--red-bg); color: var(--red); }
+.badge.sev-blocker, .badge.sev-major { background: var(--red-bg); color: var(--red); }
+
+.mode-switch fieldset { border: 1px solid var(--rule); border-radius: 4px; margin: 0; padding: 8px 12px 10px; display: grid; gap: 6px; }
+.mode-switch legend { font-size: 0.84rem; color: var(--ink-2); padding: 0 4px; }
+.mode-switch .check small { color: var(--ink-3); }
+.mode-switch { max-width: 620px; }
+
+/* the V: the left arm goes down (specify), V-IMPL is the point, the right arm goes up (verify); a row is a pair */
+.vboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 28px; margin: 12px 0; }
+.vstage { background: var(--panel); border: 1px solid var(--rule); border-top: 4px solid var(--teal); border-radius: 4px; padding: 10px 12px; min-width: 0; }
+.vstage.has-suspect { border-top-color: var(--amber); }
+.vstage header { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin-bottom: 6px; }
+.vstage h3 { margin: 0; font-family: var(--mono); font-size: 0.95rem; }
+.vstage .pair { font-size: 0.8rem; color: var(--ink-3); }
+.vstage ul { list-style: none; margin: 0; padding: 0; }
+.vstage li { border-top: 1px solid var(--rule-2); padding: 6px 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
+.vstage li .wp-label { font-weight: 600; }
+.vstage li .wp-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-size: 0.82rem; }
+.vstage.row-1.left { margin-right: 0; }
+.vstage.row-2.left { margin-left: 6%; }
+.vstage.row-3.left { margin-left: 12%; }
+.vstage.row-2.right { margin-right: 6%; }
+.vstage.row-3.right { margin-right: 12%; }
+.vstage.point { grid-column: 1 / -1; margin: 0 22%; }
+@media (max-width: 900px) {
+  .vboard { grid-template-columns: 1fr; }
+  .vstage, .vstage.point { margin: 0 !important; grid-column: auto; grid-row: auto !important; }
+}
+.blockers { border-left: 3px solid var(--red); background: var(--red-bg); padding: 8px 12px; margin: 12px 0; }
+.blockers ul { margin: 4px 0 0; padding-left: 20px; }
+tr.suspect-row td { background: #fffaf0; }
+.confirm-form { display: grid; gap: 6px; min-width: 240px; }
+textarea { font: inherit; padding: 7px 9px; border: 1px solid var(--rule); border-radius: 4px; background: var(--panel); color: var(--ink);
+  min-width: 0; width: 100%; resize: vertical; }
+textarea:focus { border-color: var(--teal); outline: none; box-shadow: 0 0 0 3px var(--teal-2); }
+.form.wide { max-width: 760px; }
+.finding-row { border: 1px solid var(--rule-2); border-radius: 4px; padding: 8px 10px; display: grid; gap: 8px; }
+.policy { margin-top: 6px; }
+.blockers li { margin: 4px 0; }
+.badge.blocker-code { background: var(--red-bg); border: 1px solid var(--red); }

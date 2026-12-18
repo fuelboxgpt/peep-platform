@@ -1,0 +1,35 @@
+# PH-05-STAGE-R1-FIX1 (stage review R1 FND-001, owner answer A-52; decision N-01 PROPOSED): a second FIXTURE person for
+# the PH-05 browser test (ui/e2e/ph05.spec.ts), CI job `stack` only. Used as an override of the install's compose file:
+#   docker compose -f docker-compose.yml -f tools/ci/e2e-second-person.compose.yml up -d --wait app2
+# `app2` is a second API process of the same install and database with its own local identity (a second user id of the
+# same tenant and organisation): its --prepare step runs the install bootstrap, which records the account in the tenant,
+# exactly as the database tests run one API app per user. No product code is added for it. It is not an install the
+# product creates (A-58: a second person is a later phase); it exists only on the CI runner. Published on 127.0.0.1 only.
+services:
+  app2:
+    image: peep-app:local
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PEEP_ADMIN_DSN: host=db port=5432 dbname=peep user=peep password=${PEEP_DB_PASSWORD:?run the install step}
+      PEEP_DATABASE_DSN: host=db port=5432 dbname=peep user=peep_app password=${PEEP_APP_DB_PASSWORD:?run the install step}
+      PEEP_APP_DB_PASSWORD: ${PEEP_APP_DB_PASSWORD:?run the install step}
+      PEEP_AUTH_MODE: ${PEEP_AUTH_MODE:?run the install step}
+      PEEP_LOCAL_USER: "FIXTURE\\second-person"
+      PEEP_LOCAL_USER_ID: 0e2e0000-0000-4000-8000-000000000002
+      PEEP_TENANT_ID: ${PEEP_TENANT_ID:?run the install step}
+      PEEP_ORGANISATION_ID: ${PEEP_ORGANISATION_ID:?run the install step}
+      PEEP_SESSION_HOURS: ${PEEP_SESSION_HOURS:-12}
+      PEEP_INSTALL_KEY_HASH_FILE: /run/secrets/install_key_hash
+      PEEP_CONTAINER: "1"
+      PEEP_BIND_HOST: 0.0.0.0
+      PEEP_BIND_PORT: "8080"
+    secrets: [install_key_hash]
+    ports: ["127.0.0.1:8081:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health', timeout=4).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s

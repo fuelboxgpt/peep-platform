@@ -140,3 +140,25 @@ def problem(r, status: int, code: str) -> dict:
     uuid.UUID(body["correlation_id"])
     assert r.headers["x-correlation-id"] == body["correlation_id"]
     return body
+
+
+def two_people(stack: Stack) -> uuid.UUID:
+    """FIXTURE install for Mode B (ADR-092 §2.3; OWNER-ANSWERS-R1 A-19, A-22): the stack's local user is recorded as a
+    PERSON and granted ADMINISTRATOR by the install command's function; one more PERSON account joins the tenant (no
+    roles) through ``PUT /memberships/{user_id}/roles``. Returns the second person's user id. Idempotent per stack."""
+    from dataclasses import replace
+
+    from peep.identity import rbac
+
+    if getattr(stack, "second_person", None):
+        return stack.second_person
+    second = replace(stack.identity, user_id=uuid.uuid4(), windows_user=f"PC01\\fixture-person-{uuid.uuid4().hex[:6]}")
+    other = second.user_id
+    with psycopg.connect(stack.dsn) as c:
+        bootstrap(c, second)
+        rbac.record_account_kind(c, stack.tenant, stack.identity.user_id, "PERSON")
+        rbac.record_account_kind(c, stack.tenant, other, "PERSON")
+        rbac.install_administrator(c, stack.tenant, stack.identity.user_id)
+    stack.call("PUT", f"/memberships/{other}/roles", 200, json={"roles": []})
+    stack.second_person = other
+    return other

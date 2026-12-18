@@ -12,6 +12,12 @@ multiplicity and the component revision's content hash — written by WP4A's ass
 ``pin_component`` / ``unpin_component``; it is empty without assignments, so older lockfiles keep their hash. Section E (runtime pins, OD-06 APPROVED by DR-062) is written with the header at submit by
 ``peep.revision.runtime``; a lockfile with E is ``peep-lockfile/0.2``. Lockfiles generated before DR-062 are
 ``peep-lockfile/0.1`` without E and keep their hash: the hash covers E only when E is present.
+
+Compliance pin (PH-05 amendment A1, ADR-092 §2.1; WP-05-001-CORE): ``write_header`` writes ``peep-lockfile/0.3`` with
+``header.compliance_profile`` and ``header.asil_level`` (null exactly in GENERAL_PE) when the revision has both values
+(taken from the variant when the draft was created, or set by an APPROVER), and ``peep-lockfile/0.2`` without a pin
+while they are UNKNOWN (a revision created before migration 0029 and not set yet; OWNER-ANSWERS-R1 A-21). Nothing is
+defaulted into the hashed header.
 """
 
 from __future__ import annotations
@@ -23,7 +29,9 @@ from uuid import UUID
 from peep import __version__
 from peep.shared.canonical import sha256_hex
 
-LOCKFILE_SCHEMA = "peep-lockfile/0.2"          # with section E (DR-062); 0.1 = before DR-062, no E
+LOCKFILE_SCHEMA = "peep-lockfile/0.3"          # with section E and the compliance pin (ADR-092)
+UNPINNED_SCHEMA = "peep-lockfile/0.2"          # with section E, no pin: the revision's profile is UNKNOWN (A-21)
+WITH_E = ("peep-lockfile/0.2", "peep-lockfile/0.3")   # 0.1 = before DR-062, no E
 GENERATOR_VERSION = f"peep {__version__}"
 
 
@@ -228,27 +236,46 @@ def write_header(c, tenant: UUID, revision: UUID) -> dict[str, Any]:
     from peep.revision import runtime
     pin_referenced_packages(c, tenant, revision)
     c.execute("DELETE FROM wp2.lockfile WHERE design_revision_id = %s", (revision,))      # cascades to section E
+    profile, level = own_profile(c, revision)
+    schema = LOCKFILE_SCHEMA if profile is not None else UNPINNED_SCHEMA
     generated_at = c.execute("SELECT date_trunc('microseconds', clock_timestamp())").fetchone()[0]
-    header = {"lockfile_schema": LOCKFILE_SCHEMA, "design_revision_id": str(revision), "generated_at": _iso(generated_at),
+    header = {"lockfile_schema": schema, "design_revision_id": str(revision), "generated_at": _iso(generated_at),
               "generator_version": GENERATOR_VERSION}
+    if profile is not None:
+        header |= {"compliance_profile": profile, "asil_level": level}
     secs = {**sections(c, revision), "E": runtime.current()}
     header["lockfile_hash"] = lockfile_hash(header, secs)
     c.execute("INSERT INTO wp2.lockfile (tenant_id, design_revision_id, lockfile_schema, generated_at, generator_version, "
-              "lockfile_hash) VALUES (%s,%s,%s,%s,%s,%s)",
-              (tenant, revision, LOCKFILE_SCHEMA, generated_at, GENERATOR_VERSION, header["lockfile_hash"]))
+              "lockfile_hash, compliance_profile, asil_level) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+              (tenant, revision, schema, generated_at, GENERATOR_VERSION, header["lockfile_hash"], profile, level))
     runtime.write(c, tenant, revision, secs["E"])                     # the hashed E is the stored E
     return {"header": header, **secs}
 
 
+def own_profile(c, revision: UUID) -> tuple[str | None, str | None]:
+    """The revision's own (profile, ASIL level): the variant's values when the draft was created (migration 0029), or
+    the values an APPROVER set on a revision created before 0029; (None, None) while UNKNOWN. Never the lockfile pin
+    and never the variant's current values. Call as ``peep_wp2``."""
+    row = c.execute("SELECT r.compliance_profile, r.asil_level, s.compliance_profile, s.asil_level "
+                    "FROM wp2.design_revision r LEFT JOIN wp2.revision_profile_set s ON s.design_revision_id = r.id "
+                    "WHERE r.id = %s", (revision,)).fetchone()
+    if row is None:
+        return None, None
+    return (row[0], row[1]) if row[0] is not None else (row[2], row[3])
+
+
 def stored_document(c, revision: UUID) -> dict[str, Any] | None:
     """The lockfile as stored: header row plus the current sections (None if no header exists)."""
-    row = c.execute("SELECT lockfile_schema, generated_at, generator_version, lockfile_hash FROM wp2.lockfile "
-                    "WHERE design_revision_id = %s", (revision,)).fetchone()
+    row = c.execute("SELECT lockfile_schema, generated_at, generator_version, lockfile_hash, compliance_profile, "
+                    "asil_level FROM wp2.lockfile WHERE design_revision_id = %s", (revision,)).fetchone()
     if not row:
         return None
     from peep.revision import runtime
     header = {"lockfile_schema": row[0], "design_revision_id": str(revision), "generated_at": _iso(row[1]),
-              "generator_version": row[2], "lockfile_hash": row[3].strip()}
+              "generator_version": row[2]}
+    if row[0] == LOCKFILE_SCHEMA:
+        header |= {"compliance_profile": row[4], "asil_level": row[5]}
+    header["lockfile_hash"] = row[3].strip()
     doc = {"header": header, **sections(c, revision)}
     e = runtime.stored(c, revision)
     if e is not None:

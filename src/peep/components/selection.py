@@ -839,6 +839,8 @@ class SelectionServiceImpl:
         revision = info.revision
         with as_module(c, "peep_wp4a"):
             wp4a_assign.editable(c, ctx, revision)                # frozen, If-Match (REVISION_CONFLICT), AI
+            with as_module(c, "peep_wp2"):
+                wp2.require_author(c, revision, ctx.actor.id, "applying a selection")          # A-30, A-38
         with as_module(c, "peep_wp5"):
             now = wp5_runs.snapshot(c, revision)
         if list(now) != [info.design_snapshot["input_snapshot_hash"], info.design_snapshot["plan_hash"]]:

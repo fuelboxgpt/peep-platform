@@ -1,18 +1,22 @@
-"""PH-05 contract lock through HTTP: the variant's compliance profile (built) and the locked WT-1 / WT-2 routes (501 until
-their work package builds them). Task PH-05-CONTRACT; FIXTURE data only."""
+"""PH-05 contract lock through HTTP: the variant's compliance profile. The WT-1 core and A1 routes are built and tested
+in tests/db/test_wp05_001_wt1_core.py (WP-05-001-CORE); the WT-2 standards routes in
+tests/db/test_wp05_002_standards_api.py. Mode B needs two people (A-19, A-22): ``two_people`` records them (FIXTURE).
+Task PH-05-CONTRACT; FIXTURE data only."""
 
 import uuid
 
 import pytest
 
-from .api_support import Stack
+from .api_support import Stack, two_people
 
 pytestmark = pytest.mark.db
 
 
 @pytest.fixture
 def stack(database):
-    return Stack(database, uuid.uuid4().hex[:6])
+    s = Stack(database, uuid.uuid4().hex[:6])
+    two_people(s)
+    return s
 
 
 def product(s: Stack) -> str:
@@ -47,18 +51,24 @@ def test_the_compliance_profile_changes_and_mode_b_to_a_needs_a_decision(stack):
     stack.call("PUT", f"/variants/{uuid.uuid4()}/compliance-profile", 404, json={"compliance_profile": "GENERAL_PE"})
 
 
-@pytest.mark.parametrize("method, path, body", [
-    ("GET", "/memberships", None),
-    ("GET", "/revisions/{r}/trace-links", None),
-    ("POST", "/revisions/{r}/trace-links", {"link_type": "DERIVES_FROM", "source_kind": "REQUIREMENT_REVISION",
-                                            "source_id": str(uuid.UUID(int=1)), "target_kind": "REQUIREMENT_REVISION",
-                                            "target_id": str(uuid.UUID(int=2))}),
-    ("GET", "/revisions/{r}/vmodel", None),
-    ("GET", "/revisions/{r}/reviews", None),
-    ("GET", "/revisions/{r}/approvals", None),
-    ("GET", "/standards", None),
-    ("GET", "/standards/iso26262/1.0.0", None),
-])
-def test_locked_routes_answer_not_implemented_until_built(stack, method, path, body):
-    p = stack.call(method, path.format(r=uuid.uuid4()), 501, json=body)
-    assert p["code"] == "NOT_IMPLEMENTED"
+# ------------------------------------------------------------------ A-06: RequirementOut.id (ADR-092 §2.6)
+def test_requirement_out_carries_its_entity_id(stack, database):
+    """RequirementOut.id is the platform.entity id of kind REQUIREMENT_REVISION in the requirement's revision, and every
+    requirement route returns the same id (review REV-PH-05-CONTRACT-A1-R1 FND-006)."""
+    import psycopg
+
+    from .test_api import draft
+    from .test_s2runa_api import REQ
+
+    s = stack
+    _, rev = draft(s)
+    created = s.call("POST", f"/revisions/{rev}/requirements", 201, json=REQ)
+    rid = str(uuid.UUID(created["id"]))
+    got = s.call("GET", f"/revisions/{rev}/requirements/{REQ['key']}", 200)
+    listed = s.call("GET", f"/revisions/{rev}/requirements", 200)["items"]
+    body = {k: v for k, v in REQ.items() if k != "key"} | {"rationale": "FIXTURE change"}
+    put = s.call("PUT", f"/revisions/{rev}/requirements/{REQ['key']}", 200, json=body)
+    assert got["id"] == put["id"] == rid and [r["id"] for r in listed] == [rid]
+    with psycopg.connect(database) as conn:                             # the superuser DSN of the test database
+        row = conn.execute("SELECT kind, design_revision_id::text FROM platform.entity WHERE id = %s", (rid,)).fetchone()
+    assert row == ("REQUIREMENT_REVISION", rev)

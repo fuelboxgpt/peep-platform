@@ -43,6 +43,18 @@ def require_draft(c, revision: UUID) -> str:
     return state
 
 
+def require_author(c, revision: UUID, user: UUID, what: str) -> None:
+    """A-30, A-38: in Mode B every content write of a revision — create, edit, tag, link, delete, in any module — needs
+    the AUTHOR role. APPROVAL_POLICY_VIOLATION (``details.required_roles`` ``["AUTHOR"]``) when the revision applies the
+    Mode B rules (``platform.revision_mode_b``) and the user's membership lacks AUTHOR; nothing in Mode A. Call inside
+    the writing transaction, as ``peep_wp2``, next to ``require_draft``."""
+    row = c.execute("SELECT platform.revision_mode_b(r.tenant_id, r.id) AND NOT platform.has_role(r.tenant_id, %s, 'AUTHOR') "
+                    "FROM wp2.design_revision r WHERE r.id = %s", (user, revision)).fetchone()
+    if row is not None and row[0]:
+        raise PortError("APPROVAL_POLICY_VIOLATION", f"{what} in Mode B needs the AUTHOR role (OWNER-ANSWERS-R1 A-30, A-38)",
+                        details={"required_roles": ["AUTHOR"]})
+
+
 def lock_for_run(c, revision: UUID, *, check: bool = True) -> tuple[str, int]:
     """(state, version) of a revision a calculation run may use, locked FOR SHARE so no edit or transition commits while
     the run reads its inputs. With ``check`` the state must allow a new run (``runnable``)."""

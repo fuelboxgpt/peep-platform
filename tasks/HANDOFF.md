@@ -1,10 +1,378 @@
 # PEEP handoff — start a new chat from here
 
-Last updated: 2026-12-16 (PR #74 PH-05-GOV merged into `main` at `caedc5e`; PH-05 stage plan and contract lock built
-on `task/PH-05-CONTRACT`).
+Last updated: 2026-12-18 ~15:00 IST. PH-05 stage review round 2 done: **PASS with Minors** (`tasks/PH-05/STAGE-REVIEW-R2.md`;
+no Blocker, no Major, 7 Minor FND-018 … FND-024). Owner answered Q-1 … Q-3 (2026-12-18, cloud chat): all (a). Next: PR `dev/PH-05` → `main` (owner merges), then `PH-05-STAGE-R2-FIX1`.
+The owner works in the cloud. Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-16 — PH-05 contract lock: ADR-090 APPROVED, PR #75 open (merge on green CI)
+## 0-now. State at 2026-12-18 ~15:00 IST: stage review R2 = PASS with Minors; owner answered Q-1 … Q-3
+
+**Start here (new cloud session).** Work from `fuelboxgpt/peep-platform`, branch `dev/PH-05` (head `1694618` or later).
+Cloud notes as in section 0-prev-fix-merged below.
+
+- Stage review R2 (independent `stage-reviewer`, Fable 5.2, worktree at `1694618`): R1 findings 14 CLOSED, 2 CLOSED by
+  owner decision (FND-004, FND-010), 1 PARTLY (FND-013 a: no review file in `tasks/PH-05-TESTGAP/`). Browser tests
+  `8 passed` against two real API processes; upgrade from `main` with real data verifies and replays; 49 planted
+  defects, 42 KILLED, 7 SURVIVED (built code right in every case; test gaps FND-019 … FND-021). Full suite not run to
+  the end in the cloud (two cores); rests on CI of PR #101.
+- New Minors: FND-018 (A-53 wording: built = writer of an ASIL **change**; record says "tag writer"), FND-019 … FND-021
+  (missing tests), FND-022 (stale PROPOSED words, N-09 in no register row, 0031 head comment, answers after A-59 only
+  in the fix round's DECISIONS.md, FIX1 STATUS.md), FND-023 (ten fix-round N-rows still PROPOSED), FND-024 (one vitest
+  failure under load, not reproduced).
+- The reviewer agent hit the Fable usage limit (resets 2026-12-21 20:30 IST) after writing the whole file; the file was
+  checked complete (sections 1 … 10) by the coordinator. Fable stage reviews are not possible before that time.
+
+Owner card (plain words in the review file, section 9):
+- Q-1 (FND-018): only an **ASIL change** makes the tag writer an author (recommended (a), records only) — or every tag
+  write (b: migration 0032 + service + tests).
+- Q-2 (FND-023): approve the fix round's remaining author decisions N-02, N-05 … N-08, N-10 … N-14 and
+  WP-05-001-CORE-FIX1 N-06 as built (recommended (a)).
+- Q-3: merge `dev/PH-05` → `main` now and do the Minors as one small follow-up task `PH-05-STAGE-R2-FIX1`
+  (recommended (a)), or that task first, then merge (b).
+
+**Owner answers 2026-12-18 (cloud chat, card options):** Q-1 **(a)** only an ASIL change makes the tag writer an
+author (as built; correct ADR-092 and row A-53 wording); Q-2 **(a)** approve as built N-02, N-05, N-06, N-07, N-08,
+N-10, N-11, N-12, N-13, N-14 of `tasks/PH-05-STAGE-R1-FIX1/DECISIONS.md` and WP-05-001-CORE-FIX1 N-06 (set APPROVED in
+the follow-up task); Q-3 **(a)** merge `dev/PH-05` → `main` now, Minors as one follow-up task. These go into
+`OWNER-ANSWERS-R1.md` (e.g. as A-60 … A-62) in `PH-05-STAGE-R2-FIX1`. Owner also approved pushing and merging PR #102.
+
+Next steps, in order:
+1. Q-3 (a): open the pull request `dev/PH-05` → `main` (owner approves opening; **the owner merges it**). Then
+   `PH-05-STAGE-R2-FIX1` (tests for FND-019 … FND-021, records FND-022, FND-023 statuses, Q-1 answer; plus 0032 if
+   Q-1 (b)) with a task review; no third stage-review round needed.
+   Q-3 (b): `PH-05-STAGE-R2-FIX1` on `dev/PH-05` first, then the `main` pull request.
+2. Then tooling task `OPS-002-CLOUD-RADAR` (section 0-prev-stage-r1).
+
+## 0-prev-fix-merged. State at 2026-12-18 ~05:15 IST: stage fix round merged; stage review R2 NOT started
+
+**Start here (new cloud session).** Work from `fuelboxgpt/peep-platform`, branch `dev/PH-05` (head `1694618` or later).
+Cloud working rule and test policy: section 0-prev-stage-r1 below (push at step boundaries, `STATUS.md`, one pull
+request per task, full suite only in CI). Cloud workspace notes: clone shallow (`--depth`); make a venv and
+`pip install -e '.[dev]'`; PostgreSQL 16 binaries in `/usr/lib/postgresql/16/bin` (throwaway cluster); Docker Hub is
+blocked, so the container `stack` job runs only in CI; Node and Chrome work for vitest and Playwright against local
+API processes (see `tasks/PH-05-STAGE-R1-FIX1/RESULT_r2.md` for the two-process e2e start). `gh` works through the REST
+API only (`gh api repos/...`), not GraphQL (`gh pr view` fails).
+
+Next steps, in order:
+1. **Stage review R2** (`tasks/PH-05/STAGE-REVIEW-R2.md`): a fresh `stage-reviewer` agent on `dev/PH-05`, checking that
+   R1's findings FND-001 … FND-017 are closed and the whole stage still holds. Owner rule for this phase: one fix round
+   and one review; any further round is put to the owner as a decision.
+2. If PASS (or PASS with Minors): open the pull request `dev/PH-05` → `main`. **The owner merges it.**
+3. Then tooling task `OPS-002-CLOUD-RADAR` (section 0-prev-stage-r1; owner chose: after the fix round).
+
+### What happened on 2026-12-18 (cloud session)
+
+- Owner answers: **A-52 = build the browser test** (recorded in `tasks/PH-05/OWNER-ANSWERS-R1.md`); fix round before
+  OPS-002. All further answers are in `tasks/PH-05-STAGE-R1-FIX1/DECISIONS.md` ("Owner answers" sections): N-01
+  (second app container on CI only for the two-person e2e), N-03, N-04, N-09 (iso26262 `source_ref` fixed in the next
+  package version), N-15 (`counts_now`), N-16 (`needed_for_release`), N-17 ("would not count for a Mode B release
+  check" wording) — all APPROVED; review r2 PR-006 recorded as known limit **OI-223** (drafts copied before 0031 do not
+  carry the parent's ASIL-change authorship; PH-05 test databases only).
+- Built (`tasks/PH-05-STAGE-R1-FIX1/`, RESULT_r1 … r3): `ui/e2e/ph05.spec.ts` (Mode A, Mode B with a second FIXTURE
+  person, SEooC); migration **0031** (ASIL writer is an author, `ASIL_CHANGED`; backfill skips REJECTED designs;
+  `auth_mode` recorded once); Mode B gate blocks on all 14 untracked kinds (A-54); additive API fields
+  `independent_now`, `counts_now`, `needed_for_release` sharing one rule with the release check, and UI marks;
+  `asil_basis` null while UNKNOWN; install command and guide fixes. Register rows OI-219 … OI-223, RC-205 … RC-208.
+- Independent task reviews: r1 REWORK (0031 backfill on REJECTED) → r2 ACCEPT_WITH_OBSERVATIONS → r3 (focused)
+  ACCEPT_WITH_OBSERVATIONS; files `REVIEW_claude_PH-05-STAGE-R1-FIX1_r{1,2,3}.md`. Commit `e01eaeb` ("wip N-17") lacks
+  its tests line (review r3 PR-012; history not rewritten).
+- Owner's dev database: after `docker compose up -d --build` it migrates to `0031`.
+- Next free IDs: migration 0032, OI-224, RC-209, ADR-096.
+- Lesson: a server restart of the cloud session stops background agents; reviewers should write their file as soon as
+  their validation runs are done.
+
+## 0-prev-stage-r1. State at 2026-12-17 night: stage review R1 = REWORK, owner answered all but Q-1; fix round NOT started
+
+**Start here (new session, cloud).** The owner continues in a new cloud chat, not on the Windows PC: "I want
+everything to on cloud not locally." Work from the GitHub repository `fuelboxgpt/peep-platform`, branch `dev/PH-05`.
+Run no test suite on the owner's PC; the full suite runs in CI on each pull request (about 10–25 minutes). In the
+cloud, run ruff and the task's own test files only.
+
+First steps of the new session, in order:
+1. If the records PR `task/PH-05-RECORDS-7` → `dev/PH-05` is still open and its CI is green, merge it.
+2. Ask the owner **Q-1 again** (A-52, not answered): build the PH-05 browser (e2e) test against the real server before
+   PH-05 goes to `main` (recommended), or waive it with a register row?
+3. Record A-53 … A-59 in the registers (`docs/architecture/registers/register_data.py`, then `build_registers.py`) and
+   set UI N-03, N-04, N-06, N-07 and FIX1 N-01 … N-05 to APPROVED (owner, 2026-12-17, A-57) in
+   `tasks/WP-05-003-UI/DECISIONS.md` and `tasks/WP-05-001-CORE-FIX1/DECISIONS.md`. Can go in the fix task's records.
+4. Build the fix round `PH-05-STAGE-R1-FIX1` (branch `task/PH-05-STAGE-R1-FIX1`, folder
+   `tasks/PH-05-STAGE-R1-FIX1/`, ADR-094 rule A) with the scope below; independent task review; merge on green CI.
+5. Stage review round 2 (`tasks/PH-05/STAGE-REVIEW-R2.md`), a fresh reviewer, on `dev/PH-05` after the fix merges.
+   Owner rule for this phase: one fix round and one review; any further round is put to the owner as a decision.
+6. If PASS (or PASS with Minors): open the pull request `dev/PH-05` → `main`. **The owner merges it.**
+
+### Working rule for cloud sessions (owner, 2026-12-17, in chat)
+
+So the owner can follow cloud work on the Control Tower without extra CI runs:
+
+1. Push the task branch `task/<ID>` at each **step boundary** (built, tests pass, review written), not on a timer.
+   CI runs only on pull requests and on `main` (`.github/workflows/ci.yml`), so these pushes start no CI run.
+2. Keep `tasks/<ID>/STATUS.md` (5–10 lines: current step, last update in IST, tests run, blockers, next step) and
+   update it **only in the commits of those pushes**, never as commits of its own.
+3. Open the pull request **once**, when the task is ready for review or merge; CI then runs once on the finished work.
+   No draft pull requests at the start (each push to an open pull request costs a CI run of 10–25 minutes).
+
+The owner's PC runs `git fetch` every 30 minutes (Windows scheduled task "PEEP git fetch"), which brings every pushed
+branch in as `origin/task/<ID>`. The Control Tower does not show those branches yet; see `OPS-002-CLOUD-RADAR`.
+
+### Tooling task `OPS-002-CLOUD-RADAR` (owner, 2026-12-17: do it; ADR-093 stream, cut from and merged into `main`)
+
+Recommended as the first task of the cloud session, before or alongside `PH-05-STAGE-R1-FIX1` (no shared files).
+Make the Control Tower (`tools/orchestrator/`) fit cloud work:
+
+| Keep | Change | Drop or hide |
+|---|---|---|
+| Records from the integration branch (task list, roadmap, reviews, registers, recorded plan); Human Gate sign-offs | Live radar reads remote task branches `origin/task/*` with a commit in the last N hours: last commit time and message, and their `STATUS.md`; open pull requests and their CI checks through `gh` (one call per refresh) | Local-session parts (transcript tokens, uncommitted worktree changes): empty while work runs in the cloud; keep as an optional section for local work |
+
+Rules of the page stay: read-only, never fetch / commit / push / merge. Branch `task/OPS-002-CLOUD-RADAR`, folder
+`tasks/OPS-002-CLOUD-RADAR/`, pull request into `main` (the owner merges `main` pull requests, ADR-093 §2). Token and
+cost figures of cloud sessions are not readable from the PC; the owner reads them on the claude.ai usage page.
+
+### What happened on 2026-12-17 evening (this session)
+
+- Merged into `dev/PH-05`: PR #95 (records), PR #96 `PH-05-TESTGAP` (S12 / S18 tests; both planted defects now
+  killed), PR #98 `PH-05-RECORDS-6` (A-41 … A-51, ADR-094 naming rule, ADR-095 install roles), PR #97
+  `WP-05-001-CORE-FIX1` (head `52fc5d0`; `python -m peep.identity.install roles --roles ...`, migration 0030 with
+  `role_change` type `INSTALL_ROLES`; task review R1 PASS with Minors, file
+  `tasks/WP-05-001-CORE-FIX1/REV-WP-05-001-CORE-FIX1-R1.md`, carried in RECORDS-7).
+- Hands-on testing: the owner's local stack was current; `python -m peep.knowledge.standards` published
+  `iso26262@1.0.0` and `aspice@1.0.0` into the owner's dev database (so `GET /standards` is no longer empty there). The
+  coordinator ran `python -m peep.identity.install administrator --account-kind PERSON` on the owner's dev database:
+  the local account holds ADMINISTRATOR. That showed the single-user role gap fixed by FIX1. The coordinator could not
+  sign in to the app (the sign-in needs the owner's install key) and handed the owner a click-through checklist; **no
+  UI flow was seen by the coordinator.** The app runs on port **8080**; 8090 is the Control Tower.
+- To get migration 0030 on the owner's dev database: `docker compose up -d --build`, then
+  `docker exec peep-platform-app-1 python -m peep.identity.install roles --roles ADMINISTRATOR,AUTHOR,REVIEWER,APPROVER`.
+  Mode B still cannot be switched on locally (`MODE_B_NEEDS_TWO_MEMBERS`; A-58: by design at PH-05 exit).
+- Stage review R1 (`tasks/PH-05/STAGE-REVIEW-R1.md`, review branch content carried in RECORDS-7): **REWORK** —
+  1 Blocker, 3 Major, 13 Minor. Held: migrations 0029/0030 forward-only, one head `0030`; upgrade from `main` with real
+  data verifies and replays; Mode A golden vectors unchanged; no RELEASE freeze can pass today (P9 not built).
+  Probes and 26 planted defects (20 killed, 6 survived); 12 further plants not run (owner stopped local runs).
+
+### Fix round `PH-05-STAGE-R1-FIX1` — scope from the owner's answers (A-53 … A-59)
+
+| Item | Finding | What to build |
+|---|---|---|
+| 1 | FND-001 Blocker (Q-1 **open**) | Only if the owner says build: a PH-05 e2e spec under `ui/e2e/` against the real server (CI job `stack`/`ui`); WP-05-003-UI N-05 then decided. Otherwise a waiver register row. |
+| 2 | FND-002 Major (A-53) | The writer of an ASIL set / lowering (tag-change record) counts as an author of the item: cannot be the independent reviewer or the approver. Migration 0031 + service change + tests. One person may still hold reviewer, approver and safety-manager roles. |
+| 3 | FND-003 Major (A-54) | Mode B gate: block release while any content of the 14 kinds without a change producer exists in the design (not only tagged items / link sources, `vmodel.py:160-180`). One condition + test. |
+| 4 | FND-004 Major (A-55) | Not built now: register row (next phase); correct the `standards.py:12` docstring ("WT-1 calls it at freeze" is untrue). |
+| 5 | FND-007 Minor (A-56) | Record `platform.user_account.auth_mode` once (trigger in migration 0031) + test. |
+| 6 | FND-005 | UI reads `flagged_for_review` (A-32); assumptions card not hidden wrongly (`ui/src/api.ts:246`, `VModel.tsx:72`). |
+| 7 | FND-006 | Test for the reachable A-26 check in `install_roles` (`rbac.py:194`; pre-0029 Mode B variant, TC-PLT-517 setup); correct FIX1 N-06 and ADR-095:50 rationale. |
+| 8 | FND-008 | Clearer message when `roles` runs before `administrator` on a pre-0029 install, or one sentence in the install guide. |
+| 9 | FND-009 | ADR-092 :220 and :231 stale after 0030. |
+| 10 | FND-010 | `packages/standards/iso26262.v2018.json:188` cites `STAGE_PLAN.md:32` (now :34); package is hash-pinned — decide whether to republish or note. |
+| 11 | FND-011 | `asil_basis` ASSIGNED while ASIL level UNKNOWN (`vmodel.py:101-106`). |
+| 12 | FND-012 | Install guide line 94 (audit event) vs `install_administrator`. |
+| 13 | FND-013 | Records: ADR-091 status text after A-13; install guide adds the `python -m peep.knowledge.standards` step; A-58 sentence in the install guide. |
+| 14 | FND-014 … FND-017 | Tests for surviving planted defects M02, M03, M14, M18 (an `account_kind = 'AI'` account), M21, M23. |
+
+### Lessons of this session (add to `tasks/PH-05/SESSION-REPORT-2026-12-17.md` §6 if wanted)
+
+- Local agents ran their tests on the owner's PC (throwaway postgres containers): a stage review took ~1.5 h and
+  slowed the PC. The owner now wants all work in the cloud.
+- The shared venv `C:\PEEP\peep-platform\.venv` imports `peep` from the main checkout, not from a worktree: worktree
+  tests need `PYTHONPATH=<worktree>/src`. (Irrelevant in the cloud, where the checkout is the code under test.)
+- Check approved ADRs before offering an ID: A-42 clashed with ADR-093 and was withdrawn (A-51).
+
+### Local leftovers on the owner's PC (only for a later local session)
+
+- Worktree `C:\PEEP\worktrees\wt-stage-r1` (branch `task/PH-05-RECORDS-7`): remove after RECORDS-7 merges
+  (`git worktree remove C:\PEEP\worktrees\wt-stage-r1`).
+- Scratch files of this session (probe scripts, planted-defect results) in the session scratchpad; safe to delete.
+
+## 0-prev-records6. State at 2026-12-17 ~18:30 IST: all PH-05 task PRs merged into `dev/PH-05` (head `ad41fa8`); stage review NOT done
+
+- Merged into `dev/PH-05`: PR 85 WP-05-002 standards, PR 87 dashboard fix, PR 84 amendment A1 (ADR-092), PR 92 and 94
+  records, PR 90 WP-05-001 core (3 review rounds, owner answers A-01..A-40 built), PR 83 WP-05-003 UI (fix round 3, owner
+  chose "merge now" without a third review). Dashboard shows WT-1, WT-2, WT-3 at 100%.
+- Stage review R1 was started and then STOPPED by the owner (no review file written). Owner order (A-49): it runs
+  after `WP-05-001-CORE-FIX1` and `PH-05-TESTGAP` are merged into `dev/PH-05`. Then run `stage-reviewer` (fable) on
+  `dev/PH-05`, round 1, in a fresh worktree; fix rounds if REWORK (IDs `PH-05-STAGE-R1-FIX<n>`, ADR-094); then the pull
+  request `dev/PH-05` to `main` (owner merges).
+- Update 2026-12-17 evening (PH-05-RECORDS-6). Owner answers A-41 … A-51 are in `tasks/PH-05/OWNER-ANSWERS-R1.md`:
+  - D-12 (A-41): the S5 items stay PLANNED under S5; PH-05 is its own phase.
+  - WT-4 ID (A-42 withdrawn, A-51): WT-4 = `OPS-001-DASHBOARD` (ADR-093).
+  - Naming rule A (A-43): recorded as ADR-094.
+  - The PROPOSED N-decisions of WP-05-001 and WP-05-003 (A-44): APPROVED as built.
+  - The 14 content kinds without a change producer, and UI Q-3 / Q-4 (A-45, A-46): a next-phase work package
+    (`OI-213`). PH-05 closes with Mode B release blocked (A-34).
+  - S12 / S18 tests (A-47): `PH-05-TESTGAP`, merged (PR #96).
+  - Single-user install roles (A-48, A-50; ADR-095, migration 0030): `WP-05-001-CORE-FIX1`, PR #97, in review.
+- Still open: `GET /standards` is empty until `python -m peep.knowledge.standards` runs; two `test_ops_ci_timeout`
+  cases fail only on the Windows box; builder choices N-01 … N-06 of `WP-05-001-CORE-FIX1` are PROPOSED.
+- Full findings, decisions, time breakdown and lessons: `tasks/PH-05/SESSION-REPORT-2026-12-17.md`. Owner answers:
+  `tasks/PH-05/OWNER-ANSWERS-R1.md`. Decisions list: `tasks/WP-05-001-CORE/DECISIONS.md`, `tasks/WP-05-003-UI/DECISIONS.md`.
+- Local app: the dev stack (`peep-platform-app-1`, `peep-platform-db-1`) is the owner's; after `git pull` it needs a
+  rebuild/restart to serve the new code (port 8090). Migration 0029 was amended in place by the fix rounds.
+- Cleanup done 2026-12-17: all task/review worktrees removed (the main checkout is the only one); merged local
+  branches deleted; the review scratch containers removed.
+- Traps: CI shard 1 once timed out on `tests/db/test_ui01b_api.py::test_tenant_and_system_copies_are_listed_once_and_page_fully`
+  (shared standards table); a re-run passed. Regenerate `PEEP_Registers.xlsx` with `build_registers.py` on any binary conflict.
+
+## 0-prev-wave2. State at 2026-12-16 night — round-1 reviews done, owner answered, fixes and amendment A1 in flight
+
+**Start here.** New chat: "Read `tasks/HANDOFF.md` section 0-now and continue." First step of that chat: merge the
+handoff pull request (`task/PH-05-HANDOFF-2` → `dev/PH-05`) if its CI is green and it is still open. Then check each
+open pull request below with `gh pr checks <n>` and work through part D.
+
+The rules in force are ADR-091: the agent merges a task branch into `dev/PH-05` after an independent review passes
+and CI is green; the owner merges `dev/PH-05` into `main`. The owner's answers to the round-1 reviews are
+`tasks/PH-05/OWNER-ANSWERS-R1.md` (A-01 … A-16).
+
+A session can start another session only on the owner's own words in that chat. Anything started on an automated
+event shows up as a card for the owner to click.
+
+### A. Work packages and open pull requests
+
+| WP (was) | Branch / worktree | Round-1 review | Now | Next |
+|---|---|---|---|---|
+| `WP-05-001-CORE` (WT-1) | `task/WT-1-CORE`, `C:\PEEP\worktrees\wt-1`, local only | `tasks/WT-1/REV-WT-1-R1.md` (`ee6637c`): REWORK, 3 Blocker / 7 Major / 3 Minor | waiting on amendment A1 | after A1 merges: fix round 1 (opus) with A-01…A-06, move records to `tasks/WP-05-001-CORE/`, PR, review R2 |
+| `WP-05-002-STANDARDS` (WT-2) | `task/WT-2-STANDARDS`, `wt-2`, **PR #85** | `…/REV-WP-05-002-R1.md`: REWORK, 0 / 3 / 8 | fix round 1 done (`RESPONSE_r1.md`), PR #85 CI running | review R2 (card `task_7a99d3a7`); merge first of the three |
+| `WP-05-003-UI` (WT-3) | `task/WT-3-UI`, `wt-3`, **PR #83** | `…/REV-WT-3-R1.md`: REWORK, 0 / 3 / 7 | fix round 1 done; CI `ui` job green (vitest 151/151 on Node 22); full suite was still running | a second fix pass for A-02 / A-06 once A1 merges, then review R2; merge last (its end-to-end tests need WP-05-001) |
+| Contract amendment A1 (ADR-092 expected) | `task/PH-05-CONTRACT-A1`, **PR #84** | — | drafted (A-01…A-06), CI running | independent review (card `task_b13aace9`), then merge; this unblocks WP-05-001 |
+| Dashboard / Control Tower (WT-4) | merged (#76, #77); review in `tasks/WT-4-DASHBOARD/REV-WT-4-DASHBOARD-R1.md` (PR #80, merged) | REWORK, 0 / 2 / 6 | fix not started | fix round 1 (card `task_2e5bb9ce`, sonnet): review filing per A-08, then review R2 (opus) |
+
+Merged today: #78 (handoff), #80 (dashboard review), #81 (ADR-091), #82 (owner answers).
+
+### B. Known traps
+
+- **Use `PYTHONPATH=src`** for every pytest run in a worktree. Without it, the shared `.venv` has an editable install
+  of `C:\PEEP\peep-platform\src` and tests the main checkout's code.
+- **Use `.venv\Scripts\python.exe`.** The default Python has no pytest. Regenerating the registers needs `openpyxl`;
+  the ADR-091 session used `C:\Program Files\Python39\python`.
+- **Two cases fail only on this computer:** `tests/contracts/test_ops_ci_timeout.py`
+  (`test_a_hung_test_fails_with_a_traceback_instead_of_hanging`). CI passes them. The local `tests/contracts` plus
+  `tests/golden` run takes about 19 minutes.
+- **`git push` from a sub-session can be refused** by the permission check. The coordinating session pushes after the
+  owner's yes. The owner said yes for WT-2 on 2026-12-16.
+- **Records-only scope is wider than the brief assumed:** `register_data.py` is under `docs/`, so CI classes it as
+  records-only and runs no full suite.
+- **The Control Tower still mis-files worktree reviews** (dashboard FND-001 and FND-002) until its fix round merges.
+
+### C. Owner answers of 2026-12-16 (chat), beyond A-01 … A-12
+
+- **A-13:** ADR-091 states the six working rules and the test policy as the owner meant them. It is merged.
+- **A-14:** the WT-2 push was approved.
+- **A-15:** Opus and Fable rank as the **same tier** for "reviewer tier ≥ author tier". ADR-089's model rule still
+  needs this line: a records task.
+- **A-16:** the dashboard fix runs now, in parallel.
+
+### D. Next steps, in order
+
+1. Start or check the three cards: the WP-05-002 R2 review, the A1 review and the dashboard fix.
+2. **A1:** review passes and CI is green → merge #84. Then start the WP-05-001-CORE fix round (opus), in `wt-1`. First
+   merge `origin/dev/PH-05` into it. The brief is findings FND-001 to FND-013 of the R1 review plus A-01 to A-06.
+3. **WP-05-002:** R2 passes and CI is green → merge #85 (first of the three).
+4. **WP-05-001:** fix round 1, then PR, then review R2, then merge (second).
+5. **WP-05-003:** fix pass for A-02 / A-06, then review R2. The R2 reviewer runs the planted-defect check through a
+   draft PR (see `tasks/WP-05-003-UI/RESPONSE_r1.md` §3). Then merge (third).
+6. **Dashboard:** fix round 1, then review R2, then merge.
+7. **Records, in parallel:**
+   - add A-15 to ADR-089's model rule;
+   - `LEGACY_MAP` and its contract test (ADR-089 (3));
+   - bring `tools/dashboard/status.py` up to date for PH-05 (D-12 needs the owner's answer on which S5 items belong
+     to PH-05).
+8. Stage review of PH-05 (`stage-reviewer`), then the PR `dev/PH-05` → `main` for the owner.
+
+## 0-prev-wave. State at 2026-12-16 evening — PH-05 wave built, reviews and merges into `dev/PH-05` pending
+
+(Superseded by 0-now above; kept for its rules, test policy and model table, now registered as ADR-091.)
+
+### A. Where everything is
+
+| Item | State |
+|---|---|
+| `main` | `01b7597` — PH-05-GOV (#74) and PH-05-CONTRACT (#75) merged. Nothing else of PH-05 is on `main`. |
+| `dev/PH-05` (integration branch) | `398aa58` — holds WT-4 dashboard, PR #76 and PR #77 (both merged by the owner, CI green, **no independent review**) |
+| `C:\PEEP\peep-platform` | on `dev/PH-05`, clean, pulled to `398aa58` |
+| WT-1 `C:\PEEP\worktrees\wt-1`, `task/WT-1-CORE` | built, result report `tasks/PH-05/WT-1-RESULT.md`; **local only (not pushed)**, 6 commits behind `dev/PH-05`, no review, no pull request |
+| WT-2 `wt-2`, `task/WT-2-STANDARDS` | same: built, `tasks/WP-05-002-STANDARDS/RESULT_r1.md`, local only, no review, no pull request |
+| WT-3 `wt-3`, `task/WT-3-UI` | same; its last commit records lint passing and vitest blocked by Node 20.11 |
+| WT-4 `wt-4` | free: on `task/PH-05-HANDOFF` (this file). Dashboard work is finished and merged. |
+| Control Tower | `python tools\orchestrator\server.py` from `C:\PEEP\peep-platform` → `http://127.0.0.1:8090`; restart it after a pull |
+
+Open points carried forward (details in `tasks/PH-05/WT-4-RESULT.md`): D-8 no completed local full-suite run on
+Windows (one run stopped at about 66 % after 55 minutes); D-11 two `tests/contracts/test_ops_ci_timeout.py` cases fail
+on this Windows computer on unchanged code, CI passes them; D-9 `status.py` names `OD-06` without listing it; D-12
+`tools/dashboard/status.py` still describes S5 as "Hardening and migration" and as not started.
+
+### B. Working rules the owner stated on 2026-12-16 (in chat) — registered as ADR-091
+
+These change `tasks/PH-05/STAGE_PLAN.md` (3) and ADR-089 (owner answer Q4 a: "owner approves PR and merge"). A
+records task must register them as **ADR-091** (next free number) and as a row in `register_data.py`; until then this
+section is the only record. Owner's words, condensed:
+
+1. **One integration branch per phase** (`dev/PH-05`). It is merged into `main` only when the phase is complete,
+   **by the owner**.
+2. **One branch per task.** A task branch is merged into the integration branch **by the agent**, once the task is
+   complete, independently reviewed and tested. No owner approval per task merge.
+3. **Independent review and merge happen by default**, started by the agent in a fresh agent or session — the owner
+   is not asked first. Author ≠ reviewer stays (DR-061, I3).
+4. **Models** are chosen per task (ADR-089 (5)); the agent proposes or picks.
+5. **Parallel wherever files do not overlap.**
+6. **Sessions stay short:** one task per session. When a session grows long, the agent writes this section anew and
+   suggests a new chat. Every session follows this.
+
+What the owner still decides: merging `dev/PH-05` into `main`, decisions on scope, standards and safety content,
+anything marked APPROVED, contract amendments, and every UNKNOWN.
+
+### C. Test policy — owner answered **yes, CI is enough** (2026-12-16, in chat); amends DR-087, registered as ADR-091
+
+Today DR-087 asks for the full suite locally before every code commit. On the owner's Windows computer that is not
+practical (D-8). The owner accepted this on 2026-12-16; register it with section B in ADR-091 (DR-087 and the
+"Tests before every commit" rule in `CLAUDE.md` then need the matching edit). Until that is registered, say in each
+commit message which tests ran:
+
+| When | What runs | Where |
+|---|---|---|
+| While building, before each commit | ruff, and the test files of the task's own area | local, minutes |
+| Records-only commit | as today: `tests/contracts`, `tests/golden`, `status.py` | local / CI |
+| Pull request into `dev/PH-05` | **the full suite** | CI on GitHub (about 10 minutes, in parallel, not on the owner's computer) |
+| `dev/PH-05` into `main` at phase end | full suite again, plus the stage review | CI |
+
+The integration branch does not remove tests; it moves the expensive run to one place per task (the pull request)
+and keeps `main` always working. CI is not dropped: the three worktrees were built against mocks and
+locked contracts, and the first real proof that they work together is the full suite on `dev/PH-05`.
+
+### D. Next steps, in order (what can run in parallel is marked)
+
+1. **Reviews, three sessions in parallel** — one per worktree, each a fresh session started inside that worktree
+   folder, skill `peep-i3-reviewer`, model **fable** (each worktree carries Mode B rules; ADR-089 (5)). Output:
+   `REV-<ID>-R1.md` with findings. A reviewer never fixes.
+2. **Fix rounds, in parallel** — the author's tier fixes Blocker and Major findings in the same worktree, then a
+   second review round by the reviewer (maximum 3 rounds, DR-061).
+3. **Merges, one after another: WT-2 → WT-1 → WT-3.** For each: merge `dev/PH-05` into the task branch (it is 6
+   commits behind; those commits touch only `tools/orchestrator/`, its test file and `tasks/`), push, pull request
+   into `dev/PH-05`, CI green, agent merges. WT-1 after WT-2 is in; WT-3 after WT-1 is in (its end-to-end tests need
+   WT-1's routes). When WT-1 or WT-2 builds a locked route, the 501 marker leaves `ROUTE_MAP` (stage plan (1)).
+4. **Records, parallel to 1–3, no file overlap:** ADR-091 for sections B and C, with the DR-087 and `CLAUDE.md` edits; `LEGACY_MAP` and its
+   contract test (ADR-089 (3)); `tools/dashboard/status.py` brought up to date for PH-05 (D-12 needs the owner's
+   answer on which recorded S5 items still belong to PH-05).
+5. **Independent review of the dashboard** (#76, #77, already merged) — owed; model opus (Mode A, tooling).
+6. **Stage review** of PH-05 (`stage-reviewer`, fable) after the three merges, then the pull request
+   `dev/PH-05` → `main` for the owner.
+
+### E. Model per kind of work (ADR-089 (5); reviewer tier ≥ author tier)
+
+| Work | Model |
+|---|---|
+| WT-1 fixes: database, RBAC, state machines | opus |
+| WT-2 fixes: contract-bound JSON content and tests | sonnet |
+| WT-3 fixes: UI | fable (owner assignment in the stage plan) |
+| Every independent review that covers a Mode B rule (WT-1, WT-2, WT-3); stage planning; stage review | fable |
+| Dashboard review, Mode A task reviews | opus |
+| Records, registers, handoff, status.py | sonnet |
+
+### F. Session practice
+
+- One task per session, started in that task's worktree folder (the radar matches a session to its folder).
+- At the end of a task, or when the chat is long: rewrite section 0-now here, commit it as records, and tell the
+  owner to start a new chat from it.
+- Never report a test run that did not finish as passed; never merge with a red check.
+
+## 0-prev-contract. State at 2026-12-16 — PH-05 contract lock: ADR-090 APPROVED, PR #75 open (merge on green CI)
 
 - **Owner, 2026-12-16** (`tasks/PH-05-CONTRACT/DECISIONS.md`): ADR-090 Q-1…Q-4 all **yes** → ADR-090 **APPROVED**
   (direct 1-hop suspect marking, no transitive cascade). PR #75 = `task/PH-05-CONTRACT`, Auto-fix on.

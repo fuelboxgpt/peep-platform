@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "about": "The one mapping of the Control Tower (tools/orchestrator): task ID, work-package ID, roadmap node, phase, branches, worktrees, records folders and title. Kept by hand. `records` names the files that are the record of a task without a folder under tasks/. It holds names only: no status, no percentage, no verdict (those are computed from git and the records). An ID is entered here only when a record assigns it; `source` says which. Tasks of PH-00 to PH-04 (S0 to S4) are not listed: their folder name under tasks/ is their ID (ADR-089 section 3). Fix rounds and review rounds are not listed either: a branch or folder named <alias>-FIX<n>, <alias>-R<n>, rev/<alias>[-R<n>] or REV-<alias>-R<n> is a subtask of the task that owns <alias>.",
+  "phases": {
+    "PH-00": "S0", "PH-01": "S1", "PH-02": "S2", "PH-03": "S3", "PH-04": "S4",
+    "PH-05": "S5", "PH-06": "S6", "PH-07": "S7", "PH-08": "S8", "PH-09": "S9"
+  },
+  "tasks": [
+    {
+      "id": "PH-05", "kind": "stage", "phase": "PH-05",
+      "title": "PH-05 stage plan and integration branch",
+      "branches": ["dev/PH-05"], "folders": ["PH-05"],
+      "source": "tasks/PH-05/STAGE_PLAN.md (ADR-090); ADR-091 rule 1"
+    },
+    {
+      "id": "PH-05-GOV", "phase": "PH-05",
+      "title": "Governance · ADR-089",
+      "folders": ["PH-05-GOV"],
+      "source": "tasks/PH-05-GOV/ (ADR-089)"
+    },
+    {
+      "id": "PH-05-CONTRACT", "phase": "PH-05",
+      "title": "Contract lock · migrations 0026–0028 · ADR-090",
+      "folders": ["PH-05-CONTRACT"],
+      "source": "tasks/PH-05-CONTRACT/ (ADR-090)"
+    },
+    {
+      "id": "PH-05-CONTRACT-A1", "phase": "PH-05",
+      "title": "Contract amendment A1",
+      "branches": ["task/PH-05-CONTRACT-A1"], "folders": ["PH-05-CONTRACT-A1"],
+      "source": "tasks/HANDOFF.md 0-now part A; owner answers A-01 to A-06"
+    },
+    {
+      "id": "PH-05-ADR-091", "phase": "PH-05",
+      "title": "ADR-091: working rules and test policy from PH-05",
+      "branches": ["task/PH-05-ADR-091"], "folders": [],
+      "records": ["docs/adr/ADR-091-PH05-WORKING-RULES-AND-TEST-POLICY.md"],
+      "source": "docs/adr/ADR-091-PH05-WORKING-RULES-AND-TEST-POLICY.md"
+    },
+    {
+      "id": "WP-05-002-STANDARDS", "wp_id": "WP-05-002-STANDARDS", "node": "WT-2", "phase": "PH-05",
+      "title": "Standards packages (ISO 26262, ASPICE)",
+      "branches": ["task/WT-2-STANDARDS"], "worktrees": ["wt-2"],
+      "folders": ["WP-05-002-STANDARDS", "WP-05-002", "WT-2-STANDARDS", "WT-2"],
+      "source": "tasks/PH-05/OWNER-ANSWERS-R1.md A-08; tasks/PH-05/STAGE_PLAN.md (ADR-090)"
+    },
+    {
+      "id": "WP-05-001-CORE", "wp_id": "WP-05-001-CORE", "node": "WT-1", "phase": "PH-05",
+      "title": "Compliance core: trace, suspect links, reviews",
+      "branches": ["task/WT-1-CORE"], "worktrees": ["wt-1"],
+      "folders": ["WP-05-001-CORE", "WP-05-001", "WT-1-CORE", "WT-1"],
+      "source": "tasks/PH-05/OWNER-ANSWERS-R1.md A-08; tasks/PH-05/STAGE_PLAN.md (ADR-090)"
+    },
+    {
+      "id": "WP-05-003-UI", "wp_id": "WP-05-003-UI", "node": "WT-3", "phase": "PH-05",
+      "title": "Product UI: mode selector, V-model board",
+      "branches": ["task/WT-3-UI"], "worktrees": ["wt-3"],
+      "folders": ["WP-05-003-UI", "WP-05-003", "WT-3-UI", "WT-3"],
+      "source": "tasks/PH-05/OWNER-ANSWERS-R1.md A-08; tasks/PH-05/STAGE_PLAN.md (ADR-090)"
+    },
+    {
+      "id": "OPS-001-DASHBOARD", "wp_id": "OPS-001-DASHBOARD", "node": "WT-4", "phase": "CROSS-PHASE",
+      "title": "Control Tower dashboard",
+      "aliases": ["WT-4-DASHBOARD"],
+      "branches": ["task/WT-4-DASHBOARD"], "worktrees": ["wt-4"],
+      "folders": ["WT-4-DASHBOARD"],
+      "source": "docs/adr/ADR-093-OPS-TOOLING-STREAM.md (owner, 2026-12-17); owner request of 2026-12-16; not in the ADR-090 stage plan",
+      "note": "Cross-phase tooling stream (ADR-093). The earlier name WT-4-DASHBOARD, its branches and its records folders stay as aliases; nothing is renamed."
+    }
+  ]
+}

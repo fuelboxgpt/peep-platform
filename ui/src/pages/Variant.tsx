@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { get, getAll, send, type Product, type Revision, type Variant } from "../api";
 import { Crumbs, ErrorBox, FixtureBadge, StateBadge, useLoad, when } from "../common";
+import { ModeSwitcher } from "../components/ph05/ModeSwitcher";
+import { ModeBadge } from "../components/ph05/shared";
 import { href } from "../route";
 
 export function VariantPage({ id }: { id: string }) {
@@ -36,7 +38,10 @@ export function VariantPage({ id }: { id: string }) {
         {product.data && <a href={href.product(product.data.product_id)}>{product.data.product_code}</a>}
       </Crumbs>
       <ErrorBox error={variant.error} />
-      {variant.data && <h1>Variant {variant.data.variant_code}</h1>}
+      {variant.data && <h1>Variant {variant.data.variant_code}{" "}
+        <ModeBadge profile={variant.data.compliance_profile} asil={variant.data.asil_level} /></h1>}
+      {/* PH-05 (WT-3): Mode A / Mode B switcher with the ASIL level (ADR-089 §4, ADR-090) */}
+      {variant.data && <ModeSwitcher key={variant.data.variant_id} variant={variant.data} onChanged={variant.reload} />}
       <h2>Designs</h2>
       <p className="muted small">Each design is a revision of this variant. Only one draft can be open at a time; a frozen design
         can be the starting point of the next one.</p>
@@ -44,7 +49,7 @@ export function VariantPage({ id }: { id: string }) {
       {revisions.data && revisions.data.length === 0 && <p className="muted">No designs yet.</p>}
       {revisions.data && revisions.data.length > 0 && (
         <div className="hscroll"><table className="list">
-          <thead><tr><th>Design</th><th>State</th><th>Version</th><th>Created</th><th>Data</th></tr></thead>
+          <thead><tr><th>Design</th><th>State</th><th>Version</th><th>Created</th><th>Data</th><th>V-model</th></tr></thead>
           <tbody>
             {revisions.data.map((r) => (
               <tr key={r.revision_id}>
@@ -56,6 +61,9 @@ export function VariantPage({ id }: { id: string }) {
                   {r.packages.length === 0 ? <span className="muted small">no packages pinned yet</span>
                     : <span className="small">{r.packages.length} package{r.packages.length === 1 ? "" : "s"}</span>}
                   {r.fixture && <> <FixtureBadge /></>}
+                </td>
+                <td className="small">
+                  <a href={href.vmodel(r.revision_id)}>Stage board</a> · <a href={href.reviews(r.revision_id)}>Reviews</a>
                 </td>
               </tr>
             ))}
