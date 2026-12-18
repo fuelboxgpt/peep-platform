@@ -97,7 +97,7 @@ def reviews_for(tid):
 def ist(ts):
     if not ts:
         return None
-    return dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(IST).strftime("%Y-%m-%d %H:%M")
+    return dt.datetime.fromisoformat(ts).astimezone(IST).strftime("%Y-%m-%d %H:%M")
 
 
 def work_rows():

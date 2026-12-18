@@ -48,4 +48,5 @@ Then hand over: the branch, the head commit, and the result report path. Do not 
 
 - Before hand-over, self-check every item of `tasks/LESSONS.md` that applies to your change and say in RESULT which you checked.
 - Records (task records, register rows, HANDOFF line, `tools/dashboard/plan.json`) go in the same pull request as the code; no separate records-only PR.
+- First command in your worktree: `git config core.hooksPath .githooks` (pre-commit runs ruff as CI does). Never `--no-verify`.
 - Run only the tests of your own area locally; the full suite runs in CI.
