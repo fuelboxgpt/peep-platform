@@ -1,0 +1,1235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://peep.local/contracts/schemas/domain/mcu_catalogue.schema.json",
+  "title": "MCU catalogue package file (DRAFT 0.1.0, task S7-CAT)",
+  "description": "MCU_CATALOGUE knowledge package (Rev 3.0 J.2, MM-04.09, content owner MOD-10): one MCU family as versioned, hash-pinned data, loaded into wp2.package_version (package_type MCU_CATALOGUE). Files live under packages/mcu/. Every fact is {value, prov} or {unknown: true}; every row carries prov, which is either label FIXTURE (test data, never a vendor number) or source {document, revision, section}. A value that is neither given nor FIXTURE is UNKNOWN and never defaulted (CLAUDE.md). Field set NEW (S7-CAT), PROPOSED.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "package",
+    "version",
+    "package_type",
+    "change_class",
+    "label",
+    "family",
+    "devices"
+  ],
+  "properties": {
+    "package": {
+      "type": "string",
+      "pattern": "^mcu\\.[a-z][a-z0-9_]{0,40}$"
+    },
+    "version": {
+      "$ref": "../common/ids.schema.json#/$defs/semver"
+    },
+    "package_type": {
+      "const": "MCU_CATALOGUE"
+    },
+    "change_class": {
+      "enum": [
+        "PATCH",
+        "MINOR",
+        "MAJOR"
+      ]
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "Free text; says FIXTURE when any content is test data (the package list flags it)"
+    },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "vendor",
+        "name"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,40}$"
+        },
+        "vendor": {
+          "$ref": "#/$defs/fact_str"
+        },
+        "name": {
+          "$ref": "#/$defs/fact_str"
+        }
+      }
+    },
+    "devices": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/device"
+      }
+    }
+  },
+  "$defs": {
+    "fact_status": {
+      "enum": [
+        "UNPARSED",
+        "EXTRACTED",
+        "REVIEW_REQUIRED",
+        "VERIFIED_FROM_DATASHEET",
+        "CHARACTERIZED",
+        "APPROVED_FOR_DESIGN"
+      ],
+      "description": "Spec-fact status lifecycle (Rev 3.0 H.3, RC-095). A FIXTURE row never leaves REVIEW_REQUIRED, EXTRACTED or UNPARSED (checked at load)."
+    },
+    "source_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document",
+        "revision",
+        "section"
+      ],
+      "description": "Provenance of a real fact (J.2): the document, its revision and the section (page, table or figure).",
+      "properties": {
+        "document": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "provenance": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "label",
+            "status"
+          ],
+          "properties": {
+            "label": {
+              "const": "FIXTURE"
+            },
+            "status": {
+              "$ref": "#/$defs/fact_status"
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "status"
+          ],
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/source_ref"
+            },
+            "status": {
+              "$ref": "#/$defs/fact_status"
+            }
+          }
+        }
+      ]
+    },
+    "fact_int": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "prov"
+          ],
+          "properties": {
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "prov": {
+              "$ref": "#/$defs/provenance"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unknown"
+          ],
+          "properties": {
+            "unknown": {
+              "const": true
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "fact_num": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "prov"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0
+            },
+            "prov": {
+              "$ref": "#/$defs/provenance"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unknown"
+          ],
+          "properties": {
+            "unknown": {
+              "const": true
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "fact_bool": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "prov"
+          ],
+          "properties": {
+            "value": {
+              "type": "boolean"
+            },
+            "prov": {
+              "$ref": "#/$defs/provenance"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unknown"
+          ],
+          "properties": {
+            "unknown": {
+              "const": true
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "fact_str": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "prov"
+          ],
+          "properties": {
+            "value": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "prov": {
+              "$ref": "#/$defs/provenance"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unknown"
+          ],
+          "properties": {
+            "unknown": {
+              "const": true
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+    },
+    "peripheral_type": {
+      "enum": [
+        "ADV_TIMER",
+        "GP_TIMER",
+        "ADC",
+        "DAC",
+        "COMP",
+        "OPAMP",
+        "DMA",
+        "FDCAN",
+        "ETH",
+        "SPI",
+        "I2C",
+        "UART",
+        "QSPI",
+        "CRYPTO"
+      ]
+    },
+    "caps_ADV_TIMER": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "complementary_outputs": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "dead_time_resolution_ns": {
+          "$ref": "#/$defs/fact_num"
+        },
+        "break_inputs": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "center_aligned": {
+          "$ref": "#/$defs/fact_bool"
+        },
+        "trigger_outputs": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "max_clock_hz": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_GP_TIMER": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "counter_bits": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "max_clock_hz": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_ADC": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "resolution_bits": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "max_rate_sps": {
+          "$ref": "#/$defs/fact_num"
+        },
+        "simultaneous_pairs": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "injected_channels": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "channels": {
+          "$ref": "#/$defs/fact_int"
+        }
+      }
+    },
+    "caps_DAC": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "resolution_bits": {
+          "$ref": "#/$defs/fact_int"
+        }
+      }
+    },
+    "caps_COMP": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "hysteresis": {
+          "$ref": "#/$defs/fact_bool"
+        },
+        "blanking": {
+          "$ref": "#/$defs/fact_bool"
+        },
+        "response_time_ns": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_OPAMP": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "programmable_gain": {
+          "$ref": "#/$defs/fact_bool"
+        },
+        "inputs": {
+          "$ref": "#/$defs/fact_int"
+        }
+      }
+    },
+    "caps_DMA": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "channels": {
+          "$ref": "#/$defs/fact_int"
+        }
+      }
+    },
+    "caps_FDCAN": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fd": {
+          "$ref": "#/$defs/fact_bool"
+        },
+        "max_bitrate_bps": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_ETH": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_speed_mbps": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_SPI": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_clock_hz": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_I2C": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_clock_hz": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_UART": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_baud": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_QSPI": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_clock_hz": {
+          "$ref": "#/$defs/fact_num"
+        }
+      }
+    },
+    "caps_CRYPTO": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "aes": {
+          "$ref": "#/$defs/fact_bool"
+        },
+        "hash": {
+          "$ref": "#/$defs/fact_bool"
+        }
+      }
+    },
+    "peripheral": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "type",
+        "capabilities",
+        "prov"
+      ],
+      "description": "mcu_peripheral (J.2): one instance. capabilities is validated per type (caps_<TYPE>); a capability that is absent is UNKNOWN, never defaulted.",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "type": {
+          "$ref": "#/$defs/peripheral_type"
+        },
+        "capabilities": {
+          "type": "object"
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ADV_TIMER"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_ADV_TIMER"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "GP_TIMER"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_GP_TIMER"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ADC"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_ADC"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "DAC"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_DAC"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "COMP"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_COMP"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "OPAMP"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_OPAMP"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "DMA"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_DMA"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "FDCAN"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_FDCAN"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "ETH"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_ETH"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "SPI"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_SPI"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "I2C"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_I2C"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "UART"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_UART"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "QSPI"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_QSPI"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "CRYPTO"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "capabilities": {
+                "$ref": "#/$defs/caps_CRYPTO"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "erratum": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "peripheral",
+        "condition",
+        "workaround",
+        "severity",
+        "prov"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/key"
+        },
+        "peripheral": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Peripheral instance key, or * for the whole device"
+        },
+        "condition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "workaround": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "severity": {
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH",
+            "CRITICAL"
+          ]
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "silicon_revision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "errata",
+        "prov"
+      ],
+      "description": "mcu_silicon_revision (J.2): errata change usable capability, so a device is read only together with a stated revision.",
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/key"
+        },
+        "errata": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/erratum"
+          }
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "pin_function": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "peripheral",
+        "signal",
+        "prov"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "peripheral": {
+          "$ref": "#/$defs/key"
+        },
+        "signal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pin_id",
+        "pad_name",
+        "supply",
+        "five_v_tolerant",
+        "analog_capable",
+        "functions",
+        "prov"
+      ],
+      "description": "mcu_package_pin (J.2) with its mcu_pin_function rows.",
+      "properties": {
+        "pin_id": {
+          "$ref": "#/$defs/key"
+        },
+        "pad_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "supply": {
+          "enum": [
+            "NONE",
+            "POWER",
+            "GROUND"
+          ]
+        },
+        "five_v_tolerant": {
+          "type": "boolean"
+        },
+        "analog_capable": {
+          "type": "boolean"
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pin_function"
+          }
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "package_option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "package_key",
+        "pins",
+        "prov"
+      ],
+      "properties": {
+        "package_key": {
+          "$ref": "#/$defs/key"
+        },
+        "pins": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/pin"
+          }
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "clock_tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sources",
+        "plls",
+        "domains"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "max_hz",
+              "prov"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "max_hz": {
+                "$ref": "#/$defs/fact_num"
+              },
+              "prov": {
+                "$ref": "#/$defs/provenance"
+              }
+            }
+          }
+        },
+        "plls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "input_max_hz",
+              "output_max_hz",
+              "prov"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "input_max_hz": {
+                "$ref": "#/$defs/fact_num"
+              },
+              "output_max_hz": {
+                "$ref": "#/$defs/fact_num"
+              },
+              "prov": {
+                "$ref": "#/$defs/provenance"
+              }
+            }
+          }
+        },
+        "domains": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "max_hz",
+              "peripherals",
+              "prov"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "#/$defs/key"
+              },
+              "max_hz": {
+                "$ref": "#/$defs/fact_num"
+              },
+              "peripherals": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/key"
+                }
+              },
+              "prov": {
+                "$ref": "#/$defs/provenance"
+              }
+            }
+          }
+        }
+      }
+    },
+    "memory_region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "kind",
+        "size_bytes",
+        "prov"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "kind": {
+          "enum": [
+            "FLASH",
+            "SRAM",
+            "TCM",
+            "CCM",
+            "OTHER"
+          ]
+        },
+        "size_bytes": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "wait_states": {
+          "$ref": "#/$defs/fact_int"
+        },
+        "ecc": {
+          "$ref": "#/$defs/fact_bool"
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "interconnect_route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "from",
+        "to",
+        "prov"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "TIMER_ADC_TRIGGER",
+            "COMP_BREAK",
+            "DMA_REQUEST"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/key"
+        },
+        "to": {
+          "$ref": "#/$defs/key"
+        },
+        "signal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device_key",
+        "part_number",
+        "core",
+        "temperature_grade",
+        "package_options",
+        "silicon_revisions",
+        "peripherals",
+        "clock_tree",
+        "memory",
+        "interconnect",
+        "prov"
+      ],
+      "description": "mcu_device (J.2) with its sub-entities. Facts are {value, prov} or {unknown: true}; rows carry prov.",
+      "properties": {
+        "device_key": {
+          "$ref": "#/$defs/key"
+        },
+        "part_number": {
+          "$ref": "#/$defs/fact_str"
+        },
+        "core": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "$ref": "#/$defs/fact_str"
+            },
+            "fpu": {
+              "$ref": "#/$defs/fact_str"
+            },
+            "max_clock_hz": {
+              "$ref": "#/$defs/fact_num"
+            },
+            "dsp_extensions": {
+              "$ref": "#/$defs/fact_bool"
+            }
+          }
+        },
+        "temperature_grade": {
+          "$ref": "#/$defs/fact_str"
+        },
+        "safety_features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "feature",
+              "prov"
+            ],
+            "properties": {
+              "feature": {
+                "enum": [
+                  "LOCKSTEP",
+                  "ECC",
+                  "CRYPTO",
+                  "SECURE_BOOT_ROM",
+                  "TRUSTZONE"
+                ]
+              },
+              "prov": {
+                "$ref": "#/$defs/provenance"
+              }
+            }
+          }
+        },
+        "package_options": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/package_option"
+          }
+        },
+        "silicon_revisions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/silicon_revision"
+          }
+        },
+        "peripherals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/peripheral"
+          }
+        },
+        "clock_tree": {
+          "$ref": "#/$defs/clock_tree"
+        },
+        "memory": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/memory_region"
+          }
+        },
+        "interconnect": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/interconnect_route"
+          }
+        },
+        "prov": {
+          "$ref": "#/$defs/provenance"
+        }
+      }
+    }
+  }
+}

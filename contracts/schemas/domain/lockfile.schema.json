@@ -97,7 +97,8 @@
               "RULE",
               "COMPONENT",
               "BLOCK",
-              "STANDARD"
+              "STANDARD",
+              "MCU_CATALOGUE"
             ]
           },
           "depends_on": {

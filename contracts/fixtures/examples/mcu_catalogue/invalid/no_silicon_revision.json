@@ -1,0 +1,373 @@
+{
+  "package": "mcu.st_stm32g4",
+  "version": "1.0.0",
+  "package_type": "MCU_CATALOGUE",
+  "change_class": "MAJOR",
+  "label": "FIXTURE: every row of this STM32G4 catalogue is test data, not a vendor value; real rows wait for the owner's datasheets and errata sheets (owner answer A-73, card D-1)",
+  "family": {
+    "key": "st_stm32g4",
+    "vendor": {
+      "value": "ST",
+      "prov": {
+        "label": "FIXTURE",
+        "status": "REVIEW_REQUIRED"
+      }
+    },
+    "name": {
+      "value": "STM32G4",
+      "prov": {
+        "label": "FIXTURE",
+        "status": "REVIEW_REQUIRED"
+      }
+    }
+  },
+  "devices": [
+    {
+      "device_key": "FIXTURE-STG4-DEVICE-1",
+      "part_number": {
+        "value": "FIXTURE-PART-STG4-1",
+        "prov": {
+          "label": "FIXTURE",
+          "status": "REVIEW_REQUIRED"
+        }
+      },
+      "core": {
+        "type": {
+          "value": "FIXTURE-CORE-STG4",
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        },
+        "max_clock_hz": {
+          "value": 3000,
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        }
+      },
+      "temperature_grade": {
+        "value": "FIXTURE-GRADE-STG4",
+        "prov": {
+          "label": "FIXTURE",
+          "status": "REVIEW_REQUIRED"
+        }
+      },
+      "safety_features": [
+        {
+          "feature": "ECC",
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        }
+      ],
+      "package_options": [
+        {
+          "package_key": "FIX-PKG-STG4-1",
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          },
+          "pins": [
+            {
+              "pin_id": "FIX-STG4-P1",
+              "pad_name": "FIX_PAD_STG4_1",
+              "supply": "NONE",
+              "five_v_tolerant": false,
+              "analog_capable": false,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              },
+              "functions": [
+                {
+                  "index": 0,
+                  "peripheral": "FIX_STG4_ADVT0",
+                  "signal": "FIX_SIG_PWM_A",
+                  "prov": {
+                    "label": "FIXTURE",
+                    "status": "REVIEW_REQUIRED"
+                  }
+                }
+              ]
+            },
+            {
+              "pin_id": "FIX-STG4-P2",
+              "pad_name": "FIX_PAD_STG4_2",
+              "supply": "NONE",
+              "five_v_tolerant": false,
+              "analog_capable": true,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              },
+              "functions": [
+                {
+                  "index": 0,
+                  "peripheral": "FIX_STG4_ADC0",
+                  "signal": "FIX_SIG_AIN_0",
+                  "prov": {
+                    "label": "FIXTURE",
+                    "status": "REVIEW_REQUIRED"
+                  }
+                },
+                {
+                  "index": 1,
+                  "peripheral": "FIX_STG4_COMP0",
+                  "signal": "FIX_SIG_CIN_0",
+                  "prov": {
+                    "label": "FIXTURE",
+                    "status": "REVIEW_REQUIRED"
+                  }
+                }
+              ]
+            },
+            {
+              "pin_id": "FIX-STG4-P3",
+              "pad_name": "FIX_PAD_STG4_3",
+              "supply": "POWER",
+              "five_v_tolerant": false,
+              "analog_capable": false,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              },
+              "functions": []
+            }
+          ]
+        }
+      ],
+      "silicon_revisions": [],
+      "peripherals": [
+        {
+          "key": "FIX_STG4_ADVT0",
+          "type": "ADV_TIMER",
+          "capabilities": {
+            "channels": {
+              "value": 3,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "complementary_outputs": {
+              "value": 2,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "break_inputs": {
+              "value": 1,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "center_aligned": {
+              "value": true,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            }
+          },
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        },
+        {
+          "key": "FIX_STG4_ADC0",
+          "type": "ADC",
+          "capabilities": {
+            "resolution_bits": {
+              "value": 7,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "channels": {
+              "value": 4,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "simultaneous_pairs": {
+              "value": 1,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            }
+          },
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        },
+        {
+          "key": "FIX_STG4_COMP0",
+          "type": "COMP",
+          "capabilities": {
+            "inputs": {
+              "value": 2,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "hysteresis": {
+              "value": true,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            }
+          },
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        }
+      ],
+      "clock_tree": {
+        "sources": [
+          {
+            "key": "FIX_STG4_SRC0",
+            "max_hz": {
+              "value": 300,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "prov": {
+              "label": "FIXTURE",
+              "status": "REVIEW_REQUIRED"
+            }
+          }
+        ],
+        "plls": [
+          {
+            "key": "FIX_STG4_PLL0",
+            "input_max_hz": {
+              "value": 30,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "output_max_hz": {
+              "value": 3000,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "prov": {
+              "label": "FIXTURE",
+              "status": "REVIEW_REQUIRED"
+            }
+          }
+        ],
+        "domains": [
+          {
+            "key": "FIX_STG4_DOM0",
+            "max_hz": {
+              "value": 1500,
+              "prov": {
+                "label": "FIXTURE",
+                "status": "REVIEW_REQUIRED"
+              }
+            },
+            "peripherals": [
+              "FIX_STG4_ADVT0",
+              "FIX_STG4_ADC0"
+            ],
+            "prov": {
+              "label": "FIXTURE",
+              "status": "REVIEW_REQUIRED"
+            }
+          }
+        ]
+      },
+      "memory": [
+        {
+          "key": "FIX_STG4_FLASH0",
+          "kind": "FLASH",
+          "size_bytes": {
+            "value": 3072,
+            "prov": {
+              "label": "FIXTURE",
+              "status": "REVIEW_REQUIRED"
+            }
+          },
+          "ecc": {
+            "value": true,
+            "prov": {
+              "label": "FIXTURE",
+              "status": "REVIEW_REQUIRED"
+            }
+          },
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        },
+        {
+          "key": "FIX_STG4_SRAM0",
+          "kind": "SRAM",
+          "size_bytes": {
+            "value": 768,
+            "prov": {
+              "label": "FIXTURE",
+              "status": "REVIEW_REQUIRED"
+            }
+          },
+          "wait_states": {
+            "value": 0,
+            "prov": {
+              "label": "FIXTURE",
+              "status": "REVIEW_REQUIRED"
+            }
+          },
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        }
+      ],
+      "interconnect": [
+        {
+          "kind": "TIMER_ADC_TRIGGER",
+          "from": "FIX_STG4_ADVT0",
+          "to": "FIX_STG4_ADC0",
+          "signal": "FIX_TRIG_0",
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        },
+        {
+          "kind": "COMP_BREAK",
+          "from": "FIX_STG4_COMP0",
+          "to": "FIX_STG4_ADVT0",
+          "signal": "FIX_BRK_0",
+          "prov": {
+            "label": "FIXTURE",
+            "status": "REVIEW_REQUIRED"
+          }
+        }
+      ],
+      "prov": {
+        "label": "FIXTURE",
+        "status": "REVIEW_REQUIRED"
+      }
+    }
+  ]
+}

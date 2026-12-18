@@ -290,3 +290,25 @@ export const ph05 = {
     return Promise.all(list.map((s) => get<Standard>(`/standards/${s.package_id}/${encodeURIComponent(s.version)}`)));
   },
 };
+
+// ------------------------------------------------------------------ S7-CAT: MCU catalogue and toolchains (MOD-10), read only
+export type McuDevice = { package_id: string; version: string; content_hash: string; fixture: boolean; family_key: string;
+  vendor: string | null; family_name: string | null; device_key: string; part_number: string | null; silicon_revisions: string[] };
+export type McuProv = { label?: string; status?: string; document?: string; revision?: string; section?: string };
+export type McuFact = { value?: string | number | boolean; unknown?: boolean; prov?: McuProv };
+export type McuErratum = { id: string; peripheral: string; condition: string; workaround: string; severity: string; prov: McuProv };
+export type McuDeviceDetail = McuDevice & {
+  revision: { revision: string; prov: McuProv; errata: McuErratum[] };
+  device: { core?: Record<string, McuFact>; temperature_grade?: McuFact;
+    peripherals?: { key: string; type: string; capabilities: Record<string, McuFact> }[];
+    memory?: { key: string; kind: string; size_bytes?: McuFact }[] } };
+export type Toolchain = { toolchain_id: string; name: string; version: string; target: string; flags: string[]; flags_hash: string;
+  linker: string | null; sdk_version: string | null; container_image_digest: string | null; licence_status: string;
+  fixture: boolean; registered_at: string };
+export const s7cat = {
+  devices: () => getAll<McuDevice>("/mcu-devices"),
+  device: (d: McuDevice, revision: string) =>
+    get<McuDeviceDetail>(`/mcu-devices/${encodeURIComponent(d.package_id)}/${encodeURIComponent(d.version)}/` +
+      `${encodeURIComponent(d.device_key)}?revision=${encodeURIComponent(revision)}`),
+  toolchains: () => getAll<Toolchain>("/toolchains"),
+};

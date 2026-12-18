@@ -3209,6 +3209,223 @@
         "title": "ManufacturerOut",
         "type": "object"
       },
+      "McuDeviceDetailOut": {
+        "additionalProperties": false,
+        "properties": {
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "device": {
+            "additionalProperties": true,
+            "description": "The device as the package holds it, without the silicon_revisions list",
+            "title": "Device",
+            "type": "object"
+          },
+          "device_key": {
+            "title": "Device Key",
+            "type": "string"
+          },
+          "family_key": {
+            "title": "Family Key",
+            "type": "string"
+          },
+          "family_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Name"
+          },
+          "fixture": {
+            "description": "True when the package label says that (part of) its content is FIXTURE test data",
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when UNKNOWN in the package",
+            "title": "Part Number"
+          },
+          "revision": {
+            "additionalProperties": true,
+            "description": "The silicon revision asked for, with its errata (and no other revision's)",
+            "title": "Revision",
+            "type": "object"
+          },
+          "silicon_revisions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Silicon Revisions",
+            "type": "array"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the vendor is UNKNOWN in the package",
+            "title": "Vendor"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package_id",
+          "version",
+          "content_hash",
+          "fixture",
+          "family_key",
+          "vendor",
+          "family_name",
+          "device_key",
+          "part_number",
+          "silicon_revisions",
+          "revision",
+          "device"
+        ],
+        "title": "McuDeviceDetailOut",
+        "type": "object"
+      },
+      "McuDeviceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "content_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "device_key": {
+            "title": "Device Key",
+            "type": "string"
+          },
+          "family_key": {
+            "title": "Family Key",
+            "type": "string"
+          },
+          "family_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Name"
+          },
+          "fixture": {
+            "description": "True when the package label says that (part of) its content is FIXTURE test data",
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "part_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when UNKNOWN in the package",
+            "title": "Part Number"
+          },
+          "silicon_revisions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Silicon Revisions",
+            "type": "array"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when the vendor is UNKNOWN in the package",
+            "title": "Vendor"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package_id",
+          "version",
+          "content_hash",
+          "fixture",
+          "family_key",
+          "vendor",
+          "family_name",
+          "device_key",
+          "part_number",
+          "silicon_revisions"
+        ],
+        "title": "McuDeviceOut",
+        "type": "object"
+      },
+      "McuDevicePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/McuDeviceOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "McuDevicePage",
+        "type": "object"
+      },
       "MembershipOut": {
         "properties": {
           "display_name": {
@@ -7234,6 +7451,165 @@
         "title": "TicketOut",
         "type": "object"
       },
+      "ToolchainOut": {
+        "additionalProperties": false,
+        "properties": {
+          "analyzer_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Analyzer Versions",
+            "type": "object"
+          },
+          "container_image_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Container Image Digest"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "flags_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Flags Hash",
+            "type": "string"
+          },
+          "licence_status": {
+            "enum": [
+              "UNKNOWN",
+              "LICENSED",
+              "OPEN_SOURCE",
+              "EVALUATION",
+              "RESTRICTED"
+            ],
+            "title": "Licence Status",
+            "type": "string"
+          },
+          "linker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linker"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "registered_at": {
+            "format": "date-time",
+            "title": "Registered At",
+            "type": "string"
+          },
+          "runtime_link": {
+            "anyOf": [
+              {
+                "enum": [
+                  "MATCH",
+                  "MISMATCH",
+                  "NOT_APPLICABLE",
+                  "UNKNOWN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when revision_id is given: the image digest against that revision's lockfile section E",
+            "title": "Runtime Link"
+          },
+          "sdk_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdk Version"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "toolchain_id": {
+            "format": "uuid",
+            "title": "Toolchain Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "toolchain_id",
+          "name",
+          "version",
+          "target",
+          "flags",
+          "flags_hash",
+          "linker",
+          "sdk_version",
+          "analyzer_versions",
+          "container_image_digest",
+          "licence_status",
+          "fixture",
+          "registered_at",
+          "runtime_link"
+        ],
+        "title": "ToolchainOut",
+        "type": "object"
+      },
+      "ToolchainPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ToolchainOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ToolchainPage",
+        "type": "object"
+      },
       "TopologyOut": {
         "properties": {
           "config_options": {
@@ -9924,6 +10300,165 @@
         "summary": "Liveness and readiness (NEW N-101); no session needed",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/mcu-devices": {
+      "get": {
+        "operationId": "list_mcu_devices_api_v1_mcu_devices_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McuDevicePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the devices of the loaded MCU catalogues (S7-CAT; NEW, ADR-114)",
+        "tags": [
+          "firmware"
+        ]
+      }
+    },
+    "/api/v1/mcu-devices/{package_id}/{version}/{device_key}": {
+      "get": {
+        "operationId": "get_mcu_device_api_v1_mcu_devices__package_id___version___device_key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "device_key",
+            "required": true,
+            "schema": {
+              "title": "Device Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Silicon revision; required, never defaulted",
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "description": "Silicon revision; required, never defaulted",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Revision",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McuDeviceDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read one device at one silicon revision, with that revision's errata (S7-CAT; NEW, ADR-114)",
+        "tags": [
+          "firmware"
         ]
       }
     },
@@ -16526,6 +17061,97 @@
         "summary": "Read one standard package: clauses, work products, tailoring, FMEDA targets (PH-05 WT-2; NEW, PH-05-CONTRACT)",
         "tags": [
           "standards"
+        ]
+      }
+    },
+    "/api/v1/toolchains": {
+      "get": {
+        "operationId": "list_toolchains_api_v1_toolchains_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revision Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolchainPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the registered toolchains (S7-CAT; NEW, ADR-114)",
+        "tags": [
+          "firmware"
         ]
       }
     },

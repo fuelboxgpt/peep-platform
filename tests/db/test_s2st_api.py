@@ -744,6 +744,9 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
                      "envelope_id",                                       # S3-ENV envelope reads
                      "selection_id"):                                     # S3-SEL selection reports
             path = path.replace("{" + name + "}", str(uuid.uuid4()))
+        path = path.replace("{device_key}", "FIXTURE-NO-SUCH-DEVICE")       # S7-CAT MCU device read
+        if path.startswith("/api/v1/mcu-devices/"):
+            path += "?revision=FIXREV-A"                                  # required, never defaulted (S7-CAT)
         assert "{" not in path, path
         r = s.client.get(path)
         if locked and r.status_code == 501:

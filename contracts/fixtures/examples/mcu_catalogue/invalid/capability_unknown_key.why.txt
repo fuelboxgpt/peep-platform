@@ -1,0 +1,1 @@
+ADC capabilities name a key the ADC shape does not define (resolution_bit): capability JSON is validated per type (KB-4).

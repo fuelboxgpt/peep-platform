@@ -22,6 +22,7 @@ from peep.api.routes import (
     catalogue,
     compliance,
     components,
+    firmware,
     methods,
     packages,
     parameters,
@@ -95,6 +96,7 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
               parameters.router, methods.router, requirements.router, runs.router, components.router,
               selection.router, compliance.router, standards.router):      # last two: PH-05 contract lock
         app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
+    app.include_router(firmware.router, prefix=BASE, responses=PROBLEM_RESPONSES)      # S7-CAT
     app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # only / and /assets/{name}; cannot shadow /api/v1
     return app
 
