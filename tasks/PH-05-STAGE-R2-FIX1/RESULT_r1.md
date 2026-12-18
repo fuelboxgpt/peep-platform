@@ -49,3 +49,13 @@ ruff check `src tests migrations tools`: pass. `pytest -q tests/db/test_ph05_sta
 
 - FND-024 (one vitest failure under load) not seen here; nothing changed.
 - The browser test's Mode B design still has no structure (FND-020 last sentence); not changed, see the brief.
+
+## 6. Round 2 of the build: CI browser test (owner answer "Fix it in this PR", decision N-01, register OI-225)
+
+- `src/peep/revision/service.py`: `COPY_ATTEMPTS` 3 → 6; `_copy_backoff(attempt)` waits 50 ms × 2^attempt × U(0.5, 1.5)
+  after each failed try but the last. Nothing else in `create_draft` changed.
+- `tests/db/test_s1_rework.py`: `test_013_a_serialization_conflict_in_the_copy_is_retried_then_refused` now runs 1 and 5
+  failures (succeeds, one wait per failed try) and 6 failures (`REVISION_CONFLICT`, five waits, no child left); new
+  `test_013_the_copy_backoff_grows_and_is_jittered` pins the wait formula and the longest total.
+- Tests run: ruff; `tests/db/test_s1_rework.py tests/db/test_revision.py tests/db/test_ph05_stage_r1_fix1.py` 121 passed;
+  `tests/contracts tests/golden`. The browser test runs in CI (`stack`), where it failed before.

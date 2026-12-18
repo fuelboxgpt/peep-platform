@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import random
+import time
 import uuid
 from typing import Any
 from uuid import UUID
@@ -73,7 +75,15 @@ WP2_COPY_TABLES: tuple[tuple[str, str], ...] = (
     ("wp2.lockfile_topology_pin", "stage_path"),
     ("wp2.lockfile_component_pin", "assignment_path"),      # section D (S3-COMP)
 )
-COPY_ATTEMPTS = 3
+COPY_ATTEMPTS = 6
+COPY_BACKOFF_S = 0.05
+
+
+def _copy_backoff(attempt: int) -> None:
+    """Wait before the next try of the SERIALIZABLE child-draft copy (PH-05-STAGE-R2-FIX1 N-01, owner 2026-12-18: fix
+    the copy that gave up while other writes of the same tenant updated its audit chain head). Exponential with jitter
+    (0.5-1.5 x 50 ms x 2^attempt), so concurrent writers do not collide again in step; at most about 2.3 s in all."""
+    time.sleep(COPY_BACKOFF_S * (2 ** attempt) * random.uniform(0.5, 1.5))
 
 
 class RevisionServiceImpl:
@@ -189,6 +199,7 @@ class RevisionServiceImpl:
                 except psycopg.errors.SerializationFailure as e:
                     if attempt == COPY_ATTEMPTS - 1:
                         raise PortError("REVISION_CONFLICT", "the copy met concurrent changes and was rolled back") from e
+                    _copy_backoff(attempt)
         finally:
             self.conn.isolation_level = old_iso
         return DesignRevisionId(rid)
