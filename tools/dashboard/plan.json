@@ -4,10 +4,10 @@
  "fable_free_from": "2026-12-22",
  "target_end": "2026-12-31",
  "lanes": {
-  "A": "Hardening (S5)",
-  "B": "BOM and release (S6 BOM, S9 release)",
-  "C": "Schematic, allocation, PCB (S6 schematic, S7 allocation, S8 PCB)",
-  "D": "MCU, simulation, V&V, AI (S7 catalogue, S8 sim/V&V, S9 AI)"
+  "A": "Integration gateway, hardening, migration, change control",
+  "B": "BOM, PCB, release, ops (S6 BOM, S5 ops, S8 PCB, S9 release)",
+  "C": "Schematic, KiCad sync, MCU allocation (S6 schematic, S7 allocation)",
+  "D": "MCU catalogue, firmware builds, simulation, V&V, AI (S7, S8, S9 AI)"
  },
  "items": [
   {
@@ -83,7 +83,7 @@
   },
   {
    "id": "PLAN-S5-S9",
-   "name": "Stage plan S5-S9 in one pass on Opus (briefs per stream, decision card)",
+   "name": "Stage plan S5-S9 in one pass on Opus (tasks/PLAN-S5-S9: plan, briefs per stream, owner card)",
    "stage": "S5",
    "kind": "plan",
    "status": "NEXT",
@@ -99,6 +99,22 @@
    "risk": "high"
   },
   {
+   "id": "S6-INTEG",
+   "name": "Integration gateway (MOD-16) and Q.5 file pipeline",
+   "stage": "S6",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "A",
+   "days": 1.2,
+   "tasks": 3,
+   "depends_on": [
+    "PLAN-S5-S9"
+   ],
+   "build_model": "opus",
+   "review_model": "opus",
+   "risk": "high"
+  },
+  {
    "id": "S5-REPLAY",
    "name": "Replay across a runtime upgrade (lockfile E)",
    "stage": "S5",
@@ -108,7 +124,8 @@
    "days": 0.8,
    "tasks": 2,
    "depends_on": [
-    "PLAN-S5-S9"
+    "PLAN-S5-S9",
+    "S6-INTEG"
    ],
    "build_model": "opus",
    "review_model": "opus",
@@ -153,11 +170,12 @@
    "stage": "S5",
    "kind": "task",
    "status": "PLANNED",
-   "lane": "A",
+   "lane": "B",
    "days": 1.0,
    "tasks": 3,
    "depends_on": [
-    "S5-BENCH"
+    "PLAN-S5-S9",
+    "S6-BOMSCH"
    ],
    "build_model": "sonnet",
    "review_model": "opus",
@@ -174,6 +192,8 @@
    "tasks": 0,
    "fable": true,
    "depends_on": [
+    "S5-REPLAY",
+    "S5-BENCH",
     "S5-MIG",
     "S5-OPS"
    ],
@@ -192,6 +212,23 @@
    "tasks": 5,
    "depends_on": [
     "PLAN-S5-S9"
+   ],
+   "build_model": "sonnet",
+   "review_model": "opus",
+   "risk": "medium"
+  },
+  {
+   "id": "S6-BOMSCH",
+   "name": "BOM vs schematic rules and XG-2",
+   "stage": "S6",
+   "kind": "task",
+   "status": "PLANNED",
+   "lane": "B",
+   "days": 0.5,
+   "tasks": 1,
+   "depends_on": [
+    "S6-BOM",
+    "S6-SCH"
    ],
    "build_model": "sonnet",
    "review_model": "opus",
@@ -223,7 +260,8 @@
    "days": 2.2,
    "tasks": 6,
    "depends_on": [
-    "S6-SCH"
+    "S6-SCH",
+    "S6-INTEG"
    ],
    "needs": "A real KiCad schematic of the reference power stage",
    "build_model": "opus",
@@ -241,7 +279,9 @@
    "tasks": 0,
    "fable": true,
    "depends_on": [
+    "S6-INTEG",
     "S6-BOM",
+    "S6-BOMSCH",
     "S6-KICAD"
    ],
    "build_model": "-",
@@ -292,11 +332,12 @@
    "days": 1.0,
    "tasks": 3,
    "depends_on": [
-    "S7-CAT"
+    "S7-CAT",
+    "S6-INTEG"
    ],
    "build_model": "sonnet",
-   "review_model": "sonnet",
-   "risk": "low"
+   "review_model": "opus",
+   "risk": "medium"
   },
   {
    "id": "S7-REVIEW",
@@ -327,11 +368,13 @@
    "days": 1.8,
    "tasks": 5,
    "depends_on": [
-    "PLAN-S5-S9"
+    "S7-BUILD",
+    "S6-INTEG"
    ],
    "build_model": "opus",
    "review_model": "opus",
-   "risk": "high"
+   "risk": "high",
+   "needs": "Your choice of simulation tool (OD-SIM-1); a licence if PLECS"
   },
   {
    "id": "S8-VV",
@@ -343,7 +386,8 @@
    "days": 1.4,
    "tasks": 4,
    "depends_on": [
-    "S8-SIM"
+    "S8-SIM",
+    "S6-BOM"
    ],
    "needs": "Real measurement data to reach VALIDATED (G-07/G-08)",
    "build_model": "sonnet",
@@ -364,7 +408,8 @@
    ],
    "build_model": "opus",
    "review_model": "opus",
-   "risk": "high"
+   "risk": "high",
+   "needs": "Creepage/clearance table values from your licensed standard copy (never invented)"
   },
   {
    "id": "S8-REVIEW",
@@ -395,6 +440,7 @@
    "tasks": 4,
    "depends_on": [
     "S8-PCB",
+    "S8-VV",
     "S6-BOM"
    ],
    "build_model": "sonnet",
@@ -415,8 +461,8 @@
     "S6-REVIEW"
    ],
    "build_model": "sonnet",
-   "review_model": "sonnet",
-   "risk": "low"
+   "review_model": "opus",
+   "risk": "medium"
   },
   {
    "id": "S9-AI",
@@ -428,11 +474,12 @@
    "days": 1.3,
    "tasks": 4,
    "depends_on": [
-    "S8-REVIEW"
+    "S8-VV"
    ],
    "build_model": "opus",
    "review_model": "opus",
-   "risk": "high"
+   "risk": "high",
+   "needs": "Your AI data-boundary decision (OD-008), labelled sets and thresholds (OD-AI-1)"
   },
   {
    "id": "S9-REVIEW",
@@ -497,6 +544,13 @@
    "what": "Timing test on a reference board, or you accept a documented deferral.",
    "blocks": "S7-REVIEW",
    "needed_by": "2026-12-30"
+  },
+  {
+   "item": "Owner card PLAN-S5-S9",
+   "kind": "Your decision",
+   "what": "Questions in tasks/PLAN-S5-S9/OWNER_CARD.md; the four day-0 work packages start after the answers.",
+   "blocks": "S6-INTEG",
+   "needed_by": "2026-12-19"
   }
  ]
 }
