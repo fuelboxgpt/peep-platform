@@ -22,6 +22,7 @@ from peep.api.routes import (
     catalogue,
     compliance,
     components,
+    integration,
     methods,
     packages,
     parameters,
@@ -93,7 +94,8 @@ def create_app(settings: Settings, connect: Callable[[], psycopg.Connection] | N
     app.add_exception_handler(Exception, errors.on_unexpected)
     for r in (system.router, workspace.router, packages.router, catalogue.router, revisions.router, structure.router,
               parameters.router, methods.router, requirements.router, runs.router, components.router,
-              selection.router, compliance.router, standards.router):      # last two: PH-05 contract lock
+              selection.router, compliance.router, standards.router,       # last two: PH-05 contract lock
+              integration.router):                                         # S6-INTEG (MOD-16, Q.5)
         app.include_router(r, prefix=BASE, responses=PROBLEM_RESPONSES)
     app.include_router(ui.router, responses=PROBLEM_RESPONSES)     # only / and /assets/{name}; cannot shadow /api/v1
     return app
