@@ -158,6 +158,8 @@ which data may leave your PC?
 | A-90 | S6-INTEG N-19 blocked jobs | BLOCKED is final; a new job is submitted once the tool is installed |
 | A-91 | S6-BOM copied alternate approvals | In a child draft a copied approval counts only if it meets the child's mode rule; else UNAPPROVED |
 | A-92 | S6-BOM N-14 approver role | Mode B: APPROVER alone may approve an alternate (this action only) |
+| A-93 | S6-SCH N-20 net names | "/" allowed in schematic net names (KiCad hierarchy, topology names) |
+| A-94 | Bad text in requests (all modules) | One small separate task OPS-STRICT-TEXT after the S6 PRs: shared request base refuses NUL / unpaired surrogates with a catalogued code; one sweep test |
 
 Still open (asked before each package starts): A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3.
-Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-93.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-95.
