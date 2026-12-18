@@ -70,3 +70,20 @@ Full suite not run locally (ADR-091); CI runs it.
 
 ## 6. Lessons checked
 LS-01 (every change planted), LS-03 (serialise vs copy), LS-07 (ADR-107, register, DECISIONS swept), LS-10 (E is never F), LS-11 (every number above was run), LS-14 and LS-17 (the copy path was the neighbour of the A-86 fix; now closed in service and database), new LS-23: a record copied into a child draft carries its approval only if it meets the child's mode rule; an approval or waiver names what it approves and lapses when that changes; every release-exception route applies the Mode B role rule.
+
+## 7. Round-3 fixes (answers REV-S6-BOM-R3, ACCEPT_WITH_OBSERVATIONS)
+Date correction: owner answers A-89, A-91, A-92 and A-95 were given on 18 Dec 2026; the dates in DECISIONS.md, this file and the register rows are corrected (section 1 above and the heading read 18 Dec). The wording "closed in service and database" in the PR-025 row of section 2 is replaced by this section: the database path is closed by PR-028 below.
+
+| Finding | Fix | Test | Re-plant |
+|---|---|---|---|
+| A-95 | N-19 recorded APPROVED (owner A-95): the APPROVER role is judged at copy time | DECISIONS.md | n/a |
+| PR-028 (MINOR) a row changed behind the service counted APPROVED | `validate` in Mode B asks `bom.alternate_approval_problem` for every APPROVED alternate; a failing one gives ALTERNATE_UNAPPROVED ("no approval record that meets the rules of this revision"). The trigger also re-checks when the line or the alternate part of an APPROVED row changes (N-22) | `test_a_row_changed_behind_the_service_is_not_counted_approved_in_mode_b`: direct updates as `peep_bom` of the alternate part, of the line, and of the approval record are refused (APPROVAL_POLICY_VIOLATION); a direct change of the line's main part is accepted by the database but the release check then reports the alternate (2 ALTERNATE_UNAPPROVED, was 1) | validate reads status only: KILLED; trigger without line clause: KILLED; without alternate-part clause: KILLED |
+| PR-029 (MINOR) P1 | record swap on an APPROVED row re-checked | same test (`approval_record_id` set to the record of another main part is refused) | trigger without the record clause: KILLED |
+| PR-029 P4 | PERSON check | `test_an_approval_by_a_non_person_approver_does_not_survive_the_copy_into_mode_b` (a SERVICE account holding APPROVER approves in Mode A; in the Mode B child the alternate is UNAPPROVED) | rule without the PERSON check: KILLED |
+| PR-029 P15 | `stale_b` reports side B | `test_cost_of_a_fresh_a_and_a_stale_b_flags_only_side_b` (`stale_a` false, `stale_b` true, not complete) | `"stale_b": a.stale`: KILLED |
+| PR-031 (OBS) | `_safe_cell` looks through white space, U+FEFF, zero-width characters (U+200B-U+200D, U+2060) and treats full-width ＝ ＋ － ＠ as formula starts | `test_export_csv_is_injection_safe_and_marks_unknown` (cells `\ufeff=1+1`, `\u200b@x`, `＝1+1`, ` \u200b＋2`, `－3`, `＠y`; plain text untouched) | without full-width ＝: KILLED; without U+FEFF: KILLED |
+| PR-030 (OBS) | owner question answered (A-95) | — | — |
+
+8 of 8 round-3 plants KILLED (script `/tmp/plantr2/run_r4.sh`).
+
+Runs on the final tree (`PEEP_TEST_DSN` set, `PYTHONPATH=<wt>/src:<wt>`): `pytest -q tests/db/test_s6bom_api.py tests/db/test_s2st_api.py::test_every_get_route_answers_404_for_an_unknown_id tests/db/test_ph05_stage_r1_fix1.py::test_p5_an_upgrade_from_0030_... tests/db/test_revision.py` gave `74 passed in 258.80s (0:04:18)`; UI `tsc` and `eslint` clean, vitest `Test Files 9 passed (9)`, `Tests 228 passed (228)`; ruff `All checks passed!`; `openapi: up to date`; registers rebuilt. `tests/contracts tests/golden` last run in round 2 (`1 failed, 1423 passed, 1 skipped`, the known plan test); re-run after this round: `1 failed, 1423 passed, 1 skipped in 135.44s` (only the known plan test).
