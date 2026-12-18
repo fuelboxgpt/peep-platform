@@ -291,6 +291,19 @@ export const ph05 = {
   },
 };
 
+// ------------------------------------------------------------------ S6-INTEG (MOD-16, Q.5): src/peep/api/models_integration.py
+export type Upload = { id: string; operation: string; filename: string; sha256: string; size_bytes: number;
+  detected_type: string; status: "ACCEPTED" | "REJECTED"; reason_code: string | null; reason: string | null;
+  scan_status: "SCAN_NOT_CONFIGURED" | "NOT_RUN" | "CLEAN" | "INFECTED"; scan_engine: string | null;
+  sandbox: Record<string, unknown>; parsed: Record<string, unknown> | null; artifact_id: string | null;
+  manual_package_id: string | null; uploaded_by: string; created_at: string };
+export type ToolAdapterInfo = { id: string; adapter_key: string; version: string; tool_version_range: string;
+  operations: Record<string, string[]> };
+export type Tool = { id: string; key: string; name: string; licence_model: string; licence_status: string;
+  licence_observed_at: string | null; install_status: "AVAILABLE" | "UNAVAILABLE"; installed_version: string | null;
+  discovered_at: string; fixture: boolean; adapters: ToolAdapterInfo[] };
+export type ImportOperationInfo = { name: string; allowed_types: string[]; max_bytes: number; description: string };
+export type ToolList = { items: Tool[]; operations: ImportOperationInfo[] };
 // S6-BOM (MOD-08; A-68): the read-only BOM page. Bodies of BomOut, ValidationOut, SnapshotOut and the `cost` object of
 // DiffOut (src/peep/api/models_bom.py). Amounts are decimal strings; PEEP never sends a guessed price.
 export type BomAlternate = { id: string; line_id: string; component_revision_id: string; component: string; scope: string;

@@ -8,6 +8,7 @@ describe("hash routes", () => {
     expect(parse("")).toEqual({ page: "projects" });
     expect(parse("#/")).toEqual({ page: "projects" });
     expect(parse("#/packages")).toEqual({ page: "packages" });
+    expect(parse("#/integration")).toEqual({ page: "integration" });                 // S6-INTEG
     expect(parse(`#/projects/${ID}`)).toEqual({ page: "project", id: ID });
     expect(parse(`#/products/${ID}`)).toEqual({ page: "product", id: ID });
     expect(parse(`#/variants/${ID}`)).toEqual({ page: "variant", id: ID });

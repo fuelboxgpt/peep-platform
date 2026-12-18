@@ -1,6 +1,47 @@
 {
   "components": {
     "schemas": {
+      "AdapterOut": {
+        "properties": {
+          "adapter_key": {
+            "title": "Adapter Key",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "operations": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "operation -> lossy fields (fields the adapter does not keep)",
+            "title": "Operations",
+            "type": "object"
+          },
+          "tool_version_range": {
+            "title": "Tool Version Range",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "adapter_key",
+          "version",
+          "tool_version_range",
+          "operations"
+        ],
+        "title": "AdapterOut",
+        "type": "object"
+      },
       "AllocationIn": {
         "additionalProperties": false,
         "properties": {
@@ -3053,6 +3094,82 @@
         "title": "EvidenceOut",
         "type": "object"
       },
+      "ExecutionEventOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "licence_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Status"
+          },
+          "outputs": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outputs"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "state",
+          "reason_code",
+          "reason",
+          "licence_status",
+          "outputs",
+          "at"
+        ],
+        "title": "ExecutionEventOut",
+        "type": "object"
+      },
       "FactIn": {
         "additionalProperties": false,
         "properties": {
@@ -4373,6 +4490,37 @@
           "declared_by"
         ],
         "title": "NotConnectedOut",
+        "type": "object"
+      },
+      "OperationOut": {
+        "properties": {
+          "allowed_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Types",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "allowed_types",
+          "max_bytes",
+          "description"
+        ],
+        "title": "OperationOut",
         "type": "object"
       },
       "OrderingCodeIn": {
@@ -8320,6 +8468,235 @@
         "title": "TicketOut",
         "type": "object"
       },
+      "ToolExecutionOut": {
+        "properties": {
+          "adapter_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapter Version Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ExecutionEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "parameters_hash": {
+            "title": "Parameters Hash",
+            "type": "string"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "requirement": {
+            "additionalProperties": true,
+            "title": "Requirement",
+            "type": "object"
+          },
+          "state": {
+            "description": "N.6 state of the newest event",
+            "title": "State",
+            "type": "string"
+          },
+          "tool_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Id"
+          },
+          "tool_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Version"
+          }
+        },
+        "required": [
+          "id",
+          "operation",
+          "state",
+          "reason_code",
+          "requirement",
+          "tool_id",
+          "adapter_version_id",
+          "tool_version",
+          "inputs",
+          "parameters_hash",
+          "requested_by",
+          "created_at",
+          "events"
+        ],
+        "title": "ToolExecutionOut",
+        "type": "object"
+      },
+      "ToolList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ToolOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "operations": {
+            "description": "Import operations the upload route accepts",
+            "items": {
+              "$ref": "#/components/schemas/OperationOut"
+            },
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "operations"
+        ],
+        "title": "ToolList",
+        "type": "object"
+      },
+      "ToolOut": {
+        "properties": {
+          "adapters": {
+            "items": {
+              "$ref": "#/components/schemas/AdapterOut"
+            },
+            "title": "Adapters",
+            "type": "array"
+          },
+          "discovered_at": {
+            "format": "date-time",
+            "title": "Discovered At",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "install_status": {
+            "enum": [
+              "AVAILABLE",
+              "UNAVAILABLE"
+            ],
+            "title": "Install Status",
+            "type": "string"
+          },
+          "installed_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed Version"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "licence_model": {
+            "description": "Declared by the adapter: OPEN_SOURCE, FREEWARE, COMMERCIAL or UNKNOWN",
+            "title": "Licence Model",
+            "type": "string"
+          },
+          "licence_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Observed At"
+          },
+          "licence_status": {
+            "description": "Observed at discovery or execution (N.9), never assumed: UNKNOWN, NOT_REQUIRED, LICENSED, UNLICENSED. The licence audit is the owner's (OD-006)",
+            "title": "Licence Status",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "licence_model",
+          "licence_status",
+          "licence_observed_at",
+          "install_status",
+          "installed_version",
+          "discovered_at",
+          "fixture",
+          "adapters"
+        ],
+        "title": "ToolOut",
+        "type": "object"
+      },
       "TopologyOut": {
         "properties": {
           "config_options": {
@@ -8741,6 +9118,194 @@
           "next_cursor"
         ],
         "title": "TraceLinkPage",
+        "type": "object"
+      },
+      "UploadOut": {
+        "properties": {
+          "artifact_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Artefact (artefact store of WP2) the ACCEPTED bytes were promoted to",
+            "title": "Artifact Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "detected_type": {
+            "description": "Content type identified from the bytes (Q.5 step 2), e.g. JSON, ZIP",
+            "title": "Detected Type",
+            "type": "string"
+          },
+          "filename": {
+            "description": "The client's file name, last path part only; a label, never a path",
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "manual_package_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Package Id"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "parsed": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parser summary of an ACCEPTED file",
+            "title": "Parsed"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Catalogued code of a rejection; null when ACCEPTED",
+            "title": "Reason Code"
+          },
+          "sandbox": {
+            "additionalProperties": true,
+            "description": "Isolation the parser worker reached and the limits it ran under (network NAMESPACE+GUARD or GUARD; seccomp and read-only root not built: false)",
+            "title": "Sandbox",
+            "type": "object"
+          },
+          "scan_engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Engine"
+          },
+          "scan_status": {
+            "description": "Q.5 step 3. SCAN_NOT_CONFIGURED: no malware scanner is configured (engine TBD, R.3) — the file was not scanned; this is never a pass",
+            "enum": [
+              "SCAN_NOT_CONFIGURED",
+              "NOT_RUN",
+              "CLEAN",
+              "INFECTED"
+            ],
+            "title": "Scan Status",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "SHA-256 of the received bytes (never of the name), Q.5 step 1",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ACCEPTED",
+              "REJECTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "uploaded_by": {
+            "format": "uuid",
+            "title": "Uploaded By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "operation",
+          "filename",
+          "sha256",
+          "size_bytes",
+          "detected_type",
+          "status",
+          "reason_code",
+          "reason",
+          "scan_status",
+          "scan_engine",
+          "sandbox",
+          "parsed",
+          "artifact_id",
+          "manual_package_id",
+          "uploaded_by",
+          "created_at"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
+      "UploadPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UploadOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "UploadPage",
         "type": "object"
       },
       "VModelBoardOut": {
@@ -19479,6 +20044,147 @@
         ]
       }
     },
+    "/api/v1/tool-executions/{execution_id}": {
+      "get": {
+        "operationId": "get_tool_execution_api_v1_tool_executions__execution_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "execution_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Execution Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolExecutionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "One tool execution with its N.6 state history (NEW, S6-INTEG)",
+        "tags": [
+          "integration"
+        ]
+      }
+    },
+    "/api/v1/tools": {
+      "get": {
+        "operationId": "list_tools_api_v1_tools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Tool registry: tools, adapters, capabilities, licence status; import operations (NEW, S6-INTEG)",
+        "tags": [
+          "integration"
+        ]
+      }
+    },
+    "/api/v1/tools:discover": {
+      "post": {
+        "operationId": "discover_tools_api_v1_tools_discover_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Find the tools of the adapters installed on this PC and record them (NEW, S6-INTEG; A-70)",
+        "tags": [
+          "integration"
+        ]
+      }
+    },
     "/api/v1/topologies": {
       "get": {
         "operationId": "list_topologies_api_v1_topologies_get",
@@ -19550,6 +20256,213 @@
         "summary": "List the topologies of the loaded packages with the options each needs, and the system-root types (NEW N-120, APPROVED owner 2026-12-08)",
         "tags": [
           "catalogue"
+        ]
+      }
+    },
+    "/api/v1/uploads": {
+      "get": {
+        "operationId": "list_uploads_api_v1_uploads_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List uploads, oldest first (NEW, S6-INTEG)",
+        "tags": [
+          "integration"
+        ]
+      },
+      "post": {
+        "operationId": "create_upload_api_v1_uploads_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "operation": {
+                    "description": "Import operation, e.g. kicad.erc_report",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Upload one file through the Q.5 pipeline (NEW, S6-INTEG; Q.5 steps 1-6)",
+        "tags": [
+          "integration"
+        ]
+      }
+    },
+    "/api/v1/uploads/{upload_id}": {
+      "get": {
+        "operationId": "get_upload_api_v1_uploads__upload_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upload_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Upload Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "One upload with its Q.5 outcome (NEW, S6-INTEG)",
+        "tags": [
+          "integration"
         ]
       }
     },

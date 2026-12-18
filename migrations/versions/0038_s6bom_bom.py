@@ -1,7 +1,7 @@
 """0038 S6-BOM: BOM module data, part 1 (role peep_bom, schema bom, BOM, items, lines, effectivity, alternates, records)
 
 Revision ID: 0038
-Revises: 0031 (the head of dev/S6 at the start; the lead rechains at merge time if another stream merged first)
+Revises: 0032 (S6-INTEG; rechained by the lead when merging task/S6-INTEG, PLAN-S5-S9 §6.2)
 Compatibility: EXPAND (new role, new schema and tables)
 """
 
@@ -10,7 +10,7 @@ from pathlib import Path
 from alembic import op
 
 revision = "0038"
-down_revision = "0031"
+down_revision = "0032"
 branch_labels = None
 depends_on = None
 

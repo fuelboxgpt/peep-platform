@@ -13,6 +13,7 @@ dependencies = [
   "pint>=0.24",             # OD-02 / GB-01 (approved): units at the boundaries (CL-11d)
   "fastapi>=0.115",         # R.2 web framework (FastAPI + Pydantic v2); REST API v1 (CL-07b)
   "uvicorn>=0.30",          # ASGI server of the app container (CL-07b / DEP-01)
+  "python-multipart>=0.0.18",   # multipart/form-data of POST /uploads (S6-INTEG N-08; Starlette's form parser)
 ]
 
 [project.optional-dependencies]

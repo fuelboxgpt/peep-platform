@@ -743,6 +743,7 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
                      "component_id",                                      # S3-COMP library routes
                      "envelope_id",                                       # S3-ENV envelope reads
                      "selection_id",                                      # S3-SEL selection reports
+                     "upload_id", "execution_id",                         # S6-INTEG uploads, tool executions
                      "snapshot_id"):                                      # S6-BOM sourcing snapshots
             path = path.replace("{" + name + "}", str(uuid.uuid4()))
         path = path.replace("{kind}", "ENGINEERING")                                # S6-BOM: a BOM kind, not an id

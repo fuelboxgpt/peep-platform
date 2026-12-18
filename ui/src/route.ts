@@ -12,6 +12,7 @@ export type Route =
   | { page: "bom"; id: string }                                     // S6-BOM (A-68): read-only BOM of a design
   | { page: "packages" }
   | { page: "members" }                                             // PH-05 (WT-3, A1): members and roles
+  | { page: "integration" }                                         // S6-INTEG: tools and uploads (read only)
   | { page: "unknown"; hash: string };
 
 const UUID = "[0-9a-fA-F-]{36}";
@@ -21,6 +22,7 @@ export function parse(hash: string): Route {
   if (h === "/" || h === "/projects") return { page: "projects" };
   if (h === "/packages") return { page: "packages" };
   if (h === "/members") return { page: "members" };
+  if (h === "/integration") return { page: "integration" };
   const m = new RegExp(`^/(projects|products|variants|revisions)/(${UUID})$`).exec(h);
   if (m) {
     const kind = { projects: "project", products: "product", variants: "variant", revisions: "revision" }[m[1] as
@@ -45,6 +47,7 @@ export const href = {
   bom: (id: string) => `#/revisions/${id}/bom`,
   packages: () => "#/packages",
   members: () => "#/members",
+  integration: () => "#/integration",
 };
 
 export function useRoute(): Route {
