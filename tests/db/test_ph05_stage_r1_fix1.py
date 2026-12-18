@@ -801,7 +801,9 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
                                     (rejected, frozen, in_review, superseded)).fetchall()) == \
                 sorted([(frozen, tagger, "ASIL_CHANGED"), (in_review, tagger, "ASIL_CHANGED"),
                         (superseded, tagger, "ASIL_CHANGED")])
-            assert c.execute("SELECT version_num FROM alembic_version").fetchone() == ("0031",)
+            from alembic.script import ScriptDirectory  # the head moves with every stage (PLAN-S5-S9 §6.2)
+            assert c.execute("SELECT version_num FROM alembic_version").fetchone() == \
+                (ScriptDirectory.from_config(cfg).get_current_head(),)
         from peep.revision import vmodel
         with psycopg.connect(dsn) as c, unit_of_work(c, "peep_wp2", t) as u:    # MOD-14's gate port (freeze, board)
             gate = vmodel.release_blockers(u, t, rev)
