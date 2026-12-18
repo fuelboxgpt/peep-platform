@@ -174,4 +174,5 @@ Answers to the owner card of `tasks/PH-05/STAGE-REVIEW-R2.md` §9 (verdict PASS 
 | A-62 | Stage R2 Q-3 | When are the seven Minors done? | **(a) Merge `dev/PH-05` into `main` now** (PR #104, merged 2026-12-18 15:50 IST) **and do the Minors as one follow-up task** `PH-05-STAGE-R2-FIX1`. |
 
 Where recorded: A-60 in ADR-092 (note of 2026-12-18) and the A-53 row above; A-61 in the three `DECISIONS.md` files,
-ADR-095's status line and register rows RC-205, RC-208, OI-220, OI-222; A-62 in `tasks/PH-05-STAGE-R2-FIX1/`.
+ADR-095 (status line and §4) and register rows RC-205, RC-206, OI-220 and the ADR-095 row (RC-208 rests on N-16 and
+OI-222 on N-01, both approved in the fix round's own owner-answer sections); A-62 in `tasks/PH-05-STAGE-R2-FIX1/`.

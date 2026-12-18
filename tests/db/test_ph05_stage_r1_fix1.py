@@ -89,6 +89,27 @@ def test_k1_the_writer_of_an_asil_change_is_an_author_and_never_its_reviewer_or_
     assert x.call("POST", f"/revisions/{rev}/reviews", 403, json=review_body(b))["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
 
 
+def test_k1_an_approver_who_writes_the_asil_after_the_round_is_refused_by_the_service(stack):
+    """A-53 at sign-off time (task review PH-05-STAGE-R2-FIX1 r1 001; stage review R2 FND-021, plant N30 as worded
+    there): the approver writes the item's ASIL after the review round was recorded, so they are not among the round's
+    stored authors but are among the item's authors now. The service refuses the sign-off itself (its ``details``), not
+    only the database."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="ASIL_D")
+    reviewer = User(stack, "reviewer")
+    roles(stack, reviewer.id, "REVIEWER")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    x = User(stack, "late-writer")
+    roles(stack, x.id, "AUTHOR", "APPROVER")
+    assert x.id not in rv["author_ids"]
+    tag(x, rev, a, asil="ASIL_C")                                              # after the round: X is an author now
+    refused = x.call("POST", f"/revisions/{rev}/approvals", 403, json=approval_body(a, rv["id"]))
+    assert refused["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
+    assert refused["details"] == {"user": x.id, "subject": a}           # the service's refusal, before the database
+
+
 def test_k1_the_database_counts_the_asil_writer_among_the_authors(stack):
     """A-53 in the database (migration 0031): a review round or an approval written around the service, by the writer of
     the item's ASIL change, is refused by the 0029 checks because the writer is now a recorded author."""
@@ -700,6 +721,7 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
     t, author, tagger, approver, var, rev, item, rid = (uuid.uuid4() for _ in range(8))
     var_r, rejected, item_r, var_f, frozen, item_f = (uuid.uuid4() for _ in range(6))
     var_i, in_review, item_i = (uuid.uuid4() for _ in range(3))
+    var_s, superseded, item_s = (uuid.uuid4() for _ in range(3))
     from peep.shared.canonical import sha256_hex
     fp = sha256_hex({"kind": REQ, "id": str(item)})       # the fingerprint of a requirement entity without its row
     try:
@@ -743,7 +765,7 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
             # written there; REJECTED refuses them, tr3_mutability)
             # stage review R2 FND-019 (plant N05): and one in a design then submitted (IN_REVIEW: reviews are written)
             for v, r, i, state in ((var_r, rejected, item_r, "REJECTED"), (var_f, frozen, item_f, "FROZEN"),
-                                   (var_i, in_review, item_i, "IN_REVIEW")):
+                                   (var_i, in_review, item_i, "IN_REVIEW"), (var_s, superseded, item_s, "SUPERSEDED")):
                 c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, "
                           "compliance_profile, asil_level) VALUES (%s,%s,%s,%s,'AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')",
                           (t, v, uuid.uuid4(), state[:2]))
@@ -756,6 +778,10 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
                           "VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_D','ASIL_B',%s,1)", (t, uuid.uuid4(), r, i, tagger))
             c.execute("UPDATE wp2.design_revision SET state = 'REJECTED', rejected_at = now() WHERE id = %s", (rejected,))
             c.execute("UPDATE wp2.design_revision SET state = 'IN_REVIEW' WHERE id = %s", (in_review,))
+            # task review r1 004 (decision N-12): a SUPERSEDED design (superseded by the FROZEN one) gets its row too
+            c.execute("UPDATE wp2.design_revision SET state = 'SUPERSEDED', freeze_class = 'WORKING', frozen_at = now(), "
+                      "lockfile_hash = %s, content_hash = %s, superseded_by = %s WHERE id = %s",
+                      ("c" * 64, "d" * 64, frozen, superseded))
             c.execute("UPDATE wp2.design_revision SET state = 'FROZEN', freeze_class = 'WORKING', frozen_at = now(), "
                       "lockfile_hash = %s, content_hash = %s WHERE id = %s", ("a" * 64, "b" * 64, frozen))
         with cluster_role_lock():
@@ -764,11 +790,13 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
             rows = c.execute("SELECT user_id, basis FROM wp2.work_product_author WHERE design_revision_id = %s "
                              "ORDER BY basis", (rev,)).fetchall()
             assert rows == [(tagger, "ASIL_CHANGED"), (author, "CREATED")]
-            # the FROZEN and IN_REVIEW designs get their author rows; the REJECTED one none (final: nothing can be
+            # the FROZEN, IN_REVIEW and SUPERSEDED designs get their author rows; the REJECTED one none (final: nothing can be
             # reviewed in it)
             assert sorted(c.execute("SELECT design_revision_id, user_id, basis FROM wp2.work_product_author "
-                                    "WHERE design_revision_id IN (%s, %s, %s)", (rejected, frozen, in_review)).fetchall()) == \
-                sorted([(frozen, tagger, "ASIL_CHANGED"), (in_review, tagger, "ASIL_CHANGED")])
+                                    "WHERE design_revision_id IN (%s, %s, %s, %s)",
+                                    (rejected, frozen, in_review, superseded)).fetchall()) == \
+                sorted([(frozen, tagger, "ASIL_CHANGED"), (in_review, tagger, "ASIL_CHANGED"),
+                        (superseded, tagger, "ASIL_CHANGED")])
             assert c.execute("SELECT version_num FROM alembic_version").fetchone() == ("0031",)
         from peep.revision import vmodel
         with psycopg.connect(dsn) as c, unit_of_work(c, "peep_wp2", t) as u:    # MOD-14's gate port (freeze, board)

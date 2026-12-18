@@ -772,6 +772,18 @@ describe("amendment A1 on the V-model page (ADR-092)", () => {
     expect(within(stages).getAllByText("Approved").length).toBeGreaterThan(0);
     expect(within(stages).queryByText("Not independent now")).toBeNull();
   });
+  it("FND-021: the board gives no 'not independent now' mark to a latest round that never was independent", async () => {
+    // task review PH-05-STAGE-R2-FIX1 r1 002 (plant UG on the V-model board alone)
+    const accepted = board({ stages: board().stages.map((st) => ({ ...st,
+      items: st.items.map((i) => ({ ...i, review_state: "ACCEPTED", latest_round: 1 })) })) });
+    const calls = serve(vpage(accepted, { [`/revisions/${RID}/reviews`]: [200, page([round({ independent: false,
+      independent_now: false })])] }));
+    render(<VModelPage id={RID} />);
+    const stages = await screen.findByRole("list", { name: "V-model stages" });
+    await waitFor(() => expect(calls.some((c) => c.path === `/revisions/${RID}/reviews`)).toBe(true));
+    expect(within(stages).getAllByText("Review accepted").length).toBeGreaterThan(0);
+    expect(within(stages).queryByText("Not independent now")).toBeNull();
+  });
   it("N-15: the board marks an Approved work product whose current sign-off the gate no longer counts", async () => {
     const REV0 = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
     serve(vpage(approvedBoard(2), { [`/revisions/${RID}/reviews`]: [200, page([round({ round: 2 }), round({ id: REV0, round: 1 })])],
