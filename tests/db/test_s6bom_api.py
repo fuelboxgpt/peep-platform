@@ -189,10 +189,13 @@ def test_diff_is_order_independent(stack):                                      
     from peep.bom import rules
     def lv(path, comp, q):
         return rules.LineView(path, (), comp, comp, Decimal(q), "EA", (), "")
-    base = [lv("p/a", "c1", 1), lv("p/b", "c2", 2), lv("p/c", "c3", 3), lv("p/c", "c4", 3)]
-    new = [lv("p/b", "c2", 5), lv("p/d", "c5", 1), lv("p/a", "c9", 1), lv("p/c", "c4", 3), lv("p/c", "c3", 3)]
-    one = sorted((c.change, c.item_path) for c in rules.diff_lines(base, new))
-    two = sorted((c.change, c.item_path) for c in rules.diff_lines(base[::-1], new[::-1]))
+    base = [lv("p/a", "c1", 1), lv("p/b", "c2", 2), lv("p/c", "c3", 3), lv("p/c", "c4", 3), lv("p/e", "c5", 1),
+            lv("p/e", "c6", 1)]
+    new = [lv("p/b", "c2", 5), lv("p/d", "c5", 1), lv("p/a", "c9", 1), lv("p/c", "c4", 3), lv("p/c", "c3", 3),
+           lv("p/e", "c7", 1), lv("p/e", "c8", 1)]
+    full = lambda a, b: sorted((c.change, c.item_path, str(c.detail)) for c in rules.diff_lines(a, b))
+    one, two = full(base, new), full(base[::-1], new[::-1])
+    assert one == full(base[::-1], new) == full(base, new[::-1])
     assert one == two and ("PART_CHANGED", "p/a") in one and ("QTY_CHANGED", "p/b") in one and ("ADDED", "p/d") in one
 
 
