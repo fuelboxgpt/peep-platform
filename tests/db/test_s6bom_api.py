@@ -78,19 +78,27 @@ def test_bom_change_changes_revision_hash_and_copies_to_child(stack):           
 
 
 def test_hash_differs_when_only_a_bom_line_differs(stack):
+    """The same revision, serialised before and after one BOM edit: only the BOM differs, so the content must."""
+    from peep.revision import content
     s = stack
-    ids = load_api(s, only=[IGBT, CAPN])
-    rev1, _ = bom_design(s, ids=ids)
-    gen(s, rev1)
-    rev2, _ = bom_design(s, ids=ids)
-    gen(s, rev2)
+    rev, _ = bom_design(s)
+
+    def hashed():
+        with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp2", s.tenant) as u:
+            return content.serialise(u, uuid.UUID(rev))
+    before = hashed()
+    assert "boms" not in before                                   # a revision without a BOM keeps its old content
+    gen(s, rev)
+    with_bom = hashed()
+    assert with_bom != before and with_bom["boms"]
     extra = locked_part(s, "FIX-EXTRA-H")
-    s.call("POST", f"/revisions/{rev2}/boms/ENGINEERING/lines", 201,
+    s.call("POST", f"/revisions/{rev}/boms/ENGINEERING/lines", 201,
            json={"item_path": f"{SYS}/misc", "component_revision_id": extra["id"], "quantity": 1})
-    for r in (rev1, rev2):
-        s.call("POST", f"/revisions/{r}:submit", 200)
-    h1, h2 = freeze(s, rev1)["content_hash"], freeze(s, rev2)["content_hash"]
-    assert h1 and h2 and h1 != h2
+    edited = hashed()
+    assert edited != with_bom
+    assert {k: v for k, v in edited.items() if k != "boms"} == {k: v for k, v in with_bom.items() if k != "boms"}
+    # ids, actors and times are not content: generating again changes nothing
+    assert hashed() == edited
 
 
 def test_unknown_option_gives_effectivity_conflict(stack):                                              # KB-2
