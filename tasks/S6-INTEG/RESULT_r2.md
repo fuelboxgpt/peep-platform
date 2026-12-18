@@ -141,3 +141,34 @@ ROUTE_MAP, PACKAGES or the knowledge type list.
 
 Full suite (CI); behaviour as a non-root user without user namespaces (`GUARD`); the Docker image (no dependency change
 this round).
+
+## 6. Round-2 fixes (REV-S6-INTEG-R2, ACCEPT_WITH_OBSERVATIONS; lead's final fix round)
+
+Commits `375b5ae` (code + tests), `ae77d5c` (uncatalogued-code assertion for P28), then the records commit. Each planted
+defect alone in a fresh `git archive HEAD` copy (`/home/claude/plant-s6integ/run.sh`).
+
+| Finding | Fix | Test | Re-planted defect | Result |
+|---|---|---|---|---|
+| A-90 (owner, 2026-12-19) | N-19 → **APPROVED** (owner A-90): BLOCKED is final; a new job is submitted once the tool is installed. RC-211 status and ADR-096 updated | `test_execution_events_follow_n6_in_the_database` (BLOCKED → CANCELLED refused; cancel on BLOCKED refused) — unchanged, KILLED in round 1 (P17) | — | — |
+| PR-S6-INTEG-014 (MINOR) | Tests only | `test_tool_returning_two_files_records_both` (FIXTURE adapter returns two files → COMPLETED, two outputs, different upload ids); `test_erc_summary_keeps_50_severity_names_of_200_characters` (reviewer's probe S input: 80 distinct 300-char severities → 201, 51 keys, `(other)` 30, longest 200) | P20 = M09 one key for all outputs; P21 = M11 distinct cap `if True:`; P22 = M12 no 200-char cut | **KILLED** ×3 — `test_tool_returning_two_files_records_both`; `test_erc_summary_keeps_50_…` (both) |
+| PR-S6-INTEG-015 (MINOR) | New port helper `ports.parse_sandboxed(file, parser=None, *, limits=None, schema=None)`: re-runs the operation's parser (or a consumer's projection parser) in the sandbox worker under the operation's (or given) limits, optional schema check there, always returns the result, bounded by `max_output_bytes`; refusals raise PortError with the catalogued code (uncatalogued → UPLOAD_PARSE_FAILED). `sdk.py`, `sandbox.py` and `ports.py` docstrings and N-16 now say: never parse `AcceptedFile.content` in the API process; `parse_sandboxed` is the way S6-SCH / S6-KICAD / S8-SIM read results | `test_consumer_reads_content_only_through_the_sandbox` (60 000-violation ERC, `result_returned` false: projection parser → `{"errors": 60000}`; operation's own parser → SANDBOX_LIMIT_EXCEEDED; with `max_output_bytes` 8 MiB → full result; schema check in the worker → UPLOAD_SCHEMA_INVALID; socket → SANDBOX_POLICY_VIOLATION; uncatalogued code → UPLOAD_PARSE_FAILED) | P23 `need_result=False`; P24 given limits ignored; P28 parser code passed through unchecked | **KILLED** ×3 — `test_consumer_reads_…` (P28 SURVIVED at first; the uncatalogued-code assertion was added, then re-planted → KILLED) |
+| PR-S6-INTEG-016 (OBS) | `manual_import.package` gets `max_output_bytes = 4 MiB` (2000 members listed with name, size, hash, and the manifest declaring them again: ≈ 4 MiB at ≈ 900-char names). The refusal now reads `the parsed result is <n> bytes, over this operation's limit of <cap> bytes: reduce the content (for an archive: fewer files or shorter file names, and a smaller manifest)` | `test_manual_import_package_at_its_entry_limit_fits_its_reply_cap` (reviewer's 1999 files × 226-char names, all hashes declared → 201, `files` 1999; 1999 × 1200-char names → 422 SANDBOX_LIMIT_EXCEEDED with "fewer files or shorter file names"); contract test pins the cap (4 MiB for this operation, 1 MiB for the others) | P25 operation cap back to the 1 MiB default; P26 message without the advice | **KILLED** ×2 — `test_manual_import_package_at_its_entry_limit_…` |
+| PR-S6-INTEG-017 (OBS) | `need_result = op.validator is not None` (name test dropped); the `manual_package_id` line also requires a result | `test_manual_import_missing_expected_file_is_rejected` and the entry-limit test stay green | P27 `need_result=False` | **KILLED** — `test_manual_import_package_at_its_entry_limit_…` |
+| Lead (S7-CAT CI) | 404 sweep: `upload_id`, `execution_id` added to the name list in `tests/db/test_s2st_api.py` (line added in the list, order kept); `tests/db/test_ph05_stage_r1_fix1.py` reads the alembic head with `ScriptDirectory.from_config(cfg).get_current_head()` — applied from S7-CAT commit `9e36d1a` with `git apply` (byte-identical hunk) | both tests | — (without the names the sweep stops at `assert "{" not in path`) | `2 passed` |
+
+Round-2 planted defects: 9 planted, 9 KILLED (P28 after one added assertion).
+
+Tests (final commit):
+
+| Check | Output |
+|---|---|
+| `nice pytest -q tests/db/test_s6integ_api.py tests/contracts/test_s6integ_catalogue.py` | `60 passed in 40.59s` |
+| `PYTHONPATH=<wt>/src:<wt> pytest -q tests/db/test_s2st_api.py::test_every_get_route_answers_404_for_an_unknown_id "tests/db/test_ph05_stage_r1_fix1.py::test_p5_an_upgrade_from_0030_…"` | `2 passed in 7.92s` |
+| `nice pytest -q tests/contracts tests/golden tests/api/test_api_contract.py` | `1 failed, 1391 passed, 1 skipped in 166.30s` (known base failure `test_orchestrator::test_the_real_recorded_plan_has_every_dependency_and_all_ten_phases`) |
+| `ruff check src tests migrations tools` (0.17.8) | `All checks passed!` |
+| `python -m peep.api.openapi --check` | `openapi: up to date` |
+| registers rebuilt (`build_registers.py`) | `recon 125 adr 95 decisions 33 issues 131`; no duplicate IDs (only RC-211 status text changed) |
+| full suite | not run locally (CI, ADR-091) |
+
+SDK note for streams C and D (adds to §4): use `ports.parse_sandboxed(f, parser="<your module>:<projection>")` after
+the transaction that read `f`; a `manual_import.package` result may be up to 4 MiB in the API process.
