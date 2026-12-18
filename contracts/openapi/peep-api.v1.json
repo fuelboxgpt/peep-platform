@@ -4263,7 +4263,7 @@
           },
           "rules": {
             "additionalProperties": true,
-            "description": "current, voltage class, impedance target, creepage inputs reference, routing intent (I.2)",
+            "description": "current, voltage class, impedance target, creepage inputs reference, routing intent (I.2); at most 16 nested levels and 64 KiB",
             "title": "Rules",
             "type": "object"
           }
@@ -16188,8 +16188,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 128,
-                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
                   "type": "string"
                 },
                 {
@@ -16206,8 +16205,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 1000,
-                  "minLength": 3,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]{3,1000}$",
                   "type": "string"
                 },
                 {
@@ -16224,8 +16222,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maxLength": 64,
-                  "minLength": 1,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
                   "type": "string"
                 },
                 {

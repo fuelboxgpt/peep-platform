@@ -147,7 +147,7 @@ class ErcServiceImpl:
         Errors: RESOURCE_NOT_FOUND, ERC_REPORT_INVALID, ARTIFACT_HASH_MISMATCH, REQ_SCHEMA_INVALID,
         REVISION_NOT_EDITABLE (REJECTED revision), STATUS_NOT_PERMITTED."""
         ctx.with_budget(30).check("ingest_erc")
-        parsed = parse_report(content)                   # before the transaction: no DB connection held while parsing
+        parsed = parse_report(content)                   # before the transaction: no transaction open while parsing
         with unit_of_work(self.conn, ROLE, self.tenant) as c:
             return ingest_in(c, self.tenant, ctx, ed, content, source_name=source_name,
                              expected_sha256=expected_sha256, ruleset_version=ruleset_version, parsed=parsed)

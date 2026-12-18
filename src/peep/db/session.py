@@ -40,6 +40,7 @@ CONSTRAINT_CODES = {
     "symbol_instance_pin_map_fkey": "PIN_MAP_MISMATCH",                       # I.3 FK to comp.pin_map
     "symbol_instance_refdes_unit_key": "REFDES_CONFLICT",
     "net_member_pkey": "PIN_ALREADY_CONNECTED",                              # a pin is on at most one net (T-1 mirror)
+    "net_class_rules_check": "REQ_SCHEMA_INVALID",                           # S6-SCH: rules 16 levels, 64 KiB
     "electrical_design_design_revision_id_name_key": "RESOURCE_EXISTS",
     "electrical_design_design_revision_id_assembly_ref_key": "RESOURCE_EXISTS",
     "net_electrical_design_id_name_key": "RESOURCE_EXISTS",

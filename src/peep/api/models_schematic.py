@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any, Literal
 from uuid import UUID
 
@@ -198,10 +199,22 @@ class DesignOut(BaseModel):
     counts: dict[str, int]
 
 
+#: the serialised size limit of net-class rules, as the database CHECK on sch.net_class.rules (PR-S6-SCH-021)
+MAX_RULES_BYTES = 65536
+
+
 class NetClassIn(SchIn):
     name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
     rules: dict[str, Any] = Field(default_factory=dict, description="current, voltage class, impedance target, "
-                                                                    "creepage inputs reference, routing intent (I.2)")
+                                                                    "creepage inputs reference, routing intent (I.2); "
+                                                                    "at most 16 nested levels and 64 KiB")
+
+    @model_validator(mode="after")
+    def _rules_size(self) -> NetClassIn:
+        # json.dumps with the default separators writes what PostgreSQL's jsonb text output writes (", ", ": ")
+        if len(json.dumps(self.rules, ensure_ascii=False).encode("utf-8")) > MAX_RULES_BYTES:
+            raise ValueError(f"rules: at most {MAX_RULES_BYTES} bytes as JSON")
+        return self
 
 
 class PowerDomainIn(SchIn):

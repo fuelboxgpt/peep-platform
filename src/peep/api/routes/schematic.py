@@ -67,7 +67,7 @@ from peep.schematic.scaffold import Scaffold, ScaffoldServiceImpl
 from peep.schematic.service import DesignView, ElectricalDesignServiceImpl
 from peep.shared.errors import PortError
 
-# Path parameters are checked against the name patterns (PR-S6-SCH-015, LS-12): a NUL or any other character outside
+# Path and query parameters are checked against the name patterns (PR-S6-SCH-015, -022; LS-12): a NUL or any other character outside
 # the pattern is 422 REQ_SCHEMA_INVALID before it reaches the database.
 NetName = Annotated[str, Path(pattern=NET)]
 DomainName = Annotated[str, Path(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")]
@@ -372,9 +372,10 @@ def list_scaffolds(design_id: UUID, s: SessionDep) -> ScaffoldList:
             summary=f"Cross-probe from a refdes, a net or a topology path (I-15 cross_probe, T-SCH-09) {S6}")
 def cross_probe(revision_id: UUID, s: SessionDep,
                 refdes: Annotated[str | None, Query(pattern=r"^[A-Z]{1,4}[1-9][0-9]{0,4}$")] = None,
-                net: Annotated[str | None, Query(min_length=1, max_length=128)] = None,
-                path: Annotated[str | None, Query(min_length=3, max_length=1000)] = None,
-                electrical_design: Annotated[str | None, Query(min_length=1, max_length=64)] = None) -> ProbeOut:
+                net: Annotated[str | None, Query(pattern=NET)] = None,
+                path: Annotated[str | None, Query(pattern=r"^[^\x00-\x1f\x7f]{3,1000}$")] = None,
+                electrical_design: Annotated[str | None, Query(pattern=r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")] = None,
+                ) -> ProbeOut:
     hits = CrossProbeServiceImpl(s.conn, s.tenant).probe(s.ctx, revision_id, refdes=refdes, net=net, path=path,
                                                          electrical_design=electrical_design)
     return ProbeOut(items=[{**h.__dict__, "nets": list(h.nets)} for h in hits])

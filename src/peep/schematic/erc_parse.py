@@ -40,6 +40,8 @@ MAX_ITEMS = 200                  # items of one violation
 #: objects in the whole report, counted while json builds it (PR-S6-SCH-018): a report with more is refused before the
 #: rest is built (20 000 violations with a few located items each stay below it)
 MAX_OBJECTS = 500_000
+#: objects and arrays together, counted by the linear pre-scan before json runs (PR-S6-SCH-025)
+MAX_CONTAINERS = 1_000_000
 CAPS = {"kicad_version": 100, "$schema": 500, "source": 1000, "path": 1000, "type": 100, "description": 2000,
         "item.description": 500, "uuid": 100, "severity": 20}
 
@@ -48,22 +50,33 @@ _ESCAPE = re.compile(r"\\.", re.DOTALL)          # a backslash and the one chara
 _DEPTH = {"[": 1, "{": 1, "]": -1, "}": -1}
 
 
-def _depth_ok(text: str) -> bool:
-    """True when brackets outside JSON strings nest at most ``MAX_DEPTH`` deep, so ``json.loads`` cannot exhaust the
-    stack (PR-S6-SCH-003). **Linear time and no recursion** (PR-S6-SCH-013: the round-2 regex restarted at every quote,
-    quadratic on runs of escaped quotes): (1) every escape pair is removed in one left-to-right pass of a fixed-width
-    pattern, so no quote left afterwards is escaped; (2) splitting at the quotes then alternates outside / inside
-    string, the even parts being outside (an unterminated last string is counted too, which can only over-count);
+def _scan(text: str) -> str | None:
+    """Why the text is refused before ``json.loads`` runs, or None: brackets outside JSON strings nest deeper than
+    ``MAX_DEPTH`` (so ``json.loads`` cannot exhaust the stack, PR-S6-SCH-003), or more than ``MAX_CONTAINERS`` objects
+    and arrays (PR-S6-SCH-025). **Linear time and no recursion** (PR-S6-SCH-013: the round-2 regex restarted at every
+    quote, quadratic on runs of escaped quotes): (1) every escape pair is removed in one left-to-right pass of a
+    fixed-width pattern, so no quote left afterwards is escaped; (2) splitting at the quotes then alternates outside /
+    inside string, the even parts being outside (an unterminated last string is counted too, which can only over-count);
     (3) the brackets of the outside parts are summed with C-level iteration. Each step touches every character once."""
     outside = "".join(_ESCAPE.sub("", text).split('"')[::2])
-    depth = peak = 0
+    depth = peak = opened = 0
     for ch in filter(_DEPTH.__contains__, outside):
-        depth += _DEPTH[ch]
-        if depth > peak:
-            peak = depth
-            if peak > MAX_DEPTH:
-                return False
-    return True
+        step = _DEPTH[ch]
+        depth += step
+        if step > 0:
+            opened += 1
+            if opened > MAX_CONTAINERS:
+                return f"more than {MAX_CONTAINERS} JSON objects and arrays"
+            if depth > peak:
+                peak = depth
+                if peak > MAX_DEPTH:
+                    return f"nested deeper than {MAX_DEPTH} levels"
+    return None
+
+
+def _depth_ok(text: str) -> bool:
+    """Kept for callers of round 2: True when ``_scan`` finds nothing."""
+    return _scan(text) is None
 
 
 def _clean(value: str) -> bool:
@@ -105,8 +118,9 @@ def parse_report(content: bytes) -> tuple[str, list[dict[str, Any]], str | None]
         text = bytes(content).decode("utf-8")
     except UnicodeDecodeError as e:
         raise _invalid("not UTF-8") from e
-    if not _depth_ok(text):
-        raise _invalid(f"nested deeper than {MAX_DEPTH} levels")
+    why = _scan(text)
+    if why:
+        raise _invalid(why)
     count = [0]
 
     def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

@@ -1203,19 +1203,27 @@ def test_deep_json_in_a_body_is_refused_and_the_design_stays_readable(stack):
                 422, "REQ_SCHEMA_INVALID")
     problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", json={"name": "WIDE", "rules": {
         "x": list(range(20001))}}), 422, "REQ_SCHEMA_INVALID")
+    for name, rules in (("BIG1", {"x": "a" * 70000}), ("BIG2", {"x": ["abcdefghij"] * 19000})):   # 64 KiB (PR-021)
+        problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", json={"name": name, "rules": rules}), 422,
+                "REQ_SCHEMA_INVALID")
+    with psycopg.connect(s.dsn) as c, pytest.raises(PortError) as e, unit_of_work(c, "peep_sch", s.tenant) as u:
+        u.execute("INSERT INTO sch.net_class (tenant_id, id, design_revision_id, electrical_design_id, name, rules) "
+                  "VALUES (%s,%s,%s,%s,'BIG3',%s)", (s.tenant, uuid.uuid4(), rev, ed, json.dumps({"x": "a" * 70000})))
+    assert e.value.code == "REQ_SCHEMA_INVALID"                            # the CHECK is mapped to the catalogued code
     d = s.call("GET", f"/electrical-designs/{ed}", 200)
     assert [c["name"] for c in d["net_classes"]] == ["OK16"]
-    with psycopg.connect(s.dsn) as c, pytest.raises(psycopg.errors.CheckViolation), unit_of_work(c, "peep_sch", s.tenant) as u:
+    with psycopg.connect(s.dsn) as c, pytest.raises(PortError) as e, unit_of_work(c, "peep_sch", s.tenant) as u:
         u.execute("INSERT INTO sch.net_class (tenant_id, id, design_revision_id, electrical_design_id, name, rules) "
                   "VALUES (%s,%s,%s,%s,'DEEP',%s)", (s.tenant, uuid.uuid4(), rev, ed, json.dumps(_nested(17))))
+    assert e.value.code == "REQ_SCHEMA_INVALID"                            # CHECK net_class_rules_check, mapped
     assert s.call("GET", f"/electrical-designs/{ed}", 200)["net_classes"] == d["net_classes"]
 
 
 def test_nul_in_path_parameters_is_a_catalogued_refusal(stack):
-    """PR-S6-SCH-015 (LS-12 covers path values): a NUL in a path parameter of a schematic route is 422
-    REQ_SCHEMA_INVALID, never a database error."""
+    """PR-S6-SCH-015, -022 (LS-12 covers path and query values): a NUL in a path or query parameter of a schematic
+    route is 422 REQ_SCHEMA_INVALID, never a database error."""
     s = stack
-    _, ed = new_ed(s)
+    rev, ed = new_ed(s)
     domain(s, ed, "A")
     sym(s, ed, RES)
     net(s, ed, "N1")
@@ -1226,7 +1234,38 @@ def test_nul_in_path_parameters_is_a_catalogued_refusal(stack):
                              ("POST", f"{base}/nets/N1%00/members", {"json": {"refdes": "R1", "pin": "1"}}),
                              ("PUT", f"{base}/symbols/R1%00/component", {"json": {"component_revision_id": None}}),
                              ("DELETE", f"{base}/symbols/R1%00", {}),
-                             ("GET", f"/api/v1/symbols/{RES}%00", {})):
+                             ("GET", f"/api/v1/symbols/{RES}%00", {}),
+                             # PR-S6-SCH-022: query parameters of the cross-probe
+                             ("GET", f"/api/v1/revisions/{rev}/cross-probe?path=abc%00", {}),
+                             ("GET", f"/api/v1/revisions/{rev}/cross-probe?electrical_design=X%00&refdes=R1", {}),
+                             ("GET", f"/api/v1/revisions/{rev}/cross-probe?net=N1&electrical_design=GD%00", {}),
+                             ("GET", f"/api/v1/revisions/{rev}/cross-probe?net=N1%00", {}),
+                             ("DELETE", f"{base}/nets/N1/members?refdes=R1&pin=1%00", {})):
         problem(s.client.request(method, path, **kw), 422, "REQ_SCHEMA_INVALID")
     d = s.call("GET", f"/electrical-designs/{ed}", 200)
     assert [n["name"] for n in d["nets"]] == ["N1"] and [x["refdes"] for x in d["symbols"]] == ["R1"]
+
+
+
+def test_erc_depth_guard_boundary_and_escaped_quotes(stack):
+    """PR-S6-SCH-023: the pre-scan refuses depth 33 and accepts 32 (the whole report counts, its top object is level 1),
+    and an escaped quote in a string before deep nesting does not hide the nesting (the refusal reason is the
+    pre-scan's, not json's). PR-S6-SCH-025: objects and arrays together are capped by the pre-scan."""
+    from peep.schematic.erc_parse import MAX_CONTAINERS
+    s = stack
+    _, ed = new_ed(s)
+
+    def report(depth, text="plain"):
+        # {"kicad_version", "sheets": [], "x": "<text>", "y": [[…]]} with the whole report nested `depth` levels
+        return (b'{"kicad_version": "8.0.4", "sheets": [], "x": ' + json.dumps(text).encode() + b', "y": '
+                + b"[" * (depth - 1) + b"]" * (depth - 1) + b"}")
+
+    s.call("POST", f"/electrical-designs/{ed}/erc-results", 201, json=erc_body(report(32)))
+    for content in (report(33), report(40, 'a"b'), report(40, 'a\\"[[[')):
+        body = problem(s.client.post(f"/api/v1/electrical-designs/{ed}/erc-results", json=erc_body(content)), 422,
+                       "ERC_REPORT_INVALID")
+        assert body["details"]["reason"] == "nested deeper than 32 levels", body
+    arrays = b'{"kicad_version": "8", "sheets": [], "x": [' + b",".join([b"[]"] * MAX_CONTAINERS) + b"]}"
+    body = problem(s.client.post(f"/api/v1/electrical-designs/{ed}/erc-results", json=erc_body(arrays)), 422,
+                   "ERC_REPORT_INVALID")
+    assert body["details"]["reason"] == f"more than {MAX_CONTAINERS} JSON objects and arrays"
