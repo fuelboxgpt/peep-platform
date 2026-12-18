@@ -190,6 +190,8 @@ def _rich_design(s):
                           "native_hash, canonical_hash) VALUES (%s,%s,%s,%s,%s,%s)", (s.tenant, sid, rev, ed, h * 64, "c" * 64))
             u.execute("UPDATE sch.electrical_design SET native_project_artifact_id = %s, sync_snapshot_id = %s WHERE id = %s",
                       (ids["art1"], ids["snap1"], ed))
+            u.execute("DELETE FROM sch.isolation_barrier WHERE symbol_instance_id = (SELECT id FROM sch.symbol_instance "
+                      "WHERE electrical_design_id = %s AND refdes = 'U2' AND unit = 2)", (ed,))   # barrier: unit 1 only
             lg = u.execute("SELECT id FROM sch.hier_block_def WHERE electrical_design_id = %s AND name = 'LEG'", (ed,)).fetchone()[0]
             u.execute("INSERT INTO sch.sheet (tenant_id, id, design_revision_id, electrical_design_id, block_def_id, page_no, "
                       "title) VALUES (%s,%s,%s,%s,%s,1,'Leg')", (s.tenant, uuid.uuid4(), rev, ed, lg))
@@ -297,9 +299,10 @@ CONTENT_EDITS = {
 }
 #: further edits of one column that a single edit above does not cover (a barrier is a symbol instance, i.e. a unit)
 EXTRA_EDITS = {
-    "isolation_barrier.symbol_instance_id (one unit of a part)":
-        "DELETE FROM sch.isolation_barrier WHERE symbol_instance_id = (SELECT id FROM sch.symbol_instance WHERE "
-        "electrical_design_id = %(ed)s AND refdes = 'U2' AND unit = 2)",
+    "isolation_barrier.symbol_instance_id (another unit of the same part)":
+        "UPDATE sch.isolation_barrier SET symbol_instance_id = (SELECT id FROM sch.symbol_instance WHERE "
+        "electrical_design_id = %(ed)s AND refdes = 'U2' AND unit = 2) WHERE symbol_instance_id = (SELECT id FROM "
+        "sch.symbol_instance WHERE electrical_design_id = %(ed)s AND refdes = 'U2' AND unit = 1)",
 }
 _KEYS = ("tenant_id", "id", "design_revision_id", "electrical_design_id", "kind")
 #: CONTENT columns left out of the serialisation, with the reason (S1 §4.6: no revision-row UUIDs, no per-run values);
