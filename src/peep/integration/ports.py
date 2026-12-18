@@ -13,6 +13,15 @@ transaction, under MOD-16's role::
     # and f.scan_engine (None unless a scanner ran)
 
 A rejected, unknown, other-tenant or other-operation upload is refused (UPLOAD_NOT_ACCEPTED / RESOURCE_NOT_FOUND).
+
+``f.content`` is the untrusted file. **Never parse it in the API process** (no ``json.loads``, no S-expression reader,
+no ``zipfile`` there: PR-S6-INTEG-001/015, LS-23). Read what you need through ``parse_sandboxed`` after the
+transaction, with your own projection parser (a function of your module, standard library only)::
+
+    out = integ.parse_sandboxed(f, parser="peep.schematic.erc_parsers:violations")
+    # out["summary"], out["result"]: bounded by the operation's max_output_bytes (or the limits you pass)
+
+This is the way S6-SCH, S6-KICAD and S8-SIM read the content of an upload.
 """
 
 from __future__ import annotations
@@ -22,6 +31,9 @@ from typing import Any
 from uuid import UUID
 
 from peep.db.session import as_module
+from peep.integration.pipeline import refusal_code
+from peep.integration.sandbox import run_sandboxed
+from peep.integration.sdk import Limits, get_operation
 from peep.revision import evidence as wp2_evidence
 from peep.shared.errors import PortError
 
@@ -58,3 +70,24 @@ def accepted_upload(c, tenant: UUID, upload_id: UUID, operation: str) -> Accepte
         raise PortError("ARTIFACT_HASH_MISMATCH", f"upload {upload_id}: the artefact is not the received file",
                         details={"artifact": str(r[4])})
     return AcceptedFile(upload_id, r[0], r[1], r[2], r[3].strip(), r[4], r[5], content, r[8], r[9])
+
+
+def parse_sandboxed(f: AcceptedFile, parser: str | None = None, *, limits: Limits | None = None,
+                    schema: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Run ``parser`` ("module:function", default: the operation's own) on the accepted file in the sandbox worker
+    under ``limits`` (default: the operation's), optionally check the result against ``schema`` there, and return
+    ``{"summary", "result"}``. The result is always returned, never over ``limits.max_output_bytes``; a file whose
+    result is larger, or that the parser refuses, raises PortError with the catalogued code (SANDBOX_LIMIT_EXCEEDED,
+    UPLOAD_PARSE_FAILED …). Call it outside a database transaction: it waits up to ``limits.wall_s``."""
+    op = get_operation(f.operation)
+    if op is None and (parser is None or limits is None):
+        raise PortError("REQ_SCHEMA_INVALID", f"import operation {f.operation} is not registered in this process",
+                        details={"field": "operation"})
+    use = limits or op.limits
+    out = run_sandboxed(parser or op.parser, f.content, f.detected_type, use, schema=schema, need_result=True)
+    if not out.ok:
+        code = refusal_code(out.code) or "UPLOAD_PARSE_FAILED"
+        reason = out.message or "the parser refused the file"
+        raise PortError(code, reason if code == out.code else f"{out.code}: {reason}",
+                        details={"upload_id": str(f.upload_id), "reason": reason[:500]})
+    return out.result

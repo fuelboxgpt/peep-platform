@@ -44,5 +44,7 @@ KICAD_PROJECT_ARCHIVE = register_operation(ImportOperation(
 MANUAL_IMPORT_PACKAGE = register_operation(ImportOperation(
     name="manual_import.package", allowed_types=frozenset({"ZIP"}),
     parser="peep.integration.parsers:manual_import_package", schema=OUTPUT_SCHEMA, validator=validate_output,
-    limits=Limits(max_bytes=64 << 20, max_expanded_bytes=512 << 20),
+    # reply cap sized to the entry limit (PR-S6-INTEG-016): 2000 members, each listed with name, size and hash, and
+    # the manifest declaring them again — about 4 MiB at names of about 900 characters
+    limits=Limits(max_bytes=64 << 20, max_expanded_bytes=512 << 20, max_output_bytes=4 << 20),
     description="Output package of a governed manual import (N.10)"))

@@ -430,6 +430,9 @@ class FixtureAdapter(ToolAdapter):
             return ExecResult((OutputFile("r.json", b"not json", "fixture.tool_output"),))
         if self.behaviour == "long-name":                                  # 205-character output name (PR-005)
             return ExecResult((OutputFile("n" * 200 + ".json", b"{}", "fixture.tool_output"),))
+        if self.behaviour == "two-files":                                  # one key per output (PR-014, M09)
+            return ExecResult((OutputFile("a.json", b'{"a": 1}', "fixture.tool_output"),
+                               OutputFile("b.json", b'{"b": 2}', "fixture.tool_output")))
         if self.hook:
             self.hook(job)
         return run_fixture_tool(job)
@@ -866,3 +869,69 @@ def test_body_without_content_length_is_capped(stack):
     assert r.request.headers.get("transfer-encoding") == "chunked" and "content-length" not in r.request.headers
     problem(r, 413, "UPLOAD_TOO_LARGE")
     assert rows(stack, "SELECT count(*) FROM integ.upload WHERE idempotency_key = 'chunked'") == [(0,)]
+
+
+# ===================================================================================== fix round 2 (REV-S6-INTEG-R2)
+def test_tool_returning_two_files_records_both(stack, fixture_adapter):
+    """PR-S6-INTEG-014 (M09): every returned file has its own Idempotency-Key, so two outputs give two uploads."""
+    fixture_adapter(behaviour="two-files")
+    ToolRegistryImpl(psycopg.connect(stack.dsn), stack.tenant).discover(ctx_of(stack))
+    svc = ToolExecutionServiceImpl(psycopg.connect(stack.dsn), stack.tenant)
+    x, _ = svc.submit(ctx_of(stack), Requirement("fixture.run", "fixture-tool", ">=1"), [], {}, "two-files")
+    done = svc.run(ctx_of(stack), x.id)
+    assert done.state == "COMPLETED", (done.reason_code, done.events[-1].reason)
+    outs = done.events[-1].outputs
+    assert [o["name"] for o in outs] == ["a.json", "b.json"] and outs[0]["upload_id"] != outs[1]["upload_id"]
+    assert outs[0]["sha256"] == hashlib.sha256(b'{"a": 1}').hexdigest()
+
+
+def test_erc_summary_keeps_50_severity_names_of_200_characters(stack):
+    """PR-S6-INTEG-014 (M11, M12): 80 distinct 300-character severities give 50 names cut at 200 plus "(other)"."""
+    doc = {"kicad_version": "8.0.4", "sheets": [{"violations": [
+        {"type": "t", "severity": f"{i:03d}" + "s" * 297} for i in range(80)]}]}
+    up = stack.call("POST", "/uploads", 201, data={"operation": "kicad.erc_report"},
+                    files={"file": ("sev.json", json.dumps(doc).encode())}, headers={"Idempotency-Key": "sev"})
+    sev = up["parsed"]["violations"]
+    assert len(sev) == 51 and sev["(other)"] == 30
+    assert max(len(k) for k in sev) == 200 and sum(sev.values()) == 80
+
+
+def test_consumer_reads_content_only_through_the_sandbox(stack):
+    """PR-S6-INTEG-015: ports.parse_sandboxed re-runs a parser in the worker on an accepted upload and returns a
+    bounded result; the operation's own parser on a large file is refused, a projection parser is not."""
+    data = erc_with_violations(60_000, '{"type": "pin_not_connected", "severity": "error"}')
+    up = stack.call("POST", "/uploads", 201, data={"operation": "kicad.erc_report"}, files={"file": ("e.json", data)},
+                    headers={"Idempotency-Key": "consumer"})
+    assert up["sandbox"]["result_returned"] is False
+    f = accepted(stack, up["id"])
+    out = integ_ports.parse_sandboxed(f, parser=f"{hostile.__name__}:erc_error_count")
+    assert out["result"] == {"errors": 60_000}
+    with pytest.raises(PortError) as e:                                   # the full result is over the 1 MiB cap
+        integ_ports.parse_sandboxed(f)
+    assert e.value.code == "SANDBOX_LIMIT_EXCEEDED"
+    full = integ_ports.parse_sandboxed(f, limits=Limits(max_bytes=16 << 20, max_output_bytes=8 << 20))
+    assert len(full["result"]["sheets"][0]["violations"]) == 60_000 and full["summary"]["violations"] == {"error": 60_000}
+    with pytest.raises(PortError) as e:                                   # the schema check runs there too
+        integ_ports.parse_sandboxed(f, parser=f"{hostile.__name__}:erc_error_count",
+                                    schema={"type": "object", "required": ["warnings"]})
+    assert e.value.code == "UPLOAD_SCHEMA_INVALID"
+    with pytest.raises(PortError) as e:                                   # an uncatalogued parser code
+        integ_ports.parse_sandboxed(f, parser=f"{hostile.__name__}:open_socket")
+    assert e.value.code == "SANDBOX_POLICY_VIOLATION"
+
+
+def test_manual_import_package_at_its_entry_limit_fits_its_reply_cap(stack):
+    """PR-S6-INTEG-016: 1999 files with 226-character names, every hash declared, are accepted (reviewer's case);
+    a package whose listing is over the operation's 4 MiB reply cap is refused with a message saying what to reduce."""
+    pkg = ManualImportServiceImpl(psycopg.connect(stack.dsn), stack.tenant).create_input_package(
+        ctx_of(stack), "fixture.sim_run", "fixture-sim", ">=2.0,<3", ["results.csv"])
+
+    def package(name_len):
+        files = {"results.csv": b"t,v\n0,1\n"}
+        files.update({f"{i:04d}_" + "x" * (name_len - 5): b"FIXTURE" for i in range(1998)})
+        return manual_zip(pkg.id, files, declared={n: hashlib.sha256(b).hexdigest() for n, b in files.items()})
+    ok = post(stack, "manual_import.package", "out.zip", package(226))
+    assert ok.status_code == 201, ok.text[:300]
+    assert ok.json()["parsed"]["files"] == 1999
+    body = problem(post(stack, "manual_import.package", "big.zip", package(1200)), 422, "SANDBOX_LIMIT_EXCEEDED")
+    assert "fewer files or shorter file names" in body["detail"]

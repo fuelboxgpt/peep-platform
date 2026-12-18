@@ -53,6 +53,7 @@ def test_builtin_operations_are_well_formed():
     for op in (builtin.KICAD_ERC_REPORT, builtin.KICAD_SCHEMATIC, builtin.KICAD_PROJECT_ARCHIVE,
                builtin.MANUAL_IMPORT_PACKAGE):
         assert op.name in names and op.limits.max_bytes <= MAX_UPLOAD_BYTES
-        assert op.limits.max_output_bytes <= 1 << 20                     # bounded reply to the API process (PR-001)
+        cap = 4 << 20 if op is builtin.MANUAL_IMPORT_PACKAGE else 1 << 20  # bounded reply (PR-001; PR-016)
+        assert op.limits.max_output_bytes == cap
         if op.schema is not None:
             jsonschema.Draft202012Validator.check_schema(op.schema)

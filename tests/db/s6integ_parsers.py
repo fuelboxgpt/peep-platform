@@ -48,3 +48,10 @@ def refuse_with(data, files):
 
 def big_summary(data, files):
     return {"summary": {"blob": "x" * (128 << 10)}, "result": {}}
+
+
+def erc_error_count(data, files):
+    """A consumer's projection parser (FIXTURE): only the number of violations of severity 'error'."""
+    doc = json.loads(data)
+    n = sum(1 for sh in doc["sheets"] for v in sh["violations"] if v.get("severity") == "error")
+    return {"summary": {}, "result": {"errors": n}}

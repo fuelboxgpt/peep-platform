@@ -228,7 +228,7 @@ class UploadServiceImpl:
             if not clean:
                 return d.reject("UPLOAD_MALWARE_DETECTED", f"the malware scan ({d.scan_engine}) found a threat")
         out = run_sandboxed(op.parser, data, d.detected_type, op.limits,         # steps 4, 5 and 6, all bounded
-                            schema=op.schema, need_result=op.validator is not None or op.name == "manual_import.package")
+                            schema=op.schema, need_result=op.validator is not None)
         d.sandbox = {"run": True, **(out.record or {})}
         if not out.ok:
             return d.reject(out.code or "UPLOAD_PARSE_FAILED", out.message or "the parser refused the file")
@@ -238,7 +238,7 @@ class UploadServiceImpl:
                 verdict = op.validator(c, self.tenant, d.result)
             if verdict is not None:
                 return d.reject(*verdict)
-        if op.name == "manual_import.package":
+        if op.name == "manual_import.package" and d.result is not None:   # its validator checked the manifest
             d.manual_package_id = UUID(d.result["manifest"]["input_package_id"])
         if not isinstance(d.summary, dict):
             d.summary = {"value": d.summary}

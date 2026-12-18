@@ -22,8 +22,10 @@ It refuses content with ``raise ParseRefused(code, message)``; ``code`` must be 
 ``contracts/errors/error_codes.json`` of the families UPLOAD_*, SANDBOX_*, MANUAL_IMPORT_* — any other code is recorded
 as UPLOAD_PARSE_FAILED (the original code kept in the reason). The summary is at most 64 KiB of JSON. The result
 reaches the API process only when the worker's reply fits in ``Limits.max_output_bytes`` (default 1 MiB); otherwise
-``UploadInfo.result`` is None and the upload's ``sandbox.result_returned`` is false (the consuming module reads the
-stored bytes through ``ports.accepted_upload``). An optional ``validator`` runs afterwards in the API process with the
+``UploadInfo.result`` is None and the upload's ``sandbox.result_returned`` is false. **A consuming module never parses
+``AcceptedFile.content`` in the API process** (untrusted bytes, LS-23): it calls ``ports.parse_sandboxed(file,
+parser=...)``, which re-runs the operation's parser (or the module's own projection parser) in the sandbox worker under
+the limits and returns a bounded result. An optional ``validator`` runs afterwards in the API process with the
 database (``validator(conn, tenant_id, result) -> None or (code, reason)``), e.g. the N.10 manual-import checks; an
 operation with a validator always needs the result, so a result over the cap is refused with SANDBOX_LIMIT_EXCEEDED.
 

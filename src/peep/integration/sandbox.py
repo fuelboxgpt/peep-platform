@@ -20,8 +20,9 @@ checks, the parser, and Q.5 step 6, the check of the parsed result against the o
 check is lazy: at most ``MAX_SCHEMA_ERRORS`` errors are taken from the validator, never all of them. The API process
 receives only a bounded reply: the parser's summary (at most ``MAX_SUMMARY_BYTES``) and the parsed result only when the
 whole reply fits in ``max_output_bytes`` (default 1 MiB). A larger result is not sent back (``result_returned: false``
-on the record; the consuming module reads the stored bytes); an operation with a database validator needs the result
-and is refused with SANDBOX_LIMIT_EXCEEDED instead. The parent kills a worker whose output passes the cap.
+on the record); an operation with a database validator needs the result and is refused with SANDBOX_LIMIT_EXCEEDED
+instead. The parent kills a worker whose output passes the cap. A consuming module never parses the stored bytes in
+the API process: it re-runs a parser here through ``peep.integration.ports.parse_sandboxed`` (PR-S6-INTEG-015).
 
 Not built (OI-226): seccomp filters and a read-only root filesystem (Q.5 step 5). The record states
 ``seccomp: false`` and ``read_only_root: false`` so nothing claims them.
@@ -374,7 +375,10 @@ def _bounded_reply(result: dict[str, Any], network: str, cap: int, need_result: 
         return {"ok": True, "summary": result["summary"], "result": result["result"], "result_returned": True,
                 "network": network}
     if need_result:
-        raise ParseRefused("SANDBOX_LIMIT_EXCEEDED", f"the parsed result is over {cap} bytes")
+        raise ParseRefused("SANDBOX_LIMIT_EXCEEDED",
+                           f"the parsed result is {len(summary) + len(body)} bytes, over this operation's limit of {cap} "
+                           "bytes: reduce the content (for an archive: fewer files or shorter file names, and a smaller "
+                           "manifest)")
     return {"ok": True, "summary": result["summary"], "result": None, "result_returned": False, "network": network}
 
 
