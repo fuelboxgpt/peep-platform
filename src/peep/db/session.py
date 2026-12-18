@@ -20,7 +20,7 @@ from peep.shared.errors import PortError
 #: Roles the application login role (peep_app) may switch to. The release role is not one of
 #: them: SYSTEM packages are written by the release process with its own login (V.3 rule 2).
 MODULE_ROLES = frozenset({"peep_wp2", "peep_wp3", "peep_wp4a", "peep_wp5", "peep_wp6", "peep_wp10", "peep_ws",
-                          "peep_identity", "peep_ai"})
+                          "peep_identity", "peep_ai", "peep_bom"})
 RELEASE_ROLE = "peep_release"
 _CODE = re.compile(r"^([A-Z][A-Z0-9_]+): (.*)$", re.DOTALL)
 

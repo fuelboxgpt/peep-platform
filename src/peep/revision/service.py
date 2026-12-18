@@ -24,6 +24,7 @@ from psycopg.types.json import Jsonb
 
 from peep.analysis import revision_port as wp5_port
 from peep.analysis import runs as wp5_runs
+from peep.bom import revision_port as bom_port
 from peep.db.copying import copy_registry, copy_table
 from peep.db.session import as_module, unit_of_work
 from peep.design_model import revision_port as wp4a_port
@@ -219,6 +220,8 @@ class RevisionServiceImpl:
             "WHERE e.design_revision_id = %s AND k.mutability_class = 'CONTENT'", (source,)).fetchall()]
         with as_module(c, "peep_wp4a"):
             old_ids += wp4a_port.own_row_ids(c, source)
+        with as_module(c, "peep_bom"):                              # S6-BOM: registry-less rows with their own ids
+            old_ids += bom_port.own_row_ids(c, source)
         # Order-preserving map: the i-th smallest old id gets the i-th smallest new id, so ordering constraints between
         # ids (port_binding CHECK port_a_id < port_b_id) hold in the copy without rewriting rows (N-83).
         id_map: dict[UUID, UUID] = dict(zip(sorted(old_ids), sorted(uuid.uuid4() for _ in old_ids), strict=True))
@@ -235,6 +238,8 @@ class RevisionServiceImpl:
         with as_module(c, "peep_wp5"):                                # WP5's analysis plan (S2-METH)
             wp5_port.copy_rows(c, self.tenant, source, target, id_map)
         copy_table(c, "wp2.lockfile_method_pin", "binding_key", source, target, id_map)   # section C, after WP5's rows
+        with as_module(c, "peep_bom"):                                # S6-BOM (H.1): the BOM is content of the revision
+            bom_port.copy_rows(c, self.tenant, source, target, id_map)
         # PH-05 (review FND-001 b; ADR-092 §2.2, §2.5): MOD-14's rows after every module's registry rows — SEooC
         # assumptions of use, work-product tags, authors (INHERITED), trace links with their suspect marks
         from peep.revision import trace, vmodel

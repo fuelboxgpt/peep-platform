@@ -135,3 +135,15 @@ def drop_stale_cache(c, revision: UUID) -> int:
     transaction, while the revision is still IN_REVIEW (the cache guard refuses changes once FROZEN). A frozen revision
     is never staled (P.2 ST-8), so it keeps no cache rows. Returns the number of rows deleted. Call as ``peep_wp5``."""
     return c.execute("DELETE FROM wp5.stale_index WHERE design_revision_id = %s", (revision,)).rowcount
+
+
+def latest_output(c, revision: UUID, binding_key: str, output: str, context_key: str) -> dict[str, Any] | None:
+    """The stored value of one method output in the revision's newest finished run (S6-BOM: a FORMULA_REF quantity,
+    H.8): {"value", "unit", "status", "run_id", "definition"}, or None when no such output exists. A FAILED run is
+    skipped. Call as ``peep_wp5``."""
+    r = c.execute(
+        "SELECT o.value, o.unit, o.status, o.run_id, o.definition FROM wp5.run_output o JOIN wp5.calculation_run r "
+        "ON r.id = o.run_id WHERE o.design_revision_id = %s AND o.binding_key = %s AND o.output = %s "
+        "AND o.context_key = %s AND r.status <> 'FAILED' ORDER BY r.completed_at DESC, r.id DESC LIMIT 1",
+        (revision, binding_key, output, context_key)).fetchone()
+    return None if r is None else {"value": r[0], "unit": r[1], "status": r[2], "run_id": r[3], "definition": r[4]}

@@ -255,6 +255,162 @@
         "title": "AllocationPage",
         "type": "object"
       },
+      "AlternateApproveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "impact_review": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "electrical, thermal, mechanical, firmware, compliance: one statement each (H.7, v2.3 §6.6)",
+            "title": "Impact Review",
+            "type": "object"
+          },
+          "impact_review_ref": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Review Ref"
+          }
+        },
+        "required": [
+          "impact_review"
+        ],
+        "title": "AlternateApproveIn",
+        "type": "object"
+      },
+      "AlternateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "alternate_component_revision_id": {
+            "format": "uuid",
+            "title": "Alternate Component Revision Id",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "scope": {
+            "default": "ALL",
+            "enum": [
+              "ALL",
+              "VARIANT"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alternate_component_revision_id"
+        ],
+        "title": "AlternateIn",
+        "type": "object"
+      },
+      "AlternateOut": {
+        "properties": {
+          "approval_record_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Record Id"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "impact_review_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impact Review Ref"
+          },
+          "lifecycle": {
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "line_id": {
+            "format": "uuid",
+            "title": "Line Id",
+            "type": "string"
+          },
+          "part_approval": {
+            "title": "Part Approval",
+            "type": "string"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "line_id",
+          "component_revision_id",
+          "component",
+          "scope",
+          "status",
+          "approval_record_id",
+          "impact_review_ref",
+          "proposal_id",
+          "part_approval",
+          "lifecycle"
+        ],
+        "title": "AlternateOut",
+        "type": "object"
+      },
       "AnalysesIn": {
         "additionalProperties": false,
         "properties": {
@@ -842,6 +998,479 @@
           "port_b"
         ],
         "title": "BindingIn",
+        "type": "object"
+      },
+      "BomGenerateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "ENGINEERING or PROTOTYPE; RELEASED is generated at release (S9-REL), AS_BUILT later (A-71)",
+            "enum": [
+              "ENGINEERING",
+              "PROTOTYPE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "BomGenerateIn",
+        "type": "object"
+      },
+      "BomItemOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_path": {
+            "title": "Item Path",
+            "type": "string"
+          },
+          "item_type": {
+            "title": "Item Type",
+            "type": "string"
+          },
+          "parent_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Path"
+          }
+        },
+        "required": [
+          "id",
+          "item_path",
+          "item_type",
+          "parent_path"
+        ],
+        "title": "BomItemOut",
+        "type": "object"
+      },
+      "BomLineIn": {
+        "additionalProperties": false,
+        "properties": {
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "formula_ref": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FormulaRefIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "item_path": {
+            "description": "an item of the BOM, or a new item under an existing one",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Item Path",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "FIXED: above zero, at most six decimals, a whole number for EA",
+            "title": "Quantity"
+          },
+          "quantity_factor": {
+            "default": 1,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Quantity Factor",
+            "type": "integer"
+          },
+          "quantity_rule": {
+            "default": "FIXED",
+            "enum": [
+              "FIXED",
+              "FORMULA_REF",
+              "PER_REFDES",
+              "PER_PARALLEL_COUNT"
+            ],
+            "title": "Quantity Rule",
+            "type": "string"
+          },
+          "unit": {
+            "default": "EA",
+            "enum": [
+              "EA",
+              "m",
+              "kg",
+              "L"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_path",
+          "component_revision_id"
+        ],
+        "title": "BomLineIn",
+        "type": "object"
+      },
+      "BomLineOut": {
+        "properties": {
+          "alternates": {
+            "items": {
+              "$ref": "#/components/schemas/AlternateOut"
+            },
+            "title": "Alternates",
+            "type": "array"
+          },
+          "assignment_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Path"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "effectivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectivityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "formula_ref": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula Ref"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_path": {
+            "title": "Item Path",
+            "type": "string"
+          },
+          "item_type": {
+            "title": "Item Type",
+            "type": "string"
+          },
+          "lifecycle": {
+            "title": "Lifecycle",
+            "type": "string"
+          },
+          "lifecycle_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Since"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "part_approval": {
+            "title": "Part Approval",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "quantity_factor": {
+            "title": "Quantity Factor",
+            "type": "integer"
+          },
+          "quantity_rule": {
+            "title": "Quantity Rule",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_path",
+          "item_type",
+          "component_revision_id",
+          "component",
+          "quantity",
+          "unit",
+          "quantity_rule",
+          "quantity_factor",
+          "formula_ref",
+          "source",
+          "assignment_path",
+          "note",
+          "effectivity",
+          "alternates",
+          "part_approval",
+          "lifecycle",
+          "lifecycle_since",
+          "fixture"
+        ],
+        "title": "BomLineOut",
+        "type": "object"
+      },
+      "BomLinePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "component_revision_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Revision Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "quantity_factor": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Factor"
+          }
+        },
+        "title": "BomLinePatch",
+        "type": "object"
+      },
+      "BomList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BomSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BomList",
+        "type": "object"
+      },
+      "BomOut": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs_hash": {
+            "title": "Inputs Hash",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BomItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BomLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "root_path": {
+            "title": "Root Path",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "stale_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stale Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "kind",
+          "root_path",
+          "inputs_hash",
+          "stale",
+          "stale_reasons",
+          "generated_at",
+          "items",
+          "lines"
+        ],
+        "title": "BomOut",
+        "type": "object"
+      },
+      "BomSummaryOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "root_path": {
+            "title": "Root Path",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "root_path",
+          "line_count",
+          "stale"
+        ],
+        "title": "BomSummaryOut",
         "type": "object"
       },
       "ChangeOut": {
@@ -1845,6 +2474,62 @@
         "title": "DependencyEdgeIn",
         "type": "object"
       },
+      "DiffOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "impact": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Impact",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "revision_a": {
+            "format": "uuid",
+            "title": "Revision A",
+            "type": "string"
+          },
+          "revision_b": {
+            "format": "uuid",
+            "title": "Revision B",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_a",
+          "revision_b",
+          "kind",
+          "changes",
+          "cost",
+          "impact"
+        ],
+        "title": "DiffOut",
+        "type": "object"
+      },
       "DraftIn": {
         "additionalProperties": false,
         "properties": {
@@ -1862,6 +2547,47 @@
           }
         },
         "title": "DraftIn",
+        "type": "object"
+      },
+      "EffectivityIn": {
+        "additionalProperties": false,
+        "properties": {
+          "predicate": {
+            "additionalProperties": true,
+            "description": "expression AST of the evaluator language over config.<option> bound to a stage path (H.8)",
+            "title": "Predicate",
+            "type": "object"
+          }
+        },
+        "required": [
+          "predicate"
+        ],
+        "title": "EffectivityIn",
+        "type": "object"
+      },
+      "EffectivityOut": {
+        "properties": {
+          "predicate": {
+            "additionalProperties": true,
+            "title": "Predicate",
+            "type": "object"
+          },
+          "truth": {
+            "enum": [
+              "T",
+              "F",
+              "U",
+              "E"
+            ],
+            "title": "Truth",
+            "type": "string"
+          }
+        },
+        "required": [
+          "predicate",
+          "truth"
+        ],
+        "title": "EffectivityOut",
         "type": "object"
       },
       "ElementOut": {
@@ -2439,40 +3165,6 @@
         "title": "FactOut",
         "type": "object"
       },
-      "FindingOut": {
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "element_path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Element Path"
-          },
-          "message": {
-            "default": "",
-            "title": "Message",
-            "type": "string"
-          },
-          "severity": {
-            "title": "Severity",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "severity"
-        ],
-        "title": "FindingOut",
-        "type": "object"
-      },
       "FmedaTargetOut": {
         "properties": {
           "asil": {
@@ -2544,6 +3236,38 @@
           "verification"
         ],
         "title": "FmedaTargetOut",
+        "type": "object"
+      },
+      "FormulaRefIn": {
+        "additionalProperties": false,
+        "properties": {
+          "binding_key": {
+            "description": "a run's binding key, <stage path>::<ANALYSIS>",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Binding Key",
+            "type": "string"
+          },
+          "context_key": {
+            "default": "DESIGN_WIDE",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Context Key",
+            "type": "string"
+          },
+          "output": {
+            "description": "the method output name",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Output",
+            "type": "string"
+          }
+        },
+        "required": [
+          "binding_key",
+          "output"
+        ],
+        "title": "FormulaRefIn",
         "type": "object"
       },
       "FreezeIn": {
@@ -3134,6 +3858,126 @@
           "default_values"
         ],
         "title": "IndexDomainOut",
+        "type": "object"
+      },
+      "LifecycleEventIn": {
+        "additionalProperties": false,
+        "properties": {
+          "effective_on": {
+            "format": "date",
+            "title": "Effective On",
+            "type": "string"
+          },
+          "lifecycle_status": {
+            "enum": [
+              "PRODUCTION",
+              "NRND",
+              "LAST_TIME_BUY",
+              "OBSOLETE"
+            ],
+            "title": "Lifecycle Status",
+            "type": "string"
+          },
+          "source_note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Source Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lifecycle_status",
+          "effective_on",
+          "source_note"
+        ],
+        "title": "LifecycleEventIn",
+        "type": "object"
+      },
+      "LifecycleEventOut": {
+        "properties": {
+          "component_id": {
+            "format": "uuid",
+            "title": "Component Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_on": {
+            "format": "date",
+            "title": "Effective On",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lifecycle_status": {
+            "title": "Lifecycle Status",
+            "type": "string"
+          },
+          "recorded_by": {
+            "format": "uuid",
+            "title": "Recorded By",
+            "type": "string"
+          },
+          "source_note": {
+            "title": "Source Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "component_id",
+          "lifecycle_status",
+          "effective_on",
+          "source_note",
+          "fixture",
+          "recorded_by",
+          "created_at"
+        ],
+        "title": "LifecycleEventOut",
+        "type": "object"
+      },
+      "LifecycleList": {
+        "properties": {
+          "current_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Since"
+          },
+          "current_status": {
+            "title": "Current Status",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LifecycleEventOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current_status",
+          "current_since",
+          "items"
+        ],
+        "title": "LifecycleList",
         "type": "object"
       },
       "ManufacturerIn": {
@@ -4261,6 +5105,103 @@
           "next_cursor"
         ],
         "title": "ProjectPage",
+        "type": "object"
+      },
+      "ProposalIn": {
+        "additionalProperties": false,
+        "properties": {
+          "alternate_component_revision_id": {
+            "format": "uuid",
+            "title": "Alternate Component Revision Id",
+            "type": "string"
+          },
+          "rationale": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Rationale",
+            "type": "string"
+          },
+          "scope": {
+            "default": "ALL",
+            "enum": [
+              "ALL",
+              "VARIANT"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alternate_component_revision_id",
+          "rationale"
+        ],
+        "title": "ProposalIn",
+        "type": "object"
+      },
+      "ProposalList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProposalList",
+        "type": "object"
+      },
+      "ProposalOut": {
+        "properties": {
+          "alternate_component": {
+            "title": "Alternate Component",
+            "type": "string"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "item_path": {
+            "title": "Item Path",
+            "type": "string"
+          },
+          "proposed_by": {
+            "format": "uuid",
+            "title": "Proposed By",
+            "type": "string"
+          },
+          "proposed_by_kind": {
+            "title": "Proposed By Kind",
+            "type": "string"
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "item_path",
+          "component",
+          "alternate_component",
+          "scope",
+          "rationale",
+          "proposed_by",
+          "proposed_by_kind"
+        ],
+        "title": "ProposalOut",
         "type": "object"
       },
       "ProvenanceIn": {
@@ -6613,6 +7554,151 @@
         "title": "ShippedProblemOut",
         "type": "object"
       },
+      "SnapshotIn": {
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "description": "manufacturer,mpn,qty_break,unit_price,stock,lead_time_days with a header line",
+            "maxLength": 2000000,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          },
+          "currency": {
+            "maxLength": 3,
+            "minLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "fixture": {
+            "description": "true for illustrative prices (FIXTURE), false for real ones",
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "label": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "description": "when the prices were taken (time-stamped, H.9)",
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "upload_ref": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the S6-INTEG upload it came from",
+            "title": "Upload Ref"
+          }
+        },
+        "required": [
+          "label",
+          "retrieved_at",
+          "currency",
+          "fixture",
+          "csv"
+        ],
+        "title": "SnapshotIn",
+        "type": "object"
+      },
+      "SnapshotList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SnapshotList",
+        "type": "object"
+      },
+      "SnapshotOut": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "parts": {
+            "title": "Parts",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "retrieved_at": {
+            "format": "date-time",
+            "title": "Retrieved At",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "unmatched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched",
+            "type": "array"
+          },
+          "upload_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Ref"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "provider",
+          "retrieved_at",
+          "currency",
+          "fixture",
+          "source_sha256",
+          "upload_ref",
+          "parts",
+          "unmatched"
+        ],
+        "title": "SnapshotOut",
+        "type": "object"
+      },
       "StageIn": {
         "additionalProperties": false,
         "properties": {
@@ -6651,7 +7737,7 @@
           },
           "findings": {
             "items": {
-              "$ref": "#/components/schemas/FindingOut"
+              "$ref": "#/components/schemas/peep__api__models__FindingOut"
             },
             "title": "Findings",
             "type": "array"
@@ -6783,7 +7869,7 @@
           },
           "findings": {
             "items": {
-              "$ref": "#/components/schemas/FindingOut"
+              "$ref": "#/components/schemas/peep__api__models__FindingOut"
             },
             "title": "Findings",
             "type": "array"
@@ -7914,28 +9000,6 @@
         "title": "VModelStageOut",
         "type": "object"
       },
-      "ValidationOut": {
-        "properties": {
-          "findings": {
-            "items": {
-              "$ref": "#/components/schemas/FindingOut"
-            },
-            "title": "Findings",
-            "type": "array"
-          },
-          "revision_id": {
-            "format": "uuid",
-            "title": "Revision Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision_id",
-          "findings"
-        ],
-        "title": "ValidationOut",
-        "type": "object"
-      },
       "ValueIn": {
         "additionalProperties": false,
         "description": "N.2: ``{\"form\": \"SCALAR\", \"value\": 415, \"unit\": \"V\"}``. INTERVAL uses ``lo``/``hi``; BOOLEAN and ENUM ``value``.",
@@ -8262,6 +9326,80 @@
         "title": "VerificationOut",
         "type": "object"
       },
+      "WaiverIn": {
+        "additionalProperties": false,
+        "properties": {
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_revision_id",
+          "reason"
+        ],
+        "title": "WaiverIn",
+        "type": "object"
+      },
+      "WaiverList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WaiverOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "WaiverList",
+        "type": "object"
+      },
+      "WaiverOut": {
+        "properties": {
+          "approver_id": {
+            "format": "uuid",
+            "title": "Approver Id",
+            "type": "string"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "component_revision_id",
+          "component",
+          "reason",
+          "approver_id"
+        ],
+        "title": "WaiverOut",
+        "type": "object"
+      },
       "WorkProductTagIn": {
         "additionalProperties": false,
         "description": "``PUT /revisions/{revision_id}/work-products/{entity_id}/tag``.",
@@ -8465,6 +9603,151 @@
         ],
         "title": "WrittenOut",
         "type": "object"
+      },
+      "peep__api__models__FindingOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "element_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Element Path"
+          },
+          "message": {
+            "default": "",
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
+      "peep__api__models__ValidationOut": {
+        "properties": {
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/peep__api__models__FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_id",
+          "findings"
+        ],
+        "title": "ValidationOut",
+        "type": "object"
+      },
+      "peep__api__models_bom__FindingOut": {
+        "properties": {
+          "blocks_release": {
+            "title": "Blocks Release",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "component": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component"
+          },
+          "item_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Path"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "blocks_release",
+          "item_path",
+          "component",
+          "message"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
+      "peep__api__models_bom__ValidationOut": {
+        "properties": {
+          "blocks_release": {
+            "title": "Blocks Release",
+            "type": "boolean"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/peep__api__models_bom__FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revision_id",
+          "kind",
+          "stale",
+          "blocks_release",
+          "findings"
+        ],
+        "title": "ValidationOut",
+        "type": "object"
       }
     }
   },
@@ -8515,6 +9798,127 @@
         "summary": "The web UI page (NEW N-117)",
         "tags": [
           "ui"
+        ]
+      }
+    },
+    "/api/v1/bom-diff": {
+      "get": {
+        "operationId": "bom_diff_api_v1_bom_diff_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "revision_a",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision A",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_b",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision B",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "ENGINEERING",
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "snapshot",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Snapshot"
+            }
+          },
+          {
+            "in": "query",
+            "name": "snapshot_b",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Snapshot B"
+            }
+          },
+          {
+            "in": "query",
+            "name": "build_quantity",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000000,
+              "minimum": 1,
+              "title": "Build Quantity",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiffOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Compare the BOMs of two revisions; with a sourcing snapshot the cost delta is split into design and price change; PART_CHANGED lines carry the impact query (NEW, S6-BOM; MM-08.05, I-14 diff_bom)",
+        "tags": [
+          "bom"
         ]
       }
     },
@@ -9530,6 +10934,126 @@
         },
         "summary": "Record a datasheet revision: sha256, retrieval date, source URL (NEW, S3-COMP; H.3)",
         "tags": [
+          "components"
+        ]
+      }
+    },
+    "/api/v1/components/{component_id}/lifecycle-events": {
+      "get": {
+        "operationId": "list_lifecycle_api_v1_components__component_id__lifecycle_events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "The lifecycle events of a component and the status in force today; none gives UNKNOWN (NEW, S6-BOM)",
+        "tags": [
+          "bom",
+          "components"
+        ]
+      },
+      "post": {
+        "operationId": "record_lifecycle_api_v1_components__component_id__lifecycle_events_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "component_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Component Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LifecycleEventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleEventOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Record a lifecycle event of a component (NEW, S6-BOM; H.4); a person or service, never an AI",
+        "tags": [
+          "bom",
           "components"
         ]
       }
@@ -11204,6 +12728,61 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/alternate-proposals": {
+      "get": {
+        "operationId": "list_proposals_api_v1_revisions__revision_id__alternate_proposals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the alternate proposals of a revision (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/analyses": {
       "get": {
         "operationId": "list_analyses_api_v1_revisions__revision_id__analyses_get",
@@ -11962,6 +13541,1110 @@
         "summary": "Replace an assumption of use (records a change of the item) (PH-05 WT-1; NEW, PH-05-CONTRACT amendment A1, ADR-092)",
         "tags": [
           "compliance"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/bom-alternates/{alternate_id}": {
+      "delete": {
+        "operationId": "delete_alternate_api_v1_revisions__revision_id__bom_alternates__alternate_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "alternate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alternate Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Remove an alternate from a line (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/bom-alternates/{alternate_id}:approve": {
+      "post": {
+        "operationId": "approve_alternate_api_v1_revisions__revision_id__bom_alternates__alternate_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "alternate_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alternate Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlternateApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlternateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Approve an alternate with the five impact reviews; a person only (NEW, S6-BOM; H.7, T-BOM-05, T-BOM-10)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/bom-lines/{line_id}": {
+      "delete": {
+        "operationId": "delete_line_api_v1_revisions__revision_id__bom_lines__line_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Delete a MANUAL BOM line (NEW, S6-BOM); an ASSIGNMENT line follows its assignment",
+        "tags": [
+          "bom"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_line_api_v1_revisions__revision_id__bom_lines__line_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomLinePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Change a BOM line: quantity of a FIXED line, factor, component of a MANUAL line, note (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/bom-lines/{line_id}/alternate-proposals": {
+      "post": {
+        "operationId": "propose_alternate_api_v1_revisions__revision_id__bom_lines__line_id__alternate_proposals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Propose an alternate; any actor, an AI included; a record, never an approval (NEW, S6-BOM; T-BOM-10)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/bom-lines/{line_id}/alternates": {
+      "post": {
+        "operationId": "add_alternate_api_v1_revisions__revision_id__bom_lines__line_id__alternates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlternateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlternateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "A person enters an alternate of a line, UNAPPROVED until approved (NEW, S6-BOM; MM-08.03)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/bom-lines/{line_id}/effectivity": {
+      "delete": {
+        "operationId": "clear_effectivity_api_v1_revisions__revision_id__bom_lines__line_id__effectivity_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Remove the effectivity predicate of a line (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      },
+      "put": {
+        "operationId": "set_effectivity_api_v1_revisions__revision_id__bom_lines__line_id__effectivity_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectivityIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Set the effectivity predicate of a line; evaluated three-valued, UNKNOWN blocks a release (NEW, S6-BOM; MM-08.02, H.8)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/boms": {
+      "get": {
+        "operationId": "list_boms_api_v1_revisions__revision_id__boms_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the BOMs of a revision (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      },
+      "post": {
+        "operationId": "generate_bom_api_v1_revisions__revision_id__boms_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomGenerateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Generate (or regenerate) the BOM of a kind from the revision's component assignments (NEW, S6-BOM; MM-08.01, I-14 generate_bom). 201 when created, 200 when regenerated",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/boms/{kind}": {
+      "get": {
+        "operationId": "get_bom_api_v1_revisions__revision_id__boms__kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read a BOM with its items, lines, effectivity, alternates and whether it is stale (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/boms/{kind}/export": {
+      "get": {
+        "operationId": "export_bom_api_v1_revisions__revision_id__boms__kind__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "the BOM as CSV"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Export a BOM as CSV; IPC-2581 and ERP exports are not built (NEW, S6-BOM; MM-08.07, card B-3)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/boms/{kind}/lines": {
+      "post": {
+        "operationId": "add_line_api_v1_revisions__revision_id__boms__kind__lines_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BomLineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BomLineOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Add a MANUAL line (FIXED or FORMULA_REF quantity) (NEW, S6-BOM; H.7, H.8)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/boms/{kind}/validation": {
+      "get": {
+        "operationId": "validate_bom_api_v1_revisions__revision_id__boms__kind__validation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/peep__api__models_bom__ValidationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Validate a BOM: H.10 rules without the schematic; every finding says whether it blocks a release (NEW, S6-BOM; MM-08.04, I-14 validate_bom)",
+        "tags": [
+          "bom"
         ]
       }
     },
@@ -12857,6 +15540,124 @@
         "tags": [
           "runs",
           "analysis"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/lifecycle-waivers": {
+      "get": {
+        "operationId": "list_waivers_api_v1_revisions__revision_id__lifecycle_waivers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaiverList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the lifecycle waivers of a revision (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      },
+      "post": {
+        "operationId": "waive_api_v1_revisions__revision_id__lifecycle_waivers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaiverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaiverOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "A person waives LIFECYCLE_BLOCKED for a component revision of this design revision (NEW, S6-BOM; H.10)",
+        "tags": [
+          "bom"
         ]
       }
     },
@@ -14824,7 +17625,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ValidationOut"
+                  "$ref": "#/components/schemas/peep__api__models__ValidationOut"
                 }
               }
             },
@@ -16385,6 +19186,155 @@
         "summary": "Launcher: exchange the install key for a one-time login ticket (NEW N-102)",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v1/sourcing-snapshots": {
+      "get": {
+        "operationId": "list_snapshots_api_v1_sourcing_snapshots_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the sourcing snapshots (NEW, S6-BOM)",
+        "tags": [
+          "bom"
+        ]
+      },
+      "post": {
+        "operationId": "import_snapshot_api_v1_sourcing_snapshots_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Import a procurement snapshot from CSV text, time-stamped; FIXTURE prices are labelled (NEW, S6-BOM; MM-08.06, H.9)",
+        "tags": [
+          "bom"
+        ]
+      }
+    },
+    "/api/v1/sourcing-snapshots/{snapshot_id}": {
+      "get": {
+        "operationId": "get_snapshot_api_v1_sourcing_snapshots__snapshot_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read a sourcing snapshot (NEW, S6-BOM)",
+        "tags": [
+          "bom"
         ]
       }
     },
