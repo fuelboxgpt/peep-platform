@@ -150,10 +150,31 @@ the `DECISIONS.md` files are NOT made yet (next session, see `tasks/HANDOFF.md` 
 | ID | Finding | Question | Owner's answer |
 |---|---|---|---|
 | A-52 | Stage R1 FND-001 (Blocker): STAGE_PLAN WT-3 "e2e once WT-1 merges" not met; PH-05 pages tested only against mocks | Build the browser test against the real server before PH-05 goes to `main`, or waive? | **Build it** (owner, 2026-12-18, cloud chat, option "Build it"; recorded by PH-05-STAGE-R1-FIX1). Before that, on 2026-12-17: not answered; the owner asked instead for a full handoff and said: "I will start new session in chat not in claude code. I want everything to on cloud not locally." |
-| A-53 | Stage R1 FND-002 (Major): the person who sets or lowers an ASIL is not counted as an author | May the ASIL changer review or approve that item? | **No; one person may hold several roles.** The tag writer counts as an author (migration 0031 plus a service change), so cannot be the independent reviewer or approver; one person may still be reviewer, approver and safety manager of one item, as built. |
+| A-53 | Stage R1 FND-002 (Major): the person who sets or lowers an ASIL is not counted as an author | May the ASIL changer review or approve that item? | **No; one person may hold several roles.** The tag writer counts as an author (migration 0031 plus a service change), so cannot be the independent reviewer or approver; one person may still be reviewer, approver and safety manager of one item, as built. *Clarified by A-60 (2026-12-18): "tag writer" means the writer of a change of the item's ASIL.* |
 | A-54 | Stage R1 FND-003 (Major): the 14 content kinds without change tracking do not block a Mode B release | What blocks? | **Block every Mode B release while such content exists** (as A-34 / A-45 say): one gate condition plus a test, in the fix round. |
 | A-55 | Stage R1 FND-004 (Major): standard packages not pinned in lockfile section A (ADR-089 §4); `base_practice` not checked | When built? | **Next phase; record it now** (register row now, `standards.py` docstring corrected in the fix round). |
 | A-56 | Stage R1 FND-007 (= FIX1 FND-002): `peep_identity` can change `auth_mode` after creation | Should the database refuse it? | **Yes, in the fix round**: record `auth_mode` once (trigger in migration 0031, with a test). |
 | A-57 | Stage R1 Q-6 | Approve as built UI N-03, N-04, N-06, N-07 (WP-05-003-UI) and FIX1 N-01 … N-05? | **Approved as built.** FIX1 N-06's rationale is corrected in the fix round. |
 | A-58 | Stage R1 Q-7 | Is "no creatable install can use Mode B" the intended state at PH-05 exit? | **Yes, by design** (A-19, A-22): say so in the HANDOFF and the install guide; adding a second person is a later phase. |
 | A-59 | Stage R1 Minors FND-005 … FND-017 | What goes into the fix round? | **All Minors in the fix round** `PH-05-STAGE-R1-FIX1`. |
+
+## Answers of 2026-12-18 after A-59 (fix round and stage review round 2)
+
+The owner's answers to the decisions and review findings of the fix round `PH-05-STAGE-R1-FIX1` (N-01, N-03, N-04,
+N-09, N-15, N-16, N-17; task review answers PR-001, PR-002, PR-006 … PR-008, PR-010; all 2026-12-18, cloud chat) are
+recorded in its "Owner answers" sections, `tasks/PH-05-STAGE-R1-FIX1/DECISIONS.md`; they are not repeated here.
+
+Answers to the owner card of `tasks/PH-05/STAGE-REVIEW-R2.md` §9 (verdict PASS with Minors), given in the cloud chat on
+2026-12-18 and recorded by `PH-05-STAGE-R2-FIX1`:
+
+| ID | Finding | Question | Owner's answer |
+|---|---|---|---|
+| A-60 | Stage R2 FND-018 (Q-1) | A-53 is recorded as "the tag writer counts as an author"; built: the writer of a **change of the ASIL**. Is that what was meant? | **(a) Yes, as built**: only an ASIL change makes the writer an author; say so in ADR-092 and row A-53 (records only). |
+| A-61 | Stage R2 FND-023 (Q-2) | Approve as built N-02, N-05, N-06, N-07, N-08, N-10, N-11, N-12, N-13, N-14 of `tasks/PH-05-STAGE-R1-FIX1/DECISIONS.md` and WP-05-001-CORE-FIX1 N-06? | **(a) Approved as built.** (N-08 closes WP-05-003-UI N-05.) |
+| A-62 | Stage R2 Q-3 | When are the seven Minors done? | **(a) Merge `dev/PH-05` into `main` now** (PR #104, merged 2026-12-18 15:50 IST) **and do the Minors as one follow-up task** `PH-05-STAGE-R2-FIX1`. |
+| A-63 | Task review PH-05-TESTGAP r1 PR-PH-05-TESTGAP-001 (written by PH-05-STAGE-R2-FIX1) | The copy check of a trace link is tested for its parent-revision condition only; its type, time and writer conditions are not. Add the tests now, in a later task, or accept? | **Add now** (owner, 2026-12-18, cloud chat, option "Add now"). |
+| A-64 | Task review PH-05-STAGE-R2-FIX1 r2 008 (r3 010) | The upgrade test had one ASIL writer per item; a second writer's change was added without a separate answer (same class as A-63). Confirm? | **Confirm** (owner, 2026-12-18, cloud chat). |
+
+Where recorded: A-60 in ADR-092 (note of 2026-12-18) and the A-53 row above; A-61 in the three `DECISIONS.md` files,
+ADR-095 (status line and §4) and register rows RC-205, RC-206, OI-220 and the ADR-095 row (RC-208 rests on N-16 and
+OI-222 on N-01, both approved in the fix round's own owner-answer sections); A-62 in `tasks/PH-05-STAGE-R2-FIX1/`; A-63 in `tasks/PH-05-TESTGAP/RESPONSE_r1.md` (`test_tc_plt_579_…`, built in `PH-05-STAGE-R2-FIX1`); A-64 in `tasks/PH-05-STAGE-R2-FIX1/RESPONSE_r1.md` (`test_p5_…`).

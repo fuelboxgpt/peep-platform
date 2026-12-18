@@ -353,11 +353,18 @@ def test_103_pinned_ids_are_refused_outside_the_replay_and_must_match_the_refere
             assert_code(e, "PATH_NOT_FOUND")
 
 
-@pytest.mark.parametrize("failures,ok", [(1, True), (3, False)])
+@pytest.mark.parametrize("failures,ok", [(1, True), (5, True), (6, False)])
 def test_013_a_serialization_conflict_in_the_copy_is_retried_then_refused(r, monkeypatch, failures, ok):
-    """PR-S1-013 / review r2 observation 107: the SERIALIZABLE copy retries COPY_ATTEMPTS (3) times."""
+    """PR-S1-013 / review r2 observation 107: the SERIALIZABLE copy retries, now COPY_ATTEMPTS (6) times with a growing,
+    jittered wait between tries (PH-05-STAGE-R2-FIX1 N-01: the PH-05 browser test's child draft gave up after three
+    immediate tries while other writes of the tenant updated its audit chain head)."""
+    from peep.revision import service as service_mod
+
+    assert service_mod.COPY_ATTEMPTS == 6
     r.r.submit(r.ctx, r.rev)
     r.freeze()
+    waits: list[int] = []
+    monkeypatch.setattr(service_mod, "_copy_backoff", waits.append)       # no real sleep in the test
     real, calls = RevisionServiceImpl._copy, []
 
     def flaky(self, c, ctx, source, target):
@@ -370,13 +377,39 @@ def test_013_a_serialization_conflict_in_the_copy_is_retried_then_refused(r, mon
     variant = r.world.t["T1"]["variant"]
     if ok:
         child = r.r.create_draft(r.ctx, variant, parent=r.rev)
-        assert len(calls) == 2 and r.state(child) == "DRAFT"
+        assert len(calls) == failures + 1 and r.state(child) == "DRAFT"
+        assert waits == list(range(failures))                              # one wait after each failed try
     else:
         with pytest.raises(PortError) as e:
             r.r.create_draft(r.ctx, variant, parent=r.rev)
         assert_code(e, "REVISION_CONFLICT")
-        assert len(calls) == 3
+        assert len(calls) == 6
+        assert waits == list(range(5))                                     # no wait after the last try
         assert r.w("SELECT count(*) FROM wp2.design_revision WHERE parent_revision_id = %s", (r.rev,))[0][0] == 0
+    assert r.r.conn.isolation_level != psycopg.IsolationLevel.SERIALIZABLE  # restored after the call (review r4 003)
+
+
+def test_013_only_a_serialization_conflict_is_retried(r, monkeypatch):
+    """Review r4 003: another database error in the copy is not retried; it surfaces at once, and the isolation level is
+    restored."""
+    from peep.revision import service as service_mod
+
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    before = r.r.conn.isolation_level
+    waits: list[int] = []
+    monkeypatch.setattr(service_mod, "_copy_backoff", waits.append)
+    calls = []
+
+    def broken(self, c, ctx, source, target):
+        calls.append(target)
+        raise psycopg.errors.DeadlockDetected("FIXTURE: another operational error")
+
+    monkeypatch.setattr(RevisionServiceImpl, "_copy", broken)
+    with pytest.raises(psycopg.errors.DeadlockDetected):
+        r.r.create_draft(r.ctx, r.world.t["T1"]["variant"], parent=r.rev)
+    assert (len(calls), waits) == (1, [])
+    assert r.r.conn.isolation_level == before
 
 
 def test_n96_position_gate_ports_reached_by_the_stage_gate_ports_are_not_required(r):
@@ -546,3 +579,17 @@ def test_301_a_domain_clash_through_a_binding_is_reported_by_the_system_run_and_
                               "AND merged_into IS NULL AND net_path LIKE 'sys#%%'", (s.rev,))}
     assert pots == {"P", "N"}
 
+
+
+def test_013_the_copy_backoff_grows_and_is_jittered(monkeypatch):
+    """PH-05-STAGE-R2-FIX1 N-01: the wait between copy tries is 50 ms x 2^attempt times a factor in [0.5, 1.5]."""
+    from peep.revision import service as service_mod
+
+    slept: list[float] = []
+    monkeypatch.setattr(service_mod.time, "sleep", slept.append)
+    for factor in (0.5, 1.5):
+        monkeypatch.setattr(service_mod.random, "uniform", lambda lo, hi, f=factor: (lo, hi) == (0.5, 1.5) and f)
+        for attempt in range(5):
+            service_mod._copy_backoff(attempt)
+    assert slept == pytest.approx([0.05 * 2 ** a * f for f in (0.5, 1.5) for a in range(5)])
+    assert sum(slept[5:]) < 2.4                                            # the longest total wait

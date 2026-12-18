@@ -1587,6 +1587,45 @@ def test_tc_plt_577_a_copied_link_repeats_a_link_of_the_parent_revision_only(sta
         u.execute(insert, forged("parent"))
 
 
+def test_tc_plt_579_a_copied_link_repeats_the_parent_links_type_writer_and_time(stack, database):
+    """REQ-PLT-545 (A-38; task review PH-05-TESTGAP r1 PR-PH-05-TESTGAP-001, owner 2026-12-18 "add now"): a copy in a
+    child draft that names a link of the parent revision is refused when it differs from that link in one condition
+    only — its link type, its time, or its writer. The writer case is the one A-38 needs: a member without AUTHOR cannot
+    write a Mode B link by naming a parent link as its source under their own name. The exact copy is accepted
+    (``test_tc_plt_577_…``)."""
+    from datetime import timedelta
+
+    roles(stack, stack.id, "AUTHOR", "REVIEWER")
+    rev = revision(stack, mode_b=True)
+    a, b = requirement(stack, rev, "REQ-PLT-001"), requirement(stack, rev, "REQ-PLT-002")
+    parent_link = stack.call("POST", f"/revisions/{rev}/trace-links", 201, json=link_body(a, b))
+    frozen_fixture(database, rev)
+    child = stack.call("POST", f"/variants/{stack.variant}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    ids = {r["key"]: r["id"] for r in stack.call("GET", f"/revisions/{child}/requirements", 200)["items"]}
+    member = User(stack, "reviewer-only")
+    roles(stack, member.id, "REVIEWER")                                     # no AUTHOR
+    with psycopg.connect(database) as c:
+        link_type, by, at = c.execute("SELECT link_type, created_by, created_at FROM wp2.trace_link WHERE id = %s",
+                                      (parent_link["id"],)).fetchone()
+    assert link_type == "DERIVES_FROM"
+    insert = ("INSERT INTO wp2.trace_link (tenant_id, id, design_revision_id, link_type, source_kind, source_id, "
+              "target_kind, target_id, source_fingerprint, created_by, created_at, copied_from_link) "
+              "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)")
+    x, y = ids["REQ-PLT-002"], ids["REQ-PLT-001"]
+
+    def row(t=link_type, writer=by, when=at):
+        return (stack.tenant, uuid.uuid4(), child, t, REQ, x, REQ, y, "0" * 64, writer, when, parent_link["id"])
+
+    for name, forged in (("type", row(t="ALLOCATED_TO")), ("time", row(when=at + timedelta(seconds=1))),
+                         ("earlier time", row(when=at - timedelta(microseconds=1))),          # review r3 009
+                         ("writer", row(writer=uuid.UUID(member.id)))):
+        c, uow = module(stack)
+        with c, pytest.raises(PortError) as e, uow as u:
+            u.execute(insert, forged)
+        assert e.value.code == "TRACE_LINK_IMMUTABLE", name
+        assert "repeats a link of the parent revision" in e.value.message, name
+
+
 def test_tc_plt_578_mode_b_applying_a_selection_needs_the_author_role(full, monkeypatch):
     """REQ-PLT-515 (A-30, A-38; PH-05-TESTGAP, planted defect S18 of WP-05-001-CORE R3): in a Mode B revision a member
     without AUTHOR is refused ``POST /selections/{id}:apply`` and nothing is assigned; with AUTHOR the same apply

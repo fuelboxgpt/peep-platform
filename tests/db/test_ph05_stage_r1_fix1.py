@@ -78,12 +78,36 @@ def test_k1_the_writer_of_an_asil_change_is_an_author_and_never_its_reviewer_or_
     assert set(rv["author_ids"]) == {stack.id, x.id} and rv["independent"] is True
     refused = x.call("POST", f"/revisions/{rev}/approvals", 403, json=approval_body(a, rv["id"]))
     assert refused["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
+    # FND-021 (stage review R2, plant N30): refused by the service, before the database (which answers with the same
+    # code but without these details)
+    assert refused["details"] == {"user": x.id, "subject": a}
     assert "NO_INDEPENDENT_APPROVAL" in codes(board(stack, rev)["release_blockers"])
     # raising (setting) an ASIL makes the writer an author too
     b = requirement(stack, rev, "REQ-PLT-002")
     tag(stack, rev, b, asil=None)
     tag(x, rev, b, asil="ASIL_B")
     assert x.call("POST", f"/revisions/{rev}/reviews", 403, json=review_body(b))["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
+
+
+def test_k1_an_approver_who_writes_the_asil_after_the_round_is_refused_by_the_service(stack):
+    """A-53 at sign-off time (task review PH-05-STAGE-R2-FIX1 r1 001; stage review R2 FND-021, plant N30 as worded
+    there): the approver writes the item's ASIL after the review round was recorded, so they are not among the round's
+    stored authors but are among the item's authors now. The service refuses the sign-off itself (its ``details``), not
+    only the database."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True)
+    a = requirement(stack, rev, "REQ-PLT-001")
+    tag(stack, rev, a, asil="ASIL_D")
+    reviewer = User(stack, "reviewer")
+    roles(stack, reviewer.id, "REVIEWER")
+    rv = reviewer.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    x = User(stack, "late-writer")
+    roles(stack, x.id, "AUTHOR", "APPROVER")
+    assert x.id not in rv["author_ids"]
+    tag(x, rev, a, asil="ASIL_C")                                              # after the round: X is an author now
+    refused = x.call("POST", f"/revisions/{rev}/approvals", 403, json=approval_body(a, rv["id"]))
+    assert refused["code"] == "REVIEW_INDEPENDENCE_VIOLATION"
+    assert refused["details"] == {"user": x.id, "subject": a}           # the service's refusal, before the database
 
 
 def test_k1_the_database_counts_the_asil_writer_among_the_authors(stack):
@@ -316,6 +340,28 @@ def test_pr007_no_sign_off_is_needed_where_the_release_check_does_not_apply(stac
     assert codes(board(stack, rev_b)["release_blockers"]) == ["PROFILE_UNKNOWN"]
 
 
+def test_pr007_the_sign_off_of_an_untagged_requirement_is_needed_for_release(stack):
+    """Stage review R2 FND-021 (plant N33): the Mode B release check covers every requirement, tagged or not, so the
+    APPROVER sign-off of an untagged requirement is ``needed_for_release``; once its signer writes the requirement and
+    back it stops counting, stays needed, and the release-blocker list names it."""
+    roles(stack, stack.id, "AUTHOR")
+    rev = revision(stack, mode_b=True, level="QM")
+    a = requirement(stack, rev, "REQ-PR7-020", "FIXTURE original")             # no tag
+    r = User(stack, "reviewer")
+    roles(stack, r.id, "REVIEWER")
+    ap = User(stack, "approver")
+    roles(stack, ap.id, "AUTHOR", "APPROVER")
+    rv = r.call("POST", f"/revisions/{rev}/reviews", 201, json=review_body(a))
+    out = ap.call("POST", f"/revisions/{rev}/approvals", 201, json=approval_body(a, rv["id"]))
+    assert (out["counts_now"], out["needed_for_release"]) == (True, True)
+    assert needs(stack, rev, a) == [("APPROVER", "APPROVED", True, True)]
+    change(ap, rev, "REQ-PR7-020", "FIXTURE changed")
+    change(ap, rev, "REQ-PR7-020", "FIXTURE original")                        # back: nothing STALE, approver an author
+    assert needs(stack, rev, a) == [("APPROVER", "APPROVED", False, True)]
+    blockers = board(stack, rev)["release_blockers"]
+    assert any(b.startswith("NO_INDEPENDENT_APPROVAL") and "REQ-PR7-020" in b for b in blockers), blockers
+
+
 # ------------------------------------------------------------------ K2 (FND-003, A-54)
 def test_k2_a_mode_b_release_is_blocked_while_untracked_content_exists(full):
     """A-54 (A-34, A-45): a Mode B design that holds content of a kind without change producer — here a real structure
@@ -345,6 +391,38 @@ def test_k2_a_mode_b_release_is_blocked_while_untracked_content_exists(full):
     rev_a = revision(s)                                                     # Mode A: the same content, no gate
     structure(s, rev_a)
     assert board(s, rev_a)["release_blockers"] == []
+
+
+def untracked_registry_kinds(s, rev: str) -> set[str]:
+    """The design's registry kinds of mutability class CONTENT that no change producer covers (the A-54 set), read from
+    the registry tables themselves (not through the gate's query)."""
+    from peep.revision import trace
+    with psycopg.connect(s.dsn) as conn, unit_of_work(conn, "peep_wp2", s.tenant) as c:
+        kinds = {r[0] for r in c.execute(
+            "SELECT DISTINCT e.kind FROM platform.entity e JOIN platform.entity_kind k ON k.kind = e.kind "
+            "WHERE e.design_revision_id = %s AND k.mutability_class = 'CONTENT'", (rev,)).fetchall()}
+    return kinds - set(trace.TRACKED_KINDS)
+
+
+def test_k2_every_untracked_kind_blocks_also_in_a_design_without_tags_or_requirements(full):
+    """A-54 word for word (stage review R2 FND-020, plants N07 and N08): the blocker lines name exactly the design's
+    untracked content kinds (each kind once, every kind the registry holds for it, not one example), and they are
+    reported for a Mode B design that has a structure and no tag and no requirement at all."""
+    s = full
+    from .test_api import structure
+
+    roles(s, s.id, "AUTHOR")
+    for with_requirement in (True, False):
+        rev = revision(s, mode_b=True, level="QM")
+        if with_requirement:
+            a = requirement(s, rev, "REQ-PLT-001")
+            tag(s, rev, a, asil="QM")
+        structure(s, rev)
+        expected = untracked_registry_kinds(s, rev)
+        assert len(expected) >= 2, expected                          # the structure holds several kinds
+        blockers = [b for b in board(s, rev)["release_blockers"] if b.startswith("CHANGE_TRACKING_MISSING")]
+        reported = [b.split()[1] for b in blockers]
+        assert sorted(reported) == sorted(expected), (with_requirement, blockers)
 
 
 def test_n04_an_asil_writer_alone_does_not_make_an_untracked_item_reviewable(stack, database):
@@ -401,6 +479,22 @@ def test_k3_the_sign_in_mode_of_an_account_is_recorded_once(stack):
                   (u,))
         assert c.execute("SELECT auth_mode FROM platform.user_account WHERE user_id = %s", (u,)).fetchone() == \
             ("LOCAL_SINGLE_USER",)
+
+
+def test_k3_an_account_stored_with_another_sign_in_mode_cannot_be_set_to_local(stack, database):
+    """A-56, the other direction (stage review R2 FND-019, plant N04): an account stored with ``OIDC`` (FIXTURE row)
+    cannot be switched to ``LOCAL_SINGLE_USER`` — the mode the INSTALL_ROLES rule of migration 0030 depends on."""
+    u = uuid.uuid4()
+    as_superuser(database, "INSERT INTO platform.user_account (user_id, display_name, auth_mode, oidc_issuer, oidc_subject, "
+                 "account_kind, home_tenant_id) VALUES (%s,'fixture-oidc','OIDC','https://fixture.invalid',%s,'PERSON',%s)",
+                 (u, f"fixture-{u}", stack.tenant))
+    as_superuser(database, "INSERT INTO platform.membership (tenant_id, user_id, roles) VALUES (%s,%s,'{AUTHOR}')",
+                 (stack.tenant, u))
+    with psycopg.connect(stack.dsn) as conn, unit_of_work(conn, "peep_identity", stack.tenant) as c:
+        assert c.execute("SELECT auth_mode FROM platform.user_account WHERE user_id = %s", (u,)).fetchone() == ("OIDC",)
+    to_local = ("UPDATE platform.user_account SET auth_mode = 'LOCAL_SINGLE_USER', oidc_issuer = NULL, "
+                "oidc_subject = NULL WHERE user_id = %s")
+    assert refused_in_db(stack, to_local, (u,), role="peep_identity") == "RECORD_IMMUTABLE"
 
 
 # ------------------------------------------------------------------ K4 (FND-011), API half
@@ -626,6 +720,8 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
     os.environ["PEEP_DATABASE_URL"] = sqlalchemy_url(dsn)
     t, author, tagger, approver, var, rev, item, rid = (uuid.uuid4() for _ in range(8))
     var_r, rejected, item_r, var_f, frozen, item_f = (uuid.uuid4() for _ in range(6))
+    var_i, in_review, item_i = (uuid.uuid4() for _ in range(3))
+    var_s, superseded, item_s = (uuid.uuid4() for _ in range(3))
     from peep.shared.canonical import sha256_hex
     fp = sha256_hex({"kind": REQ, "id": str(item)})       # the fingerprint of a requirement entity without its row
     try:
@@ -652,6 +748,10 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
             c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, entity_kind, "
                       "old_asil, new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_D','QM',%s,1)",
                       (t, uuid.uuid4(), rev, item, tagger))
+            # task review r2 008: a second writer of the same item's ASIL (an earlier change, by the author)
+            c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, entity_kind, "
+                      "old_asil, new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_B','ASIL_D',%s,1)",
+                      (t, uuid.uuid4(), rev, item, author))
             # as 0030 allowed (stage review probe S1): the tagger then reviewed it, derived authors without the tagger,
             # and another APPROVER signed — the gate showed no blocker
             c.execute("INSERT INTO wp2.work_product_tag (tenant_id, design_revision_id, entity_id, entity_kind, v_stage, asil) "
@@ -667,7 +767,9 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
             # review r1 PR-001: a tag change in a design that was then submitted and REJECTED (tag in DRAFT, :submit,
             # :reject), and one in a design that was then frozen (FROZEN is not final for records: RECORD rows are still
             # written there; REJECTED refuses them, tr3_mutability)
-            for v, r, i, state in ((var_r, rejected, item_r, "REJECTED"), (var_f, frozen, item_f, "FROZEN")):
+            # stage review R2 FND-019 (plant N05): and one in a design then submitted (IN_REVIEW: reviews are written)
+            for v, r, i, state in ((var_r, rejected, item_r, "REJECTED"), (var_f, frozen, item_f, "FROZEN"),
+                                   (var_i, in_review, item_i, "IN_REVIEW"), (var_s, superseded, item_s, "SUPERSEDED")):
                 c.execute("INSERT INTO ws.product_variant (tenant_id, variant_id, product_id, variant_code, "
                           "compliance_profile, asil_level) VALUES (%s,%s,%s,%s,'AUTOMOTIVE_ISO26262_ASPICE','ASIL_D')",
                           (t, v, uuid.uuid4(), state[:2]))
@@ -679,6 +781,11 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
                           "entity_kind, old_asil, new_asil, changed_by, txid) "
                           "VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_D','ASIL_B',%s,1)", (t, uuid.uuid4(), r, i, tagger))
             c.execute("UPDATE wp2.design_revision SET state = 'REJECTED', rejected_at = now() WHERE id = %s", (rejected,))
+            c.execute("UPDATE wp2.design_revision SET state = 'IN_REVIEW' WHERE id = %s", (in_review,))
+            # task review r1 004 (decision N-12): a SUPERSEDED design (superseded by the FROZEN one) gets its row too
+            c.execute("UPDATE wp2.design_revision SET state = 'SUPERSEDED', freeze_class = 'WORKING', frozen_at = now(), "
+                      "lockfile_hash = %s, content_hash = %s, superseded_by = %s WHERE id = %s",
+                      ("c" * 64, "d" * 64, frozen, superseded))
             c.execute("UPDATE wp2.design_revision SET state = 'FROZEN', freeze_class = 'WORKING', frozen_at = now(), "
                       "lockfile_hash = %s, content_hash = %s WHERE id = %s", ("a" * 64, "b" * 64, frozen))
         with cluster_role_lock():
@@ -686,11 +793,14 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
         with psycopg.connect(dsn) as c:
             rows = c.execute("SELECT user_id, basis FROM wp2.work_product_author WHERE design_revision_id = %s "
                              "ORDER BY basis", (rev,)).fetchall()
-            assert rows == [(tagger, "ASIL_CHANGED"), (author, "CREATED")]
-            # the FROZEN design gets its author row; the REJECTED one none (final: nothing can be reviewed in it)
-            assert c.execute("SELECT design_revision_id, user_id, basis FROM wp2.work_product_author "
-                             "WHERE design_revision_id IN (%s, %s)", (rejected, frozen)).fetchall() == \
-                [(frozen, tagger, "ASIL_CHANGED")]
+            assert sorted(rows) == sorted([(tagger, "ASIL_CHANGED"), (author, "ASIL_CHANGED"), (author, "CREATED")])
+            # the FROZEN, IN_REVIEW and SUPERSEDED designs get their author rows; the REJECTED one none (final: nothing can be
+            # reviewed in it)
+            assert sorted(c.execute("SELECT design_revision_id, user_id, basis FROM wp2.work_product_author "
+                                    "WHERE design_revision_id IN (%s, %s, %s, %s)",
+                                    (rejected, frozen, in_review, superseded)).fetchall()) == \
+                sorted([(frozen, tagger, "ASIL_CHANGED"), (in_review, tagger, "ASIL_CHANGED"),
+                        (superseded, tagger, "ASIL_CHANGED")])
             assert c.execute("SELECT version_num FROM alembic_version").fetchone() == ("0031",)
         from peep.revision import vmodel
         with psycopg.connect(dsn) as c, unit_of_work(c, "peep_wp2", t) as u:    # MOD-14's gate port (freeze, board)
