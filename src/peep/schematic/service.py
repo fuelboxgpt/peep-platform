@@ -37,8 +37,9 @@ ROLE = "peep_sch"
 REFDES = re.compile(r"^([A-Z]{1,4})([1-9][0-9]{0,4})$")
 NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
 #: a net name may hold "/" (KiCad hierarchical names, topology paths), but no empty segment and no final segment
-#: "members", so every net stays addressable through .../nets/{name} (S6SCH-N-20, PR-S6-SCH-004); the DB CHECK agrees
-NET_NAME = re.compile(r"^(?!.*//)(?!.*/$)(?!.*/members$)[A-Za-z0-9_+/~.#\[\]-]{1,128}$")
+#: "members", no segment "." or ".." (HTTP clients normalise dot segments: PR-S6-SCH-016), so every net stays
+#: addressable through .../nets/{name} (S6SCH-N-20, PR-S6-SCH-004); the DB CHECK agrees
+NET_NAME = re.compile(r"^(?!.*//)(?!.*/$)(?!.*/members$)(?!(?:.*/)?\.{1,2}(?:/|$))[A-Za-z0-9_+/~.#\[\]-]{1,128}$")
 GROUP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 INSULATION = ("FUNCTIONAL", "BASIC", "SUPPLEMENTARY", "REINFORCED", "DOUBLE")
 MAX_REFDES_NUMBER = 99999
@@ -451,7 +452,7 @@ class ElectricalDesignServiceImpl:
         if not isinstance(name, str) or not re.match(r"^[A-Za-z][A-Za-z0-9_]{0,63}$", name):
             raise schema_error("name", "name: a letter, then letters, digits, _ (at most 64)")
         ports = sheet_ports or []
-        if not all(isinstance(p, str) and NET_NAME.match(p) for p in ports) or len(set(ports)) != len(ports):
+        if not all(isinstance(p, str) and len(p) <= 128 and NET_NAME.match(p) for p in ports) or len(set(ports)) != len(ports):
             raise schema_error("sheet_ports", "sheet_ports: distinct net-name texts")
         with self._uow() as c:
             revision = self._design(c, ctx, ed, "editing an electrical design")
@@ -603,9 +604,9 @@ class ElectricalDesignServiceImpl:
         Errors: RESOURCE_NOT_FOUND, PATH_NOT_FOUND, REQ_SCHEMA_INVALID, RESOURCE_EXISTS, REVISION_FROZEN,
         REVISION_NOT_EDITABLE, REVISION_CONFLICT, STATUS_NOT_PERMITTED."""
         ctx.with_budget(10).check("add_net")
-        if not isinstance(name, str) or not NET_NAME.match(name):
+        if not isinstance(name, str) or len(name) > 128 or not NET_NAME.match(name):   # length first: linear
             raise schema_error("name", "name: 1–128 of letters, digits and _ + / ~ . # [ ] -; no '//', no final '/' "
-                               "or '/members'")
+                               "or '/members', no '.' or '..' segment")
         with self._uow() as c:
             revision = self._design(c, ctx, ed, "editing an electrical design")
             nc = _optional_id(c, "sch.net_class", ed, net_class, "net class")

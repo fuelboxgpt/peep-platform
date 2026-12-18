@@ -73,6 +73,7 @@ def serialise(c, revision: UUID) -> list[dict[str, Any]]:
     if not eds:
         return []
     comp_ref: dict[UUID, str] = {}
+    native_sha: dict[UUID, str] = {}
 
     def comp(cid: UUID | None) -> str | None:
         if cid is None:
@@ -87,8 +88,10 @@ def serialise(c, revision: UUID) -> list[dict[str, Any]]:
         q = (ed,)
         native = None
         if native_artifact is not None:          # PR-S6-SCH-002: which native project, by its bytes (re-hashed on read)
-            with as_module(c, "peep_wp2"):
-                native = wp2_evidence.read_artifact(c, native_artifact)[1]
+            if native_artifact not in native_sha:          # once per artefact and call (PR-S6-SCH-020)
+                with as_module(c, "peep_wp2"):
+                    native_sha[native_artifact] = wp2_evidence.read_artifact(c, native_artifact)[1]
+            native = native_sha[native_artifact]
         nets = {r[0]: r[1] for r in c.execute("SELECT id, name FROM sch.net WHERE electrical_design_id = %s", q)}
         syms = {r[0]: (r[1], r[2]) for r in c.execute(
             "SELECT id, refdes, unit FROM sch.symbol_instance WHERE electrical_design_id = %s", q)}

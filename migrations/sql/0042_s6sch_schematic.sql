@@ -115,7 +115,9 @@ CREATE TABLE sch.net_class (
   design_revision_id   uuid NOT NULL,
   electrical_design_id uuid NOT NULL,
   name                 text NOT NULL CHECK (name ~ '^[A-Za-z][A-Za-z0-9_.-]{0,63}$'),
-  rules                jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(rules) = 'object'),
+  -- at most 16 nested levels and 64 KiB (PR-S6-SCH-014: a deeper value made every read of the design fail)
+  rules                jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(rules) = 'object' AND octet_length(rules::text) <= 65536
+                         AND NOT jsonb_path_exists(rules, 'strict $.**{16 to last} ? (@.type() == "object" || @.type() == "array")')),
   FOREIGN KEY (electrical_design_id, design_revision_id) REFERENCES sch.electrical_design(id, design_revision_id),
   UNIQUE (electrical_design_id, name),
   UNIQUE (id, electrical_design_id)
@@ -145,8 +147,9 @@ CREATE TABLE sch.net (
   kind                 text NOT NULL DEFAULT 'SCH_NET' CHECK (kind = 'SCH_NET'),
   design_revision_id   uuid NOT NULL,
   electrical_design_id uuid NOT NULL,
-  -- "/" allowed (KiCad hierarchical names, topology paths), but no "//", no final "/" or "/members" (S6SCH-N-20)
-  name                 text NOT NULL CHECK (name ~ '^[A-Za-z0-9_+/~.#\[\]-]{1,128}$' AND name !~ '(//|/$|/members$)'),
+  -- "/" allowed (KiCad hierarchical names, topology paths), but no "//", no final "/" or "/members", no "." or ".."
+  -- segment (S6SCH-N-20, PR-S6-SCH-016)
+  name                 text NOT NULL CHECK (name ~ '^[A-Za-z0-9_+/~.#\[\]-]{1,128}$' AND name !~ '(//|/$|/members$|(^|/)\.{1,2}(/|$))'),
   net_class_id         uuid,
   power_domain_id      uuid,
   -- I.5 realisation: the topology net (registry kind NET_INSTANCE) and its path at the time it was set

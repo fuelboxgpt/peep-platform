@@ -37,22 +37,32 @@ def _invalid(reason: str) -> ErcReportInvalid:
 MAX_DEPTH = 32                   # a kicad-cli ERC report nests 6 levels; deeper input is refused before parsing
 MAX_SHEETS = 2000
 MAX_ITEMS = 200                  # items of one violation
+#: objects in the whole report, counted while json builds it (PR-S6-SCH-018): a report with more is refused before the
+#: rest is built (20 000 violations with a few located items each stay below it)
+MAX_OBJECTS = 500_000
 CAPS = {"kicad_version": 100, "$schema": 500, "source": 1000, "path": 1000, "type": 100, "description": 2000,
         "item.description": 500, "uuid": 100, "severity": 20}
 
 
-_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
-_BRACKET = re.compile(r"[\[\]{}]")
+_ESCAPE = re.compile(r"\\.", re.DOTALL)          # a backslash and the one character after it (fixed width: linear)
+_DEPTH = {"[": 1, "{": 1, "]": -1, "}": -1}
 
 
 def _depth_ok(text: str) -> bool:
-    """True when brackets outside strings nest at most ``MAX_DEPTH`` deep (no recursion), so ``json.loads`` cannot
-    exhaust the stack (PR-S6-SCH-003)."""
-    depth = 0
-    for b in _BRACKET.finditer(_STRING.sub('""', text)):
-        depth += 1 if b.group() in "[{" else -1
-        if depth > MAX_DEPTH:
-            return False
+    """True when brackets outside JSON strings nest at most ``MAX_DEPTH`` deep, so ``json.loads`` cannot exhaust the
+    stack (PR-S6-SCH-003). **Linear time and no recursion** (PR-S6-SCH-013: the round-2 regex restarted at every quote,
+    quadratic on runs of escaped quotes): (1) every escape pair is removed in one left-to-right pass of a fixed-width
+    pattern, so no quote left afterwards is escaped; (2) splitting at the quotes then alternates outside / inside
+    string, the even parts being outside (an unterminated last string is counted too, which can only over-count);
+    (3) the brackets of the outside parts are summed with C-level iteration. Each step touches every character once."""
+    outside = "".join(_ESCAPE.sub("", text).split('"')[::2])
+    depth = peak = 0
+    for ch in filter(_DEPTH.__contains__, outside):
+        depth += _DEPTH[ch]
+        if depth > peak:
+            peak = depth
+            if peak > MAX_DEPTH:
+                return False
     return True
 
 
@@ -97,8 +107,18 @@ def parse_report(content: bytes) -> tuple[str, list[dict[str, Any]], str | None]
         raise _invalid("not UTF-8") from e
     if not _depth_ok(text):
         raise _invalid(f"nested deeper than {MAX_DEPTH} levels")
+    count = [0]
+
+    def _object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        count[0] += 1
+        if count[0] > MAX_OBJECTS:
+            raise ErcReportInvalid(f"more than {MAX_OBJECTS} JSON objects")
+        return dict(pairs)
+
     try:
-        doc = json.loads(text, parse_constant=_no_constant)
+        doc = json.loads(text, parse_constant=_no_constant, object_pairs_hook=_object)
+    except ErcReportInvalid:
+        raise
     except (ValueError, RecursionError) as e:            # JSONDecodeError is a ValueError
         raise _invalid(f"not JSON ({type(e).__name__})") from e
     if not isinstance(doc, dict):

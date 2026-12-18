@@ -78,8 +78,10 @@ def parse_report(content: bytes) -> tuple[str, list[dict[str, Any]], str | None]
 
 
 def ingest_in(c, tenant: UUID, ctx: CallContext, ed: UUID, content: bytes, *, source_name: str | None = None,
-              expected_sha256: str | None = None, ruleset_version: str | None = None) -> ErcResult:
-    """Record one uploaded report inside the caller's transaction (call as ``peep_sch``)."""
+              expected_sha256: str | None = None, ruleset_version: str | None = None,
+              parsed: tuple[str, list[dict[str, Any]], str | None] | None = None) -> ErcResult:
+    """Record one uploaded report inside the caller's transaction (call as ``peep_sch``). ``parsed``: the result of
+    ``parse_report(content)`` when the caller parsed it before opening the transaction (PR-S6-SCH-013)."""
     human(ctx, "ingest an ERC report")
     revision, _ = design_row(c, ed)
     sha = hashlib.sha256(content).hexdigest()
@@ -97,7 +99,7 @@ def ingest_in(c, tenant: UUID, ctx: CallContext, ed: UUID, content: bytes, *, so
                                         and _clean(source_name)):
         raise PortError("REQ_SCHEMA_INVALID", "source_name: 1 to 255 characters without NUL, or absent",
                         details={"field": "source_name"})
-    version, violations, source = parse_report(content)
+    version, violations, source = parsed if parsed is not None else parse_report(content)
     with as_module(c, "peep_wp2"):
         artifact, _ = wp2_evidence.store_artifact(c, tenant, content, wp2_evidence.MEDIA_JSON)
     counts = {s: sum(1 for v in violations if v["severity"] == s) for s in ("ERROR", "WARNING", "EXCLUSION", "INFO")}
@@ -145,9 +147,10 @@ class ErcServiceImpl:
         Errors: RESOURCE_NOT_FOUND, ERC_REPORT_INVALID, ARTIFACT_HASH_MISMATCH, REQ_SCHEMA_INVALID,
         REVISION_NOT_EDITABLE (REJECTED revision), STATUS_NOT_PERMITTED."""
         ctx.with_budget(30).check("ingest_erc")
+        parsed = parse_report(content)                   # before the transaction: no DB connection held while parsing
         with unit_of_work(self.conn, ROLE, self.tenant) as c:
             return ingest_in(c, self.tenant, ctx, ed, content, source_name=source_name,
-                             expected_sha256=expected_sha256, ruleset_version=ruleset_version)
+                             expected_sha256=expected_sha256, ruleset_version=ruleset_version, parsed=parsed)
 
     def list_results(self, ctx: CallContext, ed: UUID) -> list[ErcResult]:
         """Timeout: 10 s. Errors: RESOURCE_NOT_FOUND."""

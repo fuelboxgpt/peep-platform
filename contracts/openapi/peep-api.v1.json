@@ -12450,6 +12450,7 @@
             "name": "name",
             "required": true,
             "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
               "title": "Name",
               "type": "string"
             }
@@ -12523,6 +12524,7 @@
             "name": "name",
             "required": true,
             "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
               "title": "Name",
               "type": "string"
             }
@@ -12615,6 +12617,7 @@
             "name": "name",
             "required": true,
             "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
               "title": "Name",
               "type": "string"
             }
@@ -12708,6 +12711,7 @@
             "name": "name",
             "required": true,
             "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
               "title": "Name",
               "type": "string"
             }
@@ -12966,6 +12970,7 @@
             "name": "name",
             "required": true,
             "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
               "title": "Name",
               "type": "string"
             }
@@ -13196,6 +13201,7 @@
             "name": "refdes",
             "required": true,
             "schema": {
+              "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
               "title": "Refdes",
               "type": "string"
             }
@@ -13271,6 +13277,7 @@
             "name": "refdes",
             "required": true,
             "schema": {
+              "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
               "title": "Refdes",
               "type": "string"
             }
@@ -20633,6 +20640,7 @@
             "name": "symbol_ref",
             "required": true,
             "schema": {
+              "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*):[A-Z][A-Z0-9_]{0,63}$",
               "title": "Symbol Ref",
               "type": "string"
             }

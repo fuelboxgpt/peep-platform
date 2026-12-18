@@ -924,20 +924,24 @@ def test_sc03_crossing_with_unknown_isolation_groups_is_unknown(stack):
     for n, d in (("NA", "LV_A"), ("NA2", "LV_A"), ("NB", "HV_B"), ("NG", "LV_G")):
         net(s, ed, n, power_domain=d, net_class="C")
     net(s, ed, "NX", net_class="C")                                        # no power domain
-    for _ in range(4):
+    net(s, ed, "NY", net_class="C")                                        # no power domain
+    for _ in range(5):
         sym(s, ed, RES)
     for n, r, p in (("NA", "R1", "1"), ("NB", "R1", "2"),                  # both groups UNKNOWN
                     ("NG", "R2", "1"), ("NB", "R2", "2"),                  # known LV + UNKNOWN
                     ("NA", "R3", "1"), ("NA2", "R3", "2"),                 # one domain: no crossing
-                    ("NG", "R4", "1"), ("NX", "R4", "2")):                 # known LV + no domain
+                    ("NG", "R4", "1"), ("NX", "R4", "2"),                  # known LV + no domain
+                    ("NX", "R5", "1"), ("NY", "R5", "2")):                 # two nets without a domain (A-96)
         con(s, ed, n, r, p)
     r = check(s, ed)
     sc03 = {f["refdes"]: f for f in fired(r, "SC-03")}
-    assert sorted(sc03) == ["R1", "R2", "R4"] and r["status"] == "FINDINGS"
+    assert sorted(sc03) == ["R1", "R2", "R4", "R5"] and r["status"] == "FINDINGS"
     assert {f["severity"] for f in sc03.values()} == {"UNKNOWN"}
     assert "NA, NB" in sc03["R1"]["message"] and "UNKNOWN" in sc03["R1"]["message"]
     assert "known groups: LV" in sc03["R2"]["message"] and "NB" in sc03["R2"]["message"]
-    assert "NX" in sc03["R4"]["message"]
+    assert "connects 1 power domain and nets without a power domain (NX) (known groups: LV)" in sc03["R4"]["message"]
+    assert sc03["R5"]["message"] == ("R5 connects nets without a power domain (NX, NY); the isolation group of net NX, "
+                                     "NY is UNKNOWN: the crossing cannot be checked")      # owner answer A-96
 
 
 def test_erc_hostile_reports_are_catalogued_refusals(stack):
@@ -1054,7 +1058,7 @@ def test_net_names_with_slash_are_addressable(stack):
     assert s.call("GET", f"/electrical-designs/{ed}", 200)["nets"] == []
     net(s, ed, "members")                                                  # a plain name "members" is fine
     con(s, ed, "members", "R1", "2")
-    for bad in ("A//B", "A/", "X/members"):
+    for bad in ("A//B", "A/", "X/members", ".", "..", "a/../b", "a/./b", "../x", "x/.."):        # PR-S6-SCH-016
         problem(s.client.post(f"/api/v1/electrical-designs/{ed}/nets", json={"name": bad}), 422, "REQ_SCHEMA_INVALID")
     with psycopg.connect(s.dsn) as c, pytest.raises(psycopg.errors.CheckViolation), unit_of_work(c, "peep_sch", s.tenant) as u:
         rev = u.execute("SELECT design_revision_id FROM sch.electrical_design WHERE id = %s", (ed,)).fetchone()[0]
@@ -1063,6 +1067,16 @@ def test_net_names_with_slash_are_addressable(stack):
                   "VALUES (%s,%s,'SCH_NET',true,'CONTENT',%s)", (s.tenant, nid, rev))
         u.execute("INSERT INTO sch.net (tenant_id, id, design_revision_id, electrical_design_id, name) "
                   "VALUES (%s,%s,%s,%s,'X/members')", (s.tenant, nid, rev, ed))
+    for bad in ("a/../b", ".."):                                           # dot segments: the database alone too
+        with psycopg.connect(s.dsn) as c, pytest.raises(psycopg.errors.CheckViolation), \
+                unit_of_work(c, "peep_sch", s.tenant) as u:
+            nid = uuid.uuid4()
+            u.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, "
+                      "design_revision_id) VALUES (%s,%s,'SCH_NET',true,'CONTENT',%s)", (s.tenant, nid, rev))
+            u.execute("INSERT INTO sch.net (tenant_id, id, design_revision_id, electrical_design_id, name) "
+                      "VALUES (%s,%s,%s,%s,%s)", (s.tenant, nid, rev, ed, bad))
+    for ok in ("a.b", "..a", "/LEG_A/HI.1"):                                # dots inside a segment are fine
+        net(s, ed, ok)
 
 
 def test_hierarchy_blocks_instances_and_symbols_in_blocks(stack):
@@ -1128,3 +1142,86 @@ def test_text_with_nul_or_lone_surrogate_is_refused_on_every_write(stack):
                               headers={"content-type": "application/json"}), 422, "REQ_SCHEMA_INVALID")
     d = s.call("GET", f"/electrical-designs/{ed}", 200)
     assert d["net_classes"] == [] and d["nets"] == [] and [x["refdes"] for x in d["symbols"]] == ["R1"]
+
+
+
+# ================================================================== round 3 (REV-S6-SCH-R2 findings, owner A-96)
+def test_erc_guard_is_linear_at_the_size_limit(stack):
+    """PR-S6-SCH-013 (lesson: a guard bounding untrusted input must itself be linear): adversarial reports — runs of
+    escaped quotes (the round-2 pre-scan was quadratic on them), bare quotes, deep nesting — are refused within a small
+    time bound each, first at 60 KB (the round-2 regex needed ~12 s there), then at ~1 MiB; a report with too many
+    objects is refused while json builds it (PR-S6-SCH-018)."""
+    import time
+
+    from peep.schematic.erc_parse import MAX_OBJECTS
+    s = stack
+    _, ed = new_ed(s)
+
+    def timed(content):
+        t0 = time.monotonic()
+        r = s.client.post(f"/api/v1/electrical-designs/{ed}/erc-results", json=erc_body(content))
+        return r, time.monotonic() - t0
+
+    head = b'{"kicad_version": "8.0.4", "sheets": [], "x": "'
+    for size in (60_000, 1 << 20):
+        for what, content in (("escaped_quotes", head + b'\\"' * (size // 2)),
+                              ("escaped_quotes_bare", b'\\"' * (size // 2)),
+                              ("quotes", b'"' * size),
+                              ("deep", b"[" * size),
+                              ("deep_in_and_out_of_strings", b'["\\"[' * (size // 5))):
+            r, dt = timed(content)
+            assert r.status_code == 422 and r.json()["code"] == "ERC_REPORT_INVALID", (what, size, r.text[:200])
+            assert dt < 2.0, (what, size, f"{dt:.2f} s")
+    many = b'{"kicad_version": "8", "sheets": [], "x": [' + b",".join([b"{}"] * (MAX_OBJECTS + 1)) + b"]}"
+    r, dt = timed(many)
+    assert r.status_code == 422 and f"more than {MAX_OBJECTS} JSON objects" in r.json()["details"]["reason"], r.text[:200]
+    assert s.call("GET", f"/electrical-designs/{ed}/erc-results", 200)["items"] == []
+
+
+def _nested(depth):
+    d = {"leaf": 1}
+    for _ in range(depth - 1):
+        d = {"a": d}
+    return d
+
+
+def test_deep_json_in_a_body_is_refused_and_the_design_stays_readable(stack):
+    """PR-S6-SCH-014: free-form JSON (net-class rules) is bounded at the edge — 16 nested levels are accepted, 17, 300,
+    400 and 900 are 422 REQ_SCHEMA_INVALID (no PydanticSerializationError, no RecursionError), the design stays readable;
+    the database CHECK refuses a too-deep value written directly; a body with too many values is refused too."""
+    s = stack
+    rev, ed = new_ed(s)
+    s.call("POST", f"/electrical-designs/{ed}/net-classes", 201, json={"name": "OK16", "rules": _nested(16)})
+    for depth in (17, 300, 400, 900):
+        problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", json={"name": f"D{depth}",
+                                                                                   "rules": _nested(depth)}),
+                422, "REQ_SCHEMA_INVALID")
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", json={"name": "WIDE", "rules": {
+        "x": list(range(20001))}}), 422, "REQ_SCHEMA_INVALID")
+    d = s.call("GET", f"/electrical-designs/{ed}", 200)
+    assert [c["name"] for c in d["net_classes"]] == ["OK16"]
+    with psycopg.connect(s.dsn) as c, pytest.raises(psycopg.errors.CheckViolation), unit_of_work(c, "peep_sch", s.tenant) as u:
+        u.execute("INSERT INTO sch.net_class (tenant_id, id, design_revision_id, electrical_design_id, name, rules) "
+                  "VALUES (%s,%s,%s,%s,'DEEP',%s)", (s.tenant, uuid.uuid4(), rev, ed, json.dumps(_nested(17))))
+    assert s.call("GET", f"/electrical-designs/{ed}", 200)["net_classes"] == d["net_classes"]
+
+
+def test_nul_in_path_parameters_is_a_catalogued_refusal(stack):
+    """PR-S6-SCH-015 (LS-12 covers path values): a NUL in a path parameter of a schematic route is 422
+    REQ_SCHEMA_INVALID, never a database error."""
+    s = stack
+    _, ed = new_ed(s)
+    domain(s, ed, "A")
+    sym(s, ed, RES)
+    net(s, ed, "N1")
+    base = f"/api/v1/electrical-designs/{ed}"
+    for method, path, kw in (("PUT", f"{base}/power-domains/A%00/nets", {"json": {}}),
+                             ("PATCH", f"{base}/nets/N1%00", {"json": {}}),
+                             ("DELETE", f"{base}/nets/N1%00", {}),
+                             ("POST", f"{base}/nets/N1%00/members", {"json": {"refdes": "R1", "pin": "1"}}),
+                             ("PUT", f"{base}/symbols/R1%00/component", {"json": {"component_revision_id": None}}),
+                             ("DELETE", f"{base}/symbols/R1%00", {}),
+                             ("GET", f"/api/v1/symbols/{RES}%00", {})):
+        problem(s.client.request(method, path, **kw), 422, "REQ_SCHEMA_INVALID")
+    d = s.call("GET", f"/electrical-designs/{ed}", 200)
+    assert [n["name"] for n in d["nets"]] == ["N1"] and [x["refdes"] for x in d["symbols"]] == ["R1"]

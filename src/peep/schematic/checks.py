@@ -176,9 +176,14 @@ def sc03(m: Model) -> list[CheckFinding]:
         domains = {m.nets[n]["domain"] or ("no domain", n) for n in nets}
         if len(domains) > 1 and None in groups:      # PR-S6-SCH-001: a crossing with an UNKNOWN group is never a pass
             unknown = sorted(m.net_name(n) for n in nets if m.group(n) is None)
+            no_domain = sorted(m.net_name(n) for n in nets if m.nets[n]["domain"] is None)
+            real = len({m.nets[n]["domain"] for n in nets if m.nets[n]["domain"] is not None})
+            spans = [f"{real} power domain{'s' if real > 1 else ''}"] if real else []
+            if no_domain:                                # owner answer A-96: say so, never "spans N power domains"
+                spans.append(f"nets without a power domain ({', '.join(no_domain)})")
             what = f" (known groups: {', '.join(known)})" if known else ""
             out.append(CheckFinding(rule="SC-03", code="ISOLATION_BOUNDARY_VIOLATION", severity="UNKNOWN", message=
-                                    f"{s['refdes']} spans {len(domains)} power domains{what}; the isolation group of "
+                                    f"{s['refdes']} connects {' and '.join(spans)}{what}; the isolation group of "
                                     f"net {', '.join(unknown)} is UNKNOWN: the crossing cannot be checked",
                                     refdes=s["refdes"]))
         for i, a in enumerate(known):

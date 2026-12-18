@@ -49,19 +49,40 @@ class SymbolOut(BaseModel):
 
 
 
-def _unstorable(value: Any) -> bool:
-    """A string anywhere in the value with a NUL or an unpaired surrogate (PostgreSQL text and jsonb hold neither)."""
-    if isinstance(value, str):
-        try:
-            value.encode("utf-8")
-        except UnicodeEncodeError:
-            return True
-        return "\x00" in value
-    if isinstance(value, dict):
-        return any(_unstorable(k) or _unstorable(v) for k, v in value.items())
-    if isinstance(value, list):
-        return any(_unstorable(v) for v in value)
-    return False
+#: free-form JSON in a request body (net-class rules, lists) is bounded at the edge (PR-S6-SCH-014): nesting depth of the
+#: whole body (the body object is level 1, so a net class's ``rules`` may nest MAX_BODY_DEPTH - 1 levels; the database
+#: CHECK on sch.net_class.rules allows the same) and the number of values
+MAX_BODY_DEPTH = 17
+MAX_BODY_NODES = 20000
+
+
+def _unstorable(value: Any) -> str | None:
+    """Why a request body cannot be stored, or None: a string anywhere with a NUL or an unpaired surrogate (PostgreSQL
+    text and jsonb hold neither), nesting deeper than MAX_BODY_DEPTH, more than MAX_BODY_NODES values. Iterative (an
+    explicit stack, no recursion), so its own cost is linear in the body and it cannot exhaust the Python stack."""
+    stack: list[tuple[Any, int]] = [(value, 1)]
+    nodes = 0
+    while stack:
+        v, depth = stack.pop()
+        nodes += 1
+        if nodes > MAX_BODY_NODES:
+            return f"more than {MAX_BODY_NODES} values"
+        if isinstance(v, str):
+            try:
+                v.encode("utf-8")
+            except UnicodeEncodeError:
+                return "text must not contain an unpaired surrogate"
+            if "\x00" in v:
+                return "text must not contain a NUL character"
+        elif isinstance(v, dict | list):
+            if depth > MAX_BODY_DEPTH:
+                return f"nested deeper than {MAX_BODY_DEPTH} levels"
+            items = v.items() if isinstance(v, dict) else ((None, x) for x in v)
+            for k, x in items:
+                if k is not None:
+                    stack.append((k, depth))
+                stack.append((x, depth + 1))
+    return None
 
 
 class SchIn(Strict):
@@ -71,8 +92,9 @@ class SchIn(Strict):
     @model_validator(mode="before")
     @classmethod
     def _storable_text(cls, data: Any) -> Any:
-        if _unstorable(data):
-            raise ValueError("text must not contain a NUL character or an unpaired surrogate")
+        why = _unstorable(data)
+        if why:
+            raise ValueError(why)
         return data
 
 class PinMapIn(SchIn):

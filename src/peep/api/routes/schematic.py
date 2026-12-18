@@ -14,10 +14,13 @@ import binascii
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Path, Query, Response
 
 from peep.api.deps import RevisionWriteDep, SessionDep, edited
 from peep.api.models_schematic import (
+    NET,
+    REFDES,
+    SYMBOL_REF,
     BindIn,
     BlockIn,
     BlockInstanceIn,
@@ -64,6 +67,14 @@ from peep.schematic.scaffold import Scaffold, ScaffoldServiceImpl
 from peep.schematic.service import DesignView, ElectricalDesignServiceImpl
 from peep.shared.errors import PortError
 
+# Path parameters are checked against the name patterns (PR-S6-SCH-015, LS-12): a NUL or any other character outside
+# the pattern is 422 REQ_SCHEMA_INVALID before it reaches the database.
+NetName = Annotated[str, Path(pattern=NET)]
+DomainName = Annotated[str, Path(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")]
+RefdesP = Annotated[str, Path(pattern=REFDES)]
+SymbolRefP = Annotated[str, Path(pattern=SYMBOL_REF)]
+
+
 router = APIRouter(tags=["schematic"])
 S6 = "(NEW, S6-SCH)"
 
@@ -102,7 +113,7 @@ def list_libraries(s: SessionDep) -> SymbolLibraryList:
 
 @router.get("/symbols/{symbol_ref}", response_model=SymbolOut,
             summary=f"Read one symbol definition package@x.y.z:SYMBOL {S6}")
-def get_symbol(symbol_ref: str, s: SessionDep) -> SymbolOut:
+def get_symbol(symbol_ref: SymbolRefP, s: SessionDep) -> SymbolOut:
     d = SymbolLibraryCatalogueImpl(s.conn, s.tenant).get_symbol(s.ctx, symbol_ref)
     return SymbolOut(ref=d.ref, key=d.key, refdes_prefix=d.refdes_prefix, units=d.units, fixture=d.fixture,
                      pins=[p.__dict__ for p in d.pins])
@@ -184,7 +195,7 @@ def add_power_domain(design_id: UUID, body: PowerDomainIn, s: RevisionWriteDep, 
 
 @router.put("/electrical-designs/{design_id}/power-domains/{name}/nets", response_model=DesignOut,
             summary=f"Set the reference and supply nets of a power domain {S6}")
-def set_domain_nets(design_id: UUID, name: str, body: DomainNetsIn, s: RevisionWriteDep,
+def set_domain_nets(design_id: UUID, name: DomainName, body: DomainNetsIn, s: RevisionWriteDep,
                     response: Response) -> DesignOut:
     return _ed_write(s, design_id, response, lambda: _svc(s).set_domain_nets(
         s.ctx, design_id, name, reference_net=body.reference_net, supply_net=body.supply_net))
@@ -223,7 +234,7 @@ def add_symbol(design_id: UUID, body: SymbolIn, s: RevisionWriteDep, response: R
 
 @router.put("/electrical-designs/{design_id}/symbols/{refdes}/component", response_model=SymbolInstanceOut,
             summary=f"Bind or unbind a component revision (PIN_MAP_MISMATCH, ASSIGNMENT_MISMATCH) {S6}")
-def bind_component(design_id: UUID, refdes: str, body: BindIn, s: RevisionWriteDep,
+def bind_component(design_id: UUID, refdes: RefdesP, body: BindIn, s: RevisionWriteDep,
                    response: Response) -> SymbolInstanceOut:
     revision = _revision_of(s, design_id)
     with edited(response, revision):
@@ -233,7 +244,7 @@ def bind_component(design_id: UUID, refdes: str, body: BindIn, s: RevisionWriteD
 
 @router.delete("/electrical-designs/{design_id}/symbols/{refdes}", status_code=204,
                summary=f"Remove a part (every unit) {S6}")
-def delete_symbol(design_id: UUID, refdes: str, s: RevisionWriteDep, response: Response) -> Response:
+def delete_symbol(design_id: UUID, refdes: RefdesP, s: RevisionWriteDep, response: Response) -> Response:
     revision = _revision_of(s, design_id)
     with edited(response, revision):
         _svc(s).delete_symbol(s.ctx, design_id, refdes)
@@ -256,7 +267,7 @@ def add_net(design_id: UUID, body: NetIn, s: RevisionWriteDep, response: Respons
 # .../nets/X/members always means "take a pin off X"; a net name may not end in "/members" (refused at create).
 @router.post("/electrical-designs/{design_id}/nets/{name:path}/members", status_code=201, response_model=NetOut,
              summary=f"Put a pin on a net; a pin is on at most one net (PIN_ALREADY_CONNECTED) {S6}")
-def connect(design_id: UUID, name: str, body: MemberIn, s: RevisionWriteDep, response: Response) -> NetOut:
+def connect(design_id: UUID, name: NetName, body: MemberIn, s: RevisionWriteDep, response: Response) -> NetOut:
     revision = _revision_of(s, design_id)
     with edited(response, revision):
         n = _svc(s).connect(s.ctx, design_id, name, body.refdes, body.pin)
@@ -265,7 +276,7 @@ def connect(design_id: UUID, name: str, body: MemberIn, s: RevisionWriteDep, res
 
 @router.delete("/electrical-designs/{design_id}/nets/{name:path}/members", status_code=204,
                summary=f"Take a pin off a net {S6}")
-def disconnect(design_id: UUID, name: str, s: RevisionWriteDep, response: Response,
+def disconnect(design_id: UUID, name: NetName, s: RevisionWriteDep, response: Response,
                refdes: Annotated[str, Query(pattern=r"^[A-Z]{1,4}[1-9][0-9]{0,4}$")],
                pin: Annotated[str, Query(pattern=r"^[A-Za-z0-9_+-]{1,16}$")]) -> Response:
     revision = _revision_of(s, design_id)
@@ -277,7 +288,7 @@ def disconnect(design_id: UUID, name: str, s: RevisionWriteDep, response: Respon
 
 @router.patch("/electrical-designs/{design_id}/nets/{name:path}", response_model=NetOut,
               summary=f"Change a net's class, power domain or realised topology net (null clears) {S6}")
-def update_net(design_id: UUID, name: str, body: NetPatchIn, s: RevisionWriteDep, response: Response) -> NetOut:
+def update_net(design_id: UUID, name: NetName, body: NetPatchIn, s: RevisionWriteDep, response: Response) -> NetOut:
     revision = _revision_of(s, design_id)
     with edited(response, revision):
         n = _svc(s).update_net(s.ctx, design_id, name, body.model_dump(exclude_unset=True))
@@ -285,7 +296,7 @@ def update_net(design_id: UUID, name: str, body: NetPatchIn, s: RevisionWriteDep
 
 
 @router.delete("/electrical-designs/{design_id}/nets/{name:path}", status_code=204, summary=f"Remove a net {S6}")
-def delete_net(design_id: UUID, name: str, s: RevisionWriteDep, response: Response) -> Response:
+def delete_net(design_id: UUID, name: NetName, s: RevisionWriteDep, response: Response) -> Response:
     revision = _revision_of(s, design_id)
     with edited(response, revision):
         _svc(s).delete_net(s.ctx, design_id, name)
