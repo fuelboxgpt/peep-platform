@@ -5,7 +5,42 @@ Last updated: 2026-12-18 ~19:00 IST. PH-05 is on `main` (PR #104, merged 15:50 I
 owner's approval to open, then CI, then the owner's merge. The owner works in the cloud. Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-18 ~18:40 IST: PH-05 fully on main; dashboard rebuilt; S5-S9 plan proposed
+## 0-now. State at 2026-12-18 ~21:15 IST: four day-0 streams building (coordinator chat, cloud)
+
+- PR #106 and #107 are merged into `ops/dashboard-board`; **`ops/dashboard-board` is not yet in `main`** (PR to main
+  waits for the owner's approval). Stage branches `dev/S6` and `dev/S7` pushed at `3278c2f` (= `ops/dashboard-board`).
+- Owner answers 18 Dec ~21:10 IST: A-74 (G-5) keep plan task names; A-75 (C-2) KiCad files read by PEEP, ERC uploaded
+  from the owner's PC. Still open: A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3. Next free answer A-76.
+- Building now (background builders, cloud worktrees `/home/claude/wt/<ID>`, not pushed): `task/S6-INTEG` (A, builder
+  Opus), `task/S6-BOM` (B, builder-light Sonnet), `task/S6-SCH` (C, builder Opus), `task/S7-CAT` (D, builder-light
+  Sonnet). Then one independent review each: task-reviewer (Opus) for INTEG, BOM, SCH; task-reviewer-light (Sonnet) for
+  CAT. PRs: S6 tasks into `dev/S6`, S7-CAT into `dev/S7`; migrations rechained by the lead at merge time.
+- Cloud test setup: local PostgreSQL 16 (`PEEP_TEST_DSN=postgresql://postgres:postgres@localhost:5432/postgres`),
+  `PYTHONPATH=<worktree>/src`, ruff 0.17.8.
+
+## 0-prev-start. State at 2026-12-18 ~19:50 IST: S5-S9 planned; start the four streams in a NEW coordinator chat
+
+- **PR #106** (`ops/dashboard-board` → main): lean dashboard, model routing, `tasks/LESSONS.md`, answers A-65.
+  **PR #107** (`task/PLAN-S5-S9` → `ops/dashboard-board`, stacked): `tasks/PLAN-S5-S9/` STAGE_PLAN.md, 18 briefs,
+  OWNER_CARD.md with day-0 answers A-66…A-73 (all recommended). Owner merges #106, deletes its branch (so #107 retargets
+  to main), then merges #107. Builders may start from `task/PLAN-S5-S9` before the merges.
+- Owner answers 18 Dec: 4 parallel streams; carry-overs → backlog after S9; briefs replace 20-field specs; one read-only
+  page per module; reference product = 2-level inverter on FIXTURE data (stages close CONDITIONAL); tool gateway on
+  this PC only; DR-023 (CSV only), DR-021/022/024/025 APPROVED; MCU families STM32G4 + TI C2000 F28003x.
+- Still open (ask as selectable options, recommended first, before each package starts): G-5, A-1, A-3, A-4, B-1, B-2,
+  B-4, B-5, C-2, C-3, D-2, D-3. Next free answer A-74. Reserved ID ranges per stream: STAGE_PLAN.md.
+- **How to run (coordinator chat):** create `dev/S6` (and `dev/S5` for stream A's S5 items) from main/plan branch;
+  launch four background agents in separate git worktrees, one per stream, each with its brief: day 0 = S6-INTEG (A),
+  S6-BOM (B), S6-SCH (C), S7-CAT (D). Builder agent by risk (`tasks/README.md` "Model routing"): high → `builder`
+  (Opus), low/medium → `builder-light` (Sonnet); then an independent reviewer by risk (`task-reviewer` Opus /
+  `task-reviewer-light` Sonnet), one round unless MAJOR/CRITICAL. Each task PR carries its records and the dashboard
+  refresh (`tools/dashboard/REFRESH.md`). Owner approves pushes/PRs; owner merges.
+- Real-world inputs due: WP3/WP13 export, MCU datasheets + errata, simulation tool choice (22 Dec); KiCad reference
+  project (23 Dec); creepage values, AI data boundary (26 Dec); calibration/measurements, HIL or deferral (27 Dec);
+  real product revision (30 Dec).
+- Daily dashboard refresh 18:31 IST on Haiku (scheduled task "PEEP dashboard daily refresh").
+
+## 0-prev-plan. State at 2026-12-18 ~18:40 IST: PH-05 fully on main; dashboard rebuilt; S5-S9 plan proposed
 
 - PR #105 merged 18:13 IST (main `d8f97cd`). Nothing open.
 - Dashboard rebuilt as a lean board (branch `ops/dashboard-board`, PR to open on owner approval): tabs Now /
