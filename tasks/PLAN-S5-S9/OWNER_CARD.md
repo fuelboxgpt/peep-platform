@@ -143,12 +143,15 @@ which data may leave your PC?
 | A-75 | C-2 KiCad files and ERC | PEEP reads KiCad text files itself; ERC report made on the owner's PC and uploaded; no KiCad in CI (2026-12-18 ~21:10 IST) |
 | A-76 | S7-CAT review FND-001 | Build the read-only MCU catalogue page inside S7-CAT now (A-68 applies) |
 | A-77 | S7-CAT N-01 storage | Keep devices, silicon revisions and errata inside the versioned MCU_CATALOGUE package (RC-236) |
-| A-78 | S6-BOM OI-251 alternates in Mode B | Author check now; independent second-person approval required at release (S9-REL) |
+| A-78 | S6-BOM OI-251 alternates in Mode B | Author check now; independent second-person approval required at release (S9-REL) — SUPERSEDED by A-84 |
 | A-79 | S6-BOM OI-252 lifecycle waiver | No end date for now; insert-only lifecycle history |
 | A-80 | Plan task names in the ID map | Plan names are IDs of their own (LEGACY_MAP kind plan_task); no WP numbers |
 | A-81 | S6-INTEG N-01 job states | Architecture N.6 names: COMPLETED; BLOCKED with reason BLOCKED_TOOL_UNAVAILABLE |
 | A-82 | S6-INTEG cancel before running | Allowed from QUEUED, VALIDATING, READY and RUNNING; recorded departure from N.6 |
 | A-83 | S6-INTEG extra routes, python-multipart | Keep both |
+| A-84 | S6-BOM OI-251 (replaces A-78) | Mode B: alternate approved by an APPROVER who did not add it; Mode A unchanged |
+| A-85 | S6-BOM lifecycle waiver rights | Mode B: APPROVER only; Mode A: anyone |
+| A-86 | S6-BOM main part changes | Approved alternates go back to UNAPPROVED (kept) |
 
 Still open (asked before each package starts): A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3.
-Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-84.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-87.
