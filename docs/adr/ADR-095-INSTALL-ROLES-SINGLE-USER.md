@@ -40,7 +40,7 @@ SAFETY_MANAGER. The install command grants only ADMINISTRATOR, and A-03 forbids 
 
 ## 4. Builder choices (`tasks/WP-05-001-CORE-FIX1/DECISIONS.md`; all APPROVED, see the notes below)
 
-These stay PROPOSED until the owner decides them (*note 2026-12-18: N-01 … N-05 were approved as built by the owner on
+These stayed PROPOSED until the owner decided them (*note 2026-12-18: N-01 … N-05 were approved as built by the owner on
 2026-12-17, OWNER-ANSWERS-R1 A-57; N-06 stays PROPOSED with its reason corrected. Note 2026-12-18 (PH-05-STAGE-R2-FIX1): N-06 approved as built by the
 owner on 2026-12-18, OWNER-ANSWERS-R1 A-61; all six are APPROVED*):
 

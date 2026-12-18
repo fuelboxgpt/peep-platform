@@ -748,6 +748,10 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
             c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, entity_kind, "
                       "old_asil, new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_D','QM',%s,1)",
                       (t, uuid.uuid4(), rev, item, tagger))
+            # task review r2 008: a second writer of the same item's ASIL (an earlier change, by the author)
+            c.execute("INSERT INTO wp2.work_product_tag_change (tenant_id, id, design_revision_id, entity_id, entity_kind, "
+                      "old_asil, new_asil, changed_by, txid) VALUES (%s,%s,%s,%s,'REQUIREMENT_REVISION','ASIL_B','ASIL_D',%s,1)",
+                      (t, uuid.uuid4(), rev, item, author))
             # as 0030 allowed (stage review probe S1): the tagger then reviewed it, derived authors without the tagger,
             # and another APPROVER signed — the gate showed no blocker
             c.execute("INSERT INTO wp2.work_product_tag (tenant_id, design_revision_id, entity_id, entity_kind, v_stage, asil) "
@@ -789,7 +793,7 @@ def test_p5_an_upgrade_from_0030_names_the_asil_writers_of_existing_tag_changes_
         with psycopg.connect(dsn) as c:
             rows = c.execute("SELECT user_id, basis FROM wp2.work_product_author WHERE design_revision_id = %s "
                              "ORDER BY basis", (rev,)).fetchall()
-            assert rows == [(tagger, "ASIL_CHANGED"), (author, "CREATED")]
+            assert sorted(rows) == sorted([(tagger, "ASIL_CHANGED"), (author, "ASIL_CHANGED"), (author, "CREATED")])
             # the FROZEN, IN_REVIEW and SUPERSEDED designs get their author rows; the REJECTED one none (final: nothing can be
             # reviewed in it)
             assert sorted(c.execute("SELECT design_revision_id, user_id, basis FROM wp2.work_product_author "

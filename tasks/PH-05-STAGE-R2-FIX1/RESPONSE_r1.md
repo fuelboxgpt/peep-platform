@@ -17,3 +17,11 @@ owner question in that review; not built until the owner answers.
 
 Tests run: ruff check `src tests migrations tools` pass; `tests/db/test_ph05_stage_r1_fix1.py` 27 passed;
 `tests/contracts tests/golden` 1092 passed, 2 skipped; vitest full 218 passed; tsc 0; dashboard generator ran.
+
+## Round 2 (review r2 ACCEPT_WITH_OBSERVATIONS) and the owner's answer A-63
+
+| Finding | Response | Evidence |
+|---|---|---|
+| r2 008 MINOR (one ASIL writer per item in the upgrade test) | FIXED (same class as PH-05-TESTGAP 001, which the owner chose to close now): `test_p5_…` adds an earlier ASIL change by the author on the same item; both writers get `ASIL_CHANGED`. | Plant P09 (`DISTINCT ON (x.entity_id)` in the 0031 backfill): KILLED. |
+| r2 007 OBSERVATION | ADR-095 §4 sentence now past tense ("These stayed PROPOSED …"). | — |
+| PH-05-TESTGAP 001 (A-63) | `test_tc_plt_579_…`, see `tasks/PH-05-TESTGAP/RESPONSE_r1.md`. | T1, T2, T4: KILLED. |
