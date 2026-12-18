@@ -19,7 +19,6 @@ REJECTED one.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 import uuid
 from dataclasses import dataclass
@@ -31,16 +30,13 @@ from psycopg.types.json import Jsonb
 
 from peep.db.session import as_module, unit_of_work
 from peep.revision import evidence as wp2_evidence
+from peep.schematic import erc_parse
+from peep.schematic.erc_parse import ErcReportInvalid, _clean
 from peep.schematic.service import ROLE, design_row, human
 from peep.shared.context import CallContext
 from peep.shared.errors import PortError
 
 TOOL = "kicad-cli sch erc"
-MAX_BYTES = 10 * 1024 * 1024
-MAX_VIOLATIONS = 20000
-SEVERITY = {"error": "ERROR", "warning": "WARNING", "exclusion": "EXCLUSION", "info": "INFO", "ignore": "INFO"}
-FIRING = ("ERROR", "WARNING")
-_ITEM = re.compile(r"\bSymbol\s+([A-Z]{1,4}[0-9]{1,5})\b(?:.*?\bPin\s+([A-Za-z0-9_+-]{1,16}))?", re.DOTALL)
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -74,56 +70,11 @@ def _invalid(reason: str) -> PortError:
 
 
 def parse_report(content: bytes) -> tuple[str, list[dict[str, Any]], str | None]:
-    """(tool version, violations, source file) of a ``kicad-cli sch erc --format json`` report.
-    Errors: ERC_REPORT_INVALID."""
-    if len(content) > MAX_BYTES:
-        raise _invalid(f"larger than {MAX_BYTES} bytes")
+    """(tool version, violations, source file); the stdlib-only parser of ``erc_parse``. Errors: ERC_REPORT_INVALID."""
     try:
-        doc = json.loads(content.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError) as e:
-        raise _invalid(f"not UTF-8 JSON ({type(e).__name__})") from e
-    if not isinstance(doc, dict):
-        raise _invalid("the top level is not an object")
-    version = doc.get("kicad_version")
-    if not isinstance(version, str) or not version.strip() or len(version) > 100:
-        raise _invalid("kicad_version (the tool version) is missing or empty")
-    schema = doc.get("$schema")
-    if schema is not None and (not isinstance(schema, str) or "erc" not in schema.lower()):
-        raise _invalid(f"$schema {schema!r} is not an ERC report schema")
-    sheets = doc.get("sheets")
-    if not isinstance(sheets, list):
-        raise _invalid("sheets is missing or not a list")
-    out: list[dict[str, Any]] = []
-    for i, sh in enumerate(sheets):
-        if not isinstance(sh, dict) or not isinstance(sh.get("violations", []), list):
-            raise _invalid(f"sheets[{i}] is not an object with a violations list")
-        path = sh.get("path") if isinstance(sh.get("path"), str) else None
-        for j, v in enumerate(sh.get("violations", [])):
-            where = f"sheets[{i}].violations[{j}]"
-            if not isinstance(v, dict):
-                raise _invalid(f"{where} is not an object")
-            vtype, sev, desc = v.get("type"), v.get("severity"), v.get("description")
-            if not isinstance(vtype, str) or not 0 < len(vtype) <= 100:
-                raise _invalid(f"{where}.type is missing")
-            if sev not in SEVERITY:
-                raise _invalid(f"{where}.severity {sev!r} is not one of {', '.join(SEVERITY)}")
-            if not isinstance(desc, str) or not desc.strip():
-                raise _invalid(f"{where}.description is missing")
-            items = v.get("items", [])
-            if not isinstance(items, list) or not all(isinstance(x, dict) for x in items):
-                raise _invalid(f"{where}.items is not a list of objects")
-            located = []
-            for x in items[:50]:
-                d = x.get("description") if isinstance(x.get("description"), str) else ""
-                m = _ITEM.search(d)
-                located.append({"description": d[:500], "uuid": x.get("uuid") if isinstance(x.get("uuid"), str) else None,
-                                "refdes": m.group(1) if m else None, "pin": m.group(2) if m and m.group(2) else None})
-            out.append({"code": vtype, "severity": SEVERITY[sev], "description": desc.strip()[:2000],
-                        "location": {"sheet": path, "items": located}})
-            if len(out) > MAX_VIOLATIONS:
-                raise _invalid(f"more than {MAX_VIOLATIONS} violations")
-    source = doc.get("source") if isinstance(doc.get("source"), str) else None
-    return version.strip(), out, source
+        return erc_parse.parse_report(content)
+    except ErcReportInvalid as e:
+        raise _invalid(e.reason) from e
 
 
 def ingest_in(c, tenant: UUID, ctx: CallContext, ed: UUID, content: bytes, *, source_name: str | None = None,
@@ -138,9 +89,14 @@ def ingest_in(c, tenant: UUID, ctx: CallContext, ed: UUID, content: bytes, *, so
         if expected_sha256 != sha:
             raise PortError("ARTIFACT_HASH_MISMATCH", f"the uploaded ERC report has sha256 {sha}, the upload names "
                             f"{expected_sha256}", details={"expected": expected_sha256, "actual": sha})
-    if ruleset_version is not None and not (isinstance(ruleset_version, str) and 0 < len(ruleset_version.strip()) <= 100):
+    if ruleset_version is not None and not (isinstance(ruleset_version, str) and 0 < len(ruleset_version.strip()) <= 100
+                                            and _clean(ruleset_version)):
         raise PortError("REQ_SCHEMA_INVALID", "ruleset_version: 1 to 100 characters, or absent (UNKNOWN)",
                         details={"field": "ruleset_version"})
+    if source_name is not None and not (isinstance(source_name, str) and 0 < len(source_name) <= 255
+                                        and _clean(source_name)):
+        raise PortError("REQ_SCHEMA_INVALID", "source_name: 1 to 255 characters without NUL, or absent",
+                        details={"field": "source_name"})
     version, violations, source = parse_report(content)
     with as_module(c, "peep_wp2"):
         artifact, _ = wp2_evidence.store_artifact(c, tenant, content, wp2_evidence.MEDIA_JSON)

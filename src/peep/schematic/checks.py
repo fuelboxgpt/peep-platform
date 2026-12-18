@@ -172,11 +172,15 @@ def sc03(m: Model) -> list[CheckFinding]:
         nets = {p.net for p in m.pins if p.sid == sid and p.net is not None}
         groups = {m.group(n) for n in nets}
         known = sorted(g for g in groups if g is not None)
-        if len(known) >= 1 and None in groups:
+        # the power domains the part touches; a net without a domain is a domain of its own (UNKNOWN, never merged)
+        domains = {m.nets[n]["domain"] or ("no domain", n) for n in nets}
+        if len(domains) > 1 and None in groups:      # PR-S6-SCH-001: a crossing with an UNKNOWN group is never a pass
             unknown = sorted(m.net_name(n) for n in nets if m.group(n) is None)
+            what = f" (known groups: {', '.join(known)})" if known else ""
             out.append(CheckFinding(rule="SC-03", code="ISOLATION_BOUNDARY_VIOLATION", severity="UNKNOWN", message=
-                                    f"{s['refdes']} connects nets of group {', '.join(known)} and nets with no isolation "
-                                    f"group ({', '.join(unknown)}): the crossing cannot be checked", refdes=s["refdes"]))
+                                    f"{s['refdes']} spans {len(domains)} power domains{what}; the isolation group of "
+                                    f"net {', '.join(unknown)} is UNKNOWN: the crossing cannot be checked",
+                                    refdes=s["refdes"]))
         for i, a in enumerate(known):
             for b in known[i + 1:]:
                 ok = any(bd["groups"] == (a, b) and sid in bd["barriers"] for bd in m.boundaries)
@@ -410,23 +414,56 @@ class SemanticCheckServiceImpl:
             return xg1_findings(c, revision)
 
 
+POWER = "POWER"
+
+
 def xg1_findings(c, revision: UUID) -> tuple[bool, list[str]]:
-    """XG-1 (freeze check for PROTOTYPE and above): every SC-04 finding of every electrical design of the revision, and
-    every net of an HV power domain that realises no topology net ("vice versa for power nets"). The policy's required
-    topology nets are those with schematic members (S6SCH-N-07). A revision without an electrical design passes with the
-    line saying so (no schematic yet). Call as ``peep_sch``."""
+    """XG-1 (P_traceability: "Every topology net that the policy requires has a schematic net with a REALISES link, and
+    vice versa for power nets"). Owner answers A-87 (reported at a WORKING freeze, blocking at RELEASE; no PROTOTYPE
+    freeze class yet, OI-261) and A-88 (scope), S6SCH-N-07 / N-21:
+
+    * once the revision has an electrical design, every **power** topology net (an active net with a member terminal of
+      nature POWER, F.2 TerminalDef) must be realised by a current schematic net of one of the revision's electrical
+      designs; a topology net whose nature is UNKNOWN (no member terminal) is not passed either;
+    * an electrical design that realises no topology net at all fails;
+    * every SC-04 finding of every electrical design (stale realisation, short, two nets for one topology net);
+    * vice versa: every net of an HV power domain that realises no topology net.
+
+    A revision without an electrical design passes with the line saying so (no schematic yet). Call as ``peep_sch``."""
     eds = [r[0] for r in c.execute("SELECT id FROM sch.electrical_design WHERE design_revision_id = %s ORDER BY name",
                                    (revision,)).fetchall()]
     if not eds:
         return True, ["XG-1: the revision has no electrical design; nothing to check"]
     out: list[str] = []
+    realised: set[UUID] = set()
+    topo: dict[UUID, wp4a_port.TopologyNet] = {}
     for ed in eds:
         m = load_model(c, ed)
+        topo = m.topo
         out += [f"XG-1 {m.name}: {f.rule} {f.message}" for f in sc04(c, m)]
+        own = 0
         for nid, n in sorted(m.nets.items(), key=lambda x: x[1]["name"]):
+            t = m.topo.get(n["topo_id"]) if n["topo_id"] else None
+            if t is not None and t.active_id == t.id and t.path == n["topo_path"]:     # current realisation only
+                realised.add(t.id)
+                own += 1
             d = m.domains.get(n["domain"]) if n["domain"] else None
             if d is not None and d["voltage_class"] == "HV" and n["topo_path"] is None:
                 out.append(f"XG-1 {m.name}: power net {n['name']} (HV domain {d['name']}) realises no topology net")
+        if own == 0:
+            out.append(f"XG-1 {m.name}: the electrical design realises no topology net")
+    with as_module(c, "peep_wp4a"):
+        natures = wp4a_port.net_natures(c, revision)
+    paths = {t.id: t.path for t in topo.values()}
+    for nid in sorted(natures, key=lambda x: paths.get(x, str(x))):
+        kinds = natures[nid]
+        if nid in realised:
+            continue
+        if not kinds:
+            out.append(f"XG-1: whether topology net {paths.get(nid, nid)} is a power net is UNKNOWN (it has no member "
+                       "terminal); not passed")
+        elif POWER in kinds:
+            out.append(f"XG-1: power net {paths.get(nid, nid)} is realised by no schematic net")
     return not out, out
 
 

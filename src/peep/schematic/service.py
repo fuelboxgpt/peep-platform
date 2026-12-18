@@ -36,7 +36,9 @@ from peep.shared.errors import PortError
 ROLE = "peep_sch"
 REFDES = re.compile(r"^([A-Z]{1,4})([1-9][0-9]{0,4})$")
 NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
-NET_NAME = re.compile(r"^[A-Za-z0-9_+/~.#\[\]-]{1,128}$")
+#: a net name may hold "/" (KiCad hierarchical names, topology paths), but no empty segment and no final segment
+#: "members", so every net stays addressable through .../nets/{name} (S6SCH-N-20, PR-S6-SCH-004); the DB CHECK agrees
+NET_NAME = re.compile(r"^(?!.*//)(?!.*/$)(?!.*/members$)[A-Za-z0-9_+/~.#\[\]-]{1,128}$")
 GROUP = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 INSULATION = ("FUNCTIONAL", "BASIC", "SUPPLEMENTARY", "REINFORCED", "DOUBLE")
 MAX_REFDES_NUMBER = 99999
@@ -602,7 +604,8 @@ class ElectricalDesignServiceImpl:
         REVISION_NOT_EDITABLE, REVISION_CONFLICT, STATUS_NOT_PERMITTED."""
         ctx.with_budget(10).check("add_net")
         if not isinstance(name, str) or not NET_NAME.match(name):
-            raise schema_error("name", "name: 1–128 of letters, digits and _ + / ~ . # [ ] -")
+            raise schema_error("name", "name: 1–128 of letters, digits and _ + / ~ . # [ ] -; no '//', no final '/' "
+                               "or '/members'")
         with self._uow() as c:
             revision = self._design(c, ctx, ed, "editing an electrical design")
             nc = _optional_id(c, "sch.net_class", ed, net_class, "net class")

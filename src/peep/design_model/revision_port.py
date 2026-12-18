@@ -307,6 +307,20 @@ def terminal_nets(c, revision: UUID, object_paths: list[str]) -> dict[tuple[str,
     return out
 
 
+def net_natures(c, revision: UUID) -> dict[UUID, frozenset[str]]:
+    """Active topology net id -> the natures (POWER, SIGNAL, THERMAL; F.2 TerminalDef) of its member terminals. A net
+    with no member terminal maps to the empty set (its nature is UNKNOWN). Call as ``peep_wp4a`` (S6-SCH: XG-1 power
+    nets, owner answer A-88)."""
+    out: dict[UUID, set[str]] = {r[0]: set() for r in c.execute(
+        "SELECT id FROM wp4a.net_instance WHERE design_revision_id = %s AND merged_into IS NULL", (revision,)).fetchall()}
+    for nid, nature in c.execute(
+            "SELECT m.net_instance_id, t.nature FROM wp4a.net_membership m JOIN wp4a.terminal_def t "
+            "ON t.id = m.terminal_def_id WHERE m.design_revision_id = %s", (revision,)).fetchall():
+        if nid in out:                                   # members of a merged net moved to the kept net (DR-019)
+            out[nid].add(nature)
+    return {k: frozenset(v) for k, v in out.items()}
+
+
 def design_object_ids(c, revision: UUID, paths: list[str]) -> dict[str, UUID]:
     """path -> design object id for the paths that exist. Call as ``peep_wp4a`` (S6-SCH)."""
     return {r[1]: r[0] for r in c.execute("SELECT id, path FROM wp4a.design_object WHERE design_revision_id = %s "

@@ -251,25 +251,10 @@ def add_net(design_id: UUID, body: NetIn, s: RevisionWriteDep, response: Respons
     return NetOut(**{**n.__dict__, "members": list(n.members)})
 
 
-@router.patch("/electrical-designs/{design_id}/nets/{name}", response_model=NetOut,
-              summary=f"Change a net's class, power domain or realised topology net (null clears) {S6}")
-def update_net(design_id: UUID, name: str, body: NetPatchIn, s: RevisionWriteDep, response: Response) -> NetOut:
-    revision = _revision_of(s, design_id)
-    with edited(response, revision):
-        n = _svc(s).update_net(s.ctx, design_id, name, body.model_dump(exclude_unset=True))
-    return NetOut(**{**n.__dict__, "members": list(n.members)})
-
-
-@router.delete("/electrical-designs/{design_id}/nets/{name}", status_code=204, summary=f"Remove a net {S6}")
-def delete_net(design_id: UUID, name: str, s: RevisionWriteDep, response: Response) -> Response:
-    revision = _revision_of(s, design_id)
-    with edited(response, revision):
-        _svc(s).delete_net(s.ctx, design_id, name)
-    response.status_code = 204
-    return response
-
-
-@router.post("/electrical-designs/{design_id}/nets/{name}/members", status_code=201, response_model=NetOut,
+# A net name may hold "/" (KiCad hierarchical names, topology paths; S6SCH-N-20, PR-S6-SCH-004): the name is a
+# path parameter. The two .../members routes are registered before PATCH/DELETE .../nets/{name}, so DELETE
+# .../nets/X/members always means "take a pin off X"; a net name may not end in "/members" (refused at create).
+@router.post("/electrical-designs/{design_id}/nets/{name:path}/members", status_code=201, response_model=NetOut,
              summary=f"Put a pin on a net; a pin is on at most one net (PIN_ALREADY_CONNECTED) {S6}")
 def connect(design_id: UUID, name: str, body: MemberIn, s: RevisionWriteDep, response: Response) -> NetOut:
     revision = _revision_of(s, design_id)
@@ -278,7 +263,7 @@ def connect(design_id: UUID, name: str, body: MemberIn, s: RevisionWriteDep, res
     return NetOut(**{**n.__dict__, "members": list(n.members)})
 
 
-@router.delete("/electrical-designs/{design_id}/nets/{name}/members", status_code=204,
+@router.delete("/electrical-designs/{design_id}/nets/{name:path}/members", status_code=204,
                summary=f"Take a pin off a net {S6}")
 def disconnect(design_id: UUID, name: str, s: RevisionWriteDep, response: Response,
                refdes: Annotated[str, Query(pattern=r"^[A-Z]{1,4}[1-9][0-9]{0,4}$")],
@@ -286,6 +271,24 @@ def disconnect(design_id: UUID, name: str, s: RevisionWriteDep, response: Respon
     revision = _revision_of(s, design_id)
     with edited(response, revision):
         _svc(s).disconnect(s.ctx, design_id, name, refdes, pin)
+    response.status_code = 204
+    return response
+
+
+@router.patch("/electrical-designs/{design_id}/nets/{name:path}", response_model=NetOut,
+              summary=f"Change a net's class, power domain or realised topology net (null clears) {S6}")
+def update_net(design_id: UUID, name: str, body: NetPatchIn, s: RevisionWriteDep, response: Response) -> NetOut:
+    revision = _revision_of(s, design_id)
+    with edited(response, revision):
+        n = _svc(s).update_net(s.ctx, design_id, name, body.model_dump(exclude_unset=True))
+    return NetOut(**{**n.__dict__, "members": list(n.members)})
+
+
+@router.delete("/electrical-designs/{design_id}/nets/{name:path}", status_code=204, summary=f"Remove a net {S6}")
+def delete_net(design_id: UUID, name: str, s: RevisionWriteDep, response: Response) -> Response:
+    revision = _revision_of(s, design_id)
+    with edited(response, revision):
+        _svc(s).delete_net(s.ctx, design_id, name)
     response.status_code = 204
     return response
 

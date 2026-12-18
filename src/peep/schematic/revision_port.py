@@ -60,11 +60,16 @@ def symbol_refs(c, revision: UUID) -> set[str]:
 def serialise(c, revision: UUID) -> list[dict[str, Any]]:
     """Every electrical design of the revision by name, every reference by name, refdes, path or key — no revision-row
     UUIDs (S1 §4.6). Component revisions by their reference (MFR:MPN#REV); the realised topology net and object by
-    path. Empty list: no electrical design (the content hash then keeps its earlier value)."""
+    path; the native project artefact by its sha256 and the current sync snapshot by its two hashes (PR-S6-SCH-002).
+    ``tests/db/test_s6sch_api.py::test_every_content_column_changes_the_hash`` names every column of the CONTENT tables
+    as hashed (with an edit that must change the serialisation) or left out (with the reason). Empty list: no
+    electrical design (the content hash then keeps its earlier value)."""
     from peep.components import pinmap as comp_pinmap
+    from peep.revision import evidence as wp2_evidence
 
-    eds = c.execute("SELECT id, name, assembly_ref, native_project_artifact_id IS NOT NULL FROM sch.electrical_design "
-                    "WHERE design_revision_id = %s ORDER BY name", (revision,)).fetchall()
+    eds = c.execute("SELECT e.id, e.name, e.assembly_ref, e.native_project_artifact_id, s.native_hash, s.canonical_hash "
+                    "FROM sch.electrical_design e LEFT JOIN sch.sync_snapshot s ON s.id = e.sync_snapshot_id "
+                    "WHERE e.design_revision_id = %s ORDER BY e.name", (revision,)).fetchall()
     if not eds:
         return []
     comp_ref: dict[UUID, str] = {}
@@ -78,8 +83,12 @@ def serialise(c, revision: UUID) -> list[dict[str, Any]]:
         return comp_ref[cid]
 
     out = []
-    for ed, name, assembly, has_native in eds:
+    for ed, name, assembly, native_artifact, snap_native, snap_canonical in eds:
         q = (ed,)
+        native = None
+        if native_artifact is not None:          # PR-S6-SCH-002: which native project, by its bytes (re-hashed on read)
+            with as_module(c, "peep_wp2"):
+                native = wp2_evidence.read_artifact(c, native_artifact)[1]
         nets = {r[0]: r[1] for r in c.execute("SELECT id, name FROM sch.net WHERE electrical_design_id = %s", q)}
         syms = {r[0]: (r[1], r[2]) for r in c.execute(
             "SELECT id, refdes, unit FROM sch.symbol_instance WHERE electrical_design_id = %s", q)}
@@ -89,10 +98,12 @@ def serialise(c, revision: UUID) -> list[dict[str, Any]]:
                           key=lambda r: json.dumps(r, sort_keys=True, default=str))
 
         doc = {
-            "name": name, "assembly_ref": assembly, "native_project": has_native,
+            "name": name, "assembly_ref": assembly, "native_project_sha256": native,
+            "current_sync_snapshot": None if snap_native is None else [snap_native, snap_canonical],
             "blocks": rows("SELECT name, sheet_ports FROM sch.hier_block_def WHERE electrical_design_id = %s"),
             "block_instances": rows(
-                "SELECT i.instance_path, d.name, p.instance_path, i.design_object_path FROM sch.hier_block_inst i "
+                "SELECT i.instance_path, d.name, p.instance_path, i.design_object_path, i.design_object_id IS NOT NULL "
+                "FROM sch.hier_block_inst i "
                 "JOIN sch.hier_block_def d ON d.id = i.block_def_id LEFT JOIN sch.hier_block_inst p "
                 "ON p.id = i.parent_block_inst_id WHERE i.electrical_design_id = %s"),
             "sheets": rows("SELECT d.name, s.page_no, s.title FROM sch.sheet s JOIN sch.hier_block_def d "
@@ -123,7 +134,7 @@ def serialise(c, revision: UUID) -> list[dict[str, Any]]:
                 q).fetchall()), key=lambda r: json.dumps(r, sort_keys=True, default=str)),
             "isolation_boundaries": rows(
                 "SELECT b.group_a, b.group_b, b.required_insulation, b.working_voltage, "
-                "coalesce((SELECT array_agg(DISTINCT s.refdes ORDER BY s.refdes) FROM sch.isolation_barrier x "
+                "coalesce((SELECT array_agg(s.refdes || '/' || s.unit ORDER BY s.refdes, s.unit) FROM sch.isolation_barrier x "
                 "JOIN sch.symbol_instance s ON s.id = x.symbol_instance_id WHERE x.boundary_id = b.id), '{}') "
                 "FROM sch.isolation_boundary b WHERE b.electrical_design_id = %s"),
             "sync_snapshots": rows("SELECT native_hash, canonical_hash FROM sch.sync_snapshot WHERE electrical_design_id = %s"),

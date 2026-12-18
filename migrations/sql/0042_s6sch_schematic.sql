@@ -145,7 +145,8 @@ CREATE TABLE sch.net (
   kind                 text NOT NULL DEFAULT 'SCH_NET' CHECK (kind = 'SCH_NET'),
   design_revision_id   uuid NOT NULL,
   electrical_design_id uuid NOT NULL,
-  name                 text NOT NULL CHECK (name ~ '^[A-Za-z0-9_+/~.#\[\]-]{1,128}$'),
+  -- "/" allowed (KiCad hierarchical names, topology paths), but no "//", no final "/" or "/members" (S6SCH-N-20)
+  name                 text NOT NULL CHECK (name ~ '^[A-Za-z0-9_+/~.#\[\]-]{1,128}$' AND name !~ '(//|/$|/members$)'),
   net_class_id         uuid,
   power_domain_id      uuid,
   -- I.5 realisation: the topology net (registry kind NET_INSTANCE) and its path at the time it was set

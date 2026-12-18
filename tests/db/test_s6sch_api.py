@@ -18,11 +18,12 @@ import uuid
 import psycopg
 import pytest
 
-from peep.db.session import unit_of_work
+from peep.db.session import as_module, unit_of_work
 from peep.knowledge.loader import load_file
 from peep.knowledge.symbol_library import SYMBOLS_DIR, publish_symbol_library
 from peep.revision import content as content_mod
 from peep.revision.service import RevisionServiceImpl
+from peep.schematic.revision_port import COPY_TABLES
 from peep.schematic.service import ElectricalDesignServiceImpl
 from peep.shared.actors import Actor, ActorKind
 from peep.shared.context import CallContext
@@ -136,32 +137,228 @@ def _serialised(s, rev):
         return content_mod.serialise(u, uuid.UUID(rev))
 
 
-def test_schematic_edit_changes_hash_and_copies(stack):
-    """KB-2 (LS-03): the electrical design is in the revision content hash, is frozen with the revision and is copied
-    to a child draft equal by name and path."""
-    s = stack
-    rev, ed = new_ed(s)
-    domain(s, ed, "GD_HI", voltage_class="LV", isolation_group="GD_A_HI")
+class _Rollback(Exception):
+    pass
+
+
+def _rich_design(s):
+    """A FIXTURE design that fills every CONTENT column of sch.*: nested blocks, a sheet, symbols inside blocks, a DNP
+    part, power domains with v_nom / voltage class / group / reference and supply nets, net classes with rules,
+    realisations, members, a no-connect, two isolation boundaries (one with a barrier), a native project artefact, two
+    sync snapshots (one current) and an EDA mapping."""
+    rev = design(s)
+    ed = s.call("POST", f"/revisions/{rev}/electrical-designs", 201, json={"name": "GD_BOARD", "assembly_ref": "ASSY-1"})["id"]
+    domain(s, ed, "GD_HI", v_nom=15, voltage_class="LV", isolation_group="GD_A_HI")
+    domain(s, ed, "HV_DC", v_nom=800, voltage_class="HV", isolation_group="HV")
     s.call("POST", f"/electrical-designs/{ed}/net-classes", 201, json={"name": "GATE", "rules": {"routing": "short"}})
-    sym(s, ed, SW, design_object_path=S_HI, component_revision_id=igbt_part(s))
+    s.call("POST", f"/electrical-designs/{ed}/net-classes", 201, json={"name": "HVC"})
+    s.call("POST", f"/electrical-designs/{ed}/blocks", 201, json={"name": "LEG", "sheet_ports": ["G", "E"]})
+    s.call("POST", f"/electrical-designs/{ed}/blocks", 201, json={"name": "HS"})
+    s.call("POST", f"/electrical-designs/{ed}/block-instances", 201, json={"block": "LEG", "instance_path": "/LEG[A]",
+                                                                         "design_object_path": f"{STAGE}/leg[A]"})
+    s.call("POST", f"/electrical-designs/{ed}/block-instances", 201, json={"block": "LEG", "instance_path": "/LEG[B]"})
+    s.call("POST", f"/electrical-designs/{ed}/block-instances", 201, json={"block": "HS", "instance_path": "/LEG[A]/HI"})
+    sym(s, ed, SW, design_object_path=S_HI, component_revision_id=igbt_part(s), block_instance="/LEG[A]/HI")   # Q1
+    sym(s, ed, RES, dnp=True, block_instance="/LEG[A]")                                                       # R1
+    sym(s, ed, RES)                                                                                           # R2
+    sym(s, ed, GD)                                                                                            # U1
     net(s, ed, "G_A_HI", net_class="GATE", power_domain="GD_HI", topology_net_path=G_HI_A)
-    con(s, ed, "G_A_HI", "Q1", "1")
-    s.call("POST", f"/electrical-designs/{ed}/no-connects", 201, json={"refdes": "Q1", "pin": "4", "reason": "FIXTURE"})
-    before = _serialised(s, rev)
-    assert [e["name"] for e in before["electrical_designs"]] == ["GD_BOARD"]
-    assert before["electrical_designs"][0]["members"] == [["G_A_HI", "Q1", 1, "1"]]
-    net(s, ed, "SPARE")                                                     # an edit changes the hashed content
+    net(s, ed, "EK_A_HI", power_domain="GD_HI")
+    net(s, ed, "DC_P", net_class="HVC", power_domain="HV_DC", topology_net_path=f"{STAGE}#P")
+    net(s, ed, "SPARE")
+    s.call("PUT", f"/electrical-designs/{ed}/power-domains/GD_HI/nets", 200,
+           json={"reference_net": "EK_A_HI", "supply_net": "G_A_HI"})
+    for n, r, p in (("G_A_HI", "Q1", "1"), ("G_A_HI", "U1", "6"), ("EK_A_HI", "Q1", "2"), ("SPARE", "R1", "1")):
+        con(s, ed, n, r, p)
+    s.call("POST", f"/electrical-designs/{ed}/no-connects", 201, json={"refdes": "R2", "pin": "2", "reason": "FIXTURE"})
+    s.call("POST", f"/electrical-designs/{ed}/isolation-boundaries", 201, json={
+        "group_a": "GD_A_HI", "group_b": "HV", "barriers": ["U1"], "required_insulation": "BASIC", "working_voltage": 800})
+    s.call("POST", f"/electrical-designs/{ed}/isolation-boundaries", 201, json={"group_a": "AUX", "group_b": "GD_A_HI"})
+    ids = {}
+    with psycopg.connect(s.dsn) as c:
+        with unit_of_work(c, "peep_wp2", s.tenant) as u:
+            from peep.revision import evidence as wp2_evidence
+            ids["art1"] = wp2_evidence.store_artifact(u, s.tenant, b'{"FIXTURE": "kicad project 1"}')[0]
+            ids["art2"] = wp2_evidence.store_artifact(u, s.tenant, b'{"FIXTURE": "kicad project 2"}')[0]
+        with unit_of_work(c, "peep_sch", s.tenant) as u:
+            ids["snap1"], ids["snap2"] = uuid.uuid4(), uuid.uuid4()
+            for sid, h in ((ids["snap1"], "a"), (ids["snap2"], "b")):
+                u.execute("INSERT INTO sch.sync_snapshot (tenant_id, id, design_revision_id, electrical_design_id, "
+                          "native_hash, canonical_hash) VALUES (%s,%s,%s,%s,%s,%s)", (s.tenant, sid, rev, ed, h * 64, "c" * 64))
+            u.execute("UPDATE sch.electrical_design SET native_project_artifact_id = %s, sync_snapshot_id = %s WHERE id = %s",
+                      (ids["art1"], ids["snap1"], ed))
+            lg = u.execute("SELECT id FROM sch.hier_block_def WHERE electrical_design_id = %s AND name = 'LEG'", (ed,)).fetchone()[0]
+            u.execute("INSERT INTO sch.sheet (tenant_id, id, design_revision_id, electrical_design_id, block_def_id, page_no, "
+                      "title) VALUES (%s,%s,%s,%s,%s,1,'Leg')", (s.tenant, uuid.uuid4(), rev, ed, lg))
+            u.execute("INSERT INTO sch.eda_mapping (tenant_id, design_revision_id, electrical_design_id, peep_entity_id, "
+                      "eda_object_uuid, eda_kind, eda_name) SELECT %s, %s, %s, id, 'kicad-uuid-1', 'NET', '/G_A_HI' "
+                      "FROM sch.net WHERE electrical_design_id = %s AND name = 'G_A_HI'", (s.tenant, rev, ed, ed))
+    return rev, ed, ids
+
+
+_ED = "electrical_design_id = %(ed)s"
+_SYM = "(SELECT id FROM sch.symbol_instance WHERE electrical_design_id = %(ed)s AND refdes = '{}')"
+_NET = "(SELECT id FROM sch.net WHERE electrical_design_id = %(ed)s AND name = '{}')"
+_BLK = "(SELECT id FROM sch.hier_block_def WHERE electrical_design_id = %(ed)s AND name = '{}')"
+_INST = "(SELECT id FROM sch.hier_block_inst WHERE electrical_design_id = %(ed)s AND instance_path = '{}')"
+_BND = "(SELECT id FROM sch.isolation_boundary WHERE electrical_design_id = %(ed)s AND group_a = '{}')"
+#: every CONTENT column (sch tables of revision_port.COPY_TABLES) with one edit that must change the serialisation
+CONTENT_EDITS = {
+    "electrical_design.name": "UPDATE sch.electrical_design SET name = 'GD_BOARD2' WHERE id = %(ed)s",
+    "electrical_design.assembly_ref": "UPDATE sch.electrical_design SET assembly_ref = 'ASSY-2' WHERE id = %(ed)s",
+    "electrical_design.native_project_artifact_id":
+        "UPDATE sch.electrical_design SET native_project_artifact_id = %(art2)s WHERE id = %(ed)s",
+    "electrical_design.sync_snapshot_id": "UPDATE sch.electrical_design SET sync_snapshot_id = %(snap2)s WHERE id = %(ed)s",
+    "hier_block_def.name": f"UPDATE sch.hier_block_def SET name = 'HS2' WHERE {_ED} AND name = 'HS'",
+    "hier_block_def.sheet_ports": f"UPDATE sch.hier_block_def SET sheet_ports = '[\"E\"]' WHERE {_ED} AND name = 'LEG'",
+    "hier_block_inst.block_def_id":
+        f"UPDATE sch.hier_block_inst SET block_def_id = {_BLK.format('HS')} WHERE {_ED} AND instance_path = '/LEG[B]'",
+    "hier_block_inst.parent_block_inst_id": f"UPDATE sch.hier_block_inst SET parent_block_inst_id = "
+                                            f"{_INST.format('/LEG[B]')} WHERE {_ED} AND instance_path = '/LEG[A]/HI'",
+    "hier_block_inst.instance_path":
+        f"UPDATE sch.hier_block_inst SET instance_path = '/LEG[C]' WHERE {_ED} AND instance_path = '/LEG[B]'",
+    "hier_block_inst.design_object_id": f"UPDATE sch.hier_block_inst SET design_object_id = NULL, design_object_kind = "
+                                        f"NULL WHERE {_ED} AND instance_path = '/LEG[A]'",
+    "hier_block_inst.design_object_path":
+        f"UPDATE sch.hier_block_inst SET design_object_path = 'sys/x' WHERE {_ED} AND instance_path = '/LEG[A]'",
+    "sheet.block_def_id": f"UPDATE sch.sheet SET block_def_id = {_BLK.format('HS')} WHERE {_ED}",
+    "sheet.page_no": f"UPDATE sch.sheet SET page_no = 2 WHERE {_ED}",
+    "sheet.title": f"UPDATE sch.sheet SET title = 'Leg 2' WHERE {_ED}",
+    "net_class.name": f"UPDATE sch.net_class SET name = 'GATE2' WHERE {_ED} AND name = 'GATE'",
+    "net_class.rules": f"UPDATE sch.net_class SET rules = '{{\"routing\": \"long\"}}' WHERE {_ED} AND name = 'GATE'",
+    "power_domain.name": f"UPDATE sch.power_domain SET name = 'GD_HI2' WHERE {_ED} AND name = 'GD_HI'",
+    "power_domain.v_nom": f"UPDATE sch.power_domain SET v_nom = 801 WHERE {_ED} AND name = 'HV_DC'",
+    "power_domain.voltage_class": f"UPDATE sch.power_domain SET voltage_class = 'LV' WHERE {_ED} AND name = 'HV_DC'",
+    "power_domain.isolation_group": f"UPDATE sch.power_domain SET isolation_group = 'HV2' WHERE {_ED} AND name = 'HV_DC'",
+    "power_domain.reference_net_id":
+        f"UPDATE sch.power_domain SET reference_net_id = {_NET.format('SPARE')} WHERE {_ED} AND name = 'GD_HI'",
+    "power_domain.supply_net_id":
+        f"UPDATE sch.power_domain SET supply_net_id = {_NET.format('SPARE')} WHERE {_ED} AND name = 'GD_HI'",
+    "net.name": f"UPDATE sch.net SET name = 'SPARE2' WHERE {_ED} AND name = 'SPARE'",
+    "net.net_class_id": f"UPDATE sch.net SET net_class_id = (SELECT id FROM sch.net_class WHERE {_ED} AND name = 'HVC') "
+                        f"WHERE {_ED} AND name = 'G_A_HI'",
+    "net.power_domain_id": f"UPDATE sch.net SET power_domain_id = (SELECT id FROM sch.power_domain WHERE {_ED} "
+                           f"AND name = 'HV_DC') WHERE {_ED} AND name = 'SPARE'",
+    "net.topology_net_id":
+        f"UPDATE sch.net SET topology_net_id = NULL, topology_net_kind = NULL WHERE {_ED} AND name = 'G_A_HI'",
+    "net.topology_net_path": f"UPDATE sch.net SET topology_net_path = 'sys/x#Y' WHERE {_ED} AND name = 'G_A_HI'",
+    "symbol_instance.block_inst_id":
+        f"UPDATE sch.symbol_instance SET block_inst_id = {_INST.format('/LEG[B]')} WHERE {_ED} AND refdes = 'R1'",
+    "symbol_instance.refdes": f"UPDATE sch.symbol_instance SET refdes = 'R3' WHERE {_ED} AND refdes = 'R2'",
+    "symbol_instance.symbol_ref":
+        f"UPDATE sch.symbol_instance SET symbol_ref = '{NCSYM}' WHERE {_ED} AND refdes = 'R2'",
+    "symbol_instance.component_revision_id":
+        f"UPDATE sch.symbol_instance SET component_revision_id = NULL WHERE {_ED} AND refdes = 'Q1'",
+    "symbol_instance.unit": f"UPDATE sch.symbol_instance SET unit = 2 WHERE {_ED} AND refdes = 'R2'",
+    "symbol_instance.dnp": f"UPDATE sch.symbol_instance SET dnp = false WHERE {_ED} AND refdes = 'R1'",
+    "symbol_instance.design_object_id": f"UPDATE sch.symbol_instance SET design_object_id = NULL, design_object_kind = "
+                                        f"NULL WHERE {_ED} AND refdes = 'Q1'",
+    "symbol_instance.design_object_path":
+        f"UPDATE sch.symbol_instance SET design_object_path = 'sys/x' WHERE {_ED} AND refdes = 'Q1'",
+    "pin_instance.pin_number": f"UPDATE sch.pin_instance SET pin_number = '99' WHERE symbol_instance_id = "
+                               f"{_SYM.format('U1')} AND pin_number = '4'",
+    "pin_instance.pin_name": f"UPDATE sch.pin_instance SET pin_name = 'XX' WHERE symbol_instance_id = {_SYM.format('U1')} "
+                             "AND pin_number = '4'",
+    "pin_instance.electrical_type": f"UPDATE sch.pin_instance SET electrical_type = 'PASSIVE' WHERE symbol_instance_id = "
+                                    f"{_SYM.format('U1')} AND pin_number = '4'",
+    "pin_instance.functional_role": f"UPDATE sch.pin_instance SET functional_role = 'XROLE' WHERE symbol_instance_id = "
+                                    f"{_SYM.format('Q1')} AND pin_number = '3'",
+    "pin_instance.topology_terminal": f"UPDATE sch.pin_instance SET topology_terminal = 'XT' WHERE symbol_instance_id = "
+                                      f"{_SYM.format('Q1')} AND pin_number = '3'",
+    "net_member.net_id": f"UPDATE sch.net_member SET net_id = {_NET.format('G_A_HI')} WHERE symbol_instance_id = "
+                         f"{_SYM.format('R1')}",
+    "net_member.pin_number": f"UPDATE sch.net_member SET pin_number = '2' WHERE symbol_instance_id = {_SYM.format('R1')}",
+    "net_member.symbol_instance_id": f"UPDATE sch.net_member SET symbol_instance_id = {_SYM.format('R2')} WHERE "
+                                     f"symbol_instance_id = {_SYM.format('R1')}",
+    "no_connect.pin_number": f"UPDATE sch.no_connect SET pin_number = '1' WHERE symbol_instance_id = {_SYM.format('R2')}",
+    "no_connect.reason": f"UPDATE sch.no_connect SET reason = 'other' WHERE {_ED}",
+    "no_connect.symbol_instance_id": f"UPDATE sch.no_connect SET symbol_instance_id = {_SYM.format('R1')} WHERE "
+                                     f"symbol_instance_id = {_SYM.format('R2')}",
+    "isolation_boundary.group_a":
+        f"UPDATE sch.isolation_boundary SET group_a = 'GD_A_H0' WHERE {_ED} AND group_b = 'HV'",
+    "isolation_boundary.group_b": f"UPDATE sch.isolation_boundary SET group_b = 'HW' WHERE {_ED} AND group_b = 'HV'",
+    "isolation_boundary.required_insulation":
+        f"UPDATE sch.isolation_boundary SET required_insulation = 'REINFORCED' WHERE {_ED} AND group_b = 'HV'",
+    "isolation_boundary.working_voltage":
+        f"UPDATE sch.isolation_boundary SET working_voltage = 900 WHERE {_ED} AND group_b = 'HV'",
+    "isolation_barrier.boundary_id": f"UPDATE sch.isolation_barrier SET boundary_id = {_BND.format('AUX')} WHERE {_ED}",
+    "isolation_barrier.symbol_instance_id":
+        f"UPDATE sch.isolation_barrier SET symbol_instance_id = {_SYM.format('R2')} WHERE {_ED}",
+    "sync_snapshot.native_hash": "UPDATE sch.sync_snapshot SET native_hash = repeat('d', 64) WHERE id = %(snap1)s",
+    "sync_snapshot.canonical_hash": "UPDATE sch.sync_snapshot SET canonical_hash = repeat('d', 64) WHERE id = %(snap1)s",
+    "eda_mapping.peep_entity_id": f"UPDATE sch.eda_mapping SET peep_entity_id = {_NET.format('SPARE')} WHERE {_ED}",
+    "eda_mapping.eda_object_uuid": f"UPDATE sch.eda_mapping SET eda_object_uuid = 'kicad-uuid-2' WHERE {_ED}",
+    "eda_mapping.eda_kind": f"UPDATE sch.eda_mapping SET eda_kind = 'LABEL' WHERE {_ED}",
+    "eda_mapping.eda_name": f"UPDATE sch.eda_mapping SET eda_name = '/G2' WHERE {_ED}",
+}
+_KEYS = ("tenant_id", "id", "design_revision_id", "electrical_design_id", "kind")
+#: CONTENT columns left out of the serialisation, with the reason (S1 §4.6: no revision-row UUIDs, no per-run values);
+#: besides these, a column named in _KEYS is the tenant, row id, revision or design key, or the constant kind
+CONTENT_LEFT_OUT = {
+    "hier_block_inst.design_object_kind": "constant 'DESIGN_OBJECT', NULL exactly when design_object_id is (CHECK)",
+    "net.topology_net_kind": "constant 'NET_INSTANCE', NULL exactly when topology_net_id is (CHECK)",
+    "symbol_instance.design_object_kind": "constant 'DESIGN_OBJECT', NULL exactly when design_object_id is (CHECK)",
+    "pin_instance.symbol_instance_id": "the pin's parent key: every pin is serialised under its symbol's refdes and unit",
+    "no_connect.actor_id": "who declared it (audit), not what the design is",
+    "sync_snapshot.created_at": "a time stamp: changes per run (LS-03)",
+}
+
+
+def test_schematic_edit_changes_hash_and_copies(stack):
+    """KB-2 (LS-03), field-complete (PR-S6-SCH-002): every CONTENT column of sch.* is either hashed — one edit of it,
+    alone, changes the revision content serialisation — or named as left out with the reason; a new column fails this
+    test until it is classified. The design is frozen with the revision and copied to a child draft equal by name and
+    path, the native project artefact and current sync snapshot included."""
+    s = stack
+    rev, ed, ids = _rich_design(s)
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_sch", s.tenant) as u:
+        cols = {f"{t}.{col}" for t, col in u.execute(
+            "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'sch' "
+            "AND table_name = ANY(%s)", ([t.split(".")[1] for t, _ in COPY_TABLES],)).fetchall()}
+    cols -= {x for x in cols if x.split(".")[1] in _KEYS}
+    assert cols == set(CONTENT_EDITS) | set(CONTENT_LEFT_OUT), {
+        "unclassified": sorted(cols - set(CONTENT_EDITS) - set(CONTENT_LEFT_OUT)),
+        "not a column": sorted((set(CONTENT_EDITS) | set(CONTENT_LEFT_OUT)) - cols)}
+    assert not set(CONTENT_EDITS) & set(CONTENT_LEFT_OUT)
+    base = _serialised(s, rev)
+    doc = base["electrical_designs"][0]
+    assert doc["native_project_sha256"] == hashlib.sha256(b'{"FIXTURE": "kicad project 1"}').hexdigest()
+    assert doc["current_sync_snapshot"] == ["a" * 64, "c" * 64]
+    unchanged = []
+    params = {"ed": ed, **ids}
+    for col, sql in CONTENT_EDITS.items():
+        with psycopg.connect(s.dsn) as c:
+            try:
+                with unit_of_work(c, "peep_wp2", s.tenant) as u:
+                    with as_module(u, "peep_sch"):
+                        assert u.execute(sql, params).rowcount >= 1, col
+                    if content_mod.serialise(u, uuid.UUID(rev)) == base:
+                        unchanged.append(col)
+                    raise _Rollback
+            except _Rollback:
+                pass
+    assert unchanged == [], f"columns whose edit leaves the content hash unchanged: {unchanged}"
+    assert _serialised(s, rev) == base                                     # every edit above was rolled back
+    net(s, ed, "SPARE_2")                                                   # an edit through the API changes it too
     after = _serialised(s, rev)
-    assert after != before and "SPARE" in json.dumps(after["electrical_designs"])
+    assert after != base and "SPARE_2" in json.dumps(after["electrical_designs"])
     var = s.call("GET", f"/revisions/{rev}", 200)["variant_id"]
     s.call("POST", f"/revisions/{rev}:submit", 200)
     fz = freeze(s, rev)
     assert fz["passed"] is True, fz
     child = s.call("POST", f"/variants/{var}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
-    assert _serialised(s, child)["electrical_designs"] == after["electrical_designs"]
+    copied = _serialised(s, child)["electrical_designs"]
+    assert copied == after["electrical_designs"]
+    assert copied[0]["native_project_sha256"] == doc["native_project_sha256"]
+    assert copied[0]["current_sync_snapshot"] == ["a" * 64, "c" * 64] and len(copied[0]["sync_snapshots"]) == 2
+    assert [b[0] for b in copied[0]["block_instances"]] == ["/LEG[A]", "/LEG[A]/HI", "/LEG[B]"]
     ced = s.call("GET", f"/revisions/{child}/electrical-designs", 200)["items"][0]["id"]
     assert ced != ed
     assert _strip_ids(s.call("GET", f"/electrical-designs/{ced}", 200)) == _strip_ids(s.call("GET", f"/electrical-designs/{ed}", 200))
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_sch", s.tenant) as u:   # the child's own snapshot row
+        snap = u.execute("SELECT e.sync_snapshot_id, s.electrical_design_id FROM sch.electrical_design e "
+                         "JOIN sch.sync_snapshot s ON s.id = e.sync_snapshot_id WHERE e.id = %s", (ced,)).fetchone()
+    assert snap[0] not in (ids["snap1"], ids["snap2"]) and str(snap[1]) == ced
     net(s, ced, "CHILD_ONLY")                                               # the copy is the child's own content
     assert "CHILD_ONLY" not in [n["name"] for n in s.call("GET", f"/electrical-designs/{ed}", 200)["nets"]]
 
@@ -634,3 +831,261 @@ def test_duplicate_names_and_unknown_references_are_refused(stack):
             422, "REQ_SCHEMA_INVALID")
     problem(s.client.post(f"/api/v1/electrical-designs/{uuid.uuid4()}/nets", json={"name": "X"}), 404,
             "RESOURCE_NOT_FOUND")
+
+
+# ================================================================== round 2 (REV-S6-SCH-R1 findings, owner A-87 / A-88)
+def _power_nets(s, rev):
+    """Oracle: the active topology nets of the revision with a member terminal of nature POWER (F.2), read as WP4A."""
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp4a", s.tenant) as u:
+        return sorted(r[0] for r in u.execute(
+            "SELECT DISTINCT n.net_path FROM wp4a.net_instance n JOIN wp4a.net_membership m ON m.net_instance_id = n.id "
+            "JOIN wp4a.terminal_def t ON t.id = m.terminal_def_id WHERE n.design_revision_id = %s "
+            "AND n.merged_into IS NULL AND t.nature = 'POWER'", (rev,)).fetchall())
+
+
+def xg1(s, rev):
+    out = s.call("POST", f"/revisions/{rev}:xg1", 200)
+    assert out.pop("revision_id") == rev
+    return out
+
+
+def test_xg1_power_nets_must_all_be_realised(stack):
+    """Owner answer A-88: once a revision has an electrical design, every POWER topology net must be realised by a
+    schematic net. An empty electrical design fails (it realises nothing, and every power net is named); all power
+    nets realised passes; one missing fails naming exactly that net; signal (gate) nets are not required."""
+    s = stack
+    rev = design(s)
+    power = _power_nets(s, rev)
+    assert len(power) >= 5 and all("#" in p for p in power), power        # 2L VSI + DC link (F.6: #P, #N, #MID[A..C])
+    assert xg1(s, rev) == {"passed": True, "findings": ["XG-1: the revision has no electrical design; nothing to check"]}
+    _, ed = new_ed(s, rev)
+    out = xg1(s, rev)
+    assert out["passed"] is False
+    assert "XG-1 GD_BOARD: the electrical design realises no topology net" in out["findings"]
+    assert sorted(f.split("power net ")[1].split(" is realised")[0] for f in out["findings"]
+                  if "is realised by no schematic net" in f) == power
+    assert not any(G_HI_A in f for f in out["findings"])                   # a gate net (SIGNAL) is not required
+    for i, p in enumerate(power[1:]):
+        net(s, ed, f"PWR{i}", topology_net_path=p)
+    out = xg1(s, rev)
+    assert out == {"passed": False, "findings": [f"XG-1: power net {power[0]} is realised by no schematic net"]}
+    net(s, ed, "PWR_LAST", topology_net_path=power[0])
+    assert xg1(s, rev) == {"passed": True, "findings": []}
+    # a second, empty electrical design of the same revision fails on its own
+    new_ed(s, rev, name="AUX_BOARD")
+    assert xg1(s, rev) == {"passed": False, "findings": ["XG-1 AUX_BOARD: the electrical design realises no topology net"]}
+
+
+def test_xg1_topology_net_of_unknown_nature_is_not_passed(stack):
+    """A-88: a topology net whose nature is UNKNOWN (no member terminal) counts as not passed, never as a pass."""
+    s = stack
+    rev = design(s)
+    _, ed = new_ed(s, rev)
+    for i, p in enumerate(_power_nets(s, rev)):
+        net(s, ed, f"PWR{i}", topology_net_path=p)
+    assert xg1(s, rev)["passed"] is True
+    with psycopg.connect(s.dsn) as c, unit_of_work(c, "peep_wp4a", s.tenant) as u:
+        owner = u.execute("SELECT id FROM wp4a.design_object WHERE design_revision_id = %s AND path = %s",
+                          (rev, STAGE)).fetchone()[0]
+        nid = uuid.uuid4()
+        u.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,'NET_INSTANCE',true,'CONTENT',%s)", (s.tenant, nid, rev))
+        u.execute("INSERT INTO wp4a.net_instance (tenant_id, id, design_revision_id, owner_object_id, net_path, "
+                  "domain_kind) VALUES (%s,%s,%s,%s,%s,'UNSTATED')", (s.tenant, nid, rev, owner, f"{STAGE}#FLOAT"))
+    out = xg1(s, rev)
+    assert out == {"passed": False, "findings": [(f"XG-1: whether topology net {STAGE}#FLOAT is a power net is UNKNOWN "
+                                                 "(it has no member terminal); not passed")]}
+
+
+def test_sc03_crossing_with_unknown_isolation_groups_is_unknown(stack):
+    """PR-S6-SCH-001 (KB-3, LS-10): a part spanning two power domains whose isolation groups are UNKNOWN is an SC-03
+    UNKNOWN finding, never a PASS; so is a part between a known group and an unknown one (the mixed branch), and a part
+    between a net in a domain and a net with no domain. A part inside one domain without a group is no crossing."""
+    s = stack
+    _, ed = new_ed(s)
+    domain(s, ed, "LV_A", voltage_class="LV")                              # no isolation group: UNKNOWN
+    domain(s, ed, "HV_B", voltage_class="HV")                              # no isolation group: UNKNOWN
+    domain(s, ed, "LV_G", voltage_class="LV", isolation_group="LV")
+    s.call("POST", f"/electrical-designs/{ed}/net-classes", 201, json={"name": "C"})
+    for n, d in (("NA", "LV_A"), ("NA2", "LV_A"), ("NB", "HV_B"), ("NG", "LV_G")):
+        net(s, ed, n, power_domain=d, net_class="C")
+    net(s, ed, "NX", net_class="C")                                        # no power domain
+    for _ in range(4):
+        sym(s, ed, RES)
+    for n, r, p in (("NA", "R1", "1"), ("NB", "R1", "2"),                  # both groups UNKNOWN
+                    ("NG", "R2", "1"), ("NB", "R2", "2"),                  # known LV + UNKNOWN
+                    ("NA", "R3", "1"), ("NA2", "R3", "2"),                 # one domain: no crossing
+                    ("NG", "R4", "1"), ("NX", "R4", "2")):                 # known LV + no domain
+        con(s, ed, n, r, p)
+    r = check(s, ed)
+    sc03 = {f["refdes"]: f for f in fired(r, "SC-03")}
+    assert sorted(sc03) == ["R1", "R2", "R4"] and r["status"] == "FINDINGS"
+    assert {f["severity"] for f in sc03.values()} == {"UNKNOWN"}
+    assert "NA, NB" in sc03["R1"]["message"] and "UNKNOWN" in sc03["R1"]["message"]
+    assert "known groups: LV" in sc03["R2"]["message"] and "NB" in sc03["R2"]["message"]
+    assert "NX" in sc03["R4"]["message"]
+
+
+def test_erc_hostile_reports_are_catalogued_refusals(stack):
+    """PR-S6-SCH-003 (LS-12): every hostile report is a 422 ERC_REPORT_INVALID, never a raw exception or a 500; the
+    uploader's own text fields too (REQ_SCHEMA_INVALID); nothing is stored."""
+    s = stack
+    _, ed = new_ed(s)
+
+    def doc(**viol):
+        return {"$schema": "https://schemas.kicad.org/erc.v1.json", "kicad_version": "8.0.4", "source": "x.kicad_sch",
+                "sheets": [{"path": "/", "violations": [{"type": "pin_not_connected", "severity": "error",
+                                                         "description": "Pin not connected", "items": []} | viol]}]}
+
+    def raw(d):
+        return json.dumps(d).encode()
+
+    hostile = {
+        "deep_nesting": b"[" * 200000 + b"]" * 200000,
+        "deep_object": b'{"a":' * 5000 + b"1" + b"}" * 5000,
+        "severity_list": raw(doc(severity=["error"])),
+        "type_list": raw(doc(type=["x"])),
+        "nul_in_description": raw(doc(description="a\x00b")),
+        "nul_in_item": raw(doc(items=[{"description": "Symbol U1 Pin 1 \x00"}])),
+        "nul_in_version": raw(doc() | {"kicad_version": "8\x00"}),
+        "nul_in_type": raw(doc(type="pin\x00")),
+        "version_number": raw(doc() | {"kicad_version": 8}),
+        "nan": raw(doc()).replace(b'"source": "x.kicad_sch"', b'"source": NaN'),
+        "items_object": raw(doc(items={"a": 1})),
+        "lone_surrogate": raw(doc(description="\ud800")),
+        "path_list": raw(doc() | {"sheets": [{"path": ["/"], "violations": []}]}),
+        "item_uuid_number": raw(doc(items=[{"description": "d", "uuid": 7}])),
+        "description_too_long": raw(doc(description="x" * 2001)),
+        "too_many_items": raw(doc(items=[{"description": "d"}] * 201)),
+        "bom": b"\xef\xbb\xbf" + raw(doc()),
+        "source_object": raw(doc() | {"source": {"a": 1}}),
+    }
+    for what, content in hostile.items():
+        r = s.client.post(f"/api/v1/electrical-designs/{ed}/erc-results", json=erc_body(content))
+        assert r.status_code == 422 and r.json()["code"] == "ERC_REPORT_INVALID", (what, r.status_code, r.text[:300])
+    for kw in ({"source_name": "a\x00b"}, {"ruleset_version": "v\x00"}):
+        problem(s.client.post(f"/api/v1/electrical-designs/{ed}/erc-results", json=erc_body(erc_report([])) | kw), 422,
+                "REQ_SCHEMA_INVALID")
+    assert s.call("GET", f"/electrical-designs/{ed}/erc-results", 200)["items"] == []
+    ok = s.call("POST", f"/electrical-designs/{ed}/erc-results", 201, json=erc_body(raw(doc())))      # the same, clean
+    assert ok["status"] == "VIOLATIONS" and ok["findings"][0]["code"] == "pin_not_connected"
+
+
+def test_erc_warning_only_report_is_violations(stack):
+    """PR-S6-SCH-005 (N-09): a report whose only violation is a warning is VIOLATIONS (a warning fires a rule)."""
+    s = stack
+    _, ed = new_ed(s)
+    out = s.call("POST", f"/electrical-designs/{ed}/erc-results", 201, json=erc_body(erc_report([WARN])))
+    assert out["status"] == "VIOLATIONS" and out["summary"]["warning"] == 1 and out["summary"]["error"] == 0
+
+
+def test_units_of_one_part_refdes_rule_at_both_layers(stack):
+    """PR-S6-SCH-006 (LS-14): another symbol taking an existing refdes at another unit is REFDES_CONFLICT, through the
+    API and by a direct insert (the deferred trigger alone)."""
+    s = stack
+    rev, ed = new_ed(s)
+    assert sym(s, ed, GD)["refdes"] == "U1"
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/symbols", json={"symbol_ref": OPA, "refdes": "U1",
+                                                                            "unit": 2}), 409, "REFDES_CONFLICT")
+    with psycopg.connect(s.dsn) as c, pytest.raises(PortError) as e, unit_of_work(c, "peep_sch", s.tenant) as u:
+        sid = uuid.uuid4()
+        u.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,'SYMBOL_INSTANCE',true,'CONTENT',%s)", (s.tenant, sid, rev))
+        u.execute("INSERT INTO sch.symbol_instance (tenant_id, id, design_revision_id, electrical_design_id, refdes, "
+                  "symbol_ref, unit) VALUES (%s,%s,%s,%s,'U1',%s,2)", (s.tenant, sid, rev, ed, OPA))
+    assert e.value.code == "REFDES_CONFLICT"
+    assert [(x["refdes"], x["symbol_ref"]) for x in s.call("GET", f"/electrical-designs/{ed}", 200)["symbols"]] == [("U1", GD)]
+
+
+def test_dnp_part_is_not_sc08_and_unbound_symbol_on_assigned_position_is_sc05(stack):
+    """PR-S6-SCH-007: an unused input of a DNP part is not an SC-08 finding (the same part fitted is); a symbol on an
+    assigned position with no component bound is SC-05 ASSIGNMENT_MISMATCH (S6SCH-N-17)."""
+    s = stack
+    rev, ed = new_ed(s)
+    sym(s, ed, MCU, dnp=True)                                              # U1, DNP
+    sym(s, ed, MCU)                                                        # U2, fitted
+    sc08 = fired(check(s, ed), "SC-08")
+    assert sc08 and {f["refdes"] for f in sc08} == {"U2"}
+    a = igbt_part(s)
+    s.call("PUT", f"/revisions/{rev}/component-assignments", 200,
+           json={"path": S_HI, "component_revision_id": a, "multiplicity": 1})
+    sym(s, ed, SW, design_object_path=S_HI)                                # Q1, no component
+    sc05 = fired(check(s, ed), "SC-05")
+    assert [(f["code"], f["refdes"]) for f in sc05] == [("ASSIGNMENT_MISMATCH", "Q1")] and "uses no component" in sc05[0]["message"]
+    s.call("PUT", f"/electrical-designs/{ed}/symbols/Q1/component", 200, json={"component_revision_id": a})
+    assert fired(check(s, ed), "SC-05") == []
+
+
+def test_net_names_with_slash_are_addressable(stack):
+    """PR-S6-SCH-004 (S6SCH-N-20): a net name may hold "/" (KiCad hierarchical names, topology paths) and every net
+    route works on it; a name that would be ambiguous in the route ("//", a final "/" or "/members") is refused by the
+    service and by the database."""
+    s = stack
+    _, ed = new_ed(s)
+    sym(s, ed, RES)
+    for name in ("DC/P", "/LEG_A/HI"):
+        net(s, ed, name)
+        enc = name.replace("/", "%2F")
+        for path in (name, enc):
+            assert con(s, ed, path, "R1", "1").json()["members"] == ["R1.1"]
+            s.call("DELETE", f"/electrical-designs/{ed}/nets/{path}/members", 204, params={"refdes": "R1", "pin": "1"})
+        s.call("POST", f"/electrical-designs/{ed}/net-classes", 201, json={"name": f"C{len(name)}"})
+        assert s.call("PATCH", f"/electrical-designs/{ed}/nets/{name}", 200,
+                      json={"net_class": f"C{len(name)}"})["net_class"] == f"C{len(name)}"
+        s.call("DELETE", f"/electrical-designs/{ed}/nets/{enc}", 204)
+    assert s.call("GET", f"/electrical-designs/{ed}", 200)["nets"] == []
+    net(s, ed, "members")                                                  # a plain name "members" is fine
+    con(s, ed, "members", "R1", "2")
+    for bad in ("A//B", "A/", "X/members"):
+        problem(s.client.post(f"/api/v1/electrical-designs/{ed}/nets", json={"name": bad}), 422, "REQ_SCHEMA_INVALID")
+    with psycopg.connect(s.dsn) as c, pytest.raises(psycopg.errors.CheckViolation), unit_of_work(c, "peep_sch", s.tenant) as u:
+        rev = u.execute("SELECT design_revision_id FROM sch.electrical_design WHERE id = %s", (ed,)).fetchone()[0]
+        nid = uuid.uuid4()
+        u.execute("INSERT INTO platform.entity (tenant_id, id, kind, revision_scoped, mutability_class, design_revision_id) "
+                  "VALUES (%s,%s,'SCH_NET',true,'CONTENT',%s)", (s.tenant, nid, rev))
+        u.execute("INSERT INTO sch.net (tenant_id, id, design_revision_id, electrical_design_id, name) "
+                  "VALUES (%s,%s,%s,%s,'X/members')", (s.tenant, nid, rev, ed))
+
+
+def test_hierarchy_blocks_instances_and_symbols_in_blocks(stack):
+    """PR-S6-SCH-009: block definitions, nested instances (the parent must exist), a symbol inside a block, refusals,
+    and the hierarchy copied to a child draft (the copy part is also in the KB-2 test)."""
+    s = stack
+    rev, ed = new_ed(s)
+    s.call("POST", f"/electrical-designs/{ed}/blocks", 201, json={"name": "LEG", "sheet_ports": ["G", "E"]})
+    s.call("POST", f"/electrical-designs/{ed}/blocks", 201, json={"name": "HS"})
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/blocks", json={"name": "LEG"}), 409, "RESOURCE_EXISTS")
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/blocks", json={"name": "B", "sheet_ports": ["G", "G"]}), 422,
+            "REQ_SCHEMA_INVALID")
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/block-instances", json={"block": "HS",
+                                                                                     "instance_path": "/X/HI"}),
+            404, "RESOURCE_NOT_FOUND")                                     # orphan: parent /X does not exist
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/block-instances", json={"block": "NOPE",
+                                                                                     "instance_path": "/A"}),
+            404, "RESOURCE_NOT_FOUND")
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/block-instances", json={"block": "HS",
+                                                                                     "instance_path": "A/B"}),
+            422, "REQ_SCHEMA_INVALID")
+    s.call("POST", f"/electrical-designs/{ed}/block-instances", 201, json={"block": "LEG", "instance_path": "/LEG[A]",
+                                                                         "design_object_path": f"{STAGE}/leg[A]"})
+    s.call("POST", f"/electrical-designs/{ed}/block-instances", 201, json={"block": "HS", "instance_path": "/LEG[A]/HI"})
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/block-instances", json={"block": "HS",
+                                                                                     "instance_path": "/LEG[A]/HI"}),
+            409, "RESOURCE_EXISTS")
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/block-instances", json={
+        "block": "HS", "instance_path": "/LEG[B]", "design_object_path": "sys/nowhere"}), 404, "PATH_NOT_FOUND")
+    q = sym(s, ed, SW, block_instance="/LEG[A]/HI")
+    assert q["block_instance"] == "/LEG[A]/HI"
+    problem(s.client.post(f"/api/v1/electrical-designs/{ed}/symbols", json={"symbol_ref": RES, "block_instance": "/NO"}),
+            404, "RESOURCE_NOT_FOUND")
+    d = s.call("GET", f"/electrical-designs/{ed}", 200)
+    assert d["blocks"] == [{"name": "HS", "sheet_ports": []}, {"name": "LEG", "sheet_ports": ["E", "G"]}]
+    assert d["block_instances"] == [
+        {"instance_path": "/LEG[A]", "block": "LEG", "parent": None, "design_object_path": f"{STAGE}/leg[A]"},
+        {"instance_path": "/LEG[A]/HI", "block": "HS", "parent": "/LEG[A]", "design_object_path": None}]
+    var = s.call("GET", f"/revisions/{rev}", 200)["variant_id"]
+    s.call("POST", f"/revisions/{rev}:submit", 200)
+    freeze(s, rev)
+    child = s.call("POST", f"/variants/{var}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
+    ced = s.call("GET", f"/revisions/{child}/electrical-designs", 200)["items"][0]["id"]
+    assert _strip_ids(s.call("GET", f"/electrical-designs/{ced}", 200)) == _strip_ids(d)
