@@ -162,6 +162,8 @@ def _rich_design(s):
     sym(s, ed, RES, dnp=True, block_instance="/LEG[A]")                                                       # R1
     sym(s, ed, RES)                                                                                           # R2
     sym(s, ed, GD)                                                                                            # U1
+    sym(s, ed, OPA)                                                                                           # U2 unit 1
+    sym(s, ed, OPA, refdes="U2", unit=2)                                                                      # U2 unit 2
     net(s, ed, "G_A_HI", net_class="GATE", power_domain="GD_HI", topology_net_path=G_HI_A)
     net(s, ed, "EK_A_HI", power_domain="GD_HI")
     net(s, ed, "DC_P", net_class="HVC", power_domain="HV_DC", topology_net_path=f"{STAGE}#P")
@@ -173,7 +175,8 @@ def _rich_design(s):
     s.call("POST", f"/electrical-designs/{ed}/no-connects", 201, json={"refdes": "R2", "pin": "2", "reason": "FIXTURE"})
     s.call("POST", f"/electrical-designs/{ed}/isolation-boundaries", 201, json={
         "group_a": "GD_A_HI", "group_b": "HV", "barriers": ["U1"], "required_insulation": "BASIC", "working_voltage": 800})
-    s.call("POST", f"/electrical-designs/{ed}/isolation-boundaries", 201, json={"group_a": "AUX", "group_b": "GD_A_HI"})
+    s.call("POST", f"/electrical-designs/{ed}/isolation-boundaries", 201, json={"group_a": "AUX", "group_b": "GD_A_HI",
+                                                                                 "barriers": ["U2"]})
     ids = {}
     with psycopg.connect(s.dsn) as c:
         with unit_of_work(c, "peep_wp2", s.tenant) as u:
@@ -281,15 +284,22 @@ CONTENT_EDITS = {
         f"UPDATE sch.isolation_boundary SET required_insulation = 'REINFORCED' WHERE {_ED} AND group_b = 'HV'",
     "isolation_boundary.working_voltage":
         f"UPDATE sch.isolation_boundary SET working_voltage = 900 WHERE {_ED} AND group_b = 'HV'",
-    "isolation_barrier.boundary_id": f"UPDATE sch.isolation_barrier SET boundary_id = {_BND.format('AUX')} WHERE {_ED}",
-    "isolation_barrier.symbol_instance_id":
-        f"UPDATE sch.isolation_barrier SET symbol_instance_id = {_SYM.format('R2')} WHERE {_ED}",
+    "isolation_barrier.boundary_id": f"UPDATE sch.isolation_barrier SET boundary_id = {_BND.format('AUX')} WHERE "
+                                     f"symbol_instance_id = {_SYM.format('U1')}",
+    "isolation_barrier.symbol_instance_id": f"UPDATE sch.isolation_barrier SET symbol_instance_id = {_SYM.format('R2')} "
+                                            f"WHERE symbol_instance_id = {_SYM.format('U1')}",
     "sync_snapshot.native_hash": "UPDATE sch.sync_snapshot SET native_hash = repeat('d', 64) WHERE id = %(snap1)s",
     "sync_snapshot.canonical_hash": "UPDATE sch.sync_snapshot SET canonical_hash = repeat('d', 64) WHERE id = %(snap1)s",
     "eda_mapping.peep_entity_id": f"UPDATE sch.eda_mapping SET peep_entity_id = {_NET.format('SPARE')} WHERE {_ED}",
     "eda_mapping.eda_object_uuid": f"UPDATE sch.eda_mapping SET eda_object_uuid = 'kicad-uuid-2' WHERE {_ED}",
     "eda_mapping.eda_kind": f"UPDATE sch.eda_mapping SET eda_kind = 'LABEL' WHERE {_ED}",
     "eda_mapping.eda_name": f"UPDATE sch.eda_mapping SET eda_name = '/G2' WHERE {_ED}",
+}
+#: further edits of one column that a single edit above does not cover (a barrier is a symbol instance, i.e. a unit)
+EXTRA_EDITS = {
+    "isolation_barrier.symbol_instance_id (one unit of a part)":
+        "DELETE FROM sch.isolation_barrier WHERE symbol_instance_id = (SELECT id FROM sch.symbol_instance WHERE "
+        "electrical_design_id = %(ed)s AND refdes = 'U2' AND unit = 2)",
 }
 _KEYS = ("tenant_id", "id", "design_revision_id", "electrical_design_id", "kind")
 #: CONTENT columns left out of the serialisation, with the reason (S1 §4.6: no revision-row UUIDs, no per-run values);
@@ -326,7 +336,7 @@ def test_schematic_edit_changes_hash_and_copies(stack):
     assert doc["current_sync_snapshot"] == ["a" * 64, "c" * 64]
     unchanged = []
     params = {"ed": ed, **ids}
-    for col, sql in CONTENT_EDITS.items():
+    for col, sql in (CONTENT_EDITS | EXTRA_EDITS).items():
         with psycopg.connect(s.dsn) as c:
             try:
                 with unit_of_work(c, "peep_wp2", s.tenant) as u:
@@ -856,7 +866,8 @@ def test_xg1_power_nets_must_all_be_realised(stack):
     s = stack
     rev = design(s)
     power = _power_nets(s, rev)
-    assert len(power) >= 5 and all("#" in p for p in power), power        # 2L VSI + DC link (F.6: #P, #N, #MID[A..C])
+    # F.6: the 2L VSI has 5 power nets (#P, #N, #MID[A..C]); P and N are merged with the DC link's by the binding
+    assert power == ["sys#neg[dclink-1-DC_2W]", "sys#pos[dclink-1-DC_2W]", MID_A, f"{STAGE}#MID[B]", f"{STAGE}#MID[C]"]
     assert xg1(s, rev) == {"passed": True, "findings": ["XG-1: the revision has no electrical design; nothing to check"]}
     _, ed = new_ed(s, rev)
     out = xg1(s, rev)
@@ -951,6 +962,8 @@ def test_erc_hostile_reports_are_catalogued_refusals(stack):
         "nul_in_type": raw(doc(type="pin\x00")),
         "version_number": raw(doc() | {"kicad_version": 8}),
         "nan": raw(doc()).replace(b'"source": "x.kicad_sch"', b'"source": NaN'),
+        "nan_unread_field": raw(doc() | {"coordinate_units": 0}).replace(b'"coordinate_units": 0', b'"coordinate_units": NaN'),
+        "infinity": raw(doc() | {"date": 0}).replace(b'"date": 0', b'"date": -Infinity'),
         "items_object": raw(doc(items={"a": 1})),
         "lone_surrogate": raw(doc(description="\ud800")),
         "path_list": raw(doc() | {"sheets": [{"path": ["/"], "violations": []}]}),
@@ -963,6 +976,8 @@ def test_erc_hostile_reports_are_catalogued_refusals(stack):
     for what, content in hostile.items():
         r = s.client.post(f"/api/v1/electrical-designs/{ed}/erc-results", json=erc_body(content))
         assert r.status_code == 422 and r.json()["code"] == "ERC_REPORT_INVALID", (what, r.status_code, r.text[:300])
+        if what.startswith("deep_"):                       # refused by the bounded pre-scan, before json.loads runs
+            assert "nested deeper than 32 levels" in r.json()["details"]["reason"], r.text[:300]
     for kw in ({"source_name": "a\x00b"}, {"ruleset_version": "v\x00"}):
         problem(s.client.post(f"/api/v1/electrical-designs/{ed}/erc-results", json=erc_body(erc_report([])) | kw), 422,
                 "REQ_SCHEMA_INVALID")
@@ -1089,3 +1104,24 @@ def test_hierarchy_blocks_instances_and_symbols_in_blocks(stack):
     child = s.call("POST", f"/variants/{var}/revisions", 201, json={"parent_revision_id": rev})["revision_id"]
     ced = s.call("GET", f"/revisions/{child}/electrical-designs", 200)["items"][0]["id"]
     assert _strip_ids(s.call("GET", f"/electrical-designs/{ced}", 200)) == _strip_ids(d)
+
+
+def test_text_with_nul_or_lone_surrogate_is_refused_on_every_write(stack):
+    """Sweep of PR-S6-SCH-003 (LS-12): a NUL or an unpaired surrogate anywhere in a request body of the schematic
+    routes is REQ_SCHEMA_INVALID, never a database error (500); nothing is written."""
+    s = stack
+    rev, ed = new_ed(s)
+    sym(s, ed, RES)
+    for path, body in ((f"/electrical-designs/{ed}/no-connects", {"refdes": "R1", "pin": "1", "reason": "a\x00"}),
+                       (f"/electrical-designs/{ed}/net-classes", {"name": "C", "rules": {"x": "a\x00"}}),
+                       (f"/electrical-designs/{ed}/symbols", {"symbol_ref": RES, "design_object_path": "sys/\x00"}),
+                       (f"/electrical-designs/{ed}/nets", {"name": "N", "topology_net_path": "sys#\x00"}),
+                       (f"/electrical-designs/{ed}/block-instances", {"block": "X", "instance_path": "/A",
+                                                                      "design_object_path": "s\x00x"}),
+                       (f"/revisions/{rev}/electrical-designs", {"name": "B", "assembly_ref": "a\x00"})):
+        problem(s.client.post(f"/api/v1{path}", json=body), 422, "REQ_SCHEMA_INVALID")
+    for raw in (b'{"name": "D", "rules": {"x": "\\ud800"}}', b'{"name": "D", "rules": {"\\u0000": 1}}'):
+        problem(s.client.post(f"/api/v1/electrical-designs/{ed}/net-classes", content=raw,
+                              headers={"content-type": "application/json"}), 422, "REQ_SCHEMA_INVALID")
+    d = s.call("GET", f"/electrical-designs/{ed}", 200)
+    assert d["net_classes"] == [] and d["nets"] == [] and [x["refdes"] for x in d["symbols"]] == ["R1"]

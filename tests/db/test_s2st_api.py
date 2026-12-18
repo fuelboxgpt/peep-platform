@@ -744,6 +744,10 @@ def test_every_get_route_answers_404_for_an_unknown_id(stack):
                      "envelope_id",                                       # S3-ENV envelope reads
                      "selection_id"):                                     # S3-SEL selection reports
             path = path.replace("{" + name + "}", str(uuid.uuid4()))
+        path = path.replace("{design_id}", str(uuid.uuid4()))                 # S6-SCH electrical design reads
+        path = path.replace("{symbol_ref}", "sym.fixture@9.9.9:NO_SUCH")     # S6-SCH symbol definition read
+        if path.endswith("/cross-probe"):
+            path += "?refdes=R1"                                          # exactly one probe key is required (S6-SCH)
         assert "{" not in path, path
         r = s.client.get(path)
         if locked and r.status_code == 501:

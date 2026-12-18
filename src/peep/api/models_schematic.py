@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StrictFloat, StrictInt
+from pydantic import BaseModel, Field, StrictFloat, StrictInt, model_validator
 
 from peep.api.models import Strict
 
@@ -48,7 +48,34 @@ class SymbolOut(BaseModel):
     pins: list[SymbolPinOut]
 
 
-class PinMapIn(Strict):
+
+def _unstorable(value: Any) -> bool:
+    """A string anywhere in the value with a NUL or an unpaired surrogate (PostgreSQL text and jsonb hold neither)."""
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return True
+        return "\x00" in value
+    if isinstance(value, dict):
+        return any(_unstorable(k) or _unstorable(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(_unstorable(v) for v in value)
+    return False
+
+
+class SchIn(Strict):
+    """Request bodies of the S6-SCH routes: no text anywhere in the body may hold a NUL or an unpaired surrogate
+    (LS-12; round-2 sweep of PR-S6-SCH-003: REQ_SCHEMA_INVALID instead of a database error)."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _storable_text(cls, data: Any) -> Any:
+        if _unstorable(data):
+            raise ValueError("text must not contain a NUL character or an unpaired surrogate")
+        return data
+
+class PinMapIn(SchIn):
     symbol_ref: str = Field(pattern=SYMBOL_REF)
     pins: dict[str, str] = Field(min_length=1, max_length=2000,
                                  description="symbol pin number -> component pin (pad) name; every pin of the symbol")
@@ -65,7 +92,7 @@ class PinMapList(BaseModel):
     items: list[PinMapOut]
 
 
-class FootprintIn(Strict):
+class FootprintIn(SchIn):
     footprint_ref: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.@:-]{0,127}$")
     pads: list[str] = Field(min_length=1, max_length=2000)
 
@@ -83,7 +110,7 @@ class FootprintList(BaseModel):
 
 
 # ------------------------------------------------------------------ electrical designs
-class DesignIn(Strict):
+class DesignIn(SchIn):
     name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
     assembly_ref: str | None = Field(None, min_length=1, max_length=300,
                                      description="The assembly (BOM item) the design is of; one design per assembly")
@@ -149,13 +176,13 @@ class DesignOut(BaseModel):
     counts: dict[str, int]
 
 
-class NetClassIn(Strict):
+class NetClassIn(SchIn):
     name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
     rules: dict[str, Any] = Field(default_factory=dict, description="current, voltage class, impedance target, "
                                                                     "creepage inputs reference, routing intent (I.2)")
 
 
-class PowerDomainIn(Strict):
+class PowerDomainIn(SchIn):
     name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
     v_nom: StrictFloat | StrictInt | None = Field(None, description="volts; absent = UNKNOWN")
     voltage_class: Literal["HV", "LV"] | None = Field(None, description="absent = UNKNOWN (SC-10 reports it)")
@@ -164,12 +191,12 @@ class PowerDomainIn(Strict):
     supply_net: str | None = Field(None, pattern=NET)
 
 
-class DomainNetsIn(Strict):
+class DomainNetsIn(SchIn):
     reference_net: str | None = Field(None, pattern=NET)
     supply_net: str | None = Field(None, pattern=NET)
 
 
-class BoundaryIn(Strict):
+class BoundaryIn(SchIn):
     group_a: str = Field(pattern=GROUP)
     group_b: str = Field(pattern=GROUP)
     barriers: list[str] = Field(default_factory=list, max_length=500)
@@ -177,18 +204,18 @@ class BoundaryIn(Strict):
     working_voltage: StrictFloat | StrictInt | None = Field(None, gt=0, description="volts; absent = missing (SC-10)")
 
 
-class BlockIn(Strict):
+class BlockIn(SchIn):
     name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
     sheet_ports: list[str] = Field(default_factory=list, max_length=500)
 
 
-class BlockInstanceIn(Strict):
+class BlockInstanceIn(SchIn):
     block: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
     instance_path: str = Field(min_length=2, max_length=1200)
     design_object_path: str | None = Field(None, min_length=3, max_length=1000)
 
 
-class SymbolIn(Strict):
+class SymbolIn(SchIn):
     symbol_ref: str = Field(pattern=SYMBOL_REF)
     refdes: str | None = Field(None, pattern=REFDES, description="absent: the next free number of the symbol's prefix")
     unit: StrictInt = Field(1, ge=1, le=64)
@@ -199,29 +226,29 @@ class SymbolIn(Strict):
     block_instance: str | None = Field(None, min_length=2, max_length=1200)
 
 
-class BindIn(Strict):
+class BindIn(SchIn):
     component_revision_id: UUID | None
 
 
-class NetIn(Strict):
+class NetIn(SchIn):
     name: str = Field(pattern=NET)
     net_class: str | None = None
     power_domain: str | None = None
     topology_net_path: str | None = Field(None, min_length=3, max_length=1000)
 
 
-class NetPatchIn(Strict):
+class NetPatchIn(SchIn):
     net_class: str | None = None
     power_domain: str | None = None
     topology_net_path: str | None = Field(None, min_length=3, max_length=1000)
 
 
-class MemberIn(Strict):
+class MemberIn(SchIn):
     refdes: str = Field(pattern=REFDES)
     pin: str = Field(pattern=PIN)
 
 
-class NoConnectIn(Strict):
+class NoConnectIn(SchIn):
     refdes: str = Field(pattern=REFDES)
     pin: str = Field(pattern=PIN)
     reason: str = Field(min_length=1, max_length=500)
@@ -262,7 +289,7 @@ class Xg1Out(BaseModel):
     findings: list[str]
 
 
-class ErcIn(Strict):
+class ErcIn(SchIn):
     content_base64: str = Field(min_length=4, max_length=14_000_000,
                                 description="the exact bytes of the kicad-cli sch erc --format json report, base64")
     source_name: str | None = Field(None, min_length=1, max_length=255)
@@ -298,7 +325,7 @@ class ErcResultList(BaseModel):
     items: list[ErcResultOut]
 
 
-class ScaffoldIn(Strict):
+class ScaffoldIn(SchIn):
     from_topology_paths: list[str] = Field(min_length=1, max_length=200)
 
 
