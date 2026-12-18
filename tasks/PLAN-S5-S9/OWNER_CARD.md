@@ -139,5 +139,8 @@ which data may leave your PC?
 | A-72 | C-1 schematic records | DR-021, DR-022, DR-024, DR-025 APPROVED as written |
 | A-73 | D-1 MCU families | STM32G4 + TI C2000 F28003x; owner sends datasheets and errata by 22 Dec |
 
-Still open (asked before each package starts): G-5, A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-2, C-3, D-2, D-3.
-Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-74.
+| A-74 | G-5 task names | Keep the plan names (S6-BOM, …); recorded as aliases in the legacy name map (2026-12-18 ~21:10 IST) |
+| A-75 | C-2 KiCad files and ERC | PEEP reads KiCad text files itself; ERC report made on the owner's PC and uploaded; no KiCad in CI (2026-12-18 ~21:10 IST) |
+
+Still open (asked before each package starts): A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3.
+Register rows for the approved DR-021…025 are updated in each stream's first pull request. Next free answer: A-76.

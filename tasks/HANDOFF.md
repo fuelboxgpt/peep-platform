@@ -5,7 +5,20 @@ Last updated: 2026-12-18 ~19:00 IST. PH-05 is on `main` (PR #104, merged 15:50 I
 owner's approval to open, then CI, then the owner's merge. The owner works in the cloud. Start at section 0-now.
 Paste this file's link into a new chat and say "continue from the handoff".
 
-## 0-now. State at 2026-12-18 ~19:50 IST: S5-S9 planned; start the four streams in a NEW coordinator chat
+## 0-now. State at 2026-12-18 ~21:15 IST: four day-0 streams building (coordinator chat, cloud)
+
+- PR #106 and #107 are merged into `ops/dashboard-board`; **`ops/dashboard-board` is not yet in `main`** (PR to main
+  waits for the owner's approval). Stage branches `dev/S6` and `dev/S7` pushed at `3278c2f` (= `ops/dashboard-board`).
+- Owner answers 18 Dec ~21:10 IST: A-74 (G-5) keep plan task names; A-75 (C-2) KiCad files read by PEEP, ERC uploaded
+  from the owner's PC. Still open: A-1, A-3, A-4, B-1, B-2, B-4, B-5, C-3, D-2, D-3. Next free answer A-76.
+- Building now (background builders, cloud worktrees `/home/claude/wt/<ID>`, not pushed): `task/S6-INTEG` (A, builder
+  Opus), `task/S6-BOM` (B, builder-light Sonnet), `task/S6-SCH` (C, builder Opus), `task/S7-CAT` (D, builder-light
+  Sonnet). Then one independent review each: task-reviewer (Opus) for INTEG, BOM, SCH; task-reviewer-light (Sonnet) for
+  CAT. PRs: S6 tasks into `dev/S6`, S7-CAT into `dev/S7`; migrations rechained by the lead at merge time.
+- Cloud test setup: local PostgreSQL 16 (`PEEP_TEST_DSN=postgresql://postgres:postgres@localhost:5432/postgres`),
+  `PYTHONPATH=<worktree>/src`, ruff 0.17.8.
+
+## 0-prev-start. State at 2026-12-18 ~19:50 IST: S5-S9 planned; start the four streams in a NEW coordinator chat
 
 - **PR #106** (`ops/dashboard-board` → main): lean dashboard, model routing, `tasks/LESSONS.md`, answers A-65.
   **PR #107** (`task/PLAN-S5-S9` → `ops/dashboard-board`, stacked): `tasks/PLAN-S5-S9/` STAGE_PLAN.md, 18 briefs,
