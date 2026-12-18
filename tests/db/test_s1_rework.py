@@ -386,6 +386,30 @@ def test_013_a_serialization_conflict_in_the_copy_is_retried_then_refused(r, mon
         assert len(calls) == 6
         assert waits == list(range(5))                                     # no wait after the last try
         assert r.w("SELECT count(*) FROM wp2.design_revision WHERE parent_revision_id = %s", (r.rev,))[0][0] == 0
+    assert r.r.conn.isolation_level != psycopg.IsolationLevel.SERIALIZABLE  # restored after the call (review r4 003)
+
+
+def test_013_only_a_serialization_conflict_is_retried(r, monkeypatch):
+    """Review r4 003: another database error in the copy is not retried; it surfaces at once, and the isolation level is
+    restored."""
+    from peep.revision import service as service_mod
+
+    r.r.submit(r.ctx, r.rev)
+    r.freeze()
+    before = r.r.conn.isolation_level
+    waits: list[int] = []
+    monkeypatch.setattr(service_mod, "_copy_backoff", waits.append)
+    calls = []
+
+    def broken(self, c, ctx, source, target):
+        calls.append(target)
+        raise psycopg.errors.DeadlockDetected("FIXTURE: another operational error")
+
+    monkeypatch.setattr(RevisionServiceImpl, "_copy", broken)
+    with pytest.raises(psycopg.errors.DeadlockDetected):
+        r.r.create_draft(r.ctx, r.world.t["T1"]["variant"], parent=r.rev)
+    assert (len(calls), waits) == (1, [])
+    assert r.r.conn.isolation_level == before
 
 
 def test_n96_position_gate_ports_reached_by_the_stage_gate_ports_are_not_required(r):

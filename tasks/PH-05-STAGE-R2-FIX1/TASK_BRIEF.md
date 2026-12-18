@@ -25,7 +25,8 @@ ADR-094 naming rule A (fix of a stage review after merge). Brief written by the 
 | 6 | FND-023 | Statuses APPROVED (A-61) in the three `DECISIONS.md` files (WP-05-003-UI N-05 closed by N-08). |
 | 7 | FND-024 | Nothing to do (observation); CI vitest is watched. |
 
-Not in scope: no product-code or migration change (Q-1 (a)); the browser test's Mode B design with a structure
+Not in scope: no product-code or migration change (Q-1 (a)) — except the child-draft copy retry the owner asked for
+after PR #105's CI (`DECISIONS.md` N-01); the browser test's Mode B design with a structure
 (FND-020 last sentence) is left as an observation — the per-kind lines are pinned in the database test against the real
 server routes and in vitest.
 

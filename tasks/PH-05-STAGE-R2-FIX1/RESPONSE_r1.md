@@ -33,3 +33,13 @@ Tests run: ruff check `src tests migrations tools` pass; `tests/db/test_ph05_sta
 | 009 OBSERVATION (time compared one way survives) | `test_tc_plt_579_…` adds an "earlier time" case (−1 µs). |
 | 010 OBSERVATION (r2 008 taken as option (a) without an owner answer) | Owner confirmed (A-64, 2026-12-18). |
 | 011 OBSERVATION (STATUS "Next" line; test name in the A-63 answer cell) | STATUS updated; the A-63 cell now holds the owner's words only, the test name moved to "Where recorded". |
+
+## Round 4 (review r4 ACCEPT_WITH_OBSERVATIONS, commit 464b7ca)
+
+| Finding | Response |
+|---|---|
+| r4-001 MINOR (average wait misstated) | FIXED in `DECISIONS.md` N-01: at least ~0.78 s, average ~1.55 s, at most ~2.3 s when every try fails. |
+| r4-002 OBSERVATION (steady writers still win; audit row last) | Recorded in `DECISIONS.md`; writing the audit row first is the next option if CI stays red, for the owner to decide. |
+| r4-003 MINOR (isolation restore, retry only on serialization failure not pinned) | FIXED: the refusal case asserts the isolation level is restored; new `test_013_only_a_serialization_conflict_is_retried`. Plants M5 (isolation not restored) and M12 (retry any `OperationalError`): KILLED. |
+| r4-004 OBSERVATION (no deadline check between tries) | No change: at most ~2.3 s of waits inside the call's 60 s budget; `_copy` checks the deadline on the next try. |
+| r4-005 OBSERVATION (STATUS tests line; brief scope sentence) | FIXED. |
