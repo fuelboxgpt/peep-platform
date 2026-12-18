@@ -74,6 +74,12 @@ LS-21. Catch-all (not ranked): a rule is wrong at one edge case that fits no typ
 
 LS-22. Read the "slowest 20 durations" list in your PR's CI log: any test over 200 s (limit 300 s) is fixed in the same PR (smaller page size, fewer repeats), never left to time out later. Example: test_ui01b_api paging test 203 → 279 s → timeout on PR #106, 18 Dec.
 
+LS-23. Every step that touches untrusted content runs under the stated limits — parser, schema check, summary and the error path, not only the parser; consumers read uploads only through `integration.ports.parse_sandboxed`. A guard that bounds input (pre-scan, regex, validator) must itself be linear and non-recursive: test it at the size limit under a time limit. Examples: PR-S6-INTEG-001 (schema check in the API process, 3 MB file exhausted memory), PR-S6-SCH-013 (quadratic regex pre-scan), PR-S6-SCH-014 (recursive body check), 18 Dec.
+
+LS-24. An approval or waiver names what it approves and lapses when that changes (main part, mode, role); an approval copied into a child draft counts only if it meets the child's rules; every route that grants a release exception applies the Mode B role rule; a release check re-evaluates the rule, never trusts a status column. Examples: PR-S6-BOM-002/003/019/028, 18 Dec.
+
+LS-25. LS-12 covers every value that reaches SQL: request bodies, path and query parameters on read routes too. A new database CHECK limit is also enforced at the API with a catalogued code, or the CHECK becomes a new 500. Before hand-over run the shared sweeps `tests/db/test_s2st_api.py::test_every_get_route_answers_404_for_an_unknown_id` (add your path-param names) and the PH-05 upgrade test; DB tests count only when run with PEEP_TEST_DSN set. Examples: REV-S7-CAT-R2 FND-009, PR-S6-SCH-015/021/022, PR-S6-BOM-001, PR #109 CI, 18 Dec.
+
 ## Top 5 by cost
 
 Cost = number of REWORK/REJECT review files in which the type has a MAJOR or CRITICAL finding.
