@@ -10,6 +10,7 @@ import { ProjectPage } from "./pages/Project";
 import { ProjectsPage } from "./pages/Projects";
 import { RevisionPage } from "./pages/Revision";
 import { ReviewsPage } from "./pages/Reviews";
+import { SchematicPage } from "./pages/Schematic";
 import { VModelPage } from "./pages/VModel";
 import { VariantPage } from "./pages/Variant";
 import { href, useRoute } from "./route";
@@ -116,6 +117,7 @@ function Routes() {
     case "bom": return <BomPage key={r.id} id={r.id} />;
     case "packages": return <PackagesPage />;
     case "members": return <MembersPage />;
+    case "schematic": return <SchematicPage key={r.id} id={r.id} />;      // S6-SCH (MOD-09)
     case "integration": return <IntegrationPage />;
     default: return <div className="card"><h2>Page not found</h2><p><a href={href.projects()}>Go to the projects</a></p></div>;
   }

@@ -12,6 +12,7 @@ export type Route =
   | { page: "bom"; id: string }                                     // S6-BOM (A-68): read-only BOM of a design
   | { page: "packages" }
   | { page: "members" }                                             // PH-05 (WT-3, A1): members and roles
+  | { page: "schematic"; id: string }                               // S6-SCH: electrical designs of a design
   | { page: "integration" }                                         // S6-INTEG: tools and uploads (read only)
   | { page: "unknown"; hash: string };
 
@@ -29,6 +30,8 @@ export function parse(hash: string): Route {
       "projects" | "products" | "variants" | "revisions"] as "project" | "product" | "variant" | "revision";
     return { page: kind, id: m[2] as string };
   }
+  const sch = new RegExp(`^/revisions/(${UUID})/schematic$`).exec(h);
+  if (sch) return { page: "schematic", id: sch[1] as string };
   const p = new RegExp(`^/revisions/(${UUID})/(vmodel|reviews|bom)(?:/(${UUID}))?$`).exec(h);
   if (p && p[2] === "vmodel" && !p[3]) return { page: "vmodel", id: p[1] as string };
   if (p && p[2] === "bom" && !p[3]) return { page: "bom", id: p[1] as string };
@@ -47,6 +50,7 @@ export const href = {
   bom: (id: string) => `#/revisions/${id}/bom`,
   packages: () => "#/packages",
   members: () => "#/members",
+  schematic: (id: string) => `#/revisions/${id}/schematic`,
   integration: () => "#/integration",
 };
 

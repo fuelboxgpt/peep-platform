@@ -168,6 +168,12 @@ def referenced_packages(c, revision: UUID) -> set[UUID]:
     from peep.analysis import allocations as wp5_alloc
     with as_module(c, "peep_wp5"):
         refs |= wp5_alloc.referenced_packages(c, revision)
+    # S6-SCH: the symbol libraries the electrical designs use (SYMBOL_LIBRARY knowledge, MM-09.02)
+    from peep.knowledge import symbol_library as symlib
+    from peep.schematic import revision_port as sch_port
+    with as_module(c, "peep_sch"):
+        sym_refs = sch_port.symbol_refs(c, revision)
+    refs |= {symlib.symbol_definition(c, r).package_version_id for r in sorted(sym_refs)}
     return refs
 
 

@@ -291,6 +291,20 @@ export const ph05 = {
   },
 };
 
+// ------------------------------------------------------------------ S6-SCH: electrical design (MOD-09), read only
+export type ElectricalDesignSummary = { id: string; revision_id: string; name: string; assembly_ref: string | null };
+export type SchPin = { number: string; name: string; electrical_type: string; functional_role: string | null;
+  topology_terminal: string | null; net: string | null; no_connect: string | null };
+export type SchSymbol = { id: string; refdes: string; unit: number; symbol_ref: string; component_revision_id: string | null;
+  dnp: boolean; design_object_path: string | null; design_object_current: boolean; block_instance: string | null; pins: SchPin[] };
+export type SchNet = { id: string; name: string; net_class: string | null; power_domain: string | null;
+  topology_net_path: string | null; topology_net_current: boolean | null; members: string[] };
+export type ElectricalDesign = ElectricalDesignSummary & { nets: SchNet[]; symbols: SchSymbol[];
+  counts: Record<string, number> };
+export type CheckReport = { status: "PASS" | "FINDINGS"; ruleset: string; fidelity: string; note: string;
+  rules: { rule: string; status: string; findings: number; note: string | null }[];
+  findings: { rule: string; code: string; severity: string; message: string; net: string | null; refdes: string | null;
+    pin: string | null }[] };
 // ------------------------------------------------------------------ S6-INTEG (MOD-16, Q.5): src/peep/api/models_integration.py
 export type Upload = { id: string; operation: string; filename: string; sha256: string; size_bytes: number;
   detected_type: string; status: "ACCEPTED" | "REJECTED"; reason_code: string | null; reason: string | null;

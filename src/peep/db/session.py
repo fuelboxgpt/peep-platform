@@ -21,7 +21,8 @@ from peep.shared.errors import PortError
 #: them: SYSTEM packages are written by the release process with its own login (V.3 rule 2).
 MODULE_ROLES = frozenset({"peep_wp2", "peep_wp3", "peep_wp4a", "peep_wp5", "peep_wp6", "peep_wp10", "peep_ws",
                           "peep_identity", "peep_ai", "peep_integ",    # peep_integ: MOD-16 (S6-INTEG, 0032)
-                          "peep_bom"})                                  # peep_bom: S6-BOM (0038)
+                          "peep_bom",                                   # peep_bom: S6-BOM (0038)
+                          "peep_sch"})                       # S6-SCH: MOD-09 electrical design (migration 0042)
 RELEASE_ROLE = "peep_release"
 _CODE = re.compile(r"^([A-Z][A-Z0-9_]+): (.*)$", re.DOTALL)
 
@@ -36,6 +37,22 @@ CONSTRAINT_CODES = {
     "port_binding_port_a_id_key": "BINDING_EXISTS",
     "port_binding_port_b_id_key": "BINDING_EXISTS",
     "port_binding_port_a_id_port_b_id_key": "BINDING_EXISTS",
+    # S6-SCH (MOD-09, migration 0042)
+    "symbol_instance_pin_map_fkey": "PIN_MAP_MISMATCH",                       # I.3 FK to comp.pin_map
+    "symbol_instance_refdes_unit_key": "REFDES_CONFLICT",
+    "net_member_pkey": "PIN_ALREADY_CONNECTED",                              # a pin is on at most one net (T-1 mirror)
+    "net_class_rules_check": "REQ_SCHEMA_INVALID",                           # S6-SCH: rules 16 levels, 64 KiB
+    "electrical_design_design_revision_id_name_key": "RESOURCE_EXISTS",
+    "electrical_design_design_revision_id_assembly_ref_key": "RESOURCE_EXISTS",
+    "net_electrical_design_id_name_key": "RESOURCE_EXISTS",
+    "net_class_electrical_design_id_name_key": "RESOURCE_EXISTS",
+    "power_domain_electrical_design_id_name_key": "RESOURCE_EXISTS",
+    "hier_block_def_electrical_design_id_name_key": "RESOURCE_EXISTS",
+    "hier_block_inst_electrical_design_id_instance_path_key": "RESOURCE_EXISTS",
+    "isolation_boundary_electrical_design_id_group_a_group_b_key": "RESOURCE_EXISTS",
+    "no_connect_pkey": "RESOURCE_EXISTS",
+    "pin_map_pkey": "RESOURCE_EXISTS",
+    "footprint_tenant_id_component_revision_id_footprint_ref_key": "RESOURCE_EXISTS",
 }
 
 

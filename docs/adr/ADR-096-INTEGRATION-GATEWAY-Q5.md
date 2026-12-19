@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | PROPOSED (builder S6-INTEG, 2026-12-18). Owner answers applied: A-66 … A-70, A-74, OD-006, A-81 … A-83 (APPROVED, 2026-12-18), A-90 (2026-12-19); N-01, N-08, N-09, N-19 APPROVED (A-81, A-83, A-90); other builder choices N-02 … N-20 PROPOSED |
+| Status | PROPOSED (builder S6-INTEG, 2026-12-18). Owner answers applied: A-66 … A-70, A-74, OD-006, A-81 … A-83 (APPROVED, 2026-12-18), A-90 (2026-12-18); N-01, N-08, N-09, N-19 APPROVED (A-81, A-83, A-90); other builder choices N-02 … N-20 PROPOSED |
 | Owner | Owner |
 | Source / where specified | Rev 3.0 Q.5, N.6, N.9, N.10, C (MOD-15, MOD-16), M (`integ`); `tasks/S6-INTEG/TASK_BRIEF.md`, `DECISIONS.md`, `RESULT_r1.md`, `RESULT_r2.md` |
 | Closure gate | Merge of `task/S6-INTEG` into `dev/S6` |

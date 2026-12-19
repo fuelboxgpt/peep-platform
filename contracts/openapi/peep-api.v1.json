@@ -1020,6 +1020,28 @@
         "title": "AssumptionOfUsePage",
         "type": "object"
       },
+      "BindIn": {
+        "additionalProperties": false,
+        "properties": {
+          "component_revision_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Revision Id"
+          }
+        },
+        "required": [
+          "component_revision_id"
+        ],
+        "title": "BindIn",
+        "type": "object"
+      },
       "BindingIn": {
         "additionalProperties": false,
         "properties": {
@@ -1039,6 +1061,64 @@
           "port_b"
         ],
         "title": "BindingIn",
+        "type": "object"
+      },
+      "BlockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "sheet_ports": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Sheet Ports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BlockIn",
+        "type": "object"
+      },
+      "BlockInstanceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "block": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+            "title": "Block",
+            "type": "string"
+          },
+          "design_object_path": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Object Path"
+          },
+          "instance_path": {
+            "maxLength": 1200,
+            "minLength": 2,
+            "title": "Instance Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "block",
+          "instance_path"
+        ],
+        "title": "BlockInstanceIn",
         "type": "object"
       },
       "BomGenerateIn": {
@@ -1514,6 +1594,73 @@
         "title": "BomSummaryOut",
         "type": "object"
       },
+      "BoundaryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "barriers": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Barriers",
+            "type": "array"
+          },
+          "group_a": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "title": "Group A",
+            "type": "string"
+          },
+          "group_b": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "title": "Group B",
+            "type": "string"
+          },
+          "required_insulation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "FUNCTIONAL",
+                  "BASIC",
+                  "SUPPLEMENTARY",
+                  "REINFORCED",
+                  "DOUBLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Insulation"
+          },
+          "working_voltage": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "gt": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "volts; absent = missing (SC-10)",
+            "title": "Working Voltage"
+          }
+        },
+        "required": [
+          "group_a",
+          "group_b"
+        ],
+        "title": "BoundaryIn",
+        "type": "object"
+      },
       "ChangeOut": {
         "properties": {
           "context": {
@@ -1535,6 +1682,129 @@
           "context"
         ],
         "title": "ChangeOut",
+        "type": "object"
+      },
+      "CheckFindingOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin"
+          },
+          "refdes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refdes"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "code",
+          "severity",
+          "message",
+          "net",
+          "refdes",
+          "pin"
+        ],
+        "title": "CheckFindingOut",
+        "type": "object"
+      },
+      "CheckReportOut": {
+        "properties": {
+          "electrical_design": {
+            "title": "Electrical Design",
+            "type": "string"
+          },
+          "electrical_design_id": {
+            "format": "uuid",
+            "title": "Electrical Design Id",
+            "type": "string"
+          },
+          "fidelity": {
+            "title": "Fidelity",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/CheckFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/RuleStatusOut"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "ruleset": {
+            "title": "Ruleset",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FINDINGS"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "electrical_design_id",
+          "electrical_design",
+          "ruleset",
+          "fidelity",
+          "status",
+          "rules",
+          "findings",
+          "note"
+        ],
+        "title": "CheckReportOut",
         "type": "object"
       },
       "CompliancePolicyIn": {
@@ -2515,6 +2785,194 @@
         "title": "DependencyEdgeIn",
         "type": "object"
       },
+      "DesignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "assembly_ref": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The assembly (BOM item) the design is of; one design per assembly",
+            "title": "Assembly Ref"
+          },
+          "name": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DesignIn",
+        "type": "object"
+      },
+      "DesignList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DesignSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DesignList",
+        "type": "object"
+      },
+      "DesignOut": {
+        "properties": {
+          "assembly_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly Ref"
+          },
+          "block_instances": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Block Instances",
+            "type": "array"
+          },
+          "blocks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isolation_boundaries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Isolation Boundaries",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_classes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Net Classes",
+            "type": "array"
+          },
+          "nets": {
+            "items": {
+              "$ref": "#/components/schemas/NetOut"
+            },
+            "title": "Nets",
+            "type": "array"
+          },
+          "power_domains": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Power Domains",
+            "type": "array"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolInstanceOut"
+            },
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "name",
+          "assembly_ref",
+          "net_classes",
+          "power_domains",
+          "nets",
+          "symbols",
+          "isolation_boundaries",
+          "blocks",
+          "block_instances",
+          "counts"
+        ],
+        "title": "DesignOut",
+        "type": "object"
+      },
+      "DesignSummaryOut": {
+        "properties": {
+          "assembly_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly Ref"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision_id",
+          "name",
+          "assembly_ref"
+        ],
+        "title": "DesignSummaryOut",
+        "type": "object"
+      },
       "DiffOut": {
         "properties": {
           "changes": {
@@ -2569,6 +3027,37 @@
           "impact"
         ],
         "title": "DiffOut",
+        "type": "object"
+      },
+      "DomainNetsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reference_net": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Net"
+          },
+          "supply_net": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supply Net"
+          }
+        },
+        "title": "DomainNetsIn",
         "type": "object"
       },
       "DraftIn": {
@@ -2929,6 +3418,201 @@
           "named_points"
         ],
         "title": "EnvelopeSummaryOut",
+        "type": "object"
+      },
+      "ErcFindingOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "location": {
+            "additionalProperties": true,
+            "title": "Location",
+            "type": "object"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "code",
+          "severity",
+          "description",
+          "location"
+        ],
+        "title": "ErcFindingOut",
+        "type": "object"
+      },
+      "ErcIn": {
+        "additionalProperties": false,
+        "properties": {
+          "content_base64": {
+            "description": "the exact bytes of the kicad-cli sch erc --format json report, base64",
+            "maxLength": 14000000,
+            "minLength": 4,
+            "title": "Content Base64",
+            "type": "string"
+          },
+          "ruleset_version": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the ERC rule set (project settings) version, if known; else UNKNOWN",
+            "title": "Ruleset Version"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the report's sha256 as computed on upload; a mismatch is ARTIFACT_HASH_MISMATCH",
+            "title": "Sha256"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          }
+        },
+        "required": [
+          "content_base64"
+        ],
+        "title": "ErcIn",
+        "type": "object"
+      },
+      "ErcResultList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ErcResultOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ErcResultList",
+        "type": "object"
+      },
+      "ErcResultOut": {
+        "properties": {
+          "artifact_id": {
+            "format": "uuid",
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "electrical_design_id": {
+            "format": "uuid",
+            "title": "Electrical Design Id",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ErcFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "ruleset_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruleset Version"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "source_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Name"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "VIOLATIONS"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "tool_version": {
+            "title": "Tool Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "electrical_design_id",
+          "tool",
+          "tool_version",
+          "ruleset_version",
+          "artifact_id",
+          "sha256",
+          "source_name",
+          "status",
+          "summary",
+          "findings"
+        ],
+        "title": "ErcResultOut",
         "type": "object"
       },
       "EvidenceLinkOut": {
@@ -3353,6 +4037,85 @@
           "verification"
         ],
         "title": "FmedaTargetOut",
+        "type": "object"
+      },
+      "FootprintIn": {
+        "additionalProperties": false,
+        "properties": {
+          "footprint_ref": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.@:-]{0,127}$",
+            "title": "Footprint Ref",
+            "type": "string"
+          },
+          "pads": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Pads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "footprint_ref",
+          "pads"
+        ],
+        "title": "FootprintIn",
+        "type": "object"
+      },
+      "FootprintList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FootprintOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FootprintList",
+        "type": "object"
+      },
+      "FootprintOut": {
+        "properties": {
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "footprint_ref": {
+            "title": "Footprint Ref",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pads": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pads",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "component_revision_id",
+          "footprint_ref",
+          "pads",
+          "fixture"
+        ],
+        "title": "FootprintOut",
         "type": "object"
       },
       "FormulaRefIn": {
@@ -4170,6 +4933,27 @@
         "title": "ManufacturerOut",
         "type": "object"
       },
+      "MemberIn": {
+        "additionalProperties": false,
+        "properties": {
+          "pin": {
+            "pattern": "^[A-Za-z0-9_+-]{1,16}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "refdes": {
+            "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
+            "title": "Refdes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refdes",
+          "pin"
+        ],
+        "title": "MemberIn",
+        "type": "object"
+      },
       "MembershipOut": {
         "properties": {
           "display_name": {
@@ -4428,6 +5212,223 @@
           "recorded_at"
         ],
         "title": "MilestoneOut",
+        "type": "object"
+      },
+      "NetClassIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "description": "current, voltage class, impedance target, creepage inputs reference, routing intent (I.2); at most 16 nested levels and 64 KiB",
+            "title": "Rules",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NetClassIn",
+        "type": "object"
+      },
+      "NetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "net_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Class"
+          },
+          "power_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Domain"
+          },
+          "topology_net_path": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topology Net Path"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "NetIn",
+        "type": "object"
+      },
+      "NetOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Class"
+          },
+          "power_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Domain"
+          },
+          "topology_net_current": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false: the realised topology net was merged or removed (realisation stale, SC-04); null: no realisation",
+            "title": "Topology Net Current"
+          },
+          "topology_net_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topology Net Path"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "net_class",
+          "power_domain",
+          "topology_net_path",
+          "topology_net_current",
+          "members"
+        ],
+        "title": "NetOut",
+        "type": "object"
+      },
+      "NetPatchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "net_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Class"
+          },
+          "power_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Domain"
+          },
+          "topology_net_path": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topology Net Path"
+          }
+        },
+        "title": "NetPatchIn",
+        "type": "object"
+      },
+      "NoConnectIn": {
+        "additionalProperties": false,
+        "properties": {
+          "pin": {
+            "pattern": "^[A-Za-z0-9_+-]{1,16}$",
+            "title": "Pin",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "refdes": {
+            "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
+            "title": "Refdes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "refdes",
+          "pin",
+          "reason"
+        ],
+        "title": "NoConnectIn",
         "type": "object"
       },
       "NotConnectedIn": {
@@ -4956,6 +5957,151 @@
         "title": "ParametersOut",
         "type": "object"
       },
+      "PinMapIn": {
+        "additionalProperties": false,
+        "properties": {
+          "pins": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "symbol pin number -> component pin (pad) name; every pin of the symbol",
+            "maxProperties": 2000,
+            "minProperties": 1,
+            "title": "Pins",
+            "type": "object"
+          },
+          "symbol_ref": {
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*):[A-Z][A-Z0-9_]{0,63}$",
+            "title": "Symbol Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol_ref",
+          "pins"
+        ],
+        "title": "PinMapIn",
+        "type": "object"
+      },
+      "PinMapList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PinMapOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "PinMapList",
+        "type": "object"
+      },
+      "PinMapOut": {
+        "properties": {
+          "component_revision_id": {
+            "format": "uuid",
+            "title": "Component Revision Id",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "pins": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Pins",
+            "type": "object"
+          },
+          "symbol_ref": {
+            "title": "Symbol Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "component_revision_id",
+          "symbol_ref",
+          "pins",
+          "fixture"
+        ],
+        "title": "PinMapOut",
+        "type": "object"
+      },
+      "PinOut": {
+        "properties": {
+          "electrical_type": {
+            "title": "Electrical Type",
+            "type": "string"
+          },
+          "functional_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Functional Role"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "no_connect": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Connect"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "topology_terminal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topology Terminal"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "electrical_type",
+          "functional_role",
+          "topology_terminal",
+          "net",
+          "no_connect"
+        ],
+        "title": "PinOut",
+        "type": "object"
+      },
       "PinnedPackageOut": {
         "properties": {
           "fixture": {
@@ -4984,6 +6130,89 @@
         "title": "PinnedPackageOut",
         "type": "object"
       },
+      "PowerDomainIn": {
+        "additionalProperties": false,
+        "properties": {
+          "isolation_group": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "absent = UNKNOWN",
+            "title": "Isolation Group"
+          },
+          "name": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "reference_net": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Net"
+          },
+          "supply_net": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supply Net"
+          },
+          "v_nom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "volts; absent = UNKNOWN",
+            "title": "V Nom"
+          },
+          "voltage_class": {
+            "anyOf": [
+              {
+                "enum": [
+                  "HV",
+                  "LV"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "absent = UNKNOWN (SC-10 reports it)",
+            "title": "Voltage Class"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PowerDomainIn",
+        "type": "object"
+      },
       "PreconditionOut": {
         "properties": {
           "findings": {
@@ -5008,6 +6237,102 @@
           "findings"
         ],
         "title": "PreconditionOut",
+        "type": "object"
+      },
+      "ProbeHitOut": {
+        "properties": {
+          "electrical_design": {
+            "title": "Electrical Design",
+            "type": "string"
+          },
+          "electrical_design_id": {
+            "format": "uuid",
+            "title": "Electrical Design Id",
+            "type": "string"
+          },
+          "links": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Links",
+            "type": "object"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "nets": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Nets",
+            "type": "array"
+          },
+          "refdes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refdes"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "topology": {
+            "additionalProperties": true,
+            "title": "Topology",
+            "type": "object"
+          }
+        },
+        "required": [
+          "electrical_design",
+          "electrical_design_id",
+          "refdes",
+          "net",
+          "symbol",
+          "nets",
+          "topology",
+          "links"
+        ],
+        "title": "ProbeHitOut",
+        "type": "object"
+      },
+      "ProbeOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProbeHitOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProbeOut",
         "type": "object"
       },
       "ProblemOut": {
@@ -6756,6 +8081,46 @@
         "title": "RuleInstanceOut",
         "type": "object"
       },
+      "RuleStatusOut": {
+        "properties": {
+          "findings": {
+            "title": "Findings",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "FIRED",
+              "NOT_FIRED",
+              "NOT_EVALUATED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "status",
+          "findings",
+          "note"
+        ],
+        "title": "RuleStatusOut",
+        "type": "object"
+      },
       "RunOut": {
         "properties": {
           "assessment": {
@@ -7032,6 +8397,110 @@
           "revision_state"
         ],
         "title": "RunStalenessOut",
+        "type": "object"
+      },
+      "ScaffoldIn": {
+        "additionalProperties": false,
+        "properties": {
+          "from_topology_paths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "From Topology Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "from_topology_paths"
+        ],
+        "title": "ScaffoldIn",
+        "type": "object"
+      },
+      "ScaffoldList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScaffoldOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ScaffoldList",
+        "type": "object"
+      },
+      "ScaffoldOut": {
+        "properties": {
+          "artifact_id": {
+            "format": "uuid",
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "citable_as_evidence": {
+            "const": false,
+            "default": false,
+            "title": "Citable As Evidence",
+            "type": "boolean"
+          },
+          "content": {
+            "additionalProperties": true,
+            "title": "Content",
+            "type": "object"
+          },
+          "electrical_design_id": {
+            "format": "uuid",
+            "title": "Electrical Design Id",
+            "type": "string"
+          },
+          "from_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "From Paths",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "SCH_SCAFFOLD",
+            "default": "SCH_SCAFFOLD",
+            "title": "Kind",
+            "type": "string"
+          },
+          "maturity": {
+            "const": "GENERATED",
+            "title": "Maturity",
+            "type": "string"
+          },
+          "review_status": {
+            "const": "NOT_ELECTRICALLY_REVIEWED",
+            "title": "Review Status",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "electrical_design_id",
+          "artifact_id",
+          "sha256",
+          "maturity",
+          "review_status",
+          "from_paths",
+          "content"
+        ],
+        "title": "ScaffoldOut",
         "type": "object"
       },
       "SelectionApplyIn": {
@@ -8351,6 +9820,320 @@
           "process_group"
         ],
         "title": "StandardWorkProductOut",
+        "type": "object"
+      },
+      "SymbolIn": {
+        "additionalProperties": false,
+        "properties": {
+          "block_instance": {
+            "anyOf": [
+              {
+                "maxLength": 1200,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Instance"
+          },
+          "component_revision_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Revision Id"
+          },
+          "design_object_path": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the topology position the symbol realises (I.4, I.5)",
+            "title": "Design Object Path"
+          },
+          "dnp": {
+            "default": false,
+            "title": "Dnp",
+            "type": "boolean"
+          },
+          "refdes": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "absent: the next free number of the symbol's prefix",
+            "title": "Refdes"
+          },
+          "symbol_ref": {
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*):[A-Z][A-Z0-9_]{0,63}$",
+            "title": "Symbol Ref",
+            "type": "string"
+          },
+          "unit": {
+            "default": 1,
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Unit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symbol_ref"
+        ],
+        "title": "SymbolIn",
+        "type": "object"
+      },
+      "SymbolInstanceOut": {
+        "properties": {
+          "block_instance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Instance"
+          },
+          "component_revision_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Revision Id"
+          },
+          "design_object_current": {
+            "title": "Design Object Current",
+            "type": "boolean"
+          },
+          "design_object_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Object Path"
+          },
+          "dnp": {
+            "title": "Dnp",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/PinOut"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "refdes": {
+            "title": "Refdes",
+            "type": "string"
+          },
+          "symbol_ref": {
+            "title": "Symbol Ref",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "refdes",
+          "unit",
+          "symbol_ref",
+          "component_revision_id",
+          "dnp",
+          "design_object_path",
+          "design_object_current",
+          "block_instance",
+          "pins"
+        ],
+        "title": "SymbolInstanceOut",
+        "type": "object"
+      },
+      "SymbolLibraryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolLibraryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SymbolLibraryList",
+        "type": "object"
+      },
+      "SymbolLibraryOut": {
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "package_version_id": {
+            "format": "uuid",
+            "title": "Package Version Id",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "package_version_id",
+          "package_id",
+          "version",
+          "fixture",
+          "symbols",
+          "content_hash"
+        ],
+        "title": "SymbolLibraryOut",
+        "type": "object"
+      },
+      "SymbolOut": {
+        "properties": {
+          "fixture": {
+            "title": "Fixture",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "pins": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolPinOut"
+            },
+            "title": "Pins",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "refdes_prefix": {
+            "title": "Refdes Prefix",
+            "type": "string"
+          },
+          "units": {
+            "title": "Units",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "key",
+          "refdes_prefix",
+          "units",
+          "fixture",
+          "pins"
+        ],
+        "title": "SymbolOut",
+        "type": "object"
+      },
+      "SymbolPinOut": {
+        "properties": {
+          "electrical_type": {
+            "title": "Electrical Type",
+            "type": "string"
+          },
+          "functional_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Functional Role"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "terminal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terminal"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "electrical_type",
+          "functional_role",
+          "terminal",
+          "unit"
+        ],
+        "title": "SymbolPinOut",
         "type": "object"
       },
       "SystemRootIn": {
@@ -10169,6 +11952,33 @@
         "title": "WrittenOut",
         "type": "object"
       },
+      "Xg1Out": {
+        "properties": {
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision_id",
+          "passed",
+          "findings"
+        ],
+        "title": "Xg1Out",
+        "type": "object"
+      },
       "peep__api__models__FindingOut": {
         "properties": {
           "code": {
@@ -11029,6 +12839,246 @@
         ]
       }
     },
+    "/api/v1/component-revisions/{revision_id}/footprints": {
+      "get": {
+        "operationId": "list_footprints_api_v1_component_revisions__revision_id__footprints_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the footprints of a component revision (I-13 get_footprint) (NEW, S6-SCH)",
+        "tags": [
+          "schematic",
+          "components"
+        ]
+      },
+      "post": {
+        "operationId": "create_footprint_api_v1_component_revisions__revision_id__footprints_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FootprintIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Record a footprint reference and its pads (I-13) (NEW, S6-SCH)",
+        "tags": [
+          "schematic",
+          "components"
+        ]
+      }
+    },
+    "/api/v1/component-revisions/{revision_id}/pin-maps": {
+      "get": {
+        "operationId": "list_pin_maps_api_v1_component_revisions__revision_id__pin_maps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinMapList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the pin maps of a component revision (I-13 get_pin_map) (NEW, S6-SCH)",
+        "tags": [
+          "schematic",
+          "components"
+        ]
+      },
+      "post": {
+        "operationId": "create_pin_map_api_v1_component_revisions__revision_id__pin_maps_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinMapIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinMapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Record the pin map of a component revision for a symbol (I-13) (NEW, S6-SCH)",
+        "tags": [
+          "schematic",
+          "components"
+        ]
+      }
+    },
     "/api/v1/component-revisions/{revision_id}/reviews": {
       "post": {
         "operationId": "review_api_v1_component_revisions__revision_id__reviews_post",
@@ -11815,6 +13865,1698 @@
         "summary": "Find a component by MPN or ordering code (NEW, S3-COMP; H.3 aliases)",
         "tags": [
           "components"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}": {
+      "delete": {
+        "operationId": "delete_design_api_v1_electrical_designs__design_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Delete an electrical design of a DRAFT revision (no ERC results or scaffolds) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      },
+      "get": {
+        "operationId": "get_design_api_v1_electrical_designs__design_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read an electrical design: symbols, pins, nets, domains, boundaries, hierarchy (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/block-instances": {
+      "post": {
+        "operationId": "add_block_instance_api_v1_electrical_designs__design_id__block_instances_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockInstanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Instantiate a block at a path, optionally realising a topology object (I.4) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/blocks": {
+      "post": {
+        "operationId": "add_block_api_v1_electrical_designs__design_id__blocks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Add a hierarchical block definition (I.4) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/erc-results": {
+      "get": {
+        "operationId": "list_erc_api_v1_electrical_designs__design_id__erc_results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErcResultList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the ingested ERC results of an electrical design (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      },
+      "post": {
+        "operationId": "ingest_erc_api_v1_electrical_designs__design_id__erc_results_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ErcIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErcResultOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Ingest an uploaded kicad-cli ERC JSON report (I-15 ingest_erc; owner answer A-75) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/isolation-boundaries": {
+      "post": {
+        "operationId": "add_boundary_api_v1_electrical_designs__design_id__isolation_boundaries_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BoundaryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Declare an isolation boundary with its barrier parts (I.6) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/net-classes": {
+      "post": {
+        "operationId": "add_net_class_api_v1_electrical_designs__design_id__net_classes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NetClassIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Add a net class (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/nets": {
+      "post": {
+        "operationId": "add_net_api_v1_electrical_designs__design_id__nets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Add a net, optionally realising a topology net (I.5) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/nets/{name}": {
+      "delete": {
+        "operationId": "delete_net_api_v1_electrical_designs__design_id__nets__name__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Remove a net (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      },
+      "patch": {
+        "operationId": "update_net_api_v1_electrical_designs__design_id__nets__name__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NetPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Change a net's class, power domain or realised topology net (null clears) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/nets/{name}/members": {
+      "delete": {
+        "operationId": "disconnect_api_v1_electrical_designs__design_id__nets__name__members_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refdes",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
+              "title": "Refdes",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pin",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_+-]{1,16}$",
+              "title": "Pin",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Take a pin off a net (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      },
+      "post": {
+        "operationId": "connect_api_v1_electrical_designs__design_id__nets__name__members_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Put a pin on a net; a pin is on at most one net (PIN_ALREADY_CONNECTED) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/no-connects": {
+      "post": {
+        "operationId": "no_connect_api_v1_electrical_designs__design_id__no_connects_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoConnectIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Declare a pin not connected, with a reason (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/power-domains": {
+      "post": {
+        "operationId": "add_power_domain_api_v1_electrical_designs__design_id__power_domains_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PowerDomainIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Add a power domain; unknown values stay UNKNOWN (I.6) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/power-domains/{name}/nets": {
+      "put": {
+        "operationId": "set_domain_nets_api_v1_electrical_designs__design_id__power_domains__name__nets_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomainNetsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Set the reference and supply nets of a power domain (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/scaffolds": {
+      "get": {
+        "operationId": "list_scaffolds_api_v1_electrical_designs__design_id__scaffolds_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaffoldList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the scaffolds of an electrical design (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/symbols": {
+      "post": {
+        "operationId": "add_symbol_api_v1_electrical_designs__design_id__symbols_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SymbolIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolInstanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Place a symbol; refdes allocated when absent (MM-09.02, MM-09.03) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/symbols/{refdes}": {
+      "delete": {
+        "operationId": "delete_symbol_api_v1_electrical_designs__design_id__symbols__refdes__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "refdes",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
+              "title": "Refdes",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Remove a part (every unit) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}/symbols/{refdes}/component": {
+      "put": {
+        "operationId": "bind_component_api_v1_electrical_designs__design_id__symbols__refdes__component_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "refdes",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
+              "title": "Refdes",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BindIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolInstanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Bind or unbind a component revision (PIN_MAP_MISMATCH, ASSIGNMENT_MISMATCH) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}:check": {
+      "post": {
+        "operationId": "run_checks_api_v1_electrical_designs__design_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Run the PEEP semantic checks SC-01…SC-10 (I-15 run_semantic_checks; PASS = no rule fired, L0) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/electrical-designs/{design_id}:scaffold": {
+      "post": {
+        "operationId": "generate_scaffold_api_v1_electrical_designs__design_id__scaffold_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScaffoldIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScaffoldOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Generate a scaffold (GENERATED, never evidence; DR-021) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
         ]
       }
     },
@@ -15656,6 +19398,129 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}/cross-probe": {
+      "get": {
+        "operationId": "cross_probe_api_v1_revisions__revision_id__cross_probe_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refdes",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z]{1,4}[1-9][0-9]{0,4}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Refdes"
+            }
+          },
+          {
+            "in": "query",
+            "name": "net",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9_+/~.#\\[\\]-]{1,128}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Net"
+            }
+          },
+          {
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[^\\x00-\\x1f\\x7f]{3,1000}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Path"
+            }
+          },
+          {
+            "in": "query",
+            "name": "electrical_design",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Electrical Design"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProbeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Cross-probe from a refdes, a net or a topology path (I-15 cross_probe, T-SCH-09) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
     "/api/v1/revisions/{revision_id}/dependency-edges": {
       "post": {
         "operationId": "author_dependency_edge_api_v1_revisions__revision_id__dependency_edges_post",
@@ -15716,6 +19581,142 @@
         "summary": "Author a dependency edge: a VALUE_DEPENDENCY edge is derived by the planner and refused with EDGE_TYPE_NOT_AUTHORABLE; no kind can be authored before the trace graph, OD-14 (NEW, S3-ST; S1 T2-20 / N-15, OI-068; PROPOSED)",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/v1/revisions/{revision_id}/electrical-designs": {
+      "get": {
+        "operationId": "list_designs_api_v1_revisions__revision_id__electrical_designs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the electrical designs of a revision (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      },
+      "post": {
+        "operationId": "create_design_api_v1_revisions__revision_id__electrical_designs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The revision ETag last read, e.g. \"rev-12\" (N.2). A stale value is 409 REVISION_CONFLICT; absent or * means no check (NEW N-115).",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSummaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Create an electrical design in a DRAFT revision (I-15 create_electrical_design) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
         ]
       }
     },
@@ -19271,6 +23272,61 @@
         ]
       }
     },
+    "/api/v1/revisions/{revision_id}:xg1": {
+      "post": {
+        "operationId": "xg1_api_v1_revisions__revision_id__xg1_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Xg1Out"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "XG-1 check: topology nets ⇄ schematic nets (freeze PROTOTYPE gate) (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
     "/api/v1/runs/{run_id}": {
       "get": {
         "operationId": "get_run_api_v1_runs__run_id__get",
@@ -20041,6 +24097,104 @@
         "summary": "Read one standard package: clauses, work products, tailoring, FMEDA targets (PH-05 WT-2; NEW, PH-05-CONTRACT)",
         "tags": [
           "standards"
+        ]
+      }
+    },
+    "/api/v1/symbol-libraries": {
+      "get": {
+        "operationId": "list_libraries_api_v1_symbol_libraries_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolLibraryList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "List the symbol libraries (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
+        ]
+      }
+    },
+    "/api/v1/symbols/{symbol_ref}": {
+      "get": {
+        "operationId": "get_symbol_api_v1_symbols__symbol_ref__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol_ref",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*):[A-Z][A-Z0-9_]{0,63}$",
+              "title": "Symbol Ref",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemOut"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "N.7 error (RFC 9457 Problem Details; code from contracts/errors/error_codes.json)"
+          }
+        },
+        "summary": "Read one symbol definition package@x.y.z:SYMBOL (NEW, S6-SCH)",
+        "tags": [
+          "schematic"
         ]
       }
     },
